@@ -145,6 +145,13 @@ public sealed record Finding
     public IReadOnlyList<PathStep> CallPath { get; init; } = [];
 
     /// <summary>
+    /// What calls the function the finding's line is in, nearest first, from the calls the program's code makes plainly -
+    /// "`report`, on line 14", "the code at the top of grades.py, on line 20, through `report`". Empty for a line in no
+    /// function, one nothing calls, or a program whose code was not read.
+    /// </summary>
+    public IReadOnlyList<string> CalledBy { get; init; } = [];
+
+    /// <summary>
     /// Why the line it stopped on ran: the ifs, elifs, elses and whiles around it, whether each was true or false the last time
     /// the call that stopped reached it, and what its condition read then - from a second run that recorded it. Empty wherever
     /// no run recorded it.

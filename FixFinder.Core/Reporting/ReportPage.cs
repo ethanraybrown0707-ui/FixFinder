@@ -338,6 +338,13 @@ public sealed record ReportPage
 
         if (FindingText.Slice(finding) is { Length: > 0 } slice) page.Append("<h4>The lines that decide it</h4>\n<pre>").Append(Text(slice)).Append("</pre>\n");
 
+        if (finding.CalledBy.Count > 0)
+        {
+            page.Append("<h4>What calls it</h4>\n<ul>\n");
+            foreach (var caller in finding.CalledBy) page.Append("<li>").Append(Prose(caller)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
         if (finding.State is { Rows.Count: > 0 } state)
         {
             page.Append("<h4>").Append(Text(FindingText.StateHeading(finding))).Append("</h4>\n<table>\n<thead><tr><th>Time</th>");

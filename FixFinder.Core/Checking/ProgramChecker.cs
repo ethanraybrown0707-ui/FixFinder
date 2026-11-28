@@ -174,6 +174,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         lock (_gate) finishing = [.. _comparing.Values, .. _verifying.Values, .. _explainingWhyTheLineRan, .. _following.Values];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
+        LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
@@ -2043,6 +2044,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         lock (_gate) finishing = [.. _comparing.Values, .. _verifying.Values, .. _explainingWhyTheLineRan, .. _following.Values];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
+        LinkWhatCallsEachFinding();
 
         lock (_gate)
         {
@@ -2196,6 +2198,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             }
 
             foreach (var problem in program.Problems) Log?.Invoke($"Following the values skipped {problem}");
+            KeepCallGraph(program);
             if (program.Problems.Count > 0)
                 NotLookedFor(CoveragePart.Values, $"Following every value through the code: {(program.Problems.Count == 1 ? "a part of it" : $"{program.Problems.Count} parts of it")} " +
                                                   $"could not be read, so {(program.Problems.Count == 1 ? "was" : "were")} not followed - {program.Problems[0].TrimEnd('.')}.");

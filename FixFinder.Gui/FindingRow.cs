@@ -101,6 +101,11 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public bool HasPath => FindingLayout.Path(Finding).Count > 0;
 
+    /// <summary>What calls the function this finding is in, nearest first, from the calls the code makes plainly.</summary>
+    public IReadOnlyList<string> CalledBy => Finding.CalledBy;
+
+    public bool HasCalledBy => Finding.CalledBy.Count > 0;
+
     /// <summary>Why the line it stopped on ran: each if, elif, else and while around it, and what its condition read then.</summary>
     public IReadOnlyList<string> WhyThisLineRan => FindingLayout.WhyThisLineRan(Finding);
 
@@ -413,6 +418,12 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
         {
             lines.Add("The lines that decide it:");
             lines.AddRange(SliceCode.Split('\n').Select(line => "    " + line));
+        }
+
+        if (HasCalledBy)
+        {
+            lines.Add("What calls it:");
+            lines.AddRange(CalledBy.Select(caller => "    " + caller));
         }
 
         lines.Add("Learn more:");

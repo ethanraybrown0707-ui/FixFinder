@@ -58,8 +58,8 @@ project's libraries writes, when you turn that on.
    The file is written as the copy that worked was, with its own line endings; first, the file as it was is kept in
    Axiom's data folder, under `backups\fixes`, and a file changed since the check began is left alone. The program
    is then checked again, and the notes say what was applied and where the old file is kept. Under it, the idea
-   behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, how
-   the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow, and
+   behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, what
+   calls the function it is in, how the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow, and
    **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
    and **Save report…** saves the whole report as a web page to keep, print or hand in: every finding with all the window
    shows of it, the notes, how the program was built and run, what it printed, and how this check compares with the last
@@ -1245,6 +1245,7 @@ changed.
 | **To see it happen** | How to make it happen yourself, said only from what Axiom ran or worked out: the call a run confirmed it with - call `take(flag=False)`; what the program's own run was given - run share.py typing `12` then `0`; the values worked out from the code that make it fail; or the language refusing the code before it starts. A finding nothing ran - a way of writing code that is usually a mistake - has none, rather than a guess. |
 | **Exact code to change** | When Axiom worked the fix out, the lines it changes side by side: as they are now on the left, as the fix leaves them on the right, each line taken out beside the line put in its place, marked - and + as well as coloured, with the two lines either side to place it. A line put in with nothing to replace has an empty side beside it, and a line below the change has, on the right, the number it will have once the fix is in. The window shows it behind **Show the corrected code**, and a saved report as a table. |
 | **Example of corrected code** | Your own lines as they should be, when Axiom worked the fix out and a compiler agreed with it - otherwise a small example of this kind of fix, labelled as not your code. Shown when **Show the corrected code** is pressed. |
+| **What calls it** | Under **More detail**: the functions that call the one the finding is in, nearest first - *`report`, on line 9*, then *the code at the top of average.py, on line 12, through `report`* - out to four calls away, at most six of them and the rest counted. Only calls the code makes plainly are followed: a function called by its name, a method called on self or this, a class's static method, and one another of the program's files imports; a call it cannot tell the function of - two functions of one name, a function handed in as a value - is left out, and so is a function calling itself. Read from the same code as the analyses, in Python, Java, C#, Go, JavaScript, C and C++; a finding on a line where a lambda begins is taken to be in the function around the lambda. None for a line at the top of a file, or in a function nothing calls. |
 | **The idea** | The idea behind the mistake - dividing by zero, using a value that is not there, going one step too far - in plain words that hold in every language. |
 
 When two checks find the same mistake - a compiler warning and a logic pattern, or a crash and the pattern that explains

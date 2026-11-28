@@ -409,6 +409,19 @@
                                              AutomationProperties.Name="The lines that decide it" AutomationProperties.AutomationId="FindingSlice"/>
                                 </StackPanel>
 
+                                <!-- What calls the function the mistake is in, nearest first: what else it reaches. -->
+                                <StackPanel Visibility="{Binding HasCalledBy, Converter={StaticResource Visible}}" Margin="0,8,0,0">
+                                    <TextBlock Text="WHAT CALLS IT" Style="{StaticResource Label}"/>
+                                    <ItemsControl ItemsSource="{Binding CalledBy}" Focusable="False" AutomationProperties.AutomationId="FindingCalledBy">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,3" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextBrush}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
                                 <StackPanel Visibility="{Binding HasState, Converter={StaticResource Visible}}">
                                     <TextBlock Text="{Binding StateHeading}" Style="{StaticResource Label}"/>
 

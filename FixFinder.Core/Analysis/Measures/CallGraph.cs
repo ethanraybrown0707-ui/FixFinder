@@ -1,0 +1,135 @@
+using FixFinder.Core.Analysis.Checks;
+using FixFinder.Core.Analysis.Ir;
+
+namespace FixFinder.Core.Analysis.Measures;
+
+/// <summary>A call the code makes plainly to one of the program's own functions: the function it is in, the one it runs, and where.</summary>
+public sealed record CallMade(IrFunction Caller, IrFunction Callee, SourceSpan At);
+
+/// <summary>One function that comes to call another: itself, or through the functions it calls - and the call it makes on the way.</summary>
+/// <param name="Through">The function it calls on the way, when it calls the one asked about through another; null when it calls it itself.</param>
+public sealed record CalledBy(IrFunction Caller, SourceSpan At, IrFunction? Through);
+
+/// <summary>
+/// Which of the program's own functions call which, from the calls the code makes plainly, as <see cref="CallTargets"/>
+/// resolves them: a function called by name, a method called on self or this, a class's static method, and those another
+/// file of the program has imported. A call it leaves unresolved - two functions of one name, a name given another value,
+/// a function handed in as a value - is not in the graph, so the graph holds only calls that are certainly made where the
+/// code says; a function calling itself is left out, as that reaches nothing beyond it.
+/// </summary>
+public sealed class CallGraph
+{
+    /// <summary>How many calls away a caller is looked for: far enough for a chain of helpers, near enough to stay readable.</summary>
+    public const int FarthestCaller = 4;
+
+    /// <summary>The most callers said of one function; past it, they are counted.</summary>
+    public const int MostCallersSaid = 6;
+
+    private readonly ILookup<IrFunction, CallMade> _callsInto;
+
+    private CallGraph(IReadOnlyList<CallMade> calls)
+    {
+        Calls = calls;
+        _callsInto = calls.ToLookup(call => call.Callee, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
+    }
+
+    /// <summary>Every call the graph holds, in the order the functions and their code are written.</summary>
+    public IReadOnlyList<CallMade> Calls { get; }
+
+    public static CallGraph Of(IrProgram program)
+    {
+        var targets = new CallTargets(program);
+        var calls = new List<CallMade>();
+
+        foreach (var function in program.AllFunctions)
+        {
+            var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
+            var callsInIt = IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>();
+
+            foreach (var call in callsInIt)
+            {
+                if (targets.Resolve(call, function, locals) is not { } target || ReferenceEquals(target.Function, function)) continue;
+                calls.Add(new CallMade(function, target.Function, call.Span));
+            }
+        }
+
+        return new CallGraph(calls);
+    }
+
+    /// <summary>The calls made into a function, each where it is made.</summary>
+    public IReadOnlyList<CallMade> CallsInto(IrFunction function) => [.. _callsInto[function]];
+
+    /// <summary>
+    /// The functions that come to call this one - those that call it themselves first, then those that call them, out to
+    /// <see cref="FarthestCaller"/> calls away - each once, at the first call of it found.
+    /// </summary>
+    public IReadOnlyList<CalledBy> CallersOf(IrFunction function)
+    {
+        var found = new List<CalledBy>();
+        var seen = new HashSet<IrFunction>(ReferenceEqualityComparer.Instance) { function };
+        var reached = new List<IrFunction> { function };
+
+        for (var distance = 1; distance <= FarthestCaller && reached.Count > 0; distance++)
+        {
+            var next = new List<IrFunction>();
+            foreach (var called in reached)
+            {
+                foreach (var call in _callsInto[called])
+                {
+                    if (!seen.Add(call.Caller)) continue;
+                    found.Add(new CalledBy(call.Caller, call.At, ReferenceEquals(called, function) ? null : called));
+                    next.Add(call.Caller);
+                }
+            }
+
+            reached = next;
+        }
+
+        return found;
+    }
+
+    /// <summary>
+    /// The function of the program a line of a file is in: the innermost one whose code holds it, or the code at the top
+    /// of the file when no function does; null for a file the program does not hold. One that begins on the line itself -
+    /// a lambda written on it, (a, b) =&gt; a + b - is taken only when no function holding the line begins above it, as a
+    /// line tells no more than that, and the line is the enclosing function's too.
+    /// </summary>
+    public static IrFunction? FunctionAt(IrProgram program, string file, int line)
+    {
+        bool InFile(IrFunction function) => string.Equals(Path.GetFullPath(function.Span.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
+
+        var inFile = program.AllFunctions.Where(InFile).ToList();
+        var holding = inFile.Where(function => function.Name != IrFunction.ModuleBody && function.Span.Line <= line && line <= LastLine(function))
+            .OrderBy(function => function.Span.Line == line).ThenByDescending(function => function.Span.Line).FirstOrDefault();
+
+        return holding ?? inFile.FirstOrDefault(function => function.Name == IrFunction.ModuleBody);
+    }
+
+    /// <summary>The last line of a function's code: where its reader says it ends, or the last line any of its statements is on.</summary>
+    public static int LastLine(IrFunction function)
+    {
+        var lastStatement = IrWalk.Statements(function.Body).Select(statement => Math.Max(statement.Span.Line, statement.Span.EndLine)).DefaultIfEmpty(function.Span.Line).Max();
+        return Math.Max(function.Span.EndLine, lastStatement);
+    }
+
+    /// <summary>
+    /// What calls the function a finding's line is in, in words, nearest first: "`report`, on line 14", or "the code at the
+    /// top of grades.py, on line 20, through `report`" - nothing when the line is in no function, or nothing calls it.
+    /// </summary>
+    public IReadOnlyList<string> CallersSaid(IrProgram program, string file, int line)
+    {
+        if (FunctionAt(program, file, line) is not { } function || function.Name == IrFunction.ModuleBody) return [];
+
+        var callers = CallersOf(function);
+        var said = callers.Take(MostCallersSaid).Select(caller =>
+            $"{NameOf(caller.Caller)}, on line {caller.At.Line}{(Path.GetFullPath(caller.At.File).Equals(Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase) ? "" : $" of {Path.GetFileName(caller.At.File)}")}" +
+            (caller.Through is { } through ? $", through {NameOf(through)}" : "")).ToList();
+        if (callers.Count > MostCallersSaid) said.Add($"and {callers.Count - MostCallersSaid} more");
+        return said;
+    }
+
+    /// <summary>A function as a person reads it: its name as code - with its class, for a method - or the code at the top of its file.</summary>
+    public static string NameOf(IrFunction function) => function.Name == IrFunction.ModuleBody
+        ? $"the code at the top of {Path.GetFileName(function.Span.File)}"
+        : function.Name.Contains(' ', StringComparison.Ordinal) ? $"the {function.Name}" : $"`{function.FullName}`";
+}
