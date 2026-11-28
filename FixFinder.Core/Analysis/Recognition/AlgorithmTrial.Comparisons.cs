@@ -1,0 +1,200 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using FixFinder.Core.Analysis.Ir;
+using FixFinder.Core.Checking;
+using FixFinder.Core.Execution;
+
+namespace FixFinder.Core.Analysis.Recognition;
+
+/// <summary>
+/// How a sort's work grows with its list, counted rather than guessed at: a Python sort that has given every list of its
+/// trials back in order is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order and already in order,
+/// each item one that counts every comparison made with it, and how many comparisons each list took is said beside what
+/// its trials showed - with the formula of the length every count of an order fits, when one does: n(n-1)/2, (n-1)^2,
+/// n-1. The counts are what the run made, for those lengths; they say how the work grew there, not what it must be for
+/// every list.
+/// </summary>
+public static partial class AlgorithmTrial
+{
+    /// <summary>The lengths a sort's comparisons are counted at, each twice the one before.</summary>
+    private static readonly int[] ComparisonCountSizes = [8, 16, 32, 64, 128];
+
+    private const string ComparisonsFile = "fixfinder_comparisons.py";
+
+    /// <summary>The formulas a count of comparisons is set beside, in the order they are tried, each of the list's length n.</summary>
+    private static readonly (string Said, Func<long, long> Of)[] ComparisonFormulas =
+    [
+        ("n(n-1)/2", n => n * (n - 1) / 2),
+        ("(n-1)^2", n => (n - 1) * (n - 1)),
+        ("n^2", n => n * n),
+        ("n(n+1)/2", n => n * (n + 1) / 2),
+        ("n-1", n => n - 1),
+        ("n", n => n),
+        ("2(n-1)", n => 2 * (n - 1)),
+    ];
+
+    /// <summary>
+    /// The sorts of a Python program its trials found right, each with its comparisons counted beside what its trials
+    /// showed; the others as they were. Nothing changes for a program of any other language, a sort its trials found
+    /// wrong, one not tried, or a run that gave no count for every list.
+    /// </summary>
+    public static async Task<IReadOnlyList<AlgorithmSeen>> CountComparisonsAsync(Outcome tried, IrProgram program, string python, CancellationToken cancellationToken)
+    {
+        if (program.Language != SourceLanguage.Python) return tried.Seen;
+
+        var wrong = tried.Findings.Select(finding => (finding.File, finding.Line)).ToHashSet();
+        var seen = tried.Seen.ToList();
+        for (var index = 0; index < seen.Count; index++)
+        {
+            var sort = seen[index];
+            if (!sort.IsSort || sort.Tried is null || wrong.Contains((sort.File, (int?)sort.Line)) || Roles(sort, program) is not { } roles) continue;
+
+            var counts = await CountedComparisonsAsync(sort, roles, python, cancellationToken);
+            if (counts is not null) seen[index] = sort with { Tried = $"{sort.Tried} {ComparisonsSaid(counts)}" };
+        }
+
+        return seen;
+    }
+
+    /// <summary>
+    /// How many comparisons the sort made for each list, by order - reverse, then in order - and length; null when a call
+    /// stopped, did not finish, or gave no count.
+    /// </summary>
+    private static async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>?> CountedComparisonsAsync(AlgorithmSeen sort, List<(string Name, string? Role)> roles,
+        string python, CancellationToken cancellationToken)
+    {
+        var plan = JsonSerializer.Serialize(new
+        {
+            roles = roles.Where(role => role.Role is not null).ToDictionary(role => role.Name, role => role.Role),
+            sizes = ComparisonCountSizes,
+            orders = new[] { "reverse", "order" },
+        });
+
+        var folder = Path.Combine(Path.GetTempPath(), "FixFinder-trial", Guid.NewGuid().ToString("N")[..12]);
+        try
+        {
+            Directory.CreateDirectory(folder);
+            await File.WriteAllTextAsync(Path.Combine(folder, PlanFile), plan, new UTF8Encoding(false), cancellationToken);
+            await File.WriteAllTextAsync(Path.Combine(folder, ComparisonsFile), ComparisonsScript, new UTF8Encoding(false), cancellationToken);
+
+            var ran = await new TargetRunner().RunAsync(new TargetSpec
+            {
+                ExecutablePath = python,
+                Arguments = $"-X utf8 \"{Path.Combine(folder, ComparisonsFile)}\" \"{sort.File}\" {sort.Function} \"{Path.Combine(folder, PlanFile)}\"",
+                WorkingDirectory = Path.GetDirectoryName(sort.File)!,
+                Timeout = RunTimeout,
+                StandardInput = "",
+            }, cancellationToken);
+
+            var counts = new Dictionary<string, List<long>>(StringComparer.Ordinal) { ["reverse"] = [], ["order"] = [] };
+            foreach (var line in ran.Lines.Where(line => line.Stream == StreamKind.StdOut && line.Text.StartsWith(Said, StringComparison.Ordinal)))
+            {
+                using var answer = JsonDocument.Parse(line.Text[Said.Length..]);
+                var root = answer.RootElement;
+                if (!root.TryGetProperty("comparisons", out var comparisons)) return null;
+                counts[root.GetProperty("order").GetString()!].Add(comparisons.GetInt64());
+            }
+
+            return counts.Values.All(order => order.Count == ComparisonCountSizes.Length)
+                ? counts.ToDictionary(order => order.Key, order => (IReadOnlyList<long>)order.Value, StringComparer.Ordinal)
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+        finally
+        {
+            try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+
+    /// <summary>
+    /// The counts in words: "Its comparisons counted, with lists in reverse order of 8, 16, 32, 64 and 128 items it
+    /// compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time - and with lists already in order 7, 15,
+    /// 31, 63 and 127 times - n-1 each time."
+    /// </summary>
+    private static string ComparisonsSaid(IReadOnlyDictionary<string, IReadOnlyList<long>> counts) =>
+        $"Its comparisons counted, with lists in reverse order of {Joined(ComparisonCountSizes.Select(size => size.ToString("N0", CultureInfo.InvariantCulture)))} items it compared items " +
+        $"{OrderSaid(counts["reverse"])}, and with lists already in order {OrderSaid(counts["order"])}.";
+
+    /// <summary>One order's counts, with the formula every one of them fits, or how much they grew each time the list doubled.</summary>
+    private static string OrderSaid(IReadOnlyList<long> counts)
+    {
+        var said = $"{Joined(counts.Select(count => count.ToString("N0", CultureInfo.InvariantCulture)))} times";
+        if (counts.All(count => count == 0)) return "no times at all";
+
+        var fitting = ComparisonFormulas.FirstOrDefault(formula => counts.Select((count, at) => (count, at)).All(pair => formula.Of(ComparisonCountSizes[pair.at]) == pair.count));
+        if (fitting.Said is not null) return $"{said} - {fitting.Said} each time";
+
+        return counts[^2] == 0 ? said : $"{said} - about {((double)counts[^1] / counts[^2]).ToString("0.0", CultureInfo.InvariantCulture)} times as many each time the list doubled";
+    }
+
+    private static string Joined(IEnumerable<string> parts)
+    {
+        var all = parts.ToList();
+        return all.Count == 1 ? all[0] : $"{string.Join(", ", all.SkipLast(1))} and {all[^1]}";
+    }
+
+    /// <summary>
+    /// Calls the sort with each list of the plan - its items each a Counted, which counts every comparison made with it
+    /// and compares as its number - and prints how many comparisons each took. A call that stops, or is still going after 2
+    /// seconds, ends the count, and nothing more is printed.
+    /// </summary>
+    private const string ComparisonsScript = PythonTrialHelpers + "\n\n" + """
+        import operator
+
+        target, name, plan_file = sys.argv[1], sys.argv[2], sys.argv[3]
+        with open(plan_file, encoding="utf-8") as given:
+            plan = json.load(given)
+
+        function = definitions(target)[name]
+
+        class Counted:
+            __slots__ = ("value",)
+            comparisons = 0
+
+            def __init__(self, value):
+                self.value = value
+
+            def __repr__(self):
+                return repr(self.value)
+
+        def value_of(other):
+            return other.value if isinstance(other, Counted) else other
+
+        def counting(compare):
+            def method(self, other):
+                Counted.comparisons += 1
+                return compare(self.value, value_of(other))
+            return method
+
+        for dunder, compare in [("__lt__", operator.lt), ("__le__", operator.le), ("__gt__", operator.gt),
+                                ("__ge__", operator.ge), ("__eq__", operator.eq), ("__ne__", operator.ne)]:
+            setattr(Counted, dunder, counting(compare))
+
+        for order in plan["orders"]:
+            for size in plan["sizes"]:
+                values = list(range(size, 0, -1)) if order == "reverse" else list(range(1, size + 1))
+                items = [Counted(value) for value in values]
+                arguments = {parameter: (items if role == "list" else len(items)) for parameter, role in plan["roles"].items()}
+                outcome = {"order": order, "size": size}
+
+                def call():
+                    try:
+                        Counted.comparisons = 0
+                        function(**arguments)
+                        outcome["comparisons"] = Counted.comparisons
+                    except BaseException as error:
+                        outcome["error"] = type(error).__name__
+
+                worker = threading.Thread(target=call, daemon=True)
+                worker.start()
+                worker.join(2)
+                if worker.is_alive() or "error" in outcome:
+                    say({"order": order, "size": size, "stopped": True})
+                    sys.exit(0)
+                say(outcome)
+        """;
+}

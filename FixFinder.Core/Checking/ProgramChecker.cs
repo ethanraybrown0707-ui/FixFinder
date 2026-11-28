@@ -2292,7 +2292,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Progress?.Invoke(CheckLane.Logic, "Calling the sorts and searches it recognised...");
                 var tried = await Analysis.Recognition.AlgorithmTrial.TryAsync(_recognised, program, runtime, cancellationToken, trialJdk?.Java);
-                _recognised = tried.Seen;
+
+                // A Python sort the trials found right is called again, its comparisons counted, to say how its work grows.
+                _recognised = program.Language == SourceLanguage.Python
+                    ? await Analysis.Recognition.AlgorithmTrial.CountComparisonsAsync(tried, program, runtime, cancellationToken)
+                    : tried.Seen;
                 foreach (var wrong in tried.Findings) Add(wrong);
                 triedWrong = tried.Findings.Count;
                 KeepTrials(tried.Seen, tried.Findings.Count);
