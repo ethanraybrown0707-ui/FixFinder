@@ -247,6 +247,15 @@ read all 22,798 functions a count made with Python's own `ast` module to the sam
 exactly alike; the other 155 differed only by their chained comparisons, which that count left as comparisons. It is
 closed until opened, and in a saved report and on the command line, as `complexity:` lines, too.
 
+**What the rest relies on most**, under the notes too, lists the functions of the file checked that the most of the
+program reaches - at most 5 - by the calls the code makes plainly, the same calls a finding's *What calls it* is read
+from: *`average` on line 1: called from 1 place, by `report`, and through it by 1 more*. They are ranked by how many of
+the program's functions, and its code at the top of a file, call them, themselves or out to four calls away, then by how
+many places call them; a function called from one place, by a caller nothing calls, is not listed. A mistake in one of
+these reaches the most of the program. It is read from the same code as the analyses, in Python, Java, C#, Go,
+JavaScript, C and C++, and is closed until opened, and in a saved report and on the command line, as `relied on:` lines,
+too.
+
 **What was looked for**, under the notes too, says what the check looked for and what came of it, then what it could not
 look at and why - said only from what ran, so finding nothing is said only where something looked. Under *Looked for*:
 building and running it, with what the syntax line says of it; the logic checks of each language, counted over the files

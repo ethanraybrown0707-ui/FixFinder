@@ -12,11 +12,22 @@ public sealed partial class ProgramChecker
     /// <summary>The program as its code was read, and which of its functions call which; null until it is read, or when it could not be.</summary>
     private (IrProgram Program, CallGraph Graph)? _callGraph;
 
-    /// <summary>Keeps which of the program's functions call which, from the program as its code was read.</summary>
-    private void KeepCallGraph(IrProgram program)
+    /// <summary>The functions of the file checked that the rest of the program relies on most, in words, most first.</summary>
+    private IReadOnlyList<string> _reliedOn = [];
+
+    /// <summary>
+    /// Keeps which of the program's functions call which, from the program as its code was read, and which functions of
+    /// the file checked the rest relies on most.
+    /// </summary>
+    private void KeepCallGraph(IrProgram program, string? chosenFile)
     {
         var graph = CallGraph.Of(program);
-        lock (_gate) _callGraph = (program, graph);
+        var reliedOn = graph.MostReliedOn(program, chosenFile);
+        lock (_gate)
+        {
+            _callGraph = (program, graph);
+            _reliedOn = reliedOn;
+        }
     }
 
     /// <summary>

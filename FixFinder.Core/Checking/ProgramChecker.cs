@@ -50,6 +50,12 @@ public sealed record CheckReport(
 
     /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
     public Coverage Coverage { get; init; } = Coverage.None;
+
+    /// <summary>
+    /// The functions of the file checked the rest of the program relies on most, most first, each in words - `average` on
+    /// line 1: called from 3 places, by `report` and `main`, and through them by 1 more; nothing when none is called much.
+    /// </summary>
+    public IReadOnlyList<string> ReliedOn { get; init; } = [];
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -207,7 +213,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
             {
-                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(),
+                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
             };
         }
     }
@@ -2055,7 +2061,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             return new CheckReport(Sorted(_findings), [.. _notes], "Not compiled or run - read as it was saved", logicSummary, null)
             {
-                Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(),
+                Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
             };
         }
     }
@@ -2198,7 +2204,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             }
 
             foreach (var problem in program.Problems) Log?.Invoke($"Following the values skipped {problem}");
-            KeepCallGraph(program);
+            KeepCallGraph(program, launch.ChosenFile);
             if (program.Problems.Count > 0)
                 NotLookedFor(CoveragePart.Values, $"Following every value through the code: {(program.Problems.Count == 1 ? "a part of it" : $"{program.Problems.Count} parts of it")} " +
                                                   $"could not be read, so {(program.Problems.Count == 1 ? "was" : "were")} not followed - {program.Problems[0].TrimEnd('.')}.");

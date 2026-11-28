@@ -128,6 +128,45 @@ public sealed class CallGraph
         return said;
     }
 
+    /// <summary>The most functions listed as relied on.</summary>
+    public const int MostReliedOnSaid = 5;
+
+    /// <summary>The most callers of a function named in its line of the list; past it, they are counted.</summary>
+    private const int MostCallersNamed = 3;
+
+    /// <summary>
+    /// The functions of <paramref name="chosenFile"/> the rest of the program relies on most, most first, each in words -
+    /// "`average` on line 1: called from 3 places, by `report` and `main`, and through them by 1 more" - ranked by how much
+    /// of the program reaches them, out to <see cref="FarthestCaller"/> calls away, then by how many places call them. Only
+    /// a function called from two places or more, or reached by two callers or more, is listed.
+    /// </summary>
+    public IReadOnlyList<string> MostReliedOn(IrProgram program, string? chosenFile)
+    {
+        bool InChosenFile(IrFunction function) => chosenFile is null ||
+            string.Equals(Path.GetFullPath(function.Span.File), Path.GetFullPath(chosenFile), StringComparison.OrdinalIgnoreCase);
+
+        var measured = program.AllFunctions
+            .Where(function => function.Name != IrFunction.ModuleBody && InChosenFile(function))
+            .Select(function => (Function: function, Calls: _callsInto[function].ToList(), Reached: CallersOf(function)))
+            .Where(relied => relied.Calls.Count >= 2 || relied.Reached.Count >= 2)
+            .OrderByDescending(relied => relied.Reached.Count).ThenByDescending(relied => relied.Calls.Count).ThenBy(relied => relied.Function.Span.Line)
+            .Take(MostReliedOnSaid);
+
+        return [.. measured.Select(relied => ReliedOnSaid(relied.Function, relied.Calls, relied.Reached))];
+    }
+
+    private static string ReliedOnSaid(IrFunction function, IReadOnlyList<CallMade> calls, IReadOnlyList<CalledBy> reached)
+    {
+        var direct = reached.Where(caller => caller.Through is null).Select(caller => NameOf(caller.Caller)).ToList();
+        var named = direct.Count > MostCallersNamed
+            ? $"{string.Join(", ", direct.Take(MostCallersNamed))} and {direct.Count - MostCallersNamed} more"
+            : direct.Count == 1 ? direct[0] : $"{string.Join(", ", direct.SkipLast(1))} and {direct[^1]}";
+        var through = reached.Count - direct.Count;
+
+        return $"{NameOf(function)} on line {function.Span.Line}: called from {calls.Count} {(calls.Count == 1 ? "place" : "places")}, by {named}" +
+               (through > 0 ? $", and through {(direct.Count == 1 ? "it" : "them")} by {through} more" : "");
+    }
+
     /// <summary>A function as a person reads it: its name as code - with its class, for a method - or the code at the top of its file.</summary>
     public static string NameOf(IrFunction function) => function.Name == IrFunction.ModuleBody
         ? $"the code at the top of {Path.GetFileName(function.Span.File)}"

@@ -112,6 +112,9 @@ public partial class MainWindow : Window
     /// <summary>What the last check looked for, and what it could not, for the saved report.</summary>
     private Coverage _coverage = Coverage.None;
 
+    /// <summary>The functions of the file checked the rest relies on most, as the last check said them, for the saved report.</summary>
+    private IReadOnlyList<string> _reliedOn = [];
+
     /// <summary>The files naming a project's libraries that a folder's check has already asked about, or restored, so each is done once.</summary>
     private readonly HashSet<string> _manifestsSeenInFolder = new(StringComparer.OrdinalIgnoreCase);
 
@@ -683,6 +686,8 @@ public partial class MainWindow : Window
         _complexity = [];
         CoverageExpander.Visibility = Visibility.Collapsed;
         _coverage = Coverage.None;
+        ReliedOnExpander.Visibility = Visibility.Collapsed;
+        _reliedOn = [];
         CopyReportButton.IsEnabled = false;
         SaveReportButton.IsEnabled = false;
         HealthPanel.Visibility = Visibility.Collapsed;
@@ -712,6 +717,14 @@ public partial class MainWindow : Window
         ComplexityList.ItemsSource = complexity;
         ComplexityExpander.Visibility = complexity.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _complexity = complexity;
+    }
+
+    /// <summary>Lists the functions of the file checked the rest relies on most, closed until opened; hidden when none is called much.</summary>
+    private void ShowReliedOn(IReadOnlyList<string> reliedOn)
+    {
+        ReliedOnList.ItemsSource = reliedOn;
+        ReliedOnExpander.Visibility = reliedOn.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _reliedOn = reliedOn;
     }
 
     /// <summary>Lists what the check looked for, and what it could not look at, closed until opened.</summary>
@@ -756,6 +769,7 @@ public partial class MainWindow : Window
         ShowRecognised(report.Recognised);
         ShowFileMap(report.FileMap);
         ShowComplexity(report.Complexity);
+        ShowReliedOn(report.ReliedOn);
         ShowCoverage(report.Coverage);
 
         // Said only after a full check: reading the code again on a save leaves out what building and running it finds.
@@ -880,6 +894,7 @@ public partial class MainWindow : Window
             FileMap = _fileMap,
             Complexity = _complexity,
             Coverage = _coverage,
+            ReliedOn = _reliedOn,
             Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
             Findings = [.. _findings.Select(row => row.Finding)],
             SinceLastCheck = _comparison,
@@ -1162,6 +1177,7 @@ public partial class MainWindow : Window
         ShowRecognised(report.Recognised);
         ShowFileMap(report.FileMap);
         ShowComplexity(report.Complexity);
+        ShowReliedOn(report.ReliedOn);
         ShowCoverage(report.Coverage);
 
         // Only read, so it is not set beside a check that compiled and ran the program, nor given a health that leaves out

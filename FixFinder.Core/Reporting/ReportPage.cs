@@ -47,6 +47,9 @@ public sealed record ReportPage
     /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
     public Checking.Coverage Coverage { get; init; } = Checking.Coverage.None;
 
+    /// <summary>The functions of the file checked the rest of the program relies on most, most first.</summary>
+    public IReadOnlyList<string> ReliedOn { get; init; } = [];
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -157,6 +160,15 @@ public sealed record ReportPage
                 .Append("function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each ")
                 .Append("<code>&amp;&amp;</code> and <code>||</code> - <code>and</code> and <code>or</code> in Python.</p>\n<ul>\n");
             foreach (var complex in Complexity) page.Append("<li>").Append(Prose(complex)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (ReliedOn.Count > 0)
+        {
+            page.Append("<section class=\"relied\">\n<h2>What the rest relies on most</h2>\n")
+                .Append("<p class=\"intro\">The functions of the file checked that the most of the program calls, itself or through what calls ")
+                .Append("them - read from the calls the code makes plainly - so a mistake in one reaches the most.</p>\n<ul>\n");
+            foreach (var relied in ReliedOn) page.Append("<li>").Append(Prose(relied)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }
 

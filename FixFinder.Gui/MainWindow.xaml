@@ -1124,6 +1124,21 @@
                     </ItemsControl>
                 </Expander>
 
+                <!-- The functions of the file checked the rest of the program relies on most: closed until opened. -->
+                <Expander x:Name="ReliedOnExpander" AutomationProperties.AutomationId="ReliedOnExpander" IsExpanded="False" Visibility="Collapsed"
+                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                          Header="What the rest relies on most"
+                          ToolTip="The functions of the file checked that the most of the program calls, itself or through what calls them - read from the calls the code makes plainly - so a mistake in one reaches the most.">
+                    <ItemsControl x:Name="ReliedOnList" AutomationProperties.AutomationId="ReliedOnList" Margin="0,6,0,0" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+
                 <!-- What the check looked for, and what it could not look at: closed until opened. -->
                 <Expander x:Name="CoverageExpander" AutomationProperties.AutomationId="CoverageExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"

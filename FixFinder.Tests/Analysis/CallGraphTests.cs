@@ -13,7 +13,8 @@ namespace FixFinder.Tests;
 /// <summary>
 /// Which of a program's own functions call which, from the calls its code makes plainly, in each language's own reading
 /// of it: what calls a function, nearest first, out to the code at the top of the file; a function calling itself and a
-/// call that names no one function are left out; and a finding in a function says what calls it.
+/// call that names no one function are left out; a finding in a function says what calls it; and the functions the rest
+/// relies on most are listed, most first.
 /// </summary>
 public class CallGraphTests : IDisposable
 {
@@ -152,6 +153,47 @@ public class CallGraphTests : IDisposable
         Assert.Equal("and 2 more", said[^1]);
     }
 
+    /// <summary>
+    /// The functions the rest relies on most come first by how much of the program reaches them, and one called from one
+    /// place by one caller is not listed.
+    /// </summary>
+    [Fact]
+    public async Task TheFunctionsTheRestReliesOnMostAreListedMostFirst()
+    {
+        var read = await ReadAsync("marks.js", """
+            function average(marks) {
+                return marks.reduce((a, b) => a + b, 0) / marks.length;
+            }
+
+            function report(marks) {
+                console.log(average(marks));
+            }
+
+            function main() {
+                report([]);
+                report([70, 80]);
+            }
+
+            main();
+            """);
+        var (program, path) = read!.Value;
+
+        Assert.Equal(["`average` on line 1: called from 1 place, by `report`, and through it by 2 more",
+                      "`report` on line 5: called from 2 places, by `main`, and through it by 1 more"],
+                     CallGraph.Of(program).MostReliedOn(program, path));
+    }
+
+    [Fact]
+    public async Task ManyCallersAreNamedUpToThreeAndCounted()
+    {
+        var callers = string.Join("\n", Enumerable.Range(1, 5).Select(number => $"function caller{number}() {{ return shared(); }}"));
+        var read = await ReadAsync("many.js", $"function shared() {{\n    return 1;\n}}\n{callers}\n");
+        var (program, path) = read!.Value;
+
+        Assert.Equal(["`shared` on line 1: called from 5 places, by `caller1`, `caller2`, `caller3` and 2 more"],
+                     CallGraph.Of(program).MostReliedOn(program, path));
+    }
+
     /// <summary>A finding the check makes in a function is given what calls it, in the report and on the saved page.</summary>
     [Fact]
     public async Task AFindingInAFunctionSaysWhatCallsIt()
@@ -176,5 +218,14 @@ public class CallGraphTests : IDisposable
             Findings = [divided],
         }.ToHtml();
         Assert.Contains("<h4>What calls it</h4>\n<ul>\n<li><code>report</code>, on line 9</li>\n", page, StringComparison.Ordinal);
+
+        Assert.Equal(["`average` on line 1: called from 1 place, by `report`, and through it by 1 more"], report.ReliedOn);
+        var reliedPage = new ReportPage
+        {
+            Program = "average.py", Language = "Python", CheckedAt = DateTimeOffset.Now, SyntaxSummary = report.SyntaxSummary, LogicSummary = report.LogicSummary,
+            Findings = [], ReliedOn = report.ReliedOn,
+        }.ToHtml();
+        Assert.Contains("<h2>What the rest relies on most</h2>", reliedPage, StringComparison.Ordinal);
+        Assert.Contains("<li><code>average</code> on line 1: called from 1 place, by <code>report</code>, and through it by 1 more</li>", reliedPage, StringComparison.Ordinal);
     }
 }
