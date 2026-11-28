@@ -68,6 +68,13 @@ public static partial class AlgorithmTrial
     /// Lists to find the largest or smallest of - never empty, which has neither: of one, of two either way, mixed, all
     /// below zero, all above zero, with repeats, and largest and smallest at either end.
     /// </summary>
+    /// <summary>
+    /// Lists to take the average of, shortest first, none empty: of one item, of two with an average with a fraction and
+    /// one without, of two either side of 0, of four, and of five - so a total given back, or an average with its fraction
+    /// dropped, comes out wrong on the second or the third.
+    /// </summary>
+    private static readonly int[][] ToAverage = [[5], [2, 4], [7, 8], [-3, 3], [1, 2, 3, 4], [10, 20, 30, 40, 50]];
+
     private static readonly int[][] ToFindTheExtremeOf = [[5], [1, 2], [2, 1], [3, 1, 2], [-3, -7, -1], [4, 9, 6], [4, 4], [7, -3, 0, 12, -3], [12, 0, 7, -3]];
 
     /// <summary>
@@ -221,11 +228,16 @@ public static partial class AlgorithmTrial
             : recognition.IsMerge ? recognition.SecondList is null
             : recognition.IsInOrderTest ? recognition.OutOfOrder is null || recognition.Gives != SearchGives.Truth
             : recognition.IsPalindromeTest ? recognition.Gives != SearchGives.Truth
+            : recognition.IsAverage ? false
             : !recognition.IsSort && (recognition.Sought is null || recognition.Gives is null))
             return null;
 
         var function = language == SourceLanguage.Java ? JavaMethod(recognition, program) : TopLevelFunction(recognition, program);
         if (function is null || function.IsAsync || function.IsGenerator) return null;
+
+        // A Java average is called only when it gives back a number with a fraction: one declared to give back an int was
+        // written to give the whole number.
+        if (language == SourceLanguage.Java && recognition.IsAverage && function.ReturnType.Name is not ("double" or "float" or "Double" or "Float")) return null;
 
         var roles = new List<(string Name, string? Role)>();
         foreach (var parameter in function.Parameters)
@@ -250,7 +262,8 @@ public static partial class AlgorithmTrial
 
         // A length is given as the list's; a word has none of its own to give.
         if (recognition.IsPalindromeTest) return roles.Any(role => role.Role == "text") && roles.All(role => role.Role != "length") ? roles : null;
-        return roles.Any(role => role.Role == "list") && (recognition.IsSort || recognition.IsExtreme || recognition.IsReversal || recognition.IsInOrderTest || roles.Any(role => role.Role == "sought")) ? roles : null;
+        return roles.Any(role => role.Role == "list") && (recognition.IsSort || recognition.IsExtreme || recognition.IsReversal || recognition.IsInOrderTest || recognition.IsAverage ||
+                                                          roles.Any(role => role.Role == "sought")) ? roles : null;
     }
 
     /// <summary>
@@ -267,6 +280,7 @@ public static partial class AlgorithmTrial
             : recognition.IsInOrderTest ? ToCheckOrder.Select(list => new Trial(list, null)).ToList()
             : recognition.IsPalindromeTest ? ToTestAsPalindromes.Select(word => new Trial([], null, Text: word)).ToList()
             : recognition.IsExtreme ? ToFindTheExtremeOf.Select(list => new Trial(list, null)).ToList()
+            : recognition.IsAverage ? ToAverage.Select(list => new Trial(list, null)).ToList()
             : recognition.IsPrimeTest ? Enumerable.Range(0, HighestNumberTried + 1).Select(number => new Trial([], null, number)).ToList()
             : recognition.IsLeapYearTest ? YearsTried.Select(year => new Trial([], null, year)).ToList()
             : recognition.IsFactorial ? FactorialsTried.Select(number => new Trial([], null, number)).ToList()
@@ -289,6 +303,7 @@ public static partial class AlgorithmTrial
             : recognition.IsInOrderTest ? JudgeInOrderTest(recognition, results)
             : recognition.IsPalindromeTest ? JudgePalindromeTest(recognition, results)
             : recognition.IsExtreme ? JudgeExtreme(recognition, results)
+            : recognition.IsAverage ? JudgeAverage(recognition, results)
             : recognition.IsPrimeTest ? JudgePrimeTest(recognition, results)
             : recognition.IsLeapYearTest ? JudgeLeapYearTest(recognition, results)
             : recognition.IsFactorial ? JudgeFactorial(recognition, results)
@@ -522,6 +537,35 @@ public static partial class AlgorithmTrial
     }
 
     /// <summary>
+    /// Whether each list's answer was its average - its items added up and divided by how many there are - and the first
+    /// that was not, saying so when what came back was the items added up, or the average with its fraction dropped.
+    /// </summary>
+    private static (string? Said, string? Broken) JudgeAverage(AlgorithmSeen recognition, IReadOnlyList<Result> results)
+    {
+        var name = $"`{recognition.Function}`";
+        foreach (var result in results)
+        {
+            var list = Show(result.Trial.List);
+            var total = result.Trial.List.Sum();
+            var average = (double)total / result.Trial.List.Length;
+            if (result.Error is { } error) return Broken($"Called with {list}, {name} stopped with {error}");
+            if (result.Returned is not { ValueKind: JsonValueKind.Number } returned || !returned.TryGetDouble(out var given)) return (null, null);
+            if (Math.Abs(given - average) <= 1e-9) continue;
+
+            var whatItIs = given == total ? " - the items added up, not divided by how many there are"
+                : given == Math.Floor(average) ? " - the average with its fraction dropped"
+                : "";
+            return Broken($"Called with {list}, {name} gave {Number(given)}{whatItIs} - but the average of {list} is {Number(average)}");
+        }
+
+        return ($"Called with {results.Count} lists of Axiom's own - of one item and more, with averages with a fraction and without, and below " +
+                "zero - it gave the average of each.", null);
+
+        static (string?, string?) Broken(string what) => (what + ".", what);
+        static string Number(double value) => value.ToString("0.############", System.Globalization.CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
     /// Whether each number's answer was whether it is prime - and the first that was not, with why: 1 is not prime, 9
     /// is 3 times 3, 7 is prime.
     /// </summary>
@@ -734,6 +778,7 @@ public static partial class AlgorithmTrial
             : recognition.IsMerge ? "algorithm-merge-wrong"
             : recognition.IsInOrderTest ? "algorithm-in-order-wrong"
             : recognition.IsPalindromeTest ? "algorithm-palindrome-wrong"
+            : recognition.IsAverage ? "algorithm-average-wrong"
             : recognition.IsUndoingPair ? "algorithm-round-trip-wrong" : "algorithm-search-wrong";
         var guide = Guidebook.For(recognition.File, FindingKind.Logic, rule);
         return new Finding
@@ -754,6 +799,7 @@ public static partial class AlgorithmTrial
                 : recognition.IsMerge ? $"`{recognition.Function}` does not merge every pair of lists"
                 : recognition.IsInOrderTest ? $"`{recognition.Function}` does not say rightly which lists are in order"
                 : recognition.IsPalindromeTest ? $"`{recognition.Function}` does not say rightly which words are palindromes"
+                : recognition.IsAverage ? $"`{recognition.Function}` does not give back the average of every list"
                 : recognition.IsUndoingPair ? $"`{recognition.Function}` and `{recognition.UndoneBy}` do not undo each other"
                 : $"`{recognition.Function}` does not find every value",
             Explanation = $"`{recognition.Function}` looks like {recognition.Algorithm}. {broken}. {guide.Explanation}",
@@ -984,6 +1030,8 @@ public static partial class AlgorithmTrial
                 return written.append("]").toString();
             }
             if (value instanceof Boolean || value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte) return value.toString();
+            if ((value instanceof Double || value instanceof Float) && !Double.isNaN(((Number) value).doubleValue()) && !Double.isInfinite(((Number) value).doubleValue()))
+                return value.toString();
             if (value instanceof int[]) {
                 StringBuilder written = new StringBuilder("[");
                 int[] items = (int[]) value;

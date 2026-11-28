@@ -105,6 +105,9 @@ public sealed record AlgorithmSeen(string File, int Line, string Function, strin
     /// <summary>Whether it is given a number on its own, with no list: a prime test, a leap-year test, a factorial or the Fibonacci numbers.</summary>
     public bool IsGivenANumber => IsNumberTest || IsFactorial || IsFibonacci;
 
+    /// <summary>Whether it is an average, whose answer for a list is its items added up and divided by how many there are.</summary>
+    public bool IsAverage => Algorithm == AlgorithmRecognition.Average;
+
     /// <summary>Whether it is a reversal, whose result is the same items in the opposite order.</summary>
     public bool IsReversal => Algorithm == AlgorithmRecognition.Reversal;
 
@@ -157,6 +160,8 @@ public static partial class AlgorithmRecognition
     public const string InOrderTest = "a test of whether a list is in order";
 
     public const string PalindromeTest = "a palindrome test";
+
+    public const string Average = "an average";
 
     /// <summary>
     /// The code's own words for an expression read as something else - items.get(j) read as items[j] - while a program
@@ -361,6 +366,7 @@ public static partial class AlgorithmRecognition
         MergeOf,
         InOrderTestOf,
         PalindromeTestOf,
+        AverageOf,
     ];
 
     /// <summary>
@@ -1148,6 +1154,65 @@ public static partial class AlgorithmRecognition
     private const string GreatestCommonDivisorAdvice =
         "Euclid's algorithm: the greatest number dividing both a and b is the greatest dividing both b and a % b, so the " +
         "pair can be replaced by that one until the second is 0 - every number divides 0 - when the first is the answer.";
+
+    /// <summary>The words of a function's name that say it gives an average.</summary>
+    private static readonly HashSet<string> AverageWords = new(StringComparer.Ordinal) { "average", "mean", "avg" };
+
+    /// <summary>
+    /// The words of a name that say its average is of another kind - geometric, weighted, moving - or that it is not an
+    /// average at all, though it says mean or average: a median, a mode, a mean squared error, a deviation from the mean.
+    /// </summary>
+    private static readonly HashSet<string> NotTheArithmeticMean = new(StringComparer.Ordinal)
+    {
+        "geometric", "harmonic", "weighted", "moving", "rolling", "running", "cumulative", "exponential", "median", "mode",
+        "squared", "square", "root", "error", "deviation", "variance", "weight", "weights",
+    };
+
+    /// <summary>
+    /// A function whose name says it gives an average - average, mean or avg among its words: average, calculate_mean,
+    /// getAverage - given one list, whose items it adds up: Python's sum of the list, or a loop adding each item to a name
+    /// - total += item, total = total + items[i]. The name says what it is meant to give and the code that it adds the
+    /// items, so it can be called with lists whose averages are known. One whose name says another kind of mean, or a
+    /// median or a mode, is none of it.
+    /// </summary>
+    private static Found? AverageOf(IrFunction function, IReadOnlyList<Stmt> statements)
+    {
+        var words = WordsOf(function.Name);
+        if (!words.Any(AverageWords.Contains) || words.Any(NotTheArithmeticMean.Contains)) return null;
+        if (function.Parameters is not [{ Default: null, Kind: ParameterKind.Normal, Name: var list }]) return null;
+
+        var said = $"its name says it gives an average, and it adds up the items of `{list}`";
+        foreach (var call in statements.SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>())
+        {
+            if (call is { Callee: Name { Identifier: "sum" }, Arguments: [{ Value: Name { Identifier: var summed } }] } && summed == list)
+                return new Found(call.Span.Line, Average, $"{said} with `{Shown(call)}`", AverageAdvice, list);
+        }
+
+        foreach (var loop in statements.Where(IsLoop))
+        {
+            var stepped = SteppedByOne(loop);
+            foreach (var (_, total, value, _) in Writes(IrWalk.Statements(Body(loop))))
+            {
+                if (total is null || value is not Binary { Operator: BinaryOperator.Add } added) continue;
+                var item = added.Left is Name { Identifier: var left } && left == total ? added.Right
+                    : added.Right is Name { Identifier: var right } && right == total ? added.Left : null;
+
+                var isAnItemOfTheList = loop is ForEach { Target: Name each, Items: Name { Identifier: var walked } } && walked == list &&
+                                        item is Name { Identifier: var named } && named == each.Identifier ||
+                                        item is ElementAccess { Target: Name { Identifier: var indexed }, Key: Name key } && indexed == list && stepped.Contains(key.Identifier);
+                if (!isAnItemOfTheList) continue;
+
+                return new Found(loop.Span.Line, Average, $"{said}, adding each to `{total}`", AverageAdvice, list);
+            }
+        }
+
+        return null;
+    }
+
+    private const string AverageAdvice =
+        "The average of a list is its items added up and divided by how many there are, so the total has to be divided - by the " +
+        "list's length, not one more or one less - and divided as a number with a fraction: the average of 7 and 8 is 7.5, which " +
+        "whole-number division makes 7. A list with no items has no average, so the length has to be more than 0.";
 
     private const string FactorialAdvice =
         "n factorial is 1 times 2 times each number up to n, so the product has to start at 1 and take in n itself; 0 factorial " +

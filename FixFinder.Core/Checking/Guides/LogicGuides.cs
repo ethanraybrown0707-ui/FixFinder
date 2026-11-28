@@ -76,6 +76,17 @@ internal static class LogicGuides
             + "such as max and min, which start from the list itself.",
             ""),
 
+        GuideFor(["algorithm-average-wrong"], "An average that is not the average",
+            "The function's name says it gives an average, and its code adds up the items of its list - so Axiom called it "
+            + "with lists of its own, never empty, whose averages are known, and looked at what came back. For one of them it "
+            + "was not the average - the items added up, divided by how many there are - or the call stopped with an error.",
+            "A total given back for an average, or an average whose fraction whole-number division dropped, is a number that "
+            + "looks right and is wrong, and everything worked out from it is wrong with it.",
+            "Divide the total by how many items there are - len(items) in Python, items.length in JavaScript and Java - and "
+            + "divide as numbers with a fraction: / and not // in Python, and in Java a double on one side, (double) total / "
+            + "items.length.",
+            ""),
+
         GuideFor(["algorithm-prime-wrong"], "A prime test that gives a wrong answer",
             "The function is written the way a prime test is written - it tries numbers as divisors, and says not prime at the "
             + "first that divides exactly - so Axiom called it with every number from 0 to 30 and set each answer beside "
