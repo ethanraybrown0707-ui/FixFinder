@@ -20,6 +20,12 @@ public static partial class AlgorithmTrial
     /// <summary>The lengths a sort's comparisons are counted at, each twice the one before.</summary>
     private static readonly int[] ComparisonCountSizes = [8, 16, 32, 64, 128];
 
+    /// <summary>
+    /// The lengths the formula every count fits is worked out for, far past those counted: what the same formula gives
+    /// there, if the sort keeps to it - worked out from it, not counted.
+    /// </summary>
+    private static readonly long[] ForecastSizes = [1_000, 1_000_000];
+
     private const string ComparisonsFile = "fixfinder_comparisons.py";
 
     /// <summary>The formulas a count of comparisons is set beside, in the order they are tried, each of the list's length n.</summary>
@@ -112,8 +118,9 @@ public static partial class AlgorithmTrial
 
     /// <summary>
     /// The counts in words: "Its comparisons counted, with lists in reverse order of 8, 16, 32, 64 and 128 items it
-    /// compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time - and with lists already in order 7, 15,
-    /// 31, 63 and 127 times - n-1 each time."
+    /// compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so 499,500 for 1,000 items and
+    /// 499,999,500,000 for 1,000,000 items if it keeps to it - and with lists already in order 7, 15, 31, 63 and 127 times
+    /// - n-1 each time, so 999 for 1,000 items and 999,999 for 1,000,000 items if it keeps to it."
     /// </summary>
     private static string ComparisonsSaid(IReadOnlyDictionary<string, IReadOnlyList<long>> counts) =>
         $"Its comparisons counted, with lists in reverse order of {Joined(ComparisonCountSizes.Select(size => size.ToString("N0", CultureInfo.InvariantCulture)))} items it compared items " +
@@ -126,7 +133,11 @@ public static partial class AlgorithmTrial
         if (counts.All(count => count == 0)) return "no times at all";
 
         var fitting = ComparisonFormulas.FirstOrDefault(formula => counts.Select((count, at) => (count, at)).All(pair => formula.Of(ComparisonCountSizes[pair.at]) == pair.count));
-        if (fitting.Said is not null) return $"{said} - {fitting.Said} each time";
+        if (fitting.Said is not null)
+        {
+            var forecast = ForecastSizes.Select(size => $"{fitting.Of(size).ToString("N0", CultureInfo.InvariantCulture)} for {size.ToString("N0", CultureInfo.InvariantCulture)} items").ToList();
+            return $"{said} - {fitting.Said} each time, so {forecast[0]} and {forecast[1]} if it keeps to it";
+        }
 
         return counts[^2] == 0 ? said : $"{said} - about {((double)counts[^1] / counts[^2]).ToString("0.0", CultureInfo.InvariantCulture)} times as many each time the list doubled";
     }
