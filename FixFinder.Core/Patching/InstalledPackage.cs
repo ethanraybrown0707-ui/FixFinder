@@ -150,7 +150,7 @@ public static class InstalledPackages
                 Ecosystem = "the Go module cache",
                 Caveat =
                     $"Go keeps {module} read-only in the module cache on purpose, so writing here " +
-                    "will be refused. Run `go mod vendor` and FixFinder will patch the writable " +
+                    "will be refused. Run `go mod vendor` and Axiom will patch the writable " +
                     "copy in your project instead.",
             };
         }

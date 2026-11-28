@@ -119,7 +119,7 @@ public static partial class IdeLibraries
             if (root.Attribute("url")?.Value is not { } url) continue;
 
             if (Expand(url, project, module, mavenRepository) is { } path) take(path);
-            else missing.Add(new MissingLibrary(library.Attribute("name")?.Value ?? url, $"IntelliJ names it as {url}, somewhere FixFinder cannot find"));
+            else missing.Add(new MissingLibrary(library.Attribute("name")?.Value ?? url, $"IntelliJ names it as {url}, somewhere Axiom cannot find"));
         }
 
         foreach (var directory in library.Elements().Where(element => element.Name.LocalName == "jarDirectory"))

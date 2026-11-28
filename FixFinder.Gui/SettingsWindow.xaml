@@ -4,7 +4,7 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="FixFinder settings" Width="700" Height="760" MinHeight="420" MinWidth="520"
+        Title="Axiom settings" Width="700" Height="760" MinHeight="420" MinWidth="520"
         Icon="Assets/FixFinder.ico"
         FontFamily="Segoe UI" FontSize="13"
         Background="{DynamicResource PageBrush}" Foreground="{DynamicResource TextBrush}"
@@ -53,7 +53,7 @@
 
                 <GroupBox Header="Appearance" Margin="0,0,0,12">
                     <StackPanel Margin="4">
-                        <TextBlock Text="Which colours FixFinder uses. It changes at once - nothing is checked again."
+                        <TextBlock Text="Which colours Axiom uses. It changes at once - nothing is checked again."
                                    Style="{StaticResource Hint}" Margin="0,0,0,8"/>
                         <ComboBox x:Name="AppearanceBox" Width="160" HorizontalAlignment="Left"
                                   SelectionChanged="Appearance_Changed"
@@ -74,7 +74,7 @@
                                    AutomationProperties.AutomationId="ToolchainsText"
                                    FontFamily="{StaticResource CodeFont}" FontSize="11" TextWrapping="Wrap"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0"
-                                   Text="Python and JavaScript need only their interpreter. C, C++, Java, C# and Go are compiled first, so they need a compiler. FixFinder finds Visual Studio, the JDKs, and the Pythons, Gos and Node.js installs in the places their installers put them by itself, so those do not have to be on PATH; the .NET SDK's dotnet does."/>
+                                   Text="Python and JavaScript need only their interpreter. C, C++, Java, C# and Go are compiled first, so they need a compiler. Axiom finds Visual Studio, the JDKs, and the Pythons, Gos and Node.js installs in the places their installers put them by itself, so those do not have to be on PATH; the .NET SDK's dotnet does."/>
                     </StackPanel>
                 </GroupBox>
 
@@ -117,7 +117,7 @@
                                        Style="{StaticResource Hint}"/>
 
                             <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Hint}" Margin="0,4,0,8"
-                                       Text="Create a fine-grained token with NO permissions selected at all. FixFinder only reads public issues, and a token with no scopes still raises search from 10 requests a minute to 30, and everything else from 60 an hour to 5000. Do not paste a token with repo access - it would grant far more than this tool needs."/>
+                                       Text="Create a fine-grained token with NO permissions selected at all. Axiom only reads public issues, and a token with no scopes still raises search from 10 requests a minute to 30, and everything else from 60 an hour to 5000. Do not paste a token with repo access - it would grant far more than this tool needs."/>
 
                             <TextBlock Grid.Row="3" Grid.Column="0" Text="Stack Apps key" Style="{StaticResource FieldLabel}"/>
                             <PasswordBox Grid.Row="3" Grid.Column="1" x:Name="StackExchangeKeyBox"
@@ -162,7 +162,7 @@
                         <GroupBox Header="Runs" Margin="0,0,0,12">
                             <StackPanel Margin="4">
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
-                                           Text="How long a run of a program is given before FixFinder stops it - the program's own run, and each run of a copy it tries a change in. Go and C# are built first, and their build is given six minutes, as Go's first build compiles its standard library."/>
+                                           Text="How long a run of a program is given before Axiom stops it - the program's own run, and each run of a copy it tries a change in. Go and C# are built first, and their build is given six minutes, as Go's first build compiles its standard library."/>
                                 <ComboBox x:Name="RunTimeLimitBox" Width="160" HorizontalAlignment="Left"
                                           SelectionChanged="RunTimeLimit_Changed"
                                           AutomationProperties.AutomationId="RunTimeLimitBox"
@@ -172,14 +172,14 @@
                                           Content="Let a program with a window run until I close it" Margin="0,14,0,0"
                                           Checked="WindowsRunUntilClosed_Changed" Unchecked="WindowsRunUntilClosed_Changed"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,4,0,0"
-                                           Text="A program with a window - JavaFX, Swing, tkinter, turtle, pygame and the like - then stays open for you to use, and FixFinder checks what it did once you close it. Otherwise it is stopped when its time is up. A folder's programs are each given the usual time, so the folder is not held up."/>
+                                           Text="A program with a window - JavaFX, Swing, tkinter, turtle, pygame and the like - then stays open for you to use, and Axiom checks what it did once you close it. Otherwise it is stopped when its time is up. A folder's programs are each given the usual time, so the folder is not held up."/>
                             </StackPanel>
                         </GroupBox>
 
                         <GroupBox Header="Libraries" Margin="0,0,0,12">
                             <StackPanel Margin="4">
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
-                                           Text="When a project's requirements.txt, package.json, go.mod or pubspec.yaml names libraries that are not on this computer, FixFinder can restore them before checking - with pip, npm, go or dart pub, which download them from the internet. Checking never downloads anything by itself."/>
+                                           Text="When a project's requirements.txt, package.json, go.mod or pubspec.yaml names libraries that are not on this computer, Axiom can restore them before checking - with pip, npm, go or dart pub, which download them from the internet. Checking never downloads anything by itself."/>
                                 <ComboBox x:Name="RestoreLibrariesBox" Width="260" HorizontalAlignment="Left"
                                           SelectionChanged="RestoreLibraries_Changed"
                                           AutomationProperties.AutomationId="RestoreLibrariesBox"

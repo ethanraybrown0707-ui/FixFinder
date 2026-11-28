@@ -119,7 +119,7 @@ public static partial class CompiledLanguages
             "Install one of:\n" +
             "  •  Visual Studio Build Tools (gives you cl.exe)\n" +
             "  •  MSYS2, MinGW-w64 or LLVM (gives you gcc or clang on PATH)\n\n" +
-            "FixFinder finds Visual Studio automatically, so it does not need to be on PATH.");
+            "Axiom finds Visual Studio automatically, so it does not need to be on PATH.");
     }
 
     /// <summary>
@@ -142,7 +142,7 @@ public static partial class CompiledLanguages
         if (build.FlagsShown.Length > 0) given.Add(build.FlagsShown);
 
         var notFollowed = build.NotFollowed.Count > 0
-            ? $" What its {build.BuildFileName} does that FixFinder did not: {string.Join("; ", build.NotFollowed)}."
+            ? $" What its {build.BuildFileName} does that Axiom did not: {string.Join("; ", build.NotFollowed)}."
             : "";
 
         return $"Building it as its {build.BuildFileName} builds {build.Program}{(sources.Count > 1 ? "," : "")}{Along(sources)}" +
@@ -158,9 +158,9 @@ public static partial class CompiledLanguages
         var text = string.Join("\r\n",
         [
             "@echo off",
-            "rem Written by FixFinder. cl.exe cannot run until vcvarsall has set up the environment.",
+            "rem Written by Axiom. cl.exe cannot run until vcvarsall has set up the environment.",
             $"call \"{vcvarsall}\" x64 >nul",
-            "if errorlevel 1 (echo FixFinder: could not set up the MSVC environment & exit /b 1)",
+            "if errorlevel 1 (echo Axiom: could not set up the MSVC environment & exit /b 1)",
             $"cd /d \"{output.TrimEnd(Path.DirectorySeparatorChar)}\"",
             $"cl {flags} /Fe:\"{Path.GetFileName(exe)}\" {Quoted(sources)}{build?.MsvcLinkFlags}",
             "exit /b %errorlevel%",
@@ -215,9 +215,9 @@ public static partial class CompiledLanguages
         File.WriteAllText(batch, string.Join("\r\n",
         [
             "@echo off",
-            "rem Written by FixFinder: the same build with AddressSanitizer, to find where a silent crash happened.",
+            "rem Written by Axiom: the same build with AddressSanitizer, to find where a silent crash happened.",
             $"call \"{vcvarsall}\" x64 >nul",
-            "if errorlevel 1 (echo FixFinder: could not set up the MSVC environment & exit /b 1)",
+            "if errorlevel 1 (echo Axiom: could not set up the MSVC environment & exit /b 1)",
             $"cd /d \"{output}\"",
             "where clang_rt.asan_dynamic-x86_64.dll >nul 2>nul",
             "if errorlevel 1 goto without_sanitizer",
@@ -227,7 +227,7 @@ public static partial class CompiledLanguages
             ":without_sanitizer",
             cpp
                 ? $"rem No AddressSanitizer here: the terminate handler alone can still say what ended a C++ program.\r\ncl {flags} /Fe:\"{Path.GetFileName(exe)}\" {sources}{build?.MsvcLinkFlags}\r\nexit /b %errorlevel%"
-                : "echo FixFinder: the AddressSanitizer runtime was not found & exit /b 1",
+                : "echo Axiom: the AddressSanitizer runtime was not found & exit /b 1",
             "",
         ]), new UTF8Encoding(false));
 

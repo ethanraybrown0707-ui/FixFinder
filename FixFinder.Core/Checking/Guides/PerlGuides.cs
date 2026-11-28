@@ -116,7 +116,7 @@ internal static class PerlGuides
 
         Refused(@"^Can't locate \S+\.pm in @INC",
             "Perl could not find the module this line uses - it is not installed on this computer, or its name is spelt differently. " +
-            "FixFinder never installs anything itself.",
+            "Axiom never installs anything itself.",
             "Check the module's name, and install it if it is needed - Perl's message names the module to install.",
             """
             use strict;

@@ -65,7 +65,7 @@ public sealed record ReportPage
     public const int MostOutputLines = 400;
 
     /// <summary>A name to save the page as: "Marks.java - FixFinder report.html".</summary>
-    public string SuggestedFileName => $"{Program} - FixFinder report.html";
+    public string SuggestedFileName => $"{Program} - Axiom report.html";
 
     public string ToHtml()
     {
@@ -76,11 +76,11 @@ public sealed record ReportPage
 
         page.Append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-            .Append("<meta name=\"generator\" content=\"FixFinder ").Append(Text(Version)).Append("\">\n")
-            .Append("<title>").Append(Text($"FixFinder report - {Program}")).Append("</title>\n")
+            .Append("<meta name=\"generator\" content=\"Axiom ").Append(Text(Version)).Append("\">\n")
+            .Append("<title>").Append(Text($"Axiom report - {Program}")).Append("</title>\n")
             .Append("<style>").Append(Style).Append("</style>\n</head>\n<body>\n<main>\n");
 
-        page.Append("<header>\n<p class=\"brand\">FixFinder report</p>\n<h1>").Append(Text(Program)).Append("</h1>\n")
+        page.Append("<header>\n<p class=\"brand\">Axiom report</p>\n<h1>").Append(Text(Program)).Append("</h1>\n")
             .Append("<p class=\"meta\">").Append(Text($"{Language}  ·  checked {CheckedAt:d MMMM yyyy} at {CheckedAt:HH:mm}"))
             .Append("</p>\n</header>\n");
 
@@ -179,8 +179,8 @@ public sealed record ReportPage
             page.Append("</section>\n");
         }
 
-        page.Append("<footer>\n<p>").Append(Text($"Made by FixFinder {Version}. There is no AI in it: every finding comes from a compiler, a run of " +
-                                                  "the program, a rule or an analysis, as each one says. FixFinder changes a program's code only when Apply this fix is " +
+        page.Append("<footer>\n<p>").Append(Text($"Made by Axiom {Version}. There is no AI in it: every finding comes from a compiler, a run of " +
+                                                  "the program, a rule or an analysis, as each one says. Axiom changes a program's code only when Apply this fix is " +
                                                   "pressed on a finding in its window; every other fix is for you to make."))
             .Append("</p>\n</footer>\n</main>\n</body>\n</html>\n");
 
@@ -290,7 +290,7 @@ public sealed record ReportPage
         }
 
         // 5 Why FixFinder thinks this: what was seen, and how trying the fix went.
-        page.Append("<h4>Why FixFinder thinks this</h4>\n<ul class=\"steps\">\n");
+        page.Append("<h4>Why Axiom thinks this</h4>\n<ul class=\"steps\">\n");
         foreach (var reason in FindingLayout.WhyItThinksThis(finding))
             page.Append("<li class=\"").Append(reason.Mark.ToString().ToLowerInvariant()).Append("\">")
                 .Append(Text(FindingText.Mark(reason.Mark))).Append(' ').Append(Prose(reason.Text)).Append("</li>\n");

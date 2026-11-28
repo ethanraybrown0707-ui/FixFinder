@@ -461,7 +461,7 @@ internal static class PythonGuides
             "input() waits for someone to type a line. The program was given no more lines to read - nothing was typed, or the " +
             "input ran out - so input() had nothing to give back.",
             "The program stops at the question it asked.",
-            "Give the program its input - in FixFinder, type the answers into the input box, one per line.",
+            "Give the program its input - in Axiom, type the answers into the input box, one per line.",
             """
             name = input("Name: ")
             """),

@@ -1,5 +1,8 @@
 using FixFinder.Core.Engine;
 
+// What was kept while Axiom was called FixFinder, copied into Axiom's own folder the first time it starts.
+DataFolder.CopyFromFixFinder();
+
 // Ctrl+C stops the check and whatever program it was running, rather than leaving that program behind.
 using var stopping = new CancellationTokenSource();
 
@@ -15,6 +18,6 @@ try
 }
 catch (OperationCanceledException)
 {
-    await Console.Error.WriteLineAsync("fixfinder: stopped");
+    await Console.Error.WriteLineAsync("axiom: stopped");
     return CommandLine.CouldNotCheck;
 }

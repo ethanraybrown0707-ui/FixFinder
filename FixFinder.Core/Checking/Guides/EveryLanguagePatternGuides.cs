@@ -468,7 +468,7 @@ internal static class EveryLanguagePatternGuides
             "worked out again: fib(n) asks memo for n first. That only helps when each answer is put into the memo once it is " +
             "worked out. Here nothing ever is, so the memo is always empty, and every call works its answer out again.",
             "The program works out the right answer, but as slowly as it would with no memo at all - a fib(60) written this way was " +
-            "still running when FixFinder's time ran out.",
+            "still running when Axiom's time ran out.",
             "Put the answer into the memo where the function works it out, and give back what is in the memo.",
             example);
 

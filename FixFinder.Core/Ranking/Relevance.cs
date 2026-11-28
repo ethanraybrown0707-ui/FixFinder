@@ -48,7 +48,7 @@ public static class RelevanceCheck
     public static Relevance Of(FixCandidate candidate, ErrorFingerprint fingerprint)
     {
         if (IsFixFindersOwn(candidate))
-            return new Relevance(true, ["worked out by FixFinder from this program itself, not taken from somebody else's"]);
+            return new Relevance(true, ["worked out by Axiom from this program itself, not taken from somebody else's"]);
 
         var type = Component(candidate, "Type match");
         var words = Component(candidate, "Message similarity");

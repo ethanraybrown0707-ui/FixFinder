@@ -39,7 +39,7 @@ public static class TypeScriptCheck
         const file = resolve(process.argv[2]);
 
         if (typeof stripTypeScriptTypes !== "function") {
-          console.error("FixFinder: this Node.js cannot strip TypeScript's types, so the file was not checked.");
+          console.error("Axiom: this Node.js cannot strip TypeScript's types, so the file was not checked.");
           process.exit(0);
         }
 

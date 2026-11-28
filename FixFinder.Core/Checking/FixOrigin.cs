@@ -37,7 +37,7 @@ public sealed record FixOrigin
     public static FixOrigin? OwnRule(string? ruleId) =>
         string.IsNullOrWhiteSpace(ruleId)
             ? null
-            : new FixOrigin { SourceName = "FixFinder", Title = ruleId, Url = null };
+            : new FixOrigin { SourceName = "Axiom", Title = ruleId, Url = null };
 
     /// <summary>A fix the language suggested itself, in its own "Did you mean".</summary>
     public static FixOrigin FromTheLanguage(string language) =>

@@ -117,7 +117,7 @@ internal static class RubyPatternGuides
         GuideFor(["logic-ruby-interpolation-in-single-quotes"], "#{...} inside single quotes",
             "Ruby puts a value into text only when the text is in double quotes: \"Hello, #{name}\" becomes Hello, Ada. In single " +
             "quotes, nothing in the text is worked out - #{name} is ordinary characters, and is printed as it is written. Ruby does " +
-            "not read inside the text: with its warnings on - ruby -w, as FixFinder runs it - the most it says is that name is " +
+            "not read inside the text: with its warnings on - ruby -w, as Axiom runs it - the most it says is that name is " +
             "assigned but unused, and only when the text was the one place meant to use it.",
             "The output shows #{name} instead of the name, which looks broken to anyone using the program.",
             "Put the text in double quotes. Text that has a \" or a \\ of its own needs those written differently first, as double " +

@@ -119,7 +119,7 @@ public sealed partial record NativeBuild(
 
             if (building.Count == 0)
             {
-                if (reading.Problem is { } problem) note ??= $"FixFinder could not follow its {buildFileName}: {problem}. So {name} was built as if there were none.";
+                if (reading.Problem is { } problem) note ??= $"Axiom could not follow its {buildFileName}: {problem}. So {name} was built as if there were none.";
                 else if (reading.Programs.FirstOrDefault(program => program.CannotBeBuilt is not null) is { } unfollowed)
                     note ??= $"Its {buildFileName} builds {unfollowed.Name}, but {unfollowed.CannotBeBuilt}, so {name} was built as if there were no {buildFileName}.";
                 continue;
@@ -255,14 +255,14 @@ public sealed partial record NativeBuild(
         foreach (var definition in program.Definitions)
         {
             if (PlainDefinition().IsMatch(definition)) definitions.Add(definition);
-            else notFollowed.Add($"it defines {definition}, which FixFinder does not put on a command line");
+            else notFollowed.Add($"it defines {definition}, which Axiom does not put on a command line");
         }
 
         var standard = first is not null && program.Standards.TryGetValue(first, out var own) ? own : program.Standards.Values.FirstOrDefault();
 
         if (standard is not null && !LanguageStandards.IsGnuStandard(standard, cpp))
         {
-            notFollowed.Add($"it asks for -std={standard}, which is not a {(cpp ? "C++" : "C")} standard FixFinder gives a compiler");
+            notFollowed.Add($"it asks for -std={standard}, which is not a {(cpp ? "C++" : "C")} standard Axiom gives a compiler");
             standard = null;
         }
 
@@ -273,7 +273,7 @@ public sealed partial record NativeBuild(
         foreach (var library in program.Libraries.Where(library => LibraryName().IsMatch(library)))
         {
             if (IsOnThisComputer(library, program.LibraryFolders, cpp)) libraries.Add(library);
-            else notFollowed.Add($"it links {library}, which is not a library on this computer, so FixFinder built it without it - " +
+            else notFollowed.Add($"it links {library}, which is not a library on this computer, so Axiom built it without it - " +
                                  "if the program uses it, the build says which of its functions are missing");
         }
 

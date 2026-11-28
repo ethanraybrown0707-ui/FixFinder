@@ -356,7 +356,7 @@ public static partial class AlgorithmTrial
                 return Broken($"Called with {list}, {name} gave back {Show(sorted)}, which is not in order - in order it is {Show(expected)}");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - empty, of one item, in order, in reverse order, with repeats and below zero - " +
+        return ($"Called with {results.Count} lists of Axiom's own - empty, of one item, in order, in reverse order, with repeats and below zero - " +
                 $"it gave each back {(direction == -1 ? "largest first" : "in order")}, with the same items.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -395,7 +395,7 @@ public static partial class AlgorithmTrial
                   $"and {list[firstOutOfOrder.Value]} {outOfOrder} {list[firstOutOfOrder.Value + 1]} is what its own test calls out of order");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - empty, of one item, in order, and out of order at the start, in the middle and " +
+        return ($"Called with {results.Count} lists of Axiom's own - empty, of one item, in order, and out of order at the start, in the middle and " +
                 "at the very end - it said which were in order by its own test, every one right.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -432,7 +432,7 @@ public static partial class AlgorithmTrial
                 : $"Called with {Written(word)}, {name} gave {gave} - but {Written(word)} backwards is {Written(backwards)}, so it is not a palindrome");
         }
 
-        return ($"Called with {results.Count} words of FixFinder's own - of one letter up to seven, palindromes of odd and even lengths, and words " +
+        return ($"Called with {results.Count} words of Axiom's own - of one letter up to seven, palindromes of odd and even lengths, and words " +
                 "that differ at their ends or only in towards the middle - it said which were palindromes, every one right.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -493,7 +493,7 @@ public static partial class AlgorithmTrial
             return Broken($"Called with {list}, {name} {what} - reversed, it is {Show(reversed)}");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - empty, of one item, of odd and even lengths, with repeats and below zero - " +
+        return ($"Called with {results.Count} lists of Axiom's own - empty, of one item, of odd and even lengths, with repeats and below zero - " +
                 "it gave each back in the opposite order.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -515,7 +515,7 @@ public static partial class AlgorithmTrial
             if (given != wanted) return Broken($"Called with {list}, {name} gave {given} - but the {which} item is {wanted}");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - of one item, in order, in reverse order, all below zero, all above zero " +
+        return ($"Called with {results.Count} lists of Axiom's own - of one item, in order, in reverse order, all below zero, all above zero " +
                 $"and with repeats - it gave the {which} item of each.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -717,7 +717,7 @@ public static partial class AlgorithmTrial
         }
 
         var lists = trials.Select(trial => trial.List).Distinct().Count();
-        return ($"Called with {lists} lists{(ascending ? "" : " in reverse order")} of FixFinder's own and {results.Count} values, each in them or not, " +
+        return ($"Called with {lists} lists{(ascending ? "" : " in reverse order")} of Axiom's own and {results.Count} values, each in them or not, " +
                 "it found every one that was there and none that was not.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);

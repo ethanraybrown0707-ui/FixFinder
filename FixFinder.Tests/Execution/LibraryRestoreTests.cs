@@ -97,7 +97,7 @@ public class LibraryRestoreTests : IDisposable
                      "from PyPI (pypi.org) and installs them into the Python in .venv, the project's own environment, by running:\n\npython -m pip install -r " +
                      $"requirements.txt\n\n{LibraryRestore.ScriptsWarning}\n\nRestore them now?", plan.Question);
         Assert.Equal("tabulate and requests", plan.MissingSaid);
-        Assert.Equal("requirements.txt names 2 libraries that are not on this computer: tabulate, requests. FixFinder downloads nothing unless you let it: " +
+        Assert.Equal("requirements.txt names 2 libraries that are not on this computer: tabulate, requests. Axiom downloads nothing unless you let it: " +
                      "restoring libraries is off - Settings, Advanced, Libraries - so the program was checked without them.", plan.OffNote);
     }
 

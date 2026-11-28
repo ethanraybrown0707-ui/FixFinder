@@ -147,7 +147,7 @@ public class CommandLineTests : IDisposable
         var code = await CommandLine.RunAsync(args, output, errors);
 
         Assert.Equal(CommandLine.CouldNotCheck, code);
-        Assert.Contains("usage: fixfinder", errors.ToString(), StringComparison.Ordinal);
+        Assert.Contains("usage: axiom", errors.ToString(), StringComparison.Ordinal);
         Assert.Equal("", output.ToString());
     }
 
@@ -168,7 +168,7 @@ public class CommandLineTests : IDisposable
         var code = await CommandLine.RunAsync(args, output, errors);
 
         Assert.Equal(CommandLine.CouldNotCheck, code);
-        Assert.StartsWith("fixfinder: ", errors.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("axiom: ", errors.ToString(), StringComparison.Ordinal);
         Assert.Equal("", output.ToString());
     }
 
@@ -287,7 +287,7 @@ public class CommandLineTests : IDisposable
         Assert.Contains($"report: saved to {page}", errors.ToString(), StringComparison.Ordinal);
 
         var html = await File.ReadAllTextAsync(page);
-        Assert.Contains("<title>FixFinder report - share.py</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Axiom report - share.py</title>", html, StringComparison.Ordinal);
         Assert.Contains("ZeroDivisionError", html, StringComparison.Ordinal);
         Assert.Contains("share.py  ·  line 2", html, StringComparison.Ordinal);
     }

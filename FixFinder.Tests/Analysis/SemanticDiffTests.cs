@@ -11,7 +11,7 @@ namespace FixFinder.Tests;
 /// </summary>
 public class SemanticDiffTests : IDisposable
 {
-    private const string CouldNotCompare = "FixFinder could not compare the two versions for every other input.";
+    private const string CouldNotCompare = "Axiom could not compare the two versions for every other input.";
     private const string SameOtherwise = "For every other input it behaves exactly as before.";
 
     private readonly TempFolder _temp = new();
@@ -100,7 +100,7 @@ public class SemanticDiffTests : IDisposable
         // Indexing a parameter that may be a dictionary is not followed, so the change cannot be shown - but it must not be called "the same".
         if (await Changes("sample.py", "def last(items):\n    return items[len(items)]\n", 2, 1, "    return items[len(items) - 1]") is not { } changes) return;
 
-        Assert.Equal(["FixFinder found no input for which `last` behaves differently, but could not compare every input."], changes);
+        Assert.Equal(["Axiom found no input for which `last` behaves differently, but could not compare every input."], changes);
     }
 
     [Fact]

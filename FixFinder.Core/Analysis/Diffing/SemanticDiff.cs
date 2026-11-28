@@ -514,12 +514,12 @@ public static class SemanticDiff
             {
                 lines.Add(diff.Complete
                     ? $"{char.ToUpper(name[0], CultureInfo.InvariantCulture)}{name[1..]} behaves exactly as before for every input - only the code changes."
-                    : $"FixFinder found no input for which {name} behaves differently, but could not compare every input.");
+                    : $"Axiom found no input for which {name} behaves differently, but could not compare every input.");
                 continue;
             }
 
             lines.AddRange(diff.Differences.Select(d => d.Replace("before, it", $"before, {name}", StringComparison.Ordinal)));
-            lines.Add(diff.Complete ? "For every other input it behaves exactly as before." : "FixFinder could not compare the two versions for every other input.");
+            lines.Add(diff.Complete ? "For every other input it behaves exactly as before." : "Axiom could not compare the two versions for every other input.");
         }
 
         return lines;

@@ -137,7 +137,7 @@ internal static class ScalaGuides
         Compile(@"^Found several main classes",
             "A Scala program starts at a main, and the files built together hold more than one - Scala CLI names them - so it cannot tell " +
             "which to start.",
-            "Choose the file whose main you want to run: when a file has one main of its own, FixFinder runs that one.",
+            "Choose the file whose main you want to run: when a file has one main of its own, Axiom runs that one.",
             """
             object Grades {
               def main(args: Array[String]): Unit = println("grades")

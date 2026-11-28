@@ -246,7 +246,7 @@ public partial class MainWindow : Window
 
         if (_programs.Count == 0)
         {
-            FolderProgressText.Text = "Nothing in this folder is a program FixFinder can check.";
+            FolderProgressText.Text = "Nothing in this folder is a program Axiom can check.";
             SetBusy(false);
             ShowActivity(false, "Nothing to check");
             return;
@@ -394,7 +394,7 @@ public partial class MainWindow : Window
 
         ShowChosen(_launch.ShownFile ?? path);
         ChosenLanguageText.Text = _language.IsAny
-            ? "Its name says no language FixFinder checks, so it is run as its kind of file is run."
+            ? "Its name says no language Axiom checks, so it is run as its kind of file is run."
             : $"{_language.Name}, from the file's name.";
         HowItRunsText.Text = _launch.Ok ? _launch.Explanation : _launch.Problem ?? "";
         HowItRunsText.Foreground = (Brush)FindResource(_launch.Ok ? "HintBrush" : "ErrorBrush");
@@ -486,7 +486,7 @@ public partial class MainWindow : Window
         var language = _language.IsAny ? PastedCode.LanguageOf(code) : _language;
         if (language is null)
         {
-            ShowProblem("FixFinder cannot tell which language this is.",
+            ShowProblem("Axiom cannot tell which language this is.",
                 "The code does not show clearly enough which language it is written in. Choose it in the box beside Check this code, and it is checked as that.");
             return false;
         }
@@ -592,8 +592,8 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            ShowProblem("FixFinder itself failed.", ex.Message);
-            _logger.Write($"FixFinder itself failed: {ex}");
+            ShowProblem("Axiom itself failed.", ex.Message);
+            _logger.Write($"Axiom itself failed: {ex}");
         }
         finally
         {
@@ -893,7 +893,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, $"The report could not be saved there:\n\n{ex.Message}", "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"The report could not be saved there:\n\n{ex.Message}", "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -931,7 +931,7 @@ public partial class MainWindow : Window
         if (!Uri.TryCreate(address, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
         {
             MessageBox.Show(this, $"That link is not an ordinary web address, so it was not opened:\n\n{address}",
-                "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
 
@@ -941,7 +941,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or UriFormatException)
         {
-            MessageBox.Show(this, $"Could not open that link:\n\n{ex.Message}", "FixFinder",
+            MessageBox.Show(this, $"Could not open that link:\n\n{ex.Message}", "Axiom",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
@@ -1010,8 +1010,8 @@ public partial class MainWindow : Window
 
         (EmptyTitleText.Text, EmptyBodyText.Text) = _showingEfficiency
             ? ("Nothing to speed up was found",
-               "FixFinder looks for work that grows with the data - a list searched from the start on every pass of a loop, for " +
-               "example - and found none here. That is not a promise the program is quick: it is only what FixFinder can show.")
+               "Axiom looks for work that grows with the data - a list searched from the start on every pass of a loop, for " +
+               "example - and found none here. That is not a promise the program is quick: it is only what Axiom can show.")
             : ("No problems found",
                "Nothing in the code looks like a mistake. The Efficiency tab lists ways the program could do less work.");
     }
@@ -1347,7 +1347,7 @@ public partial class MainWindow : Window
 
     private void CopyReportButton_Click(object sender, RoutedEventArgs e)
     {
-        var header = $"FixFinder report for {Path.GetFileName(_launch?.ShownFile ?? "")} ({_language.Name})";
+        var header = $"Axiom report for {Path.GetFileName(_launch?.ShownFile ?? "")} ({_language.Name})";
         var text = string.Join(Environment.NewLine + Environment.NewLine,
             new[] { header }.Concat(_notes).Concat(_findings.Select(r => r.AsText())));
 
@@ -1398,7 +1398,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, $"The search did not work:\n\n{ex.Message}", "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"The search did not work:\n\n{ex.Message}", "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
         finally
         {
@@ -1415,7 +1415,7 @@ public partial class MainWindow : Window
         }
         catch (System.Runtime.InteropServices.ExternalException)
         {
-            MessageBox.Show(this, "Another program is using the clipboard. Try again in a moment.", "FixFinder",
+            MessageBox.Show(this, "Another program is using the clipboard. Try again in a moment.", "Axiom",
                 MessageBoxButton.OK, MessageBoxImage.Information);
             return false;
         }
@@ -1457,7 +1457,7 @@ public partial class MainWindow : Window
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
         {
-            MessageBox.Show(this, $"Could not open the log:\n\n{ex.Message}", "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+            MessageBox.Show(this, $"Could not open the log:\n\n{ex.Message}", "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 }

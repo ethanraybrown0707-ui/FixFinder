@@ -100,7 +100,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         if (Problem is not null) return false;
         if (++_steps <= 4_000_000) return true;
 
-        Problem = $"line {Current.Line}: FixFinder could not read this file";
+        Problem = $"line {Current.Line}: Axiom could not read this file";
         return false;
     }
 
@@ -1966,7 +1966,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             return new Name(span, start.Text);
         }
 
-        Problem ??= $"line {start.Line}: FixFinder cannot read `{start.Text}` here";
+        Problem ??= $"line {start.Line}: Axiom cannot read `{start.Text}` here";
         _at++;
         return Opaque.Of(span, "value");
     }

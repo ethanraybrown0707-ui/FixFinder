@@ -28,14 +28,14 @@ public static partial class Reproduction
         {
             var ran = confirmed.Groups["ran"].Value;
             return ran.StartsWith('`')
-                ? $"Call {ran} - FixFinder did, and that call stopped here."
-                : $"Run {ran} - FixFinder did, and that run stopped here.";
+                ? $"Call {ran} - Axiom did, and that call stopped here."
+                : $"Run {ran} - Axiom did, and that run stopped here.";
         }
 
         // The program's own run, as it was given its arguments and its input - kept, with what the run said, when the crash
         // and a check that found the same mistake were made one finding.
         if (finding.RanWith is { } given && finding.Error is not null)
-            return $"Run {given.Program} {Given(given)}, as FixFinder did - that run " +
+            return $"Run {given.Program} {Given(given)}, as Axiom did - that run " +
                    (finding.Severity == Severity.Error ? "stopped here." : "printed this here, and carried on.");
 
         if (finding.Witness is { Length: > 0 } witness)

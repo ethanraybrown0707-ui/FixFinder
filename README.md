@@ -1,16 +1,18 @@
-# FixFinder
+# Axiom
 
 [![tests](https://github.com/ethanraybrown0707-ui/FixFinder/actions/workflows/tests.yml/badge.svg)](https://github.com/ethanraybrown0707-ui/FixFinder/actions/workflows/tests.yml)
 [![test count](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fethanraybrown0707-ui%2FFixFinder%2Fmain%2F.github%2Fbadges%2Ftests.json)](https://github.com/ethanraybrown0707-ui/FixFinder/actions/workflows/tests.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-FixFinder checks a program's **syntax and logic at the same time** and explains every mistake it finds, this program
-first: what happened and on which line, its cause in this program, the most likely fix and how sure FixFinder is of it,
-the exact code to change, why FixFinder thinks so - and only then what this kind of mistake is in general.
+Axiom was called FixFinder until version 6.3. Its code, its projects and this repository keep that name.
+
+Axiom checks a program's **syntax and logic at the same time** and explains every mistake it finds, this program
+first: what happened and on which line, its cause in this program, the most likely fix and how sure Axiom is of it,
+the exact code to change, why Axiom thinks so - and only then what this kind of mistake is in general.
 
 There is no AI in it. Every check is ordinary code you can read: compiler and interpreter output, rules that work a fix
 out from an error message, patterns that recognise mistakes in the code itself, and a search that tries small changes
-until the program prints what it should. FixFinder changes none of your code unless you press **Apply this fix** on a
+until the program prints what it should. Axiom changes none of your code unless you press **Apply this fix** on a
 finding, and it offers that only for a small fix it is certain of - one that made a copy of the program print what you
 said it should - keeping the file as it was first. The only other thing it writes into a project is what restoring the
 project's libraries writes, when you turn that on.
@@ -18,11 +20,11 @@ project's libraries writes, when you turn that on.
 ## Using it
 
 1. **Choose a program.** Drop the file on the window, or press **File…** and pick it, and it is checked straight away, as
-   the language its name says - `.py` as Python, `.java` as Java, and so on; a file whose name says no language FixFinder
+   the language its name says - `.py` as Python, `.java` as Java, and so on; a file whose name says no language Axiom
    checks is run as its kind of file is run. **Check again** checks it again after a change. When the file is hard to find,
    press **Paste code**, paste the program's code into the box and press **Check this code**: its language is worked out
    from what only that language writes - `System.out.println`, `#include <iostream>`, a `def` line ending in `:` - and
-   when the code shows no language more than another, FixFinder asks for it in the box beside the button rather than
+   when the code shows no language more than another, Axiom asks for it in the box beside the button rather than
    guessing. **Folder…** checks every program in a folder.
 2. **Both checks run at once.** The program is compiled if it needs to be, and run, while its code is read for logic
    mistakes. Which version of its language it needs is worked out from its project and its own code - there is nothing
@@ -34,8 +36,8 @@ project's libraries writes, when you turn that on.
    every problem, or only the errors, warnings or suggestions. **Efficiency** lists ways the program could do less work
    as its data grows - none of them is a mistake. Every finding is explained for someone new to programming, in plain
    words, and always in the same order, this program first: the **summary**; the **cause**, in the program's own names
-   and lines; the **most likely fix**, with its **fix confidence** - how sure FixFinder is of the change, which is not
-   how sure it is of the finding; the exact code to change; **why FixFinder thinks this**, as a list of what it saw, each
+   and lines; the **most likely fix**, with its **fix confidence** - how sure Axiom is of the change, which is not
+   how sure it is of the finding; the exact code to change; **why Axiom thinks this**, as a list of what it saw, each
    marked - with, for a Python program that stopped, or a Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby,
    Perl or Rust program that stopped on a missing value, a **variable timeline** of what each variable held, line by
    line; and then
@@ -49,12 +51,12 @@ project's libraries writes, when you turn that on.
    it, shows the corrected code with each finding straight away, for when the fix is what is wanted. The explanations are
    the same in both, a finding's own Show and Hide still work, and the choice is kept for next time. Under the lines a
    fix changes, **Apply this fix** writes it into the file - offered after a full check of a program chosen as a
-   file, and only for a fix FixFinder is certain of, which its **Fix confidence** says only when a copy of the
+   file, and only for a fix Axiom is certain of, which its **Fix confidence** says only when a copy of the
    program with it printed what you said the program should print, under **Input and expected output** - running
    without the error is only likely, as the program may still go wrong after it - and that takes out 3 lines or fewer
    and puts in 3 or fewer. Not for pasted code or a notebook, nor for a change that only stops the failure.
    The file is written as the copy that worked was, with its own line endings; first, the file as it was is kept in
-   FixFinder's data folder, under `backups\fixes`, and a file changed since the check began is left alone. The program
+   Axiom's data folder, under `backups\fixes`, and a file changed since the check began is left alone. The program
    is then checked again, and the notes say what was applied and where the old file is kept. Under it, the idea
    behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, how
    the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow, and
@@ -68,8 +70,8 @@ project's libraries writes, when you turn that on.
    or **Still there**. A finding is known again by what it is, its file and the code of its line, so lines put in above it
    leave it the same finding, and changing its line fixes it or makes it another. A crash or a wrong answer is found only
    by running the program, so when it did not run this time, those found last time are said not to have been looked
-   for, rather than fixed. FixFinder's history keeps a fingerprint of each finding - a hash, never the code - so the fixed
-   ones are named only for a check made since FixFinder was opened; after that, they are counted.
+   for, rather than fixed. Axiom's history keeps a fingerprint of each finding - a hash, never the code - so the fixed
+   ones are named only for a check made since Axiom was opened; after that, they are counted.
    A finding still there says, when its mark is pointed at, how many checks in a row have found it, from the history -
    *Found by each of the last 4 checks of this program, since 2 days ago* - a check in which the program did not run
    neither counting for a crash nor ending its row; and once a program has been checked three times, the report gives
@@ -86,17 +88,17 @@ project's libraries writes, when you turn that on.
    mistake taught only as reading what went wrong is not said, and the saved report says it under *What keeps turning
    up*.
    The report also gives the code's **health**, out of 100: 100 with no problem found, and less for each problem - an
-   error 20, 15 or 10, a warning 8, 6 or 4, and a suggestion 2, 2 or 1, as FixFinder is certain of it, thinks it likely
+   error 20, 15 or 10, a warning 8, 6 or 4, and a suggestion 2, 2 or 1, as Axiom is certain of it, thinks it likely
    or thinks it possible - never below 0, with efficiency findings taking nothing off, and with what each kind took
-   off: *Health 67 out of 100: 1 error FixFinder is certain of took off 20; 2 warnings FixFinder thinks likely took off
-   12, 6 each; 1 suggestion FixFinder thinks possible took off 1.* The points are FixFinder's own choice, not worked out
+   off: *Health 67 out of 100: 1 error Axiom is certain of took off 20; 2 warnings Axiom thinks likely took off
+   12, 6 each; 1 suggestion Axiom thinks possible took off 1.* The points are Axiom's own choice, not worked out
    from any study of programs. They follow what each severity means: an error - the program fails, or gives the wrong
    answer - takes off most, a warning - it works, but not reliably, or not as intended - two fifths of that, and a
    suggestion - it works, and there is a better way - a tenth; a finding thought likely takes off three quarters of
    what a certain one does and one thought possible half, rounded to whole points; five certain errors take a program
    to 0. It is given after a full check, not when the code is only read again on a save, and in the saved report and
    on the command line, as a `health:` line, too.
-5. **Keep working on it.** Once a program chosen as a file has been checked, FixFinder reads its code again every time it
+5. **Keep working on it.** Once a program chosen as a file has been checked, Axiom reads its code again every time it
    is saved - the logic patterns and every analysis - and updates the report. It does not compile or run the program
    then, and the report says so; press **Check again** to do that. Code that does not read as its language at all is
    noted rather than reported as having no mistakes.
@@ -121,12 +123,12 @@ failed is left in place, and used from then on, as it can still use what the Pyt
 folder's check, each project is asked about once. From the command line, `--restore never|ask|auto` chooses for one
 check, and `ask` with nobody at the terminal to answer - an editor running it - downloads nothing. A Ruby `Gemfile` is
 not restored, as `bundle install` would put the gems into the Ruby on this computer, for every program; nor are Rust's
-crates or C#'s NuGet packages, as FixFinder builds Rust with `rustc` and C# with `csc`, which would not use them; nor
+crates or C#'s NuGet packages, as Axiom builds Rust with `rustc` and C# with `csc`, which would not use them; nor
 Maven, Gradle or Composer projects, as none of those tools was here to try it with.
 
 **Try these inputs**, under the notes, shows what each way through a program does: for a Python, Java or C# program
 whose first code - a Python or C# file's top-level code, a Java `main` or a C# `Main` - goes different ways on what is
-typed, FixFinder follows each way, works out answers that take it, and runs the program with each - as the check runs
+typed, Axiom follows each way, works out answers that take it, and runs the program with each - as the check runs
 it, in its own folder, a Java or C# program once it has built - showing what each printed, and what stopped it. For
 `score = int(input())` and `if score >= 70` ... `elif score >= 50` the answers are 70, 50 and 0, and the three runs
 printed A, B and Fail; for `total // people`, people 0 stopped with ZeroDivisionError and -1 printed a share. A Java
@@ -151,7 +153,7 @@ looks for only in a list that is in order.* It is closed until opened, and in a 
 `algorithm:` lines, too. In a Python or JavaScript program each one is tried as well, from a copy of its file's
 definitions alone, and in a Java program a static method over an `int[]`, a `List<Integer>` or an `ArrayList<Integer>` -
 or a `String`, for a palindrome test - from a small class compiled beside a copy of its file: a sort is called with 10
-lists of FixFinder's own - empty, of one item, in order, in reverse order, with repeats and below zero - and has to give
+lists of Axiom's own - empty, of one item, in order, in reverse order, with repeats and below zero - and has to give
 each back as the same items in order, smallest or largest first; a search is called with 6 lists in order - a linear
 search with one out of order too - and every value in them and some that are not, and has to find each that is there and
 none that is not, a binary search that misses being tried again on the lists in reverse order, which it may be written
@@ -207,7 +209,7 @@ any, whose names are written there once and start with as many underscores, name
 `deserialize`, `pack` and `unpack`, `escape` and `unescape`, `to_roman` and `from_roman`, or `int_to_roman` and
 `roman_to_int` - read from their names, not their code. In a Python or JavaScript program each pair is tried as well,
 from a copy of its file's definitions alone, and in a Java program a pair of static methods of one class taking and
-giving back an `int` or a `String`: the first is called with 9 words of FixFinder's own - lower-case letters alone, from
+giving back an `int` or a `String`: the first is called with 9 words of Axiom's own - lower-case letters alone, from
 one letter to the whole alphabet, one of them a letter twelve times over - each with the key 3 and then 25, or with the
 word key, when both take a key by the same name, or else with the words and then 10 numbers from 1 to 3999; and the
 second is called with what the first gave back, and has to give back what the first was given. A kind of input on which
@@ -240,7 +242,7 @@ to match, and 1 more for each `|` in its pattern and for its guard. The code out
 function of its own, and a function that decides nothing is not listed. It is counted from the same reading of the code
 as the analyses, in Python, Java, C#, JavaScript, Go, C and C++: a function written inside another is counted on its
 own, not into the one around it; a lambda is not counted; a `for (;;)` with no condition decides nothing; and a Python
-comprehension's own `for` and `if` are not counted. Over Python 3.13's own library, read a file at a time, FixFinder
+comprehension's own `for` and `if` are not counted. Over Python 3.13's own library, read a file at a time, Axiom
 read all 22,798 functions a count made with Python's own `ast` module to the same rule found, and counted 22,643 of them
 exactly alike; the other 155 differed only by their chained comparisons, which that count left as comparisons. It is
 closed until opened, and in a saved report and on the command line, as `complexity:` lines, too.
@@ -273,18 +275,18 @@ that waits - so a program that only saves a chart to a file, or talks to a serve
 **Let a program with a window run until I close it**, in Settings under Advanced, keeps such a program open for you to
 use: it is given no time limit, the report says it is waiting for its window to be closed, and once you close it what it
 printed and how it ended are checked, with a note that it ran this way. Only the program's own run waits - the copies
-FixFinder runs to try changes are given the usual time, as nobody is there to close their windows - and a folder's
+Axiom runs to try changes are given the usual time, as nobody is there to close their windows - and a folder's
 programs are each given the usual time, so checking a folder is not held up. A server is not closed by anybody, so it
 keeps the usual time; **Stop** ends any run. How long a run is given is chosen in Settings, under Advanced - ten seconds
 to ten minutes, one minute unless chosen - and every run follows it: the program's own, and each copy a change is tried
 in. Go and C# are built before they run - go build, dotnet build - and the build is given six minutes, as Go's first
 build compiles its standard library; the run is then given the time chosen, as every program's is, so a Go program that
-never finishes is stopped then, not six minutes on. On Windows each program FixFinder starts - and whatever that program
-starts - is held in a Windows job of its own, so if FixFinder is closed, or stops, in the middle of a run, Windows ends
+never finishes is stopped then, not six minutes on. On Windows each program Axiom starts - and whatever that program
+starts - is held in a Windows job of its own, so if Axiom is closed, or stops, in the middle of a run, Windows ends
 the program too, rather than leaving one that never finishes running on its own.
 
 Settings keeps what most people never change - how long runs are given, programs with a window, and restoring
-libraries - under **Advanced**, which stays closed unless one of them has been changed from what FixFinder does by
+libraries - under **Advanced**, which stays closed unless one of them has been changed from what Axiom does by
 itself.
 
 A program runs from the folder its own files are looked for in, so one that opens `scores.txt` finds it. Java starts from
@@ -292,13 +294,13 @@ the project's folder - the one holding `src`, or `src/main/java` - as an IDE or 
 beside their source, as a program built at a command line does, or, built by a Makefile or CMakeLists.txt, in that file's
 folder, where make is run; the rest start where the program is. When a file the
 program names in quotes is not there but is in another folder it could have been started from, it starts there instead.
-The changes FixFinder tries are made and run in a copy of the program's folder, files and all, so a copy reads what the
+The changes Axiom tries are made and run in a copy of the program's folder, files and all, so a copy reads what the
 original would; a folder holding more than a program's worth of files is not copied whole. The copy is given what was
 typed into the original when it failed - or, for each output it was said it should print, the input given with that
 output - so a program that reads input reaches the line the change is on.
 
 A Python program runs with **its project's own Python** when it has one, as its IDE runs it, so a package installed only
-there is found. FixFinder looks in the program's folder and each one above it, up to the folder that marks the project - one
+there is found. Axiom looks in the program's folder and each one above it, up to the folder that marks the project - one
 with a `.git`, `.idea`, `.vscode`, `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile` or
 `environment.yml` - and takes the first of these it finds:
 
@@ -348,7 +350,7 @@ with the file and line; and when the program has errors and no Python here is ne
 to install, so those errors are not read as mistakes in the code. A project's own environment is used as it is - it
 holds the project's packages - and how it ran says when it is older than the code needs.
 
-A Java program is built with **a JDK of the Java it is written for**, up to Java 27. FixFinder finds every JDK on the
+A Java program is built with **a JDK of the Java it is written for**, up to Java 27. Axiom finds every JDK on the
 computer - the one whose `javac` is on PATH, the one `JAVA_HOME` names, those Oracle's installer lists in the registry,
 those Oracle's, Eclipse Temurin's, Microsoft's, Amazon Corretto's, Azul Zulu's, BellSoft's, IBM Semeru's, SAP's and Red
 Hat's installers put in Program Files, those IntelliJ and Gradle download, Scoop's, and the Java an Eclipse brings with
@@ -362,7 +364,7 @@ level. Preview features are on when the build turns them on. The JDK is one of a
 IntelliJ or VS Code settings, or its Gradle toolchain, choose, when it is here; else the usual one, when it is new
 enough; else the oldest that is.
 
-The Java **the code itself** is written in is **detected** as well. FixFinder reads the program's files for the newest
+The Java **the code itself** is written in is **detected** as well. Axiom reads the program's files for the newest
 part of the language or of Java's library they use: `var` is Java 10's, a switch with `case ... ->` Java 14's, a text
 block Java 15's, a record or a pattern in `instanceof` Java 16's, a sealed class Java 17's, a record pattern, a type
 pattern in a switch, `case null` and virtual threads Java 21's, an unnamed `_` Java 22's, stream gatherers Java 24's,
@@ -386,7 +388,7 @@ explanation says what is missing. When javac says a feature is only a preview in
 the Java it is compiled for, or that a library was built for a later Java, a note says which Java it needs and whether a
 JDK of it is on this computer.
 
-A Go program is built and run with **a Go new enough for it**. FixFinder finds every Go on the computer - the one on PATH,
+A Go program is built and run with **a Go new enough for it**. Axiom finds every Go on the computer - the one on PATH,
 the one `GOROOT` names, the one Go's installer puts in Program Files or `C:\Go`, those golang.org/dl downloads to the `sdk`
 folder in the user's home, and those the go command has downloaded into its module cache - and knows each by the `VERSION`
 file at the top of it, asking it only when there is none; Settings lists them. New enough means what the module declares -
@@ -400,7 +402,7 @@ the `iter` package Go 1.23's, a generic type alias and `strings.Lines` Go 1.24's
 files every Go comes with. Only what is certainly Go's own counts: a `max` of the program's own, or `maps` from
 `golang.org/x/exp`, is not. The Go on PATH builds the program when it is new enough, else the oldest Go here that is - or,
 when go.mod's toolchain line names a later Go than the one on PATH and one is here, that one, as the go command itself
-would run it. Every go command FixFinder starts is given `GOTOOLCHAIN=local`, `GOPROXY=off` and `GOSUMDB=off`, so the Go
+would run it. Every go command Axiom starts is given `GOTOOLCHAIN=local`, `GOPROXY=off` and `GOSUMDB=off`, so the Go
 chosen is the Go that runs and nothing is downloaded: left to itself, the go command downloads a later Go when a module
 asks for one, the modules a `go.mod` requires that are not in its module cache, and checksums from Go's checksum
 database - and a check never downloads. A module the program needs that is not in the module cache is said once in a
@@ -411,7 +413,7 @@ language newer than its go line - Go then builds the module as that older Go's c
 later (-lang was set to go1.21; check go.mod)` - a note says to raise the go line; and when the code needs a later Go
 than any here, a note says so and how to install one.
 
-A JavaScript program runs with **a Node.js new enough for it**. FixFinder finds every Node.js on the computer - the one on
+A JavaScript program runs with **a Node.js new enough for it**. Axiom finds every Node.js on the computer - the one on
 PATH, the one Node.js's installer puts in Program Files, and those nvm for Windows keeps - and knows each by the version
 its own `node.exe` gives, so none is started to ask; Settings lists them. New enough means what the project declares -
 `.nvmrc` or `.node-version`, a `volta` pin in `package.json`, or its `engines` range, read as npm's semver writes it - and
@@ -419,17 +421,17 @@ what the code itself uses: `?.` and `??` are Node.js 14's, `??=`, `||=` and `&&=
 `structuredClone` 17's, an array's `findLast` and the global `fetch` 18's, an array's `toSorted`, `toReversed` and
 `toSpliced` 20's, `Object.groupBy` and `Map.groupBy` 21's, `Promise.withResolvers`, `Array.fromAsync` and `Iterator.from`
 22's, `Promise.try` 23's, and `RegExp.escape` and `Error.isError` 24's - each the release MDN's browser compatibility data
-gives for Node.js. The code is read with FixFinder's own JavaScript reader, so text, comments and regular expressions are
+gives for Node.js. The code is read with Axiom's own JavaScript reader, so text, comments and regular expressions are
 never taken for code, and only what is certainly JavaScript's own counts: a `fetch` the program requires from
 `node-fetch`, or lodash's `_.findLast`, is not. A name only a version manager can turn into a release, such as
 `lts/iron`, is not guessed at. The Node.js on PATH runs the program when it is new enough, else the oldest one here that
 is; how it ran says which and why, and when the program has errors and no Node.js here is new enough for it, a note says
 so and how to install one.
 
-A **Scala** program - a `.scala` file, or a Scala CLI script, `.sc` - is built and run by **Scala CLI**, which FixFinder
+A **Scala** program - a `.scala` file, or a Scala CLI script, `.sc` - is built and run by **Scala CLI**, which Axiom
 finds on PATH, in its Windows installer's folder in Program Files, in Coursier's folder of installed applications or in
 Scoop's shims. It is run offline, as a check never downloads anything, and without Scala CLI's compile server, which
-would go on running after the check; Scala CLI's own build is kept in FixFinder's build folder, so nothing is written
+would go on running after the check; Scala CLI's own build is kept in Axiom's build folder, so nothing is written
 into the program's. The versions of Scala it can build with are those already in Coursier's cache, where Scala CLI, sbt
 and Metals keep what they download; Settings lists them. The version is the one the program asks for - in a `//> using
 scala` directive, or as its build.sbt's `scalaVersion` - when that one is in the cache, or else the newest of the same
@@ -440,7 +442,7 @@ Scala 2 there compiles it with no error, as Scala 3 refuses some of what Scala 2
 Array[String]) {` without `: Unit =`. Then it is Scala 2 code, it is built and run as Scala 2, and a note says so in the
 compiler's own words. A file under an sbt project's `src/main/scala` is built with every Scala file there, with the
 libraries its build.sbt's `libraryDependencies` name - other than those only its tests use - and runs from the folder
-holding build.sbt, as sbt runs it; anything there FixFinder cannot read, such as a version worked out by code, is named
+holding build.sbt, as sbt runs it; anything there Axiom cannot read, such as a version worked out by code, is named
 in how it ran. Anywhere else, a program is the chosen file and the Scala files beside it that its code uses, and a file
 that defines a name the chosen one defines too - another exercise's `object Main` - is another program. When the files
 built together hold several mains, the chosen file's is run; a file with no main is said to have nothing to run. A
@@ -468,9 +470,9 @@ An **OCaml** program - an `.ml` file - is compiled with the `ocamlc` on PATH, as
 environment finds it, or else the one in the switch opam's config names as current; how it ran names which, and its
 version. A program is the chosen file and the `.ml` files beside it that its code uses, each compiled after the files it
 uses, with an `.mli` interface before its module; the `str` and `unix` libraries that come with OCaml are linked when
-the code uses `Str` or `Unix`. The files are copied into FixFinder's build folder and compiled there, so no `.cmo` or
+the code uses `Str` or `Unix`. The files are copied into Axiom's build folder and compiled there, so no `.cmo` or
 `.cmi` is written beside them. It is compiled to bytecode with `-g` and run with `ocamlrun`, with `b` added to
-`OCAMLRUNPARAM`, so an exception that stops it names where it was raised. FixFinder never runs dune: a `dune` file is
+`OCAMLRUNPARAM`, so an exception that stops it names where it was raised. Axiom never runs dune: a `dune` file is
 named in how it ran, as it is not what builds the program here. OCaml's own hints become fixes - the name it suggests
 for one it does not know, and `rec` on the line it names for a function that calls itself. Compiled to bytecode, OCaml
 names no place for a whole-number division by zero itself, only the call of the function that divided - or no line at
@@ -496,9 +498,9 @@ A **Rust** program - an `.rs` file - is built with the `rustc` on PATH, or else 
 and how it ran names it and its version. In a Cargo package - a folder with a `Cargo.toml` - the program is
 `src/main.rs`, or the chosen file under `src/bin`, built as the edition `Cargo.toml` gives and run from the package's
 folder, as `cargo run` runs it; anywhere else it is the chosen file, built as the newest edition that rustc builds. The
-files its `mod` lines bring in come with it, as rustc finds them. FixFinder builds with rustc and never runs cargo,
+files its `mod` lines bring in come with it, as rustc finds them. Axiom builds with rustc and never runs cargo,
 which would download the crates `Cargo.toml` names, so those crates are named in how it ran, and code that uses them
-does not build here. rustc writes the program into FixFinder's build folder, built as cargo builds a debug build - with
+does not build here. rustc writes the program into Axiom's build folder, built as cargo builds a debug build - with
 the checks that stop a program when a whole number overflows - and run with `RUST_BACKTRACE` set to 1, unless it is
 already set, so a panic lists the calls that led to it. rustc gives its messages as JSON, so each error and warning
 comes with the changes rustc itself suggests and how sure it is of each. One it marks as right as it stands becomes a
@@ -687,7 +689,7 @@ analyzer warns of - its warning and the check are one finding - both described b
 reach. Dart is tested with Dart 3.13.2.
 
 A **Fortran** program - a `.f90`, `.f95`, `.f03` or `.f08` file - is built with the `gfortran` on PATH, together with
-the files beside it that define the modules it uses, each before the files that use it. It is built into FixFinder's own
+the files beside it that define the modules it uses, each before the files that use it. It is built into Axiom's own
 build folder, `.mod` files and all, so nothing is written beside the program, with `-Wall` and `-fcheck=all`: a position
 outside an array stops the program at its line, and gfortran often warns of it before the program runs. A whole number
 divided by zero stops it with SIGFPE, which names no line on Windows. gfortran's own "did you mean" becomes a fix, and
@@ -746,7 +748,7 @@ the other languages' own library. The twenty-third to twenty-fifth are an `elsei
 with Windows PowerShell 5.1.
 
 An **Elixir** program - an `.exs` or `.ex` file - is compiled by Elixir itself before it runs, through a small check of
-FixFinder's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
+Axiom's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
 the file, each module is compiled, and the rest is compiled into a function that is never called - so `IO.gets` waits
 for nothing and `Code.require_file` brings nothing in. A file of ExUnit tests, whose `use ExUnit.Case` will not compile
 without ExUnit's application running, is checked with that application started when its own top level calls
@@ -777,10 +779,10 @@ the other languages' own library. The fifteenth is a `cond` clause that can neve
 code no run can reach. The sixteenth is an ExUnit test written as `def test_add`, described below with the other tests
 that never run or can never fail. Elixir is tested with Elixir 1.20.4 on Erlang/OTP 29.
 
-An **Erlang** program - an `.erl` file - is compiled by `erlc -Wall` into FixFinder's own build folder, together with
+An **Erlang** program - an `.erl` file - is compiled by `erlc -Wall` into Axiom's own build folder, together with
 the modules beside it that it calls, so nothing is written into the program's; every error and warning erlc gives is a
 finding, at the line and column it names. It is started at the chosen module's own `main/0`, `main/1` or `start/0` - a
-module that exports none of them is not run - by a small module of FixFinder's, which prints what stopped the program as
+module that exports none of them is not run - by a small module of Axiom's, which prints what stopped the program as
 Erlang's shell does, `** exception error:` and the functions it was in, so a crash is placed at its line, in a module
 the program calls too; what stopped it is given Erlang's own name for its reason, such as `badarith` or
 `function_clause`, and no crash dump is written. erlc's own "did you mean" for a variable or a function is the change,
@@ -847,7 +849,7 @@ so does a `const` given a new value, which becomes `let` - the changes Node's ow
 those lines, so each such mistake is one finding. When Node's own type definitions, `@types/node`, are not here, what
 tsc says only of them - `process`, `require`, `node:readline` - is left out of the findings and named in the note, as
 not type-checked; when they are, tsc is given them. Before it runs, every file of the program is checked by a small
-check of FixFinder's that runs none of it: Node's own `stripTypeScriptTypes` takes the types out - failing, in Node's
+check of Axiom's that runs none of it: Node's own `stripTypeScriptTypes` takes the types out - failing, in Node's
 words and at the line it names, on TypeScript it cannot read, such as a bracket left open, or cannot run with its types
 taken out, such as an `enum`, a `namespace` or a parameter property - and what is left is compiled as a module, which
 finds JavaScript's own errors, such as a name declared twice. Once its types are out the program is JavaScript, so a
@@ -870,7 +872,7 @@ code needs; Settings lists the SDKs. The C# a project is built as is its `LangVe
 else the C# its target framework comes with, from Microsoft's table: C# 14 for .NET 10, 13 for .NET 9, 12 for .NET 8,
 and so on back to 9 for .NET 5, 8 for .NET Core 3 and .NET Standard 2.1, and 7.3 for anything older, .NET Framework
 among them - read from its `.csproj` and the `Directory.Build.props` above it. The C# its code needs is worked out by
-the C# compiler FixFinder carries: the program is compiled as C# 7.3, 8 and so on to 13, and the oldest that compiles
+the C# compiler Axiom carries: the program is compiled as C# 7.3, 8 and so on to 13, and the oldest that compiles
 it with no error the newest C# would not also report is the C# it needs, named in the compiler's own words - "uses
 primary constructors at line 3, which C# 12 added". The oldest rather than what C# 7.3 asks for, as older C# reads some
 newer code as something else: a record struct read as C# 7.3 looks like a primary constructor, which is C# 12's, though
@@ -883,7 +885,7 @@ what to install or change.
 
 A C or C++ program is built **the way its Makefile or CMakeLists.txt says**, when one beside it, or in a folder up to four
 above it, builds it: from the files the build file builds it from, with its headers looked for in the folders it names,
-and with what it defines, the libraries it links and the standard it is written to. FixFinder reads the build file and
+and with what it defines, the libraries it links and the standard it is written to. Axiom reads the build file and
 builds the program itself, with the compiler it found - it never runs make or CMake, or anything they would run. A
 Makefile is read as GNU make reads it: its variables, `$(wildcard)`, `$(patsubst)` and make's other functions, `ifeq` and
 `ifdef`, the files it includes, pattern and suffix rules, `vpath`, rules a template makes with `$(eval)`, and make's own
@@ -891,8 +893,8 @@ rules for a target with no recipe of its own. A CMake project is read from its h
 variables and lists, `if`, `foreach` and functions, `file(GLOB)` and `add_subdirectory` - and from its targets:
 `add_executable`, `add_library`, and the `target_` commands that give them sources, include folders, definitions,
 standards and libraries, with what a library passes on to whatever links it. It is read as an IDE configures a project for
-debugging, which is how FixFinder builds; with `CMAKE_C_STANDARD 11`, CMake gives gcc `-std=gnu11`, as its extensions are
-on unless the project turns them off, and so does FixFinder. So a project with its sources in `src` and its headers in
+debugging, which is how Axiom builds; with `CMAKE_C_STANDARD 11`, CMake gives gcc `-std=gnu11`, as its extensions are
+on unless the project turns them off, and so does Axiom. So a project with its sources in `src` and its headers in
 `include` builds with its headers found, and a folder of exercises, each with its own `main`, builds the one the chosen
 file belongs to - and a header's fix is checked by building that program with the changed header. What only running
 something could say - `$(shell ...)`, `execute_process`, a header `configure_file` would write, a package `find_package`
@@ -905,7 +907,7 @@ linker cannot find a library at all, that is said in its own words, with what to
 is built as the one of them built by default - by plain `make`, or CMake's `all` - that is not a test, or else the one
 that is not a test, or else the one built by default. When two are as likely as each other, as for a helper two
 exercises share that are both built by default, it is built as if there were no build file, and how it ran says why; so
-is a program whose files the build file names in a way FixFinder cannot follow, or that it builds from C and C++ files
+is a program whose files the build file names in a way Axiom cannot follow, or that it builds from C and C++ files
 together. With no build file, C and C++ are built with the other files of their language beside them when exactly one of
 them all has a `main`. The standard is the one the build file gives; without one, C is
 built to the compiler's own standard and C++ to C++17 - and when the program **does not build as that**, the compiler is
@@ -914,7 +916,7 @@ C++20 and C++23, then C++14 for code that uses what C++17 took out; C23, then C1
 with fewer errors and none it did not already give, is the one it is written to: it is built as that, its fixes are
 checked as that, and a note says so in the compiler's own words - g++ 13.2 says of a concept read as C++17 "'concept'
 does not name a type; did you mean 'const'?", and the note quotes it. A mistake of the program's own is wrong as every
-standard, so it changes nothing. FixFinder keeps no list of which feature came in which standard of C or C++: the
+standard, so it changes nothing. Axiom keeps no list of which feature came in which standard of C or C++: the
 compiler is the one that knows. A program built with MSVC keeps to the standard it was given.
 
 A Java program is built and run with the **libraries** its project names, found as its own tools find them: a Maven
@@ -926,9 +928,9 @@ record; and jars kept in a `lib`, `libs` or `jars` folder. The JUnit that comes 
 as its JUnit 4, 5 or 6 container, is taken from an Eclipse on this computer: the jars Eclipse makes that container of, at
 the versions Eclipse allows, from among the bundles an Eclipse the installer put in the `eclipse` folder of the home folder
 uses, or from the installer's shared pool of bundles in `.p2`. Each is looked for among what Maven and Gradle have already
-downloaded to this computer - a check never downloads anything, and FixFinder does not run Maven or Gradle, or restore a
+downloaded to this computer - a check never downloads anything, and Axiom does not run Maven or Gradle, or restore a
 Java project's libraries. A library that is
-named but not here, or not named anywhere, is said once in a note, saying which it is and where FixFinder looked, and the
+named but not here, or not named anywhere, is said once in a note, saying which it is and where Axiom looked, and the
 errors javac gives because of it are not reported as mistakes in the code - nor are uses of what such a library would
 have written into the program's own classes, such as the getters Lombok adds to a class marked `@Data`, which cannot be
 judged until the library is there. A package a letter or two from Java's own or the program's, such as `java.utils`, is
@@ -946,7 +948,7 @@ and a java that will not start it, a note says so rather than a finding. A `pom.
 computer, which is how JavaFX's own `pom.xml` picks the jars for Windows. A Gradle build that applies the JavaFX plugin,
 `org.openjfx.javafxplugin`, has the modules its `javafx { }` block names, with those they need as the plugin's own list
 has them, each as the jar of it for this computer that Gradle downloaded - or from the `lib` folder of the JavaFX SDK the
-block names with `sdk`; a block whose version or modules FixFinder cannot read is named as not read. A program that stops
+block names with `sdk`; a block whose version or modules Axiom cannot read is named as not read. A program that stops
 for want of a class, or of a database driver, while libraries its build names are not on this computer, is reported as
 possibly that rather than as a mistake in the code. A class from a library the build does not name at all gets the block
 to add to `pom.xml`, or the line to add to `build.gradle`.
@@ -955,7 +957,7 @@ A program written as a **module** - with a `module-info.java` at the top of its 
 jars of the modules it `requires`, and of those they require in turn, go on the module path, and the rest on the class
 path, so a module is neither told it cannot find what it requires nor let off using a library it does not require. Which
 jar is which module is read as java reads it: from the jar's `module-info.class`, its manifest's `Automatic-Module-Name`,
-or its file's name. A module's tests in `src/test/java`, and FixFinder's own JUnit launcher, are compiled patched into the
+or its file's name. A module's tests in `src/test/java`, and Axiom's own JUnit launcher, are compiled patched into the
 module, reading the class path, as a build compiles a module's tests; so is the copy a change is checked in. The program
 is then run from the class path, as before.
 
@@ -972,18 +974,18 @@ the lines of a block that picks its projects as Gradle runs, such as `configure(
 not read. The projects' code is compiled together, from source, so a program that is itself a module and requires another
 project's module cannot be built this way: a note says so, rather than javac's error being reported as a mistake.
 
-A class of **JUnit** 4 or 5 tests is run with JUnit itself, through a small launcher of FixFinder's compiled beside it,
+A class of **JUnit** 4 or 5 tests is run with JUnit itself, through a small launcher of Axiom's compiled beside it,
 when JUnit is among the project's libraries; JUnit 5's launcher, which a Maven or Gradle project seldom names, is taken
 from what Maven or Gradle has downloaded, when it is there. A test that fails is an error on the line of the test it
 failed on, in JUnit's own words, and names the line of the program's code the failure was thrown from when it came from
 there. When JUnit cannot run the tests, a note says what it is missing. JUnit's tests run with `java -ea`, as Maven,
 Gradle and the IDEs run tests, so the `assert` statements of the code they call are checked. So are a program's own: java
 checks none unless it is started with `-ea`, so a Java program whose `assert` is false would carry on past it with the
-wrong value - FixFinder starts a program that has assert statements with `-ea`, says so, and an `AssertionError` it
+wrong value - Axiom starts a program that has assert statements with `-ea`, says so, and an `AssertionError` it
 stops with says why that matters.
 
 A Python file of **unittest** tests - one that imports unittest and has a class deriving `TestCase` - is run with unittest
-itself, test by test, through a small launcher of FixFinder's, whether or not the file calls `unittest.main()`. A test that
+itself, test by test, through a small launcher of Axiom's, whether or not the file calls `unittest.main()`. A test that
 fails is an error on the line of the test it failed on, in unittest's own words; a subtest that fails is named with what it
 was run with, such as `test_shares (people=4)`, and an error raised in the program's own code names the function, line and
 file it was raised in. When setting up for a class's or a module's tests fails - in `setUpClass`, say - that is reported as
@@ -991,7 +993,7 @@ what it is, and the summary says those tests did not run; when cleaning up after
 ran, and that is said apart from them. The summary says how many of the tests failed.
 
 A file of **pytest** tests - one that imports pytest, or a `test_*.py` or `*_test.py` file of top-level `test_` functions -
-is run with pytest itself, through a launcher of FixFinder's, from the Python the project runs with, so the project's own
+is run with pytest itself, through a launcher of Axiom's, from the Python the project runs with, so the project's own
 `pytest.ini`, `pyproject.toml`, `tox.ini` or `setup.cfg` settings and its `conftest.py` fixtures are pytest's to read as usual. Each
 test that fails is an error on its own line, in pytest's own words - `assert 25.0 == 20`, with pytest's
 `where 25.0 = share_of(4)` - and each set of parameters is a test of its own, as pytest counts them: `test_shares[4-20]`. A
@@ -1002,7 +1004,7 @@ it, as any program is; a file it skips whole, as `pytest.importorskip` does, is 
 when a test stops pytest partway, with `pytest.exit()`, the summary says how many tests ran before it; and when pytest will
 not start - an option in the project's settings from a plugin that is not installed, say - a note quotes what pytest said. pytest's cache goes in a folder of its own, removed afterwards, rather than into the project, and no
 compiled files are written beside the code. pytest is not part of Python, so when it is not installed for the Python the
-project runs with, a note says so, and the file is run as a program instead - FixFinder never installs it.
+project runs with, a note says so, and the file is run as a program instead - Axiom never installs it.
 
 A Python file of **doctests** - examples in its docstrings, `>>> double_eights(88)` above the answer `True` - is run with
 doctest itself, docstring by docstring, as `python -m doctest` runs it: imported by its own name from its own folder, so
@@ -1028,13 +1030,13 @@ assert, which is the test: a `return total / (len(marks) + 1)` was fixed by taki
 
 A JavaScript or TypeScript file of tests for Node.js's own test runner, **node:test** - one that requires or imports
 `node:test`, with `test()`, or `it()` inside `describe()` - is run with `node --test`, test by test, through a reporter of
-FixFinder's; node:test is part of Node.js, so nothing is installed to run it. A test that fails is an error on the line of
+Axiom's; node:test is part of Node.js, so nothing is installed to run it. A test that fails is an error on the line of
 the test it failed on, in node:assert's own words - `Expected values to be strictly equal: '2:1' !== 'First'` - named
 with the `describe` blocks it is in, and an error thrown in the code it calls names the line it was thrown on. `node --test`
 ends with code 1 when a test fails, which is the failed test's finding, not one of its own. Jest's and Mocha's tests need
 their own packages, which a check never downloads.
 
-A JavaScript or TypeScript program that **checks itself with console.assert** runs as it is, with a watcher of FixFinder's
+A JavaScript or TypeScript program that **checks itself with console.assert** runs as it is, with a watcher of Axiom's
 loaded first (`node --require`) that says of each `console.assert` it reaches whether what it checks held, on that
 `console.assert`'s own line - and then lets it do what it does. `console.assert` only prints `Assertion failed` and carries
 on, without saying where, so a check that failed is easy to miss: here each is an error on its own line, with what it was
@@ -1057,7 +1059,7 @@ package of that name, which would be somebody else's code.
 
 A Python program's **imports that go round in a circle** are played out from the file that is run, as Python runs them,
 before the program is: Python's own parser lists what each of the program's files does at its top - each import, and
-each name a line there defines - and FixFinder follows those in order, starting each module the first time it is
+each name a line there defines - and Axiom follows those in order, starting each module the first time it is
 imported and the file that is run again, as a module of its own, when a module imports it by its own name. Where a
 `from ... import` asks a module that is still part way through for a name it defines further down, the program stops
 with ImportError, and the finding says where and why, with each import on the way: *shop.py line 1 imports prices;
@@ -1075,7 +1077,7 @@ for. Played out from each of the 152 files at the top of Python 3.13's own libra
 of imports, all of which work, it found nothing.
 
 A CommonJS JavaScript program's **requires that go round in a circle** are played out the same way, as Node runs them,
-over the top level of each of its own files as FixFinder's own reader reads it - each `require` and what is kept of it,
+over the top level of each of its own files as Axiom's own reader reads it - each `require` and what is kept of it,
 each `module.exports = ...` and `exports.name = ...`. Node never starts the file that is run again, and does not stop: a
 module part way through hands over its exports object as it stands, so a `const { TAX_RATE } = require("./shop")` taken
 before `shop.js` exports `TAX_RATE` holds undefined for as long as the program runs, and a `const shop =
@@ -1112,14 +1114,14 @@ and `seekable` in `_pyio.py`, the same 4 lines each, and `xmlreader.py`'s `getNa
 
 A **class too big** - one of 250 methods or more - is a suggestion on the line the class starts on: *`Inventory` has
 250 methods, and 250 or more make a class too big: a class that size is usually doing the work of several, and each
-part of it is harder to find, change and test on its own*. 250 is the number chosen for FixFinder, not worked out from
+part of it is harder to find, change and test on its own*. 250 is the number chosen for Axiom, not worked out from
 any study of programs. It is said in Python, Java, C#, JavaScript, C++ and Go - where a type's methods are its by their
 receiver - for a class in the file checked. Its constructors and destructor are not counted, nor in C# a property's or
 an indexer's accessors or an operator, which C# declares apart from its methods; a C++ method only declared in its
 class and written after it is not counted either, and a C# partial class written across several files is counted part
 by part.
 
-When some of a file's JUnit, unittest, pytest, doctest or node:test tests fail, or a program's own asserts or console.asserts, FixFinder looks for **the change that makes every test pass**,
+When some of a file's JUnit, unittest, pytest, doctest or node:test tests fail, or a program's own asserts or console.asserts, Axiom looks for **the change that makes every test pass**,
 in the code the tests call: the file their failures were raised through, or else the program's own module or class the
 test file imports - beside it, in a folder above it, or in a folder pytest's `pythonpath` setting names, or, for
 node:test, by a path of its own such as `../src/grades.ts`. It tries the same
@@ -1132,7 +1134,7 @@ calls - and of those, the line of the program's code each failure was raised on.
 every test pass, so a fix is built a change at a time: a one-line change that makes more of the failing tests pass, and
 none fail that passed, is built on, and given up for the next such change if it leads nowhere - up to three changes in one
 file. With a `Stack` whose `pop` gave back its first item and whose `peek` read one past the end, adding 1 to every item
-pushed made the `pop` test pass and led nowhere; FixFinder gave it up and found `pop()` and `len(self.items) - 1`, together
+pushed made the `pop` test pass and led nowhere; Axiom gave it up and found `pop()` and `len(self.items) - 1`, together
 one change, which every test passes. The fix goes on the first failed test, with how many tests pass with it and how many
 failed before, and each other failed test says the same change makes it pass too; the program's own files are never
 written to while changes are tried. Tests that pass a change can still be weak - two tests that only ever push two items
@@ -1153,7 +1155,7 @@ and each of the 29 also gives the corrected version's answer on every one of the
 program the same as the benchmark's corrected one; the other 4 do the same in another way. `sqrt` was not fixed, and
 `lis` passes all five of its tests.
 
-When every test in a file of JUnit, unittest, pytest or node:test tests passes, FixFinder **measures how much they
+When every test in a file of JUnit, unittest, pytest or node:test tests passes, Axiom **measures how much they
 check**: it makes small changes of the kinds a mistake makes to the code the tests call - for each line one can be made
 to, the likeliest kind of mistake there, such as a comparison off by one or the wrong operator - each on its own in a
 private copy, and runs the whole file of tests with each. A change some test fails with is one the tests catch; a change
@@ -1171,7 +1173,7 @@ them pass comes first. The program's own files are never written to while the te
 A program that **stops at an assert of its own** - a Java program's `assert`, run with `-ea`; a Node.js program's
 `assert.strictEqual` from `node:assert`; a C or C++ program's `assert` from `assert.h`; a Python program's `assert` in one
 that also reads what is typed in, so is not run as one that only checks itself - has the assert as the test of the code it
-checks. FixFinder tries the same small changes
+checks. Axiom tries the same small changes
 in a private copy, run as the program was - with what was typed in and its arguments - and takes the first after which it
 runs to the end without stopping with an error; the code the assert calls is tried first, and an assert or a comment is
 never changed. In `Marks.java`, whose `total` summed from index 1, the change found was `int i = 0`, and the same in
@@ -1193,7 +1195,7 @@ its `%` - `pip install pandas`, `ls`, `cd data`, `time total = sum(marks)` - is 
 unless the notebook gives a name of that name a value itself, as `run = 2` does.
 
 Code that uses `await` - or `async for` or `async with` - outside a function, as a cell may, runs as Jupyter runs it:
-compiled with Python's own flag for that, and run on an event loop through a small runner of FixFinder's, where plain
+compiled with Python's own flag for that, and run on an event loop through a small runner of Axiom's, where plain
 Python would refuse the whole file. matplotlib's plots are made without opening a window, as Jupyter makes them, so the
 cells after a `show()` run; plotly's `show()` shows nothing, rather than opening a browser and waiting for it; `display()`
 prints what it is given when IPython is not installed. Code written for Google Colab - a notebook or a program that
@@ -1221,14 +1223,14 @@ changed.
 | **How it got there** | For a program that stopped on a missing value - None in Python; null, undefined, nil or undef in Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl and Rust - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
 | **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby and Perl: each if, else if, else and while around the line it stopped on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
 | **Most likely fix** | What to change. Where a run traced the value a program stopped on, and the only change worked out makes the line skip that value, this is what the trace says to decide instead. |
-| **Fix confidence** | How sure FixFinder is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
-| **Why FixFinder thinks this** | What it saw, a line each, marked ✓ or ✕: what the run that traced the value recorded, or what stands behind the finding, then how each stage of trying the fix went. |
+| **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
+| **Why Axiom thinks this** | What it saw, a line each, marked ✓ or ✕: what the run that traced the value recorded, or what stands behind the finding, then how each stage of trying the fix went. |
 | **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl or Rust program that stopped on a missing value: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl and Rust the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; and in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug. In a saved report, each variable is a fold to open. |
 | **What this kind of mistake is** | Under **Learn more**: the explanation for someone new to programming, with the idea behind it spelled out in plain words - after what happened in this program, never before it. |
 | **Why it matters** | What goes wrong because of it. |
-| **To see it happen** | How to make it happen yourself, said only from what FixFinder ran or worked out: the call a run confirmed it with - call `take(flag=False)`; what the program's own run was given - run share.py typing `12` then `0`; the values worked out from the code that make it fail; or the language refusing the code before it starts. A finding nothing ran - a way of writing code that is usually a mistake - has none, rather than a guess. |
-| **Exact code to change** | When FixFinder worked the fix out, the lines it changes side by side: as they are now on the left, as the fix leaves them on the right, each line taken out beside the line put in its place, marked - and + as well as coloured, with the two lines either side to place it. A line put in with nothing to replace has an empty side beside it, and a line below the change has, on the right, the number it will have once the fix is in. The window shows it behind **Show the corrected code**, and a saved report as a table. |
-| **Example of corrected code** | Your own lines as they should be, when FixFinder worked the fix out and a compiler agreed with it - otherwise a small example of this kind of fix, labelled as not your code. Shown when **Show the corrected code** is pressed. |
+| **To see it happen** | How to make it happen yourself, said only from what Axiom ran or worked out: the call a run confirmed it with - call `take(flag=False)`; what the program's own run was given - run share.py typing `12` then `0`; the values worked out from the code that make it fail; or the language refusing the code before it starts. A finding nothing ran - a way of writing code that is usually a mistake - has none, rather than a guess. |
+| **Exact code to change** | When Axiom worked the fix out, the lines it changes side by side: as they are now on the left, as the fix leaves them on the right, each line taken out beside the line put in its place, marked - and + as well as coloured, with the two lines either side to place it. A line put in with nothing to replace has an empty side beside it, and a line below the change has, on the right, the number it will have once the fix is in. The window shows it behind **Show the corrected code**, and a saved report as a table. |
+| **Example of corrected code** | Your own lines as they should be, when Axiom worked the fix out and a compiler agreed with it - otherwise a small example of this kind of fix, labelled as not your code. Shown when **Show the corrected code** is pressed. |
 | **The idea** | The idea behind the mistake - dividing by zero, using a value that is not there, going one step too far - in plain words that hold in every language. |
 
 When two checks find the same mistake - a compiler warning and a logic pattern, or a crash and the pattern that explains
@@ -1253,7 +1255,7 @@ which the file cannot be read as well as before, removes nothing.
 
 A program stops on the line that uses a missing value, which is seldom the line that is wrong. When a Python program
 stops on None - `'NoneType' object is not subscriptable`, `has no attribute`, `is not iterable`, `unsupported operand`
-and the rest - FixFinder runs it a second time, recording as it runs what each name on that line held, which line last
+and the rest - Axiom runs it a second time, recording as it runs what each name on that line held, which line last
 changed it, which calls to the program's own functions gave back None, and how many times each line ran. From that run
 alone it says which name held None, the line that gave it None - the root cause - and why: a function that reached its
 end without a return, or whose `return None` ran because the `if` above the other return was never true; a name set to
@@ -1310,7 +1312,7 @@ where a while reads one item past the end, each language said the if and the els
 21, that the else ran, and that the while was true with the index as 3 - 4 in Lua, which counts from 1.
 
 A Java program that stops with a NullPointerException is followed the same way. Java's own message names what was null -
-FixFinder builds Java with `-g`, so it gives the variable's name - and a copy of the program is run with a line printed
+Axiom builds Java with `-g`, so it gives the variable's name - and a copy of the program is run with a line printed
 wherever the null could have come from: after each line that sets that variable, as each of the program's methods
 begins, and at each of their returns and `if`s - every one put on the line it is about, so no line moves. From what the
 copy printed, the finding says the line that gave the variable null and why: a method whose `return null;` ran because
@@ -1449,12 +1451,15 @@ Where the line it stopped on is a statement of its own, the change that runs it 
 indented as the file indents - kept only when a copy with it runs without the error, and marked as only stopping the
 failure.
 
-## What FixFinder keeps on this computer
+## What Axiom keeps on this computer
 
-Everything FixFinder keeps on this computer - the history of checks, the preferences, its builds, its cache, a saved
-sign-in and each file as it was before **Apply this fix** changed it - is in `%LOCALAPPDATA%\FixFinder`, or in the folder
-the `FIXFINDER_DATA_FOLDER` environment variable names when it is set: a way to try FixFinder without the checks made
-going into your own history.
+Everything Axiom keeps on this computer - the history of checks, the preferences, its builds, its cache, a saved
+sign-in and each file as it was before **Apply this fix** changed it - is in `%LOCALAPPDATA%\Axiom`, or in the folder the
+`AXIOM_DATA_FOLDER` environment variable names when it is set: a way to try Axiom without the checks made going into
+your own history. Until version 6.3 Axiom was called FixFinder, and kept these in `%LOCALAPPDATA%\FixFinder`; the first
+time Axiom starts, it copies the history, the preferences, the saved sign-in and the files kept before a fix from there
+into its own folder, and leaves the old folder as it was. `FIXFINDER_DATA_FOLDER` is still read when
+`AXIOM_DATA_FOLDER` is not set.
 
 ## How the two checks work
 
@@ -1500,7 +1505,7 @@ it that is said to be likely rather than certain.
 For an error whose message pins the answer down - a missing import, a misspelt name, a semicolon, a loop one step too
 long - a **fix rule** works out the change from the code. When the language names the answer itself - Python's `Did you
 mean: 'print'?`, gcc's and clang's `did you mean` - that is the change, made on the line it names and credited to Python,
-or to the compiler, rather than to a rule of FixFinder's. Every fix is made in a copy and checked by the compiler or interpreter, and
+or to the compiler, rather than to a rule of Axiom's. Every fix is made in a copy and checked by the compiler or interpreter, and
 only offered if that passes. The copy is then run - built first, for C, C++ and Java - and the fix is said to be verified
 only when the copy ran without the failure; a copy that could not be built or started is said to be that, never taken as
 a pass.
@@ -1739,11 +1744,11 @@ check are one finding; a second `case` with the value of one before it in JavaSc
 and a function defined twice in one place in Python, JavaScript, Lua, PowerShell and Ruby, whose first is replaced
 before anything calls it - `area(3)` got the second's answer, and in JavaScript, which sets every function up before the
 code runs, even a call before the second did. Ruby warns of a method redefined only while a program runs with `-w`, and
-`ruby -wc`, which FixFinder reads it with, said `Syntax OK`. These have no change, as only the author knows which was
+`ruby -wc`, which Axiom reads it with, said `Syntax OK`. These have no change, as only the author knows which was
 meant. Python's `if __name__ == "main":`, which never runs its block, is changed to `"__main__"`.
 
 A test that never runs, or can never fail, lets a program be wrong while its tests pass, so these are looked for too.
-Each was run with its own runner, testing an `add` that subtracts. Python's unittest - run by FixFinder's own launcher,
+Each was run with its own runner, testing an `add` that subtracts. Python's unittest - run by Axiom's own launcher,
 which found 1 test where there were 2 - runs no method of a TestCase whose name does not start with `test`, and no test
 in a class that is not a TestCase; the changes name it `test_...` and derive the class from `unittest.TestCase`, and the
 tests then found 2 and one failed, `3 != 7`. A set-up spelt `setup` or `set_up` is never called, so its test stopped
@@ -1813,7 +1818,7 @@ stopped - never to have run to the end - and an edit only counts if the program 
 
 In every language it can read, the logic check also **follows every value through the code** (abstract interpretation).
 Each language is read by a parser that agrees with its own compiler where there is one to ask - Python's `ast`, javac's
-tree API, Roslyn and `go/parser` - and by FixFinder's own reader for C, C++ and JavaScript, where this machine has no
+tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++ and JavaScript, where this machine has no
 parser to ask. Everything lands in one shared form, and each
 function becomes a graph of the ways through it. Every variable is tracked as the kinds of value it can hold, its range of
 numbers, its range of lengths and whether it can be null, through every branch and loop until nothing changes:
@@ -1869,7 +1874,7 @@ nothing - is left alone, as code often gives a variable one first; so is each it
 starting with an underscore, the top level of a file, whose names a function it calls can read, a variable a nested
 function or a lambda uses, one whose address is taken, a C++ reference and a variable one is bound to - after
 `int& alias = rows;`, `alias = 10;` gives `rows` the value - and Python's global and nonlocal names. On the open-source
-programs FixFinder's checks are tried on - 144 Python, 182 Java, 16 C#, 24 JavaScript and 14 C files - it found
+programs Axiom's checks are tried on - 144 Python, 182 Java, 16 C#, 24 JavaScript and 14 C files - it found
 nothing.
 
 In TypeScript, Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Fortran, whose values are not followed through the code,
@@ -1998,7 +2003,7 @@ position rather than adding to them, and Elixir's, Erlang's and OCaml's lists ar
 **A sum too big for an int** is int arithmetic whose values the code shows and whose result passes what an int holds -
 2,147,483,647, or -2,147,483,648 below. Java and C# work it out as an int, and it wraps round: `long millis = days *
 24 * 60 * 60 * 1000`, with `days` 365, printed 1471228928 in Java 21 and in .NET 10, not 31536000000, as it is made a
-long only after it has wrapped. C and C++ leave what happens then undefined - gcc 13.2, building as FixFinder does,
+long only after it has wrapped. C and C++ leave what happens then undefined - gcc 13.2, building as Axiom does,
 printed 1471228928 too, with no warning even with `-Wall -Wextra` - and Go wraps an `int32` round, as its rules say:
 with `days` an `int32`, Go 1.27 printed 1471228928, and neither `go vet` nor `go build` said anything. Go's own `int`
 is 64 bits, and holds it. The finding works out the exact value and the one it wraps to, and its change makes the
@@ -2097,7 +2102,7 @@ finding shows that state and the invariants that make it reachable.
 is followed through assignments, joining and formatting text, and the program's own functions in both directions, to
 where it becomes something that runs: `eval` and `exec`, a shell command, SQL. Turning it into a number ends it, and a
 query given its values separately (`execute("... WHERE name = ?", (name,))`) is safe, since only a query's own text
-is checked. What code FixFinder cannot see returns is never assumed to carry taint.
+is checked. What code Axiom cannot see returns is never assumed to carry taint.
 
 **Resource ownership**: a file or stream a function opens is its own until it is closed or handed on - returned, stored,
 passed to a call, or wrapped in another stream, which owns it from then on (**escape analysis**). One still its own and
@@ -2153,10 +2158,10 @@ three printed 4999950000.
 
 Each finding that is an instance of a weakness in MITRE's **Common Weakness Enumeration** says which - CWE-89 for SQL
 injection, CWE-833 for a deadlock, CWE-835 for a loop that never ends, and so on - with a link to the entry, an
-authoritative description independent of FixFinder's own. Every entry was fetched and its title copied from it; CWE
+authoritative description independent of Axiom's own. Every entry was fetched and its title copied from it; CWE
 numbers are permanent, so the links do not move. A rule is classified only where the entry's own description fits
-everything the rule reports, in that language: CWE-584 is a `return` in a `finally` block, and FixFinder's rule also
-reports `break` and `continue`; CWE-129 is an index that comes in from outside unchecked, and FixFinder's index rule
+everything the rule reports, in that language: CWE-584 is a `return` in a `finally` block, and Axiom's rule also
+reports `break` and `continue`; CWE-129 is an index that comes in from outside unchecked, and Axiom's index rule
 also reports one worked out a step too far inside the function; CWE-476 is a NULL *pointer*, which Java's `null` and
 Go's `nil` are and Python's `None` is not. The command line's JSON carries the CWE too.
 
@@ -2185,7 +2190,7 @@ local function can change, a field another method can change, the result of an u
 the checks stay quiet rather than guess.
 
 Then **symbolic execution** follows each function one path at a time, with a symbol for each value it does not know,
-and asks a constraint solver which ways through are possible. The solver is FixFinder's own: an exact simplex over
+and asks a constraint solver which ways through are possible. The solver is Axiom's own: an exact simplex over
 fractions, with branching for whole numbers.
 
 - A line that can fail gets the inputs that make it fail: *Fails when `values` is empty*, *Fails when `person` is null*.
@@ -2259,20 +2264,20 @@ cannot follow - an unknown call, a value it had to approximate - means the findi
 instead. The same operation on the same inputs counts as the same value in both versions, so `total / people` in both
 agrees without being worked out.
 
-The **Efficiency** tab lists work a program repeats as its data grows. FixFinder reports a list, an array or a string
+The **Efficiency** tab lists work a program repeats as its data grows. Axiom reports a list, an array or a string
 searched from the start on every pass of a loop that does not change it - `if word in stop_words:` inside
 `for word in text.split():` - and only where the code shows what is searched: a set, a dictionary or a range goes
 straight to the item, so searching one is never reported, and a parameter with no type is reported as *possible*, with
-the finding saying that FixFinder cannot see which kind of collection it is.
+the finding saying that Axiom cannot see which kind of collection it is.
 
-Where FixFinder can show that a change gives exactly the same answers, the finding shows it on your own lines - a set
+Where Axiom can show that a change gives exactly the same answers, the finding shows it on your own lines - a set
 made once before the loop and searched instead - and says why it is quicker. That takes all of these: the list is the
 function's own, made from a literal or a copy, and is never handed to other code or seen by a nested function; the loop
 only reads it; it has its value on every way to the loop; its items compare the same way in a set (plain values in
 Python, `String`, `Integer` and the like in Java, `string`, `int` and the like in C#, anything in JavaScript, whose
 `Set.has` compares exactly as `includes` does); and the new line cannot land inside anything else, such as an `if`
 written without braces. A Java or C# change also has to compile before it is shown. Searching text for a piece of text
-is never changed this way. C and C++ are not checked for this: FixFinder's reader does not follow C++'s template types,
+is never changed this way. C and C++ are not checked for this: Axiom's reader does not follow C++'s template types,
 and a member `count` or `find` there belongs to a set or a map as often as to a string.
 
 Text built a piece at a time in a Java or C# loop - `text += name` - is reported too (CWE-1046): a string there never
@@ -2315,7 +2320,7 @@ seconds, a trial ends at the number before it. The guide shows `@functools.cache
 functools`, or a `Map` the function looks in first; no change is made, as keeping a function's answers is right only for
 a function whose answers never change, which whoever knows the program can say.
 
-Within a session, **only what an edit could change is analysed again**. FixFinder keeps what each function's analysis
+Within a session, **only what an edit could change is analysed again**. Axiom keeps what each function's analysis
 found, filed under everything that analysis depends on: the function's own lines and where they are; every function it
 can call - found by name, so a call through any object still counts, and by following its calls through what its module
 imports, so a function imported under a name of its own counts too - and every function those can call; every line
@@ -2356,7 +2361,7 @@ Python, Java and C# are checked most thoroughly.
 | TypeScript | 48 | 100 | 26 |
 
 A guide is the explanation, the reason it matters and the example shown for one kind of mistake. Every logic check has
-one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning FixFinder has no guide
+one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
 for is explained as a warning, in the compiler's own words, rather than as a mistake it may not be.
 
 A crash is read in twenty-one languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Dart,
@@ -2365,7 +2370,7 @@ JVM's stack trace, read as Java's is and placed at the first frame in the progra
 crash is JavaScript's once its types are taken out, read as JavaScript's is. Anything else gets a generic reading of its
 file and line.
 
-Some limits are part of how FixFinder works:
+Some limits are part of how Axiom works:
 
 - **Time.** Each run of a program is given the time chosen in Settings, under Advanced - a minute unless chosen; Go and
   C# are built first, given six minutes, as Go's first build compiles its standard library - and is stopped when its
@@ -2375,7 +2380,7 @@ Some limits are part of how FixFinder works:
 - **Libraries.** A check never downloads anything. Restoring the libraries a project names is off unless chosen, and
   covers `requirements.txt`, `package.json`, `go.mod` and `pubspec.yaml` - not a Ruby `Gemfile`, Rust's crates, C#'s
   NuGet packages, or Maven, Gradle and Composer projects. Any other library a project names that is not on this computer
-  is said once, in a note, with where FixFinder looked; opening the project in its IDE, or building it once with its
+  is said once, in a note, with where Axiom looked; opening the project in its IDE, or building it once with its
   build tool, downloads it.
 - **Files.** The code is read for logic mistakes from at most 200 of a program's files: the file chosen and the files its
   code uses come first, and a note says how many were left out. Python's and JavaScript's own syntax checks look at the
@@ -2395,7 +2400,7 @@ Some limits are part of how FixFinder works:
 
 Each check is written to stay quiet when it is not sure, because a check that fires on correct code teaches people to
 ignore it. The newest checks were run over large bodies of working code - Python's standard library, part of the JDK's
-own library, npm, and FixFinder itself - and each false alarm found there was fixed and kept as a test. So are
+own library, npm, and Axiom itself - and each false alarm found there was fixed and kept as a test. So are
 fifty-two correct programs written the way each language is really written - Python dataclasses, match statements
 and threads; Java records, streams and executors; C# LINQ and pattern matching; JavaScript classes, prototypes and
 async functions; C that manages its own memory; C++ templates, lambdas, RAII and overloaded operators; Go generics and
@@ -2421,7 +2426,7 @@ A check of a program does all of this, as far as its language allows - Python, J
    leave a name undefined; it finds functions written twice, and classes of 250 methods or more; and it works out
    how complex each function is. A Python `match` is read as the `if` and `elif` it does the work of, and a method a
    Python class defines inside an `if`, a `try` or a `with`, or in a class written inside it, is read as that class's.
-5. **Proves its fixes**: up to 3 fixes a check - of an error, or of any finding when FixFinder is told what the program
+5. **Proves its fixes**: up to 3 fixes a check - of an error, or of any finding when Axiom is told what the program
    should print - are each made in a copy of the program, which is built and run again; a fix is marked as verified only
    when the copy no longer fails that way, and prints what it should when that was given. Up to 5 fixes have what they
    change in the program's behaviour worked out by reading the code before and after them, and up to 3 have their file
@@ -2432,8 +2437,8 @@ A check of a program does all of this, as far as its language allows - Python, J
    10 seconds each - a Java or C# one once it has built, and a sort, a reversal, a test of order, a search - for a
    value, or for the largest or smallest item - a prime test, a leap-year test, a factorial, a greatest common divisor,
    the Fibonacci numbers, a merge or a palindrome test recognised in a Python, JavaScript or Java program is called on
-   lists, numbers, years or words of FixFinder's own - and a pair named to undo each other is called one after the
-   other, on words or numbers of FixFinder's own.
+   lists, numbers, years or words of Axiom's own - and a pair named to undo each other is called one after the
+   other, on words or numbers of Axiom's own.
 7. **Searches for the change that fixes what it prints**, when it is told what that is: up to 400 small changes on the
    most suspicious lines, the 40 likeliest always tried, then more for up to 2 minutes, and never longer than 5.
 8. **Runs the program's own tests**: unittest, pytest and doctest for Python, JUnit for Java, node:test for JavaScript
@@ -2452,8 +2457,8 @@ A check of a program does all of this, as far as its language allows - Python, J
 There is no limit on lines. What is limited is the size of one file: a file of more than 2 MB (2,097,152 bytes) -
 generated, minified or data, as a rule - is still built and run, but the logic checks do not read it and no fix is worked
 out in it, and a note says so. How many lines 2 MB holds depends on how long they are: about 60,000 lines of the
-open-source programs FixFinder's checks are tried on, which average 34.6 bytes a line; 78,000 of the test programs
-written for them, at 26.7; and 40,000 of FixFinder's own C#, whose lines average 51.7.
+open-source programs Axiom's checks are tried on, which average 34.6 bytes a line; 78,000 of the test programs
+written for them, at 26.7; and 40,000 of Axiom's own C#, whose lines average 51.7.
 
 Beyond that, a check reads the code of at most 200 of a program's files. A fix is tried in a copy of the program's
 folder, or of its source files alone when the folder holds more than 300 files or 50 MB. A folder is checked as at most
@@ -2461,7 +2466,7 @@ folder, or of its source files alone when the folder holds more than 300 files o
 
 How long a whole check took on this computer, in seconds, for one file of each size - many small functions, then one
 whose square is written with `^`, on one of the file's last few lines, which every check named. Each was the
-Release build of `fixfinder`, given no expected output, with nothing else running:
+Release build of `axiom`, given no expected output, with nothing else running:
 
 | Lines | Python | Java | C# | JavaScript | C | C++ | Go |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -2477,13 +2482,13 @@ Release build of `fixfinder`, given no expected output, with nothing else runnin
 50,000 lines, and the report said so in a note.
 
 A C# program is built with `dotnet build` before it runs, which took 6 seconds of the 100-line program's check. Telling
-FixFinder what the program should print adds a run for each change the search for a fix tries.
+Axiom what the program should print adds a run for each change the search for a fix tries.
 
-### The tests FixFinder itself passes
+### The tests Axiom itself passes
 
-FixFinder's own tests are in `FixFinder.Tests`, most of them run once for each program, mistake or language they are
+Axiom's own tests are in `FixFinder.Tests`, most of them run once for each program, mistake or language they are
 given. Every push to `main`, and every run started by hand, runs them on GitHub's Windows runner in five jobs at once,
-from `.github/workflows/tests.yml`. On commit 2f46db7 (run 43872860835), before FixFinder Learn was taken out - its
+from `.github/workflows/tests.yml`. On commit 2f46db7 (run 43872860835), before Axiom Learn was taken out - its
 lessons' tests are among these - there were 2,389 test methods in 409 classes, 121,293 test cases in all, and every one
 of them passed:
 
@@ -2502,7 +2507,7 @@ That is 124,726 test cases a run. By folder of `FixFinder.Tests`, from the dotne
 | `Robustness` | 101,921 | 6 | every program the other tests hold, tried on each check in ways it was not written for - below |
 | `Logic` | 8,259 | 162 | the logic checks - each mistake in every language it is read in, its change, and correct code left alone - and every guide's example |
 | `Parsing` | 3,938 | 11 | reading stack traces and compiler messages in every language, among them the output of real runs, captured |
-| `Teaching` | 2,339 | 7 | FixFinder Learn: its lessons, each lesson's programs run, and the explanations behind them |
+| `Teaching` | 2,339 | 7 | Axiom Learn: its lessons, each lesson's programs run, and the explanations behind them |
 | `LocalFixes` | 1,246 | 34 | the fix rules |
 | `Execution` | 1,169 | 68 | finding compilers and interpreters, building and running programs, and running a program's own tests |
 | `Analysis` | 1,144 | 62 | following the values through the code |
@@ -2530,9 +2535,9 @@ captured programs and the tests' own snippets - and try each check on it in ways
 | `FindingShapeTests` | 1,885 | each finding names a line the file has, and its change takes away only lines the file has |
 
 133 classes, named `...LiveTests`, hold 1,934 cases that build and run real programs with their own language's tools,
-through FixFinder or the part of it being tested, and check what came of it: the mistake named on its line, a fix proved
+through Axiom or the part of it being tested, and check what came of it: the mistake named on its line, a fix proved
 by a copy of the program that ran with it, a crash followed back to where its value came from, a mistake and its change
-each doing what it was seen to. The other cases read code, run FixFinder's parts on their own, or run a program without
+each doing what it was seen to. The other cases read code, run Axiom's parts on their own, or run a program without
 the whole check.
 
 On this computer the same tests outside the live classes - about 119,400 cases - ran in about 12 to 22 minutes. The few
@@ -2553,24 +2558,24 @@ Only results about this very error are shown, as `RelevanceCheck` decides: one t
 code, is tagged only with other languages, or shares less than a quarter of the error's own distinctive words - half,
 for a compiler message with no type or code to be named by - is somebody else's problem, and is left out; the window
 says how many were. Each result shown says why it is - what in it matches the error. **Copy the fix** is offered only
-for FixFinder's own fix, a command that installs what is missing, or a patch that applies to the program's own files:
+for Axiom's own fix, a command that installs what is missing, or a patch that applies to the program's own files:
 code from somebody else's answer is written for their program, so it is shown to read, marked as theirs, and never
 offered as the fix.
 
 Without a key, Stack Overflow allows 300 requests a day and GitHub 10 searches a minute. A GitHub token with **no
-permissions selected** raises those limits; FixFinder only reads public data, so do not give it more. Tokens are stored
+permissions selected** raises those limits; Axiom only reads public data, so do not give it more. Tokens are stored
 encrypted with Windows DPAPI under your account, and responses are cached as plain JSON under
-`%LOCALAPPDATA%\FixFinder\cache`. Settings shows what is stored where, and which languages this computer can run.
+`%LOCALAPPDATA%\Axiom\cache`. Settings shows what is stored where, and which languages this computer can run.
 
 ## From your editor
 
-`fixfinder` runs the same check from a terminal or from any editor's task, and prints each finding as one line in the
+`axiom` runs the same check from a terminal or from any editor's task, and prints each finding as one line in the
 format compilers use - so the findings land in the editor's own list of problems, and a click goes to the line. Nothing
 has to be installed into the editor.
 
 ```
-dotnet FixFinder.Cli/bin/Debug/net8.0/fixfinder.dll marks.py
-dotnet FixFinder.Cli/bin/Debug/net8.0/fixfinder.dll Grades.java --expect "Average: 68"
+dotnet FixFinder.Cli/bin/Debug/net8.0/axiom.dll marks.py
+dotnet FixFinder.Cli/bin/Debug/net8.0/axiom.dll Grades.java --expect "Average: 68"
 ```
 
 | | |
@@ -2589,21 +2594,21 @@ problem. It exits with 0 when nothing is wrong, 1 when there is at least one err
 2 when the program could not be checked at all.
 
 **VS Code:** copy `Editors/vscode-tasks.json` into your project's `.vscode/tasks.json` and change the path to
-`fixfinder.dll`. *Terminal → Run Task → FixFinder: check this file* checks whatever file is open.
+`axiom.dll`. *Terminal → Run Task → Axiom: check this file* checks whatever file is open.
 
 **Eclipse, Visual Studio, and anything else with external tools:** add `dotnet` as an external tool with the path to
-`fixfinder.dll` and the current file as its arguments, choosing `--format gcc` where the tool reads gcc's form.
+`axiom.dll` and the current file as its arguments, choosing `--format gcc` where the tool reads gcc's form.
 
 ## Layout
 
 | Project | |
 |---|---|
 | `FixFinder.Core` | Everything but the windows. `net8.0`, so the tests run without a desktop. |
-| `FixFinder.Gui` | FixFinder's window. |
-| `FixFinder.Desktop` | The look of FixFinder's windows: the styles, the light and dark themes - the title bar included, coloured as the header under it - code shown in text, and fitting a window to its screen. |
-| `FixFinder.Cli` | `fixfinder`, the same check from a terminal or an editor. All of it is `Core/Engine/CommandLine.cs`; this only hands it the console. |
+| `FixFinder.Gui` | Axiom's window. |
+| `FixFinder.Desktop` | The look of Axiom's windows: the styles, the light and dark themes - the title bar included, coloured as the header under it - code shown in text, and fitting a window to its screen. |
+| `FixFinder.Cli` | `axiom`, the same check from a terminal or an editor. All of it is `Core/Engine/CommandLine.cs`; this only hands it the console. |
 | `FixFinder.Tests` | xUnit tests, in folders that mirror `FixFinder.Core`. |
-| `TestTargets` | Small programs that crash, hang or print the wrong thing, to point FixFinder at. |
+| `TestTargets` | Small programs that crash, hang or print the wrong thing, to point Axiom at. |
 
 Inside `FixFinder.Core`:
 
@@ -2648,8 +2653,8 @@ To make a single executable with .NET included:
 powershell -ExecutionPolicy Bypass -File publish-exe.ps1
 ```
 
-That writes `publish\FixFinder.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 8 desktop
-runtime installed. Keep it somewhere writable, since FixFinder writes its `Logs` folder beside itself.
+That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 8 desktop
+runtime installed. Keep it somewhere writable, since Axiom writes its `Logs` folder beside itself.
 
 On a machine with Windows Smart App Control, a newly built exe or DLL can be refused until Windows has seen it before,
 even when it is signed. `run-fixfinder.cmd` starts the DLL through `dotnet.exe`, which Windows already trusts, and is the

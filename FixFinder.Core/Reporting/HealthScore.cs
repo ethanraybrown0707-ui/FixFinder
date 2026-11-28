@@ -43,9 +43,9 @@ public static class HealthScore
                 var kind = Severity switch { Severity.Error => "error", Severity.Warning => "warning", _ => "suggestion" };
                 var sure = Confidence switch
                 {
-                    Confidence.Certain => "FixFinder is certain of",
-                    Confidence.Likely => "FixFinder thinks likely",
-                    _ => "FixFinder thinks possible",
+                    Confidence.Certain => "Axiom is certain of",
+                    Confidence.Likely => "Axiom thinks likely",
+                    _ => "Axiom thinks possible",
                 };
                 return Count == 1
                     ? $"1 {kind} {sure} took off {Points}"

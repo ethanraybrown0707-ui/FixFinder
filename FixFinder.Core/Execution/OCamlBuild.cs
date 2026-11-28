@@ -72,7 +72,7 @@ public static class OCamlBuild
         var lines = new List<string>
         {
             "@echo off",
-            "rem Written by FixFinder: the program's files are copied here and compiled here, so nothing is written beside them.",
+            "rem Written by Axiom: the program's files are copied here and compiled here, so nothing is written beside them.",
             "chcp 65001 >nul",
             $"cd /d \"{buildFolder.TrimEnd(Path.DirectorySeparatorChar)}\"",
         };
@@ -80,7 +80,7 @@ public static class OCamlBuild
         foreach (var file in files)
         {
             lines.Add($"copy /y \"{file}\" \"{Path.GetFileName(file)}\" >nul");
-            lines.Add("if errorlevel 1 (echo FixFinder: could not copy a file of the program to build it & exit /b 1)");
+            lines.Add("if errorlevel 1 (echo Axiom: could not copy a file of the program to build it & exit /b 1)");
         }
 
         lines.Add($"\"{ocaml.Ocamlc}\" {compileArguments}");
@@ -108,7 +108,7 @@ public static class OCamlBuild
 
         var libraries = layout.Libraries.Count == 0 ? "" : $", with the {string.Join(" and ", layout.Libraries)} {(layout.Libraries.Count == 1 ? "library" : "libraries")}";
         var dune = layout.DuneFile is null ? "" :
-            " Its dune file is not what builds it here: FixFinder never runs dune, and builds it from the files beside it, so a library the dune file names is not built with it.";
+            " Its dune file is not what builds it here: Axiom never runs dune, and builds it from the files beside it, so a library the dune file names is not built with it.";
 
         return $"Building it{together} with {ocaml.Description}{libraries} - to bytecode, with what lets a crash name its line - then running it with ocamlrun.{dune}";
     }

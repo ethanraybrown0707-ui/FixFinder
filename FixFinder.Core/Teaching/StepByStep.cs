@@ -26,7 +26,7 @@ public static class StepByStep
 
         steps.Add(finding.Fix is not null || finding.ExampleIsFromYourCode
             ? "Work out the change from the most likely fix, and make it yourself. When you have tried, Show the corrected code compares your " +
-              "change with FixFinder's."
+              "change with Axiom's."
             : "Make the change the most likely fix describes.");
 
         steps.Add(HowToSeeItWorked(finding, language));
@@ -63,7 +63,7 @@ public static class StepByStep
     private static string WhatHappened(Finding finding, string language) => (finding.RuleId, finding.Kind) switch
     {
         ("timed-out", _) =>
-            "The program was still running when its time ran out, so FixFinder stopped it: nothing went wrong that it printed, but it did not finish.",
+            "The program was still running when its time ran out, so Axiom stopped it: nothing went wrong that it printed, but it did not finish.",
         ("tests-miss-change", _) =>
             "The program and its tests pass as they are; this is about what the tests check - with this line changed, every test still passed.",
         ("wrong-output", _) =>
@@ -71,7 +71,7 @@ public static class StepByStep
         ("stopped-before-expected-output", _) =>
             "The program stopped before it had printed everything you said it should print.",
         ("algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-round-trip-wrong", _) =>
-            "The program can run without an error, but when FixFinder called this function with a list, a number or a word of its own, the answer came back wrong - what it was called with is in what is wrong.",
+            "The program can run without an error, but when Axiom called this function with a list, a number or a word of its own, the answer came back wrong - what it was called with is in what is wrong.",
         (_, FindingKind.Syntax) when finding.Severity == Severity.Error =>
             $"{Capitalised(language)} could not make sense of this, so the program did not run - none of it, or, for a file another one " +
             "uses, none of this file.",
@@ -102,7 +102,7 @@ public static class StepByStep
         ("wrong-output" or "stopped-before-expected-output", _) =>
             "Check it again, with the same expected output: this finding goes when the program prints exactly that.",
         ("algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-round-trip-wrong", _) =>
-            "Check it again: this finding goes when the function gives the right answer for everything FixFinder calls it with.",
+            "Check it again: this finding goes when the function gives the right answer for everything Axiom calls it with.",
         (_, FindingKind.Syntax) when finding.Severity == Severity.Error =>
             $"Check it again. Once this is right, {language} reads on past it, and the next mistake, if there is one, is the one reported.",
         (_, FindingKind.Runtime) when finding.Severity == Severity.Error =>

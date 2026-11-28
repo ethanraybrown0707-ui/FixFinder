@@ -103,7 +103,7 @@ public sealed partial class AssertRepair
             {
                 if (workspace.Create()) continue;
 
-                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so FixFinder does not copy it " +
+                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so Axiom does not copy it " +
                           "to run the program with changes. Moving the program into a folder of its own lets it.");
                 return new AssertRepairResult(null, 0, assertLine, false, notes);
             }
@@ -146,7 +146,7 @@ public sealed partial class AssertRepair
                 }
             }
 
-            notes.Add($"FixFinder tried {tried} small change{(tried == 1 ? "" : "s")} to {name} - first in the code the assert on line {assertLine} calls - " +
+            notes.Add($"Axiom tried {tried} small change{(tried == 1 ? "" : "s")} to {name} - first in the code the assert on line {assertLine} calls - " +
                       "and none let the program run to the end, so the mistake probably needs more than a one-word change.");
             return new AssertRepairResult(null, tried, assertLine, compiled, notes);
         }

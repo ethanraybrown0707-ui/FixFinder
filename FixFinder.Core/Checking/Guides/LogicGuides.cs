@@ -34,7 +34,7 @@ internal static class LogicGuides
             ""),
 
         GuideFor(["analysis-class-too-big"], "A class too big",
-            "This class has 250 methods or more, the number FixFinder counts as too many for one class. A class that big is "
+            "This class has 250 methods or more, the number Axiom counts as too many for one class. A class that big is "
             + "usually doing the work of several: its methods fall into groups that each use a part of its fields and little else.",
             "Among so many methods, the part a change belongs in is harder to find, and one group of them can be hard to test "
             + "without setting up everything the others need.",
@@ -43,7 +43,7 @@ internal static class LogicGuides
             ""),
 
         GuideFor(["tests-miss-change"], "A change the tests do not catch",
-            "Every test passes, so FixFinder measured what they check: it made small changes to the code they call, one at a "
+            "Every test passes, so Axiom measured what they check: it made small changes to the code they call, one at a "
             + "time in a copy - the kinds of change a mistake makes, a bound off by one or the wrong operator - and ran the tests "
             + "with each. With this one every test still passed, so if the code went wrong this way, the tests would not say so. "
             + "Now and then a change makes no difference to what the code does at all; then no test could notice it, and there "
@@ -55,7 +55,7 @@ internal static class LogicGuides
             ""),
 
         GuideFor(["algorithm-sort-wrong"], "A sort that does not sort every list",
-            "The function is written the way a sort is written, so FixFinder called it with lists of its own - empty, of one "
+            "The function is written the way a sort is written, so Axiom called it with lists of its own - empty, of one "
             + "item, in order, in reverse order, with repeats - and looked at what came back. For one of them it was not the "
             + "same items in order, or the call stopped with an error. The list shown is the shortest that went wrong, which "
             + "is the easiest to follow through the code by hand.",
@@ -67,7 +67,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-extreme-wrong"], "A search for the largest or smallest that misses it",
             "The function is written the way a search for the largest, or smallest, item is written - it keeps the best it "
-            + "has seen and replaces it with any better item - so FixFinder called it with lists of its own, never empty, and "
+            + "has seen and replaces it with any better item - so Axiom called it with lists of its own, never empty, and "
             + "looked at what came back. For one of them it was not the list's largest, or smallest, item, or the call stopped "
             + "with an error.",
             "A start that is not an item of the list - 0, or a very large or small number - is never replaced when every item "
@@ -78,7 +78,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-prime-wrong"], "A prime test that gives a wrong answer",
             "The function is written the way a prime test is written - it tries numbers as divisors, and says not prime at the "
-            + "first that divides exactly - so FixFinder called it with every number from 0 to 30 and set each answer beside "
+            + "first that divides exactly - so Axiom called it with every number from 0 to 30 and set each answer beside "
             + "whether the number is prime. The number shown is the smallest it got wrong.",
             "A prime test usually goes wrong at the edges: 0 and 1, which are not prime and have no divisor to find; 4, 9 and "
             + "the other squares, when the divisors stop too soon; or every number, when the divisors run up to the number "
@@ -89,7 +89,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-leap-year-wrong"], "A leap-year test that gives a wrong answer",
             "The function is written the way a leap-year test is written - it asks whether 4, 100 or 400 divide the year - so "
-            + "FixFinder called it with years whose answers are known, and set each answer beside whether the year is a leap "
+            + "Axiom called it with years whose answers are known, and set each answer beside whether the year is a leap "
             + "year. The year shown is the first it got wrong.",
             "A leap-year test usually goes wrong at the centuries: 1900 and 2100, which 4 divides but are not leap years because "
             + "100 divides them too; or 2000 and 2400, which are leap years after all because 400 divides them. A test that "
@@ -100,7 +100,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-factorial-wrong"], "A factorial that gives a wrong answer",
             "The function is written the way a factorial is written - it multiplies a product by each number up to the one it is "
-            + "given, or gives back that number times itself called with one less - so FixFinder called it with every number "
+            + "given, or gives back that number times itself called with one less - so Axiom called it with every number "
             + "from 1 to 10, and then 0, and set each answer beside that number's factorial. The number shown is the first it "
             + "got wrong.",
             "A factorial usually goes wrong at its ends: a loop that stops one short leaves out the number itself, so 5 gives "
@@ -112,7 +112,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-reversal-wrong"], "A reversal that does not reverse every list",
             "The function is written the way a reversal is written - it swaps the items at the two ends of the list and moves "
-            + "in, or builds a new list from the last item back - so FixFinder called it with lists of its own, of odd and even "
+            + "in, or builds a new list from the last item back - so Axiom called it with lists of its own, of odd and even "
             + "lengths, and set what came back beside each list in the opposite order. The list shown is the shortest it got "
             + "wrong.",
             "A reversal in place goes wrong at its middle: a loop that runs all the way along swaps each pair twice, and puts "
@@ -125,7 +125,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-gcd-wrong"], "A greatest common divisor that gives a wrong answer",
             "The function is written the way Euclid's greatest common divisor is written - it takes the remainder of one number "
-            + "divided by the other until there is none - so FixFinder called it with pairs of numbers whose greatest common "
+            + "divided by the other until there is none - so Axiom called it with pairs of numbers whose greatest common "
             + "divisor is known, and set each answer beside it. The pair shown is the first it got wrong.",
             "Euclid's algorithm goes wrong at its end: when the remainder is 0, the answer is the number that was divided by, "
             + "not the remainder - giving back the second number once it has become 0 gives 0 every time. And a pair with 0 "
@@ -136,7 +136,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-fibonacci-wrong"], "Fibonacci numbers that are not the two before added",
             "The function is written the way the Fibonacci numbers are written - it keeps two numbers and works out the next "
-            + "as their sum, or calls itself with one less and two less - so FixFinder called it with every number from 1 to "
+            + "as their sum, or calls itself with one less and two less - so Axiom called it with every number from 1 to "
             + "10 and checked what every Fibonacci function gives, wherever it starts: each answer is the two before it added.",
             "The two numbers have to be moved on together. Written one after the other - a = b, then b = a + b - the second line "
             + "reads the a just changed, so b is added to itself and the numbers double: 1, 2, 4, 8. Starting from the wrong pair, "
@@ -147,7 +147,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-merge-wrong"], "A merge that loses or misplaces items",
             "The function is written the way two lists in order are merged - it compares the item it is at in each and takes the "
-            + "smaller - so FixFinder called it with pairs of lists of its own, and set what came back beside every item of both, "
+            + "smaller - so Axiom called it with pairs of lists of its own, and set what came back beside every item of both, "
             + "in order. The pair shown is the shortest it got wrong.",
             "The loop runs while both lists have items left, so it stops as soon as one runs out - and whatever is left of the "
             + "other has not been taken. Without a step after the loop to take it, those items are lost: [1, 3] and [2] give "
@@ -158,7 +158,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-in-order-wrong"], "A test of order that gives a wrong answer",
             "The function is written the way a test of whether a list is in order is written - it compares each item with the one "
-            + "after it and says no at the first pair out of order - so FixFinder called it with lists of its own and set each "
+            + "after it and says no at the first pair out of order - so Axiom called it with lists of its own and set each "
             + "answer beside its own comparison applied to every pair. The list shown is the shortest it got wrong.",
             "A test of order goes wrong at its ends: a loop that stops a step too soon never looks at the last pair, so a list "
             + "out of order only there - [1, 2, 4, 3] - is said to be in order; and a yes given inside the loop, at the first "
@@ -169,7 +169,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-palindrome-wrong"], "A palindrome test that gives a wrong answer",
             "The function is written the way a palindrome test is written - it compares the letters at the two ends of a word "
-            + "in towards its middle and says no at the first pair that differ - so FixFinder called it with words of its own "
+            + "in towards its middle and says no at the first pair that differ - so Axiom called it with words of its own "
             + "and set each answer beside the word read backwards. The word shown is the shortest it got wrong.",
             "A palindrome test goes wrong at its ends and its middle: the last letter is at length - 1, so one compared with "
             + "the letter at length is past the end; a loop that stops a pair short never compares the pair next to the "
@@ -181,7 +181,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-round-trip-wrong"], "A pair of functions that do not undo each other",
             "The two functions are named for one thing and its undoing - encrypt and decrypt, to_roman and from_roman - so "
-            + "FixFinder called the first with words or numbers of its own, and the second with what the first gave back, "
+            + "Axiom called the first with words or numbers of its own, and the second with what the first gave back, "
             + "and set what came back beside what the first was given. The input shown is the first that did not come back.",
             "Whatever the first gives back, the second has to turn back into what it was given, or what is saved or sent "
             + "cannot be read again. A cipher goes wrong at the end of the alphabet: a letter shifted past z has to wrap "
@@ -192,7 +192,7 @@ internal static class LogicGuides
             ""),
 
         GuideFor(["algorithm-search-wrong"], "A search that does not find every value",
-            "The function is written the way a search is written, so FixFinder called it with lists of its own, in order, "
+            "The function is written the way a search is written, so Axiom called it with lists of its own, in order, "
             + "and with every value in them and some that are not. For one of them it gave the wrong answer - not there when "
             + "it was, there when it was not, or the position of another item - or the call stopped with an error.",
             "A search that misses the first item, the last item or the only item of a list gives a wrong answer without "
@@ -241,7 +241,7 @@ internal static class LogicGuides
             "The program did not crash - it ran all the way through - but what it printed is different from what you said it " +
             "should print. So the mistake is in what the program works out, not in how it is written.",
             "The program looks as if it works, and gives the wrong answer.",
-            "Change the line FixFinder points to; the lines the wrong runs passed through most are the likeliest place.",
+            "Change the line Axiom points to; the lines the wrong runs passed through most are the likeliest place.",
             ""),
 
         GuideFor(["stopped-before-expected-output"], "Stopped before printing what was expected",

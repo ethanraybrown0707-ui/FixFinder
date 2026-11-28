@@ -184,7 +184,7 @@ public static class TargetFactory
             return new LaunchPlan(
                 Build(full, "", workingDirectory, launchViaDotnet: false, timeout),
                 null,
-                $"Running {Path.GetFileName(full)} directly - its extension is not one FixFinder recognises.")
+                $"Running {Path.GetFileName(full)} directly - its extension is not one Axiom recognises.")
             { ChosenFile = full };
         }
 
@@ -228,8 +228,8 @@ public static class TargetFactory
         if (TypeScriptCheck.IsTypeScript(full) && !TypeScriptCheck.NodeRunsTypeScript(found))
         {
             return LaunchPlan.Failed(
-                $"{Path.GetFileName(full)} is TypeScript, which FixFinder runs with Node.js itself, and the Node.js that would run it - " +
-                $"{found} - does not run TypeScript: its process.features.typescript says it cannot strip types. FixFinder never " +
+                $"{Path.GetFileName(full)} is TypeScript, which Axiom runs with Node.js itself, and the Node.js that would run it - " +
+                $"{found} - does not run TypeScript: its process.features.typescript says it cannot strip types. Axiom never " +
                 "downloads a package such as tsx to run it.\n\nA newer Node.js runs TypeScript itself.");
         }
 

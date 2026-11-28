@@ -125,7 +125,7 @@ public static partial class ErlangBuild
         {
             return (null,
                 $"{Path.GetFileName(source)} exports no main/0, main/1 or start/0, so there is nothing to start it with. Export the " +
-                "function that starts the program - -export([main/0]). - for FixFinder to run it.");
+                "function that starts the program - -export([main/0]). - for Axiom to run it.");
         }
 
         if (Erlc() is not { } erlc || Erl() is not { } erl)

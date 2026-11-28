@@ -171,7 +171,7 @@ public partial class SettingsWindow : Window
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception)
         {
             MessageBox.Show(this, $"Could not open the folder:\n\n{ex.Message}",
-                "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -182,7 +182,7 @@ public partial class SettingsWindow : Window
             "Nothing is lost permanently - each one will simply be fetched again the next time " +
             "it is needed. But those requests come out of your rate-limit allowance, so a search " +
             "you have already run will cost quota a second time.",
-            "FixFinder", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+            "Axiom", MessageBoxButton.OKCancel, MessageBoxImage.Question);
 
         if (answer != MessageBoxResult.OK) return;
 
@@ -214,7 +214,7 @@ public partial class SettingsWindow : Window
         {
             MessageBox.Show(this,
                 "The credentials could not be encrypted and stored. They have not been saved.",
-                "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
 
             return;
         }

@@ -32,7 +32,7 @@ public static partial class NotebookWording
     private static partial Regex QuotedCode();
 
     /// <summary>What a line of the script that is none of the notebook's is called, when something names one.</summary>
-    private const string FixFindersOwnLine = "a line FixFinder added to run the notebook";
+    private const string FixFindersOwnLine = "a line Axiom added to run the notebook";
 
     /// <summary>
     /// The finding as the notebook is read. A finding in the notebook's code has every line it names put in cell terms;

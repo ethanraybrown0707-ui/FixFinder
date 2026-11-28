@@ -239,7 +239,7 @@ public class PerformanceCheckTests : IDisposable
 
         Assert.Equal(Confidence.Possible, finding.Confidence);
         Assert.StartsWith("If `names` is a list, a tuple or a string", finding.Message);
-        Assert.Contains("FixFinder cannot see what `names` is here", finding.Message);
+        Assert.Contains("Axiom cannot see what `names` is here", finding.Message);
         Assert.Null(finding.Fix);
     }
 

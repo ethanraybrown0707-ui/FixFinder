@@ -403,7 +403,7 @@ public static partial class MissingDependency
             $"the {(gradle ? "line" : "block")} to add to {buildFile}",
             $"https://central.sonatype.com/artifact/{group}/{artifact}",
             $"`{className}` ships in `{coordinate}`. Put the current version in place of VERSION - " +
-            "FixFinder does not guess version numbers.",
+            "Axiom does not guess version numbers.",
             GoesIn: buildFile);
     }
 

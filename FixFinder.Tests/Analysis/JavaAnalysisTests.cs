@@ -170,7 +170,7 @@ public class JavaAnalysisTests : IDisposable
         Assert.Equal(LineOf(ShortestPaths, "done[node] = true"), finding.Span.Line);
         Assert.Equal(Confidence.Possible, finding.Confidence);
         Assert.Equal("`node` is outside the list when `done[i]` is true every time it is tested, so `done[node]` fails with an " +
-            "IndexOutOfBoundsException - FixFinder cannot tell what `done` holds by then, so this may never happen", finding.Message);
+            "IndexOutOfBoundsException - Axiom cannot tell what `done` holds by then, so this may never happen", finding.Message);
     }
 
     /// <summary>The same search over a list it is given: what is passed in can be all true, so that way stays likely.</summary>

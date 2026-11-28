@@ -645,8 +645,8 @@ public static partial class AbstractChecks
             // C and C++ leave what an int does past its limits undefined: what gcc, building as FixFinder does, was seen to do is said as that.
             var then = evaluator.Language switch
             {
-                SourceLanguage.C => $"C leaves what happens then undefined, and gcc, building it as FixFinder does, wraps it round to {Number(wrapped)}, with no error or warning",
-                SourceLanguage.Cpp => $"C++ leaves what happens then undefined, and g++, building it as FixFinder does, wraps it round to {Number(wrapped)}, with no error or warning",
+                SourceLanguage.C => $"C leaves what happens then undefined, and gcc, building it as Axiom does, wraps it round to {Number(wrapped)}, with no error or warning",
+                SourceLanguage.Cpp => $"C++ leaves what happens then undefined, and g++, building it as Axiom does, wraps it round to {Number(wrapped)}, with no error or warning",
                 _ => $"so it wraps round to {Number(wrapped)}, with no error",
             };
 

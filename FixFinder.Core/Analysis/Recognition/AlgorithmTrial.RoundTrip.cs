@@ -115,8 +115,8 @@ public static partial class AlgorithmTrial
     {
         var words = WordsToTurnBack.Select(word => new Trial([], null, Text: word)).ToList();
         var numbers = NumbersToTurnBack.Select(number => new Trial([], null, number)).ToList();
-        var wordsSaid = $"{WordsToTurnBack.Length} words of FixFinder's own, of lower-case letters alone, from one letter to the whole alphabet";
-        var numbersSaid = $"{NumbersToTurnBack.Length} numbers of FixFinder's own, from {NumbersToTurnBack[0]} to {NumbersToTurnBack[^1]}";
+        var wordsSaid = $"{WordsToTurnBack.Length} words of Axiom's own, of lower-case letters alone, from one letter to the whole alphabet";
+        var numbersSaid = $"{NumbersToTurnBack.Length} numbers of Axiom's own, from {NumbersToTurnBack[0]} to {NumbersToTurnBack[^1]}";
 
         IReadOnlyList<Trial> WithNumberKeys(IEnumerable<Trial> trials) => [.. trials.SelectMany(trial => NumberKeys.Select(key => trial with { KeyNumber = key }))];
         IReadOnlyList<Trial> WithWordKey(IEnumerable<Trial> trials) => [.. trials.Select(trial => trial with { KeyText = WordKey })];

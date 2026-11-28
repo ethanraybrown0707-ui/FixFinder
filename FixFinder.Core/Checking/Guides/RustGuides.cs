@@ -420,7 +420,7 @@ internal static class RustGuides
 
         Panicked(@"^attempt to (?:add|subtract|multiply|negate|shift left|shift right) with overflow",
             "Each whole-number type holds numbers up to a limit - a u8 up to 255, an i32 up to 2147483647 - and an unsigned one none below " +
-            "0. This arithmetic went past it, and a program built for testing, as FixFinder builds it, stops rather than wrap around.",
+            "0. This arithmetic went past it, and a program built for testing, as Axiom builds it, stops rather than wrap around.",
             "Use a type big enough for the numbers - i64, u64 - or check before the arithmetic, or use checked_add, which gives None when it would go past.",
             """
             fn main() {

@@ -274,7 +274,7 @@ public static partial class FindingFactory
             ? TitleThen(fix.Title, fix.Explanation)
             : suspects.Count > 0
                 ? $"Look first at line{(suspects.Count == 1 ? "" : "s")} {string.Join(", ", suspects)} - the wrong runs went through " +
-                  "them more than the right ones. FixFinder tried small changes there and none made every run right, so the mistake " +
+                  "them more than the right ones. Axiom tried small changes there and none made every run right, so the mistake " +
                   "probably needs more than a one-word change."
                 : guide.SuggestedFix;
 

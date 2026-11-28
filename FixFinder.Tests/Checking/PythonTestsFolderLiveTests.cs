@@ -208,7 +208,7 @@ public class PythonTestsFolderLiveTests(ITestOutputHelper output) : IDisposable
         var outOfReach = Assert.Single(report.Findings);
         Assert.Equal("python-own-module-out-of-reach", outOfReach.RuleId);
         Assert.StartsWith("grades is the program's own module - grades.py in ", outOfReach.Explanation, StringComparison.Ordinal);
-        Assert.Equal("Move grades.py to where Python looks for it: beside test_grades.py, or into a folder above it - which FixFinder looks in, " +
+        Assert.Equal("Move grades.py to where Python looks for it: beside test_grades.py, or into a folder above it - which Axiom looks in, " +
                      "and so does python -m pytest started there.", outOfReach.SuggestedFix);
         Assert.DoesNotContain("pip", outOfReach.SuggestedFix, StringComparison.Ordinal);
     }

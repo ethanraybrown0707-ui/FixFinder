@@ -645,7 +645,7 @@ internal static class BracePatternGuides
             "The loop works with positions where it means items, with no error - and as the positions are text, + joins them: " +
             "adding up 70, 80 and 90 with total += mark comes out as 0012.",
             "Go over the items with for...of: for (const mark of marks). A loop that uses the position to read the item at it - " +
-            "marks[mark] - works, and FixFinder leaves it alone.",
+            "marks[mark] - works, and Axiom leaves it alone.",
             """
             const marks = [70, 80, 90];
             let total = 0;

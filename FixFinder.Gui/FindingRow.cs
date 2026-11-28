@@ -396,7 +396,7 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
         if (HasCheck) lines.Add($"Checked: {CheckedText}");
 
-        lines.Add("Why FixFinder thinks this:");
+        lines.Add("Why Axiom thinks this:");
         lines.AddRange(Reasons.Select(reason => $"    {reason.Mark} {reason.Text}"));
 
         if (HasTimeline)

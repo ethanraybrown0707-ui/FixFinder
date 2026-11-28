@@ -35,7 +35,7 @@ public static class ScalaDownloadErrors
         };
 
         var note = $"{what} A check never downloads anything - it runs Scala CLI offline - so {Path.GetFileName(chosen)} was not built, which is not a " +
-                   "mistake in the code. Building it once with Scala CLI while online - scala-cli compile . in its folder - downloads what it needs, and FixFinder " +
+                   "mistake in the code. Building it once with Scala CLI while online - scala-cli compile . in its folder - downloads what it needs, and Axiom " +
                    "builds it after that.";
 
         return new LibraryErrors.Sorted(errors.Except(notCached).ToList(), note, notCached.Count, "It needs something that is not on this computer, so it was not built");

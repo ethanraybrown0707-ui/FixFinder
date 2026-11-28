@@ -180,7 +180,7 @@ public class JavaVersionLiveTests(ITestOutputHelper output) : IDisposable
 
         var missingSemicolon = Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Syntax);
         Assert.Contains("int total = 70 + 45;", missingSemicolon.Change!.Lines.Select(line => line.Text.Trim()));
-        Assert.Equal("FixFinder made this change to a copy of Marks.java, outside your project, and compiled it with javac: the error is gone.",
+        Assert.Equal("Axiom made this change to a copy of Marks.java, outside your project, and compiled it with javac: the error is gone.",
             missingSemicolon.FixCheckedBy);
     }
 

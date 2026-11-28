@@ -323,7 +323,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                 if (sanitized is { Error: { } located })
                 {
                     (warnings ??= []).Add(
-                        "It crashed without printing anything, so FixFinder rebuilt it to find where and why - with " +
+                        "It crashed without printing anything, so Axiom rebuilt it to find where and why - with " +
                         "AddressSanitizer, and for C++ a handler that names an exception nothing caught - and ran it once " +
                         "more. The error shown is from that second run.");
 
@@ -363,7 +363,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                     if (checkedRun is { Error: { } found })
                     {
                         (warnings ??= []).Add(
-                            "It ran without failing, so FixFinder rebuilt it with AddressSanitizer, which checks every memory " +
+                            "It ran without failing, so Axiom rebuilt it with AddressSanitizer, which checks every memory " +
                             "access, and ran it once more. That run found a mistake the first one happened to survive. The " +
                             "error shown is from that second run.");
 
@@ -545,7 +545,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                 ? "It stopped to ask for input, and there was nobody to type it."
                 : $"It asked for more input than the {typed} line{(typed == 1 ? "" : "s")} you gave it.",
             Detail = typed == 0
-                ? "FixFinder runs the program without a keyboard, so the moment it asked for input it got none and " +
+                ? "Axiom runs the program without a keyboard, so the moment it asked for input it got none and " +
                   "stopped - before it could reach anything else that might be wrong. Type the answers it should read " +
                   "into the input box, one per line, and run it again."
                 : "Every line in the input box was read, and then it asked for another. Add the rest of the answers, " +
@@ -593,7 +593,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         if (sourceRoot is null)
         {
             warnings.Add(
-                "FixFinder could not work out where this program's source code is, so it can " +
+                "Axiom could not work out where this program's source code is, so it can " +
                 "show you a fix but cannot apply one.");
         }
         else
@@ -693,7 +693,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                     : $"It crashed: {error.Summary}",
                 Detail = searchWeb
                     ? NothingFoundDetail(fingerprint, search.Failures, (budget ?? SearchBudget.Default).Cache, leftOut)
-                    : $"FixFinder found this in the code but could not work out a change it could check: {error.Message}.",
+                    : $"Axiom found this in the code but could not work out a change it could check: {error.Message}.",
                 Spec = spec, Run = run, Error = error, Fingerprint = fingerprint, FailedToCompile = failedToCompile,
                 SourceRoot = sourceRoot, StackTraceFiles = stackFiles, Warnings = warnings, Dependency = dependency,
                 LeftOutAsUnrelated = leftOut,
@@ -767,7 +767,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                     $"It changes {files} file{(files == 1 ? "" : "s")} " +
                     $"(+{bestPlan.Files.Sum(f => f.Patch.AddedCount)} " +
                     $"-{bestPlan.Files.Sum(f => f.Patch.RemovedCount)} lines). " +
-                    "Copy it and paste it in - FixFinder does not make this change for you.",
+                    "Copy it and paste it in - Axiom does not make this change for you.",
                 Spec = spec, Run = common.Run, Error = common.Error, Fingerprint = common.Fingerprint,
                 FailedToCompile = failedToCompile,
                 Candidates = ranked, Best = best, Harvest = bestHarvest, Plan = bestPlan,
@@ -783,14 +783,14 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                 Result = SessionResult.FoundFix,
                 Headline = best.CommandGoesIn is { } buildFile
                     ? $"It needs a library its {buildFile} does not name."
-                    : "A package is missing, and FixFinder can install it.",
+                    : "A package is missing, and Axiom can install it.",
                 Detail = best.CommandGoesIn is not null
                     ? $"The code needs a library the program does not have. This is {best.CommandDescription}:\n\n" +
                       $"    {command.Replace("\n", "\n    ")}\n\n" +
-                      $"{(command.Contains("VERSION", StringComparison.Ordinal) ? "Put the current version in place of VERSION, and copy" : "Copy")} it in - FixFinder does not make this change for you."
+                      $"{(command.Contains("VERSION", StringComparison.Ordinal) ? "Put the current version in place of VERSION, and copy" : "Copy")} it in - Axiom does not make this change for you."
                     : $"Nothing in your code is wrong - the interpreter that ran it does not have this " +
                       $"package. Installing it changes no files:\n\n    {command}\n\n" +
-                      "Copy it and run it in a terminal - FixFinder does not run anything for you.",
+                      "Copy it and run it in a terminal - Axiom does not run anything for you.",
                 Spec = spec, Run = common.Run, Error = common.Error, Fingerprint = common.Fingerprint,
                 FailedToCompile = failedToCompile,
                 Candidates = ranked, Best = best, Harvest = bestHarvest,
@@ -957,7 +957,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         if (rerun is not { Outcome: RunOutcome.LaunchFailed }) return;
 
         (warnings ??= []).Add(
-            "FixFinder rebuilt it with AddressSanitizer to check every memory access, but Windows would not start that build" +
+            "Axiom rebuilt it with AddressSanitizer to check every memory access, but Windows would not start that build" +
             (rerun.LaunchError is { Length: > 0 } reason ? $": {reason}" : ".") + " So this run has not been checked that way.");
     }
 
@@ -1043,7 +1043,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             Result = SessionResult.NothingFound,
             Headline = $"{runName} printed the wrong thing: {result.Mismatch.Describe()}.",
             Detail =
-                $"FixFinder tried {result.Tried} small change{(result.Tried == 1 ? "" : "s")} and none of them made every run print what you expected. " +
+                $"Axiom tried {result.Tried} small change{(result.Tried == 1 ? "" : "s")} and none of them made every run print what you expected. " +
                 (lines.Count > 0
                     ? $"The lines most likely to hold the mistake - the ones the wrong runs went through more than the right ones - are {string.Join(", ", lines)}."
                     : "The mistake may need more than one change, or a change bigger than one word or number."),
@@ -1060,7 +1060,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             return
                 $"{(leftOut == 1 ? "One result" : $"{leftOut} results")} came back, but {(leftOut == 1 ? "it was" : "each was")} about a " +
                 "different error, or another language, rather than this one - so nothing is shown: somebody else's fix for " +
-                "another problem would only make this one harder to follow. The explanation and the fix in FixFinder's " +
+                "another problem would only make this one harder to follow. The explanation and the fix in Axiom's " +
                 "report are about your own code.";
         }
 
@@ -1107,7 +1107,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
 
         return
             $"The closest of {count} result{(count == 1 ? "" : "s")} scored {best.Score:0} out of 100, " +
-            $"below the {CandidateRanker.AutoAppliableFloor:0} FixFinder wants before treating " +
+            $"below the {CandidateRanker.AutoAppliableFloor:0} Axiom wants before treating " +
             $"something as an answer.{yours}\n\n" +
             "It is shown below as the best of a weak set, not as a match. Read it if you like - " +
             "just do not expect it to be about your program.";
@@ -1117,11 +1117,11 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
     {
         var why =
             best.SourceName == "Stack Overflow"
-                ? "It is an answer written as prose, so FixFinder cannot apply it for you - " +
+                ? "It is an answer written as prose, so Axiom cannot apply it for you - " +
                   "turning an explanation into a patch needs a language model, and there is " +
                   "deliberately not one in this tool."
                 : sourceRoot is null
-                    ? "FixFinder could not find your source code, so it has nothing to apply a patch to."
+                    ? "Axiom could not find your source code, so it has nothing to apply a patch to."
                     : "Nothing attached to it is a patch that fits your copy of the code.";
 
         var extra = fingerprint.CulpritIsFirstParty && !IsEnvironmental(fingerprint)

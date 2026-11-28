@@ -117,7 +117,7 @@ public static class SymbolicChecks
                 "analysis-null-used" => $"`{culprit}` is {none} when {when}, so `{whole}` fails with {Failure(language, "null")}",
                 _ => $"`{culprit}` is empty when {when}, so `{whole}` fails with {Failure(language, "empty")}",
             };
-            return unfollowed is { Count: > 0 } tested ? $"{failing} - FixFinder cannot tell what {ListsOf(tested, Quote)} by then, so this may never happen" : failing;
+            return unfollowed is { Count: > 0 } tested ? $"{failing} - Axiom cannot tell what {ListsOf(tested, Quote)} by then, so this may never happen" : failing;
         }
 
         // The way through that is certain to fail, with an input that takes the program down it when one is known. The input

@@ -213,7 +213,7 @@ public static partial class PythonTests
     /// the form TestReport reads. When setting up for a class's or a module's tests fails, that is said as what it is.
     /// </summary>
     private const string LauncherSource = """
-        # Written by FixFinder: runs one file's unittest tests and prints what each test did, one line each.
+        # Written by Axiom: runs one file's unittest tests and prints what each test did, one line each.
 
         import importlib
         import os
@@ -328,7 +328,7 @@ public static partial class PythonTests
     /// written into the project: pytest's cache goes in a folder of its own, removed afterwards.
     /// </summary>
     private const string PytestLauncherSource = """
-        # Written by FixFinder: runs one file's tests with pytest itself and prints what each test did, one line each.
+        # Written by Axiom: runs one file's tests with pytest itself and prints what each test did, one line each.
 
         import os
         import runpy
@@ -345,7 +345,7 @@ public static partial class PythonTests
         test_file = os.path.abspath(sys.argv[1])
         test_module = os.path.splitext(os.path.basename(test_file))[0]
 
-        # The project's folder, when FixFinder found one pytest would not from the file alone: the one with the conftest.py above it.
+        # The project's folder, when Axiom found one pytest would not from the file alone: the one with the conftest.py above it.
         project_folder = sys.argv[2] if len(sys.argv) > 2 else None
 
         # The file's own folder is where Python looks first for what it imports, as running the file would - not this launcher's.
@@ -404,7 +404,7 @@ public static partial class PythonTests
 
             def emit(self, fields):
                 line = "\t".join([fields[0]] + [clean(field) for field in fields[1:]])
-                # pytest writes a dot for each test without ending its line, so a line of FixFinder's is begun on a line of
+                # pytest writes a dot for each test without ending its line, so a line of Axiom's is begun on a line of
                 # its own, through pytest's own writer, which knows how far along its line is.
                 try:
                     writer = self.config.get_terminal_writer()
@@ -499,7 +499,7 @@ public static partial class PythonTests
     /// docstring in the form TestReport reads: the first example that did not give what it shows, on its own line of the file.
     /// </summary>
     private const string DoctestLauncherSource = """
-        # Written by FixFinder: runs the examples in one file's docstrings with doctest and prints what each docstring's did, one line each.
+        # Written by Axiom: runs the examples in one file's docstrings with doctest and prints what each docstring's did, one line each.
 
         import ast
         import doctest
@@ -646,7 +646,7 @@ public static partial class PythonTests
     /// that raised says what was raised and where. An assert inside a function is the function's own, and is left as it is.
     /// </summary>
     private const string AssertLauncherSource = """
-        # Written by FixFinder: runs a program that checks itself with assert, each assert at its top a check of its own, one line each.
+        # Written by Axiom: runs a program that checks itself with assert, each assert at its top a check of its own, one line each.
 
         import ast
         import operator

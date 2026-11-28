@@ -435,7 +435,7 @@ internal static class JavaGuides
 
         Thrown("AssertionError",
             "An assert statement - or a test library's check - found that what it checks is not true, and threw an AssertionError " +
-            "to stop there. Java checks assert statements only when it is started with -ea; FixFinder starts a program that has " +
+            "to stop there. Java checks assert statements only when it is started with -ea; Axiom starts a program that has " +
             "them that way, so its own checks count.",
             "The program stops at the check. Started with plain java, without -ea, it would not check its asserts, and would carry " +
             "on past this line with the value its own check says is wrong.",
@@ -491,7 +491,7 @@ internal static class JavaGuides
             "The program asked the Scanner for another piece of input, but the input had already run out - nothing more was " +
             "typed, or the file ended.",
             "The program stops at the question it asked.",
-            "Give the program its input - in FixFinder, type the answers into the input box, one per line - or check hasNext() first.",
+            "Give the program its input - in Axiom, type the answers into the input box, one per line - or check hasNext() first.",
             """
             if (scanner.hasNextLine()) {
                 String name = scanner.nextLine();

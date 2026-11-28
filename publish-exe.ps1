@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-  Publishes FixFinder as a single self-contained exe - FixFinder.exe - and signs it.
+  Publishes Axiom as a single self-contained exe - Axiom.exe - and signs it.
 
 .DESCRIPTION
   Produces one file with the .NET runtime and WPF bundled inside, so it runs on a machine with no
@@ -48,9 +48,9 @@ $root = $PSScriptRoot
 $output = Join-Path $root "publish"
 
 # The application: its project, the exe dotnet names after its assembly, and the name a person sees. FixFinder.Gui is
-# the assembly, but the thing a person double-clicks should just be FixFinder.
+# the assembly, but the thing a person double-clicks should just be Axiom.
 $applications = @(
-    @{ Project = "FixFinder.Gui\FixFinder.Gui.csproj"; Built = "FixFinder.Gui.exe"; Final = "FixFinder.exe" }
+    @{ Project = "FixFinder.Gui\FixFinder.Gui.csproj"; Built = "FixFinder.Gui.exe"; Final = "Axiom.exe" }
 )
 
 foreach ($application in $applications) {
@@ -59,10 +59,10 @@ foreach ($application in $applications) {
 }
 
 Write-Host ""
-Write-Host "Publishing FixFinder ($Configuration, $Runtime, $(if ($FrameworkDependent) { 'framework-dependent' } else { 'self-contained' }))..."
+Write-Host "Publishing Axiom ($Configuration, $Runtime, $(if ($FrameworkDependent) { 'framework-dependent' } else { 'self-contained' }))..."
 Write-Host ""
 
-# Everything except Logs, which is not ours to throw away: it is the record of what FixFinder
+# Everything except Logs, which is not ours to throw away: it is the record of what Axiom
 # ran and what it wrote, for a tool whose whole job is modifying source. Keeping it also means a
 # republish no longer fails outright when the app happens to be open holding today's log.
 if (Test-Path $output) {

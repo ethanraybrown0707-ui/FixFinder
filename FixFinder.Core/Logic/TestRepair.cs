@@ -118,14 +118,14 @@ public sealed partial class TestRepair
             {
                 if (workspace.Create()) continue;
 
-                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so FixFinder does not copy it " +
+                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so Axiom does not copy it " +
                           "to run the tests with changes. Moving the program and its tests into a folder of their own lets it.");
                 return Result(null, 0);
             }
 
             if (await SearchAsync([], before) is { } found) return Result(found.Fix, found.Steps);
 
-            notes.Add($"FixFinder tried {Count(tried, "small change")} to {names}, the code the failing {testNoun}s call" +
+            notes.Add($"Axiom tried {Count(tried, "small change")} to {names}, the code the failing {testNoun}s call" +
                       (stepsTriedOn > 0 ? $" - building on {Count(stepsTriedOn, "change")} that made more of them pass and none fail, in turn -" : ",") +
                       $" and none made every {testNoun} pass - so the mistake probably needs more than a one-word change." +
                       (stoppedForTime > 0 ? $" The {testNoun}s were stopped for time with {Count(stoppedForTime, "change")}, which showed nothing either way." : ""));

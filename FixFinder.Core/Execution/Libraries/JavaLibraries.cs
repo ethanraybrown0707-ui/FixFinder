@@ -322,8 +322,8 @@ public sealed partial record JavaLibraries(
                 if (folder is null || !Directory.Exists(folder))
                 {
                     missing.Add(new MissingProject(path,
-                        settings is null ? "FixFinder found no settings.gradle in the project's folder or above it to say which projects its build has"
-                        : folder is null ? $"FixFinder did not find it among the projects {settings} includes"
+                        settings is null ? "Axiom found no settings.gradle in the project's folder or above it to say which projects its build has"
+                        : folder is null ? $"Axiom did not find it among the projects {settings} includes"
                         : $"{settings} includes it, in {Path.GetRelativePath(build!.RootFolder, folder)}, but that folder is not there"));
                     continue;
                 }

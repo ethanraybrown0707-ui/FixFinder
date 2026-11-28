@@ -244,7 +244,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             // What javac says of FixFinder's own JUnit launcher is FixFinder's to answer for, never a mistake in the code.
             var fromLauncher = report.Errors.Concat(report.Warnings).Where(FromTestLauncher).ToList();
             if (fromLauncher.Count > 0)
-                Note($"FixFinder's launcher for JUnit could not be built with the JUnit here, so the tests were not run: {fromLauncher[0].Summary}.");
+                Note($"Axiom's launcher for JUnit could not be built with the JUnit here, so the tests were not run: {fromLauncher[0].Summary}.");
 
             // Errors that only say a library is not here are said once, as that, rather than as mistakes in the code.
             var sorted = LibraryErrors.Sort(report.Errors.Where(error => !FromTestLauncher(error)).ToList(), chosen);
@@ -456,7 +456,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 if (_findings[other].RuleId != "test-failed") continue;
                 _findings[other] = _findings[other] with
                 {
-                    SuggestedFix = $"{_findings[other].SuggestedFix} The change FixFinder found for {fixedFirst} makes this test pass too.",
+                    SuggestedFix = $"{_findings[other].SuggestedFix} The change Axiom found for {fixedFirst} makes this test pass too.",
                 };
             }
 
@@ -1109,7 +1109,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var name = Path.GetFileName(launch.ShownFile ?? chosen);
         return (launch.Spec!.WithTimeout(Timeout.InfiniteTimeSpan),
             $"{name} is {window.Is}, so it ran until its window was closed, as chosen, rather than for the time a run is given. What it " +
-            "printed and how it ended were checked; the copies FixFinder runs to try changes are still given that time, as nobody is " +
+            "printed and how it ended were checked; the copies Axiom runs to try changes are still given that time, as nobody is " +
             "there to close their windows.");
     }
 
@@ -1253,7 +1253,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
 
         return $"Java would not start {Path.GetFileName(chosen)}: its class extends javafx.application.Application, which this java starts only with " +
-               "JavaFX's modules, and none are among the program's libraries - FixFinder looks in its pom.xml or build.gradle, its IDE's " +
+               "JavaFX's modules, and none are among the program's libraries - Axiom looks in its pom.xml or build.gradle, its IDE's " +
                "library settings and its lib folder. Naming JavaFX in one of those lets it run. The code was still read for mistakes.";
     }
 
@@ -1269,7 +1269,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             var package = SourceFile.Read(chosen)?.Lines.Select(line => GoPackageLine().Match(line)).FirstOrDefault(found => found.Success)?.Groups["name"].Value;
             var ownTests = Path.ChangeExtension(chosen, null) + "_test.go";
-            var tests = File.Exists(ownTests) ? $" - such as its tests in {Path.GetFileName(ownTests)}, which go test runs and FixFinder does not" : "";
+            var tests = File.Exists(ownTests) ? $" - such as its tests in {Path.GetFileName(ownTests)}, which go test runs and Axiom does not" : "";
 
             return $"{Path.GetFileName(chosen)} is part of {(package is { Length: > 0 } ? $"the Go package {package}" : "a Go package")}, not a program, so " +
                    $"there is nothing in it to run: Go runs only package main, starting at its func main(). Its functions are there for other code to call{tests}. " +
@@ -1299,7 +1299,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (JavaTests.FrameworkOf(chosen) is var framework and not JavaTests.Framework.None)
         {
             var runner = JavaTests.RunnerFor(framework, JavaLibraries.For(chosen).ClassPath, JavaLibraries.CurrentStores);
-            return $"{Path.GetFileName(chosen)} is a class of JUnit {(framework == JavaTests.Framework.JUnit4 ? "4" : "5")} tests, which FixFinder runs with " +
+            return $"{Path.GetFileName(chosen)} is a class of JUnit {(framework == JavaTests.Framework.JUnit4 ? "4" : "5")} tests, which Axiom runs with " +
                    $"JUnit itself - and could not run here: {runner.CannotRun ?? "JUnit did not start"}. The code in this file was still read for mistakes.";
         }
 
@@ -1611,7 +1611,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return $"{beside}. Or run {Path.GetFileName(chosen)} as a module, started in {folder}, where Python then looks too: python -m {asModule}";
         }
 
-        var moveIt = $"{beside}, or into a folder above it - which FixFinder looks in, and so does python -m pytest started there.";
+        var moveIt = $"{beside}, or into a folder above it - which Axiom looks in, and so does python -m pytest started there.";
         if (framework != PythonTests.Framework.Pytest) return moveIt;
 
         var holdingBoth = ProgramCopy.FolderHoldingAll([Path.GetDirectoryName(importing)!, folder]);
@@ -1673,7 +1673,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 // Said in full: what stopped it is the part that explains it, and where in FixFinder's launcher is no help to anyone.
                 var said = error.Message is { Length: > 0 } message ? $"{error.ShortExceptionType ?? error.ExceptionType}: {message}" : error.Summary;
-                Note($"FixFinder's launcher for {TestFrameworkOf(chosen)} could not finish, so whether the tests pass is not known: {said}.");
+                Note($"Axiom's launcher for {TestFrameworkOf(chosen)} could not finish, so whether the tests pass is not known: {said}.");
                 return;
             }
 
@@ -1692,7 +1692,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     Title = RunTitle(error, outcome.Run),
                     Explanation = withoutLibraries,
                     SuggestedFix = "Open the project in its IDE, or build it once with its build tool, so that what it names is downloaded, then check " +
-                                   "it again - a check never downloads anything, and FixFinder does not restore a Java project's libraries.",
+                                   "it again - a check never downloads anything, and Axiom does not restore a Java project's libraries.",
                     CorrectedExample = "",
                 });
                 return;
@@ -1817,8 +1817,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     File = chosen,
                     Title = "It was still running when the time ran out",
                     Explanation = outcome.Spec is { } spec
-                        ? $"It was still running after {spec.Timeout.TotalSeconds:0.#} seconds, when FixFinder stopped it, and had printed no error."
-                        : "It was still running when FixFinder stopped it, and had printed no error.",
+                        ? $"It was still running after {spec.Timeout.TotalSeconds:0.#} seconds, when Axiom stopped it, and had printed no error."
+                        : "It was still running when Axiom stopped it, and had printed no error.",
                     WhyItMatters = "A program that is meant to finish but never does has a loop that cannot end, or is waiting for input nobody gave it.",
                     SuggestedFix = "If it asks questions, type the answers into the input box. Otherwise look for a loop whose condition never changes.",
                     CorrectedExample = "",
@@ -1972,9 +1972,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             return (stopped, result.Fix is not null) switch
             {
-                (true, true) => "It stopped before printing what you expected - FixFinder found the change that fixes it",
+                (true, true) => "It stopped before printing what you expected - Axiom found the change that fixes it",
                 (true, false) => "It stopped before printing what you expected",
-                (false, true) => "Wrong output - FixFinder found the change that fixes it",
+                (false, true) => "Wrong output - Axiom found the change that fixes it",
                 _ => "Wrong output",
             };
         }
@@ -2138,7 +2138,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             }
 
             if (size <= SourceFile.LargestRead) continue;
-            Note($"{Path.GetFileName(file)} is {size / 1048576.0:0.0} MB, more than the {SourceFile.LargestRead / 1048576} MB of code FixFinder reads in one " +
+            Note($"{Path.GetFileName(file)} is {size / 1048576.0:0.0} MB, more than the {SourceFile.LargestRead / 1048576} MB of code Axiom reads in one " +
                  "file, so the logic checks did not read it and no fix can be worked out in it.");
         }
     }
@@ -2159,7 +2159,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             // A reader that could not run read nothing, so finding no mistake there says nothing about the code.
             if (program.NotRead is { } notRead)
             {
-                Note($"FixFinder could not follow the values through the code, so it was checked against the logic patterns alone: {notRead.TrimEnd('.')}.");
+                Note($"Axiom could not follow the values through the code, so it was checked against the logic patterns alone: {notRead.TrimEnd('.')}.");
                 return 0;
             }
 
@@ -2731,7 +2731,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (found is not { LeftOut: > 0 } || launch.ShownFile is not { } shown) return;
 
         var atLeast = found.LeftOutAtLeast ? "at least " : "";
-        Note($"The program has {atLeast}{found.Files.Count + found.LeftOut} source files, more than the {ProgramFiles.MostFiles} FixFinder reads its " +
+        Note($"The program has {atLeast}{found.Files.Count + found.LeftOut} source files, more than the {ProgramFiles.MostFiles} Axiom reads its " +
              $"code from for logic mistakes: it read {Path.GetFileName(shown)} and the files its code uses first, and left out " +
              $"{(found.LeftOutAtLeast ? $"at least {found.LeftOut} others" : $"the other {found.LeftOut}")}, so a mistake only in those was not looked for.");
     }
@@ -2755,7 +2755,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var named = notCarriedOut.Take(mostNamed).Select(command => $"\"{command.Command}\" (cell {command.Cell}, line {command.Line})");
         var more = notCarriedOut.Count > mostNamed ? $", and {notCarriedOut.Count - mostNamed} more" : "";
 
-        Note($"{name} has IPython commands FixFinder does not carry out: {string.Join(", ", named)}{more}. Whatever they would have " +
+        Note($"{name} has IPython commands Axiom does not carry out: {string.Join(", ", named)}{more}. Whatever they would have " +
              "done - fetched or written a file, defined a name - is missing when the cells after them run, and a failure that follows " +
              "from that is not a mistake in the notebook's code.");
     }

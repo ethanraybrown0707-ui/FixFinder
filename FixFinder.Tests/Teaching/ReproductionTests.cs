@@ -49,9 +49,9 @@ public class ReproductionTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void ARunThatConfirmedItGivesTheCallItRan()
     {
-        Assert.Equal("Call `take(flag=False)` - FixFinder did, and that call stopped here.",
+        Assert.Equal("Call `take(flag=False)` - Axiom did, and that call stopped here.",
             Reproduction.For(Finding(witness: "`flag` is False", confirmation: "Running `take(flag=False)` stopped with IndexError: pop from empty list on line 5. Lines it ran: 1-5.")));
-        Assert.Equal("Run the program, typing `5` then `0` - FixFinder did, and that run stopped here.",
+        Assert.Equal("Run the program, typing `5` then `0` - Axiom did, and that run stopped here.",
             Reproduction.For(Finding(confirmation: "Running the program, typing `5` then `0` stopped with ZeroDivisionError: integer division or modulo by zero on line 3. Lines it ran: 1-3.")));
     }
 
@@ -59,11 +59,11 @@ public class ReproductionTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public void TheProgramsOwnRunIsSaidWithWhatItWasGiven()
     {
-        Assert.Equal("Run marks.py with no arguments and nothing typed in, as FixFinder did - that run stopped here.",
+        Assert.Equal("Run marks.py with no arguments and nothing typed in, as Axiom did - that run stopped here.",
             Reproduction.For(Finding(error: Said(), ranWith: new RunGiven("marks.py", "", null))));
-        Assert.Equal("Run marks.py with the arguments `scores.txt 3`, typing `5` then an empty line then `0`, as FixFinder did - that run stopped here.",
+        Assert.Equal("Run marks.py with the arguments `scores.txt 3`, typing `5` then an empty line then `0`, as Axiom did - that run stopped here.",
             Reproduction.For(Finding(error: Said(), ranWith: new RunGiven("marks.py", "scores.txt 3", "5\n\n0\n"))));
-        Assert.Equal("Run marks.py typing `1` then `2` then `3` then `4` then `5` then `6`, then 2 more lines, as FixFinder did - that run printed this here, and carried on.",
+        Assert.Equal("Run marks.py typing `1` then `2` then `3` then `4` then `5` then `6`, then 2 more lines, as Axiom did - that run printed this here, and carried on.",
             Reproduction.For(Finding(severity: Severity.Warning, error: Said(), ranWith: new RunGiven("marks.py", "", "1\n2\n3\n4\n5\n6\n7\n8\n"))));
     }
 
@@ -108,6 +108,6 @@ public class ReproductionTests(ITestOutputHelper output) : IDisposable
         var stopped = Assert.Single(report.Findings, finding => finding.Line == 3);
         Assert.Equal("ZeroDivisionError", stopped.Error?.ShortExceptionType);
         Assert.Contains(FurtherExplanation.For(stopped).Reproduce,
-            new[] { "Run share.py typing `12` then `0`, as FixFinder did - that run stopped here.", "Run the program, typing `12` then `0` - FixFinder did, and that run stopped here." });
+            new[] { "Run share.py typing `12` then `0`, as Axiom did - that run stopped here.", "Run the program, typing `12` then `0` - Axiom did, and that run stopped here." });
     }
 }

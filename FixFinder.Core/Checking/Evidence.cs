@@ -49,7 +49,7 @@ public static class Evidence
         }
         else if (finding.RuleId is "algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-round-trip-wrong")
         {
-            parts.Add("the function was called on lists, numbers or words of FixFinder's own, and one came back wrong");
+            parts.Add("the function was called on lists, numbers or words of Axiom's own, and one came back wrong");
         }
         else if (finding.RuleId == "analysis-same-answer-always")
         {
@@ -61,7 +61,7 @@ public static class Evidence
         }
         else if (finding.RuleId == Analysis.Recognition.AlgorithmTrial.RepeatedCallsRule)
         {
-            parts.Add("the function was called with numbers of FixFinder's own and every call counted, as it is and with each answer kept once worked out");
+            parts.Add("the function was called with numbers of Axiom's own and every call counted, as it is and with each answer kept once worked out");
         }
         else if (finding.RuleId == "analysis-class-too-big")
         {

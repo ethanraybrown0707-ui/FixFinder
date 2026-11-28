@@ -656,7 +656,7 @@ public static class CompileCheck
         [
             "@echo off",
             $"call \"{vcvarsall}\" x64 >nul",
-            "if errorlevel 1 (echo FixFinder: could not set up the MSVC environment & exit /b 1)",
+            "if errorlevel 1 (echo Axiom: could not set up the MSVC environment & exit /b 1)",
             $"cd /d \"{folder}\"",
             $"cl {compile}",
             "exit /b %errorlevel%",

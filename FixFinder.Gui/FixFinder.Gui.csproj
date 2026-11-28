@@ -16,7 +16,8 @@
     <AssemblyName>FixFinder.Gui</AssemblyName>
     <Company>Ethan Brown</Company>
     <Authors>Ethan Brown</Authors>
-    <Product>FixFinder</Product>
+    <Product>Axiom</Product>
+    <AssemblyTitle>Axiom</AssemblyTitle>
 
     <!-- Embedded in the exe, so Explorer, the taskbar and Alt+Tab all show it without the
          application having to be running. Assets\make-icon.py draws it. -->

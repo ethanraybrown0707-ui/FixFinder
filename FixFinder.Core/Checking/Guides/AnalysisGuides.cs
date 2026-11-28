@@ -23,7 +23,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts - so Python gives up rather than answer. FixFinder followed the values along one route through the code and found the number on the bottom of the division can be 0 by the time this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts - so Python gives up rather than answer. Axiom followed the values along one route through the code and found the number on the bottom of the division can be 0 by the time this line runs.",
             "Dividing by zero stops the program with an error, often only for the inputs nobody tried, like an empty list.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -33,7 +33,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-null-used"], "Using something that can be None",
-            "None is Python's way of saying there is nothing here - it is what a search gives back when it found no match. It has no attributes and no items, so asking it for one stops the program. FixFinder found a route through the code where the value is still None when this line uses it.",
+            "None is Python's way of saying there is nothing here - it is what a search gives back when it found no match. It has no attributes and no items, so asking it for one stops the program. Axiom found a route through the code where the value is still None when this line uses it.",
             "Reading an attribute of None, calling a method on it or taking an item from it stops the program with an error.",
             "Check for None before using it, or make sure every way through the code gives it a real value.",
             """
@@ -44,7 +44,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-type-mismatch"], "Combining values of the wrong types",
-            "Some values just do not go together: you cannot add a number to a piece of text, or ask a number how long it is. FixFinder followed the values through the code and found that at this line they are certainly of kinds that cannot be combined this way.",
+            "Some values just do not go together: you cannot add a number to a piece of text, or ask a number how long it is. Axiom followed the values through the code and found that at this line they are certainly of kinds that cannot be combined this way.",
             "Python stops with a TypeError as soon as the line runs.",
             "Convert one side first: str(number) to join it to text, or int(text) to calculate with it.",
             """
@@ -52,7 +52,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Counting positions starts at 0, not 1, so a list of four things has positions 0, 1, 2 and 3 - there is no position 4. FixFinder knows how long this list is at this point in the code, and the position being asked for is past its last one.",
+            "Counting positions starts at 0, not 1, so a list of four things has positions 0, 1, 2 and 3 - there is no position 4. Axiom knows how long this list is at this point in the code, and the position being asked for is past its last one.",
             "Positions run from 0 to length - 1, so this stops the program with an IndexError.",
             "Use a position inside the list, such as -1 for the last item.",
             """
@@ -78,7 +78,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. FixFinder followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
             "The code it guards never runs, so whatever it was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
@@ -119,7 +119,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-assert-always-fails"], "An assert that always fails",
-            "assert checks that something is true, and stops the program if it is not. FixFinder followed the values to this line and found the condition is false every time it is reached - so the program always stops here.",
+            "assert checks that something is true, and stops the program if it is not. Axiom followed the values to this line and found the condition is false every time it is reached - so the program always stops here.",
             "The program stops with an AssertionError here every time.",
             "Check the condition; if it describes what should be true, the code before it is setting the value wrongly.",
             """
@@ -195,7 +195,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-lock-cycle"], "Locks taken round a circle",
-            "Picture people round a table, each holding one fork and waiting for the fork of the person beside them. Nobody lets go, so nobody ever eats. FixFinder found places in the program that take locks in an order that goes all the way round like that: each one holds a lock the next one is waiting for.",
+            "Picture people round a table, each holding one fork and waiting for the fork of the person beside them. Nobody lets go, so nobody ever eats. Axiom found places in the program that take locks in an order that goes all the way round like that: each one holds a lock the next one is waiting for.",
             "The program freezes - a deadlock - and only when the threads' timing lines up, so it can pass every test and still hang.",
             "Give the locks one order and take them in that order everywhere - for example, always the lower-numbered one first.",
             """
@@ -214,7 +214,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
-            "A loop ends when its variables move far enough - lo and hi meeting, say. Here there is a situation where going round once leaves them exactly where they were, so the next time round is the same as the last, and so is every one after it. FixFinder made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
+            "A loop ends when its variables move far enough - lo and hi meeting, say. Here there is a situation where going round once leaves them exactly where they were, so the next time round is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item list in a binary search.",
             "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
             """
@@ -452,7 +452,7 @@ internal static class AnalysisGuides
     public static IReadOnlyList<GuideEntry> Go { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero panics with `integer divide by zero`, often only for the inputs nobody tried, like an empty slice.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -474,7 +474,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Positions in a slice start at 0, so a slice of three things has positions 0, 1 and 2. FixFinder knows how long this slice is here, and the position asked for is past its last one.",
+            "Positions in a slice start at 0, so a slice of three things has positions 0, 1 and 2. Axiom knows how long this slice is here, and the position asked for is past its last one.",
             "Positions run from 0 to len(x)-1, so this panics with `index out of range`.",
             "Use a position inside the slice, such as len(x)-1 for the last item.",
             """
@@ -717,7 +717,7 @@ internal static class AnalysisGuides
     public static IReadOnlyList<GuideEntry> Native { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero is undefined behaviour: on most machines it stops the program with a floating point exception.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -740,7 +740,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "An array of three places has positions 0, 1 and 2. FixFinder knows this array's size here, and the position asked for is past the end - and C does not stop you: it just reads or writes whatever memory lies beyond.",
+            "An array of three places has positions 0, 1 and 2. Axiom knows this array's size here, and the position asked for is past the end - and C does not stop you: it just reads or writes whatever memory lies beyond.",
             "C does not check positions, so this reads or writes memory that belongs to something else - undefined behaviour, and often a crash or a security hole.",
             "Use a position inside the array, such as size - 1 for the last item.",
             """
@@ -866,7 +866,7 @@ internal static class AnalysisGuides
     public static IReadOnlyList<GuideEntry> Java { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero stops the program with an ArithmeticException, often only for the inputs nobody tried, like an empty array.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -889,7 +889,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Positions in an array or a list start at 0, so one of three things has positions 0, 1 and 2. FixFinder knows how many things there are here, and the position asked for is past the last one.",
+            "Positions in an array or a list start at 0, so one of three things has positions 0, 1 and 2. Axiom knows how many things there are here, and the position asked for is past the last one.",
             "Positions run from 0 to length - 1, so this stops the program with an IndexOutOfBoundsException - an ArrayIndexOutOfBoundsException for an array.",
             "Use a position inside it, such as length - 1 - or size() - 1 for a list - for the last item.",
             """
@@ -919,7 +919,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. FixFinder followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
             "The code it guards never runs, so whatever it was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
@@ -1049,7 +1049,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
-            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. FixFinder made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
+            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item array in a binary search.",
             "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
             """
@@ -1352,7 +1352,7 @@ internal static class AnalysisGuides
     public static IReadOnlyList<GuideEntry> CSharp { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero stops the program with a DivideByZeroException, often only for the inputs nobody tried, like an empty list.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -1372,7 +1372,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Positions start at 0, so a collection of three things has positions 0, 1 and 2. FixFinder knows this one's length here, and the position asked for is past its last one.",
+            "Positions start at 0, so a collection of three things has positions 0, 1 and 2. Axiom knows this one's length here, and the position asked for is past its last one.",
             "Positions run from 0 to Length - 1, so this stops the program with an IndexOutOfRangeException (ArgumentOutOfRangeException for a List).",
             "Use a position inside the collection, such as ^1 for the last item.",
             """
@@ -1399,7 +1399,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. FixFinder followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
             "The code it guards never runs, so whatever it was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
@@ -1511,7 +1511,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
-            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. FixFinder made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
+            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item array in a binary search.",
             "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
             """

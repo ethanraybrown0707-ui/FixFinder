@@ -72,7 +72,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         if (Problem is not null) return false;
         if (++_steps <= 4_000_000) return true;
 
-        Problem = $"line {Current.Line}: FixFinder could not read this file";
+        Problem = $"line {Current.Line}: Axiom could not read this file";
         return false;
     }
 
@@ -1361,7 +1361,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             return new Name(span, Resolve(start.Text));
         }
 
-        Problem ??= $"line {start.Line}: FixFinder cannot read `{start.Text}` here";
+        Problem ??= $"line {start.Line}: Axiom cannot read `{start.Text}` here";
         _at++;
         return Opaque.Of(span, "value");
     }

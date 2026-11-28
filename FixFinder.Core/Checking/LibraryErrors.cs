@@ -115,7 +115,7 @@ public static partial class LibraryErrors
             .ToList();
 
         var projectsMissing = libraries.MissingProjects.Count > 0;
-        var notBuilt = projectsMissing ? "It uses code FixFinder could not find, so it was not built" : null;
+        var notBuilt = projectsMissing ? "It uses code Axiom could not find, so it was not built" : null;
 
         // A project's code that was not there may have held what the code uses in a package of the program's own - so a
         // class javac cannot find there may not be a mistake. The errors stay, with that said beside them.
@@ -176,17 +176,17 @@ public static partial class LibraryErrors
             var projects = libraries.ProjectsUsed.Count == 1 ? $"the project {libraries.ProjectsUsed[0]}" : $"one of the projects {And(libraries.ProjectsUsed)}";
             var orALibrary = libraries.Missing.Count > 0 ? ", or a library's that is not on this computer" : "";
 
-            said.Add($"javac could not find the module{(one ? "" : "s")} {And(namedNowhere)}, which no project or library FixFinder found declares: " +
+            said.Add($"javac could not find the module{(one ? "" : "s")} {And(namedNowhere)}, which no project or library Axiom found declares: " +
                      $"{(one ? "it" : "they")} may be the name the build gives {projects}{orALibrary}, or mistyped, which cannot be told here.");
         }
 
-        said.Add("FixFinder builds a program with the code of the other projects of its build from their source, compiled with its own as one module, " +
+        said.Add("Axiom builds a program with the code of the other projects of its build from their source, compiled with its own as one module, " +
                  "so another project's module is never there to be required. So the program could not be built here, and javac's " +
                  $"error{(notFound.Count == 1 ? " that the module is" : "s that the modules are")} not found {(notFound.Count == 1 ? "is" : "are")} not shown as " +
                  "a mistake in the code. The code was still read for mistakes.");
 
         return new Sorted(errors.Except(notFound).ToList(), string.Join(" ", said), notFound.Count,
-            "It needs another project's module, which FixFinder cannot build with it, so it was not built");
+            "It needs another project's module, which Axiom cannot build with it, so it was not built");
     }
 
     /// <summary>What to say of the projects of its Gradle build a program uses whose code FixFinder could not find.</summary>
@@ -321,10 +321,10 @@ public static partial class LibraryErrors
 
         // With a project of the build not found, what is missing may be that project's code rather than a library's.
         var projectsMissing = libraries.MissingProjects.Count > 0;
-        var ofThisProgram = projectsMissing ? "of the code FixFinder found for this program" : "of this program";
+        var ofThisProgram = projectsMissing ? "of the code Axiom found for this program" : "of this program";
 
         var comesFrom = named.Length > 0 ? $"{(one ? "it comes" : "they come")} from a library - {named}"
-            : projectsMissing ? $"{(one ? "it" : "they")} may be part of a project of its Gradle build that FixFinder could not find, or come from a library"
+            : projectsMissing ? $"{(one ? "it" : "they")} may be part of a project of its Gradle build that Axiom could not find, or come from a library"
             : $"{(one ? "it comes" : "they come")} from a library";
 
         var whereLibraries = libraries switch
@@ -333,19 +333,19 @@ public static partial class LibraryErrors
                 $"{And(libraries.Missing.Select(missing => missing.Name).Distinct(StringComparer.Ordinal).Take(6).ToList())} " +
                 $"{(libraries.Missing.Count == 1 ? "is" : "are")} named in {declared} but not on this computer: {libraries.Missing[0].Reason}. Opening the " +
                 "project in its IDE, or building it once with its build tool, downloads what it needs - a check never downloads anything, and " +
-                "FixFinder does not restore a Java project's libraries.",
+                "Axiom does not restore a Java project's libraries.",
             { MissingProjects.Count: > 0 } => "",
             { DeclaredIn: { } declared } =>
                 $"None of the libraries from {declared} has {(one ? "it" : "them")}, so the library {(one ? "it comes" : "they come")} from is not named there.",
             _ =>
-                "Nothing says where that library is: FixFinder looks for a pom.xml or a build.gradle, jars in a lib, libs or jars folder, and the " +
+                "Nothing says where that library is: Axiom looks for a pom.xml or a build.gradle, jars in a lib, libs or jars folder, and the " +
                 "libraries IntelliJ, Eclipse and VS Code record for the project, and found none of them.",
         };
 
         var where = string.Join(" ", new[] { projectsMissing ? ProjectsNotFound(libraries) : "", whereLibraries }.Where(part => part.Length > 0));
 
         var unread = libraries is { NotRead: [var first, ..], DeclaredIn: { } file }
-            ? $" FixFinder could not read {Count(libraries.NotRead.Count, "line")} of {file}, which may be where {(one ? "it is" : "they are")} named: {first}."
+            ? $" Axiom could not read {Count(libraries.NotRead.Count, "line")} of {file}, which may be where {(one ? "it is" : "they are")} named: {first}."
             : "";
 
         var theErrors = $"the {errors} error{(errors == 1 ? "" : "s")} javac gave because of it {(errors == 1 ? "is" : "are")}";

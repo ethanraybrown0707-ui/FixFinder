@@ -202,7 +202,7 @@ internal sealed partial class CMakeProject
             if (!Unknowable.IsIn(text)) return false;
 
             foreach (var unknown in Unknowable.SourcesIn(text))
-                project.NotFollowed($"line {command.Line} of {Path.GetFileName(command.File)} asks about {unknown}, which FixFinder does not know; it went on as if the condition did not hold");
+                project.NotFollowed($"line {command.Line} of {Path.GetFileName(command.File)} asks about {unknown}, which Axiom does not know; it went on as if the condition did not hold");
 
             return true;
         }

@@ -144,7 +144,7 @@ public sealed class LogicRepair
             {
                 if (workspace.Create()) continue;
 
-                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so FixFinder does not " +
+                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so Axiom does not " +
                           "copy it to try changes in. Moving the program into a folder of its own lets it.");
                 return Result(null, false);
             }
@@ -436,7 +436,7 @@ public sealed class LogicRepair
             : $"With this change the program prints exactly the output you gave for all {result.Runs} runs - {result.Runs - result.Passed} of which were wrong before.");
 
         text.Append(result.FromPattern
-            ? " The change corrects a mistake FixFinder recognised in the code, and running it confirmed it was the one."
+            ? " The change corrects a mistake Axiom recognised in the code, and running it confirmed it was the one."
             : $" It is the first of {result.Tried} small changes tried that does - changes to the lines the wrong runs went through, most suspicious first. " +
               "Another change could also produce that output, so check it is the one you meant; giving more runs narrows it down.");
 

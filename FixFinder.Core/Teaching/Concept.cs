@@ -32,7 +32,7 @@ public static class Concepts
         "has - a field, a method, an item - is a mistake the program usually stops on.");
 
     public static Concept PositionOutOfRange { get; } = new("INDEX", "A position that does not exist",
-        "The items in a list, an array or a piece of text are numbered by position, and in every language FixFinder checks " +
+        "The items in a list, an array or a piece of text are numbered by position, and in every language Axiom checks " +
         "the first position is 0, not 1. So a list of 3 items has positions 0, 1 and 2, and there is no position 3. Asking " +
         "for a position past the end is asking for an item that is not there.");
 
@@ -152,7 +152,7 @@ public static class Concepts
     public static Concept NeverUsed { get; } = new("UNUSED", "Something made and never used",
         "A variable that is given a value nobody reads, or an import nothing uses, does no harm on its own - but it is often " +
         "a sign of a mistake nearby, such as a result stored under one name and then read from another. Go refuses to build " +
-        "a program with an unused variable or import, and the C# compiler - and gcc and clang, with the warnings FixFinder " +
+        "a program with an unused variable or import, and the C# compiler - and gcc and clang, with the warnings Axiom " +
         "turns on - warn about one.");
 
     /// <summary>The concept for a finding that is none of the others: how to read what went wrong.</summary>

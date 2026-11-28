@@ -46,7 +46,7 @@ public class ReportPageTests
         var html = Page([Found("';' expected"), Found("A loop that does more work than it needs", Severity.Suggestion, FindingKind.Performance)]).ToHtml();
 
         Assert.StartsWith("<!doctype html>", html, StringComparison.Ordinal);
-        Assert.Contains("<title>FixFinder report - Marks.java</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Axiom report - Marks.java</title>", html, StringComparison.Ordinal);
         Assert.Contains("Java  ·  checked 3 October 2026 at 14:05</p>", html, StringComparison.Ordinal);
         Assert.Contains("1 error stops it building", html, StringComparison.Ordinal);
         Assert.Contains("Building it with the javac of Java 25.0.4.1", html, StringComparison.Ordinal);
@@ -133,7 +133,7 @@ public class ReportPageTests
             "<p class=\"summary\">Crash on line 10. Root cause introduced on line 9.</p>",
             "<h4>Cause</h4>\n<p><code>member</code> became None on line 9.</p>",
             "<h4>Most likely fix</h4>\n<p>Decide what <code>find_member</code> should give back.</p>",
-            "<h4>Why FixFinder thinks this</h4>",
+            "<h4>Why Axiom thinks this</h4>",
             "<li class=\"passed\">✓ <code>member</code> held None when line 10 ran.</li>",
             "<h4 class=\"part\">Learn more</h4>",
             "<h4>What this kind of mistake is</h4>\n<p>Square brackets pick one item out of a list.</p>",

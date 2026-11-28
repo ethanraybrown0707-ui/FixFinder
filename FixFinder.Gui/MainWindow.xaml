@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:FixFinder.Gui"
         xmlns:desktop="clr-namespace:FixFinder.Desktop;assembly=FixFinder.Desktop"
-        Title="FixFinder" Height="880" Width="1260" MinHeight="640" MinWidth="1000"
+        Title="Axiom" Height="880" Width="1260" MinHeight="640" MinWidth="1000"
         Icon="Assets/FixFinder.ico"
         FontFamily="Segoe UI" FontSize="13"
         Background="{DynamicResource PageBrush}" Foreground="{DynamicResource TextBrush}"
@@ -232,7 +232,7 @@
                                 <Button Content="Apply this fix" Style="{StaticResource SmallButton}" Tag="{Binding}" HorizontalAlignment="Left"
                                         Margin="0,8,0,0" Click="ApplyFix_Click" AutomationProperties.AutomationId="ApplyFixButton"
                                         Visibility="{Binding CanApplyFix, Converter={StaticResource Visible}}"
-                                        ToolTip="Writes this change into the file. FixFinder is certain of it - a copy of the program with it printed what you said it should - and it changes 3 lines or fewer. The file as it was is kept first, and the program is then checked again."/>
+                                        ToolTip="Writes this change into the file. Axiom is certain of it - a copy of the program with it printed what you said it should - and it changes 3 lines or fewer. The file as it was is kept first, and the program is then checked again."/>
 
                                 <StackPanel Visibility="{Binding HasExample, Converter={StaticResource Visible}}">
                                     <TextBlock Text="{Binding ExampleLabel}" Style="{StaticResource Label}"/>
@@ -256,9 +256,9 @@
                         </StackPanel>
 
                         <!-- 5 Why FixFinder thinks this: what was seen, and how trying the fix went, each with its mark. -->
-                        <TextBlock Text="WHY FIXFINDER THINKS THIS" Style="{StaticResource Label}"/>
+                        <TextBlock Text="WHY AXIOM THINKS THIS" Style="{StaticResource Label}"/>
                         <ItemsControl ItemsSource="{Binding Reasons}" Focusable="False"
-                                      AutomationProperties.AutomationId="FindingReasons" AutomationProperties.Name="Why FixFinder thinks this">
+                                      AutomationProperties.AutomationId="FindingReasons" AutomationProperties.Name="Why Axiom thinks this">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,2,0,2">
@@ -602,7 +602,7 @@
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                     <Image Source="{StaticResource LogoImage}" Width="38" Height="38" Margin="0,0,12,0"/>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="FixFinder" FontSize="20" FontWeight="SemiBold"/>
+                        <TextBlock Text="Axiom" FontSize="20" FontWeight="SemiBold"/>
                         <TextBlock Text="Checks a program's syntax and logic together, and shows how to fix every mistake it finds."
                                    FontSize="12" Foreground="{DynamicResource HintBrush}"/>
                     </StackPanel>
@@ -1034,7 +1034,7 @@
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="14" VerticalAlignment="Top" Margin="0,1,10,0"
                                        Foreground="{DynamicResource AccentBrush}"/>
                             <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Text="Ways this program could do less work as its data grows. Each one says what FixFinder noticed and why it costs time and, where FixFinder can show that a change gives exactly the same answers, what to change and why it is quicker. None of them is a mistake: the program is right either way."/>
+                                       Text="Ways this program could do less work as its data grows. Each one says what Axiom noticed and why it costs time and, where Axiom can show that a change gives exactly the same answers, what to change and why it is quicker. None of them is a mistake: the program is right either way."/>
                         </DockPanel>
                     </Border>
                 </StackPanel>
@@ -1139,7 +1139,7 @@
                                    Text="Check a program" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
                         <TextBlock x:Name="EmptyBodyText" AutomationProperties.AutomationId="EmptyBodyText"
                                    Style="{StaticResource Body}" TextAlignment="Center"
-                                   Text="Choose a file - or paste its code in. FixFinder works out its language, compiles and runs it while it reads the code for logic mistakes, and lists every problem with how sure it is, where it is, why it matters and how to fix it."/>
+                                   Text="Choose a file - or paste its code in. Axiom works out its language, compiles and runs it while it reads the code for logic mistakes, and lists every problem with how sure it is, where it is, why it matters and how to fix it."/>
                     </StackPanel>
                 </Grid>
 
@@ -1187,7 +1187,7 @@
                 <TextBlock x:Name="LogPathText" AutomationProperties.AutomationId="LogPathText"
                            Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                           Text="FixFinder changes your code only when you press Apply this fix. Other fixes are shown for you to copy."/>
+                           Text="Axiom changes your code only when you press Apply this fix. Other fixes are shown for you to copy."/>
             </DockPanel>
         </Border>
     </Grid>

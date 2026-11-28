@@ -28,9 +28,9 @@ public static class CommandLine
     public const int CouldNotCheck = 2;
 
     public const string Usage = """
-        fixfinder - check a program's syntax and logic, and print what is wrong with it
+        axiom - check a program's syntax and logic, and print what is wrong with it
 
-        usage: fixfinder <file> [options]
+        usage: axiom <file> [options]
 
           --format msbuild|gcc|json   msbuild (the default) is read by Visual Studio, Rider and
                                       VS Code's $msCompile; gcc suits most other tools
@@ -46,7 +46,7 @@ public static class CommandLine
                                       here are downloaded first (default: your setting, else
                                       never); ask needs someone at the terminal to answer
 
-        The program is compiled and run, exactly as the FixFinder window does it.
+        The program is compiled and run, exactly as the Axiom window does it.
         Exit code: 0 nothing wrong, 1 at least one error, 2 it could not be checked.
         """;
 
@@ -61,8 +61,8 @@ public static class CommandLine
 
         if (asked.Problem is { } problem)
         {
-            await errors.WriteLineAsync($"fixfinder: {problem}");
-            await errors.WriteLineAsync("Run fixfinder --help for how to use it.");
+            await errors.WriteLineAsync($"axiom: {problem}");
+            await errors.WriteLineAsync("Run axiom --help for how to use it.");
             return CouldNotCheck;
         }
 
@@ -96,7 +96,7 @@ public static class CommandLine
         var launch = TargetFactory.FromFile(asked.File!);
         if (!launch.Ok)
         {
-            await errors.WriteLineAsync($"fixfinder: {launch.Problem}");
+            await errors.WriteLineAsync($"axiom: {launch.Problem}");
             return CouldNotCheck;
         }
 
@@ -170,7 +170,7 @@ public static class CommandLine
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await errors.WriteLineAsync($"fixfinder: the report could not be saved to {path}: {ex.Message}");
+            await errors.WriteLineAsync($"axiom: the report could not be saved to {path}: {ex.Message}");
             return false;
         }
     }
@@ -232,7 +232,7 @@ public static class CommandLine
 
                 case "--language":
                     language = Named(value);
-                    if (language is null) return Refused($"FixFinder does not check a language called '{value}'");
+                    if (language is null) return Refused($"Axiom does not check a language called '{value}'");
                     break;
 
                 case "--expect":

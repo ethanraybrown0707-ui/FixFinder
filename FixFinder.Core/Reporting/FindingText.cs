@@ -107,7 +107,7 @@ public static class FindingText
     public static string? Origin(Finding finding) => finding.CameFrom is { } came && finding.Fix is not null
         ? came.HasLink ? $"Taken from {came.SourceName}: {came.Title}"
         : came.IsTheLanguagesOwn ? $"Suggested by {came.SourceName} itself, in {came.Title}"
-        : $"Worked out by FixFinder's own rule `{came.Title}`"
+        : $"Worked out by Axiom's own rule `{came.Title}`"
         : null;
 
     /// <summary>A tested stage's mark: passed, failed, could not tell, or not reached.</summary>

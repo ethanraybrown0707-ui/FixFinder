@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    FixFinder from a terminal, or from an editor's task. Everything it does is in FixFinder.Core's
+    Axiom from a terminal, or from an editor's task. Everything it does is in FixFinder.Core's
     CommandLine, where the tests can reach it; this project only hands it the command line and the
-    console. The assembly is called fixfinder so the command reads the way it is typed.
+    console. The assembly is called axiom so the command reads the way it is typed.
   -->
 
   <PropertyGroup>
@@ -12,10 +12,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>FixFinder.Cli</RootNamespace>
-    <AssemblyName>fixfinder</AssemblyName>
+    <AssemblyName>axiom</AssemblyName>
     <Company>Ethan Brown</Company>
     <Authors>Ethan Brown</Authors>
-    <Product>FixFinder</Product>
+    <Product>Axiom</Product>
   </PropertyGroup>
 
   <ItemGroup>

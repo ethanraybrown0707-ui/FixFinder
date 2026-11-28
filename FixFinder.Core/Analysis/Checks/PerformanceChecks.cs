@@ -139,7 +139,7 @@ public static class PerformanceChecks
         };
 
         return $"If `{name}` is {searched}, {doing} looks through it from the start on every pass of the loop that begins on line " +
-               $"{loop.Span.Line}, so the work grows with both. FixFinder cannot see what `{name}` is here; if it is {direct}, " +
+               $"{loop.Span.Line}, so the work grows with both. Axiom cannot see what `{name}` is here; if it is {direct}, " +
                "the search goes straight to the item and nothing needs to change";
     }
 
