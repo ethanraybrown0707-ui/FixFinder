@@ -120,6 +120,8 @@ public static class CommandLine
             await errors.WriteLineAsync($"algorithm: {Path.GetFileName(seen.File)}:{seen.Line}: {seen.Said}" + (seen.Tried is { } tried ? $" {tried}" : ""));
         foreach (var uses in report.FileMap) await errors.WriteLineAsync($"uses: {uses}");
         foreach (var complex in report.Complexity) await errors.WriteLineAsync($"complexity: {complex}");
+        foreach (var looked in report.Coverage.LookedFor) await errors.WriteLineAsync($"looked for: {looked}");
+        foreach (var notLooked in report.Coverage.NotLookedFor) await errors.WriteLineAsync($"not looked for: {notLooked}");
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
         await errors.WriteLineAsync($"logic:  {report.LogicSummary}");
         await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings).Said}");
@@ -157,6 +159,7 @@ public static class CommandLine
             Recognised = report.Recognised,
             FileMap = report.FileMap,
             Complexity = report.Complexity,
+            Coverage = report.Coverage,
             Health = Reporting.HealthScore.Of(report.Findings).Said,
             Findings = report.Findings,
             Output = report.Run?.Run is { } run ? [.. run.Lines.Select(line => line.DisplayLine)] : [],

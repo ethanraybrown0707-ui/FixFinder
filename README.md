@@ -247,6 +247,20 @@ read all 22,798 functions a count made with Python's own `ast` module to the sam
 exactly alike; the other 155 differed only by their chained comparisons, which that count left as comparisons. It is
 closed until opened, and in a saved report and on the command line, as `complexity:` lines, too.
 
+**What was looked for**, under the notes too, says what the check looked for and what came of it, then what it could not
+look at and why - said only from what ran, so finding nothing is said only where something looked. Under *Looked for*:
+building and running it, with what the syntax line says of it; the logic checks of each language, counted over the files
+they read - *The 117 logic checks for Python read grades.py: 117 found nothing* - with any that gave up reading the code
+counted apart; following every value through the code, with how many functions it went through and how many problems it
+found there; calling the functions it recognised with inputs of its own, and counting the calls of the functions that
+call themselves, when it did; and what the program printed against what you said it should, when you said. Under *Not
+looked for*: a program read as it was saved and not built or run, or one that did not build or could not be started; a
+file too large to read, or the files past the 200 it reads; a language whose values it does not follow - Ruby, PHP,
+TypeScript and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
+read; a logic check that gave up reading a file; functions it recognised but did not call; and, with no expected output
+given, whether the program prints the right answers. It is closed until opened, and in a saved report and on the command
+line, as `looked for:` and `not looked for:` lines, too.
+
 Pasted code is saved exactly as pasted, as a file of its own in a folder of its own in the temp folder - a Java class as
 the file of its name, under the folders of its `package` - and checked like any program, so the lines the report names are
 the pasted lines. It is checked on its own: another file of its program that it imports, or a file it reads, is not there

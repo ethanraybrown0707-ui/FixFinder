@@ -44,6 +44,9 @@ public sealed record ReportPage
     /// <summary>The most complex functions of the file checked, by McCabe's cyclomatic complexity, most complex first.</summary>
     public IReadOnlyList<string> Complexity { get; init; } = [];
 
+    /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
+    public Checking.Coverage Coverage { get; init; } = Checking.Coverage.None;
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -155,6 +158,28 @@ public sealed record ReportPage
                 .Append("<code>&amp;&amp;</code> and <code>||</code> - <code>and</code> and <code>or</code> in Python.</p>\n<ul>\n");
             foreach (var complex in Complexity) page.Append("<li>").Append(Prose(complex)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
+        }
+
+        if (!Coverage.IsEmpty)
+        {
+            page.Append("<section class=\"coverage\">\n<h2>What was looked for</h2>\n")
+                .Append("<p class=\"intro\">Each part of the check that looked, and what came of it; then what it could not look at, and why. ")
+                .Append("Finding nothing in a part is said only where that part looked.</p>\n");
+            if (Coverage.LookedFor.Count > 0)
+            {
+                page.Append("<h3>Looked for</h3>\n<ul>\n");
+                foreach (var looked in Coverage.LookedFor) page.Append("<li>").Append(Prose(looked)).Append("</li>\n");
+                page.Append("</ul>\n");
+            }
+
+            if (Coverage.NotLookedFor.Count > 0)
+            {
+                page.Append("<h3>Not looked for</h3>\n<ul>\n");
+                foreach (var notLooked in Coverage.NotLookedFor) page.Append("<li>").Append(Prose(notLooked)).Append("</li>\n");
+                page.Append("</ul>\n");
+            }
+
+            page.Append("</section>\n");
         }
 
         page.Append("<section class=\"findings\">\n<h2>Problems <span class=\"count\">").Append(problems.Count).Append("</span></h2>\n");

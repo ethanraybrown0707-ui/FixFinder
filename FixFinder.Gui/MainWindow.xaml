@@ -1111,6 +1111,33 @@
                     </ItemsControl>
                 </Expander>
 
+                <!-- What the check looked for, and what it could not look at: closed until opened. -->
+                <Expander x:Name="CoverageExpander" AutomationProperties.AutomationId="CoverageExpander" IsExpanded="False" Visibility="Collapsed"
+                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                          Header="What was looked for"
+                          ToolTip="Each part of the check that looked, and what came of it; then what it could not look at, and why.">
+                    <StackPanel Margin="0,6,0,0">
+                        <TextBlock Text="LOOKED FOR" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                        <ItemsControl x:Name="CoverageLookedForList" AutomationProperties.AutomationId="CoverageLookedForList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="CoverageNotLookedForLabel" Text="NOT LOOKED FOR" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                        <ItemsControl x:Name="CoverageNotLookedForList" AutomationProperties.AutomationId="CoverageNotLookedForList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Expander>
+
                 <!-- How the program's own files use each other, for a program of more than one: closed until opened. -->
                 <Expander x:Name="FileMapExpander" AutomationProperties.AutomationId="FileMapExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"

@@ -13,6 +13,12 @@ public sealed record LogicFinding(string PatternId, int Line, string Message, Lo
     public FindingKind Kind { get; init; } = FindingKind.Logic;
 }
 
+/// <summary>
+/// What the logic checks of a file's language found in it, how many of them read it, and the ids of those that gave up
+/// reading it - which looked for nothing there.
+/// </summary>
+public sealed record LogicScan(IReadOnlyList<LogicFinding> Findings, int ChecksRun, IReadOnlyList<string> GaveUp);
+
 /// <summary>A shape of code that is a logic mistake wherever it appears, whatever the program was for.</summary>
 public interface ILogicPattern
 {
@@ -138,13 +144,18 @@ public static class LogicPatterns
         .. TestFrameworkPatterns.All,
     ];
 
-    public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null)
+    public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;
+
+    /// <summary>Every logic check of the file's language read over it: what they found, how many read it, and which gave up.</summary>
+    public static LogicScan ScanCounted(SourceFile source, Action<string>? log = null)
     {
         // TypeScript is read by JavaScript's checks, in the JavaScript Node.js runs once it has taken the types out.
         var extension = TypeScriptCheck.IsTypeScript(source.Path) ? ".js" : Path.GetExtension(source.Path).ToLowerInvariant();
+        var checksOfTheLanguage = All.Where(p => p.Extensions.Contains(extension)).ToList();
         var findings = new List<LogicFinding>();
+        var gaveUp = new List<string>();
 
-        foreach (var pattern in All.Where(p => p.Extensions.Contains(extension)))
+        foreach (var pattern in checksOfTheLanguage)
         {
             try
             {
@@ -153,10 +164,11 @@ public static class LogicPatterns
             catch (Exception ex)
             {
                 log?.Invoke($"{pattern.Id}: gave up reading the code - {ex.Message}");
+                gaveUp.Add(pattern.Id);
             }
         }
 
-        return findings.OrderBy(f => f.Line).ThenBy(f => f.PatternId, StringComparer.Ordinal).ToList();
+        return new LogicScan(findings.OrderBy(f => f.Line).ThenBy(f => f.PatternId, StringComparer.Ordinal).ToList(), checksOfTheLanguage.Count, gaveUp);
     }
 
     public static ParsedError ToError(LogicFinding finding, SourceFile source) => new()

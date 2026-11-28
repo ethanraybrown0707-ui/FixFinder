@@ -47,6 +47,9 @@ public sealed record CheckReport(
     /// Python, JavaScript or TypeScript program of more than one file; nothing otherwise.
     /// </summary>
     public IReadOnlyList<string> FileMap { get; init; } = [];
+
+    /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
+    public Coverage Coverage { get; init; } = Coverage.None;
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -163,6 +166,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
 
         var (syntaxSummary, run) = syntax.Result;
+        KeepWhatRunningShowed(launch, syntaxSummary, run);
 
         // Both of these run in the background while the report fills in; the report waits for them so that what it
         // finally says about a fix is what was actually established, not what had been established so far.
@@ -200,7 +204,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run)) { Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity };
+            return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
+            {
+                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(),
+            };
         }
     }
 
@@ -1938,13 +1945,18 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             var found = await CodeFindingsAsync(launch, files, cancellationToken);
 
             if (Expected is not { IsEmpty: false } expected || launch.ChosenFile is not { } chosen)
+            {
+                NotLookedFor(CoveragePart.Output, "Whether it prints the right answers: no expected output was given, so a wrong answer was looked for only " +
+                                                  "in the code itself and in the functions Axiom could call with inputs of its own.");
                 return found == 0 ? "No logic mistakes found in the code" : $"{Count(found, "possible mistake")} in the code";
+            }
 
             Progress?.Invoke(CheckLane.Logic, "Waiting for it to build before checking what it prints...");
 
             if (!await builds)
             {
                 Note("What it prints was not checked, because it has to build first. Fix the errors that stop it building, then check it again.");
+                NotLookedFor(CoveragePart.Output, "What it prints, against what you said it should print: not compared, as it does not build.");
                 return found == 0 ? "Output not checked - it does not build yet" : $"{Count(found, "possible mistake")}; output not checked";
             }
 
@@ -1954,11 +1966,18 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             var result = await repair.RunAsync(chosen, expected, launch.Spec!.Timeout, cancellationToken);
 
-            if (result is null) return found == 0 ? "It printed what you expected" : $"Printed what you expected; {Count(found, "possible mistake")} in the code";
+            if (result is null)
+            {
+                LookedFor(CoveragePart.Output, "What it printed, against what you said it should print: the same.");
+                return found == 0 ? "It printed what you expected" : $"Printed what you expected; {Count(found, "possible mistake")} in the code";
+            }
 
             foreach (var note in result.Notes) Note(note);
 
             var stopped = result.Mismatch.Ending != RunEnding.Finished;
+            LookedFor(CoveragePart.Output, "What it printed, against what you said it should print: " +
+                                           (stopped ? "it stopped before printing it" : "something else") +
+                                           (result.Fix is not null ? ", and Axiom found the change that fixes it." : "."));
 
             if (stopped && result.Fix is null && SameRunAsTheCheck(expected.Runs[result.FailingRun - 1], launch))
             {
@@ -2007,6 +2026,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         _launch = launch;
         _cancellation = cancellationToken;
         _codeOnly = true;
+        NotLookedFor(CoveragePart.Running, "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
         NoteWhatANotebookIsCheckedAs();
         NoteFilesLeftOut(found, launch);
 
@@ -2031,7 +2051,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            return new CheckReport(Sorted(_findings), [.. _notes], "Not compiled or run - read as it was saved", logicSummary, null) { Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity };
+            return new CheckReport(Sorted(_findings), [.. _notes], "Not compiled or run - read as it was saved", logicSummary, null)
+            {
+                Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(),
+            };
         }
     }
 
@@ -2041,7 +2064,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var found = 0;
         NoteFilesTooLargeToRead(files);
         var sourcesRead = files.Select(SourceFile.Read).OfType<SourceFile>().ToList();
-        var patterns = sourcesRead.SelectMany(source => LogicPatterns.Scan(source, Log).Select(finding => (Source: source, Finding: finding))).ToList();
+        var scans = sourcesRead.Select(source => (Source: source, Scan: LogicPatterns.ScanCounted(source, Log))).ToList();
+        KeepLogicScans(scans);
+        var patterns = scans.SelectMany(scanned => scanned.Scan.Findings.Select(finding => (Source: scanned.Source, Finding: finding))).ToList();
 
         var analysed = AnalyseAsync(launch, files, cancellationToken);
         var importsInACircle = ImportsInACircleAsync(launch, files, cancellationToken);
@@ -2140,6 +2165,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (size <= SourceFile.LargestRead) continue;
             Note($"{Path.GetFileName(file)} is {size / 1048576.0:0.0} MB, more than the {SourceFile.LargestRead / 1048576} MB of code Axiom reads in one " +
                  "file, so the logic checks did not read it and no fix can be worked out in it.");
+            NotLookedFor(CoveragePart.Files, $"{Path.GetFileName(file)}: {size / 1048576.0:0.0} MB, more than the {SourceFile.LargestRead / 1048576} MB of code " +
+                                             "Axiom reads in one file, so no logic check read it.");
         }
     }
 
@@ -2151,7 +2178,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         try
         {
             var reading = ReadProgramAsync(launch, files, cancellationToken);
-            if (reading is null) return 0;
+            if (reading is null)
+            {
+                NotLookedFor(CoveragePart.Values, NoValueReaderFor(files));
+                return 0;
+            }
 
             Progress?.Invoke(CheckLane.Logic, "Following every value through the code...");
             var program = await reading;
@@ -2160,10 +2191,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (program.NotRead is { } notRead)
             {
                 Note($"Axiom could not follow the values through the code, so it was checked against the logic patterns alone: {notRead.TrimEnd('.')}.");
+                NotLookedFor(CoveragePart.Values, $"Following every value through the code: it could not be read - {notRead.TrimEnd('.')}.");
                 return 0;
             }
 
             foreach (var problem in program.Problems) Log?.Invoke($"Following the values skipped {problem}");
+            if (program.Problems.Count > 0)
+                NotLookedFor(CoveragePart.Values, $"Following every value through the code: {(program.Problems.Count == 1 ? "a part of it" : $"{program.Problems.Count} parts of it")} " +
+                                                  $"could not be read, so {(program.Problems.Count == 1 ? "was" : "were")} not followed - {program.Problems[0].TrimEnd('.')}.");
 
             // A full check compiles or runs the program and reports such a problem with its fix; reading the code alone
             // would otherwise just find nothing in the part it could not read.
@@ -2251,6 +2286,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _recognised = tried.Seen;
                 foreach (var wrong in tried.Findings) Add(wrong);
                 triedWrong = tried.Findings.Count;
+                KeepTrials(tried.Seen, tried.Findings.Count);
+            }
+            else if (_recognised.Count > 0)
+            {
+                KeepTrials(_recognised, 0);
             }
 
             // A Python or JavaScript function that may work out the same answers again and again is called with numbers of
@@ -2259,8 +2299,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 (program.Language == SourceLanguage.JavaScript ? NodeOf(launch) : PythonInterpreter(launch)) is { } repeatedCallsRuntime)
             {
                 Progress?.Invoke(CheckLane.Logic, "Counting the calls of functions that call themselves...");
-                foreach (var repeated in await Analysis.Recognition.AlgorithmTrial.TryRepeatedCallsAsync(program, launch.ChosenFile, repeatedCallsRuntime, cancellationToken))
-                    Add(repeated);
+                var repeatedCalls = await Analysis.Recognition.AlgorithmTrial.TryRepeatedCallsAsync(program, launch.ChosenFile, repeatedCallsRuntime, cancellationToken);
+                foreach (var repeated in repeatedCalls) Add(repeated);
+                KeepRepeatedCalls(Analysis.Recognition.AlgorithmTrial.RepeatedCallCandidates(program, launch.ChosenFile).Count, repeatedCalls.Count);
             }
 
             foreach (var finding in findings)
@@ -2277,11 +2318,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 }
             }
 
+            KeepValuesFollowed(program, findings.Count);
             return findings.Count + triedWrong;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Following the values through the code stopped early: {ex.Message}");
+            NotLookedFor(CoveragePart.Values, $"Following every value through the code: it stopped early - {ex.Message.TrimEnd('.')}.");
             return 0;
         }
     }
@@ -2734,6 +2777,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         Note($"The program has {atLeast}{found.Files.Count + found.LeftOut} source files, more than the {ProgramFiles.MostFiles} Axiom reads its " +
              $"code from for logic mistakes: it read {Path.GetFileName(shown)} and the files its code uses first, and left out " +
              $"{(found.LeftOutAtLeast ? $"at least {found.LeftOut} others" : $"the other {found.LeftOut}")}, so a mistake only in those was not looked for.");
+        NotLookedFor(CoveragePart.Files, $"{(found.LeftOutAtLeast ? "At least " : "")}{found.LeftOut} of its source files: more than the {ProgramFiles.MostFiles} " +
+                                         "Axiom reads the code of, so a mistake only in those was not looked for.");
     }
 
     /// <summary>

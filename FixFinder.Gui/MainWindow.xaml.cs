@@ -109,6 +109,9 @@ public partial class MainWindow : Window
     /// <summary>The most complex functions of the file checked, as the last check said them, for the saved report.</summary>
     private IReadOnlyList<string> _complexity = [];
 
+    /// <summary>What the last check looked for, and what it could not, for the saved report.</summary>
+    private Coverage _coverage = Coverage.None;
+
     /// <summary>The files naming a project's libraries that a folder's check has already asked about, or restored, so each is done once.</summary>
     private readonly HashSet<string> _manifestsSeenInFolder = new(StringComparer.OrdinalIgnoreCase);
 
@@ -678,6 +681,8 @@ public partial class MainWindow : Window
         _fileMap = [];
         ComplexityExpander.Visibility = Visibility.Collapsed;
         _complexity = [];
+        CoverageExpander.Visibility = Visibility.Collapsed;
+        _coverage = Coverage.None;
         CopyReportButton.IsEnabled = false;
         SaveReportButton.IsEnabled = false;
         HealthPanel.Visibility = Visibility.Collapsed;
@@ -707,6 +712,16 @@ public partial class MainWindow : Window
         ComplexityList.ItemsSource = complexity;
         ComplexityExpander.Visibility = complexity.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _complexity = complexity;
+    }
+
+    /// <summary>Lists what the check looked for, and what it could not look at, closed until opened.</summary>
+    private void ShowCoverage(Coverage coverage)
+    {
+        CoverageLookedForList.ItemsSource = coverage.LookedFor;
+        CoverageNotLookedForList.ItemsSource = coverage.NotLookedFor;
+        CoverageNotLookedForLabel.Visibility = coverage.NotLookedFor.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CoverageExpander.Visibility = coverage.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
+        _coverage = coverage;
     }
 
     /// <summary>Lists how the program's own files use each other, under the notes, closed until opened; hidden for a program of one file.</summary>
@@ -741,6 +756,7 @@ public partial class MainWindow : Window
         ShowRecognised(report.Recognised);
         ShowFileMap(report.FileMap);
         ShowComplexity(report.Complexity);
+        ShowCoverage(report.Coverage);
 
         // Said only after a full check: reading the code again on a save leaves out what building and running it finds.
         HealthText.Text = $"Health {HealthScore.Of(report.Findings).Said}";
@@ -863,6 +879,7 @@ public partial class MainWindow : Window
             Recognised = _recognised,
             FileMap = _fileMap,
             Complexity = _complexity,
+            Coverage = _coverage,
             Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
             Findings = [.. _findings.Select(row => row.Finding)],
             SinceLastCheck = _comparison,
@@ -1145,6 +1162,7 @@ public partial class MainWindow : Window
         ShowRecognised(report.Recognised);
         ShowFileMap(report.FileMap);
         ShowComplexity(report.Complexity);
+        ShowCoverage(report.Coverage);
 
         // Only read, so it is not set beside a check that compiled and ran the program, nor given a health that leaves out
         // what running it would have found.
