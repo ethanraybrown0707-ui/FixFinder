@@ -268,6 +268,13 @@ read all 22,798 functions a count made with Python's own `ast` module to the sam
 exactly alike; the other 155 differed only by their chained comparisons, which that count left as comparisons. It is
 closed until opened, and in a saved report and on the command line, as `complexity:` lines, too.
 
+**How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
+200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
+changed most first: *`grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20*. The code worked on most is
+where a mistake is likeliest to have come in. It is read with `git log` alone, with no pager and no prompt, so the
+repository is never changed; a program in no repository, or a computer without git, has none. It is closed until opened,
+and in a saved report and on the command line, as `changed:` lines, too.
+
 **What the rest relies on most**, under the notes too, lists the functions of the file checked that the most of the
 program reaches - at most 5 - by the calls the code makes plainly, the same calls a finding's *What calls it* is read
 from: *`average` on line 1: called from 1 place, by `report`, and through it by 1 more*. They are ranked by how many of

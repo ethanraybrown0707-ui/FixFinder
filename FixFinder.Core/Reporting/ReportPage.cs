@@ -50,6 +50,9 @@ public sealed record ReportPage
     /// <summary>The functions of the file checked the rest of the program relies on most, most first.</summary>
     public IReadOnlyList<string> ReliedOn { get; init; } = [];
 
+    /// <summary>How often each of the program's own files has changed, from the git history of its repository, most first.</summary>
+    public IReadOnlyList<string> OftenChanged { get; init; } = [];
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -160,6 +163,15 @@ public sealed record ReportPage
                 .Append("function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each ")
                 .Append("<code>&amp;&amp;</code> and <code>||</code> - <code>and</code> and <code>or</code> in Python.</p>\n<ul>\n");
             foreach (var complex in Complexity) page.Append("<li>").Append(Prose(complex)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (OftenChanged.Count > 0)
+        {
+            page.Append("<section class=\"changes\">\n<h2>How often its files have changed</h2>\n")
+                .Append("<p class=\"intro\">Of the last commits in the git history of the program's repository that changed any of its ")
+                .Append("files, how many changed each, and when the last of those was - the code worked on most first.</p>\n<ul>\n");
+            foreach (var changed in OftenChanged) page.Append("<li>").Append(Prose(changed)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }
 

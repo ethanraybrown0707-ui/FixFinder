@@ -56,6 +56,12 @@ public sealed record CheckReport(
     /// line 1: called from 3 places, by `report` and `main`, and through them by 1 more; nothing when none is called much.
     /// </summary>
     public IReadOnlyList<string> ReliedOn { get; init; } = [];
+
+    /// <summary>
+    /// How often each of the program's own files has changed, from the git history of the repository it is in, most first
+    /// - `grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20; nothing for a program not in a repository.
+    /// </summary>
+    public IReadOnlyList<string> OftenChanged { get; init; } = [];
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -182,6 +188,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
+        var oftenChanged = await Analysis.Measures.FileChanges.OftenChangedAsync(files, cancellationToken);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
         bool hadErrors;
@@ -214,6 +221,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
             {
                 Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
+                OftenChanged = oftenChanged,
             };
         }
     }
@@ -2051,6 +2059,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
+        var oftenChanged = await Analysis.Measures.FileChanges.OftenChangedAsync(files, cancellationToken);
 
         lock (_gate)
         {
@@ -2062,6 +2071,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return new CheckReport(Sorted(_findings), [.. _notes], "Not compiled or run - read as it was saved", logicSummary, null)
             {
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
+                OftenChanged = oftenChanged,
             };
         }
     }

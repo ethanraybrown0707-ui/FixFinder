@@ -1124,6 +1124,21 @@
                     </ItemsControl>
                 </Expander>
 
+                <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
+                <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
+                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                          Header="How often its files have changed"
+                          ToolTip="Of the last commits in the git history of the program's repository that changed any of its files, how many changed each, and when the last of those was.">
+                    <ItemsControl x:Name="OftenChangedList" AutomationProperties.AutomationId="OftenChangedList" Margin="0,6,0,0" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+
                 <!-- The functions of the file checked the rest of the program relies on most: closed until opened. -->
                 <Expander x:Name="ReliedOnExpander" AutomationProperties.AutomationId="ReliedOnExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
