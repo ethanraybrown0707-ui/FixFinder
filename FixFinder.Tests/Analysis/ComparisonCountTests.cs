@@ -82,6 +82,47 @@ public class ComparisonCountTests(ITestOutputHelper output) : IDisposable
         ], seen.Where(recognition => recognition.IsSort).Select(recognition => $"{recognition.Function}: {recognition.Tried}"));
     }
 
+    /// <summary>
+    /// A binary and a linear search, looking in lists in order of 8 to 128 items for a value larger than every item: the
+    /// counts Python itself made, counting by hand - 8, 10, 12, 14 and 16 for the binary search, 2(log2(n)+1), worked out
+    /// for 1,024 and 1,048,576 items as 22 and 42; and 8, 16, 32, 64 and 128 for the linear one, n.
+    /// </summary>
+    [Fact]
+    public async Task ASearchsComparisonsAreCountedForAValueNoneOfTheListsHolds()
+    {
+        const string searches = """
+            def binary_search(items, target):
+                low = 0
+                high = len(items) - 1
+                while low <= high:
+                    mid = (low + high) // 2
+                    if items[mid] == target:
+                        return mid
+                    elif items[mid] < target:
+                        low = mid + 1
+                    else:
+                        high = mid - 1
+                return -1
+
+
+            def linear_search(items, target):
+                for index in range(len(items)):
+                    if items[index] == target:
+                        return index
+                return -1
+            """;
+        if (await CountedAsync(searches) is not { } seen) return;
+
+        var binary = Assert.Single(seen, recognition => recognition.Function == "binary_search");
+        var linear = Assert.Single(seen, recognition => recognition.Function == "linear_search");
+        Assert.EndsWith(" Its comparisons counted, looking in lists in order of 8, 16, 32, 64 and 128 items for a value none of them holds, it compared " +
+                        "items 8, 10, 12, 14 and 16 times - 2(log2(n)+1) each time, so 22 for 1,024 items and 42 for 1,048,576 items if it keeps to it.",
+                        binary.Tried, StringComparison.Ordinal);
+        Assert.EndsWith(" Its comparisons counted, looking in lists in order of 8, 16, 32, 64 and 128 items for a value none of them holds, it compared " +
+                        "items 8, 16, 32, 64 and 128 times - n each time, so 1,000 for 1,000 items and 1,000,000 for 1,000,000 items if it keeps to it.",
+                        linear.Tried, StringComparison.Ordinal);
+    }
+
     /// <summary>A sort its trials found wrong is not counted: what its trials showed is said as it was.</summary>
     [Fact]
     public async Task ASortTheTrialsFoundWrongIsNotCounted()

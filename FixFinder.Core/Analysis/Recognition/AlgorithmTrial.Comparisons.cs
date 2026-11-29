@@ -26,24 +26,41 @@ public static partial class AlgorithmTrial
     /// </summary>
     private static readonly long[] ForecastSizes = [1_000, 1_000_000];
 
+    /// <summary>The lengths a formula of log2(n) is worked out for: powers of two, as the lengths counted are, so log2 of each is a whole number.</summary>
+    private static readonly long[] ForecastSizesOfLogarithms = [1_024, 1_048_576];
+
     private const string ComparisonsFile = "fixfinder_comparisons.py";
 
-    /// <summary>The formulas a count of comparisons is set beside, in the order they are tried, each of the list's length n.</summary>
-    private static readonly (string Said, Func<long, long> Of)[] ComparisonFormulas =
+    /// <summary>
+    /// The formulas a count of comparisons is set beside, in the order they are tried, each of the list's length n, and
+    /// whether it is of log2(n), which is worked out only at powers of two.
+    /// </summary>
+    private static readonly (string Said, Func<long, long> Of, bool OfLogarithm)[] ComparisonFormulas =
     [
-        ("n(n-1)/2", n => n * (n - 1) / 2),
-        ("(n-1)^2", n => (n - 1) * (n - 1)),
-        ("n^2", n => n * n),
-        ("n(n+1)/2", n => n * (n + 1) / 2),
-        ("n-1", n => n - 1),
-        ("n", n => n),
-        ("2(n-1)", n => 2 * (n - 1)),
+        ("n(n-1)/2", n => n * (n - 1) / 2, false),
+        ("(n-1)^2", n => (n - 1) * (n - 1), false),
+        ("n^2", n => n * n, false),
+        ("n(n+1)/2", n => n * (n + 1) / 2, false),
+        ("n-1", n => n - 1, false),
+        ("n", n => n, false),
+        ("2(n-1)", n => 2 * (n - 1), false),
+        ("log2(n)", n => Log2(n), true),
+        ("log2(n)+1", n => Log2(n) + 1, true),
+        ("2log2(n)", n => 2 * Log2(n), true),
+        ("2log2(n)+1", n => 2 * Log2(n) + 1, true),
+        ("2(log2(n)+1)", n => 2 * (Log2(n) + 1), true),
     ];
 
+    /// <summary>log2 of a power of two, as a whole number.</summary>
+    private static long Log2(long n) => (long)Math.Round(Math.Log2(n));
+
+    /// <summary>Whether a recognition is a search for a value - a linear or a binary search - whose comparisons can be counted.</summary>
+    private static bool IsCountedSearch(AlgorithmSeen recognition) => recognition.Algorithm is "a linear search" or "a binary search";
+
     /// <summary>
-    /// The sorts of a Python program its trials found right, each with its comparisons counted beside what its trials
-    /// showed; the others as they were. Nothing changes for a program of any other language, a sort its trials found
-    /// wrong, one not tried, or a run that gave no count for every list.
+    /// The sorts and searches of a Python program its trials found right, each with its comparisons counted beside what
+    /// its trials showed; the others as they were. Nothing changes for a program of any other language, one its trials
+    /// found wrong, one not tried, or a run that gave no count for every list.
     /// </summary>
     public static async Task<IReadOnlyList<AlgorithmSeen>> CountComparisonsAsync(Outcome tried, IrProgram program, string python, CancellationToken cancellationToken)
     {
@@ -53,28 +70,33 @@ public static partial class AlgorithmTrial
         var seen = tried.Seen.ToList();
         for (var index = 0; index < seen.Count; index++)
         {
-            var sort = seen[index];
-            if (!sort.IsSort || sort.Tried is null || wrong.Contains((sort.File, (int?)sort.Line)) || Roles(sort, program) is not { } roles) continue;
+            var recognised = seen[index];
+            var isSearch = IsCountedSearch(recognised);
+            if (!recognised.IsSort && !isSearch || recognised.Tried is null || wrong.Contains((recognised.File, (int?)recognised.Line)) ||
+                Roles(recognised, program) is not { } roles)
+                continue;
 
-            var counts = await CountedComparisonsAsync(sort, roles, python, cancellationToken);
-            if (counts is not null) seen[index] = sort with { Tried = $"{sort.Tried} {ComparisonsSaid(counts)}" };
+            var counts = await CountedComparisonsAsync(recognised, roles, isSearch, python, cancellationToken);
+            if (counts is not null) seen[index] = recognised with { Tried = $"{recognised.Tried} {(isSearch ? SearchComparisonsSaid(counts) : ComparisonsSaid(counts))}" };
         }
 
         return seen;
     }
 
     /// <summary>
-    /// How many comparisons the sort made for each list, by order - reverse, then in order - and length; null when a call
-    /// stopped, did not finish, or gave no count.
+    /// How many comparisons the sort made for each list, by order - reverse, then in order - and length, or the search
+    /// made looking in lists in order for a value none of them holds; null when a call stopped, did not finish, or gave
+    /// no count.
     /// </summary>
     private static async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>?> CountedComparisonsAsync(AlgorithmSeen sort, List<(string Name, string? Role)> roles,
-        string python, CancellationToken cancellationToken)
+        bool isSearch, string python, CancellationToken cancellationToken)
     {
+        var orders = isSearch ? new[] { "absent" } : ["reverse", "order"];
         var plan = JsonSerializer.Serialize(new
         {
             roles = roles.Where(role => role.Role is not null).ToDictionary(role => role.Name, role => role.Role),
             sizes = ComparisonCountSizes,
-            orders = new[] { "reverse", "order" },
+            orders,
         });
 
         var folder = Path.Combine(Path.GetTempPath(), "FixFinder-trial", Guid.NewGuid().ToString("N")[..12]);
@@ -93,7 +115,7 @@ public static partial class AlgorithmTrial
                 StandardInput = "",
             }, cancellationToken);
 
-            var counts = new Dictionary<string, List<long>>(StringComparer.Ordinal) { ["reverse"] = [], ["order"] = [] };
+            var counts = orders.ToDictionary(order => order, _ => new List<long>(), StringComparer.Ordinal);
             foreach (var line in ran.Lines.Where(line => line.Stream == StreamKind.StdOut && line.Text.StartsWith(Said, StringComparison.Ordinal)))
             {
                 using var answer = JsonDocument.Parse(line.Text[Said.Length..]);
@@ -126,7 +148,19 @@ public static partial class AlgorithmTrial
         $"Its comparisons counted, with lists in reverse order of {Joined(ComparisonCountSizes.Select(size => size.ToString("N0", CultureInfo.InvariantCulture)))} items it compared items " +
         $"{OrderSaid(counts["reverse"])}, and with lists already in order {OrderSaid(counts["order"])}.";
 
-    /// <summary>One order's counts, with the formula every one of them fits, or how much they grew each time the list doubled.</summary>
+    /// <summary>
+    /// A search's counts in words: "Its comparisons counted, looking in lists in order of 8, 16, 32, 64 and 128 items for a
+    /// value none of them holds, it compared items 8, 10, 12, 14 and 16 times - 2(log2(n)+1) each time, so 22 for 1,024
+    /// items and 42 for 1,048,576 items if it keeps to it."
+    /// </summary>
+    private static string SearchComparisonsSaid(IReadOnlyDictionary<string, IReadOnlyList<long>> counts) =>
+        $"Its comparisons counted, looking in lists in order of {Joined(ComparisonCountSizes.Select(size => size.ToString("N0", CultureInfo.InvariantCulture)))} items " +
+        $"for a value none of them holds, it compared items {OrderSaid(counts["absent"])}.";
+
+    /// <summary>
+    /// One order's counts, with the formula every one of them fits; or, when they grew by the same each time the list
+    /// doubled, by how much; or else how many times as many the last doubling took.
+    /// </summary>
     private static string OrderSaid(IReadOnlyList<long> counts)
     {
         var said = $"{Joined(counts.Select(count => count.ToString("N0", CultureInfo.InvariantCulture)))} times";
@@ -135,9 +169,13 @@ public static partial class AlgorithmTrial
         var fitting = ComparisonFormulas.FirstOrDefault(formula => counts.Select((count, at) => (count, at)).All(pair => formula.Of(ComparisonCountSizes[pair.at]) == pair.count));
         if (fitting.Said is not null)
         {
-            var forecast = ForecastSizes.Select(size => $"{fitting.Of(size).ToString("N0", CultureInfo.InvariantCulture)} for {size.ToString("N0", CultureInfo.InvariantCulture)} items").ToList();
+            var forecast = (fitting.OfLogarithm ? ForecastSizesOfLogarithms : ForecastSizes)
+                .Select(size => $"{fitting.Of(size).ToString("N0", CultureInfo.InvariantCulture)} for {size.ToString("N0", CultureInfo.InvariantCulture)} items").ToList();
             return $"{said} - {fitting.Said} each time, so {forecast[0]} and {forecast[1]} if it keeps to it";
         }
+
+        var growth = counts.Zip(counts.Skip(1), (before, after) => after - before).Distinct().ToList();
+        if (growth is [> 0 and var step]) return $"{said} - {step.ToString("N0", CultureInfo.InvariantCulture)} more each time the list doubled";
 
         return counts[^2] == 0 ? said : $"{said} - about {((double)counts[^1] / counts[^2]).ToString("0.0", CultureInfo.InvariantCulture)} times as many each time the list doubled";
     }
@@ -189,7 +227,8 @@ public static partial class AlgorithmTrial
             for size in plan["sizes"]:
                 values = list(range(size, 0, -1)) if order == "reverse" else list(range(1, size + 1))
                 items = [Counted(value) for value in values]
-                arguments = {parameter: (items if role == "list" else len(items)) for parameter, role in plan["roles"].items()}
+                arguments = {parameter: (items if role == "list" else size + 1 if role == "sought" else len(items))
+                             for parameter, role in plan["roles"].items()}
                 outcome = {"order": order, "size": size}
 
                 def call():
