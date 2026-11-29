@@ -7,7 +7,9 @@ namespace FixFinder.Tests;
 /// <summary>
 /// What kinds of sensitive data a function's names say it handles - money, credentials, medical records, permissions and
 /// personal details - read from its own name, its parameters, the names in its body, the fields it reads or sets and the
-/// text keys it looks up, each split into its words; and the criticality part they make, 2 points a kind, up to 10.
+/// text keys it looks up, each split into its words; and the criticality part they make, 2 points a kind, up to 10. The
+/// same names say what of security it handles - logins, authorisation, sessions, encryption and tokens, a token only with
+/// the word beside it that makes it one - 2 points a kind, with 5 a place where text runs as code, up to 10 together.
 /// </summary>
 public class SensitivityTests : IDisposable
 {
@@ -93,12 +95,48 @@ public class SensitivityTests : IDisposable
         var program = await PythonFrontend.ReadAsync([path], python);
         var graph = CallGraph.Of(program);
 
+        // The data's part comes first of the two read from names, before the security part.
         CriticalityPart PartOf(string name) => Criticality.Of(program, graph, path, commitsByFile: null, problemLines: [])
-            .Single(function => function.Function.Name == name).Parts.Single(part => part.Measured.Contains("names that say", StringComparison.Ordinal));
+            .Single(function => function.Function.Name == name).Parts.First(part => part.Measured.Contains("names that say", StringComparison.Ordinal));
 
         Assert.Equal(new CriticalityPart("names that say it handles money (`deposit`), credentials (`password_hash`) and personal details (`owner_email`)", 6, 10),
             PartOf("pay"));
         Assert.Equal(10, PartOf("everything").Points);
         Assert.DoesNotContain(Criticality.Of(program, graph, path, commitsByFile: null, problemLines: []), function => function.Function.Name == "add");
+    }
+
+    [Fact]
+    public async Task TheNamesSayWhatOfSecurityItHandles()
+    {
+        const string code = "def sign_in(user, session):\n    session.access_token = issue_jwt(user)\n    return caesar_cipher(user.name)\n";
+        if (await FunctionAsync(code, "sign_in") is not { } signIn) return;
+
+        Assert.Equal([new SensitiveKind("logins", "sign_in"), new SensitiveKind("sessions", "session"), new SensitiveKind("encryption", "caesar_cipher"),
+                      new SensitiveKind("tokens", "access_token")], Sensitivity.SecurityNamedIn(signIn));
+    }
+
+    [Fact]
+    public async Task ATokenAloneIsALexersAsOftenAndIsNotSecurity()
+    {
+        // A token read from text, a hash of a key and a log written in a file say nothing of security.
+        const string code = "def next_token(tokens, key_hash):\n    log_in_file = tokens.pop()\n    return log_in_file\n";
+        if (await FunctionAsync(code, "next_token") is not { } nextToken) return;
+
+        Assert.Empty(Sensitivity.SecurityNamedIn(nextToken));
+    }
+
+    [Fact]
+    public async Task AFunctionsSecurityIsTwoPointsAKindAndFiveAPlaceWhereTextRunsUpToTen()
+    {
+        const string code = "import os\n\n\ndef login(user, password):\n    os.system(\"check \" + user)\n    return password\n\n\n" +
+                            "def add(a, b):\n    return a + b\n\n\nprint(login(input(), input()), add(1, 2))\n";
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+
+        var path = Path.Combine(_temp.Path, "bank.py");
+        await File.WriteAllTextAsync(path, code.ReplaceLineEndings("\n"));
+        var program = await PythonFrontend.ReadAsync([path], python);
+
+        var login = Criticality.Of(program, CallGraph.Of(program), path, commitsByFile: null, problemLines: []).Single(function => function.Function.Name == "login");
+        Assert.Contains(new CriticalityPart("1 place where text runs as code, a command or SQL, and names that say it handles logins (`login`)", 7, 10), login.Parts);
     }
 }

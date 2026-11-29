@@ -3,7 +3,7 @@ using FixFinder.Core.Analysis.Ir;
 
 namespace FixFinder.Core.Analysis.Measures;
 
-/// <summary>One kind of sensitive data a function's names say it handles, with the first name of it: money, by `salary`.</summary>
+/// <summary>One kind of sensitive data, or of security, a function's names say it handles, with the first name of it: money, by `salary`.</summary>
 public sealed record SensitiveKind(string Kind, string Name);
 
 /// <summary>
@@ -17,10 +17,18 @@ public sealed record SensitiveKind(string Kind, string Name);
 /// salary is, whatever it does with it - what it says is what the code's names say, never what the data is. A word that
 /// also names something else programs commonly have is left out: balance, a tree's as well as an account's, and withdraw,
 /// which a Tk window does to hide.
+/// <para>
+/// The same names say what of security it handles - the plan's security relevance: logins, authorisation, sessions,
+/// encryption and tokens. A word that says it only beside another is read as the two together: a token is an access
+/// token, a refresh token or an auth token, never a token alone, which a program reading text has as often.
+/// </para>
 /// </remarks>
 public static partial class Sensitivity
 {
-    /// <summary>Each kind, and the words of a name that say it: a word of the name, whole, not a part of one.</summary>
+    /// <summary>
+    /// Each kind of sensitive data, and the words of a name that say it: a word of the name, whole, not a part of one, or
+    /// words of it one after the other, written with a space between them.
+    /// </summary>
     private static readonly (string Kind, string[] Words)[] Kinds =
     [
         ("money", ["salary", "salaries", "wage", "wages", "payment", "payments", "payroll", "invoice", "invoices", "iban", "deposit", "deposits",
@@ -33,26 +41,61 @@ public static partial class Sensitivity
         ("personal details", ["email", "emails", "phone", "phones", "ssn", "passport", "birthday", "birthdate", "dob", "surname", "postcode", "zipcode"]),
     ];
 
+    /// <summary>Each kind of security, and the words of a name that say it, as <see cref="Kinds"/> has them.</summary>
+    private static readonly (string Kind, string[] Words)[] SecurityKinds =
+    [
+        ("logins", ["login", "logins", "logon", "logout", "signin", "signout", "sign in", "sign out", "authenticate",
+                    "authenticated", "authenticates", "authentication", "authenticator"]),
+        ("authorisation", ["authorize", "authorise", "authorized", "authorised", "authorizes", "authorises", "authorization", "authorisation",
+                           "access control"]),
+        ("sessions", ["session", "sessions"]),
+        ("encryption", ["encrypt", "encrypts", "encrypted", "encryption", "decrypt", "decrypts", "decrypted", "decryption", "cipher", "ciphers",
+                        "ciphertext", "hmac", "bcrypt", "scrypt", "pbkdf"]),
+        ("tokens", ["jwt", "oauth", "bearer", "csrf", "xsrf", "access token", "refresh token", "auth token", "api token", "id token"]),
+    ];
+
     /// <summary>The kinds, as a list names them when none is found: "money, credentials, medical records, permissions or personal details".</summary>
-    public static string EveryKind => string.Join(", ", Kinds.SkipLast(1).Select(kind => kind.Kind)) + " or " + Kinds[^1].Kind;
+    public static string EveryKind => EveryKindOf(Kinds);
+
+    /// <summary>The kinds of security, as a list names them when none is found: "logins, authorisation, sessions, encryption or tokens".</summary>
+    public static string EverySecurityKind => EveryKindOf(SecurityKinds);
+
+    private static string EveryKindOf((string Kind, string[] Words)[] kinds) =>
+        string.Join(", ", kinds.SkipLast(1).Select(kind => kind.Kind)) + " or " + kinds[^1].Kind;
 
     /// <summary>The words of a name, in snake_case or camelCase: userPassword is user and password.</summary>
     [GeneratedRegex(@"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")]
     private static partial Regex NameWord();
 
     /// <summary>Each kind of sensitive data the function's names say it handles, in the order of the kinds, each with the first name that says it.</summary>
-    public static IReadOnlyList<SensitiveKind> NamedIn(IrFunction function)
+    public static IReadOnlyList<SensitiveKind> NamedIn(IrFunction function) => Found(function, Kinds);
+
+    /// <summary>Each kind of security the function's names say it handles, in the order of the kinds, each with the first name that says it.</summary>
+    public static IReadOnlyList<SensitiveKind> SecurityNamedIn(IrFunction function) => Found(function, SecurityKinds);
+
+    private static IReadOnlyList<SensitiveKind> Found(IrFunction function, (string Kind, string[] Words)[] kinds)
     {
-        var names = NamesIn(function).ToList();
+        var names = NamesIn(function).Select(name => (Name: name, Words: WordsOf(name).ToList())).ToList();
         var found = new List<SensitiveKind>();
 
-        foreach (var (kind, words) in Kinds)
+        foreach (var (kind, phrases) in kinds)
         {
-            if (names.FirstOrDefault(name => WordsOf(name).Any(word => words.Contains(word, StringComparer.Ordinal))) is { } saying)
-                found.Add(new SensitiveKind(kind, saying));
+            var saying = names.FirstOrDefault(name => phrases.Any(phrase => Says(name.Words, phrase.Split(' '))));
+            if (saying.Name is { } named) found.Add(new SensitiveKind(kind, named));
         }
 
         return found;
+    }
+
+    /// <summary>Whether the words of a name hold a phrase's words, one after the other: access and token in get_access_token.</summary>
+    private static bool Says(IReadOnlyList<string> words, IReadOnlyList<string> phrase)
+    {
+        for (var start = 0; start + phrase.Count <= words.Count; start++)
+        {
+            if (phrase.Select((word, offset) => words[start + offset] == word).All(same => same)) return true;
+        }
+
+        return false;
     }
 
     /// <summary>The kinds found, as a criticality part says them: "money (`salary`) and credentials (`password`)".</summary>
