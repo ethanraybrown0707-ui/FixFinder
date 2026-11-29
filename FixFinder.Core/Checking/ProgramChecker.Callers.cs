@@ -31,6 +31,23 @@ public sealed partial class ProgramChecker
     }
 
     /// <summary>
+    /// How critical each function of the file checked is, in words, the most first, and what the scores are out of: from
+    /// the program's call graph, each function's complexity, how often its file changed, and the problems this check
+    /// found in it. Nothing when the code was not read, or no function scored anything.
+    /// </summary>
+    private (IReadOnlyList<string> Said, string? OutOf) CriticalityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile)
+    {
+        lock (_gate)
+        {
+            if (_callGraph is not { } read) return ([], null);
+
+            var problemLines = _findings.Where(finding => finding.Line is not null).Select(finding => (finding.File, finding.Line!.Value)).ToList();
+            var measured = Criticality.Of(read.Program, read.Graph, chosenFile, changeHistory?.TimesByFile, problemLines);
+            return measured.Count == 0 ? ([], null) : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(changeHistory is not null));
+        }
+    }
+
+    /// <summary>
     /// Gives each finding whose line is in one of the program's functions what calls that function, nearest first - so a
     /// mistake in a helper says what else it reaches.
     /// </summary>

@@ -122,6 +122,8 @@ public static class CommandLine
         foreach (var complex in report.Complexity) await errors.WriteLineAsync($"complexity: {complex}");
         foreach (var relied in report.ReliedOn) await errors.WriteLineAsync($"relied on: {relied}");
         foreach (var changed in report.OftenChanged) await errors.WriteLineAsync($"changed: {changed}");
+        foreach (var critical in report.Criticality) await errors.WriteLineAsync($"critical: {critical}");
+        if (report.CriticalityOutOf is { } outOf) await errors.WriteLineAsync($"critical: {outOf}");
         foreach (var looked in report.Coverage.LookedFor) await errors.WriteLineAsync($"looked for: {looked}");
         foreach (var notLooked in report.Coverage.NotLookedFor) await errors.WriteLineAsync($"not looked for: {notLooked}");
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
@@ -164,6 +166,8 @@ public static class CommandLine
             Coverage = report.Coverage,
             ReliedOn = report.ReliedOn,
             OftenChanged = report.OftenChanged,
+            Criticality = report.Criticality,
+            CriticalityOutOf = report.CriticalityOutOf,
             Health = Reporting.HealthScore.Of(report.Findings).Said,
             Findings = report.Findings,
             Output = report.Run?.Run is { } run ? [.. run.Lines.Select(line => line.DisplayLine)] : [],

@@ -118,6 +118,9 @@ public partial class MainWindow : Window
     /// <summary>How often the program's own files have changed, as the last check said it, for the saved report.</summary>
     private IReadOnlyList<string> _oftenChanged = [];
 
+    /// <summary>How critical each function of the file checked is, and what the scores are out of, as the last check said them, for the saved report.</summary>
+    private (IReadOnlyList<string> Said, string? OutOf) _criticality = ([], null);
+
     /// <summary>The files naming a project's libraries that a folder's check has already asked about, or restored, so each is done once.</summary>
     private readonly HashSet<string> _manifestsSeenInFolder = new(StringComparer.OrdinalIgnoreCase);
 
@@ -693,6 +696,8 @@ public partial class MainWindow : Window
         _reliedOn = [];
         OftenChangedExpander.Visibility = Visibility.Collapsed;
         _oftenChanged = [];
+        CriticalityExpander.Visibility = Visibility.Collapsed;
+        _criticality = ([], null);
         CopyReportButton.IsEnabled = false;
         SaveReportButton.IsEnabled = false;
         HealthPanel.Visibility = Visibility.Collapsed;
@@ -722,6 +727,15 @@ public partial class MainWindow : Window
         ComplexityList.ItemsSource = complexity;
         ComplexityExpander.Visibility = complexity.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _complexity = complexity;
+    }
+
+    /// <summary>Lists how critical each function of the file checked is, closed until opened; hidden when the code was not read.</summary>
+    private void ShowCriticality(IReadOnlyList<string> criticality, string? outOf)
+    {
+        CriticalityList.ItemsSource = criticality;
+        CriticalityOutOfText.Text = outOf ?? "";
+        CriticalityExpander.Visibility = criticality.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _criticality = (criticality, outOf);
     }
 
     /// <summary>Lists how often the program's own files have changed, closed until opened; hidden when it is in no git repository.</summary>
@@ -784,6 +798,7 @@ public partial class MainWindow : Window
         ShowComplexity(report.Complexity);
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
+        ShowCriticality(report.Criticality, report.CriticalityOutOf);
         ShowCoverage(report.Coverage);
 
         // Said only after a full check: reading the code again on a save leaves out what building and running it finds.
@@ -910,6 +925,8 @@ public partial class MainWindow : Window
             Coverage = _coverage,
             ReliedOn = _reliedOn,
             OftenChanged = _oftenChanged,
+            Criticality = _criticality.Said,
+            CriticalityOutOf = _criticality.OutOf,
             Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
             Findings = [.. _findings.Select(row => row.Finding)],
             SinceLastCheck = _comparison,
@@ -1194,6 +1211,7 @@ public partial class MainWindow : Window
         ShowComplexity(report.Complexity);
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
+        ShowCriticality(report.Criticality, report.CriticalityOutOf);
         ShowCoverage(report.Coverage);
 
         // Only read, so it is not set beside a check that compiled and ran the program, nor given a health that leaves out

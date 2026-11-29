@@ -53,6 +53,12 @@ public sealed record ReportPage
     /// <summary>How often each of the program's own files has changed, from the git history of its repository, most first.</summary>
     public IReadOnlyList<string> OftenChanged { get; init; } = [];
 
+    /// <summary>How critical each function of the file checked is, the most first, with each part's points.</summary>
+    public IReadOnlyList<string> Criticality { get; init; } = [];
+
+    /// <summary>What the scores are out of, and the parts not measured.</summary>
+    public string? CriticalityOutOf { get; init; }
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -163,6 +169,15 @@ public sealed record ReportPage
                 .Append("function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each ")
                 .Append("<code>&amp;&amp;</code> and <code>||</code> - <code>and</code> and <code>or</code> in Python.</p>\n<ul>\n");
             foreach (var complex in Complexity) page.Append("<li>").Append(Prose(complex)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Criticality.Count > 0)
+        {
+            page.Append("<section class=\"criticality\">\n<h2>How critical each function is</h2>\n")
+                .Append("<p class=\"intro\">").Append(Prose(CriticalityOutOf ?? "")).Append(" 90 or more is critical, 70 to 89 high, 40 to 69 ")
+                .Append("standard, and below that low.</p>\n<ul>\n");
+            foreach (var critical in Criticality) page.Append("<li>").Append(Prose(critical)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }
 

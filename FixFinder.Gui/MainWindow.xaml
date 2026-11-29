@@ -1124,6 +1124,25 @@
                     </ItemsControl>
                 </Expander>
 
+                <!-- How critical each function of the file checked is, with each part's points: closed until opened. -->
+                <Expander x:Name="CriticalityExpander" AutomationProperties.AutomationId="CriticalityExpander" IsExpanded="False" Visibility="Collapsed"
+                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                          Header="How critical each function is"
+                          ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, how often its file changed and the problems found in it - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
+                    <StackPanel Margin="0,6,0,0">
+                        <ItemsControl x:Name="CriticalityList" AutomationProperties.AutomationId="CriticalityList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="CriticalityOutOfText" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </StackPanel>
+                </Expander>
+
                 <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
                 <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"

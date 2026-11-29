@@ -62,6 +62,16 @@ public sealed record CheckReport(
     /// - `grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20; nothing for a program not in a repository.
     /// </summary>
     public IReadOnlyList<string> OftenChanged { get; init; } = [];
+
+    /// <summary>
+    /// How critical each function of the file checked is, the most first, each with its score out of 100, its band and each
+    /// part's points - `average` on line 1: 74 of 100, high - called from 4 places (12 of 15), ...; nothing when the code
+    /// was not read, or no function scored anything.
+    /// </summary>
+    public IReadOnlyList<string> Criticality { get; init; } = [];
+
+    /// <summary>What the scores are out of, and the parts not measured; null when there are no scores.</summary>
+    public string? CriticalityOutOf { get; init; }
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -188,7 +198,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
-        var oftenChanged = await Analysis.Measures.FileChanges.OftenChangedAsync(files, cancellationToken);
+        var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
+        var (criticality, criticalityOutOf) = CriticalityNow(changeHistory, launch.ChosenFile);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
         bool hadErrors;
@@ -221,7 +232,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
             {
                 Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
-                OftenChanged = oftenChanged,
+                OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
             };
         }
     }
@@ -2059,7 +2070,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
-        var oftenChanged = await Analysis.Measures.FileChanges.OftenChangedAsync(files, cancellationToken);
+        var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
+        var (criticality, criticalityOutOf) = CriticalityNow(changeHistory, launch.ChosenFile);
 
         lock (_gate)
         {
@@ -2071,7 +2083,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return new CheckReport(Sorted(_findings), [.. _notes], "Not compiled or run - read as it was saved", logicSummary, null)
             {
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
-                OftenChanged = oftenChanged,
+                OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
             };
         }
     }
