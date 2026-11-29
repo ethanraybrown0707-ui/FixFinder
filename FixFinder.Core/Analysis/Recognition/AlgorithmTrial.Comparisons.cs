@@ -9,11 +9,12 @@ namespace FixFinder.Core.Analysis.Recognition;
 
 /// <summary>
 /// How a sort's work grows with its list, counted rather than guessed at: a Python sort that has given every list of its
-/// trials back in order is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order and already in order,
-/// each item one that counts every comparison made with it, and how many comparisons each list took is said beside what
-/// its trials showed - with the formula of the length every count of an order fits, when one does: n(n-1)/2, (n-1)^2,
-/// n-1. The counts are what the run made, for those lengths; they say how the work grew there, not what it must be for
-/// every list.
+/// trials back in order is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order, already in order and
+/// shuffled - by a Fisher-Yates of a fixed seed, so the order is the same on every run - each item one that counts every
+/// comparison made with it, and how many comparisons each list took is said beside what its trials showed - with the
+/// formula of the length every count of an order fits, when one does: n(n-1)/2, (n-1)^2, n-1. Python's own sorted is
+/// counted on the same lists, the same way, and said after it: what a sort Python itself makes does with them. The counts
+/// are what the runs made, for those lengths; they say how the work grew there, not what it must be for every list.
 /// </summary>
 public static partial class AlgorithmTrial
 {
@@ -91,12 +92,13 @@ public static partial class AlgorithmTrial
     private static async Task<IReadOnlyDictionary<string, IReadOnlyList<long>>?> CountedComparisonsAsync(AlgorithmSeen sort, List<(string Name, string? Role)> roles,
         bool isSearch, string python, CancellationToken cancellationToken)
     {
-        var orders = isSearch ? new[] { "absent" } : ["reverse", "order"];
+        var orders = isSearch ? new[] { "absent" } : ["reverse", "order", "shuffled"];
         var plan = JsonSerializer.Serialize(new
         {
             roles = roles.Where(role => role.Role is not null).ToDictionary(role => role.Name, role => role.Role),
             sizes = ComparisonCountSizes,
             orders,
+            pythons_own_sort = !isSearch,
         });
 
         var folder = Path.Combine(Path.GetTempPath(), "FixFinder-trial", Guid.NewGuid().ToString("N")[..12]);
@@ -115,13 +117,16 @@ public static partial class AlgorithmTrial
                 StandardInput = "",
             }, cancellationToken);
 
-            var counts = orders.ToDictionary(order => order, _ => new List<long>(), StringComparer.Ordinal);
+            // Each order's counts, the sort's under the order's name and Python's own sorted's under sorted and the name.
+            var counted = isSearch ? orders : [.. orders, .. orders.Select(order => PythonsOwnSort + order)];
+            var counts = counted.ToDictionary(order => order, _ => new List<long>(), StringComparer.Ordinal);
             foreach (var line in ran.Lines.Where(line => line.Stream == StreamKind.StdOut && line.Text.StartsWith(Said, StringComparison.Ordinal)))
             {
                 using var answer = JsonDocument.Parse(line.Text[Said.Length..]);
                 var root = answer.RootElement;
                 if (!root.TryGetProperty("comparisons", out var comparisons)) return null;
-                counts[root.GetProperty("order").GetString()!].Add(comparisons.GetInt64());
+                var countedBy = root.TryGetProperty("by", out var by) ? PythonsOwnSort : "";
+                counts[countedBy + root.GetProperty("order").GetString()!].Add(comparisons.GetInt64());
             }
 
             return counts.Values.All(order => order.Count == ComparisonCountSizes.Length)
@@ -138,15 +143,22 @@ public static partial class AlgorithmTrial
         }
     }
 
+    /// <summary>The key Python's own sorted's counts of an order are kept under, before the order's name.</summary>
+    private const string PythonsOwnSort = "sorted ";
+
     /// <summary>
     /// The counts in words: "Its comparisons counted, with lists in reverse order of 8, 16, 32, 64 and 128 items it
-    /// compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so 499,500 for 1,000 items and
-    /// 499,999,500,000 for 1,000,000 items if it keeps to it - and with lists already in order 7, 15, 31, 63 and 127 times
-    /// - n-1 each time, so 999 for 1,000 items and 999,999 for 1,000,000 items if it keeps to it."
+    /// compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so ... - with lists already in order 7, 15,
+    /// 31, 63 and 127 times - n-1 each time, so ... - and with the same lengths shuffled in an order of Axiom's own 18, 86,
+    /// 273, 1,017 and 3,754 times - about 3.7 times as many each time the list doubled. Python's own sorted, given the same
+    /// lists, compared items in reverse order 7, 15, 31, 63 and 127 times - n-1 each time, so ..., in order 7, 15, 31, 63 and
+    /// 127 times - ..., and shuffled 15, 48, 122, 303 and 743 times - about 2.5 times as many each time the list doubled."
     /// </summary>
     private static string ComparisonsSaid(IReadOnlyDictionary<string, IReadOnlyList<long>> counts) =>
         $"Its comparisons counted, with lists in reverse order of {Joined(ComparisonCountSizes.Select(size => size.ToString("N0", CultureInfo.InvariantCulture)))} items it compared items " +
-        $"{OrderSaid(counts["reverse"])}, and with lists already in order {OrderSaid(counts["order"])}.";
+        $"{OrderSaid(counts["reverse"])}, with lists already in order {OrderSaid(counts["order"])}, and with the same lengths shuffled in an order of " +
+        $"Axiom's own {OrderSaid(counts["shuffled"])}. Python's own sorted, given the same lists, compared items in reverse order " +
+        $"{OrderSaid(counts[PythonsOwnSort + "reverse"])}, in order {OrderSaid(counts[PythonsOwnSort + "order"])}, and shuffled {OrderSaid(counts[PythonsOwnSort + "shuffled"])}.";
 
     /// <summary>
     /// A search's counts in words: "Its comparisons counted, looking in lists in order of 8, 16, 32, 64 and 128 items for a
@@ -223,10 +235,27 @@ public static partial class AlgorithmTrial
                                 ("__ge__", operator.ge), ("__eq__", operator.eq), ("__ne__", operator.ne)]:
             setattr(Counted, dunder, counting(compare))
 
+        def shuffled(size):
+            # Fisher-Yates with a seed of the length and a generator of its own, so each length's order is the same on
+            # every run and every Python, whatever its random module does.
+            values = list(range(1, size + 1))
+            state = size
+            for index in range(size - 1, 0, -1):
+                state = (state * 1103515245 + 12345) % 2147483648
+                other = state % (index + 1)
+                values[index], values[other] = values[other], values[index]
+            return values
+
+        def values_in(order, size):
+            if order == "reverse":
+                return list(range(size, 0, -1))
+            if order == "shuffled":
+                return shuffled(size)
+            return list(range(1, size + 1))
+
         for order in plan["orders"]:
             for size in plan["sizes"]:
-                values = list(range(size, 0, -1)) if order == "reverse" else list(range(1, size + 1))
-                items = [Counted(value) for value in values]
+                items = [Counted(value) for value in values_in(order, size)]
                 arguments = {parameter: (items if role == "list" else size + 1 if role == "sought" else len(items))
                              for parameter, role in plan["roles"].items()}
                 outcome = {"order": order, "size": size}
@@ -246,5 +275,14 @@ public static partial class AlgorithmTrial
                     say({"order": order, "size": size, "stopped": True})
                     sys.exit(0)
                 say(outcome)
+
+        # Python's own sorted, on the same lists, counted the same way, for a sort to be set beside.
+        if plan.get("pythons_own_sort"):
+            for order in plan["orders"]:
+                for size in plan["sizes"]:
+                    items = [Counted(value) for value in values_in(order, size)]
+                    Counted.comparisons = 0
+                    sorted(items)
+                    say({"by": "sorted", "order": order, "size": size, "comparisons": Counted.comparisons})
         """;
 }

@@ -140,99 +140,109 @@ questions in straight-line first code - asked in a loop, a branch or another fun
 question - and it is left out when nothing typed decides the way, or every input printed the same. A run Windows would
 not start, or one that asked for more than it was given, is left out as well.
 
-**What the code looks like**, under the notes too, says which algorithm a function is written as, read from the shape of
-its code in Python, Java, JavaScript, C#, C, C++ and Go: a binary search, a linear search, a bubble sort, a selection
-sort, an insertion sort, a search for the largest or the smallest item, a reversal, a prime test, a leap-year test, a
-factorial, Euclid's greatest common divisor, the Fibonacci numbers, a merge of two lists in order, a test of whether a
-list is in order, a palindrome test, an average or a test of whether a number is even or odd - those two by their names
-as well - each said in the code's own names - a Java list's `get`, `set` and `equals` and a string's `charAt` read as an
-array's indexing and `==`, and `Collections.swap` as a swap, and said as they are written - with what that kind of code
-needs or costs - *`find` looks like a binary search: it keeps a range from `low` to `high`, looks at its middle, `mid`,
-compares `items[mid]` with what it looks for, and moves `low` or `high` past the middle, halving the range each time
-round. A binary search looks at no more than about log2(n) items of n, but finds what it looks for only in a list that
-is in order.* It is closed until opened, and in a saved report and on the command line, as `algorithm:` lines, too. In a
-Python or JavaScript program each one is tried as well, from a copy of its file's definitions alone, and in a Java
-program a static method over an `int[]`, a `List<Integer>` or an `ArrayList<Integer>` - or a `String`, for a palindrome
-test - from a small class compiled beside a copy of its file: a sort is called with 10 lists of Axiom's own - empty, of
-one item, in order, in reverse order, with repeats and below zero - and has to give each back as the same items in
-order, smallest or largest first; a search is called with 6 lists in order - a linear search with one out of order too -
-and every value in them and some that are not, and has to find each that is there and none that is not, a binary search
-that misses being tried again on the lists in reverse order, which it may be written for; a search for the largest or
-smallest is called with 9 lists, never empty - all below zero, all above zero, with repeats - and has to give back each
+**What the code looks like**, under the notes too, says which algorithm a function is written as, read from the
+shape of its code in Python, Java, JavaScript, C#, C, C++ and Go: a binary search, a linear search, a bubble sort,
+a selection sort, an insertion sort, a search for the largest or the smallest item, a reversal, a prime test, a
+leap-year test, a factorial, Euclid's greatest common divisor, the Fibonacci numbers, a merge of two lists in
+order, a test of whether a list is in order, a palindrome test, an average or a test of whether a number is even or
+odd - those two by their names as well - each said in the code's own names - a Java list's `get`, `set` and
+`equals` and a string's `charAt` read as an array's indexing and `==`, and `Collections.swap` as a swap, and said
+as they are written - with what that kind of code needs or costs - *`find` looks like a binary search: it keeps a
+range from `low` to `high`, looks at its middle, `mid`, compares `items[mid]` with what it looks for, and moves
+`low` or `high` past the middle, halving the range each time round. A binary search looks at no more than about
+log2(n) items of n, but finds what it looks for only in a list that is in order.* It is closed until opened, and in
+a saved report and on the command line, as `algorithm:` lines, too. In a Python or JavaScript program each one is
+tried as well, from a copy of its file's definitions alone, and in a Java program a static method over an `int[]`,
+a `List<Integer>` or an `ArrayList<Integer>` - or a `String`, for a palindrome test - from a small class compiled
+beside a copy of its file: a sort is called with 10 lists of Axiom's own - empty, of one item, in order, in reverse
+order, with repeats and below zero - and has to give each back as the same items in order, smallest or largest
+first; a search is called with 6 lists in order - a linear search with one out of order too - and every value in
+them and some that are not, and has to find each that is there and none that is not, a binary search that misses
+being tried again on the lists in reverse order, which it may be written for; a search for the largest or smallest
+is called with 9 lists, never empty - all below zero, all above zero, with repeats - and has to give back each
 one's largest, or smallest, item; and a prime test is called with every number from 0 to 30, and has to say rightly
-which are prime - its first wrong answer shown with why, *4 is 2 times 2* - and a leap-year test, one asking whether 4
-divides a year and whether 100 or 400 does, or one named for leap years asking whether 4 does, is called, when every
-answer it gives back is a yes or a no, with 10 years - 2024, 2023, 2000, 1900, 2100, 2400, 1996, 2019, 1600 and 1800 -
-and has to say rightly which are leap years: *100 divides 1900 and 400 does not, so it is not a leap year* - and a
-factorial, a function of one number that multiplies a product by each number up to it, or gives back the number times
-itself called with one less, is called with every number from 1 to 10, and then 0, and has to give back each one's
-factorial: *Called with 0, `factorial` stopped with RecursionError: maximum recursion depth exceeded - but 0 factorial
-is 1, the product of no numbers at all.* - and a reversal, in place by swapping the items at the two ends of a list and
-moving in, or into a new list given back, is called with 10 lists - empty, of one item, of odd and even lengths, with
-repeats and below zero - and has to give each back in the opposite order: *Called with [1, 2], `reverse` gave back [1,
-2] - reversed, it is [2, 1].* - and Euclid's greatest common divisor of two numbers, taking the remainder of one divided
-by the other until there is none, is called with 10 pairs - each way round, with a divisor in common and with none, the
-same number twice, and with 0 - and has to give back the greatest number dividing both: *Called with 12 and 18, `gcd`
-gave 0 - but the greatest number dividing both 12 and 18 is 6.* - and the Fibonacci numbers, kept as a pair whose sum is
-the next, or worked out by calling itself with one less and two less, are called with every number from 1 to 10 and, as
-courses start them in different places, have to start as one of them does - 0 and 1, 1 and 1, or 1 and 2 - and give back
-each after as the two before it added: *Called with 3, `fib` gave 4 - but it gave 1 for 1 and 2 for 2, and each
-Fibonacci number is the two before it added, so it should be 3.* - and a merge of two lists in order, which compares the
-item it is at in each and puts one in a result while both have items left, is called with 11 pairs of lists in order -
-empty, of one item, one running out before the other either way round, with the same item in both and below zero - and
-has to give back every item of both, in order: *Called with [1] and [], `merge` gave back [] - [1] is left out; merged
-in order, it is [1].* - and a test of whether a list is in order, comparing each item with the next and saying no at the
-first pair its comparison calls out of order, is called with 12 lists - empty, of one item, in order, and out of order
-at the start, in the middle and at the very end - and has to say which are in order by that comparison of its own, > for
-never going down, >= for always going up: *Called with [2, 1], `is_sorted` gave True - but in it 2 is followed by 1, and
-2 > 1 is what its own test calls out of order.* - and a palindrome test, comparing the letters at the two ends of a word
-in towards its middle and saying no at the first pair that differ, is called with 12 words - of one letter up to seven,
-palindromes of odd and even lengths, and words that differ at their ends or only in towards the middle, the empty word
-left out, as whether it is one is a course's choice - and has to say which read the same backwards: *Called with 'ab',
-`is_palindrome` gave True - but 'ab' backwards is 'ba', so it is not a palindrome.* A call stopped by a position past
-the end of the word is wrong too; one stopped any other way - code written for a list it adds to, given a word - is not
-judged. And an average - a function whose name says it gives one, with average, mean or avg among its words, but not a
-geometric, harmonic, weighted, moving or rolling mean, a median or a mode - of one list whose items it adds up, with
-`sum` in Python or a loop adding each to a total, is called with 7 lists, never empty - of one item and more, with
-averages with a fraction and without, below zero, and last the largest int with 1, whose total a Java int cannot hold -
-and has to give back each one's average, its items added up and divided by how many there are: *Called with [2, 4],
-`average_mark` gave 6 - the items added up, not divided by how many there are - but the average of [2, 4] is 3*, or, for
-one dividing whole numbers, *Called with [7, 8], `mean` gave 7 - the average with its fraction dropped - but the average
-of [7, 8] is 7.5*, or, for a Java one keeping its total in an int, *Called with [2147483647, 1], `Stats.mean` gave
--1073741824 - its total went past the largest an int holds, 2147483647, and wrapped round to -2147483648 - but the
-average of [2147483647, 1] is 1073741824.* A Java one is called only when it is declared to give back a `double` or a
-`float`; one declared to give back an `int` was written to give the whole number. And a test of whether a number is
-even, or odd - named for one, with even or odd among its words and not both, of one number whose remainder after
-dividing by 2 it takes, every answer a yes or a no - is called with the numbers from 0 to 10 and from -1 to -5, and has
-to say rightly which are: *Called with -1, `isOdd` gave false - but -1 is odd, and in JavaScript -1 % 2 is -1, not 1.*
-In Java and JavaScript the remainder of a number below zero is below zero too, so an odd test of `n % 2 == 1` is wrong
-for every odd number below zero there, and right in Python, where -1 % 2 is 1. What happened is said under it, and a
-list it gets wrong is a finding, certain as it was seen, with the shortest such list and what came back - *Called with
-[2, 1], `bubble` gave back [2, 1], which is not in order - in order it is [1, 2].* A Python sort that gives every list
-back in order is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order and already in order, each
-item counting every comparison made with it, and the counts are said beside what its trials showed, with the formula of
-the length n they all fit - n(n-1)/2, (n-1)^2, n^2, n(n+1)/2, n-1, n or 2(n-1) - or else how many times as many the last
-doubling took: *Its comparisons counted, with lists in reverse order of 8, 16, 32, 64 and 128 items it compared items
-28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so 499,500 for 1,000 items and 499,999,500,000 for 1,000,000
-items if it keeps to it, and with lists already in order 7, 15, 31, 63 and 127 times - n-1 each time, so 999 for 1,000
-items and 999,999 for 1,000,000 items if it keeps to it.* They are the counts for those lists, not a proof for every
-list, and what a formula gives for 1,000 and 1,000,000 items is worked out from the formula, not counted. A Python
-linear or binary search the trials found right is counted the same way, looking in lists in order of 8 to 128 items for
-a value none of them holds, with log2(n) and its multiples among the formulas, worked out for 1,024 and 1,048,576 items,
-where log2 is a whole number: *it compared items 8, 10, 12, 14 and 16 times - 2(log2(n)+1) each time, so 22 for 1,024
-items and 42 for 1,048,576 items if it keeps to it*; counts no formula here fits that grow by the same each time the
-list doubles say by how much; a JavaScript or Java sort is not counted. A Python or Java call still going after 2
-seconds ends the trial, as does a JavaScript run still going after 10, and nothing is said of it; a JavaScript ES module
-is not tried. Recognising is not checking: code that looks like a binary search can still be a wrong one, which is what
-the logic checks look for. Code of a similar shape that is none of them - a times table, a count, a square root found by
-halving, the days in February worked out by the leap-year rule, a product of a list's items, a power, a product of every
-second number, a partition swapping from both ends, a rotation, a copy shifted by one, a least common multiple, a total
-of remainders, a number cut down by remainders alone, a sum of digits, a running total, a number doubled, a sum counted
-down, the items two lists have in common, the larger of each pair, two lists zipped together, a test for an item the
-same as the next, the position of the first drop, a test of the gaps between items, a word compared with another
-backwards, a count of the pairs in a word that differ, a test that every letter is the same as the next, a mean of
-another kind - geometric, weighted, moving - a median, a mean squared error, a function named for an average that adds
-nothing up, and one named for both even and odd - is recognised as nothing.
+which are prime - its first wrong answer shown with why, *4 is 2 times 2* - and a leap-year test, one asking
+whether 4 divides a year and whether 100 or 400 does, or one named for leap years asking whether 4 does, is called,
+when every answer it gives back is a yes or a no, with 10 years - 2024, 2023, 2000, 1900, 2100, 2400, 1996, 2019,
+1600 and 1800 - and has to say rightly which are leap years: *100 divides 1900 and 400 does not, so it is not a
+leap year* - and a factorial, a function of one number that multiplies a product by each number up to it, or gives
+back the number times itself called with one less, is called with every number from 1 to 10, and then 0, and has to
+give back each one's factorial: *Called with 0, `factorial` stopped with RecursionError: maximum recursion depth
+exceeded - but 0 factorial is 1, the product of no numbers at all.* - and a reversal, in place by swapping the
+items at the two ends of a list and moving in, or into a new list given back, is called with 10 lists - empty, of
+one item, of odd and even lengths, with repeats and below zero - and has to give each back in the opposite order:
+*Called with [1, 2], `reverse` gave back [1, 2] - reversed, it is [2, 1].* - and Euclid's greatest common divisor
+of two numbers, taking the remainder of one divided by the other until there is none, is called with 10 pairs -
+each way round, with a divisor in common and with none, the same number twice, and with 0 - and has to give back
+the greatest number dividing both: *Called with 12 and 18, `gcd` gave 0 - but the greatest number dividing both 12
+and 18 is 6.* - and the Fibonacci numbers, kept as a pair whose sum is the next, or worked out by calling itself
+with one less and two less, are called with every number from 1 to 10 and, as courses start them in different
+places, have to start as one of them does - 0 and 1, 1 and 1, or 1 and 2 - and give back each after as the two
+before it added: *Called with 3, `fib` gave 4 - but it gave 1 for 1 and 2 for 2, and each Fibonacci number is the
+two before it added, so it should be 3.* - and a merge of two lists in order, which compares the item it is at in
+each and puts one in a result while both have items left, is called with 11 pairs of lists in order - empty, of one
+item, one running out before the other either way round, with the same item in both and below zero - and has to
+give back every item of both, in order: *Called with [1] and [], `merge` gave back [] - [1] is left out; merged in
+order, it is [1].* - and a test of whether a list is in order, comparing each item with the next and saying no at
+the first pair its comparison calls out of order, is called with 12 lists - empty, of one item, in order, and out
+of order at the start, in the middle and at the very end - and has to say which are in order by that comparison of
+its own, > for never going down, >= for always going up: *Called with [2, 1], `is_sorted` gave True - but in it 2
+is followed by 1, and 2 > 1 is what its own test calls out of order.* - and a palindrome test, comparing the
+letters at the two ends of a word in towards its middle and saying no at the first pair that differ, is called with
+12 words - of one letter up to seven, palindromes of odd and even lengths, and words that differ at their ends or
+only in towards the middle, the empty word left out, as whether it is one is a course's choice - and has to say
+which read the same backwards: *Called with 'ab', `is_palindrome` gave True - but 'ab' backwards is 'ba', so it is
+not a palindrome.* A call stopped by a position past the end of the word is wrong too; one stopped any other way -
+code written for a list it adds to, given a word - is not judged. And an average - a function whose name says it
+gives one, with average, mean or avg among its words, but not a geometric, harmonic, weighted, moving or rolling
+mean, a median or a mode - of one list whose items it adds up, with `sum` in Python or a loop adding each to a
+total, is called with 7 lists, never empty - of one item and more, with averages with a fraction and without, below
+zero, and last the largest int with 1, whose total a Java int cannot hold - and has to give back each one's
+average, its items added up and divided by how many there are: *Called with [2, 4], `average_mark` gave 6 - the
+items added up, not divided by how many there are - but the average of [2, 4] is 3*, or, for one dividing whole
+numbers, *Called with [7, 8], `mean` gave 7 - the average with its fraction dropped - but the average of [7, 8] is
+7.5*, or, for a Java one keeping its total in an int, *Called with [2147483647, 1], `Stats.mean` gave -1073741824 -
+its total went past the largest an int holds, 2147483647, and wrapped round to -2147483648 - but the average of
+[2147483647, 1] is 1073741824.* A Java one is called only when it is declared to give back a `double` or a `float`;
+one declared to give back an `int` was written to give the whole number. And a test of whether a number is even, or
+odd - named for one, with even or odd among its words and not both, of one number whose remainder after dividing by
+2 it takes, every answer a yes or a no - is called with the numbers from 0 to 10 and from -1 to -5, and has to say
+rightly which are: *Called with -1, `isOdd` gave false - but -1 is odd, and in JavaScript -1 % 2 is -1, not 1.* In
+Java and JavaScript the remainder of a number below zero is below zero too, so an odd test of `n % 2 == 1` is wrong
+for every odd number below zero there, and right in Python, where -1 % 2 is 1. What happened is said under it, and
+a list it gets wrong is a finding, certain as it was seen, with the shortest such list and what came back - *Called
+with [2, 1], `bubble` gave back [2, 1], which is not in order - in order it is [1, 2].* A Python sort that gives
+every list back in order is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order, already in
+order and shuffled - by a Fisher-Yates of a fixed seed, so the order is the same on every run - each item counting
+every comparison made with it, and the counts are said beside what its trials showed, with the formula of the
+length n they all fit - n(n-1)/2, (n-1)^2, n^2, n(n+1)/2, n-1, n or 2(n-1) - or else how many times as many the
+last doubling took: *Its comparisons counted, with lists in reverse order of 8, 16, 32, 64 and 128 items it
+compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so 499,500 for 1,000 items and
+499,999,500,000 for 1,000,000 items if it keeps to it, with lists already in order 7, 15, 31, 63 and 127 times -
+n-1 each time, so 999 for 1,000 items and 999,999 for 1,000,000 items if it keeps to it, and with the same lengths
+shuffled in an order of Axiom's own 18, 86, 273, 1,017 and 3,754 times - about 3.7 times as many each time the list
+doubled.* Then Python's own `sorted` is counted on the same lists, the same way, and said after it - what a sort
+Python itself makes does with them: *Python's own sorted, given the same lists, compared items in reverse order 7,
+15, 31, 63 and 127 times - n-1 each time, ..., in order 7, 15, 31, 63 and 127 times - ..., and shuffled 15, 48,
+122, 303 and 743 times - about 2.5 times as many each time the list doubled.* They are the counts for those lists,
+not a proof for every list, and what a formula gives for 1,000 and 1,000,000 items is worked out from the formula,
+not counted. A Python linear or binary search the trials found right is counted the same way, looking in lists in
+order of 8 to 128 items for a value none of them holds, with log2(n) and its multiples among the formulas, worked
+out for 1,024 and 1,048,576 items, where log2 is a whole number: *it compared items 8, 10, 12, 14 and 16 times -
+2(log2(n)+1) each time, so 22 for 1,024 items and 42 for 1,048,576 items if it keeps to it*; counts no formula here
+fits that grow by the same each time the list doubles say by how much; a JavaScript or Java sort is not counted. A
+Python or Java call still going after 2 seconds ends the trial, as does a JavaScript run still going after 10, and
+nothing is said of it; a JavaScript ES module is not tried. Recognising is not checking: code that looks like a
+binary search can still be a wrong one, which is what the logic checks look for. Code of a similar shape that is
+none of them - a times table, a count, a square root found by halving, the days in February worked out by the
+leap-year rule, a product of a list's items, a power, a product of every second number, a partition swapping from
+both ends, a rotation, a copy shifted by one, a least common multiple, a total of remainders, a number cut down by
+remainders alone, a sum of digits, a running total, a number doubled, a sum counted down, the items two lists have
+in common, the larger of each pair, two lists zipped together, a test for an item the same as the next, the
+position of the first drop, a test of the gaps between items, a word compared with another backwards, a count of
+the pairs in a word that differ, a test that every letter is the same as the next, a mean of another kind -
+geometric, weighted, moving - a median, a mean squared error, a function named for an average that adds nothing up,
+and one named for both even and odd - is recognised as nothing.
 
 **Pairs that undo each other** are said there too: two functions in the same file, and in the same class or both outside
 any, whose names are written there once and start with as many underscores, named for one thing and its undoing -
