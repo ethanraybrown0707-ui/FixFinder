@@ -8,8 +8,9 @@ namespace FixFinder.Tests;
 /// <summary>
 /// How critical each function is, from a JavaScript program whose calls, complexity, history and problems are known, each
 /// score worked out by hand from its parts: 3 points a calling place up to 15, 3 a connected function up to 15, 4 a
-/// reaching caller up to 20, complexity less 1 up to 10, 1 a commit up to 5 when there is git history, 1 a problem up to 5 -
-/// out of the 65 or 70 points measured, as a score out of 100, in the plan's bands.
+/// reaching caller up to 20, complexity less 1 up to 10, 5 a place where text runs as code, a command or SQL up to 10 in
+/// Python, Java and C#, 1 a commit up to 5 when there is git history, 1 a problem up to 5 - out of the points measured, as a
+/// score out of 100, in the plan's bands.
 /// </summary>
 public class CriticalityTests : IDisposable
 {
@@ -99,11 +100,35 @@ public class CriticalityTests : IDisposable
     [Fact]
     public void WhatTheScoresAreOutOfSaysWhatWasNotMeasured()
     {
-        Assert.Equal("Each score is the points its parts scored out of the 70 that could be measured, as a score out of 100; how sensitive the data " +
-                     "it handles is, how much it has to do with security, and how much it runs are not measured.", Criticality.OutOfSaid(hasGitHistory: true));
-        Assert.Equal("Each score is the points its parts scored out of the 65 that could be measured, as a score out of 100 - the program has no " +
-                     "git history, so how often its files changed was not measured either; how sensitive the data it handles is, how much it has " +
-                     "to do with security, and how much it runs are not measured.", Criticality.OutOfSaid(hasGitHistory: false));
+        const string never = "how sensitive the data it handles is, whether it handles logins, permissions, sessions, encryption or tokens, and how much it runs are not measured.";
+        Assert.Equal($"Each score is the points its parts scored out of the 80 that could be measured, as a score out of 100; {never}",
+                     Criticality.OutOfSaid(hasGitHistory: true, securityMeasured: true));
+        Assert.Equal($"Each score is the points its parts scored out of the 70 that could be measured, as a score out of 100 - the places where text " +
+                     $"runs as code, a command or SQL are read only in Python, Java and C#, so they were not measured; {never}",
+                     Criticality.OutOfSaid(hasGitHistory: true, securityMeasured: false));
+        Assert.Equal($"Each score is the points its parts scored out of the 65 that could be measured, as a score out of 100 - the program has no " +
+                     $"git history, so how often its files changed was not measured, and the places where text runs as code, a command or SQL are read " +
+                     $"only in Python, Java and C#, so they were not measured; {never}", Criticality.OutOfSaid(hasGitHistory: false, securityMeasured: false));
+    }
+
+    /// <summary>
+    /// A C# method that starts a process has one place where text runs, 5 of 10: Run's 3, 3, 4, 0 and 5 make 15 of the 75 a C#
+    /// program in no repository could score, 20; Main, which only calls it, 3 of 75, 4.
+    /// </summary>
+    [Fact]
+    public async Task APlaceWhereTextRunsCountsInCSharp()
+    {
+        var path = Path.Combine(_temp.Path, "Tool.cs");
+        await File.WriteAllTextAsync(path, "using System.Diagnostics;\n\nclass Tool\n{\n    static void Run(string command) => Process.Start(\"cmd.exe\", \"/c \" + command);\n\n" +
+                                           "    static void Main(string[] args) => Run(args[0]);\n}\n");
+        var program = await CSharpFrontend.ReadAsync([path]);
+
+        Assert.Equal([
+            "`Tool.Run` on line 5: 20 of 100, low - called from 1 place (3 of 15), connected by calls to 1 function (3 of 15), reached by 1 caller " +
+            "out to 4 calls away (4 of 20), complexity 1 (0 of 10), 1 place where text runs as code, a command or SQL (5 of 10), 0 problems found in it (0 of 5)",
+            "`Tool.Main` on line 7: 4 of 100, low - called from 0 places (0 of 15), connected by calls to 1 function (3 of 15), reached by 0 callers " +
+            "out to 4 calls away (0 of 20), complexity 1 (0 of 10), 0 places where text runs as code, a command or SQL (0 of 10), 0 problems found in it (0 of 5)",
+        ], Criticality.Of(program, CallGraph.Of(program), path, commitsByFile: null, problemLines: []).Select(function => function.Said));
     }
 
     /// <summary>A check of the code gives the list and what it is out of: a file in no git repository, so out of 65.</summary>
@@ -123,7 +148,7 @@ public class CriticalityTests : IDisposable
 
         Assert.StartsWith("`average` on line 1: ", report.Criticality[0], StringComparison.Ordinal);
         Assert.Equal(3, report.Criticality.Count);
-        Assert.Equal(Criticality.OutOfSaid(hasGitHistory: false), report.CriticalityOutOf);
+        Assert.Equal(Criticality.OutOfSaid(hasGitHistory: false, securityMeasured: false), report.CriticalityOutOf);
     }
 
     [Fact]
@@ -132,7 +157,7 @@ public class CriticalityTests : IDisposable
         var page = new ReportPage
         {
             Program = "marks.js", Language = "JavaScript", CheckedAt = DateTimeOffset.Now, SyntaxSummary = "No syntax errors", LogicSummary = "No logic mistakes found in the code",
-            Findings = [], Criticality = ["`average` on line 1: 40 of 100, standard - called from 2 places (6 of 15)"], CriticalityOutOf = Criticality.OutOfSaid(false),
+            Findings = [], Criticality = ["`average` on line 1: 40 of 100, standard - called from 2 places (6 of 15)"], CriticalityOutOf = Criticality.OutOfSaid(false, false),
         }.ToHtml();
 
         Assert.Contains("<h2>How critical each function is</h2>", page, StringComparison.Ordinal);

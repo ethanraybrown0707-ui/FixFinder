@@ -274,14 +274,17 @@ the most critical first - from what can be measured of each, each part's points 
 4 calls away (12 of 20), complexity 3 (2 of 10), 0 problems found in it (0 of 5)*. Each part's most is its share of the
 score as the plan for it gives them, so the points are added up and never weighted again: how many places call it, 3
 points each, up to 15; how many functions it calls or is called by, 3 each, up to 15; how many callers reach it, out to
-four calls away, 4 each, up to 20; its complexity less 1, up to 10; how many of the commits read changed its file, 1
-each, up to 5, when the program has git history; and how many problems this check found on its lines, 1 each, up to 5.
-The score is those points out of the most the parts measured could give - 70, or 65 without git history - as a score out
-of 100: 90 or more is critical, 70 to 89 high, 40 to 69 standard, and below that low. How sensitive the data it handles
-is, how much it has to do with security and how much it runs are parts of the plan's score that are not measured; they
-are left out of the most, and said to be, rather than guessed. It is read from the same code as the analyses, in Python,
-Java, C#, Go, JavaScript, C and C++, and is closed until opened, and in a saved report and on the command line, as
-`critical:` lines, too.
+four calls away, 4 each, up to 20; its complexity less 1, up to 10; how many places in it text runs as code, a shell
+command or SQL - `eval` and `exec`, `os.system`, `subprocess` with `shell=True` and a query's `execute` in Python,
+`exec` and a JDBC query in Java, `Process.Start` in C# - 5 each, up to 10, in Python, Java and C#, the languages whose
+code is read for them; how many of the commits read changed its file, 1 each, up to 5, when the program has git history;
+and how many problems this check found on its lines, 1 each, up to 5. The score is those points out of the most the
+parts measured could give - 80 for a program in Python, Java or C# with git history, 10 fewer without git history and 10
+fewer in another language - as a score out of 100: 90 or more is critical, 70 to 89 high, 40 to 69 standard, and below
+that low. How sensitive the data it handles is, whether it handles logins, permissions, sessions, encryption or tokens,
+and how much it runs are parts of the plan's score that are not measured; they are left out of the most, and said to be,
+rather than guessed. It is read from the same code as the analyses, in Python, Java, C#, Go, JavaScript, C and C++, and
+is closed until opened, and in a saved report and on the command line, as `critical:` lines, too.
 
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those

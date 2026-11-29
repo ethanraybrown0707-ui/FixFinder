@@ -81,6 +81,16 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
     private SourceLanguage Language => program.Language;
 
+    /// <summary>Whether the places where text runs as code, a shell command or SQL are known in a language's code.</summary>
+    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp;
+
+    /// <summary>
+    /// How many places in a function's own code text runs as code, a shell command or SQL - eval and exec, os.system, a
+    /// SQL query's execute, Runtime's exec, Process.Start - whatever text reaches them.
+    /// </summary>
+    internal int PlacesWhereTextRuns(IrFunction function) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>().Count(call => SinkOf(call) is not null);
+
     private bool IsPython => Language == SourceLanguage.Python;
 
     public IReadOnlyList<AnalysisFinding> Check()

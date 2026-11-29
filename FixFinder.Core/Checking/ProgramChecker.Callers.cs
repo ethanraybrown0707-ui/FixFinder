@@ -43,7 +43,9 @@ public sealed partial class ProgramChecker
 
             var problemLines = _findings.Where(finding => finding.Line is not null).Select(finding => (finding.File, finding.Line!.Value)).ToList();
             var measured = Criticality.Of(read.Program, read.Graph, chosenFile, changeHistory?.TimesByFile, problemLines);
-            return measured.Count == 0 ? ([], null) : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(changeHistory is not null));
+            return measured.Count == 0
+                ? ([], null)
+                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(changeHistory is not null, Criticality.MeasuresSecurityOf(read.Program.Language)));
         }
     }
 

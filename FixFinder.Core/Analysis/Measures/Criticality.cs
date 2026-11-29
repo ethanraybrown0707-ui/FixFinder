@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Ir;
 
 namespace FixFinder.Core.Analysis.Measures;
@@ -22,24 +23,27 @@ public sealed record FunctionCriticality(IrFunction Function, int Score, string 
 /// <summary>
 /// How critical each function of the file checked is - the V7 plan's criticality score - from what can be measured of it:
 /// how many places call it, how many functions it is connected to by calls, how much of the program reaches it, how
-/// complex it is, how often its file has changed, and how many problems this check found in it. Each part's points are
-/// its share of the score, as the plan gives them - 15, 15, 20, 10, 5 and 5 - added up, never weighted again, and the score
-/// is those points out of the most the parts measured could give, as a score out of 100. How sensitive the data it handles
-/// is, how much it has to do with security and how much it runs are not measured, and are left out of the most - never
-/// guessed - and so is how often its file changed when the program has no git history.
+/// complex it is, how many places in it text runs as code, a command or SQL, how often its file has changed, and how many
+/// problems this check found in it. Each part's points are its share of the score, as the plan gives them - 15, 15, 20,
+/// 10, 10, 5 and 5 - added up, never weighted again, and the score is those points out of the most the parts measured
+/// could give, as a score out of 100. How sensitive the data it handles is, whether it handles logins, permissions,
+/// sessions, encryption or tokens, and how much it runs are not measured, and are left out of the most - never guessed -
+/// and so are the places where text runs, in a language other than Python, Java and C#, and how often its file changed,
+/// when the program has no git history.
 /// </summary>
 public static class Criticality
 {
     /// <summary>The most functions listed, the most critical first.</summary>
     public const int MostSaid = 5;
 
-    /// <summary>The parts of the plan's score that are not measured, said with every list.</summary>
-    public const string NotMeasured = "how sensitive the data it handles is, how much it has to do with security, and how much it runs";
+    /// <summary>The parts of the plan's score that are never measured, said with every list.</summary>
+    public const string NeverMeasured = "how sensitive the data it handles is, whether it handles logins, permissions, sessions, encryption or tokens, and how much it runs";
 
     private const int DependencyMost = 15;
     private const int CentralityMost = 15;
     private const int ImpactMost = 20;
     private const int ComplexityMost = 10;
+    private const int SecurityMost = 10;
     private const int ChangeMost = 5;
     private const int ProblemsMost = 5;
 
@@ -47,6 +51,9 @@ public static class Criticality
     private const int PointsPerCallingPlace = 3;
     private const int PointsPerConnectedFunction = 3;
     private const int PointsPerReachingCaller = 4;
+
+    /// <summary>Points for each place where text runs as code, a shell command or SQL.</summary>
+    private const int PointsPerPlaceWhereTextRuns = 5;
 
     /// <summary>
     /// The functions of <paramref name="chosenFile"/> - in every file when none is named - the most critical first, at
@@ -66,17 +73,19 @@ public static class Criticality
             .ToDictionary(group => group.Key, group => group.Count(), ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
 
         var callsMadeBy = graph.Calls.ToLookup(call => call.Caller, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
+        var whereTextRuns = Taint.KnowsWhereTextRuns(program.Language) ? new Taint(program, new CallTargets(program)) : null;
 
         return [.. program.AllFunctions
             .Where(function => function.Name != IrFunction.ModuleBody && !function.Name.Contains(' ', StringComparison.Ordinal) && InChosenFile(function))
-            .Select(function => Measure(function, graph, callsMadeBy, commitsByFile, problemsIn.GetValueOrDefault(function)))
+            .Select(function => Measure(function, graph, callsMadeBy, commitsByFile, problemsIn.GetValueOrDefault(function), whereTextRuns?.PlacesWhereTextRuns(function)))
             .Where(measured => measured.Score > 0)
             .OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line)
             .Take(MostSaid)];
     }
 
+    /// <param name="placesWhereTextRuns">How many places in it text runs as code, a command or SQL; null in a language where they are not known.</param>
     private static FunctionCriticality Measure(IrFunction function, CallGraph graph, ILookup<IrFunction, CallMade> callsMadeBy,
-        IReadOnlyDictionary<string, int>? commitsByFile, int problems)
+        IReadOnlyDictionary<string, int>? commitsByFile, int problems, int? placesWhereTextRuns)
     {
         var callsInto = graph.CallsInto(function);
         var connected = callsInto.Select(call => call.Caller).Concat(callsMadeBy[function].Select(call => call.Callee))
@@ -91,6 +100,9 @@ public static class Criticality
             new($"reached by {Count(reached, "caller")} out to {CallGraph.FarthestCaller} calls away", Math.Min(ImpactMost, PointsPerReachingCaller * reached), ImpactMost),
             new($"complexity {complexity}", Math.Min(ComplexityMost, complexity - 1), ComplexityMost),
         };
+
+        if (placesWhereTextRuns is { } places)
+            parts.Add(new($"{Count(places, "place")} where text runs as code, a command or SQL", Math.Min(SecurityMost, PointsPerPlaceWhereTextRuns * places), SecurityMost));
 
         if (commitsByFile is not null)
         {
@@ -113,13 +125,21 @@ public static class Criticality
         _ => "low",
     };
 
+    /// <summary>Whether the security part is measured in a language's code: the places where text runs, which Python, Java and C#'s are read for.</summary>
+    public static bool MeasuresSecurityOf(SourceLanguage language) => Taint.KnowsWhereTextRuns(language);
+
     /// <summary>What the list is out of: the most the parts measured could give, and the parts not measured.</summary>
-    public static string OutOfSaid(bool hasGitHistory)
+    public static string OutOfSaid(bool hasGitHistory, bool securityMeasured)
     {
-        var mostMeasured = DependencyMost + CentralityMost + ImpactMost + ComplexityMost + ProblemsMost + (hasGitHistory ? ChangeMost : 0);
+        var mostMeasured = DependencyMost + CentralityMost + ImpactMost + ComplexityMost + ProblemsMost + (hasGitHistory ? ChangeMost : 0) +
+                           (securityMeasured ? SecurityMost : 0);
+        var notMeasuredHere = new List<string>();
+        if (!hasGitHistory) notMeasuredHere.Add("the program has no git history, so how often its files changed was not measured");
+        if (!securityMeasured) notMeasuredHere.Add("the places where text runs as code, a command or SQL are read only in Python, Java and C#, so they were not measured");
+
         return $"Each score is the points its parts scored out of the {mostMeasured} that could be measured, as a score out of 100" +
-               (hasGitHistory ? "" : " - the program has no git history, so how often its files changed was not measured either") +
-               $"; {NotMeasured} are not measured.";
+               (notMeasuredHere.Count > 0 ? " - " + string.Join(", and ", notMeasuredHere) : "") +
+               $"; {NeverMeasured} are not measured.";
     }
 
     private static bool SameFile(string first, string second) =>
