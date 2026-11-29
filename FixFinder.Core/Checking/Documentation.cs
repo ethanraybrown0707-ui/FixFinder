@@ -91,6 +91,7 @@ public static class Documentation
         [("analysis-text-built-in-loop", "Java")] = "StringBuilder",
         [("analysis-text-built-in-loop", "C#")] = "StringBuilder",
         [("analysis-list-front-in-loop", "Python")] = "deque",
+        [("analysis-sort-in-loop", "Python")] = "sorted",
         [("analysis-list-front-in-loop", "Java")] = "ArrayDeque",
         [("analysis-list-front-in-loop", "C#")] = "Queue",
     };

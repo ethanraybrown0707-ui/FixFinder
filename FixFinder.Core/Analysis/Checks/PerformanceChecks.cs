@@ -63,6 +63,7 @@ public static class PerformanceChecks
 
             findings.AddRange(TextBuiltInALoop.In(program, function, source));
             findings.AddRange(FrontOfAListInALoop.In(program, function, source));
+            findings.AddRange(SortInALoop.In(program, function, source));
         }
 
         return findings
@@ -161,7 +162,7 @@ public static class PerformanceChecks
     /// Names the loop's own body assigns to or changes: given a new value, changed through one of their items, or
     /// added to and taken from. None of them is the same collection on every pass.
     /// </summary>
-    private static HashSet<string> ChangedIn(IReadOnlyList<Stmt> body)
+    internal static HashSet<string> ChangedIn(IReadOnlyList<Stmt> body)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
 

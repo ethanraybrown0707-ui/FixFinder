@@ -2386,6 +2386,17 @@ which the check for a collection changed while looping covers. No change is offe
 `ArrayDeque` nor a `Queue` can be read by position - so the guide shows what to use, and whether it fits is left to
 whoever knows the rest of the program. JavaScript's `shift()` is left out, since how long it takes is up to the engine rather than the language.
 
+A Python list **sorted again on every pass of a loop** that never changes it is reported as well - `sorted(scores)`,
+with or without its `key` and `reverse`, inside a loop that neither gives `scores` a new value, changes one of its
+items, adds to it or takes from it, nor walks over it as its own variable. `sorted` makes a new list and sorts it each
+time, so the loop sorts the same items into the same order on every pass, and the work grows with the passes times the
+sort: *`sorted(scores, reverse=True)` sorts `scores` again on every pass of the loop that begins on line 2, though
+nothing in the loop changes `scores` - the same sorted list, made again each time, so the work grows with the number of
+passes times sorting `scores`.* A loop with a number of passes written into the code is left alone, as is a program with
+a `sorted` of its own. No change is offered - where to keep the sorted list, and under what name, is for whoever knows
+the program - and the guide shows the list sorted once before the loop. Over the 144 Python programs of the open-source
+corpus and Python 3.13's own library, 1,093 files, read a file at a time, it reported nothing.
+
 A Python function that **works out the same answers again and again** is reported too, and a JavaScript one at the top
 of a CommonJS file: one at the top of its file, of one parameter, that calls itself twice or more and nothing else -
 `return fib(n - 1) + fib(n - 2)` - and sets nothing but names of its own, so that it gives back the same answer for the

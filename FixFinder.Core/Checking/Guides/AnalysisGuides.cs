@@ -352,6 +352,16 @@ internal static class AnalysisGuides
                 print(node)
             """),
 
+        GuideFor(["analysis-sort-in-loop"], "Sorting the same list again on every pass of a loop",
+            "sorted() makes a new list and sorts it every time it is called. Called inside a loop on a list the loop never changes, it sorts the same items into the same order on every pass, and throws the sorted list away until the next pass makes it again.",
+            "It gives the right answer, and is quick while the list is short. With a long list and many passes, sorting it again each time is most of what the loop does.",
+            "Sort the list once, before the loop, keep the sorted list in a name, and read that name inside the loop. If something inside the loop does change the list, sort it again only after that.",
+            """
+            ranked = sorted(scores)
+            for name in names:
+                print(name, ranked[-1])
+            """),
+
         GuideFor(["analysis-connection-used-after-close"], "Using a connection after it is closed",
             "A database connection or a socket has to be open to use it. close() closes it - and so does the end of a with block, for a socket - and every way to this line has already closed it.",
             "Using a closed sqlite3 connection stops the program with sqlite3.ProgrammingError: Cannot operate on a closed database., and a closed socket with OSError.",
