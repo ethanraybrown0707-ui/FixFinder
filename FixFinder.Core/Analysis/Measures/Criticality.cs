@@ -20,6 +20,23 @@ public sealed record FunctionCriticality(IrFunction Function, int Score, string 
         string.Join(", ", Parts.Select(part => $"{part.Measured} ({part.Points} of {part.Most})"));
 }
 
+/// <summary>One function on the importance map: its name as the report writes it, its line, its score and its band.</summary>
+public sealed record HeatOfFunction(string Name, int Line, int Score, string Band)
+{
+    /// <summary>As a line of the map says it: "`mean` 52 standard".</summary>
+    public string Said => $"{Name} {Score} {Band}";
+}
+
+/// <summary>One file on the importance map: its name, its functions in the order the file has them, and how many more were left off.</summary>
+public sealed record HeatOfFile(string File, IReadOnlyList<HeatOfFunction> Functions, int LeftOut)
+{
+    /// <summary>How many more functions the file has than the map shows - "and 4 more" - or nothing when it shows them all.</summary>
+    public string LeftOutSaid => LeftOut > 0 ? $"and {LeftOut} more" : "";
+
+    /// <summary>The file's line of the map: "`stats.py`: `mean` 52 standard, `median` 31 low, and 4 more".</summary>
+    public string Said => $"`{File}`: {string.Join(", ", Functions.Select(function => function.Said))}" + (LeftOut > 0 ? $", and {LeftOut} more" : "");
+}
+
 /// <summary>
 /// How critical each function of the file checked is - the V7 plan's criticality score - from what can be measured of it:
 /// how many places call it, how many functions it is connected to by calls, how much of the program reaches it, how
@@ -98,6 +115,36 @@ public static class Criticality
 
     /// <summary>The plan's bands, the most critical first.</summary>
     private static readonly string[] Bands = ["critical", "high", "standard", "low"];
+
+    /// <summary>The most files the importance map shows, and the most functions of each.</summary>
+    public const int MostFilesMapped = 20;
+    public const int MostFunctionsMappedInAFile = 40;
+
+    /// <summary>
+    /// The importance map - the V7 plan's seventh phase: every function of every file of the program by its score and band,
+    /// each file's in the order the file has them, so the map reads as the code does, and the files the most critical first,
+    /// at most <see cref="MostFilesMapped"/> files and <see cref="MostFunctionsMappedInAFile"/> functions of each. Only for a
+    /// program the lists do not already show whole: of more than one file, or of more than <see cref="MostSaid"/> functions;
+    /// nothing otherwise.
+    /// </summary>
+    public static IReadOnlyList<HeatOfFile> Map(IrProgram program, CallGraph graph,
+        IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines)
+    {
+        var measured = Measured(program, graph, commitsByFile, problemLines).ToList();
+        var files = measured.GroupBy(each => Path.GetFullPath(each.Function.Span.File), StringComparer.OrdinalIgnoreCase).ToList();
+        if (files.Count < 2 && measured.Count <= MostSaid) return [];
+
+        return [.. files
+            .OrderByDescending(file => file.Max(each => each.Score)).ThenBy(file => file.Key, StringComparer.OrdinalIgnoreCase)
+            .Take(MostFilesMapped)
+            .Select(file =>
+            {
+                var inOrder = file.OrderBy(each => each.Function.Span.Line).ToList();
+                return new HeatOfFile(Path.GetFileName(file.Key),
+                    [.. inOrder.Take(MostFunctionsMappedInAFile).Select(each => new HeatOfFunction(CallGraph.NameOf(each.Function), each.Function.Span.Line, each.Score, each.Band))],
+                    Math.Max(0, inOrder.Count - MostFunctionsMappedInAFile));
+            })];
+    }
 
     /// <summary>Every function of the program that can be scored - not the code at the top of a file, nor a lambda - each scored.</summary>
     private static IEnumerable<FunctionCriticality> Measured(IrProgram program, CallGraph graph,

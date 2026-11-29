@@ -35,18 +35,20 @@ public sealed partial class ProgramChecker
     /// the program's call graph, each function's complexity, how often its file changed, and the problems this check
     /// found in it. Nothing when the code was not read, or no function scored anything.
     /// </summary>
-    private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile) CriticalityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile)
+    private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile, IReadOnlyList<HeatOfFile> Map) CriticalityNow(
+        Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile)
     {
         lock (_gate)
         {
-            if (_callGraph is not { } read) return ([], null, []);
+            if (_callGraph is not { } read) return ([], null, [], []);
 
             var problemLines = _findings.Where(finding => finding.Line is not null).Select(finding => (finding.File, finding.Line!.Value)).ToList();
             var measured = Criticality.Of(read.Program, read.Graph, chosenFile, changeHistory?.TimesByFile, problemLines);
             var byFile = Criticality.ByFile(read.Program, read.Graph, changeHistory?.TimesByFile, problemLines);
+            var map = Criticality.Map(read.Program, read.Graph, changeHistory?.TimesByFile, problemLines);
             return measured.Count == 0
-                ? ([], null, byFile)
-                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(changeHistory is not null, Criticality.ReadsWhereTextRunsIn(read.Program.Language)), byFile);
+                ? ([], null, byFile, map)
+                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(changeHistory is not null, Criticality.ReadsWhereTextRunsIn(read.Program.Language)), byFile, map);
         }
     }
 

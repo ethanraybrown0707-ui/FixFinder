@@ -62,6 +62,9 @@ public sealed record ReportPage
     /// <summary>Each of the program's files by its most critical function, the most critical first, with how many of its functions are in each band.</summary>
     public IReadOnlyList<string> CriticalityByFile { get; init; } = [];
 
+    /// <summary>The importance map: every function of each file by its score and band, each file's in the order the file has them.</summary>
+    public IReadOnlyList<Analysis.Measures.HeatOfFile> CriticalityMap { get; init; } = [];
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -188,6 +191,22 @@ public sealed record ReportPage
                 page.Append("<h3>By file</h3>\n<ul>\n");
                 foreach (var file in CriticalityByFile) page.Append("<li>").Append(Prose(file)).Append("</li>\n");
                 page.Append("</ul>\n");
+            }
+
+            // The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band.
+            if (CriticalityMap.Count > 0)
+            {
+                page.Append("<h3>Map</h3>\n<p class=\"hint\">Every function of each file, in the order the file has them, with its score, ")
+                    .Append("coloured by its band.</p>\n");
+                foreach (var file in CriticalityMap)
+                {
+                    page.Append("<p class=\"heatrow\"><span class=\"heatfile\">").Append(Text(file.File)).Append("</span>");
+                    foreach (var function in file.Functions)
+                        page.Append(" <span class=\"heat ").Append(function.Band).Append("\" title=\"").Append(Text($"line {function.Line}: {function.Score} of 100, {function.Band}"))
+                            .Append("\">").Append(Prose(function.Name)).Append(' ').Append(function.Score).Append("</span>");
+                    if (file.LeftOut > 0) page.Append(' ').Append(Text(file.LeftOutSaid));
+                    page.Append("</p>\n");
+                }
             }
 
             page.Append("</section>\n");
@@ -592,6 +611,12 @@ public sealed record ReportPage
         .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--subtle); border: 1px solid var(--border); margin-right: 2px; }
         .tag.error { color: var(--error); background: var(--error-soft); }
         .tag.warning { color: var(--warning); background: var(--warning-soft); }
+        .heatrow { margin: 4px 0; }
+        .heatfile { font-weight: 600; margin-right: 4px; }
+        .heat { display: inline-block; padding: 1px 8px; border-radius: 6px; margin: 2px 0; border: 1px solid var(--border); background: var(--subtle); color: var(--secondary); }
+        .heat.critical { color: var(--error); background: var(--error-soft); }
+        .heat.high { color: var(--warning); background: var(--warning-soft); }
+        .heat.standard { color: var(--suggestion); background: var(--suggestion-soft); }
         .tag.suggestion { color: var(--suggestion); background: var(--suggestion-soft); }
         .tag.new { color: var(--warning); background: var(--warning-soft); }
         .tag.still { color: var(--secondary); }

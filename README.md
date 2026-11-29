@@ -306,8 +306,12 @@ of the most, and said to be, rather than guessed - and in a language other than 
 security is read from its names alone. It is read from the same code as the analyses, in Python, Java, C#, Go,
 JavaScript, C and C++. For a program of more than one file it maps the files as well, each by its most critical function
 and how many of its functions are in each band, the most critical file first - at most 5: *`Report.cs`: most critical
-`Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low*. It is closed until opened, and in a saved report and
-on the command line, as `critical:` and `critical file:` lines, too.
+`Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low*. And for a program the lists do not show whole - of
+more than one file, or of more than 5 functions - it maps every function, the plan's importance map: a row for each
+file, the most critical first, at most 20, and in it a chip for each of the file's functions in the order the file has
+them, at most 40 and how many more, each with its score and coloured by its band: *`Report.cs`: `Report.Show` 19 low,
+`Report.Main` 4 low*. It is closed until opened, and in a saved report and on the command line, as `critical:`,
+`critical file:` and `critical map:` lines, too.
 
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those

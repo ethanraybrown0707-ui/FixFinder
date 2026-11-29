@@ -153,6 +153,48 @@ public class CriticalityTests : IDisposable
             "`Report.cs`: most critical `Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low",
             "`Stats.cs`: most critical `Stats.Mean` on line 3, 18 of 100, low; of its 2 functions 2 low",
         ], Criticality.ByFile(program, CallGraph.Of(program), commitsByFile: null, problemLines: []));
+
+        // The importance map has every function of each, in the file's order: Main only calls Show, 3 of 85, 4; Count, called by nothing, 0.
+        var map = Criticality.Map(program, CallGraph.Of(program), commitsByFile: null, problemLines: []);
+        Assert.Equal(["`Report.cs`: `Report.Show` 19 low, `Report.Main` 4 low", "`Stats.cs`: `Stats.Mean` 18 low, `Stats.Count` 0 low"], map.Select(file => file.Said));
+        Assert.Equal(new HeatOfFunction("`Stats.Count`", 10, 0, "low"), map[1].Functions[1]);
+    }
+
+    /// <summary>
+    /// A file of one function more than the map shows maps its first 40 and says how many more it has; one of no more than
+    /// the 5 the list shows, and no other file, has no map, as the list shows it whole.
+    /// </summary>
+    [Fact]
+    public async Task TheMapShowsAFilesFirstFortyFunctionsAndHowManyMore()
+    {
+        var path = Path.Combine(_temp.Path, "many.js");
+        await File.WriteAllTextAsync(path, string.Concat(Enumerable.Range(1, 42).Select(number => $"function step{number}() {{\n    return {number};\n}}\n\n")));
+        var program = await JavaScriptFrontend.ReadAsync([path]);
+
+        var file = Assert.Single(Criticality.Map(program, CallGraph.Of(program), commitsByFile: null, problemLines: []));
+        Assert.Equal("many.js", file.File);
+        Assert.Equal(40, file.Functions.Count);
+        Assert.Equal(2, file.LeftOut);
+        Assert.Equal("and 2 more", file.LeftOutSaid);
+        Assert.Equal("`step1` 0 low", file.Functions[0].Said);
+
+        var (marks, graph, _) = await ReadAsync();
+        Assert.Empty(Criticality.Map(marks, graph, commitsByFile: null, problemLines: []));
+    }
+
+    [Fact]
+    public void TheSavedPageShowsTheMapAsAChipForEachFunction()
+    {
+        var page = new ReportPage
+        {
+            Program = "Report.cs", Language = "C#", CheckedAt = DateTimeOffset.Now, SyntaxSummary = "No syntax errors", LogicSummary = "No logic mistakes found in the code",
+            Findings = [], Criticality = ["`Report.Show` on line 3: 19 of 100, low"], CriticalityOutOf = Criticality.OutOfSaid(false, true),
+            CriticalityMap = [new HeatOfFile("Report.cs", [new HeatOfFunction("`Report.Show`", 3, 19, "low"), new HeatOfFunction("`Report.Main`", 5, 72, "high")], 0)],
+        }.ToHtml();
+
+        Assert.Contains("<h3>Map</h3>", page, StringComparison.Ordinal);
+        Assert.Contains("<p class=\"heatrow\"><span class=\"heatfile\">Report.cs</span> <span class=\"heat low\" title=\"line 3: 19 of 100, low\"><code>Report.Show</code> 19</span> " +
+                        "<span class=\"heat high\" title=\"line 5: 72 of 100, high\"><code>Report.Main</code> 72</span></p>", page, StringComparison.Ordinal);
     }
 
     [Fact]

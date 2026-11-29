@@ -125,6 +125,7 @@ public static class CommandLine
         foreach (var critical in report.Criticality) await errors.WriteLineAsync($"critical: {critical}");
         if (report.CriticalityOutOf is { } outOf) await errors.WriteLineAsync($"critical: {outOf}");
         foreach (var file in report.CriticalityByFile) await errors.WriteLineAsync($"critical file: {file}");
+        foreach (var file in report.CriticalityMap) await errors.WriteLineAsync($"critical map: {file.Said}");
         foreach (var looked in report.Coverage.LookedFor) await errors.WriteLineAsync($"looked for: {looked}");
         foreach (var notLooked in report.Coverage.NotLookedFor) await errors.WriteLineAsync($"not looked for: {notLooked}");
         var register = EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried);
@@ -172,6 +173,7 @@ public static class CommandLine
             Criticality = report.Criticality,
             CriticalityOutOf = report.CriticalityOutOf,
             CriticalityByFile = report.CriticalityByFile,
+            CriticalityMap = report.CriticalityMap,
             Health = Reporting.HealthScore.Of(report.Findings).Said,
             Findings = report.Findings,
             Output = report.Run?.Run is { } run ? [.. run.Lines.Select(line => line.DisplayLine)] : [],

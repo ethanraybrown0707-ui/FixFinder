@@ -731,12 +731,14 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Lists how critical each function of the file checked is, closed until opened; hidden when the code was not read.</summary>
-    private void ShowCriticality(IReadOnlyList<string> criticality, string? outOf, IReadOnlyList<string> byFile)
+    private void ShowCriticality(IReadOnlyList<string> criticality, string? outOf, IReadOnlyList<string> byFile, IReadOnlyList<Core.Analysis.Measures.HeatOfFile> map)
     {
         CriticalityList.ItemsSource = criticality;
         CriticalityOutOfText.Text = outOf ?? "";
         CriticalityByFileList.ItemsSource = byFile;
         CriticalityByFileLabel.Visibility = byFile.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        CriticalityMapList.ItemsSource = map;
+        CriticalityMapLabel.Visibility = map.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CriticalityExpander.Visibility = criticality.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _criticality = (criticality, outOf, byFile);
     }
@@ -809,7 +811,7 @@ public partial class MainWindow : Window
         ShowComplexity(report.Complexity);
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
-        ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile);
+        ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 
@@ -940,6 +942,7 @@ public partial class MainWindow : Window
             Criticality = _criticality.Said,
             CriticalityOutOf = _criticality.OutOf,
             CriticalityByFile = _criticality.ByFile,
+            CriticalityMap = report.CriticalityMap,
             Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
             Findings = [.. _findings.Select(row => row.Finding)],
             SinceLastCheck = _comparison,
@@ -1227,7 +1230,7 @@ public partial class MainWindow : Window
         ShowComplexity(report.Complexity);
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
-        ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile);
+        ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 

@@ -1133,7 +1133,7 @@
                 <Expander x:Name="CriticalityExpander" AutomationProperties.AutomationId="CriticalityExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
                           Header="How critical each function is"
-                          ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, how often its file changed and the problems found in it - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
+                          ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, what sensitive data and what of security its names say it handles, the places in it where text runs as code, how often its file changed and the problems found in it - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
                     <StackPanel Margin="0,6,0,0">
                         <ItemsControl x:Name="CriticalityList" AutomationProperties.AutomationId="CriticalityList" Focusable="False">
                             <ItemsControl.ItemTemplate>
@@ -1151,6 +1151,61 @@
                                 <DataTemplate>
                                     <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
                                                Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <!-- The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band. -->
+                        <TextBlock x:Name="CriticalityMapLabel" Text="MAP" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                        <ItemsControl x:Name="CriticalityMapList" AutomationProperties.AutomationId="CriticalityMapList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Margin="0,0,0,6">
+                                        <TextBlock Text="{Binding File}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                        <ItemsControl ItemsSource="{Binding Functions}" Focusable="False">
+                                            <ItemsControl.ItemsPanel>
+                                                <ItemsPanelTemplate>
+                                                    <WrapPanel/>
+                                                </ItemsPanelTemplate>
+                                            </ItemsControl.ItemsPanel>
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="Chip" CornerRadius="6" Padding="6,1" Margin="0,2,4,2" BorderThickness="1"
+                                                            Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
+                                                        <TextBlock x:Name="ChipText" desktop:InlineCode.Text="{Binding Said}" FontSize="12"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding Band}" Value="critical">
+                                                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource ErrorSoftBrush}"/>
+                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}"/>
+                                                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Band}" Value="high">
+                                                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource WarningSoftBrush}"/>
+                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}"/>
+                                                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Band}" Value="standard">
+                                                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SuggestionSoftBrush}"/>
+                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource SuggestionBorderBrush}"/>
+                                                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource SuggestionBrush}"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Text="{Binding LeftOutSaid}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="TextBlock">
+                                                    <Style.Triggers>
+                                                        <Trigger Property="Text" Value="">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </Trigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

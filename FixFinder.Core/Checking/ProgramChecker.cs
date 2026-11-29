@@ -78,6 +78,12 @@ public sealed record CheckReport(
     /// many of its functions are in each band; nothing for a program of one.
     /// </summary>
     public IReadOnlyList<string> CriticalityByFile { get; init; } = [];
+
+    /// <summary>
+    /// The importance map: every function of every file by its score and band, each file's in the order the file has them,
+    /// the files the most critical first - for a program the lists do not show whole; nothing otherwise.
+    /// </summary>
+    public IReadOnlyList<Analysis.Measures.HeatOfFile> CriticalityMap { get; init; } = [];
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -205,7 +211,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile) = CriticalityNow(changeHistory, launch.ChosenFile);
+        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
         bool hadErrors;
@@ -239,7 +245,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
-                CriticalityByFile = criticalityByFile,
+                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap,
             };
         }
     }
@@ -2078,7 +2084,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile) = CriticalityNow(changeHistory, launch.ChosenFile);
+        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile);
 
         lock (_gate)
         {
@@ -2091,7 +2097,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
-                CriticalityByFile = criticalityByFile,
+                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap,
             };
         }
     }
