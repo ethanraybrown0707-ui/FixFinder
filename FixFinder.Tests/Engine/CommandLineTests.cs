@@ -234,6 +234,30 @@ public class CommandLineTests : IDisposable
         Assert.Contains("syntax:", errors.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>What the check saw, listed under its ids where a person reads, and cited by id in the JSON an editor reads.</summary>
+    [Fact]
+    public async Task TheEvidenceIsListedAndEachFindingCitesItInTheJson()
+    {
+        if (PythonFrontend.FindInterpreter() is null) return;
+
+        var file = Path.Combine(_temp.Path, "share.py");
+        await File.WriteAllTextAsync(file, "def share(prize, winners):\n    return prize / winners\n\nprint(share(120, 0))\n");
+
+        var output = new StringWriter();
+        var errors = new StringWriter();
+
+        var code = await CommandLine.RunAsync([file, "--format", "json"], output, errors);
+
+        Assert.Equal(CommandLine.FoundErrors, code);
+        Assert.Contains("evidence: EV-1, the program's own run: The program stopped on line 2 with ZeroDivisionError: division by zero.", errors.ToString(),
+            StringComparison.Ordinal);
+
+        using var read = JsonDocument.Parse(output.ToString());
+        var crash = read.RootElement.EnumerateArray().First(finding => finding.GetProperty("line").GetInt32() == 2);
+        Assert.Equal("EV-1", crash.GetProperty("evidence")[0].GetProperty("id").GetString());
+        Assert.StartsWith("Rests on EV-1", crash.GetProperty("restsOn").GetString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("3601")]

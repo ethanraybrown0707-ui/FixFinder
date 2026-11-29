@@ -72,14 +72,20 @@ public static class FindingLayout
     public static string Cause(Finding finding)
     {
         if (finding.Found is { Length: > 0 } found) return found;
-        if (finding.Error is { } error && Said(error) is { } said)
-        {
-            return finding.Kind == FindingKind.Syntax
-                ? $"The compiler refused the code {Where(finding)}: {said}"
-                : $"The program stopped {Where(finding)} with {said}";
-        }
+        return ErrorSeen(finding) ?? finding.Explanation;
+    }
 
-        return finding.Explanation;
+    /// <summary>
+    /// What the compiler or the run said of the finding, where and in the language's own words - "The program stopped on line
+    /// 10 with TypeError: ..." - or null when neither said anything readable of it.
+    /// </summary>
+    public static string? ErrorSeen(Finding finding)
+    {
+        if (finding.Error is not { } error || Said(error) is not { } said) return null;
+
+        return finding.Kind == FindingKind.Syntax
+            ? $"The compiler refused the code {Where(finding)}: {said}"
+            : $"The program stopped {Where(finding)} with {said}";
     }
 
     /// <summary>

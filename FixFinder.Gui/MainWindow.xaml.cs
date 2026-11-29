@@ -692,6 +692,7 @@ public partial class MainWindow : Window
         _complexity = [];
         CoverageExpander.Visibility = Visibility.Collapsed;
         _coverage = Coverage.None;
+        EvidenceExpander.Visibility = Visibility.Collapsed;
         ReliedOnExpander.Visibility = Visibility.Collapsed;
         _reliedOn = [];
         OftenChangedExpander.Visibility = Visibility.Collapsed;
@@ -766,6 +767,14 @@ public partial class MainWindow : Window
         _coverage = coverage;
     }
 
+    /// <summary>Lists everything the check saw that a finding can rest on, each under its id, closed until opened; hidden when nothing ran.</summary>
+    private void ShowEvidence(EvidenceRegister register)
+    {
+        EvidenceList.ItemsSource = register.Observations.Select(FindingText.Observed).ToList();
+        EvidenceExpander.Header = $"Evidence ({register.Observations.Count})";
+        EvidenceExpander.Visibility = register.Observations.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>Lists how the program's own files use each other, under the notes, closed until opened; hidden for a program of one file.</summary>
     private void ShowFileMap(IReadOnlyList<string> fileMap)
     {
@@ -802,6 +811,7 @@ public partial class MainWindow : Window
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile);
         ShowCoverage(report.Coverage);
+        ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 
         // Said only after a full check: reading the code again on a save leaves out what building and running it finds.
         HealthText.Text = $"Health {HealthScore.Of(report.Findings).Said}";
@@ -1024,8 +1034,10 @@ public partial class MainWindow : Window
         var corrected = _findings.Where(r => r.CorrectionShown).Select(r => Key(r.Finding)).ToHashSet();
         var shownBefore = _findings.Select(r => Key(r.Finding)).ToHashSet();
 
-        // Which findings follow from which is worked out in Core, across the whole report, as a saved report works it out.
+        // Which findings follow from which is worked out in Core, across the whole report, as a saved report works it out - and
+        // what each rests on, by the ids of the evidence the report lists.
         var links = FindingLinks.Of(findings);
+        var register = EvidenceRegister.Of(findings, [], []);
 
         _findings = findings.Select(f => new FindingRow(f)
         {
@@ -1036,6 +1048,7 @@ public partial class MainWindow : Window
             Status = _comparison?.StatusOf(f),
             Streak = _comparison?.StreakOf(f),
             CanApplyFix = _offerOneClickFixes && OneClickFix.WhyNot(f) is null,
+            RestsOnText = FindingText.RestsOn(register, f),
         }).ToList();
 
         FilterPanel.Visibility = _findings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1216,6 +1229,7 @@ public partial class MainWindow : Window
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile);
         ShowCoverage(report.Coverage);
+        ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 
         // Only read, so it is not set beside a check that compiled and ran the program, nor given a health that leaves out
         // what running it would have found.

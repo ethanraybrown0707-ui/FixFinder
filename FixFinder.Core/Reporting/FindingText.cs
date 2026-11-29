@@ -91,6 +91,16 @@ public static class FindingText
     /// <summary>The run held against the inputs worked out, when it was given them all and went to its end without stopping.</summary>
     public static string? Contested(Finding finding) => finding.Contested is { } ran ? $"Not reproduced: {ran}" : null;
 
+    /// <summary>What a finding that cites no evidence rests on: its code, read.</summary>
+    public const string RestsOnNothingThatRan = "Rests on the code as it is written, read: nothing ran it, and no values were worked out to run it with.";
+
+    /// <summary>The ids of the evidence a finding rests on - "Rests on EV-2, EV-5." - or that it rests on its code alone.</summary>
+    public static string RestsOn(EvidenceRegister register, Finding finding) =>
+        register.IdsOf(finding) is { } ids ? $"Rests on {ids}." : RestsOnNothingThatRan;
+
+    /// <summary>One observation as a line: "EV-3, a run with the values worked out: Running `greet(null)` ...".</summary>
+    public static string Observed(EvidenceSeen seen) => $"{seen.Id}, {seen.Source}{(seen.Against ? ", against its finding" : "")}: {seen.Said}";
+
     /// <summary>The heading of the table of what a line did: "What line 7 did, each time it ran".</summary>
     public static string StateHeading(Finding finding) => finding.State is not { } state ? ""
         : finding.InNotebook is { } place ? $"What line {state.Line} of cell {place.Cell} did, each time it ran"

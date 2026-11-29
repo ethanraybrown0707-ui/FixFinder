@@ -277,6 +277,8 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+                        <TextBlock Text="{Binding RestsOnText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.AutomationId="FindingRestsOn"/>
 
                         <!-- The variable timeline: choose a variable, see each value it held and the line that gave it. -->
                         <StackPanel Visibility="{Binding HasTimeline, Converter={StaticResource Visible}}" AutomationProperties.AutomationId="FindingTimeline">
@@ -1210,6 +1212,21 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </StackPanel>
+                </Expander>
+
+                <!-- Everything the check saw that a finding can rest on, each under the id its findings cite: closed until opened. -->
+                <Expander x:Name="EvidenceExpander" AutomationProperties.AutomationId="EvidenceExpander" IsExpanded="False" Visibility="Collapsed"
+                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                          Header="Evidence"
+                          ToolTip="What the compiler said, each run and call, each trial and each value worked out to run with, numbered once and cited by the findings that rest on it.">
+                    <ItemsControl x:Name="EvidenceList" AutomationProperties.AutomationId="EvidenceList" Focusable="False" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </Expander>
 
                 <!-- How the program's own files use each other, for a program of more than one: closed until opened. -->

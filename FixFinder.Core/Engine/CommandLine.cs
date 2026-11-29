@@ -127,6 +127,8 @@ public static class CommandLine
         foreach (var file in report.CriticalityByFile) await errors.WriteLineAsync($"critical file: {file}");
         foreach (var looked in report.Coverage.LookedFor) await errors.WriteLineAsync($"looked for: {looked}");
         foreach (var notLooked in report.Coverage.NotLookedFor) await errors.WriteLineAsync($"not looked for: {notLooked}");
+        var register = EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried);
+        foreach (var seen in register.Observations) await errors.WriteLineAsync($"evidence: {Reporting.FindingText.Observed(seen)}");
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
         await errors.WriteLineAsync($"logic:  {report.LogicSummary}");
         await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings).Said}");
@@ -135,7 +137,7 @@ public static class CommandLine
 
         if (asked.Format == DiagnosticFormat.Json)
         {
-            await output.WriteLineAsync(DiagnosticLines.Json(report.Findings));
+            await output.WriteLineAsync(DiagnosticLines.Json(report.Findings, register));
         }
         else
         {

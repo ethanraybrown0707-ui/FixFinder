@@ -352,6 +352,9 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public bool HasContested => Finding.Contested is not null;
 
+    /// <summary>The ids of the evidence the finding rests on, in the report's Evidence - or that it rests on its code alone.</summary>
+    public string RestsOnText { get; init; } = FindingText.RestsOnNothingThatRan;
+
     public string ContestedText => FindingText.Contested(Finding) ?? "";
 
     /// <summary>What the proposed fix changes in what the program does, from comparing it with the original path by path.</summary>
@@ -408,6 +411,7 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
         lines.Add("Why Axiom thinks this:");
         lines.AddRange(Reasons.Select(reason => $"    {reason.Mark} {reason.Text}"));
+        lines.Add(RestsOnText);
 
         if (HasTimeline)
         {

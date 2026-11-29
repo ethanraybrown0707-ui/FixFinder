@@ -91,6 +91,7 @@ public sealed record ReportPage
         var problems = Findings.Where(finding => finding.Kind != FindingKind.Performance).ToList();
         var efficiency = Findings.Where(finding => finding.Kind == FindingKind.Performance).ToList();
         var links = FindingLinks.Of(Findings);
+        var register = EvidenceRegister.Of(Findings, Recognised, Tried);
 
         page.Append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
@@ -234,15 +235,28 @@ public sealed record ReportPage
 
         page.Append("<section class=\"findings\">\n<h2>Problems <span class=\"count\">").Append(problems.Count).Append("</span></h2>\n");
         if (problems.Count == 0) page.Append("<p class=\"empty\">No problems found: nothing in the code looks like a mistake.</p>\n");
-        foreach (var finding in problems) AppendFinding(page, finding, links);
+        foreach (var finding in problems) AppendFinding(page, finding, links, register);
         page.Append("</section>\n");
 
         if (efficiency.Count > 0)
         {
             page.Append("<section class=\"findings\">\n<h2>Efficiency <span class=\"count\">").Append(efficiency.Count).Append("</span></h2>\n")
                 .Append("<p class=\"intro\">Ways the program could do less work as its data grows. None of them is a mistake.</p>\n");
-            foreach (var finding in efficiency) AppendFinding(page, finding, links);
+            foreach (var finding in efficiency) AppendFinding(page, finding, links, register);
             page.Append("</section>\n");
+        }
+
+        if (register.Observations.Count > 0)
+        {
+            page.Append("<section class=\"evidence\">\n<h2>Evidence <span class=\"count\">").Append(register.Observations.Count).Append("</span></h2>\n")
+                .Append("<p class=\"intro\">Everything the check saw that a finding can rest on - what the compiler said, each run and call, each ")
+                .Append("trial and each value worked out from the code to run with - numbered once, and cited by the findings that rest on it. ")
+                .Append("What goes against a finding is marked so.</p>\n<ul class=\"steps\">\n");
+            foreach (var seen in register.Observations)
+                page.Append("<li id=\"").Append(Anchor(seen.Id)).Append("\" class=\"").Append(seen.Against ? "failed" : "passed").Append("\"><strong>")
+                    .Append(Text(seen.Id)).Append("</strong> ").Append(Text(seen.Against ? $"{seen.Source}, against its finding" : seen.Source)).Append(": ")
+                    .Append(Prose(seen.Said)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
         }
 
         if (Output.Count > 0)
@@ -279,7 +293,7 @@ public sealed record ReportPage
         page.Append("</section>\n");
     }
 
-    private void AppendFinding(StringBuilder page, Finding finding, FindingLinks links)
+    private void AppendFinding(StringBuilder page, Finding finding, FindingLinks links, EvidenceRegister register)
     {
         var severity = finding.Severity.ToString().ToLowerInvariant();
 
@@ -370,6 +384,19 @@ public sealed record ReportPage
             page.Append("<li class=\"").Append(reason.Mark.ToString().ToLowerInvariant()).Append("\">")
                 .Append(Text(FindingText.Mark(reason.Mark))).Append(' ').Append(Prose(reason.Text)).Append("</li>\n");
         page.Append("</ul>\n");
+
+        // What it rests on, by the ids of the evidence listed after the findings.
+        var cited = register.CitedBy(finding);
+        page.Append("<p class=\"hint\">");
+        if (cited.Count == 0) page.Append(Text(FindingText.RestsOnNothingThatRan));
+        else
+        {
+            page.Append("Rests on ");
+            for (var index = 0; index < cited.Count; index++)
+                page.Append(index == 0 ? "" : ", ").Append("<a href=\"#").Append(Anchor(cited[index].Id)).Append("\">").Append(Text(cited[index].Id)).Append("</a>");
+            page.Append('.');
+        }
+        page.Append("</p>\n");
 
         // The variable timeline: one variable to a fold, the one the program stopped on open, each value with the line that gave it.
         if (finding.Timeline.Count > 0)
@@ -475,6 +502,9 @@ public sealed record ReportPage
     /// Text made safe to show: the five characters that mean something in HTML are escaped, and nothing else - the page is
     /// UTF-8, so a · or an é is written as itself.
     /// </summary>
+    /// <summary>The page's own anchor for an evidence id: ev-3 for EV-3.</summary>
+    private static string Anchor(string id) => id.ToLowerInvariant();
+
     private static string Text(string text) => new StringBuilder(text)
         .Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;")
         .ToString();
