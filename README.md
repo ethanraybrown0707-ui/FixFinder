@@ -128,17 +128,21 @@ Maven, Gradle or Composer projects, as none of those tools was here to try it wi
 
 **Try these inputs**, under the notes, shows what each way through a program does: for a Python, Java or C# program
 whose first code - a Python or C# file's top-level code, a Java `main` or a C# `Main` - goes different ways on what is
-typed, Axiom follows each way, works out answers that take it, and runs the program with each - as the check runs
-it, in its own folder, a Java or C# program once it has built - showing what each printed, and what stopped it. For
-`score = int(input())` and `if score >= 70` ... `elif score >= 50` the answers are 70, 50 and 0, and the three runs
-printed A, B and Fail; for `total // people`, people 0 stopped with ZeroDivisionError and -1 printed a share. A Java
-`main` that reads both with a Scanner's `nextInt()` and prints `total / people` gets the same two: 0 then 0 stopped with
-ArithmeticException: / by zero, and 0 then -1 printed `Each gets 0`. What is typed is what `input()`,
-`Console.ReadLine()` and a Scanner's or a reader's `next`, `nextInt`, `nextDouble`, `nextLine` or `readLine` give. It is
-closed until opened, and in a saved report and on the command line too. It is only for a program that asks all its
-questions in straight-line first code - asked in a loop, a branch or another function, an answer could go to the wrong
-question - and it is left out when nothing typed decides the way, or every input printed the same. A run Windows would
-not start, or one that asked for more than it was given, is left out as well.
+typed, Axiom follows each way, works out answers that take it, and runs the program with each - as the check runs it, in
+its own folder, a Java or C# program once it has built - showing what each printed, and what stopped it. For `score =
+int(input())` and `if score >= 70` ... `elif score >= 50` the answers are 70, 50 and 0, and the three runs printed A, B
+and Fail; for `total // people`, people 0 stopped with ZeroDivisionError and -1 printed a share. A Java `main` that
+reads both with a Scanner's `nextInt()` and prints `total / people` gets the same two: 0 then 0 stopped with
+ArithmeticException: / by zero, and 0 then -1 printed `Each gets 0`. Then it tries the edges between the ways: for each
+whole number of a way's answers, the one below it and the one above it, when the answers with it take another way - by
+the ways' own conditions - and are not tried already, at most 6. The grades are tried with 69 and 49 as well - *69 - one
+below 70, where the way changes* - which printed B and Fail; and written `score > 70` where `>=` was meant, the way to A
+starts at 71, so 70 is tried as the edge one below it, and printed B - which is what shows the line out by one. What is
+typed is what `input()`, `Console.ReadLine()` and a Scanner's or a reader's `next`, `nextInt`, `nextDouble`, `nextLine`
+or `readLine` give. It is closed until opened, and in a saved report and on the command line too. It is only for a
+program that asks all its questions in straight-line first code - asked in a loop, a branch or another function, an
+answer could go to the wrong question - and it is left out when nothing typed decides the way, or every input printed
+the same. A run Windows would not start, or one that asked for more than it was given, is left out as well.
 
 **What the code looks like**, under the notes too, says which algorithm a function is written as, read from the
 shape of its code in Python, Java, JavaScript, C#, C, C++ and Go: a binary search, a linear search, a bubble sort,

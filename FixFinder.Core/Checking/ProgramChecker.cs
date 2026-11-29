@@ -2272,16 +2272,17 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _analysedFunctions = run.Analysed;
             }
 
-            // One input for each way through the program that what is typed decides, run to show what each way does - for a
-            // program run on its own, not one with a window or a server, which a run that waits for nobody would not show.
-            // A Java or C# program is tried once it has built - the syntax lane builds it while this one reads it.
+            // One input for each way through the program that what is typed decides, run to show what each way does, and one at
+            // each edge between two ways - one below or above an answer, where the way changes - for a program run on its own,
+            // not one with a window or a server, which a run that waits for nobody would not show. A Java or C# program is tried
+            // once it has built - the syntax lane builds it while this one reads it.
             if (!_codeOnly && program.Language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp && launch.ChosenFile is { } chosen && launch.Spec is { } spec &&
                 NotebookScript.Of(chosen) is null && RunsUntilStoppedOf(chosen) is null &&
-                Analysis.Dynamic.InputsToTry.AnswersFor(program, chosen) is { Count: > 0 } answerSets &&
+                Analysis.Dynamic.InputsToTry.WaysAndEdgesFor(program, chosen) is { Ways.Count: > 0 } waysAndEdges &&
                 (program.Language == SourceLanguage.Python || await _built))
             {
                 Progress?.Invoke(CheckLane.Logic, "Trying an input for each way through the program...");
-                _tried = await Analysis.Dynamic.InputsToTry.TryAsync(spec, answerSets, cancellationToken);
+                _tried = await Analysis.Dynamic.InputsToTry.TryAsync(spec, waysAndEdges.Ways, cancellationToken, waysAndEdges.Edges);
             }
 
             // Confirming runs the program's own functions, which a check of the code alone never does.
