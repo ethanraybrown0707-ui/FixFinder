@@ -228,25 +228,27 @@ shuffled in an order of Axiom's own 18, 86, 273, 1,017 and 3,754 times - about 3
 doubled.* Then Python's own `sorted` is counted on the same lists, the same way, and said after it - what a sort
 Python itself makes does with them: *Python's own sorted, given the same lists, compared items in reverse order 7,
 15, 31, 63 and 127 times - n-1 each time, ..., in order 7, 15, 31, 63 and 127 times - ..., and shuffled 15, 48,
-122, 303 and 743 times - about 2.5 times as many each time the list doubled.* They are the counts for those lists,
-not a proof for every list, and what a formula gives for 1,000 and 1,000,000 items is worked out from the formula,
-not counted. A Python linear or binary search the trials found right is counted the same way, looking in lists in
-order of 8 to 128 items for a value none of them holds, with log2(n) and its multiples among the formulas, worked
-out for 1,024 and 1,048,576 items, where log2 is a whole number: *it compared items 8, 10, 12, 14 and 16 times -
-2(log2(n)+1) each time, so 22 for 1,024 items and 42 for 1,048,576 items if it keeps to it*; counts no formula here
-fits that grow by the same each time the list doubles say by how much; a JavaScript or Java sort is not counted. A
-Python or Java call still going after 2 seconds ends the trial, as does a JavaScript run still going after 10, and
-nothing is said of it; a JavaScript ES module is not tried. Recognising is not checking: code that looks like a
-binary search can still be a wrong one, which is what the logic checks look for. Code of a similar shape that is
-none of them - a times table, a count, a square root found by halving, the days in February worked out by the
-leap-year rule, a product of a list's items, a power, a product of every second number, a partition swapping from
-both ends, a rotation, a copy shifted by one, a least common multiple, a total of remainders, a number cut down by
-remainders alone, a sum of digits, a running total, a number doubled, a sum counted down, the items two lists have
-in common, the larger of each pair, two lists zipped together, a test for an item the same as the next, the
-position of the first drop, a test of the gaps between items, a word compared with another backwards, a count of
-the pairs in a word that differ, a test that every letter is the same as the next, a mean of another kind -
-geometric, weighted, moving - a median, a mean squared error, a function named for an average that adds nothing up,
-and one named for both even and odd - is recognised as nothing.
+122, 303 and 743 times - about 2.5 times as many each time the list doubled.* sorted's counts are those of the
+Python that runs it: those are Python 3.13's, and Python 3.12, on GitHub's runner, made 14, 46, 120, 300 and 736
+for the same shuffled lists. They are the counts for those lists, not a proof for every list, and what a formula
+gives for 1,000 and 1,000,000 items is worked out from the formula, not counted. A Python linear or binary search
+the trials found right is counted the same way, looking in lists in order of 8 to 128 items for a value none of
+them holds, with log2(n) and its multiples among the formulas, worked out for 1,024 and 1,048,576 items, where log2
+is a whole number: *it compared items 8, 10, 12, 14 and 16 times - 2(log2(n)+1) each time, so 22 for 1,024 items
+and 42 for 1,048,576 items if it keeps to it*; counts no formula here fits that grow by the same each time the list
+doubles say by how much; a JavaScript or Java sort is not counted. A Python or Java call still going after 2
+seconds ends the trial, as does a JavaScript run still going after 10, and nothing is said of it; a JavaScript ES
+module is not tried. Recognising is not checking: code that looks like a binary search can still be a wrong one,
+which is what the logic checks look for. Code of a similar shape that is none of them - a times table, a count, a
+square root found by halving, the days in February worked out by the leap-year rule, a product of a list's items, a
+power, a product of every second number, a partition swapping from both ends, a rotation, a copy shifted by one, a
+least common multiple, a total of remainders, a number cut down by remainders alone, a sum of digits, a running
+total, a number doubled, a sum counted down, the items two lists have in common, the larger of each pair, two lists
+zipped together, a test for an item the same as the next, the position of the first drop, a test of the gaps
+between items, a word compared with another backwards, a count of the pairs in a word that differ, a test that
+every letter is the same as the next, a mean of another kind - geometric, weighted, moving - a median, a mean
+squared error, a function named for an average that adds nothing up, and one named for both even and odd - is
+recognised as nothing.
 
 **Pairs that undo each other** are said there too: two functions in the same file, and in the same class or both outside
 any, whose names are written there once and start with as many underscores, named for one thing and its undoing -
