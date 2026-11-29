@@ -137,6 +137,12 @@ public static partial class AlgorithmTrial
     private static readonly int[] YearsTried = [2024, 2023, 2000, 1900, 2100, 2400, 1996, 2019, 1600, 1800];
 
     /// <summary>
+    /// The numbers a parity test is called with: 0 to 10, then -1 to -5 - below zero last, so a test that goes wrong only
+    /// there, as an odd test written as n % 2 == 1 does in Java and JavaScript, is shown going wrong on -1.
+    /// </summary>
+    private static readonly int[] ParitiesTried = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, -2, -3, -4, -5];
+
+    /// <summary>
     /// The numbers a factorial is called with: 1 to 10, whose factorials all fit in a 32-bit int, then 0, whose factorial
     /// is 1 - last, so a factorial written only for numbers from 1 is shown first going wrong on one of those, if it does.
     /// </summary>
@@ -283,6 +289,7 @@ public static partial class AlgorithmTrial
             : recognition.IsExtreme ? ToFindTheExtremeOf.Select(list => new Trial(list, null)).ToList()
             : recognition.IsAverage ? ToAverage.Select(list => new Trial(list, null)).ToList()
             : recognition.IsPrimeTest ? Enumerable.Range(0, HighestNumberTried + 1).Select(number => new Trial([], null, number)).ToList()
+            : recognition.IsParityTest ? ParitiesTried.Select(number => new Trial([], null, number)).ToList()
             : recognition.IsLeapYearTest ? YearsTried.Select(year => new Trial([], null, year)).ToList()
             : recognition.IsFactorial ? FactorialsTried.Select(number => new Trial([], null, number)).ToList()
             : recognition.IsFibonacci ? Enumerable.Range(1, HighestFibonacciTried).Select(number => new Trial([], null, number)).ToList()
@@ -306,6 +313,7 @@ public static partial class AlgorithmTrial
             : recognition.IsExtreme ? JudgeExtreme(recognition, results)
             : recognition.IsAverage ? JudgeAverage(recognition, results)
             : recognition.IsPrimeTest ? JudgePrimeTest(recognition, results)
+            : recognition.IsParityTest ? JudgeParityTest(recognition, results)
             : recognition.IsLeapYearTest ? JudgeLeapYearTest(recognition, results)
             : recognition.IsFactorial ? JudgeFactorial(recognition, results)
             : recognition.IsFibonacci ? JudgeFibonacci(recognition, results)
@@ -598,6 +606,41 @@ public static partial class AlgorithmTrial
     }
 
     /// <summary>
+    /// Whether each number's answer was whether it is even, or odd - whether 2 divides it exactly - and the first that was
+    /// not; for a number below zero in a language whose remainder of one is below zero too, what that remainder is.
+    /// </summary>
+    private static (string? Said, string? Broken) JudgeParityTest(AlgorithmSeen recognition, IReadOnlyList<Result> results)
+    {
+        var name = $"`{recognition.Function}`";
+        var even = recognition.Algorithm == AlgorithmRecognition.EvenTest;
+        var language = Path.GetExtension(recognition.File).ToLowerInvariant() switch
+        {
+            ".java" => "Java",
+            ".js" or ".cjs" => "JavaScript",
+            _ => null,
+        };
+
+        foreach (var result in results)
+        {
+            var number = result.Trial.Number!.Value;
+            if (result.Error is { } error) return Broken($"Called with {number}, {name} stopped with {error}");
+            if (result.Returned is not { ValueKind: JsonValueKind.True or JsonValueKind.False } returned) return (null, null);
+
+            var isEven = number % 2 == 0;
+            var saidYes = returned.ValueKind == JsonValueKind.True;
+            if (saidYes == (even ? isEven : !isEven)) continue;
+
+            var gave = AsWritten(returned, recognition.File);
+            var remainder = number < 0 && !isEven && language is not null ? $", and in {language} {number} % 2 is {number % 2}, not 1" : "";
+            return Broken($"Called with {number}, {name} gave {gave} - but {number} is {(isEven ? "even" : "odd")}{remainder}");
+        }
+
+        return ($"Called with every number from 0 to 10 and from -1 to -5, it said which were {(even ? "even" : "odd")} and which were not, every one right.", null);
+
+        static (string?, string?) Broken(string what) => (what + ".", what);
+    }
+
+    /// <summary>
     /// Whether each year's answer was whether it is a leap year - and the first that was not, with why: 4 divides 2024
     /// and 100 does not, 100 divides 1900 and 400 does not.
     /// </summary>
@@ -783,6 +826,7 @@ public static partial class AlgorithmTrial
             : recognition.IsInOrderTest ? "algorithm-in-order-wrong"
             : recognition.IsPalindromeTest ? "algorithm-palindrome-wrong"
             : recognition.IsAverage ? "algorithm-average-wrong"
+            : recognition.IsParityTest ? "algorithm-parity-wrong"
             : recognition.IsUndoingPair ? "algorithm-round-trip-wrong" : "algorithm-search-wrong";
         var guide = Guidebook.For(recognition.File, FindingKind.Logic, rule);
         return new Finding
@@ -804,6 +848,7 @@ public static partial class AlgorithmTrial
                 : recognition.IsInOrderTest ? $"`{recognition.Function}` does not say rightly which lists are in order"
                 : recognition.IsPalindromeTest ? $"`{recognition.Function}` does not say rightly which words are palindromes"
                 : recognition.IsAverage ? $"`{recognition.Function}` does not give back the average of every list"
+                : recognition.IsParityTest ? $"`{recognition.Function}` does not say rightly which numbers are {(recognition.Algorithm == AlgorithmRecognition.EvenTest ? "even" : "odd")}"
                 : recognition.IsUndoingPair ? $"`{recognition.Function}` and `{recognition.UndoneBy}` do not undo each other"
                 : $"`{recognition.Function}` does not find every value",
             Explanation = $"`{recognition.Function}` looks like {recognition.Algorithm}. {broken}. {guide.Explanation}",

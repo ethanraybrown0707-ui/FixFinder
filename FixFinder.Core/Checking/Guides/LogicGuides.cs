@@ -88,6 +88,15 @@ internal static class LogicGuides
             + "items.length. In Java, keep the total in a long, which holds what two ints added up come to.",
             ""),
 
+        GuideFor(["algorithm-parity-wrong"], "A test of whether a number is even or odd that gives a wrong answer",
+            "The function's name says it tells whether a number is even, or odd, and its code takes the number's remainder after "
+            + "dividing by 2 - so Axiom called it with the numbers from 0 to 10 and from -1 to -5, and looked at what came back. "
+            + "For one of them the answer was wrong, or the call stopped with an error.",
+            "In Java, JavaScript, C# and C the remainder of a number below zero is below zero too - -3 % 2 is -1 - so a test of "
+            + "n % 2 == 1 says an odd number below zero is not odd, and everything that relies on the answer goes wrong for it.",
+            "Test the remainder against 0, which every language agrees on: n % 2 == 0 for even, and n % 2 != 0 for odd.",
+            ""),
+
         GuideFor(["algorithm-prime-wrong"], "A prime test that gives a wrong answer",
             "The function is written the way a prime test is written - it tries numbers as divisors, and says not prime at the "
             + "first that divides exactly - so Axiom called it with every number from 0 to 30 and set each answer beside "

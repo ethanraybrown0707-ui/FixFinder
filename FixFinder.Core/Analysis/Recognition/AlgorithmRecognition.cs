@@ -69,8 +69,11 @@ public sealed record AlgorithmSeen(string File, int Line, string Function, strin
     /// <summary>Whether it is a leap-year test, whose answer for each year is whether that year is a leap year.</summary>
     public bool IsLeapYearTest => Algorithm == AlgorithmRecognition.LeapYearTest;
 
-    /// <summary>Whether it is given a number on its own, with no list, and answers yes or no of it: a prime or a leap-year test.</summary>
-    public bool IsNumberTest => IsPrimeTest || IsLeapYearTest;
+    /// <summary>Whether it is a test of whether a number is even, or odd, whose answer for each number is whether 2 divides it exactly.</summary>
+    public bool IsParityTest => Algorithm is AlgorithmRecognition.EvenTest or AlgorithmRecognition.OddTest;
+
+    /// <summary>Whether it is given a number on its own, with no list, and answers yes or no of it: a prime, a leap-year or a parity test.</summary>
+    public bool IsNumberTest => IsPrimeTest || IsLeapYearTest || IsParityTest;
 
     /// <summary>Whether it is a factorial, whose answer for each number n is 1 times 2 times each number up to n.</summary>
     public bool IsFactorial => Algorithm == AlgorithmRecognition.Factorial;
@@ -162,6 +165,10 @@ public static partial class AlgorithmRecognition
     public const string PalindromeTest = "a palindrome test";
 
     public const string Average = "an average";
+
+    public const string EvenTest = "a test of whether a number is even";
+
+    public const string OddTest = "a test of whether a number is odd";
 
     /// <summary>
     /// The code's own words for an expression read as something else - items.get(j) read as items[j] - while a program
@@ -367,6 +374,7 @@ public static partial class AlgorithmRecognition
         InOrderTestOf,
         PalindromeTestOf,
         AverageOf,
+        ParityTestOf,
     ];
 
     /// <summary>
@@ -1208,6 +1216,41 @@ public static partial class AlgorithmRecognition
 
         return null;
     }
+
+    /// <summary>
+    /// A function whose name says it tells whether a number is even, or odd - even or odd among its words, not both - of
+    /// one number, whose code takes that number's remainder after dividing by 2: n % 2. Its name says which it is meant to
+    /// tell and its code that it divides by 2, so it can be called with numbers whose parity is known. When every answer it
+    /// gives back is a yes or a no, the recognition says so, for it to be called on numbers and checked.
+    /// </summary>
+    private static Found? ParityTestOf(IrFunction function, IReadOnlyList<Stmt> statements)
+    {
+        var words = WordsOf(function.Name);
+        var even = words.Contains("even");
+        if (even == words.Contains("odd")) return null;
+        if (function.Parameters is not [{ Default: null, Kind: ParameterKind.Normal, Name: var number }]) return null;
+
+        var remainder = statements.SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Binary>()
+            .FirstOrDefault(binary => binary is { Operator: BinaryOperator.Modulo, Left: Name { Identifier: var divided }, Right: Literal { Kind: LiteralKind.Integer, Value: 2L } } &&
+                                      divided == number);
+        if (remainder is null) return null;
+
+        var answers = statements.OfType<Return>().Select(leave => leave.Value).ToList();
+        var yesOrNo = answers.Count > 0 && answers.All(answer => answer is Literal { Kind: LiteralKind.Boolean } or Unary { Operator: UnaryOperator.Not } or
+            Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual or BinaryOperator.And or BinaryOperator.Or });
+
+        return new Found(remainder.Span.Line, even ? EvenTest : OddTest,
+            $"its name says it tells whether a number is {(even ? "even" : "odd")}, and it takes `{Shown(remainder)}`, the remainder of `{number}` after dividing by 2",
+            ParityAdvice, Sought: number)
+        {
+            Gives = yesOrNo ? SearchGives.Truth : null,
+        };
+    }
+
+    private const string ParityAdvice =
+        "A number is even when 2 divides it exactly - n % 2 == 0 - and odd when it does not. In Java, JavaScript, C# and C the " +
+        "remainder of a number below zero is below zero too, so -3 % 2 is -1: n % 2 == 1 says no for every odd number below zero, " +
+        "where n % 2 != 0 says yes. In Python -3 % 2 is 1.";
 
     private const string AverageAdvice =
         "The average of a list is its items added up and divided by how many there are, so the total has to be divided - by the " +
