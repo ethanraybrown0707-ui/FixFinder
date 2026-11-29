@@ -403,4 +403,35 @@ public class ProgramCheckerTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("`person` is null", nothing.Witness);
         Assert.Equal("Running `greet(null)` stopped with TypeError: Cannot read properties of null (reading 'name') on line 5.", nothing.Confirmation);
     }
+
+    [Fact]
+    public async Task JavaScriptValuesTriedForRealThatGoToTheirEndAreSaidAgainstTheFinding()
+    {
+        if (!LocalFixLiveTests.Available("node")) return;
+
+        var file = Write(Path.Combine("js", "greet.js"), """
+            function greet(person) {
+                if (person === null) {
+                    console.log("nobody there");
+                }
+                if (typeof person === "object") {
+                    return "someone";
+                }
+                return "hello " + person.name;
+            }
+
+            console.log(greet({ name: "sam" }));
+            """);
+
+        var report = await CheckAsync(file, CodeLanguage.JavaScript);
+
+        // Worked out from the code, then tried for real: greet(null) returns "someone", as typeof null is "object" in JavaScript.
+        var nothing = Assert.Single(report.Findings, f => f.RuleId == "analysis-null-used");
+        Assert.Equal(8, nothing.Line);
+        Assert.Equal(Confidence.Possible, nothing.Confidence);
+        Assert.Null(nothing.Confirmation);
+        Assert.Equal("Running `greet(null)`, with every value it was worked out to fail with, went to its end without stopping.", nothing.Contested);
+        Assert.Equal("Possible (worked-out input did not break it)", Evidence.Labelled(nothing));
+        Assert.Contains(Core.Reporting.FindingLayout.WhyItThinksThis(nothing), reason => reason.Mark == StageResult.Failed && reason.Text == nothing.Contested);
+    }
 }

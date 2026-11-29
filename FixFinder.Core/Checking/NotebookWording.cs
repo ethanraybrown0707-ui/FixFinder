@@ -55,6 +55,7 @@ public static partial class NotebookWording
             FixCheckedBy = finding.FixCheckedBy is { } checkedBy ? Reworded(checkedBy) : null,
             Witness = finding.Witness is { } witness ? Reworded(witness) : null,
             Confirmation = finding.Confirmation is { } confirmation ? Reworded(confirmation) : null,
+            Contested = finding.Contested is { } contested ? Reworded(contested) : null,
             FixChanges = finding.FixChanges?.Select(Reworded).ToList(),
             Verified = finding.Verified.WasTested
                 ? finding.Verified with { Steps = [.. finding.Verified.Steps.Select(step => step with { Detail = Reworded(step.Detail) })] }

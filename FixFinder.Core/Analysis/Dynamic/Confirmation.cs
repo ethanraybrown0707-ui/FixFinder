@@ -12,7 +12,9 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// Hybrid static and dynamic analysis: what the static checks predicted - this line fails when `values` is empty - is
 /// tried for real. The function, or for top-level code the whole program, is run under the probe with exactly those
 /// inputs. Only if it stops with the predicted error on the predicted line does the finding become certain, and the
-/// report then says what ran, the values at that moment and the lines it went through.
+/// report then says what ran, the values at that moment and the lines it went through. A function called with every value
+/// the failing way turns on that goes to its end without stopping is held against the finding instead - see
+/// <see cref="Contest"/>.
 /// </summary>
 public static partial class Confirmation
 {
@@ -39,16 +41,24 @@ public static partial class Confirmation
         {
             if (shown is not { } seen) continue;
 
-            confirmed[index] = confirmed[index] with
-            {
-                Confidence = Confidence.Certain,
-                Confirmation = seen.Evidence,
-                State = seen.State,
-            };
+            confirmed[index] = seen.WentToItsEnd is { } wentToItsEnd
+                ? Contest.Against(confirmed[index], wentToItsEnd)
+                : confirmed[index] with
+                {
+                    Confidence = Confidence.Certain,
+                    Confirmation = seen.Evidence,
+                    State = seen.State,
+                };
         }
 
         return confirmed;
     }
+
+    /// <summary>
+    /// What one run given a finding's witness showed: the failure as predicted, with what the variables held at the line; or,
+    /// for a run that could have shown it, the run going to its end without it.
+    /// </summary>
+    private sealed record Tried(string? Evidence, StateTrace? State, string? WentToItsEnd);
 
     private static string[] Expected(string check) => check switch
     {
@@ -58,7 +68,7 @@ public static partial class Confirmation
         _ => [],
     };
 
-    private static async Task<(string Evidence, StateTrace? State)?> TryAsync(AnalysisFinding finding, string interpreter, CancellationToken cancellationToken)
+    private static async Task<Tried?> TryAsync(AnalysisFinding finding, string interpreter, CancellationToken cancellationToken)
     {
         var values = finding.WitnessValues!;
         var file = finding.Span.File;
@@ -85,6 +95,15 @@ public static partial class Confirmation
             ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{v.Parameter}={Literal(v)}"))})`";
         }
 
+        // A function called with every value the failing way turns on, that raised nothing and did not end the program: the line
+        // was run, or never reached, with the values it was predicted to fail for. The lines a run recorded say which, unless
+        // they were cut short.
+        if (trace is { Error: null, Exited: false } && finding.Function != IrFunction.ModuleBody && Contest.CanBeContested(finding, LongestList))
+        {
+            bool? lineRan = trace.Lines.Contains(finding.Span.Line) ? true : trace.Cut ? null : false;
+            return new Tried(null, null, Contest.WentToItsEnd(ran, finding.Span.Line, lineRan));
+        }
+
         if (trace is not { Error: { } error } || trace.ErrorLine != finding.Span.Line || !Expected(finding.CheckId).Contains(error)) return null;
 
         var said = trace.Message is { Length: > 0 } message ? $"{error}: {message}" : error;
@@ -97,7 +116,7 @@ public static partial class Confirmation
         // extra and every value in it is one the program really held.
         var state = StateTrace.From(finding.Span.Line, trace.Watched, Mentioned(file, finding.Span.Line), failedOnLastPass: true, trace.WatchedCut);
 
-        return (evidence, state);
+        return new Tried(evidence, state, null);
     }
 
     /// <summary>

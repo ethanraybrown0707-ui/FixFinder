@@ -81,9 +81,15 @@ public static class FindingText
 
     public static string? FoundBy(Finding finding) => finding.FoundBy is { } technique ? $"Found by {technique}" : null;
 
-    public static string? Witness(Finding finding) => finding.Witness is { } witness ? $"Fails when {witness}" : null;
+    /// <summary>The inputs worked out to break the line: "Fails when ...", or "Worked out to fail when ..." once a run given them did not.</summary>
+    public static string? Witness(Finding finding) => finding.Witness is not { } witness ? null
+        : finding.Contested is null ? $"Fails when {witness}"
+        : $"Worked out to fail when {witness}";
 
     public static string? Confirmation(Finding finding) => finding.Confirmation is { } ran ? $"Confirmed: {ran}" : null;
+
+    /// <summary>The run held against the inputs worked out, when it was given them all and went to its end without stopping.</summary>
+    public static string? Contested(Finding finding) => finding.Contested is { } ran ? $"Not reproduced: {ran}" : null;
 
     /// <summary>The heading of the table of what a line did: "What line 7 did, each time it ran".</summary>
     public static string StateHeading(Finding finding) => finding.State is not { } state ? ""

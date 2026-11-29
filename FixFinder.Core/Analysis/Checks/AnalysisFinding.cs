@@ -17,11 +17,23 @@ public sealed record AnalysisFinding(
     /// <summary>The witness as values precise enough to run the code with.</summary>
     public IReadOnlyList<WitnessValue>? WitnessValues { get; init; }
 
+    /// <summary>
+    /// Whether <see cref="WitnessValues"/> are every value the failing way turns on, so that a run given them goes that way -
+    /// see <see cref="Symbolic.Witness.IsComplete"/>.
+    /// </summary>
+    public bool WitnessIsComplete { get; init; }
+
     /// <summary>The function the finding is in, as the IR names it; <c>&lt;module&gt;</c> for top-level code.</summary>
     public string? Function { get; init; }
 
     /// <summary>What running the code with the witness showed, when it failed just as predicted.</summary>
     public string? Confirmation { get; init; }
+
+    /// <summary>
+    /// What a run given every value of a complete witness did, when it went to its end without stopping: the failure was
+    /// predicted for those values, and with them it did not happen.
+    /// </summary>
+    public string? Contested { get; init; }
 
     /// <summary>What the variables held each time the line ran, recorded during the run that confirmed it.</summary>
     public StateTrace? State { get; init; }

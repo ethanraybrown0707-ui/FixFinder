@@ -19,6 +19,9 @@ public sealed record Trace(IReadOnlyList<int> Lines, bool Cut, string? Error, st
     /// <summary>Whether the watched line was reached more times than were kept.</summary>
     public bool WatchedCut { get; init; }
 
+    /// <summary>Whether the run ended at a call to sys.exit or exit, rather than at its end or with an error.</summary>
+    public bool Exited { get; init; }
+
     /// <summary>
     /// For each variable of the frame that stopped with the error - the followed names, and every other one that held a value
     /// - the last changes to what it held, oldest first, up to the moment it stopped: given another value, or a list,
@@ -209,7 +212,7 @@ public static class PythonProbe
                 finally:
                     sys.settrace(None)
         except SystemExit:
-            pass
+            result["exited"] = True
         except BaseException as error:
             trace, line, values = error.__traceback__, None, {}
             while trace is not None:
@@ -347,6 +350,7 @@ public static class PythonProbe
             : [];
 
         var watchedCut = root.TryGetProperty("watchcut", out var more) && more.ValueKind == JsonValueKind.True;
+        var exited = root.TryGetProperty("exited", out var ended) && ended.ValueKind == JsonValueKind.True;
 
         var followed = root.TryGetProperty("followed", out var names) && names.ValueKind == JsonValueKind.Object
             ? names.EnumerateObject().ToDictionary(
@@ -384,6 +388,7 @@ public static class PythonProbe
             {
                 Watched = watched,
                 WatchedCut = watchedCut,
+                Exited = exited,
                 Followed = followed,
                 TimesRun = timesRun,
                 GaveNone = gaveNone,

@@ -744,11 +744,18 @@ public sealed partial class SymbolicExecutor
     /// The witness in the program's own terms, naming only what matters: the symbols in the failing case and in the
     /// branch decisions that led here, and those tied to them by the path's constraints.
     /// </summary>
+    /// <remarks>
+    /// It is complete when its values are all the way turns on: no test on it was decided by what a call gave back or a
+    /// value not a parameter, no item of a list it tested is left unfollowed, each fact of it is a parameter's being
+    /// nothing, and each symbol that matters is a parameter's or what is typed - one value for each - or is worked out
+    /// exactly from those.
+    /// </remarks>
     private Witness Describe(IReadOnlyDictionary<int, Rational> model, Path path, IEnumerable<Constraint> failing)
     {
         var facts = new List<string>(path.Facts);
         var values = path.NullParameters.Select(name => new WitnessValue(name, null, WitnessKind.Nothing, Rational.Zero)).ToList();
         var relevant = failing.Concat(path.Decisions).SelectMany(c => c.Term.Symbols).ToHashSet();
+        var complete = !path.OutsideDecided && path.Unfollowed.IsEmpty && path.Facts.Count == path.NullParameters.Count;
 
         for (var grew = true; grew;)
         {
@@ -791,11 +798,14 @@ public sealed partial class SymbolicExecutor
                 _ => (WitnessKind?)null,
             };
 
-            if (kind is { } known && (symbol.TypedAt is not null || symbol.Variable is { } variable && IsParameter(variable)) &&
-                !values.Any(v => v.Parameter == symbol.Variable && v.TypedAt == symbol.TypedAt))
-                values.Add(new WitnessValue(symbol.TypedAt is null ? symbol.Variable : null, symbol.TypedAt, known, value));
+            var given = kind is not null && (symbol.TypedAt is not null || symbol.Variable is { } variable && IsParameter(variable));
+            var alreadyGiven = values.Any(v => v.Parameter == symbol.Variable && v.TypedAt == symbol.TypedAt);
+            if (given && !alreadyGiven) values.Add(new WitnessValue(symbol.TypedAt is null ? symbol.Variable : null, symbol.TypedAt, kind!.Value, value));
+
+            // A value worked out exactly from the others needs none of its own; anything else needs one, and only one.
+            if (symbol.Origin != SymbolOrigin.Derived && (!given || alreadyGiven)) complete = false;
         }
 
-        return new Witness(facts.Take(4).ToList(), values);
+        return new Witness(facts.Take(4).ToList(), values, complete);
     }
 }

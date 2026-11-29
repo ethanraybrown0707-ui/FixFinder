@@ -34,6 +34,9 @@ public static partial class JavaScriptConfirmation
     private const string LoaderFile = "fixfinder_tries_it.js";
     private const string CopyFile = "program_copy.js";
     private const string Said = "FIXFINDER|";
+
+    /// <summary>What the call at the end prints once the function has returned without throwing: line 0, and nothing more.</summary>
+    private const string NothingThrown = Said + "|0|";
     private const string ExpectedError = "TypeError";
 
     private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(10);
@@ -50,12 +53,19 @@ public static partial class JavaScriptConfirmation
 
         var confirmed = findings.ToList();
         foreach (var (index, shown) in await Task.WhenAll(runs))
-            if (shown is { } evidence)
-                confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+        {
+            if (shown is { Confirmed: { } evidence }) confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+            else if (shown is { WentToItsEnd: { } wentToItsEnd }) confirmed[index] = Contest.Against(confirmed[index], wentToItsEnd);
+        }
         return confirmed;
     }
 
-    private static async Task<string?> TryAsync(AnalysisFinding finding, IrProgram program, string node, CancellationToken cancellationToken)
+    /// <summary>
+    /// What the call showed: the TypeError predicted, on the predicted line; or, for a call given a value of the witness for
+    /// every parameter, the call going to its end without throwing - see <see cref="Contest"/>.
+    /// </summary>
+    private static async Task<(string? Confirmed, string? WentToItsEnd)?> TryAsync(AnalysisFinding finding, IrProgram program, string node,
+        CancellationToken cancellationToken)
     {
         var file = Path.GetFullPath(finding.Span.File);
         bool InThisFile(IrFunction function) => string.Equals(Path.GetFullPath(function.Span.File), file, StringComparison.OrdinalIgnoreCase);
@@ -99,11 +109,16 @@ public static partial class JavaScriptConfirmation
             }, cancellationToken);
 
             var outcome = ran.Lines.Select(line => line.Text).LastOrDefault(text => text.StartsWith(Said, StringComparison.Ordinal));
+            // The harness's own line once the call returned, nothing thrown, from a call given the whole witness.
+            if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList) &&
+                Contest.GivesEveryParameter(finding, function.Parameters.Select(parameter => parameter.Name)))
+                return (null, Contest.WentToItsEnd($"`{called}`", finding.Span.Line, lineRan: null));
+
             if (outcome?[Said.Length..].Split('|', 3) is not [var error, var lineText, var message] ||
                 !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
                 line != finding.Span.Line || error != ExpectedError) return null;
 
-            return $"Running `{called}` stopped with {error}: {message} on line {line}.";
+            return ($"Running `{called}` stopped with {error}: {message} on line {line}.", null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -186,7 +201,7 @@ public static partial class JavaScriptConfirmation
     /// </summary>
     private static string CallAtTheEnd(string called, string file) => $$"""
         ;(function () {
-            let fixfinderSaid = "{{Said}}|0|";
+            let fixfinderSaid = "{{NothingThrown}}";
             try {
                 {{called}};
             } catch (fixfinderFailure) {

@@ -230,6 +230,7 @@ public static partial class FindingFactory
             Witness = finding.Witness,
             Slice = finding.Slice,
             Confirmation = finding.Confirmation,
+            Contested = finding.Contested,
             State = finding.State,
         };
     }

@@ -28,6 +28,9 @@ public static partial class JavaConfirmation
     private const string HarnessName = "FixFinderTriesIt";
     private const string Said = "FIXFINDER|";
 
+    /// <summary>What the harness prints once the method has returned without throwing: no exception's name, at line 0, and no message.</summary>
+    private const string NothingThrown = Said + "||0|";
+
     private static readonly TimeSpan CompileTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(10);
 
@@ -43,8 +46,10 @@ public static partial class JavaConfirmation
 
         var confirmed = findings.ToList();
         foreach (var (index, shown) in await Task.WhenAll(runs))
-            if (shown is { } evidence)
-                confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+        {
+            if (shown is { Confirmed: { } evidence }) confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+            else if (shown is { WentToItsEnd: { } wentToItsEnd }) confirmed[index] = Contest.Against(confirmed[index], wentToItsEnd);
+        }
         return confirmed;
     }
 
@@ -58,7 +63,12 @@ public static partial class JavaConfirmation
         _ => [],
     };
 
-    private static async Task<string?> TryAsync(AnalysisFinding finding, IrProgram program, string javac, string java, CancellationToken cancellationToken)
+    /// <summary>
+    /// What the call showed: the exception predicted, on the predicted line; or, for a call given the whole witness, the call
+    /// going to its end without throwing - see <see cref="Contest"/>.
+    /// </summary>
+    private static async Task<(string? Confirmed, string? WentToItsEnd)?> TryAsync(AnalysisFinding finding, IrProgram program, string javac, string java,
+        CancellationToken cancellationToken)
     {
         var method = program.AllFunctions.FirstOrDefault(function => function.FullName == finding.Function &&
                                                                     string.Equals(Path.GetFullPath(function.Span.File), Path.GetFullPath(finding.Span.File), StringComparison.OrdinalIgnoreCase));
@@ -105,13 +115,18 @@ public static partial class JavaConfirmation
             }, cancellationToken);
 
             var outcome = ran.Lines.Select(line => line.Text).LastOrDefault(text => text.StartsWith(Said, StringComparison.Ordinal));
+            var call = $"`{method.Name}({string.Join(", ", arguments.Select(argument => argument.Value))})`";
+
+            // The harness's own line once the call returned, nothing thrown, from a call given the whole witness.
+            if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList))
+                return (null, Contest.WentToItsEnd(call, finding.Span.Line, lineRan: null));
+
             if (outcome?[Said.Length..].Split('|', 3) is not [var thrown, var lineText, var message] ||
                 !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
                 line != finding.Span.Line || !Expected(finding.CheckId).Contains(thrown)) return null;
 
-            var call = $"`{method.Name}({string.Join(", ", arguments.Select(argument => argument.Value))})`";
             var stopped = message.Length > 0 && message != "null" ? $"{thrown}: {message}" : thrown;
-            return $"Running {call} stopped with {stopped} on line {line}.";
+            return ($"Running {call} stopped with {stopped} on line {line}.", null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -143,7 +158,7 @@ public static partial class JavaConfirmation
                     method.setAccessible(true);
                     try {
                         method.invoke(null, new Object[] { {{values}} });
-                        System.out.println("{{Said}}||0|");
+                        System.out.println("{{NothingThrown}}");
                     } catch (java.lang.reflect.InvocationTargetException thrown) {
                         Throwable cause = thrown.getCause();
                         int line = 0;

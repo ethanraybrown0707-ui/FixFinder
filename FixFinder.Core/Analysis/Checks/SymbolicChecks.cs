@@ -51,7 +51,7 @@ public static class SymbolicChecks
                         ? finding with
                         {
                             Message = finding.Confidence == Confidence.Possible ? Message(finding.CheckId, finding.Span, outcome, evaluator.Language, source) : finding.Message,
-                            Witness = witness.ToString(), WitnessValues = witness.Values, FoundBy = Confirmed,
+                            Witness = witness.ToString(), WitnessValues = witness.Values, WitnessIsComplete = witness.IsComplete, FoundBy = Confirmed,
                         }
                         : finding);
                 else if (!(mayDrop && !outcome.Unsure))
@@ -75,6 +75,7 @@ public static class SymbolicChecks
             {
                 Witness = outcome.Witness is { Facts.Count: > 0 } witness ? witness.ToString() : null,
                 WitnessValues = outcome.Witness?.Values,
+                WitnessIsComplete = outcome.Witness is { Facts.Count: > 0, IsComplete: true },
             });
         }
 

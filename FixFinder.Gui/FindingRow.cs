@@ -350,6 +350,10 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public string ConfirmationText => FindingText.Confirmation(Finding) ?? "";
 
+    public bool HasContested => Finding.Contested is not null;
+
+    public string ContestedText => FindingText.Contested(Finding) ?? "";
+
     /// <summary>What the proposed fix changes in what the program does, from comparing it with the original path by path.</summary>
     public IReadOnlyList<string> FixChanges => Finding.FixChanges ?? [];
 
@@ -371,6 +375,7 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
         if (HasFoundBy) lines.Add(FoundByText);
         if (HasWitness) lines.Add(WitnessText);
         if (HasConfirmation) lines.Add(ConfirmationText);
+        if (HasContested) lines.Add(ContestedText);
 
         lines.Add("");
         lines.Add($"Cause: {Cause}");

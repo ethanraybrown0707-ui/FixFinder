@@ -81,7 +81,10 @@ public static class Evidence
             parts.Add("the code is written in a way that is usually a mistake");
         }
 
-        if (finding.Witness is { Length: > 0 } witness) parts.Add($"it fails when {witness}");
+        // Inputs a run was given in full and went to its end with are said as worked out, never as what makes it fail - the
+        // run itself is said against the finding, beside this.
+        if (finding.Witness is { Length: > 0 } witness)
+            parts.Add(finding.Contested is null ? $"it fails when {witness}" : $"it was worked out to fail when {witness}");
 
         if (finding.Slice is { Count: > 1 } slice) parts.Add($"{slice.Count} lines decide the value it goes wrong on");
 
@@ -100,15 +103,16 @@ public static class Evidence
     /// Where the confidence comes from, in a few words to go beside it - read off what happened, as <see cref="For"/> is,
     /// strongest first: a run that broke as the analysis said it would; the program crashing, or printing the wrong thing,
     /// when it ran; the compiler refusing it; an input that fails, worked out from the code - which can still depend on what
-    /// is typed in, so it is not called proof; a Python program's imports followed from the file that is run; the values
-    /// followed through the code; or the way the code is written alone.
+    /// is typed in, so it is not called proof - or one that a run given it in full went to its end with; a Python program's
+    /// imports followed from the file that is run; the values followed through the code; or the way the code is written alone.
     /// </summary>
     public static string Source(Finding finding) => finding switch
     {
         { Confirmation.Length: > 0 } => "run reproduced it",
         { Error: not null, Kind: FindingKind.Syntax } => "compiler said so",
         { Error: not null } or { RuleId: "wrong-output" or "stopped-before-expected-output" or "algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-average-wrong" or "algorithm-parity-wrong" or "algorithm-round-trip-wrong" or "tests-miss-change" } => "seen when it ran",
-        { Witness.Length: > 0 } => "failing input worked out",
+        { Witness.Length: > 0, Contested: null } => "failing input worked out",
+        { Contested.Length: > 0 } => "worked-out input did not break it",
         { RuleId: "analysis-circular-import" } => "imports followed from the file that is run",
         { RuleId: "analysis-duplicate-function" } => "functions compared line by line",
         { RuleId: "analysis-class-too-big" } => "methods counted",

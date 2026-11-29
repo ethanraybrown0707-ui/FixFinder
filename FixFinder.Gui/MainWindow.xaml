@@ -114,6 +114,9 @@
                         <TextBlock desktop:InlineCode.Text="{Binding ConfirmationText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.AutomationId="FindingConfirmation"
                                    Visibility="{Binding HasConfirmation, Converter={StaticResource Visible}}"/>
+                        <TextBlock desktop:InlineCode.Text="{Binding ContestedText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.AutomationId="FindingContested"
+                                   Visibility="{Binding HasContested, Converter={StaticResource Visible}}"/>
 
                         <!-- 2 Cause: this program first, never the language first. -->
                         <TextBlock Text="CAUSE" Style="{StaticResource Label}"/>

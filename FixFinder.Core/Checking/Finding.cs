@@ -121,6 +121,12 @@ public sealed record Finding
     public string? Confirmation { get; init; }
 
     /// <summary>
+    /// What a run given every value the failing way turns on did, when it went to its end without stopping: the inputs were
+    /// worked out to break the line, and with them it did not fail.
+    /// </summary>
+    public string? Contested { get; init; }
+
+    /// <summary>
     /// What the variables held each time the failing line ran, taken from that same run. Null wherever the program
     /// could not be run, because a trace of values nobody observed would be a guess dressed as evidence.
     /// </summary>

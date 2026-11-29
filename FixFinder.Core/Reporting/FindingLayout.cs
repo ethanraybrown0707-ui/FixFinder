@@ -131,21 +131,27 @@ public static class FindingLayout
         };
 
         // A change that only stops the failure is never more than possible, however well it ran: what should happen instead
-        // is the program writer's to decide.
-        return fix.OnlyStopsTheFailure && certainty.Level != Confidence.Possible
-            ? new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the change only stops the failure: what should happen instead is yours to decide")
+        // is the program writer's to decide. Nor is one for a failure a run given every value it was worked out for did not
+        // show: the code as it is went to its end with them too.
+        if (fix.OnlyStopsTheFailure && certainty.Level != Confidence.Possible)
+            return new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the change only stops the failure: what should happen instead is yours to decide");
+        return finding.Contested is not null && certainty.Level != Confidence.Possible
+            ? new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the code as it is went to its end too, given the values it was worked out to fail with")
             : certainty;
     }
 
     /// <summary>
     /// What FixFinder saw that makes it say so: what the run that traced the value recorded, or what stands behind the finding;
-    /// and how each stage of trying the fix went.
+    /// what goes against it - a run given every value it was worked out to fail with that went to its end; and how each stage
+    /// of trying the fix went.
     /// </summary>
     public static IReadOnlyList<Reason> WhyItThinksThis(Finding finding)
     {
         var reasons = finding.RootCause is { Evidence.Count: > 0 } cause
             ? cause.Evidence.Select(seen => new Reason(StageResult.Passed, seen)).ToList()
             : [new Reason(StageResult.Passed, Evidence.For(finding))];
+
+        if (finding.Contested is { } wentToItsEnd) reasons.Add(new Reason(StageResult.Failed, wentToItsEnd));
 
         if (finding.Fix is not null && finding.Verified.WasTested)
         {

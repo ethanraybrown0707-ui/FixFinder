@@ -4,7 +4,13 @@ using FixFinder.Core.Analysis.Solver;
 namespace FixFinder.Core.Analysis.Symbolic;
 
 /// <summary>Concrete values that make a line fail, in the program's own terms: "`values` is empty", "`b` is 3".</summary>
-public sealed record Witness(IReadOnlyList<string> Facts, IReadOnlyList<WitnessValue> Values)
+/// <param name="IsComplete">
+/// Whether <paramref name="Values"/> hold every value the failing way turns on - each a parameter's or what is typed, or
+/// worked out exactly from those - so that a run given them goes the way that fails. False when the way turns on anything
+/// else too: what a call gave back, a field, a list of the function's own, an item of a list, or a test of something other
+/// than a parameter.
+/// </param>
+public sealed record Witness(IReadOnlyList<string> Facts, IReadOnlyList<WitnessValue> Values, bool IsComplete = false)
 {
     public override string ToString() => Facts.Count == 0 ? "whatever the input" : string.Join(" and ", Facts);
 }

@@ -2775,6 +2775,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         Witness = better.Witness ?? other.Witness,
         Slice = better.Slice ?? other.Slice,
         Confirmation = better.Confirmation ?? other.Confirmation,
+        // A run held against inputs goes with the inputs it was given, from whichever of the two they are kept from.
+        Contested = better.Witness is not null ? better.Contested : other.Contested,
         State = better.State ?? other.State,
         RootCause = better.RootCause ?? other.RootCause,
         Timeline = better.Timeline.Count > 0 ? better.Timeline : other.Timeline,

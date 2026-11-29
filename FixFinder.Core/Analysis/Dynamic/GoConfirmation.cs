@@ -30,6 +30,9 @@ public static partial class GoConfirmation
     private const string HarnessFile = "fixfinder_tries_it.go";
     private const string Said = "FIXFINDER|";
 
+    /// <summary>What the harness prints once the function has returned without a panic: line 0, and nothing more.</summary>
+    private const string NothingThrown = Said + "|0|";
+
     private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(60);
 
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, IrProgram program, string go,
@@ -44,8 +47,10 @@ public static partial class GoConfirmation
 
         var confirmed = findings.ToList();
         foreach (var (index, shown) in await Task.WhenAll(runs))
-            if (shown is { } evidence)
-                confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+        {
+            if (shown is { Confirmed: { } evidence }) confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+            else if (shown is { WentToItsEnd: { } wentToItsEnd }) confirmed[index] = Contest.Against(confirmed[index], wentToItsEnd);
+        }
         return confirmed;
     }
 
@@ -58,7 +63,12 @@ public static partial class GoConfirmation
         _ => null,
     };
 
-    private static async Task<string?> TryAsync(AnalysisFinding finding, IrProgram program, string go, CancellationToken cancellationToken)
+    /// <summary>
+    /// What the call showed: the panic predicted, on the predicted line; or, for a call given a value of the witness for every
+    /// parameter - none left to Go's zero value - the call going to its end without a panic - see <see cref="Contest"/>.
+    /// </summary>
+    private static async Task<(string? Confirmed, string? WentToItsEnd)?> TryAsync(AnalysisFinding finding, IrProgram program, string go,
+        CancellationToken cancellationToken)
     {
         var function = program.AllFunctions.FirstOrDefault(each => each.FullName == finding.Function && each.Owner is null &&
                                                                    string.Equals(Path.GetFullPath(each.Span.File), Path.GetFullPath(finding.Span.File), StringComparison.OrdinalIgnoreCase));
@@ -108,11 +118,18 @@ public static partial class GoConfirmation
             }, cancellationToken);
 
             var outcome = ran.Lines.Select(line => line.Text).LastOrDefault(text => text.StartsWith(Said, StringComparison.Ordinal));
+            var call = $"`{function.Name}({string.Join(", ", arguments)})`";
+
+            // The harness's own line once the call returned, no panic, from a call given the whole witness.
+            if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList) &&
+                Contest.GivesEveryParameter(finding, parameters.Select(parameter => parameter.Name)))
+                return (null, Contest.WentToItsEnd(call, finding.Span.Line, lineRan: null));
+
             if (outcome?[Said.Length..].Split('|', 3) is not [var panicked, var lineText, _] ||
                 !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
                 line != finding.Span.Line || !panicked.Contains(Expected(finding.CheckId)!, StringComparison.Ordinal)) return null;
 
-            return $"Running `{function.Name}({string.Join(", ", arguments)})` stopped with a panic - {panicked} - on line {line}.";
+            return ($"Running {call} stopped with a panic - {panicked} - on line {line}.", null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -141,7 +158,7 @@ public static partial class GoConfirmation
             defer func() {
                 failure := recover()
                 if failure == nil {
-                    fmt.Println("{{Said}}|0|")
+                    fmt.Println("{{NothingThrown}}")
                     return
                 }
                 line := 0

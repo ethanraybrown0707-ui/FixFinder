@@ -301,7 +301,7 @@ public sealed record ReportPage
         // 1 Summary: where it went wrong and where it showed, under the title.
         if (FindingLayout.Summary(finding) is { } summary) page.Append("<p class=\"summary\">").Append(Prose(summary)).Append("</p>\n");
 
-        foreach (var said in new[] { FindingText.FoundBy(finding), FindingText.Witness(finding), FindingText.Confirmation(finding) })
+        foreach (var said in new[] { FindingText.FoundBy(finding), FindingText.Witness(finding), FindingText.Confirmation(finding), FindingText.Contested(finding) })
             if (said is not null) page.Append("<p class=\"found\">").Append(Prose(said)).Append("</p>\n");
 
         // 2 Cause: this program first, never the language first.
