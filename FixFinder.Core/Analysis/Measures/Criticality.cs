@@ -23,11 +23,11 @@ public sealed record FunctionCriticality(IrFunction Function, int Score, string 
 /// <summary>
 /// How critical each function of the file checked is - the V7 plan's criticality score - from what can be measured of it:
 /// how many places call it, how many functions it is connected to by calls, how much of the program reaches it, how
-/// complex it is, how many places in it text runs as code, a command or SQL, how often its file has changed, and how many
-/// problems this check found in it. Each part's points are its share of the score, as the plan gives them - 15, 15, 20,
-/// 10, 10, 5 and 5 - added up, never weighted again, and the score is those points out of the most the parts measured
-/// could give, as a score out of 100. How sensitive the data it handles is, whether it handles logins, permissions,
-/// sessions, encryption or tokens, and how much it runs are not measured, and are left out of the most - never guessed -
+/// complex it is, what kinds of sensitive data its names say it handles, how many places in it text runs as code, a command
+/// or SQL, how often its file has changed, and how many problems this check found in it. Each part's points are its share
+/// of the score, as the plan gives them - 15, 15, 20, 10, 10, 10, 5 and 5 - added up, never weighted again, and the score
+/// is those points out of the most the parts measured could give, as a score out of 100. Whether it handles logins,
+/// sessions, encryption or tokens, and how much it runs, are not measured, and are left out of the most - never guessed -
 /// and so are the places where text runs, in a language other than Python, Java and C#, and how often its file changed,
 /// when the program has no git history.
 /// </summary>
@@ -37,12 +37,13 @@ public static class Criticality
     public const int MostSaid = 5;
 
     /// <summary>The parts of the plan's score that are never measured, said with every list.</summary>
-    public const string NeverMeasured = "how sensitive the data it handles is, whether it handles logins, permissions, sessions, encryption or tokens, and how much it runs";
+    public const string NeverMeasured = "whether it handles logins, sessions, encryption or tokens, and how much it runs";
 
     private const int DependencyMost = 15;
     private const int CentralityMost = 15;
     private const int ImpactMost = 20;
     private const int ComplexityMost = 10;
+    private const int SensitivityMost = 10;
     private const int SecurityMost = 10;
     private const int ChangeMost = 5;
     private const int ProblemsMost = 5;
@@ -51,6 +52,9 @@ public static class Criticality
     private const int PointsPerCallingPlace = 3;
     private const int PointsPerConnectedFunction = 3;
     private const int PointsPerReachingCaller = 4;
+
+    /// <summary>Points for each kind of sensitive data its names say it handles: money, credentials, medical records, permissions, personal details.</summary>
+    private const int PointsPerKindOfSensitiveData = 2;
 
     /// <summary>Points for each place where text runs as code, a shell command or SQL.</summary>
     private const int PointsPerPlaceWhereTextRuns = 5;
@@ -120,6 +124,7 @@ public static class Criticality
             .Where(other => !ReferenceEquals(other, function)).Distinct(ReferenceEqualityComparer.Instance).Count();
         var reached = graph.CallersOf(function).Count;
         var complexity = Complexity.Of(function).Value;
+        var sensitive = Sensitivity.NamedIn(function);
 
         var parts = new List<CriticalityPart>
         {
@@ -127,6 +132,8 @@ public static class Criticality
             new($"connected by calls to {Count(connected, "function")}", Math.Min(CentralityMost, PointsPerConnectedFunction * connected), CentralityMost),
             new($"reached by {Count(reached, "caller")} out to {CallGraph.FarthestCaller} calls away", Math.Min(ImpactMost, PointsPerReachingCaller * reached), ImpactMost),
             new($"complexity {complexity}", Math.Min(ComplexityMost, complexity - 1), ComplexityMost),
+            new(sensitive.Count == 0 ? $"no names that say it handles {Sensitivity.EveryKind}" : $"names that say it handles {Sensitivity.Said(sensitive)}",
+                Math.Min(SensitivityMost, PointsPerKindOfSensitiveData * sensitive.Count), SensitivityMost),
         };
 
         if (placesWhereTextRuns is { } places)
@@ -159,7 +166,7 @@ public static class Criticality
     /// <summary>What the list is out of: the most the parts measured could give, and the parts not measured.</summary>
     public static string OutOfSaid(bool hasGitHistory, bool securityMeasured)
     {
-        var mostMeasured = DependencyMost + CentralityMost + ImpactMost + ComplexityMost + ProblemsMost + (hasGitHistory ? ChangeMost : 0) +
+        var mostMeasured = DependencyMost + CentralityMost + ImpactMost + ComplexityMost + SensitivityMost + ProblemsMost + (hasGitHistory ? ChangeMost : 0) +
                            (securityMeasured ? SecurityMost : 0);
         var notMeasuredHere = new List<string>();
         if (!hasGitHistory) notMeasuredHere.Add("the program has no git history, so how often its files changed was not measured");
