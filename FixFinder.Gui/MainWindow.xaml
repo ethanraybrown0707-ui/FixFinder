@@ -1140,6 +1140,15 @@
                         </ItemsControl>
                         <TextBlock x:Name="CriticalityOutOfText" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock x:Name="CriticalityByFileLabel" Text="BY FILE" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                        <ItemsControl x:Name="CriticalityByFileList" AutomationProperties.AutomationId="CriticalityByFileList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </StackPanel>
                 </Expander>
 

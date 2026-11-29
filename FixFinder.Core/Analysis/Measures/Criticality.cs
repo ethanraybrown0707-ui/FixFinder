@@ -62,10 +62,40 @@ public static class Criticality
     /// <param name="commitsByFile">How many of the commits read changed each file, by its full path; null when the program has no git history.</param>
     /// <param name="problemLines">Each problem this check found, by its file's full path and line.</param>
     public static IReadOnlyList<FunctionCriticality> Of(IrProgram program, CallGraph graph, string? chosenFile,
+        IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines) =>
+        [.. Measured(program, graph, commitsByFile, problemLines)
+            .Where(measured => (chosenFile is null || SameFile(measured.Function.Span.File, chosenFile)) && measured.Score > 0)
+            .OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line)
+            .Take(MostSaid)];
+
+    /// <summary>
+    /// The program's files by their most critical function, the most critical first - "`stats.py`: most critical `mean` on
+    /// line 3, 52 of 100, standard; of its 4 functions 1 standard and 3 low" - at most <see cref="MostSaid"/>; nothing for
+    /// a program of one file, or of one file with functions scored.
+    /// </summary>
+    public static IReadOnlyList<string> ByFile(IrProgram program, CallGraph graph,
         IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines)
     {
-        bool InChosenFile(IrFunction function) => chosenFile is null || SameFile(function.Span.File, chosenFile);
+        var files = Measured(program, graph, commitsByFile, problemLines)
+            .GroupBy(measured => Path.GetFullPath(measured.Function.Span.File), StringComparer.OrdinalIgnoreCase)
+            .Select(file => (File: file.Key, Most: file.OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line).First(),
+                             Bands: file.GroupBy(measured => measured.Band).ToDictionary(band => band.Key, band => band.Count()), Count: file.Count()))
+            .ToList();
+        if (files.Count < 2) return [];
 
+        return [.. files.OrderByDescending(file => file.Most.Score).ThenBy(file => file.File, StringComparer.OrdinalIgnoreCase).Take(MostSaid)
+            .Select(file => $"`{Path.GetFileName(file.File)}`: most critical {CallGraph.NameOf(file.Most.Function)} on line {file.Most.Function.Span.Line}, " +
+                            $"{file.Most.Score} of 100, {file.Most.Band}; of its {Count(file.Count, "function")} " +
+                            Joined([.. Bands.Where(file.Bands.ContainsKey).Select(band => $"{file.Bands[band]} {band}")]))];
+    }
+
+    /// <summary>The plan's bands, the most critical first.</summary>
+    private static readonly string[] Bands = ["critical", "high", "standard", "low"];
+
+    /// <summary>Every function of the program that can be scored - not the code at the top of a file, nor a lambda - each scored.</summary>
+    private static IEnumerable<FunctionCriticality> Measured(IrProgram program, CallGraph graph,
+        IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines)
+    {
         var problemsIn = problemLines
             .Select(problem => CallGraph.FunctionAt(program, problem.File, problem.Line))
             .OfType<IrFunction>()
@@ -75,12 +105,10 @@ public static class Criticality
         var callsMadeBy = graph.Calls.ToLookup(call => call.Caller, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
         var whereTextRuns = Taint.KnowsWhereTextRuns(program.Language) ? new Taint(program, new CallTargets(program)) : null;
 
-        return [.. program.AllFunctions
-            .Where(function => function.Name != IrFunction.ModuleBody && !function.Name.Contains(' ', StringComparison.Ordinal) && InChosenFile(function))
+        return program.AllFunctions
+            .Where(function => function.Name != IrFunction.ModuleBody && !function.Name.Contains(' ', StringComparison.Ordinal))
             .Select(function => Measure(function, graph, callsMadeBy, commitsByFile, problemsIn.GetValueOrDefault(function), whereTextRuns?.PlacesWhereTextRuns(function)))
-            .Where(measured => measured.Score > 0)
-            .OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line)
-            .Take(MostSaid)];
+            .ToList();
     }
 
     /// <param name="placesWhereTextRuns">How many places in it text runs as code, a command or SQL; null in a language where they are not known.</param>
@@ -146,4 +174,11 @@ public static class Criticality
         string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
 
     private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
+
+    private static string Joined(IReadOnlyList<string> parts) => parts.Count switch
+    {
+        0 => "",
+        1 => parts[0],
+        _ => $"{string.Join(", ", parts.SkipLast(1))} and {parts[^1]}",
+    };
 }

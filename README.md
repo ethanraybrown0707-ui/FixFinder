@@ -283,8 +283,11 @@ parts measured could give - 80 for a program in Python, Java or C# with git hist
 fewer in another language - as a score out of 100: 90 or more is critical, 70 to 89 high, 40 to 69 standard, and below
 that low. How sensitive the data it handles is, whether it handles logins, permissions, sessions, encryption or tokens,
 and how much it runs are parts of the plan's score that are not measured; they are left out of the most, and said to be,
-rather than guessed. It is read from the same code as the analyses, in Python, Java, C#, Go, JavaScript, C and C++, and
-is closed until opened, and in a saved report and on the command line, as `critical:` lines, too.
+rather than guessed. It is read from the same code as the analyses, in Python, Java, C#, Go, JavaScript, C and C++. For
+a program of more than one file it maps the files as well, each by its most critical function and how many of its
+functions are in each band, the most critical file first - at most 5: *`Report.cs`: most critical `Report.Show` on line
+3, 21 of 100, low; of its 2 functions 2 low*. It is closed until opened, and in a saved report and on the command line,
+as `critical:` and `critical file:` lines, too.
 
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those

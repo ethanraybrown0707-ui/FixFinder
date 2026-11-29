@@ -131,6 +131,37 @@ public class CriticalityTests : IDisposable
         ], Criticality.Of(program, CallGraph.Of(program), path, commitsByFile: null, problemLines: []).Select(function => function.Said));
     }
 
+    /// <summary>
+    /// Two C# files by their most critical function: Report.Show, called from 2 places by Main, 6, connected to Main and
+    /// Stats.Mean, 6, reached by Main, 4, complexity 1 - 16 of 75, 21; Stats.Mean, called from Show, 3, connected to it, 3,
+    /// reached by Show and Main, 8, a foreach, 1 - 15 of 75, 20. Each file's other function, Main and Count, is low.
+    /// </summary>
+    [Fact]
+    public async Task EachFileIsMappedByItsMostCriticalFunction()
+    {
+        var stats = Path.Combine(_temp.Path, "Stats.cs");
+        var report = Path.Combine(_temp.Path, "Report.cs");
+        await File.WriteAllTextAsync(stats, "static class Stats\n{\n    public static double Mean(int[] marks)\n    {\n        var total = 0;\n" +
+                                            "        foreach (var mark in marks) total += mark;\n        return (double)total / marks.Length;\n    }\n\n" +
+                                            "    public static int Count(int[] marks) => marks.Length;\n}\n");
+        await File.WriteAllTextAsync(report, "class Report\n{\n    static void Show(int[] marks) => System.Console.WriteLine(Stats.Mean(marks));\n\n" +
+                                             "    static void Main()\n    {\n        Show([70, 80]);\n        Show([]);\n    }\n}\n");
+        var program = await CSharpFrontend.ReadAsync([stats, report]);
+
+        Assert.Equal([
+            "`Report.cs`: most critical `Report.Show` on line 3, 21 of 100, low; of its 2 functions 2 low",
+            "`Stats.cs`: most critical `Stats.Mean` on line 3, 20 of 100, low; of its 2 functions 2 low",
+        ], Criticality.ByFile(program, CallGraph.Of(program), commitsByFile: null, problemLines: []));
+    }
+
+    [Fact]
+    public async Task AProgramOfOneFileHasNoMap()
+    {
+        var (program, graph, _) = await ReadAsync();
+
+        Assert.Empty(Criticality.ByFile(program, graph, commitsByFile: null, problemLines: []));
+    }
+
     /// <summary>A check of the code gives the list and what it is out of: a file in no git repository, so out of 65.</summary>
     [Fact]
     public async Task ACheckOfTheCodeGivesTheListAndWhatItIsOutOf()

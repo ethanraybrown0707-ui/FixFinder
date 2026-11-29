@@ -59,6 +59,9 @@ public sealed record ReportPage
     /// <summary>What the scores are out of, and the parts not measured.</summary>
     public string? CriticalityOutOf { get; init; }
 
+    /// <summary>Each of the program's files by its most critical function, the most critical first, with how many of its functions are in each band.</summary>
+    public IReadOnlyList<string> CriticalityByFile { get; init; } = [];
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -178,7 +181,15 @@ public sealed record ReportPage
                 .Append("<p class=\"intro\">").Append(Prose(CriticalityOutOf ?? "")).Append(" 90 or more is critical, 70 to 89 high, 40 to 69 ")
                 .Append("standard, and below that low.</p>\n<ul>\n");
             foreach (var critical in Criticality) page.Append("<li>").Append(Prose(critical)).Append("</li>\n");
-            page.Append("</ul>\n</section>\n");
+            page.Append("</ul>\n");
+            if (CriticalityByFile.Count > 0)
+            {
+                page.Append("<h3>By file</h3>\n<ul>\n");
+                foreach (var file in CriticalityByFile) page.Append("<li>").Append(Prose(file)).Append("</li>\n");
+                page.Append("</ul>\n");
+            }
+
+            page.Append("</section>\n");
         }
 
         if (OftenChanged.Count > 0)
