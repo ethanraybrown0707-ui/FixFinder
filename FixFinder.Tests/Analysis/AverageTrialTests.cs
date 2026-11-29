@@ -60,7 +60,7 @@ public class AverageTrialTests : IDisposable
         if (await TriedAsync("marks.py", code) is not { } outcome) return;
 
         Assert.Equal([
-            "average: Called with 6 lists of Axiom's own - of one item and more, with averages with a fraction and without, and below zero - it gave the average of each.",
+            "average: Called with 7 lists of Axiom's own - of one item and more, with averages with a fraction and without, below zero, and one holding the largest int - it gave the average of each.",
             "average_mark: Called with [2, 4], `average_mark` gave 6 - the items added up, not divided by how many there are - but the average of [2, 4] is 3.",
             "mean: Called with [7, 8], `mean` gave 7 - the average with its fraction dropped - but the average of [7, 8] is 7.5.",
         ], outcome.Seen.Select(seen => $"{seen.Function}: {seen.Tried ?? "not tried"}"));
@@ -79,7 +79,7 @@ public class AverageTrialTests : IDisposable
         if (await TriedAsync("scores.js", code) is not { } outcome) return;
 
         Assert.Equal([
-            "getAverage: Called with 6 lists of Axiom's own - of one item and more, with averages with a fraction and without, and below zero - it gave the average of each.",
+            "getAverage: Called with 7 lists of Axiom's own - of one item and more, with averages with a fraction and without, below zero, and one holding the largest int - it gave the average of each.",
             "averageScore: Called with [2, 4], `averageScore` gave 6 - the items added up, not divided by how many there are - but the average of [2, 4] is 3.",
         ], outcome.Seen.Select(seen => $"{seen.Function}: {seen.Tried ?? "not tried"}"));
         Assert.Equal([
@@ -88,8 +88,10 @@ public class AverageTrialTests : IDisposable
     }
 
     /// <summary>
-    /// A Java double average whose int total is divided by an int, which drops the fraction; one cast first, which keeps it;
-    /// and one declared to give back an int, written to give the whole number, which is not called.
+    /// A Java double average whose int total is divided by an int, which drops the fraction; one cast first, which keeps it
+    /// but whose int total wraps round below zero for the largest int and 1, as Java 25 run on its own gives it,
+    /// -1.073741824E9; one whose total is a long, which is right; and one declared to give back an int, written to give the
+    /// whole number, which is not called.
     /// </summary>
     [Fact]
     public async Task AJavaAverageDividingWholeNumbersIsShownItsDroppedFraction()
@@ -97,17 +99,20 @@ public class AverageTrialTests : IDisposable
         const string code = "public class Stats {\n" +
                             "    static double average(int[] marks) {\n        int total = 0;\n        for (int mark : marks) {\n            total += mark;\n        }\n        return total / marks.length;\n    }\n\n" +
                             "    static double mean(int[] marks) {\n        int total = 0;\n        for (int mark : marks) {\n            total += mark;\n        }\n        return (double) total / marks.length;\n    }\n\n" +
+                            "    static double meanOfLongs(int[] marks) {\n        long total = 0;\n        for (int mark : marks) {\n            total += mark;\n        }\n        return (double) total / marks.length;\n    }\n\n" +
                             "    static int wholeAverage(int[] marks) {\n        int total = 0;\n        for (int mark : marks) {\n            total += mark;\n        }\n        return total / marks.length;\n    }\n\n" +
                             "    public static void main(String[] args) {\n        System.out.println(average(new int[] {7, 8}) + \" \" + mean(new int[] {7, 8}) + \" \" + wholeAverage(new int[] {7, 8}));\n    }\n}\n";
         if (await TriedAsync("Stats.java", code) is not { } outcome) return;
 
         Assert.Equal([
             "Stats.average: Called with [7, 8], `Stats.average` gave 7 - the average with its fraction dropped - but the average of [7, 8] is 7.5.",
-            "Stats.mean: Called with 6 lists of Axiom's own - of one item and more, with averages with a fraction and without, and below zero - it gave the average of each.",
+            "Stats.mean: Called with [2147483647, 1], `Stats.mean` gave -1073741824 - its total went past the largest an int holds, 2147483647, and wrapped round to -2147483648 - but the average of [2147483647, 1] is 1073741824.",
+            "Stats.meanOfLongs: Called with 7 lists of Axiom's own - of one item and more, with averages with a fraction and without, below zero, and one holding the largest int - it gave the average of each.",
             "Stats.wholeAverage: not tried",
         ], outcome.Seen.Select(seen => $"{seen.Function}: {seen.Tried ?? "not tried"}"));
         Assert.Equal([
             "4 algorithm-average-wrong: `Stats.average` does not give back the average of every list | Called with [7, 8], `Stats.average` gave 7 - the average with its fraction dropped - but the average of [7, 8] is 7.5.",
+            "12 algorithm-average-wrong: `Stats.mean` does not give back the average of every list | Called with [2147483647, 1], `Stats.mean` gave -1073741824 - its total went past the largest an int holds, 2147483647, and wrapped round to -2147483648 - but the average of [2147483647, 1] is 1073741824.",
         ], FindingsOf(outcome));
     }
 

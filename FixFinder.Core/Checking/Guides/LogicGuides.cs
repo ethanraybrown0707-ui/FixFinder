@@ -80,11 +80,12 @@ internal static class LogicGuides
             "The function's name says it gives an average, and its code adds up the items of its list - so Axiom called it "
             + "with lists of its own, never empty, whose averages are known, and looked at what came back. For one of them it "
             + "was not the average - the items added up, divided by how many there are - or the call stopped with an error.",
-            "A total given back for an average, or an average whose fraction whole-number division dropped, is a number that "
-            + "looks right and is wrong, and everything worked out from it is wrong with it.",
+            "A total given back for an average, an average whose fraction whole-number division dropped, or one whose total "
+            + "went past what an int holds and wrapped round below zero, is a number that looks right and is wrong, and "
+            + "everything worked out from it is wrong with it.",
             "Divide the total by how many items there are - len(items) in Python, items.length in JavaScript and Java - and "
             + "divide as numbers with a fraction: / and not // in Python, and in Java a double on one side, (double) total / "
-            + "items.length.",
+            + "items.length. In Java, keep the total in a long, which holds what two ints added up come to.",
             ""),
 
         GuideFor(["algorithm-prime-wrong"], "A prime test that gives a wrong answer",

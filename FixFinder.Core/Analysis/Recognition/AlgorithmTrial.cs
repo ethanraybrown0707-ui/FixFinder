@@ -71,9 +71,10 @@ public static partial class AlgorithmTrial
     /// <summary>
     /// Lists to take the average of, shortest first, none empty: of one item, of two with an average with a fraction and
     /// one without, of two either side of 0, of four, and of five - so a total given back, or an average with its fraction
-    /// dropped, comes out wrong on the second or the third.
+    /// dropped, comes out wrong on the second or the third - and last, the largest int with 1, whose total is one past what
+    /// a Java int holds, so a total kept in an int goes round below zero.
     /// </summary>
-    private static readonly int[][] ToAverage = [[5], [2, 4], [7, 8], [-3, 3], [1, 2, 3, 4], [10, 20, 30, 40, 50]];
+    private static readonly int[][] ToAverage = [[5], [2, 4], [7, 8], [-3, 3], [1, 2, 3, 4], [10, 20, 30, 40, 50], [int.MaxValue, 1]];
 
     private static readonly int[][] ToFindTheExtremeOf = [[5], [1, 2], [2, 1], [3, 1, 2], [-3, -7, -1], [4, 9, 6], [4, 4], [7, -3, 0, 12, -3], [12, 0, 7, -3]];
 
@@ -546,20 +547,23 @@ public static partial class AlgorithmTrial
         foreach (var result in results)
         {
             var list = Show(result.Trial.List);
-            var total = result.Trial.List.Sum();
+            var total = result.Trial.List.Sum(item => (long)item);
             var average = (double)total / result.Trial.List.Length;
+            var wrappedTotal = unchecked((int)total);
             if (result.Error is { } error) return Broken($"Called with {list}, {name} stopped with {error}");
             if (result.Returned is not { ValueKind: JsonValueKind.Number } returned || !returned.TryGetDouble(out var given)) return (null, null);
             if (Math.Abs(given - average) <= 1e-9) continue;
 
             var whatItIs = given == total ? " - the items added up, not divided by how many there are"
                 : given == Math.Floor(average) ? " - the average with its fraction dropped"
+                : wrappedTotal != total && Math.Abs(given - (double)wrappedTotal / result.Trial.List.Length) <= 1e-9
+                    ? $" - its total went past the largest an int holds, {Number(int.MaxValue)}, and wrapped round to {Number(wrappedTotal)}"
                 : "";
             return Broken($"Called with {list}, {name} gave {Number(given)}{whatItIs} - but the average of {list} is {Number(average)}");
         }
 
-        return ($"Called with {results.Count} lists of Axiom's own - of one item and more, with averages with a fraction and without, and below " +
-                "zero - it gave the average of each.", null);
+        return ($"Called with {results.Count} lists of Axiom's own - of one item and more, with averages with a fraction and without, below " +
+                "zero, and one holding the largest int - it gave the average of each.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
         static string Number(double value) => value.ToString("0.############", System.Globalization.CultureInfo.InvariantCulture);

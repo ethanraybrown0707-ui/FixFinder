@@ -195,39 +195,42 @@ not a palindrome.* A call stopped by a position past the end of the word is wron
 code written for a list it adds to, given a word - is not judged. And an average - a function whose name says it
 gives one, with average, mean or avg among its words, but not a geometric, harmonic, weighted, moving or rolling
 mean, a median or a mode - of one list whose items it adds up, with `sum` in Python or a loop adding each to a
-total, is called with 6 lists, never empty - of one item and more, with averages with a fraction and without, and
-below zero - and has to give back each one's average, its items added up and divided by how many there are: *Called
-with [2, 4], `average_mark` gave 6 - the items added up, not divided by how many there are - but the average of [2,
-4] is 3*, or, for one dividing whole numbers, *Called with [7, 8], `mean` gave 7 - the average with its fraction
-dropped - but the average of [7, 8] is 7.5.* A Java one is called only when it is declared to give back a `double`
-or a `float`; one declared to give back an `int` was written to give the whole number. What happened is said under
-it, and a list it gets wrong is a finding, certain as it was seen, with the shortest such list and what came back -
-*Called with [2, 1], `bubble` gave back [2, 1], which is not in order - in order it is [1, 2].* A Python sort that
-gives every list back in order is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order and
-already in order, each item counting every comparison made with it, and the counts are said beside what its trials
-showed, with the formula of the length n they all fit - n(n-1)/2, (n-1)^2, n^2, n(n+1)/2, n-1, n or 2(n-1) - or else
-how many times as many the last doubling took: *Its comparisons counted, with lists in reverse order of 8, 16, 32,
-64 and 128 items it compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so 499,500 for 1,000
-items and 499,999,500,000 for 1,000,000 items if it keeps to it, and with lists already in order 7, 15, 31, 63 and
-127 times - n-1 each time, so 999 for 1,000 items and 999,999 for 1,000,000 items if it keeps to it.* They are the
-counts for those lists, not a proof for every list, and what a formula gives for 1,000 and 1,000,000 items is worked
-out from the formula, not counted. A Python linear or binary search the trials found right is counted the same way,
-looking in lists in order of 8 to 128 items for a value none of them holds, with log2(n) and its multiples among the
-formulas, worked out for 1,024 and 1,048,576 items, where log2 is a whole number: *it compared items 8, 10, 12, 14
-and 16 times - 2(log2(n)+1) each time, so 22 for 1,024 items and 42 for 1,048,576 items if it keeps to it*; counts
-no formula here fits that grow by the same each time the list doubles say by how much; a JavaScript or Java sort is
-not counted. A Python or Java call still going after 2 seconds ends the trial, as does a JavaScript run still going
-after 10, and nothing is said of it; a JavaScript ES module is not tried. Recognising is not checking: code that
-looks like a binary search can still be a wrong one, which is what the logic checks look for. Code of a similar
-shape that is none of them - a times table, a count, a square root found by halving, the days in February worked out
-by the leap-year rule, a product of a list's items, a power, a product of every second number, a partition swapping
-from both ends, a rotation, a copy shifted by one, a least common multiple, a total of remainders, a number cut down
-by remainders alone, a sum of digits, a running total, a number doubled, a sum counted down, the items two lists
-have in common, the larger of each pair, two lists zipped together, a test for an item the same as the next, the
-position of the first drop, a test of the gaps between items, a word compared with another backwards, a count of the
-pairs in a word that differ, a test that every letter is the same as the next, a mean of another kind - geometric,
-weighted, moving - a median, a mean squared error, and a function named for an average that adds nothing up - is
-recognised as nothing.
+total, is called with 7 lists, never empty - of one item and more, with averages with a fraction and without, below
+zero, and last the largest int with 1, whose total a Java int cannot hold - and has to give back each one's average,
+its items added up and divided by how many there are: *Called with [2, 4], `average_mark` gave 6 - the items added
+up, not divided by how many there are - but the average of [2, 4] is 3*, or, for one dividing whole numbers, *Called
+with [7, 8], `mean` gave 7 - the average with its fraction dropped - but the average of [7, 8] is 7.5*, or, for a
+Java one keeping its total in an int, *Called with [2147483647, 1], `Stats.mean` gave -1073741824 - its total went
+past the largest an int holds, 2147483647, and wrapped round to -2147483648 - but the average of [2147483647, 1] is
+1073741824.* A Java one is called only when it is declared to give back a `double` or a `float`; one declared to
+give back an `int` was written to give the whole number. What happened is said under it, and a list it gets wrong is
+a finding, certain as it was seen, with the shortest such list and what came back - *Called with [2, 1], `bubble`
+gave back [2, 1], which is not in order - in order it is [1, 2].* A Python sort that gives every list back in order
+is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order and already in order, each item counting
+every comparison made with it, and the counts are said beside what its trials showed, with the formula of the length
+n they all fit - n(n-1)/2, (n-1)^2, n^2, n(n+1)/2, n-1, n or 2(n-1) - or else how many times as many the last
+doubling took: *Its comparisons counted, with lists in reverse order of 8, 16, 32, 64 and 128 items it compared
+items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so 499,500 for 1,000 items and 499,999,500,000 for
+1,000,000 items if it keeps to it, and with lists already in order 7, 15, 31, 63 and 127 times - n-1 each time, so
+999 for 1,000 items and 999,999 for 1,000,000 items if it keeps to it.* They are the counts for those lists, not a
+proof for every list, and what a formula gives for 1,000 and 1,000,000 items is worked out from the formula, not
+counted. A Python linear or binary search the trials found right is counted the same way, looking in lists in order
+of 8 to 128 items for a value none of them holds, with log2(n) and its multiples among the formulas, worked out for
+1,024 and 1,048,576 items, where log2 is a whole number: *it compared items 8, 10, 12, 14 and 16 times -
+2(log2(n)+1) each time, so 22 for 1,024 items and 42 for 1,048,576 items if it keeps to it*; counts no formula here
+fits that grow by the same each time the list doubles say by how much; a JavaScript or Java sort is not counted. A
+Python or Java call still going after 2 seconds ends the trial, as does a JavaScript run still going after 10, and
+nothing is said of it; a JavaScript ES module is not tried. Recognising is not checking: code that looks like a
+binary search can still be a wrong one, which is what the logic checks look for. Code of a similar shape that is
+none of them - a times table, a count, a square root found by halving, the days in February worked out by the
+leap-year rule, a product of a list's items, a power, a product of every second number, a partition swapping from
+both ends, a rotation, a copy shifted by one, a least common multiple, a total of remainders, a number cut down by
+remainders alone, a sum of digits, a running total, a number doubled, a sum counted down, the items two lists have
+in common, the larger of each pair, two lists zipped together, a test for an item the same as the next, the position
+of the first drop, a test of the gaps between items, a word compared with another backwards, a count of the pairs in
+a word that differ, a test that every letter is the same as the next, a mean of another kind - geometric, weighted,
+moving - a median, a mean squared error, and a function named for an average that adds nothing up - is recognised as
+nothing.
 
 **Pairs that undo each other** are said there too: two functions in the same file, and in the same class or both outside
 any, whose names are written there once and start with as many underscores, named for one thing and its undoing -
