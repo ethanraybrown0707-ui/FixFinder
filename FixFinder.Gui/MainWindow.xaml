@@ -1212,6 +1212,21 @@
                     </StackPanel>
                 </Expander>
 
+                <!-- How suspicious each function looks, from the V8 plan's signals in what was found: closed until opened. -->
+                <Expander x:Name="SuspicionExpander" AutomationProperties.AutomationId="SuspicionExpander" IsExpanded="False" Visibility="Collapsed"
+                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                          Header="How suspicious each function looks"
+                          ToolTip="The signals each function showed, as the V8 plan names them and with the points it gives them, added up and kept from 0 to 100 - each read from a finding's rule, a failing input worked out, a run, a trial, a root cause followed or how deep its code nests.">
+                    <ItemsControl x:Name="SuspicionList" AutomationProperties.AutomationId="SuspicionList" Focusable="False" Margin="0,6,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextBrush}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Expander>
+
                 <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
                 <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"

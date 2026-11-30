@@ -329,6 +329,27 @@ them, at most 40 and how many more, each with its score and coloured by its band
 `Report.Main` 4 low*. It is closed until opened, and in a saved report and on the command line, as `critical:`,
 `critical file:` and `critical map:` lines, too.
 
+**How suspicious each function looks**, under the notes too, is the V8 plan's suspicion engine: the signals the plan
+names, as far as what Axiom found shows them, each with the points the plan gives it, added up and kept from 0 to 100 -
+at most 5 functions of the file checked, the most suspicious first: *`average` on line 1: 45 of 100 - proof candidate on
+line 4 (+30), abnormal dataflow on line 4 (+15)*. A failing input worked out is a proof candidate, +30; a failure a run
+showed - a run that broke as worked out, a trial's wrong answer, the program's own run stopping there - is the plan's
+proof of incorrectness, +100; a root cause followed back, +25. A finding's rule shows the rest: a wrong value used or a
+misspelt name is a wrong variable candidate, +15; a wrong list, a wrong object candidate, +15; a result thrown away or a
+node lost, a lost mutation, +15; a value overwritten before it was read, a discarded state change, +15; a return that
+gives nothing some of the time, unexpected return logic, +10; a connection used after it was closed, an invalid state
+transition, +20; a contract broken, an assumption violation, +20; a branch never reached, a dead branch, +8; a condition
+always true, +8; unreachable code, +8; a duplicate function, duplicate logic, +5; a value that can be nothing, 0 or past
+the end of a list where it is used, abnormal dataflow, +15; a circular import, +10; a copied line, a copy-paste
+candidate, +10; code, a command or SQL built from text, a potential security issue, +40; a data race, a lost update or
+memory used after it was freed, potential data corruption, +40; and a problem in a function whose names say it handles
+money, a potential financial error, +40. Code nested more than 3 deep - the most SonarQube's rule S134 allows by
+default, an else if counting at its if's level - is deep nesting, +10. A run given every value a failure was worked out
+for that went to its end is a proof failure, -15, and an algorithm whose trial got every answer right is verified safe
+behaviour, -20. A mistake of a kind the plan gives no signal for adds nothing, and a compiler's refusal neither: code
+that does not build is broken, not suspicious. It is closed until opened, and in a saved report and on the command line,
+as `suspicion:` lines, too.
+
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
 changed most first: *`grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20*. The code worked on most is

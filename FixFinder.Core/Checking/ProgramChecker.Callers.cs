@@ -53,6 +53,19 @@ public sealed partial class ProgramChecker
     }
 
     /// <summary>
+    /// How suspicious each function of the file checked looks, in words, the most first: the V8 plan's signals its findings,
+    /// its trials and its code show. Nothing when the code was not read, or no function showed a signal.
+    /// </summary>
+    private IReadOnlyList<string> SuspicionNow(string? chosenFile)
+    {
+        lock (_gate)
+        {
+            if (_callGraph is not { } read) return [];
+            return [.. Suspicion.Of(read.Program, chosenFile, [.. _findings], _recognised).Select(function => function.Said)];
+        }
+    }
+
+    /// <summary>
     /// Gives each finding whose line is in one of the program's functions what calls that function, nearest first - so a
     /// mistake in a helper says what else it reaches.
     /// </summary>

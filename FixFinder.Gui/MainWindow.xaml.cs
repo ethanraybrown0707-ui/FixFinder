@@ -699,6 +699,7 @@ public partial class MainWindow : Window
         _oftenChanged = [];
         CriticalityExpander.Visibility = Visibility.Collapsed;
         _criticality = ([], null, []);
+        SuspicionExpander.Visibility = Visibility.Collapsed;
         CopyReportButton.IsEnabled = false;
         SaveReportButton.IsEnabled = false;
         HealthPanel.Visibility = Visibility.Collapsed;
@@ -741,6 +742,13 @@ public partial class MainWindow : Window
         CriticalityMapLabel.Visibility = map.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         CriticalityExpander.Visibility = criticality.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _criticality = (criticality, outOf, byFile);
+    }
+
+    /// <summary>Lists how suspicious each function looks, the most first, closed until opened; hidden when none showed a signal.</summary>
+    private void ShowSuspicion(IReadOnlyList<string> suspicion)
+    {
+        SuspicionList.ItemsSource = suspicion;
+        SuspicionExpander.Visibility = suspicion.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Lists how often the program's own files have changed, closed until opened; hidden when it is in no git repository.</summary>
@@ -812,6 +820,7 @@ public partial class MainWindow : Window
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
+        ShowSuspicion(report.Suspicion);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 
@@ -943,6 +952,7 @@ public partial class MainWindow : Window
             CriticalityOutOf = _criticality.OutOf,
             CriticalityByFile = _criticality.ByFile,
             CriticalityMap = report.CriticalityMap,
+            Suspicion = report.Suspicion,
             Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
             Findings = [.. _findings.Select(row => row.Finding)],
             SinceLastCheck = _comparison,
@@ -1231,6 +1241,7 @@ public partial class MainWindow : Window
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
+        ShowSuspicion(report.Suspicion);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 

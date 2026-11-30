@@ -84,6 +84,13 @@ public sealed record CheckReport(
     /// the files the most critical first - for a program the lists do not show whole; nothing otherwise.
     /// </summary>
     public IReadOnlyList<Analysis.Measures.HeatOfFile> CriticalityMap { get; init; } = [];
+
+    /// <summary>
+    /// How suspicious each function of the file checked looks, the most first, each with its score out of 100 and the V8
+    /// plan's signals it showed - `average` on line 1: 75 of 100 - proof candidate on line 4 (+30), ...; nothing when the
+    /// code was not read, or no function showed a signal.
+    /// </summary>
+    public IReadOnlyList<string> Suspicion { get; init; } = [];
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -245,7 +252,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
-                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap,
+                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
             };
         }
     }
@@ -2097,7 +2104,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
-                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap,
+                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
             };
         }
     }

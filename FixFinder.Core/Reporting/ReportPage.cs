@@ -65,6 +65,9 @@ public sealed record ReportPage
     /// <summary>The importance map: every function of each file by its score and band, each file's in the order the file has them.</summary>
     public IReadOnlyList<Analysis.Measures.HeatOfFile> CriticalityMap { get; init; } = [];
 
+    /// <summary>How suspicious each function of the file checked looks, the most first, with the signals it showed.</summary>
+    public IReadOnlyList<string> Suspicion { get; init; } = [];
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -210,6 +213,16 @@ public sealed record ReportPage
             }
 
             page.Append("</section>\n");
+        }
+
+        if (Suspicion.Count > 0)
+        {
+            page.Append("<section class=\"suspicion\">\n<h2>How suspicious each function looks</h2>\n")
+                .Append("<p class=\"intro\">The signals each function showed, as the V8 plan names them and with the points it gives them, ")
+                .Append("added up and kept from 0 to 100 - each read from what Axiom found: a finding's rule, a failing input worked out, a ")
+                .Append("run, a trial, a root cause followed, how deep its code nests.</p>\n<ul>\n");
+            foreach (var suspicious in Suspicion) page.Append("<li>").Append(Prose(suspicious)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
         }
 
         if (OftenChanged.Count > 0)
