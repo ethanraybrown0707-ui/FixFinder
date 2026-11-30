@@ -66,6 +66,21 @@ public sealed partial class ProgramChecker
     }
 
     /// <summary>
+    /// The program's historical risk in words, from git's history of its file, Axiom's earlier checks of it and this check;
+    /// null with no file chosen, or nothing to read it from.
+    /// </summary>
+    private string? HistoricalRiskNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
+    {
+        if (chosenFile is null) return null;
+
+        lock (_gate)
+        {
+            var thisCheck = Engine.CheckRecord.Of(chosenFile, [.. _findings], ran: ran);
+            return Analysis.Measures.HistoricalRisk.Of(chosenFile, changeHistory, PastChecks, thisCheck)?.Said;
+        }
+    }
+
+    /// <summary>
     /// Gives each finding whose line is in one of the program's functions what calls that function, nearest first - so a
     /// mistake in a helper says what else it reaches.
     /// </summary>

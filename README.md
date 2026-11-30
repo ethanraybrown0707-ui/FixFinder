@@ -350,6 +350,20 @@ behaviour, -20. A mistake of a kind the plan gives no signal for adds nothing, a
 that does not build is broken, not suspicious. It is closed until opened, and in a saved report and on the command line,
 as `suspicion:` lines, too.
 
+**Historical risk**, said under the criticality lists after a full check, is the V8 plan's historical risk engine for
+the program checked: how often its file changed - in how many of the commits read, as above - weighed 25; how many of
+its commits say in their first line that they fix something - fix, fixed, bug, hotfix and the like, each a whole word -
+weighed 20; how many of the people who made the commits read changed it, past the first, weighed 10 - none when one
+person made them all; how many of Axiom's checks of it found problems, this one with them, weighed 25; and how many of
+the findings its checks have had came back after going away, from its third check on, weighed 20 - a finding only a run
+finds is gone only from a check that ran. Each is a score out of 100, and the risk is their scores by weight out of the
+weights of those that could be measured; the others are said not to be: *Historical risk of `grades.py`: 48 of 100 -
+changed in 5 of the 20 commits read (25 of 100, weighed 25), 2 of its 5 commits say they fix something (40 of 100,
+weighed 20), changed by 2 of the 3 people who made the commits read (50 of 100, weighed 10), problems found in 3 of its
+4 checks (75 of 100, weighed 25), 1 of the 2 findings it has had came back after going away (50 of 100, weighed 20)*.
+The window keeps the checks, as it does to compare each with the last; the command line keeps none, and says what git's
+history gives, as a `historical risk:` line. It is in a saved report too.
+
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
 changed most first: *`grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20*. The code worked on most is

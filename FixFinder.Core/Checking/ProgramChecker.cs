@@ -91,6 +91,12 @@ public sealed record CheckReport(
     /// code was not read, or no function showed a signal.
     /// </summary>
     public IReadOnlyList<string> Suspicion { get; init; } = [];
+
+    /// <summary>
+    /// The program's historical risk, from git's history of its file and Axiom's earlier checks of it - Historical risk of
+    /// `grades.py`: 46 of 100 - ...; null for a check that only read the code, or a program with neither.
+    /// </summary>
+    public string? HistoricalRisk { get; init; }
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -171,6 +177,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// </summary>
     public AnalysisCache? Cache { get; init; }
 
+    /// <summary>
+    /// Axiom's earlier checks of the program, as the window keeps them, for its historical risk: how often they found
+    /// problems, and which findings came back. Empty from the command line, which keeps none.
+    /// </summary>
+    public IReadOnlyList<CheckRecord> PastChecks { get; init; } = [];
+
     public event Action<IReadOnlyList<Finding>>? FindingsChanged;
     public event Action<CheckLane, string>? Progress;
     public event Action<CheckLane, string>? LaneFinished;
@@ -250,6 +262,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
             {
+                HistoricalRisk = HistoricalRiskNow(changeHistory, launch.ChosenFile, ran: run is not null),
                 Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),

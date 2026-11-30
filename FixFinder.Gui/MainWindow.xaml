@@ -1145,6 +1145,8 @@
                         </ItemsControl>
                         <TextBlock x:Name="CriticalityOutOfText" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}"/>
+                        <TextBlock x:Name="HistoricalRiskText" AutomationProperties.AutomationId="HistoricalRiskText" FontSize="12" Margin="0,4,0,0"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed"/>
                         <TextBlock x:Name="CriticalityByFileLabel" Text="BY FILE" Style="{StaticResource Label}" Margin="0,8,0,4"/>
                         <ItemsControl x:Name="CriticalityByFileList" AutomationProperties.AutomationId="CriticalityByFileList" Focusable="False">
                             <ItemsControl.ItemTemplate>

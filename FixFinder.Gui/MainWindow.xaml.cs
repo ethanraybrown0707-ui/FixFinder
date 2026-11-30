@@ -582,6 +582,7 @@ public partial class MainWindow : Window
             Language = _language,
             Expected = expected.IsEmpty ? null : expected,
             Cache = _analysisCache,
+            PastChecks = _chosenPath is { Length: > 0 } chosenFile ? _history.ChecksOf(chosenFile) : [],
             WindowsRunUntilClosed = _preferences.WindowsRunUntilClosed,
             NotesFirst = libraries.Note is { } librariesNote ? [librariesNote] : [],
         };
@@ -744,6 +745,13 @@ public partial class MainWindow : Window
         _criticality = (criticality, outOf, byFile);
     }
 
+    /// <summary>Says the program's historical risk under the criticality lists; nothing when it could not be measured.</summary>
+    private void ShowHistoricalRisk(string? historicalRisk)
+    {
+        HistoricalRiskText.Text = historicalRisk ?? "";
+        HistoricalRiskText.Visibility = historicalRisk is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     /// <summary>Lists how suspicious each function looks, the most first, closed until opened; hidden when none showed a signal.</summary>
     private void ShowSuspicion(IReadOnlyList<string> suspicion)
     {
@@ -821,6 +829,7 @@ public partial class MainWindow : Window
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowSuspicion(report.Suspicion);
+        ShowHistoricalRisk(report.HistoricalRisk);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 
@@ -953,6 +962,7 @@ public partial class MainWindow : Window
             CriticalityByFile = _criticality.ByFile,
             CriticalityMap = report.CriticalityMap,
             Suspicion = report.Suspicion,
+            HistoricalRisk = report.HistoricalRisk,
             Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
             Findings = [.. _findings.Select(row => row.Finding)],
             SinceLastCheck = _comparison,
@@ -1242,6 +1252,7 @@ public partial class MainWindow : Window
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowSuspicion(report.Suspicion);
+        ShowHistoricalRisk(report.HistoricalRisk);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 

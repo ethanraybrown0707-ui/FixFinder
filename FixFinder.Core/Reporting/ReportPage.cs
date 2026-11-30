@@ -68,6 +68,9 @@ public sealed record ReportPage
     /// <summary>How suspicious each function of the file checked looks, the most first, with the signals it showed.</summary>
     public IReadOnlyList<string> Suspicion { get; init; } = [];
 
+    /// <summary>The program's historical risk, from git's history of its file and Axiom's earlier checks of it.</summary>
+    public string? HistoricalRisk { get; init; }
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -189,6 +192,7 @@ public sealed record ReportPage
                 .Append("standard, and below that low.</p>\n<ul>\n");
             foreach (var critical in Criticality) page.Append("<li>").Append(Prose(critical)).Append("</li>\n");
             page.Append("</ul>\n");
+            if (HistoricalRisk is { } historicalRisk) page.Append("<p class=\"hint\">").Append(Prose(historicalRisk)).Append("</p>\n");
             if (CriticalityByFile.Count > 0)
             {
                 page.Append("<h3>By file</h3>\n<ul>\n");
