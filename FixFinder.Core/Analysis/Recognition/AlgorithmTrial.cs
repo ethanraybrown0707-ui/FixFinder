@@ -249,12 +249,12 @@ public static partial class AlgorithmTrial
         var roles = new List<(string Name, string? Role)>();
         foreach (var parameter in function.Parameters)
         {
-            if (parameter.Kind is ParameterKind.Rest or ParameterKind.Keywords || !Identifier().IsMatch(parameter.Name)) return null;
+            if (parameter.Kind is ParameterKind.Rest or ParameterKind.Keywords || !Identifier().IsMatch(IrText.AsWritten(parameter.Name))) return null;
             if (parameter.Name == recognition.List) roles.Add((parameter.Name, recognition.IsPalindromeTest ? "text" : "list"));
             else if (parameter.Name == recognition.Sought) roles.Add((parameter.Name, recognition.IsGivenANumber ? "number" : "sought"));
             else if (parameter.Name == recognition.FirstNumber) roles.Add((parameter.Name, "number"));
             else if (parameter.Name == recognition.SecondList) roles.Add((parameter.Name, "other"));
-            else if (LengthNames.Contains(parameter.Name)) roles.Add((parameter.Name, "length"));
+            else if (LengthNames.Contains(IrText.AsWritten(parameter.Name))) roles.Add((parameter.Name, "length"));
             else if (parameter.Default is not null) roles.Add((parameter.Name, null));
             else return null;
 

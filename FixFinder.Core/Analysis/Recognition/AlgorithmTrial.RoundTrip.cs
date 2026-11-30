@@ -96,7 +96,7 @@ public static partial class AlgorithmTrial
 
         foreach (var (parameter, position) in function.Parameters.Select((parameter, position) => (parameter, position)))
         {
-            if (parameter.Kind is ParameterKind.Rest or ParameterKind.Keywords || !Identifier().IsMatch(parameter.Name)) return null;
+            if (parameter.Kind is ParameterKind.Rest or ParameterKind.Keywords || !Identifier().IsMatch(IrText.AsWritten(parameter.Name))) return null;
 
             string? role = position == 0 ? "value" : sharedNames.Contains(parameter.Name) ? "key" : null;
             if (role is null && parameter.Default is null) return null;

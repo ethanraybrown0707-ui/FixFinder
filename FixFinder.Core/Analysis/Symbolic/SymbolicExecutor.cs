@@ -231,7 +231,7 @@ public sealed partial class SymbolicExecutor
                 continue;
             }
 
-            foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, $"`{parameter.Name}`", SymbolOrigin.Parameter, start, parameter.Name));
+            foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, Named(parameter.Name), SymbolOrigin.Parameter, start, parameter.Name));
 
             if (parameter.Default is Literal { Kind: LiteralKind.Null })
             {
@@ -239,7 +239,7 @@ public sealed partial class SymbolicExecutor
                 {
                     var none = start.Copy();
                     Set(none, parameter.Name, SymNull.Value);
-                    none.Facts = none.Facts.Add($"`{parameter.Name}` is {NullWord}");
+                    none.Facts = none.Facts.Add($"{Named(parameter.Name)} is {NullWord}");
                     none.NullParameters = none.NullParameters.Add(parameter.Name);
                     return none;
                 }).ToList();

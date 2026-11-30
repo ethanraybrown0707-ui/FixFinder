@@ -100,6 +100,7 @@ internal sealed class ExceptionFlow(IrFunction function, SourceLanguage language
         foreach (var (name, givenAt) in FirstGivenIn(attempt.Body))
         {
             if (givenBefore.Contains(name)) continue;
+            var shown = IrText.AsWritten(name);
 
             foreach (var handler in attempt.Handlers)
             {
@@ -107,18 +108,18 @@ internal sealed class ExceptionFlow(IrFunction function, SourceLanguage language
 
                 if (FirstRead(handler.Body, name) is { } readInHandler)
                     Report(UnassignedRule, readInHandler,
-                        $"`{name}` is only given a value inside the try block (line {givenAt.Line}), so if the error came before that line, `{name}` has no value " +
+                        $"`{shown}` is only given a value inside the try block (line {givenAt.Line}), so if the error came before that line, `{shown}` has no value " +
                         $"here - and reading it raises {Unbound}", Confidence.Likely);
                 else if (!Leaves(handler.Body) && !Gives(handler.Body, name) && FirstUnguardedRead(after, name) is { } readAfter)
                     Report(UnassignedRule, readAfter,
-                        $"`{name}` has no value here if the try block failed before line {givenAt.Line}: the except block on line {handler.Span.Line} carries on " +
+                        $"`{shown}` has no value here if the try block failed before line {givenAt.Line}: the except block on line {handler.Span.Line} carries on " +
                         $"without giving it one - and reading it raises {Unbound}", Confidence.Likely);
             }
 
             if (attempt.Finally.Count > 0 && FirstRead(attempt.Finally, name) is { } readInFinally)
                 Report(UnassignedRule, readInFinally,
-                    $"`{name}` is only given a value inside the try block (line {givenAt.Line}), and the finally block runs even when the try block failed before that " +
-                    $"line - then `{name}` has no value here, and reading it raises {Unbound}, hiding the error that stopped the try", Confidence.Likely);
+                    $"`{shown}` is only given a value inside the try block (line {givenAt.Line}), and the finally block runs even when the try block failed before that " +
+                    $"line - then `{shown}` has no value here, and reading it raises {Unbound}, hiding the error that stopped the try", Confidence.Likely);
         }
     }
 

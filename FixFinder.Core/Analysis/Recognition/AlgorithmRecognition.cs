@@ -265,6 +265,9 @@ public static partial class AlgorithmRecognition
     /// <summary>An expression as the code writes it: items.get(j), where it was read as items[j].</summary>
     private static string Shown(Expr expression) => _writtenAs?.GetValueOrDefault(expression) ?? Unbracketed(expression);
 
+    /// <summary>A variable as the code names it: items, where the IR names it items' to keep it apart from an outer items.</summary>
+    private static string Shown(string variable) => IrText.AsWritten(variable);
+
     /// <summary>
     /// An expression as it is usually written: a sum or difference taken further left to right with no brackets round
     /// its first part - len(items) - 1 - i, not (len(items) - 1) - i - inside an item's position too.
@@ -272,12 +275,12 @@ public static partial class AlgorithmRecognition
     private static string Unbracketed(Expr expression) => expression switch
     {
         Binary { Operator: BinaryOperator.Add or BinaryOperator.Subtract, Left: Binary { Operator: BinaryOperator.Add or BinaryOperator.Subtract } first, Right: var then } chain =>
-            $"{Unbracketed(first)} {(chain.Operator == BinaryOperator.Add ? "+" : "-")} {(then is Binary ? $"({IrText.Of(then)})" : IrText.Of(then))}",
-        ElementAccess { Target: var list, Key: var position } => $"{IrText.Of(list)}[{Unbracketed(position)}]",
+            $"{Unbracketed(first)} {(chain.Operator == BinaryOperator.Add ? "+" : "-")} {(then is Binary ? $"({IrText.AsWritten(then)})" : IrText.AsWritten(then))}",
+        ElementAccess { Target: var list, Key: var position } => $"{IrText.AsWritten(list)}[{Unbracketed(position)}]",
         // Sums, products and remainders are worked out before a comparison in every language read: a % b != 0.
         Binary { Operator: var compared, Left: var left, Right: var right } when ComparisonWords.TryGetValue(compared, out var word) =>
             $"{Compared(left)} {word} {Compared(right)}",
-        _ => IrText.Of(expression),
+        _ => IrText.AsWritten(expression),
     };
 
     private static readonly Dictionary<BinaryOperator, string> ComparisonWords = new()
@@ -291,8 +294,8 @@ public static partial class AlgorithmRecognition
     {
         Binary { Operator: BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply or BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo } =>
             Unbracketed(side),
-        Binary => $"({IrText.Of(side)})",
-        _ => IrText.Of(side),
+        Binary => $"({IrText.AsWritten(side)})",
+        _ => IrText.AsWritten(side),
     };
 
     /// <summary>
@@ -320,7 +323,7 @@ public static partial class AlgorithmRecognition
             Call { Callee: Member { Target: Name { Identifier: "Objects" } }, Arguments: [var one, var other] } => $"Objects.equals({Shown(one.Value)}, {Shown(other.Value)})",
             Call { Callee: Member { Target: var owner, MemberName: var method }, Arguments: var given } =>
                 $"{Shown(owner)}.{method}({string.Join(", ", given.Select(argument => Shown(argument.Value)))})",
-            _ => IrText.Of(expression),
+            _ => IrText.AsWritten(expression),
         };
         _writtenAs?.TryAdd(read, written);
         return read;
@@ -404,8 +407,8 @@ public static partial class AlgorithmRecognition
                 if (!writes.Any(write => write.Name == low && Mentions(write.Value, mid)) || !writes.Any(write => write.Name == high && Mentions(write.Value, mid))) continue;
 
                 return new Found(loop.Span.Line, "a binary search",
-                    $"it keeps a range from `{low}` to `{high}`, looks at its middle, `{mid}`, compares `{Shown(probed)}` with what it looks for, " +
-                    $"and moves `{low}` or `{high}` past the middle, halving the range each time round",
+                    $"it keeps a range from `{Shown(low)}` to `{Shown(high)}`, looks at its middle, `{Shown(mid)}`, compares `{Shown(probed)}` with what it looks for, " +
+                    $"and moves `{Shown(low)}` or `{Shown(high)}` past the middle, halving the range each time round",
                     "A binary search looks at no more than about log2(n) items of n, but finds what it looks for only in a list that is in order.",
                     NameOf(probed.Target), SoughtBeside(inside, probed))
                 {
@@ -444,7 +447,7 @@ public static partial class AlgorithmRecognition
                     if (!isTheItem || IrWalk.Names(sought).Any(changedInLoop.Contains)) continue;
 
                     // Read by position, the list is the one the position is taken into, not the range of positions gone through.
-                    var over = looked is ElementAccess { Target: var list } ? $"`{IrText.Of(list)}`" : loop is ForEach { Items: var items } ? $"`{IrText.Of(items)}`" : "the list";
+                    var over = looked is ElementAccess { Target: var list } ? $"`{IrText.AsWritten(list)}`" : loop is ForEach { Items: var items } ? $"`{IrText.AsWritten(items)}`" : "the list";
                     return new Found(loop.Span.Line, "a linear search",
                         $"it goes through {over} one item at a time and stops at the first, `{Shown(looked)}`, that equals `{Shown(sought)}`",
                         "A linear search needs no order, and looks at every item when what it looks for is not there - n looks for n items.",
@@ -477,7 +480,7 @@ public static partial class AlgorithmRecognition
                     if (!Swaps(IrWalk.Statements(check.Then).ToList()).Any(swap => SamePair(swap, first, second))) continue;
 
                     return new Found(outer.Span.Line, "a bubble sort",
-                        $"it goes over `{IrText.Of(first.Target)}` again and again, and wherever two neighbours, `{Shown(first)}` and `{Shown(second)}`, " +
+                        $"it goes over `{IrText.AsWritten(first.Target)}` again and again, and wherever two neighbours, `{Shown(first)}` and `{Shown(second)}`, " +
                         "are out of order, swaps them",
                         "A bubble sort compares about half of n squared pairs of n items, so it slows down fast as the list grows.",
                         NameOf(first.Target));
@@ -519,7 +522,7 @@ public static partial class AlgorithmRecognition
                     if (swap.First is null) continue;
 
                     return new Found(outer.Span.Line, "a selection sort",
-                        $"for each position `{at}` it looks through the rest for the item that should come first, keeping its position in `{chosen}`, " +
+                        $"for each position `{Shown(at)}` it looks through the rest for the item that should come first, keeping its position in `{Shown(chosen)}`, " +
                         $"then swaps `{Shown(swap.First)}` and `{Shown(swap.Second)}`",
                         "A selection sort compares about half of n squared pairs of n items, however ordered they already are, but swaps at most n - 1 times.",
                         swap.First is ElementAccess { Target: var swapped } ? NameOf(swapped) : null);
@@ -557,8 +560,8 @@ public static partial class AlgorithmRecognition
                     if (!afterInner.Any(write => write.Target is ElementAccess { Target: var into } && IrText.Of(into) == list && write.Value is Name { Identifier: var back } && back == key)) continue;
 
                     return new Found(outer.Span.Line, "an insertion sort",
-                        $"it takes each item out into `{key}`, moves the items before it that should come after it one place along, " +
-                        $"`{(shift.Assigned is { } assigned && _writtenAs?.GetValueOrDefault(assigned) is { } call ? call : $"{Shown(shift.Target)} = {Shown(shift.Value)}")}`, and puts `{key}` back in the gap",
+                        $"it takes each item out into `{Shown(key)}`, moves the items before it that should come after it one place along, " +
+                        $"`{(shift.Assigned is { } assigned && _writtenAs?.GetValueOrDefault(assigned) is { } call ? call : $"{Shown(shift.Target)} = {Shown(shift.Value)}")}`, and puts `{Shown(key)}` back in the gap",
                         "An insertion sort is quick on a list that is nearly in order, and compares about half of n squared pairs of n items on one in reverse order.",
                         NameOf(((ElementAccess)taken.Value).Target));
                 }
@@ -595,9 +598,9 @@ public static partial class AlgorithmRecognition
                     if (list is null) continue;
 
                     return new Found(loop.Span.Line, largest ? LargestSearch : SmallestSearch,
-                        $"it goes through `{Shown(list)}` and keeps the {(largest ? "largest" : "smallest")} item it has seen in `{best}`, putting each " +
+                        $"it goes through `{Shown(list)}` and keeps the {(largest ? "largest" : "smallest")} item it has seen in `{Shown(best)}`, putting each " +
                         $"{(largest ? "larger" : "smaller")} one, `{Shown(item)}`, there",
-                        $"It looks at each item once, n looks for n items. What `{best}` starts at has to be an item of the list - a start of 0 " +
+                        $"It looks at each item once, n looks for n items. What `{Shown(best)}` starts at has to be an item of the list - a start of 0 " +
                         $"stays the {(largest ? "largest of a list all below zero" : "smallest of a list all above zero")}.",
                         NameOf(list))
                     {
@@ -635,7 +638,7 @@ public static partial class AlgorithmRecognition
                 if (!check.Then.Any(statement => statement is Return { Value: Literal { Kind: LiteralKind.Boolean, Value: false } })) continue;
 
                 return new Found(loop.Span.Line, PrimeTest,
-                    $"it tries each `{divisor}` as a divisor of `{number}`, and says `{number}` is not prime at the first that divides it exactly, " +
+                    $"it tries each `{Shown(divisor)}` as a divisor of `{Shown(number)}`, and says `{Shown(number)}` is not prime at the first that divides it exactly, " +
                     $"`{Shown(remainder)} == 0`",
                     "Trying divisors up to the square root of n is enough - a number with a factor above that has one below it too - and " +
                     "0 and 1 are not prime, which a prime test has to say for itself.",
@@ -680,7 +683,7 @@ public static partial class AlgorithmRecognition
             var asWritten = written.Count == 1 ? written[0] : $"{string.Join(", ", written.SkipLast(1))} and {written[^1]}";
 
             return new Found(byFour.Span.Line, LeapYearTest,
-                $"it asks whether {whichDivide} `{parameter.Name}` - {asWritten}",
+                $"it asks whether {whichDivide} `{Shown(parameter.Name)}` - {asWritten}",
                 "A year is a leap year when 4 divides it - but not when 100 does as well, unless 400 does too: 2024 and 2000 were " +
                 "leap years, 2023 and 1900 were not.",
                 Sought: parameter.Name)
@@ -717,7 +720,7 @@ public static partial class AlgorithmRecognition
                 continue;
 
             return new Found(leave.Span.Line, Factorial,
-                $"it gives back `{number}` times itself called with one less, `{Shown(product)}`",
+                $"it gives back `{Shown(number)}` times itself called with one less, `{Shown(product)}`",
                 FactorialAdvice, Sought: number);
         }
 
@@ -741,9 +744,9 @@ public static partial class AlgorithmRecognition
 
                 // while n > 1: product *= n; n -= 1 - the number itself is counted down to the end.
                 var howItRuns = multiplier == number
-                    ? $"it multiplies `{name}` by `{number}` each time round as `{number}` is counted down one at a time"
-                    : $"it multiplies `{name}` by each `{multiplier}` in turn as `{multiplier}` runs to `{number}`";
-                return new Found(loop.Span.Line, Factorial, $"{howItRuns}, and gives back `{name}`", FactorialAdvice, Sought: number);
+                    ? $"it multiplies `{Shown(name)}` by `{Shown(number)}` each time round as `{Shown(number)}` is counted down one at a time"
+                    : $"it multiplies `{Shown(name)}` by each `{Shown(multiplier)}` in turn as `{Shown(multiplier)}` runs to `{Shown(number)}`";
+                return new Found(loop.Span.Line, Factorial, $"{howItRuns}, and gives back `{Shown(name)}`", FactorialAdvice, Sought: number);
             }
         }
 
@@ -777,7 +780,7 @@ public static partial class AlgorithmRecognition
                     continue;
 
                 return new Found(loop.Span.Line, Reversal,
-                    $"it swaps `{Shown(first)}` and `{Shown(second)}`, from the two ends of `{list}` in towards its middle",
+                    $"it swaps `{Shown(first)}` and `{Shown(second)}`, from the two ends of `{Shown(list)}` in towards its middle",
                     ReversalAdvice, List: list);
             }
 
@@ -788,7 +791,7 @@ public static partial class AlgorithmRecognition
                     built != list && returned.Contains(built) && GoesBack(loop, position))
                 {
                     return new Found(loop.Span.Line, Reversal,
-                        $"it goes back through the positions of `{list}` from the last, adding each `{Shown(taken)}` to `{built}`, and gives back `{built}`",
+                        $"it goes back through the positions of `{Shown(list)}` from the last, adding each `{Shown(taken)}` to `{Shown(built)}`, and gives back `{Shown(built)}`",
                         ReversalAdvice, List: list);
                 }
 
@@ -800,7 +803,7 @@ public static partial class AlgorithmRecognition
                      method == "unshift" && given is [{ Value: Name { Identifier: var only } }] && only == item))
                 {
                     return new Found(loop.Span.Line, Reversal,
-                        $"it puts each `{item}` of `{walked}` first in `{front}`, and gives back `{front}`",
+                        $"it puts each `{Shown(item)}` of `{Shown(walked)}` first in `{Shown(front)}`, and gives back `{Shown(front)}`",
                         ReversalAdvice, List: walked);
                 }
             }
@@ -813,7 +816,7 @@ public static partial class AlgorithmRecognition
                     built != list && returned.Contains(built) && stepped.Contains(position) && !CountedDown(loop, position) && Mirrors(mirrored, position))
                 {
                     return new Found(loop.Span.Line, Reversal,
-                        $"it copies `{Shown(copied)}` into `{Shown(placed)}` for each `{position}`, and gives back `{built}`",
+                        $"it copies `{Shown(copied)}` into `{Shown(placed)}` for each `{Shown(position)}`, and gives back `{Shown(built)}`",
                         ReversalAdvice, List: list);
                 }
             }
@@ -878,7 +881,7 @@ public static partial class AlgorithmRecognition
                 called == function.Name && divisor == second && divided == first && by == second)
             {
                 return new Found(leave.Span.Line, GreatestCommonDivisor,
-                    $"it gives back itself called with `{second}` and the remainder of `{first}` divided by it, `{Shown(remainder)}`",
+                    $"it gives back itself called with `{Shown(second)}` and the remainder of `{Shown(first)}` divided by it, `{Shown(remainder)}`",
                     GreatestCommonDivisorAdvice, Sought: second) { FirstNumber = first };
             }
         }
@@ -899,8 +902,8 @@ public static partial class AlgorithmRecognition
                     continue;
 
                 return new Found(loop.Span.Line, GreatestCommonDivisor,
-                    $"while `{Shown(test)}`, it takes the remainder of `{divided}` divided by `{divisor}`, `{Shown(remainder)}`, each time round, " +
-                    $"and gives back `{string.Join("` or `", new[] { divided, divisor }.Where(returned.Contains))}`",
+                    $"while `{Shown(test)}`, it takes the remainder of `{Shown(divided)}` divided by `{Shown(divisor)}`, `{Shown(remainder)}`, each time round, " +
+                    $"and gives back `{string.Join("` or `", new[] { divided, divisor }.Where(returned.Contains).Select(name => Shown(name)))}`",
                     GreatestCommonDivisorAdvice, Sought: second) { FirstNumber = first };
             }
         }
@@ -952,8 +955,8 @@ public static partial class AlgorithmRecognition
                     (returnedNames.Contains(left) || returnedNames.Contains(right)))
                 {
                     return new Found(loop.Span.Line, Fibonacci,
-                        $"it keeps two numbers, `{left}` and `{right}`, and works out the next as their sum, `{Shown(pair)}`, each time round, " +
-                        $"giving back `{string.Join("` or `", new[] { left, right }.Where(returnedNames.Contains))}`",
+                        $"it keeps two numbers, `{Shown(left)}` and `{Shown(right)}`, and works out the next as their sum, `{Shown(pair)}`, each time round, " +
+                        $"giving back `{string.Join("` or `", new[] { left, right }.Where(returnedNames.Contains).Select(name => Shown(name)))}`",
                         FibonacciAdvice, Sought: number);
                 }
             }
@@ -965,7 +968,7 @@ public static partial class AlgorithmRecognition
                     one == kept && other == kept && returned.Any(value => value is ElementAccess { Target: Name { Identifier: var given } } && given == kept))
                 {
                     return new Found(loop.Span.Line, Fibonacci,
-                        $"it adds to `{kept}` the sum of its two items before, `{Shown(pair)}`, each time round, and gives back an item of `{kept}`",
+                        $"it adds to `{Shown(kept)}` the sum of its two items before, `{Shown(pair)}`, each time round, and gives back an item of `{Shown(kept)}`",
                         FibonacciAdvice, Sought: number);
                 }
             }
@@ -1016,14 +1019,14 @@ public static partial class AlgorithmRecognition
                 if (intoWhenTrue is null || intoWhenTrue != intoWhenFalse) continue;
                 var filled = parameters.Contains(intoWhenTrue) && intoWhenTrue != compared.one && intoWhenTrue != compared.other;
                 if (!givenBack.TryGetValue(intoWhenTrue, out var given) && !filled) continue;
-                var ending = given is not null ? $"gives back `{Shown(given)}`" : $"leaves them in `{intoWhenTrue}`, which it was given";
+                var ending = given is not null ? $"gives back `{Shown(given)}`" : $"leaves them in `{Shown(intoWhenTrue)}`, which it was given";
 
                 var (first, second) = function.Parameters.Select(parameter => parameter.Name).ToList().IndexOf(compared.one) <
                                       function.Parameters.Select(parameter => parameter.Name).ToList().IndexOf(compared.other)
                     ? (compared.one, compared.other) : (compared.other, compared.one);
                 return new Found(loop.Span.Line, Merge,
                     $"while both have items left, it compares `{Shown(compared.oneItem)}` with `{Shown(compared.otherItem)}` and puts one of them in " +
-                    $"`{intoWhenTrue}` each time round, and {ending}",
+                    $"`{Shown(intoWhenTrue)}` each time round, and {ending}",
                     "Merging two lists in order takes the smaller front item each time, until one list runs out - and then the rest of " +
                     "the other, which the loop stopped before: without it, those items are lost.",
                     List: first)
@@ -1091,7 +1094,7 @@ public static partial class AlgorithmRecognition
                     continue;
 
                 return new Found(loop.Span.Line, InOrderTest,
-                    $"it compares each item of `{list}` with the next, `{Shown(left)}` with `{Shown(right)}`, and says it is not in order at the first pair where `{Shown(compare)}`",
+                    $"it compares each item of `{Shown(list)}` with the next, `{Shown(left)}` with `{Shown(right)}`, and says it is not in order at the first pair where `{Shown(compare)}`",
                     "A list is in order when every item and the one after it are - so the loop has to reach the last pair, and say the list is in " +
                     "order only after it has looked at them all, not at the first pair that is.",
                     List: list)
@@ -1137,7 +1140,7 @@ public static partial class AlgorithmRecognition
                     continue;
 
                 return new Found(loop.Span.Line, PalindromeTest,
-                    $"it compares `{Shown(left)}` with `{Shown(right)}`, from the two ends of `{word}` in towards its middle, and says it is not a " +
+                    $"it compares `{Shown(left)}` with `{Shown(right)}`, from the two ends of `{Shown(word)}` in towards its middle, and says it is not a " +
                     "palindrome at the first pair that differ",
                     PalindromeAdvice, List: word)
                 {
@@ -1189,7 +1192,7 @@ public static partial class AlgorithmRecognition
         if (!words.Any(AverageWords.Contains) || words.Any(NotTheArithmeticMean.Contains)) return null;
         if (function.Parameters is not [{ Default: null, Kind: ParameterKind.Normal, Name: var list }]) return null;
 
-        var said = $"its name says it gives an average, and it adds up the items of `{list}`";
+        var said = $"its name says it gives an average, and it adds up the items of `{Shown(list)}`";
         foreach (var call in statements.SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>())
         {
             if (call is { Callee: Name { Identifier: "sum" }, Arguments: [{ Value: Name { Identifier: var summed } }] } && summed == list)
@@ -1210,7 +1213,7 @@ public static partial class AlgorithmRecognition
                                         item is ElementAccess { Target: Name { Identifier: var indexed }, Key: Name key } && indexed == list && stepped.Contains(key.Identifier);
                 if (!isAnItemOfTheList) continue;
 
-                return new Found(loop.Span.Line, Average, $"{said}, adding each to `{total}`", AverageAdvice, list);
+                return new Found(loop.Span.Line, Average, $"{said}, adding each to `{Shown(total)}`", AverageAdvice, list);
             }
         }
 
@@ -1240,7 +1243,7 @@ public static partial class AlgorithmRecognition
             Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual or BinaryOperator.And or BinaryOperator.Or });
 
         return new Found(remainder.Span.Line, even ? EvenTest : OddTest,
-            $"its name says it tells whether a number is {(even ? "even" : "odd")}, and it takes `{Shown(remainder)}`, the remainder of `{number}` after dividing by 2",
+            $"its name says it tells whether a number is {(even ? "even" : "odd")}, and it takes `{Shown(remainder)}`, the remainder of `{Shown(number)}` after dividing by 2",
             ParityAdvice, Sought: number)
         {
             Gives = yesOrNo ? SearchGives.Truth : null,
@@ -1439,8 +1442,8 @@ public static partial class AlgorithmRecognition
             {
                 var atOne = new ElementAccess(swapCall.Span, list.Value, one.Value);
                 var atOther = new ElementAccess(swapCall.Span, list.Value, other.Value);
-                _writtenAs?.TryAdd(atOne, $"{IrText.Of(list.Value)}.get({IrText.Of(one.Value)})");
-                _writtenAs?.TryAdd(atOther, $"{IrText.Of(list.Value)}.get({IrText.Of(other.Value)})");
+                _writtenAs?.TryAdd(atOne, $"{IrText.AsWritten(list.Value)}.get({IrText.AsWritten(one.Value)})");
+                _writtenAs?.TryAdd(atOther, $"{IrText.AsWritten(list.Value)}.get({IrText.AsWritten(other.Value)})");
                 yield return (atOne, atOther);
             }
 

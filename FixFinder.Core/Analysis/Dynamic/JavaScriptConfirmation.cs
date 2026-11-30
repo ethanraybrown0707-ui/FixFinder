@@ -82,7 +82,7 @@ public static partial class JavaScriptConfirmation
         var arguments = new List<string>();
         foreach (var parameter in function.Parameters)
         {
-            if (parameter.Kind != ParameterKind.Normal || !Identifier().IsMatch(parameter.Name)) return null;
+            if (parameter.Kind != ParameterKind.Normal || !Identifier().IsMatch(IrText.AsWritten(parameter.Name))) return null;
             var value = finding.WitnessValues!.FirstOrDefault(witnessed => witnessed.Parameter == parameter.Name) is { } given ? JavaScriptValue(given) : "undefined";
             if (value is null) return null;
             arguments.Add(value);

@@ -137,14 +137,18 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         _taken.UnionWith(_scopes[0].Values);
     }
 
-    /// <summary>Gives a name declared again inside a block a name of its own, so the outer one keeps its value.</summary>
+    /// <summary>
+    /// Gives a name declared again inside a block a name of its own, so the outer one keeps its value: the name with a mark
+    /// for each name of it already taken, options' and then options''. What is shown takes the marks away again - see
+    /// <see cref="IrText.AsWritten(string)"/>.
+    /// </summary>
     private string Declare(string name)
     {
         if (name == "_") return name;
         if (_scopes[^1].TryGetValue(name, out var already)) return already;
 
         var ir = name;
-        while (!_taken.Add(ir)) ir += "'";
+        while (!_taken.Add(ir)) ir += IrText.DeclaredAgain;
 
         _scopes[^1][name] = ir;
         return ir;

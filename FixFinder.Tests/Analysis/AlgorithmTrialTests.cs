@@ -239,6 +239,24 @@ public class AlgorithmTrialTests : IDisposable
         Assert.All(outcome.Findings, finding => Assert.Equal(Confidence.Certain, finding.Confidence));
     }
 
+    /// <summary>
+    /// A sort whose parameter hides a list of the file - items, beside an items at the top - has the parameter read under a
+    /// name of its own, items', which is no JavaScript name, so the sort was never called, and what it was recognised by
+    /// said items'. It is called, and said by the name the code gives it.
+    /// </summary>
+    [Fact]
+    public async Task AJavaScriptSortWhoseParameterHidesAListOfTheFileIsCalledAndSaidByItsOwnName()
+    {
+        const string code = "const items = [5, 2, 9, 1];\n\nfunction bubble(items) {\n    for (let i = 0; i < items.length - 1; i++) {\n        for (let j = 0; j < items.length - 1 - i; j++) {\n            if (items[j] > items[j + 1]) {\n                [items[j], items[j + 1]] = [items[j + 1], items[j]];\n            }\n        }\n    }\n    return items;\n}\n\nconsole.log(bubble(items));\n";
+        if (await TriedAsync("sort.js", code) is not { } outcome) return;
+
+        var seen = Assert.Single(outcome.Seen);
+        Assert.StartsWith("it goes over `items` again and again", seen.HowItWorks);
+        Assert.DoesNotContain("items'", seen.Said);
+        Assert.Equal("Called with 10 lists of Axiom's own - empty, of one item, in order, in reverse order, with repeats and below zero - it gave each back in order, with the same items.", seen.Tried);
+        Assert.Empty(outcome.Findings);
+    }
+
     /// <summary>The same three searches written in JavaScript: the one that never ends is left when its run's time is up.</summary>
     [Fact]
     public async Task AJavaScriptSearchThatMissesAValueIsShownItAndOneThatNeverEndsIsLeftUntried()

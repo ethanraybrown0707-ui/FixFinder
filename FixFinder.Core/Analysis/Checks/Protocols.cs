@@ -188,7 +188,7 @@ public sealed class Protocols(
         switch (block.Terminator)
         {
             case Branch branch:
-                if (branch.Condition is MoreItems { Items: Name { Identifier: var items } } more) Use(state, items, more.Span, $"the loop over `{items}`", reporting);
+                if (branch.Condition is MoreItems { Items: Name { Identifier: var items } } more) Use(state, items, more.Span, $"the loop over `{IrText.AsWritten(items)}`", reporting);
                 Uses(state, branch.Condition, reporting);
                 break;
 
@@ -223,7 +223,7 @@ public sealed class Protocols(
                     : "so the file stays open until the program ends";
 
                 report(opened.Kind == Resource.File ? "analysis-resource-not-closed" : "analysis-connection-not-closed", opened.At,
-                    $"`{name}`, opened here, is still open {(everyWay ? "" : "on some ways ")}when the function returns on line {leave.Span.Line}, and nothing " +
+                    $"`{IrText.AsWritten(name)}`, opened here, is still open {(everyWay ? "" : "on some ways ")}when the function returns on line {leave.Span.Line}, and nothing " +
                     $"else was given it to close - {consequence}. {CloseAdviceFor(opened.Kind)}",
                     IsPython ? Severity.Suggestion : Severity.Warning, Confidence.Likely);
             }
@@ -263,13 +263,13 @@ public sealed class Protocols(
         if (earlier.Count == state[thread].Count)
         {
             report("analysis-thread-started-twice", start.Span,
-                $"`{quote(start)}` starts `{thread}` again, but it was already started on line {lines}, and a thread can only be started once - this fails with {failure}. " +
+                $"`{quote(start)}` starts `{IrText.AsWritten(thread)}` again, but it was already started on line {lines}, and a thread can only be started once - this fails with {failure}. " +
                 "Make a new thread for each piece of work", Severity.Error, Confidence.Certain);
         }
         else
         {
             report("analysis-thread-started-twice", start.Span,
-                $"`{quote(start)}` can start `{thread}` a second time - it may already have been started on line {lines}, as on a second time round a loop - and a " +
+                $"`{quote(start)}` can start `{IrText.AsWritten(thread)}` a second time - it may already have been started on line {lines}, as on a second time round a loop - and a " +
                 $"thread can only be started once: that fails with {failure}. Make a new thread for each piece of work", Severity.Error, Confidence.Likely);
         }
     }
@@ -286,7 +286,7 @@ public sealed class Protocols(
         };
 
         report("analysis-join-before-start", join.Span,
-            $"`{quote(join)}` waits for `{thread}`, which has not been started - {what}. Call `{thread}.{(language == SourceLanguage.CSharp ? "Start" : "start")}()` first",
+            $"`{quote(join)}` waits for `{IrText.AsWritten(thread)}`, which has not been started - {what}. Call `{IrText.AsWritten(thread)}.{(language == SourceLanguage.CSharp ? "Start" : "start")}()` first",
             severity, Confidence.Certain);
     }
 
@@ -449,7 +449,7 @@ public sealed class Protocols(
         if (expression is Call { Callee: Member { Target: Name { Identifier: var owner }, MemberName: var method } } call)
             Use(state, owner, call.Span, $"`{quote(call)}`", reporting && method is not ("close" or "Close" or "Dispose" or "closed"), method);
 
-        if (expression is NextItem { Items: Name { Identifier: var items } } next) Use(state, items, next.Span, $"the loop over `{items}`", reporting);
+        if (expression is NextItem { Items: Name { Identifier: var items } } next) Use(state, items, next.Span, $"the loop over `{IrText.AsWritten(items)}`", reporting);
 
         foreach (var child in IrWalk.Children(expression)) Uses(state, child, reporting);
     }
@@ -461,7 +461,7 @@ public sealed class Protocols(
         if (marks.All(m => m.Phase == Phase.Unconnected) && method is { } talking && SendsOrReceives(talking) && _reported.Add(span))
         {
             report("analysis-used-before-connect", span,
-                $"`{name}` was made on line {marks.Min(m => m.Line)} and is not connected yet, so {what} fails with {NotConnected(talking)}",
+                $"`{IrText.AsWritten(name)}` was made on line {marks.Min(m => m.Line)} and is not connected yet, so {what} fails with {NotConnected(talking)}",
                 Severity.Error, Confidence.Certain);
             return;
         }
@@ -482,7 +482,7 @@ public sealed class Protocols(
         };
 
         report(kind == Resource.File ? "analysis-used-after-close" : "analysis-connection-used-after-close", span,
-            $"`{name}` was closed on line {string.Join(" or ", closedAt)}, so {what} fails with {failure}", Severity.Error, Confidence.Certain);
+            $"`{IrText.AsWritten(name)}` was closed on line {string.Join(" or ", closedAt)}, so {what} fails with {failure}", Severity.Error, Confidence.Certain);
     }
 
     /// <summary>What sends or receives on a socket - which a socket not yet connected refuses; bind, listen and their like do not.</summary>
@@ -515,7 +515,7 @@ public sealed class Protocols(
                 if (!_reported.Add(held.At)) continue;
                 var lockName = name.StartsWith("monitor ", StringComparison.Ordinal) ? name["monitor ".Length..] : name;
                 report("analysis-lock-not-released", held.At,
-                    $"The lock `{lockName}` taken here is still held when the function returns on line {leave.Span.Line}, so everything else that needs it waits for ever",
+                    $"The lock `{IrText.AsWritten(lockName)}` taken here is still held when the function returns on line {leave.Span.Line}, so everything else that needs it waits for ever",
                     Severity.Warning, Confidence.Likely);
             }
         }
@@ -535,7 +535,7 @@ public sealed class Protocols(
 
             var lockName = name.StartsWith("monitor ", StringComparison.Ordinal) ? name["monitor ".Length..] : name;
             report("analysis-lock-not-released", held.At,
-                $"If `{quote(call)}` throws, the lock `{lockName}` taken here is never released - release it in a finally block",
+                $"If `{quote(call)}` throws, the lock `{IrText.AsWritten(lockName)}` taken here is never released - release it in a finally block",
                 Severity.Warning, Confidence.Possible);
         }
     }

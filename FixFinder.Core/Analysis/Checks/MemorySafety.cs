@@ -282,9 +282,9 @@ public sealed class MemorySafety(
 
     /// <summary>
     /// A variable or field as the code writes it. A variable declared again inside a block has a ' after its name in the
-    /// IR, which no C name can contain, so taking it off gives back the name the code uses.
+    /// IR, which no C name can contain, so taking it off gives back the name the code uses - see IrText.AsWritten.
     /// </summary>
-    private string Shown(string path) => _shown.GetValueOrDefault(path) ?? path.TrimEnd('\'');
+    private string Shown(string path) => _shown.GetValueOrDefault(path) ?? IrText.AsWritten(path);
 
     /// <summary>A pointer given a new value: whatever was freed through its old value no longer has anything to do with it.</summary>
     private static void Rewritten(State state, string path)
@@ -403,7 +403,7 @@ public sealed class MemorySafety(
                 break;
 
             case Name name:
-                Reading(state, name.Identifier, name.Span, $"`{name.Identifier}`", reporting, whole: true);
+                Reading(state, name.Identifier, name.Span, $"`{Shown(name.Identifier)}`", reporting, whole: true);
                 break;
         }
 

@@ -92,7 +92,7 @@ public static partial class Confirmation
 
             var literal = "{" + string.Join(", ", arguments.Select(v => $"'{v.Parameter}': {Literal(v)}")) + "}";
             trace = await PythonProbe.CallAsync(interpreter, file, finding.Function, literal, input, RunTimeout, cancellationToken, finding.Span.Line);
-            ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{v.Parameter}={Literal(v)}"))})`";
+            ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{IrText.AsWritten(v.Parameter!)}={Literal(v)}"))})`";
         }
 
         // A function called with every value the failing way turns on, that raised nothing and did not end the program: the line

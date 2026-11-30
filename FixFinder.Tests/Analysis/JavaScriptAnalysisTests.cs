@@ -1,6 +1,8 @@
+using System.Text.RegularExpressions;
 using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Analysis.Ir;
+using FixFinder.Core.Analysis.Recognition;
 using FixFinder.Core.Checking;
 using Xunit.Abstractions;
 
@@ -316,5 +318,115 @@ public class JavaScriptAnalysisTests(ITestOutputHelper output) : IDisposable
         foreach (var name in new[] { "double", "triple" })
             Assert.Equal("value", read.Program.AllFunctions.Single(each => each.Name == name).Parameters.Single().Name);
         Assert.Contains("total'", IrWalk.LocalNames(read.Program.AllFunctions.Single(each => each.Name == "double")));
+    }
+
+    /// <summary>
+    /// A function written inside another, each with a parameter options it tests against null. The reader names the inner
+    /// one options', so the two stay apart, and what was worked out about it said "`options'` is null" - in npm's diff.js,
+    /// where functions inside one another each have an options, "`options''''''''''''` is null". It is said by the name the
+    /// code gives it, while the IR and the values to run it with keep the name of its own.
+    /// </summary>
+    [Fact]
+    public async Task AParameterThatHidesAnOuterOneIsSaidByTheNameTheCodeGivesIt()
+    {
+        const string code = """
+            function describe(options) {
+                function measure(options) {
+                    if (options === null) {
+                        console.log("no options to measure");
+                    }
+                    return options.size;
+                }
+
+                if (options === null) {
+                    console.log("no options to describe");
+                }
+                return measure(options) + options.name;
+            }
+
+            console.log(describe({ size: 3, name: "box" }));
+            """;
+
+        var (program, findings) = await CheckAsync(code);
+
+        Assert.Equal("options'", program.AllFunctions.Single(each => each.Name == "measure").Parameters.Single().Name);
+        var inner = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used" && finding.Span.Line == 6);
+        Assert.Equal("`options` is null", inner.Witness);
+        Assert.Contains("for example when `options` is null", inner.Message);
+        Assert.Equal("options'", Assert.Single(inner.WitnessValues!).Parameter);
+    }
+
+    /// <summary>
+    /// Names the program declares at its top, each hidden inside a function by one of the function's own - names, found,
+    /// stack and i - which the reader names names', found', stack' and i'. Each finding, the change offered for it and what a
+    /// function is recognised as name them as the code does; the change makes a set from names, where a line naming names'
+    /// would not even be JavaScript.
+    /// </summary>
+    [Fact]
+    public async Task NamesAFunctionHidesFromTheModuleAreShownAsTheCodeWritesThem()
+    {
+        const string code = """
+            let names = [];
+            let found = false;
+            let stack = [];
+            let i = 0;
+
+            function countKnown(people) {
+                const names = ["ada", "grace", "alan"];
+                let found = 0;
+                for (const person of people) {
+                    if (names.includes(person)) {
+                        found++;
+                    }
+                }
+                return found;
+            }
+
+            function report(marks, wanted) {
+                let found = false;
+                for (const mark of marks) {
+                    if (mark === wanted) {
+                        console.log("found it");
+                    }
+                }
+                if (found) {
+                    return "present";
+                }
+                return "missing";
+            }
+
+            function position(stack, wanted) {
+                for (let i = 0; i < stack.length; i++) {
+                    if (stack[i] === wanted) {
+                        return i;
+                    }
+                }
+                return -1;
+            }
+
+            console.log(countKnown(["ada"]), report([1, 2], 2), position([3, 4], 4), names, found, stack, i);
+            """;
+
+        var (program, findings) = await CheckAsync(code);
+        var recognised = AlgorithmRecognition.Of(program);
+        foreach (var seen in recognised) output.WriteLine($"{seen.Line} {seen.Said}");
+
+        Assert.Contains("names'", IrWalk.LocalNames(program.AllFunctions.Single(each => each.Name == "countKnown")));
+
+        var search = Assert.Single(findings, finding => finding.CheckId == PerformanceChecks.RepeatedSearchRule);
+        Assert.StartsWith("`names` is ", search.Message);
+        Assert.Equal("    const namesSet = new Set(names);",Assert.IsType<FixFinder.Core.LocalFixes.LocalFix>(search.Fix).NewLines[0]);
+
+        var flag = Assert.Single(findings, finding => finding.CheckId == "analysis-flag-never-set");
+        Assert.StartsWith("`found` is set to false on line 18", flag.Message);
+
+        var linear = Assert.Single(recognised, seen => seen.Function == "position");
+        Assert.Contains("stops at the first, `stack[i]`, that equals `wanted`", linear.HowItWorks);
+
+        // No program text here has a ', so one after a name in anything shown is a name of the IR's own.
+        var shown = findings.SelectMany(finding => new[] { finding.Message, finding.Witness, finding.Fix?.Title, finding.Fix?.Explanation }
+                .Concat(finding.Fix?.NewLines ?? []))
+            .Concat(recognised.Select(seen => seen.Said));
+        Assert.DoesNotContain(shown, text => text is not null && Regex.IsMatch(text, @"[\w$]'+(?!\w)"));
     }
 }

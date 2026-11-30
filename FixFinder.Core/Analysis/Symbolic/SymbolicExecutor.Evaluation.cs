@@ -187,12 +187,16 @@ public sealed partial class SymbolicExecutor
         return length;
     }
 
+    /// <summary>What a witness calls a value: the variable, or the code it comes from, as the program writes them.</summary>
     private static string Subject(Expr expression) => expression switch
     {
-        Name name => $"`{name.Identifier}`",
-        Call call => $"what `{IrText.Of(call)}` returns",
-        _ => $"`{IrText.Of(expression)}`",
+        Name name => Named(name.Identifier),
+        Call call => $"what `{IrText.AsWritten(call)}` returns",
+        _ => $"`{IrText.AsWritten(expression)}`",
     };
+
+    /// <summary>A variable as a witness says it - by the name the program gives it, not the IR's own - in backquotes.</summary>
+    private static string Named(string variable) => $"`{IrText.AsWritten(variable)}`";
 
     /// <summary>A value of a declared type, with a fresh symbol for what is not known and the type's own limits.</summary>
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
@@ -270,7 +274,7 @@ public sealed partial class SymbolicExecutor
 
         var name = VariableOf(source);
         var origin = InputName(name, path) is not null ? SymbolOrigin.Parameter : SymbolOrigin.Outside;
-        var made = new SymNumber(_symbols.New(name is null ? Subject(source) : $"`{name}`", origin, whole, name), whole);
+        var made = new SymNumber(_symbols.New(name is null ? Subject(source) : Named(name), origin, whole, name), whole);
         if (name is not null) Changed(path, name, made);
         return made;
     }
@@ -279,7 +283,7 @@ public sealed partial class SymbolicExecutor
     private SymSequence AsSequence(Expr source, Path path)
     {
         var name = VariableOf(source);
-        var made = new SymSequence(CollectionKind.List, Length(name is null ? Subject(source) : $"`{name}`", SymbolOrigin.Length, path, InputName(name, path)));
+        var made = new SymSequence(CollectionKind.List, Length(name is null ? Subject(source) : Named(name), SymbolOrigin.Length, path, InputName(name, path)));
 
         // Tested for truth before it was measured: a collection is true exactly when it is not empty, so the flag that
         // stood for its truth and the length it has now must agree - at least one item when true, none when false.
@@ -320,7 +324,7 @@ public sealed partial class SymbolicExecutor
     {
         if (!path.Truths.TryGetValue(name, out var bit))
         {
-            bit = _symbols.New($"`{name}`", SymbolOrigin.Flag, variable: InputName(name, path));
+            bit = _symbols.New(Named(name), SymbolOrigin.Flag, variable: InputName(name, path));
             path.Constraints = path.Constraints.AddRange([Constraint.AtLeast(bit, 0), Constraint.AtMost(bit, 1)]);
             path.Truths = path.Truths.SetItem(name, bit);
         }
@@ -1168,7 +1172,7 @@ public sealed partial class SymbolicExecutor
         {
             case Name name:
                 if (!IsPython && value is SymUnknown && _declared.TryGetValue(name.Identifier, out var type))
-                    value = FromType(type, source is null ? $"`{name.Identifier}`" : Subject(source), SymbolOrigin.Outside, path);
+                    value = FromType(type, source is null ? Named(name.Identifier) : Subject(source), SymbolOrigin.Outside, path);
 
                 // A whole number kept in a double is a fraction from then on, and dividing by a fraction that is 0 does not fail.
                 if (!IsPython && value is SymNumber { Whole: true } whole && _declared.TryGetValue(name.Identifier, out var holding) && holding.IsFloatingPoint)

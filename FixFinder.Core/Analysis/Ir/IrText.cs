@@ -6,46 +6,67 @@ namespace FixFinder.Core.Analysis.Ir;
 /// <summary>Writes IR and control-flow graphs as short readable text, for tests, logs and messages.</summary>
 public static class IrText
 {
-    public static string Of(Expr expression) => Write(expression, nested: false);
+    /// <summary>
+    /// The mark a reader adds to a variable's name when the name is declared again while an outer variable of that name is
+    /// still in reach - the parameter options of a function written inside another that has a parameter options becomes
+    /// options' - so that the IR keeps the two apart. The JavaScript, C and Go readers add it; no language FixFinder reads
+    /// lets a name end with it, so taking it away gives back the name the program wrote.
+    /// </summary>
+    public const char DeclaredAgain = '\'';
 
-    private static string Write(Expr expression, bool nested) => expression switch
+    public static string Of(Expr expression) => Write(expression, nested: false, written: false);
+
+    /// <summary>
+    /// An expression for a person to read: as <see cref="Of(Expr)"/> writes it, but with each variable by the name its program
+    /// gives it - see <see cref="AsWritten(string)"/>.
+    /// </summary>
+    public static string AsWritten(Expr expression) => Write(expression, nested: false, written: true);
+
+    /// <summary>
+    /// A variable's name for a person to read: the name the program wrote, without the <see cref="DeclaredAgain"/> marks the
+    /// IR's own name may carry - options'' is shown as options, as the program wrote it. The IR's name stays what every
+    /// analysis goes by; this is only for what is shown.
+    /// </summary>
+    public static string AsWritten(string name) => name.TrimEnd(DeclaredAgain);
+
+    private static string Write(Expr expression, bool nested, bool written) => expression switch
     {
         Literal { Kind: LiteralKind.Text } text => $"\"{text.Value}\"",
         Literal { Kind: LiteralKind.Character } character => $"'{character.Value}'",
         Literal { Kind: LiteralKind.Null } => "null",
         Literal { Kind: LiteralKind.Boolean, Value: bool flag } => flag ? "true" : "false",
         Literal literal => Convert.ToString(literal.Value, CultureInfo.InvariantCulture) ?? "",
-        Name name => name.Identifier,
-        Unary unary => Symbol(unary.Operator) + Write(unary.Operand, nested: true),
-        Binary binary => Grouped($"{Write(binary.Left, true)} {Symbol(binary.Operator)} {Write(binary.Right, true)}", nested),
-        Conditional choice => Grouped($"{Write(choice.Test, true)} ? {Write(choice.WhenTrue, true)} : {Write(choice.WhenFalse, true)}", nested),
-        Call call => $"{Write(call.Callee, true)}({Arguments(call.Arguments)})",
-        Member member => $"{Write(member.Target, true)}.{member.MemberName}",
-        ElementAccess element => $"{Write(element.Target, true)}[{Of(element.Key)}]",
-        Slice slice => $"{Write(slice.Target, true)}[{Optional(slice.Lower)}:{Optional(slice.Upper)}{(slice.Step is null ? "" : ":" + Of(slice.Step))}]",
-        NewObject created => $"new {created.Type}({Arguments(created.Arguments)})",
-        Cast cast => $"({cast.Type}) {Write(cast.Value, true)}",
+        Name name => written ? AsWritten(name.Identifier) : name.Identifier,
+        Unary unary => Symbol(unary.Operator) + Write(unary.Operand, nested: true, written),
+        Binary binary => Grouped($"{Write(binary.Left, true, written)} {Symbol(binary.Operator)} {Write(binary.Right, true, written)}", nested),
+        Conditional choice => Grouped($"{Write(choice.Test, true, written)} ? {Write(choice.WhenTrue, true, written)} : {Write(choice.WhenFalse, true, written)}", nested),
+        Call call => $"{Write(call.Callee, true, written)}({Arguments(call.Arguments, written)})",
+        Member member => $"{Write(member.Target, true, written)}.{member.MemberName}",
+        ElementAccess element => $"{Write(element.Target, true, written)}[{Write(element.Key, false, written)}]",
+        Slice slice => $"{Write(slice.Target, true, written)}[{Optional(slice.Lower, written)}:{Optional(slice.Upper, written)}{(slice.Step is null ? "" : ":" + Write(slice.Step, false, written))}]",
+        NewObject created => $"new {created.Type}({Arguments(created.Arguments, written)})",
+        Cast cast => $"({cast.Type}) {Write(cast.Value, true, written)}",
         CollectionLiteral { Kind: CollectionKind.Dictionary } dictionary =>
-            "{" + string.Join(", ", dictionary.Keys!.Zip(dictionary.Items, (k, v) => $"{Of(k)}: {Of(v)}")) + "}",
+            "{" + string.Join(", ", dictionary.Keys!.Zip(dictionary.Items, (k, v) => $"{Write(k, false, written)}: {Write(v, false, written)}")) + "}",
         CollectionLiteral collection => collection.Kind switch
         {
-            CollectionKind.Tuple => $"({string.Join(", ", collection.Items.Select(Of))})",
-            CollectionKind.Set or CollectionKind.Array => "{" + string.Join(", ", collection.Items.Select(Of)) + "}",
-            _ => $"[{string.Join(", ", collection.Items.Select(Of))}]",
+            CollectionKind.Tuple => $"({string.Join(", ", collection.Items.Select(item => Write(item, false, written)))})",
+            CollectionKind.Set or CollectionKind.Array => "{" + string.Join(", ", collection.Items.Select(item => Write(item, false, written))) + "}",
+            _ => $"[{string.Join(", ", collection.Items.Select(item => Write(item, false, written)))}]",
         },
-        AssignValue assigned => Grouped($"{Write(assigned.Target, true)} := {Write(assigned.Value, true)}", nested),
-        MoreItems more => $"more({Of(more.Items)})",
-        NextItem next => $"next({Of(next.Items)})",
+        AssignValue assigned => Grouped($"{Write(assigned.Target, true, written)} := {Write(assigned.Value, true, written)}", nested),
+        MoreItems more => $"more({Write(more.Items, false, written)})",
+        NextItem next => $"next({Write(next.Items, false, written)})",
         Opaque opaque => $"<{opaque.What}>",
         _ => expression.GetType().Name,
     };
 
     private static string Grouped(string text, bool nested) => nested ? $"({text})" : text;
 
-    private static string Optional(Expr? expression) => expression is null ? "" : Of(expression);
+    private static string Optional(Expr? expression, bool written) => expression is null ? "" : Write(expression, false, written);
 
-    private static string Arguments(IReadOnlyList<Argument> arguments) =>
-        string.Join(", ", arguments.Select(a => a.Name is null ? Of(a.Value) : $"{a.Name}={Of(a.Value)}"));
+    private static string Arguments(IReadOnlyList<Argument> arguments, bool written) =>
+        string.Join(", ", arguments.Select(a => a.Name is null ? Write(a.Value, false, written) : $"{a.Name}={Write(a.Value, false, written)}"));
 
     public static string Symbol(BinaryOperator op) => op switch
     {

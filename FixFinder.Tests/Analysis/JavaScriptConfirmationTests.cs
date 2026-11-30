@@ -111,4 +111,23 @@ public class JavaScriptConfirmationTests : IDisposable
         Assert.NotEqual(Confidence.Certain, nothing.Confidence);
         Assert.Null(nothing.Confirmation);
     }
+
+    /// <summary>
+    /// A function whose parameter hides a constant of the file - person, beside a person at the top - has the parameter
+    /// read under a name of its own, person', which is no JavaScript name, so the function was never called. It is called,
+    /// and the witness and the run both say person.
+    /// </summary>
+    [Fact]
+    public async Task AParameterThatHidesAConstantOfTheFileIsStillRunWithNull()
+    {
+        const string code =
+            "const person = { name: \"sam\" };\n\nfunction greet(person) {\n    if (person === null) {\n        console.log(\"nobody there\");\n    }\n" +
+            "    return \"hello \" + person.name;\n}\n\nconsole.log(greet(person));\n";
+        if (await Tried(("greet.js", code)) is not { } findings) return;
+
+        var nothing = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used");
+        Assert.Equal("`person` is null", nothing.Witness);
+        Assert.Equal(Confidence.Certain, nothing.Confidence);
+        Assert.Equal("Running `greet(null)` stopped with TypeError: Cannot read properties of null (reading 'name') on line 7.", nothing.Confirmation);
+    }
 }

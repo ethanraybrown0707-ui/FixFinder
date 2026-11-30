@@ -406,7 +406,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     private string Message(Sink sink, Origin source)
     {
         // The line says which call; the callee says what it does - the whole call, rebuilt from the program's own form, is often long.
-        var call = $"{IrText.Of(sink.Call.Callee)}(...)";
+        var call = $"{IrText.AsWritten(sink.Call.Callee)}(...)";
         var runs = sink.Rule switch
         {
             CodeRule => "as Python code",

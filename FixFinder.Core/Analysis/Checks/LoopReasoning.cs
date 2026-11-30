@@ -65,7 +65,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             if (!_numbers.TryGetValue(key, out var number))
             {
                 _numbers[key] = number = _shown.Count;
-                _shown.Add(shown ?? key);
+                _shown.Add(shown ?? IrText.AsWritten(key));
                 if (key.StartsWith("length of ", StringComparison.Ordinal)) Facts.Add(Constraint.AtLeast(LinearTerm.Symbol(number), LinearTerm.Of(0)));
             }
 
@@ -113,7 +113,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 when Convert.ToInt64(divisor) > 0 && (halved.Operator == BinaryOperator.FloorDivide || !IsPython):
                 if (Linear(halved.Left, values, quantities) is not { } dividend) return null;
                 var by = new Rational(Convert.ToInt64(divisor), 1);
-                var quotient = quantities.Fresh($"({IrText.Of(halved)})");
+                var quotient = quantities.Fresh($"({IrText.AsWritten(halved)})");
                 quantities.Facts.Add(Constraint.AtMost(quotient * by, dividend));
                 quantities.Facts.Add(Constraint.AtMost(dividend, quotient * by + LinearTerm.Of(by - Rational.One)));
                 // Java, C and C# round towards zero, which is flooring only for what is not negative.
@@ -121,7 +121,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 return quotient;
 
             default:
-                return LengthOf(expression) is { } measured ? quantities.Of($"length of {measured}", IrText.Of(expression)) : null;
+                return LengthOf(expression) is { } measured ? quantities.Of($"length of {measured}", IrText.AsWritten(expression)) : null;
         }
     }
 
@@ -489,9 +489,9 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
     /// <summary>How the language writes the collection's length: len(a), a.length, a.size(), a.Length.</summary>
     private string LengthShown(Access access) => language switch
     {
-        SourceLanguage.Python => $"len({access.Collection})",
-        SourceLanguage.Java => access.ByMethod ? $"{access.Collection}.size()" : $"{access.Collection}.length",
-        _ => $"{access.Collection}.Length",
+        SourceLanguage.Python => $"len({IrText.AsWritten(access.Collection)})",
+        SourceLanguage.Java => access.ByMethod ? $"{IrText.AsWritten(access.Collection)}.size()" : $"{IrText.AsWritten(access.Collection)}.length",
+        _ => $"{IrText.AsWritten(access.Collection)}.Length",
     };
 
     /// <param name="when">Which time round the loop it is - first or last - or null for where the read's tests first let it through.</param>
@@ -509,14 +509,14 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             _ => "undefined behaviour - reading memory outside the array",
         };
 
-        var side = pastTheEnd ? $"past the end of `{access.Collection}`" : $"before the start of `{access.Collection}`";
+        var side = pastTheEnd ? $"past the end of `{IrText.AsWritten(access.Collection)}`" : $"before the start of `{IrText.AsWritten(access.Collection)}`";
 
         if (when is null)
         {
-            var tests = string.Join(" and ", access.Guards.Select(guard => $"`{IrText.Of(guard.Test)}` being {(guard.Holds ? "true" : "false")}"));
+            var tests = string.Join(" and ", access.Guards.Select(guard => $"`{IrText.AsWritten(guard.Test)}` being {(guard.Holds ? "true" : "false")}"));
             var check = pastTheEnd ? "against the length" : "is not negative";
             report(new AnalysisFinding("analysis-index-out-of-range", access.Whole.Span,
-                $"Even with {tests}, `{IrText.Of(access.Whole)}` is read when `{loop.Counter}` is `{Shown(counterValue, quantities)}`, where it asks for position " +
+                $"Even with {tests}, `{IrText.AsWritten(access.Whole)}` is read when `{IrText.AsWritten(loop.Counter)}` is `{Shown(counterValue, quantities)}`, where it asks for position " +
                 $"`{Shown(position, quantities)}` - {side} - and fails with {failure}. Check the index itself {check} before reading",
                 Severity.Error, Confidence.Likely, FindingKind.Runtime, AbstractChecks.FoundBy));
             return;
@@ -527,7 +527,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             : "Start the loop one later, or check the index is not negative before reading";
 
         report(new AnalysisFinding("analysis-index-out-of-range", access.Whole.Span,
-            $"On the {when} time round the loop, `{loop.Counter}` is `{Shown(counterValue, quantities)}`, so `{IrText.Of(access.Whole)}` asks for position " +
+            $"On the {when} time round the loop, `{IrText.AsWritten(loop.Counter)}` is `{Shown(counterValue, quantities)}`, so `{IrText.AsWritten(access.Whole)}` asks for position " +
             $"`{Shown(position, quantities)}` - {side} - and fails with {failure}. {advice}",
             Severity.Error, Confidence.Likely, FindingKind.Runtime, AbstractChecks.FoundBy));
     }
@@ -658,9 +658,9 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 var assigned = compound is { } op ? new Binary(statement.Span, op, new Name(statement.Span, name), value) : value;
                 var values = new Dictionary<string, LinearTerm>(way.Values, StringComparer.Ordinal)
                 {
-                    [name] = Linear(assigned, Current, quantities) ?? quantities.Fresh($"`{IrText.Of(value)}`"),
+                    [name] = Linear(assigned, Current, quantities) ?? quantities.Fresh($"`{IrText.AsWritten(value)}`"),
                 };
-                return [way with { Values = values, Taken = [.. way.Taken, $"`{name} = {IrText.Of(assigned)}`"] }];
+                return [way with { Values = values, Taken = [.. way.Taken, $"`{IrText.AsWritten(name)} = {IrText.AsWritten(assigned)}`"] }];
 
             case If branch:
                 var test = Condition(branch.Condition, Current, quantities);
@@ -669,18 +669,18 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 var result = new List<Way>();
                 foreach (var then in yes)
                     result.Add(new Way([.. way.Conditions, .. test ?? [], .. then.Conditions], then.Values,
-                        [.. way.Taken, $"`{IrText.Of(branch.Condition)}` being true", .. then.Taken], then.Leaves));
+                        [.. way.Taken, $"`{IrText.AsWritten(branch.Condition)}` being true", .. then.Taken], then.Leaves));
 
                 foreach (var otherwise in no)
                     result.Add(new Way([.. way.Conditions, .. test is [var single] ? [single.Negated()] : Array.Empty<Constraint>(), .. otherwise.Conditions], otherwise.Values,
-                        [.. way.Taken, $"`{IrText.Of(branch.Condition)}` being false", .. otherwise.Taken], otherwise.Leaves));
+                        [.. way.Taken, $"`{IrText.AsWritten(branch.Condition)}` being false", .. otherwise.Taken], otherwise.Leaves));
                 return result;
 
             case Declare { Variable: var declared, Initial: { } initial }:
                 return Follow(new Assign(statement.Span, new Name(statement.Span, declared), initial), way, quantities);
 
             case Declare { Variable: var declared }:
-                var unset = new Dictionary<string, LinearTerm>(way.Values, StringComparer.Ordinal) { [declared] = quantities.Fresh($"`{declared}`") };
+                var unset = new Dictionary<string, LinearTerm>(way.Values, StringComparer.Ordinal) { [declared] = quantities.Fresh($"`{IrText.AsWritten(declared)}`") };
                 return [way with { Values = unset }];
 
             case Break or Return or Throw:
@@ -824,13 +824,13 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
         IReadOnlyList<Constraint> invariants, Quantities shown)
     {
         var state = moved
-            .Select(name => quantities.NumberOf(name) is { } symbol && model.TryGetValue(symbol, out var value) ? $"`{name}` is {value}" : null)
+            .Select(name => quantities.NumberOf(name) is { } symbol && model.TryGetValue(symbol, out var value) ? $"`{IrText.AsWritten(name)}` is {value}" : null)
             .OfType<string>()
             .ToList();
 
         var when = state.Count > 0 ? $"When {Joined(state)}" : "In some state the loop can reach";
         var path = way.Taken.Count > 0 ? $", going round with {Joined(way.Taken)}" : "";
-        var names = Joined(moved.Select(n => $"`{n}`").ToList());
+        var names = Joined(moved.Select(n => $"`{IrText.AsWritten(n)}`").ToList());
         var kept = invariants.Count > 0
             ? $" That state is one the loop can be in: it keeps {Joined(invariants.Select(i => $"`{InCodeWords(i, shown)}`").ToList())}, which the loop's own code keeps every time round."
             : "";

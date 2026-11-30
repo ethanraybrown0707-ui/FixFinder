@@ -47,10 +47,11 @@ internal static partial class FlagNeverSet
                     var test = block.Skip(next + 1).OfType<If>().FirstOrDefault(branch => TestOf(branch.Condition, flag) is not null);
                     if (test is null) continue;
 
-                    var asked = TestOf(test.Condition, flag)!.Value ? $"not {flag}" : flag;
+                    var shown = IrText.AsWritten(flag);
+                    var asked = TestOf(test.Condition, flag)!.Value ? $"not {shown}" : shown;
                     var outcome = TestOf(test.Condition, flag)!.Value ? "always true" : "never true";
                     yield return new AnalysisFinding(CheckId, test.Span,
-                        $"`{flag}` is set to {(off.Value is bool ? "false" : "0")} on line {block[index].Span.Line} and nothing changes it - the loop on line " +
+                        $"`{shown}` is set to {(off.Value is bool ? "false" : "0")} on line {block[index].Span.Line} and nothing changes it - the loop on line " +
                         $"{loop.Span.Line} never sets it - so the test of `{asked}` on line {test.Span.Line} is {outcome}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                     {

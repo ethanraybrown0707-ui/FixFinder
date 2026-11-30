@@ -20,7 +20,7 @@ public sealed class Concurrency(IrProgram program, SourceText source)
 
     private bool IsPython => program.Language == SourceLanguage.Python;
 
-    private string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.Of(expression);
+    private string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
     private string Said(SourceSpan span) => source.Of(span) is { Length: > 0 } text ? text : "this";
 
@@ -238,7 +238,7 @@ public sealed class Concurrency(IrProgram program, SourceText source)
             if (!shared) continue;
 
             Report("analysis-lost-update", place.Statement.Span,
-                $"`{Said(place.Statement.Span)}` runs on several threads at once with no lock, so two of them can read the same old value of `{IrText.Of(target)}` and one update is lost",
+                $"`{Said(place.Statement.Span)}` runs on several threads at once with no lock, so two of them can read the same old value of `{IrText.AsWritten(target)}` and one update is lost",
                 Severity.Warning, Confidence.Likely);
             return;
         }

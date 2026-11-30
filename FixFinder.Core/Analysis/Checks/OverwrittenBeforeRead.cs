@@ -62,10 +62,10 @@ internal static partial class OverwrittenBeforeRead
             {
                 if (liveIn[graph.Entry].Contains(parameter.Name) || FirstGivenOnEveryWay(graph, parameter.Name) is not { } replaced) continue;
 
-                var replacedWith = GivenBy(replaced) is var (_, value) ? $"`{IrText.Of(value)}`" : "a new value";
+                var replacedWith = GivenBy(replaced) is var (_, value) ? $"`{IrText.AsWritten(value)}`" : "a new value";
                 yield return new AnalysisFinding(ParameterCheckId, replaced.Span,
-                    $"`{parameter.Name}` is given {replacedWith} on line {replaced.Span.Line} before anything reads it, so the value the caller " +
-                    $"passes for `{parameter.Name}` is never used",
+                    $"`{IrText.AsWritten(parameter.Name)}` is given {replacedWith} on line {replaced.Span.Line} before anything reads it, so the value the caller " +
+                    $"passes for `{IrText.AsWritten(parameter.Name)}` is never used",
                     Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                 {
                     Function = function.FullName,
@@ -83,7 +83,7 @@ internal static partial class OverwrittenBeforeRead
 
                     var again = overwrittenOn.Count == 1 ? $" on line {overwrittenOn.Single()}" : "";
                     yield return new AnalysisFinding(CheckId, given.Span,
-                        $"`{name}` is given `{IrText.Of(value)}` on line {given.Span.Line}, then given another value{again} before anything reads it, " +
+                        $"`{IrText.AsWritten(name)}` is given `{IrText.AsWritten(value)}` on line {given.Span.Line}, then given another value{again} before anything reads it, " +
                         $"so the value from line {given.Span.Line} is never used",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                     {

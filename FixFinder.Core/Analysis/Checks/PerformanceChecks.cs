@@ -121,7 +121,7 @@ public static class PerformanceChecks
 
     private static string Message(Search search, Evidence what, Stmt loop, SourceText source, SourceLanguage language)
     {
-        var name = search.Collection.Identifier;
+        var name = IrText.AsWritten(search.Collection.Identifier);
         var code = source.Of(search.Whole.Span);
         var doing = code.Length is > 0 and <= 80 ? $"`{code}`" : $"the search of `{name}`";
 

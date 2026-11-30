@@ -68,7 +68,7 @@ internal static class EndlessRecursion
             said.UnionWith(ring);
 
             var next = calls.First(call => ReferenceEquals(call.Callee, ring[1 % ring.Count]));
-            var called = source.Of(next.At.Span) is { Length: > 0 } text ? text : IrText.Of(next.At);
+            var called = source.Of(next.At.Span) is { Length: > 0 } text ? text : IrText.AsWritten(next.At);
             var message = ring.Count == 1
                 ? $"`{function.Name}` cannot return without calling itself - every way through it reaches `{called}` - so each call makes " +
                   $"another, and they never end: {failure}"

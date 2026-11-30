@@ -81,7 +81,10 @@ internal static partial class SetBeforeTheLoop
         var lines = source.Lines(file);
         if (loop.Span.Line < 1 || loop.Span.Line > lines.Count || !LoopStartsItsLine(lines, loop.Span.Line, language)) return null;
 
-        var setName = language == SourceLanguage.Python ? $"{collection}_set" : $"{collection}Set";
+        // The new line and the words about it name the list as the code does - items, not the IR's items' for a list
+        // declared again inside a block - so the line reads it where the loop does.
+        var written = IrText.AsWritten(collection);
+        var setName = language == SourceLanguage.Python ? $"{written}_set" : $"{written}Set";
         if (lines.Any(line => Regex.IsMatch(line, $@"\b{Regex.Escape(setName)}\b"))) return null;
 
         var edits = new List<(int Line, int Start, int End, string Text)>();
@@ -104,16 +107,16 @@ internal static partial class SetBeforeTheLoop
 
         var loopLine = lines[first - 1];
         var indent = loopLine[..(loopLine.Length - loopLine.TrimStart().Length)];
-        var (making, madeWith, compares) = Wording(language, collection, setName, what.Elements, lines);
+        var (making, madeWith, compares) = Wording(language, written, setName, what.Elements, lines);
 
         return new LocalFix
         {
             RuleId = PerformanceChecks.RepeatedSearchRule,
-            Title = $"Make a {madeWith} from `{collection}` once, before the loop, and search that",
+            Title = $"Make a {madeWith} from `{written}` once, before the loop, and search that",
             Explanation =
-                $"Every search of `{collection}` inside the loop compared what it looked for with the items one at a time, on every pass. " +
+                $"Every search of `{written}` inside the loop compared what it looked for with the items one at a time, on every pass. " +
                 $"A {madeWith} finds an item by its hash instead, so a search of `{setName}` takes about the same time however long " +
-                $"`{collection}` grows, and making it goes through `{collection}` once. Nothing changes `{collection}` while the loop runs, " +
+                $"`{written}` grows, and making it goes through `{written}` once. Nothing changes `{written}` while the loop runs, " +
                 $"so the {madeWith} holds the same items on every pass. {compares}",
             File = file,
             StartLine = first,
@@ -440,9 +443,11 @@ internal static partial class SetBeforeTheLoop
         var span = search.Collection.Span;
         if (span.Line < 1 || span.Line > lines.Count || span.EndLine != span.Line) return null;
 
+        // The line holds the name as the code writes it: items where the IR has items' for a list declared again.
         var line = lines[span.Line - 1];
-        if (span.Column < 0 || span.EndColumn > line.Length || span.EndColumn - span.Column != search.Collection.Identifier.Length) return null;
-        if (line[span.Column..span.EndColumn] != search.Collection.Identifier) return null;
+        var written = IrText.AsWritten(search.Collection.Identifier);
+        if (span.Column < 0 || span.EndColumn > line.Length || span.EndColumn - span.Column != written.Length) return null;
+        if (line[span.Column..span.EndColumn] != written) return null;
 
         if (language != SourceLanguage.JavaScript) return (span.Line, span.Column, span.EndColumn, setName);
 

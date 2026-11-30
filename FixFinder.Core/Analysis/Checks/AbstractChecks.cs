@@ -481,7 +481,7 @@ public static partial class AbstractChecks
                 var entry = fixpoint.EntryOf(head.Id);
                 if (!entry.IsReachable || !evaluator.Assume(entry, condition, true).IsReachable) continue;
 
-                var names = string.Join(" or ", IrWalk.Names(condition).Where(locals.Contains).Distinct().Select(n => $"`{n}`"));
+                var names = string.Join(" or ", IrWalk.Names(condition).Where(locals.Contains).Select(IrText.AsWritten).Distinct().Select(n => $"`{n}`"));
                 Report("analysis-loop-never-ends", condition.Span, $"Nothing inside the loop changes {names}, so once `{Quote(condition)}` is true the loop never ends",
                     Severity.Error, Confidence.Likely, FindingKind.Logic);
             }
@@ -532,7 +532,7 @@ public static partial class AbstractChecks
             IReadOnlyList<string>? raises = null) =>
             findings.Add(new AnalysisFinding(id, span, message, severity, confidence, kind, FoundBy) { Raises = raises });
 
-        private string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.Of(expression);
+        private string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
         /// <param name="asCallee">Whether this is what a call runs, which some languages allow on nothing.</param>
         private void Inspect(Expr expression, AbstractState state, bool asCallee = false)
@@ -880,10 +880,11 @@ public static partial class AbstractChecks
             var others = state.AliasesOf(name).Where(other => !other.StartsWith('$')).Order(StringComparer.Ordinal).ToList();
             if (others.Count == 0) return "";
 
-            var named = string.Join(" and ", others.Select(other => $"`{other}`"));
+            var named = string.Join(" and ", others.Select(other => $"`{IrText.AsWritten(other)}`"));
+            var shown = IrText.AsWritten(name);
             return others.Count == 1
-                ? $". {named} is the same list as `{name}`, so a change made through {named} is made to `{name}` too"
-                : $". {named} are the same list as `{name}`, so a change made through any of them is made to `{name}` too";
+                ? $". {named} is the same list as `{shown}`, so a change made through {named} is made to `{shown}` too"
+                : $". {named} are the same list as `{shown}`, so a change made through any of them is made to `{shown}` too";
         }
 
         private void CheckCall(Call call, AbstractState state)
@@ -950,7 +951,7 @@ public static partial class AbstractChecks
         private static string NotRead(NumberText.Reading reading, Call call) => reading switch
         {
             NumberText.Reading.NotWhole => "is not a whole number",
-            NumberText.Reading.WrittenOtherwise => $"is not written the way `{IrText.Of(call.Callee)}` reads a whole number",
+            NumberText.Reading.WrittenOtherwise => $"is not written the way `{IrText.AsWritten(call.Callee)}` reads a whole number",
             _ => "is not a number",
         };
 
@@ -1019,7 +1020,7 @@ public static partial class AbstractChecks
             }
 
             var missing = ordered.Skip(positional).Concat(parameters.Where(p => p.Kind == ParameterKind.KeywordOnly))
-                .Where(p => p.Default is null && !named.Contains(p.Name)).Select(p => $"`{p.Name}`").ToList();
+                .Where(p => p.Default is null && !named.Contains(p.Name)).Select(p => $"`{IrText.AsWritten(p.Name)}`").ToList();
             if (missing.Count > 0)
                 Report("analysis-wrong-arguments", call.Span, $"`{shown}` leaves out {string.Join(" and ", missing)}, which `{name}` needs", Severity.Error, Confidence.Certain);
         }
@@ -1087,7 +1088,7 @@ public static partial class AbstractChecks
                 if (Clashes(value, parameter.Type) is { } what)
                 {
                     Report("analysis-type-hint-broken", call.Span,
-                        $"`{Quote(call)}` passes {what} for `{parameter.Name}`, which `{CalledName(target)}` says is `{parameter.Type}`", Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                        $"`{Quote(call)}` passes {what} for `{IrText.AsWritten(parameter.Name)}`, which `{CalledName(target)}` says is `{parameter.Type}`", Severity.Warning, Confidence.Likely, FindingKind.Logic);
                     return;
                 }
             }

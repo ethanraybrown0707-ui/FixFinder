@@ -105,22 +105,25 @@ public static partial class Sensitivity
         return each.Count == 1 ? each[0] : $"{string.Join(", ", each.SkipLast(1))} and {each[^1]}";
     }
 
-    /// <summary>The function's names, in the order they are written: its own, its parameters', then each in its body.</summary>
+    /// <summary>
+    /// The function's names, in the order they are written: its own, its parameters', then each in its body - each variable
+    /// as the code names it, as the name that says what it handles is shown.
+    /// </summary>
     private static IEnumerable<string> NamesIn(IrFunction function)
     {
         yield return function.Name;
-        foreach (var parameter in function.Parameters) yield return parameter.Name;
+        foreach (var parameter in function.Parameters) yield return IrText.AsWritten(parameter.Name);
 
         foreach (var statement in IrWalk.Statements(function.Body))
         {
-            if (statement is Declare declared) yield return declared.Variable;
+            if (statement is Declare declared) yield return IrText.AsWritten(declared.Variable);
 
             foreach (var expression in IrWalk.Expressions(statement).SelectMany(IrWalk.Within))
             {
                 switch (expression)
                 {
                     case Name named:
-                        yield return named.Identifier;
+                        yield return IrText.AsWritten(named.Identifier);
                         break;
                     case Member member:
                         yield return member.MemberName;
