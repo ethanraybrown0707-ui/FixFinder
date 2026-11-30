@@ -1229,6 +1229,25 @@
                     </ItemsControl>
                 </Expander>
 
+                <!-- Which functions to look at first, the V8 plan's priority: closed until opened. -->
+                <Expander x:Name="PriorityExpander" AutomationProperties.AutomationId="PriorityExpander" IsExpanded="False" Visibility="Collapsed"
+                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                          Header="Which functions to look at first"
+                          ToolTip="Each function's criticality, suspicion, historical risk and verification impact - the worst failure a run showed in it - by the V8 plan's weights, 45, 35, 10 and 10, out of the weights of those that could be measured.">
+                    <StackPanel Margin="0,6,0,0">
+                        <ItemsControl x:Name="PriorityList" AutomationProperties.AutomationId="PriorityList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextBrush}"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock x:Name="PriorityOutOfText" AutomationProperties.AutomationId="PriorityOutOfText" FontSize="12" Margin="0,4,0,0"
+                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                    </StackPanel>
+                </Expander>
+
                 <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
                 <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"

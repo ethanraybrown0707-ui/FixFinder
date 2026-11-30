@@ -701,6 +701,7 @@ public partial class MainWindow : Window
         CriticalityExpander.Visibility = Visibility.Collapsed;
         _criticality = ([], null, []);
         SuspicionExpander.Visibility = Visibility.Collapsed;
+        PriorityExpander.Visibility = Visibility.Collapsed;
         CopyReportButton.IsEnabled = false;
         SaveReportButton.IsEnabled = false;
         HealthPanel.Visibility = Visibility.Collapsed;
@@ -750,6 +751,14 @@ public partial class MainWindow : Window
     {
         HistoricalRiskText.Text = historicalRisk ?? "";
         HistoricalRiskText.Visibility = historicalRisk is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Lists which functions to look at first, with what the list is out of, closed until opened; hidden when there are none.</summary>
+    private void ShowPriority(IReadOnlyList<string> priority, string? outOf)
+    {
+        PriorityList.ItemsSource = priority;
+        PriorityOutOfText.Text = outOf ?? "";
+        PriorityExpander.Visibility = priority.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>Lists how suspicious each function looks, the most first, closed until opened; hidden when none showed a signal.</summary>
@@ -829,6 +838,7 @@ public partial class MainWindow : Window
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowSuspicion(report.Suspicion);
+        ShowPriority(report.Priority, report.PriorityOutOf);
         ShowHistoricalRisk(report.HistoricalRisk);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
@@ -962,6 +972,8 @@ public partial class MainWindow : Window
             CriticalityByFile = _criticality.ByFile,
             CriticalityMap = report.CriticalityMap,
             Suspicion = report.Suspicion,
+            Priority = report.Priority,
+            PriorityOutOf = report.PriorityOutOf,
             HistoricalRisk = report.HistoricalRisk,
             Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
             Findings = [.. _findings.Select(row => row.Finding)],
@@ -1252,6 +1264,7 @@ public partial class MainWindow : Window
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowSuspicion(report.Suspicion);
+        ShowPriority(report.Priority, report.PriorityOutOf);
         ShowHistoricalRisk(report.HistoricalRisk);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));

@@ -68,6 +68,12 @@ public sealed record ReportPage
     /// <summary>How suspicious each function of the file checked looks, the most first, with the signals it showed.</summary>
     public IReadOnlyList<string> Suspicion { get; init; } = [];
 
+    /// <summary>Which functions of the file checked to look at first, the highest priority first, with each part and its weight.</summary>
+    public IReadOnlyList<string> Priority { get; init; } = [];
+
+    /// <summary>What the priorities are out of: the plan's weights and the parts that could not be measured.</summary>
+    public string? PriorityOutOf { get; init; }
+
     /// <summary>The program's historical risk, from git's history of its file and Axiom's earlier checks of it.</summary>
     public string? HistoricalRisk { get; init; }
 
@@ -226,6 +232,14 @@ public sealed record ReportPage
                 .Append("added up and kept from 0 to 100 - each read from what Axiom found: a finding's rule, a failing input worked out, a ")
                 .Append("run, a trial, a root cause followed, how deep its code nests.</p>\n<ul>\n");
             foreach (var suspicious in Suspicion) page.Append("<li>").Append(Prose(suspicious)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Priority.Count > 0)
+        {
+            page.Append("<section class=\"priority\">\n<h2>Which functions to look at first</h2>\n")
+                .Append("<p class=\"intro\">").Append(Prose(PriorityOutOf ?? "")).Append("</p>\n<ul>\n");
+            foreach (var prioritised in Priority) page.Append("<li>").Append(Prose(prioritised)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }
 

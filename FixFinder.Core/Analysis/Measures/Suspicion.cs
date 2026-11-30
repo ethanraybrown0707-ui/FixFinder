@@ -14,6 +14,19 @@ public sealed record SuspicionSignal(string Signal, int? Line, int Points)
     public string Said => $"{Signal}{(Line is { } line ? $" on line {line}" : "")} ({(Points > 0 ? "+" : "")}{Points})";
 }
 
+/// <summary>How a failure was shown, which is the plan's proof of incorrectness.</summary>
+public enum FailureShown
+{
+    /// <summary>A run of the failing input worked out broke as it was worked out to.</summary>
+    ByARunOfWhatWasWorkedOut,
+
+    /// <summary>A trial of an algorithm recognised got an answer wrong.</summary>
+    ByATrial,
+
+    /// <summary>The program's own run stopped there with an error.</summary>
+    ByTheProgramsRun,
+}
+
 /// <summary>How suspicious one function is: its signals' points added up, kept from 0 to 100.</summary>
 public sealed record FunctionSuspicion(IrFunction Function, int Score, IReadOnlyList<SuspicionSignal> Signals)
 {
@@ -46,13 +59,18 @@ public static class Suspicion
     /// </summary>
     public const int DeepestNestingAllowed = 3;
 
+    public const string LostMutationSignal = "lost mutation";
+    public const string DiscardedStateChangeSignal = "discarded state change";
+    public const string SecuritySignal = "potential security issue";
+    public const string DataCorruptionSignal = "potential data corruption";
+
     /// <summary>The plan's signals, each with its points, and the rules - by the end of their name - that show it.</summary>
     private static readonly (string Signal, int Points, string[] RuleEndings)[] SignalsByRule =
     [
         ("wrong variable candidate", 15, ["-wrong-value-used", "-misspelt-name", "-operands-taken-backwards", "analysis-parameter-ignored"]),
         ("wrong object candidate", 15, ["-wrong-list"]),
-        ("lost mutation", 15, ["-result-discarded", "-new-node-lost", "-swap-loses-value", "-memo-never-kept", "python-in-place-result", "python-sorted-not-sort"]),
-        ("discarded state change", 15, ["analysis-overwritten-before-read", "-best-overwritten", "-reset-in-loop", "-sum-never-started-again"]),
+        (LostMutationSignal, 15, ["-result-discarded", "-new-node-lost", "-swap-loses-value", "-memo-never-kept", "python-in-place-result", "python-sorted-not-sort"]),
+        (DiscardedStateChangeSignal, 15, ["analysis-overwritten-before-read", "-best-overwritten", "-reset-in-loop", "-sum-never-started-again"]),
         ("unexpected return logic", 10, ["-returns-nothing-sometimes", "-print-instead-of-return", "-return-in-loop", "-return-print", "analysis-same-answer-always"]),
         ("invalid state transition", 20, ["analysis-used-after-close", "analysis-connection-used-after-close", "analysis-used-before-connect", "analysis-thread-started-twice",
                                           "analysis-join-before-start", "analysis-read-before-join", "analysis-lock-reacquired", "analysis-wait-without-lock"]),
@@ -66,8 +84,8 @@ public static class Suspicion
                                    "analysis-index-out-of-range", "analysis-empty-collection", "analysis-not-a-number", "analysis-integer-overflow"]),
         ("circular dependency", 10, ["analysis-circular-import"]),
         ("copy-paste candidate", 10, ["-copied-line"]),
-        ("potential security issue", 40, ["analysis-code-injection", "analysis-command-injection", "analysis-sql-injection"]),
-        ("potential data corruption", 40, ["analysis-data-race", "analysis-lost-update", "analysis-use-after-free", "analysis-double-free", "analysis-dangling-pointer"]),
+        (SecuritySignal, 40, ["analysis-code-injection", "analysis-command-injection", "analysis-sql-injection"]),
+        (DataCorruptionSignal, 40, ["analysis-data-race", "analysis-lost-update", "analysis-use-after-free", "analysis-double-free", "analysis-dangling-pointer"]),
     ];
 
     /// <summary>
@@ -107,20 +125,39 @@ public static class Suspicion
         return [.. signalsOf.Select(each => new FunctionSuspicion(each.Key, Math.Clamp(each.Value.Sum(signal => signal.Points), 0, 100), each.Value))];
     }
 
+    /// <summary>How a failure in the finding was shown - by a run, a trial or the program's own run - or null when none was.</summary>
+    public static FailureShown? ShownBy(Finding finding) =>
+        finding.Confirmation is { Length: > 0 } ? FailureShown.ByARunOfWhatWasWorkedOut
+        : finding.RuleId.StartsWith("algorithm-", StringComparison.Ordinal) && finding.RuleId.EndsWith("-wrong", StringComparison.Ordinal) ? FailureShown.ByATrial
+        : finding.Error is not null && finding.Severity == Severity.Error ? FailureShown.ByTheProgramsRun
+        : null;
+
+    /// <summary>The plan's signals a finding's rule shows, by their names: "lost mutation".</summary>
+    public static IEnumerable<string> SignalsOfRule(string ruleId) =>
+        SignalsByRule.Where(signal => RuleShows(ruleId, signal.RuleEndings)).Select(signal => signal.Signal);
+
+    private static bool RuleShows(string ruleId, string[] ruleEndings) =>
+        ruleEndings.Any(ending => ruleId == ending || ruleId.EndsWith(ending, StringComparison.Ordinal));
+
     /// <summary>The signals one finding shows, in the plan's names and points.</summary>
     private static IEnumerable<SuspicionSignal> SignalsOf(Finding finding, IrFunction function)
     {
         var line = finding.Line;
 
         // A failure shown by a run: the plan's emergency, proof of incorrectness generated.
-        if (finding.Confirmation is { Length: > 0 }) yield return new SuspicionSignal("proof of incorrectness, a run broke as worked out", line, 100);
-        else if (finding.RuleId.StartsWith("algorithm-", StringComparison.Ordinal) && finding.RuleId.EndsWith("-wrong", StringComparison.Ordinal))
+        switch (ShownBy(finding))
         {
-            yield return new SuspicionSignal("behavioural contradiction", line, 20);
-            yield return new SuspicionSignal("proof of incorrectness, a trial's answer wrong", line, 100);
+            case FailureShown.ByARunOfWhatWasWorkedOut:
+                yield return new SuspicionSignal("proof of incorrectness, a run broke as worked out", line, 100);
+                break;
+            case FailureShown.ByATrial:
+                yield return new SuspicionSignal("behavioural contradiction", line, 20);
+                yield return new SuspicionSignal("proof of incorrectness, a trial's answer wrong", line, 100);
+                break;
+            case FailureShown.ByTheProgramsRun:
+                yield return new SuspicionSignal("proof of incorrectness, the program's run stopped here", line, 100);
+                break;
         }
-        else if (finding.Error is not null && finding.Severity == Severity.Error)
-            yield return new SuspicionSignal("proof of incorrectness, the program's run stopped here", line, 100);
 
         if (finding.Contested is { Length: > 0 }) yield return new SuspicionSignal("proof failure, a run with every value worked out went to its end", line, -15);
         else if (finding.Witness is { Length: > 0 } && finding.Confirmation is null) yield return new SuspicionSignal("proof candidate", line, 30);
@@ -128,7 +165,7 @@ public static class Suspicion
         if (finding.RootCause is not null) yield return new SuspicionSignal("root cause candidate", finding.RootCause.IntroducedLine, 25);
 
         foreach (var (signal, points, endings) in SignalsByRule)
-            if (endings.Any(ending => finding.RuleId == ending || finding.RuleId.EndsWith(ending, StringComparison.Ordinal)))
+            if (RuleShows(finding.RuleId, endings))
                 yield return new SuspicionSignal(signal, line, points);
 
         // A problem in a function whose names say it handles money is the plan's potential financial error.

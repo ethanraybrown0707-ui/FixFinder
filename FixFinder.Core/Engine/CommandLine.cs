@@ -127,6 +127,8 @@ public static class CommandLine
         foreach (var file in report.CriticalityByFile) await errors.WriteLineAsync($"critical file: {file}");
         foreach (var file in report.CriticalityMap) await errors.WriteLineAsync($"critical map: {file.Said}");
         foreach (var suspicious in report.Suspicion) await errors.WriteLineAsync($"suspicion: {suspicious}");
+        foreach (var prioritised in report.Priority) await errors.WriteLineAsync($"priority: {prioritised}");
+        if (report.PriorityOutOf is { } priorityOutOf) await errors.WriteLineAsync($"priority: {priorityOutOf}");
         if (report.HistoricalRisk is { } historicalRisk) await errors.WriteLineAsync($"historical risk: {historicalRisk}");
         foreach (var looked in report.Coverage.LookedFor) await errors.WriteLineAsync($"looked for: {looked}");
         foreach (var notLooked in report.Coverage.NotLookedFor) await errors.WriteLineAsync($"not looked for: {notLooked}");
@@ -177,6 +179,8 @@ public static class CommandLine
             CriticalityByFile = report.CriticalityByFile,
             CriticalityMap = report.CriticalityMap,
             Suspicion = report.Suspicion,
+            Priority = report.Priority,
+            PriorityOutOf = report.PriorityOutOf,
             HistoricalRisk = report.HistoricalRisk,
             Health = Reporting.HealthScore.Of(report.Findings).Said,
             Findings = report.Findings,

@@ -93,6 +93,16 @@ public sealed record CheckReport(
     public IReadOnlyList<string> Suspicion { get; init; } = [];
 
     /// <summary>
+    /// Which functions of the file checked to look at first, the V8 plan's priority, the highest first - `average` on line 1:
+    /// priority 47 of 100 - criticality 31 (weighed 45), suspicion 75 (weighed 35), ...; nothing when the code was not read,
+    /// or no function's priority came to anything.
+    /// </summary>
+    public IReadOnlyList<string> Priority { get; init; } = [];
+
+    /// <summary>What the priorities are out of: the plan's weights and the parts that could not be measured; null with no list.</summary>
+    public string? PriorityOutOf { get; init; }
+
+    /// <summary>
     /// The program's historical risk, from git's history of its file and Axiom's earlier checks of it - Historical risk of
     /// `grades.py`: 46 of 100 - ...; null for a check that only read the code, or a program with neither.
     /// </summary>
@@ -231,6 +241,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ConfirmCircularRequires(run);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
         var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile, ran: run is not null);
+        var (priority, priorityOutOf) = PriorityNow(changeHistory, launch.ChosenFile, ran: run is not null);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
         bool hadErrors;
@@ -266,6 +277,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
+                Priority = priority, PriorityOutOf = priorityOutOf,
             };
         }
     }
@@ -2105,6 +2117,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatCallsEachFinding();
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
         var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile, ran: false);
+        var (priority, priorityOutOf) = PriorityNow(changeHistory, launch.ChosenFile, ran: false);
 
         lock (_gate)
         {
@@ -2118,6 +2131,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
+                Priority = priority, PriorityOutOf = priorityOutOf,
             };
         }
     }

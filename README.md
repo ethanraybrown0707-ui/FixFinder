@@ -366,6 +366,21 @@ weighed 20), changed by 2 of the 3 people who made the commits read (50 of 100, 
 The window keeps the checks, as it does to compare each with the last; the command line keeps none, and says what git's
 history gives, as a `historical risk:` line. It is in a saved report too.
 
+**Which functions to look at first**, under the notes too, is the V8 plan's priority: for each function of the file
+checked, its criticality weighed 45, its suspicion 35, its file's historical risk 10 and its verification impact 10, each a
+score out of 100, out of the weights of those that could be measured - at most 5, the highest first: *`mark_of` on line 8:
+priority 54 of 100 - criticality 15 (weighed 45), suspicion 100 (weighed 35), verification impact 70 (weighed 10) for a
+value that was not there being used, shown by the program's own run on line 9*. The verification impact is the plan's for
+the worst failure a run showed in the function - the program's own run, a run of a failing input worked out, or a trial
+of a sort or search that gave a wrong answer: 100 for a security issue - code, a command or SQL built from text - for data
+corruption - a data race, a lost update, memory used after it was freed - or for a financial error, a failure in a
+function whose names say it handles money; 85 for state corruption, a change lost or overwritten before it was read; and
+70 for a value that was not there being used. A failure of a kind the plan gives no impact for - dividing by zero, a
+position past the end, a wrong answer - is counted at the lowest it gives, 70, and said to be; a function no run showed a
+failure in has 0. The historical risk is left out for a program with neither git history nor an earlier check, and the
+verification impact for a check in which no run gave an answer, and the list says so rather than guess. It is closed
+until opened, and in a saved report and on the command line, as `priority:` lines, too.
+
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
 changed most first: *`grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20*. The code worked on most is

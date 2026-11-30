@@ -54,6 +54,28 @@ public sealed partial class ProgramChecker
     }
 
     /// <summary>
+    /// Which functions of the file checked to look at first, in words, and what the list is out of: the V8 plan's priority,
+    /// from each one's criticality, suspicion, historical risk and verification impact. Nothing when the code was not read,
+    /// or no function's priority came to anything.
+    /// </summary>
+    private (IReadOnlyList<string> Said, string? OutOf) PriorityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
+    {
+        lock (_gate)
+        {
+            if (_callGraph is not { } read) return ([], null);
+
+            int? HistoricalRiskOf(string file) => HistoricalRiskScore(changeHistory, file, chosenFile, ran)?.Score;
+            var findings = _findings.ToList();
+            var prioritised = Priority.Of(read.Program, read.Graph, chosenFile, findings, _recognised, HistoricalRiskOf, programRan: ran);
+            if (prioritised.Count == 0) return ([], null);
+
+            var historicalRiskMeasured = chosenFile is not null && HistoricalRiskOf(chosenFile) is not null;
+            return ([.. prioritised.Select(function => function.Said)],
+                    Priority.OutOfSaid(historicalRiskMeasured, Priority.VerificationMeasured(findings, _recognised, programRan: ran)));
+        }
+    }
+
+    /// <summary>
     /// How suspicious each function of the file checked looks, in words, the most first: the V8 plan's signals its findings,
     /// its trials and its code show. Nothing when the code was not read, or no function showed a signal.
     /// </summary>
