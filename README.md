@@ -2642,29 +2642,29 @@ Axiom what the program should print adds a run for each change the search for a 
 
 Axiom's own tests are in `FixFinder.Tests`, most of them run once for each program, mistake or language they are
 given. Every push to `main`, and every run started by hand, runs them on GitHub's Windows runner in five jobs at once,
-from `.github/workflows/tests.yml`. On commit 251a687 (run 46150034019) there were 2,607 test methods in 453 classes,
-128,242 test cases in all, and every one of them passed:
+from `.github/workflows/tests.yml`. On commit 3fd5326 (run 46325290499) there were 2,684 test methods in 465 classes,
+128,330 test cases in all, and every one of them passed:
 
 | Job | Test cases | What it runs |
 |---|---:|---|
-| dotnet test | 128,242 | every test, with the compilers and interpreters the runner has, and the ones the workflow installs - JUnit and Lombok, pytest and plotly, TypeScript's compiler - the job took 55 minutes 30 seconds |
-| Java 25 | 1,122 | the tests that build and run Java, again with Java 25 |
-| Java 27 | 1,122 | the same with Java 27 |
+| dotnet test | 128,330 | every test, with the compilers and interpreters the runner has, and the ones the workflow installs - JUnit and Lombok, pytest and plotly, TypeScript's compiler - the job took 55 minutes 30 seconds |
+| Java 25 | 1,130 | the tests that build and run Java, again with Java 25 |
+| Java 27 | 1,130 | the same with Java 27 |
 | Scala | 85 | the Scala tests, with Scala 3.8.4 and 2.13.18 |
 | OCaml | 94 | the OCaml tests, with OCaml 5 |
 
-That is 130,665 test cases a run. By folder of `FixFinder.Tests`, from the dotnet test job:
+That is 130,769 test cases a run. By folder of `FixFinder.Tests`, from the dotnet test job:
 
 | Folder | Test cases | Classes | What they test |
 |---|---:|---:|---|
-| `Robustness` | 109,537 | 6 | every program the other tests hold, tried on each check in ways it was not written for - below |
+| `Robustness` | 109,538 | 6 | every program the other tests hold, tried on each check in ways it was not written for - below |
 | `Logic` | 9,279 | 176 | the logic checks - each mistake in every language it is read in, its change, and correct code left alone - and every guide's example |
 | `Parsing` | 3,938 | 11 | reading stack traces and compiler messages in every language, among them the output of real runs, captured |
-| `Analysis` | 1,613 | 84 | following the values through the code |
+| `Analysis` | 1,683 | 93 | following the values through the code |
 | `LocalFixes` | 1,246 | 34 | the fix rules |
 | `Execution` | 1,169 | 68 | finding compilers and interpreters, building and running programs, and running a program's own tests |
-| `Checking` | 520 | 40 | whole checks of programs - coursework among them - and fixes run in copies |
-| `Engine` | 483 | 8 | the command line, comparing one check with the last, and answering what a program asks for |
+| `Checking` | 536 | 43 | whole checks of programs - coursework among them - and fixes run in copies |
+| `Engine` | 484 | 8 | the command line, comparing one check with the last, and answering what a program asks for |
 | `Sources` | 152 | 3 | searching GitHub and Stack Overflow, and reading a missing package or library out of an error |
 | `Patching` | 100 | 7 | reading the changes search results hold and where they would go |
 | `Teaching` | 79 | 6 | the ideas behind mistakes and each finding's own explanation - its steps, how to make it happen, what its message says - the mistakes that keep turning up, and the runner the tests run a mistake and its change with |
@@ -2684,16 +2684,16 @@ captured programs and the tests' own snippets - and try each check on it in ways
 | `HarmlessChangeTests` | 44,836 | each program read again after a change that leaves what it does as it was - Windows line endings, a byte-order mark, spaces at the ends of lines, blank lines after the end, a comment line above the first - draws the same findings on the same lines |
 | `FixRuleRobustnessTests` | 10,161 | each fix rule, given an oddly shaped report - no place, line 0 or line 99,999, an empty file, a 100,000-character line - answers and throws nothing |
 | `OwnChangeTests` | 3,812 | each change a logic check offers, made, leaves one fewer of that check's mistakes in the file, and no more of any other |
-| `MaskingTests` | 2,880 | blanking a program's strings and comments, as the checks read it, keeps every line and its length, under every language's rules |
+| `MaskingTests` | 2,881 | blanking a program's strings and comments, as the checks read it, keeps every line and its length, under every language's rules |
 | `FindingShapeTests` | 2,039 | each finding names a line the file has, and its change takes away only lines the file has |
 
-140 classes, named `...LiveTests`, hold 1,443 cases that build and run real programs with their own language's tools,
+141 classes, named `...LiveTests`, hold 1,444 cases that build and run real programs with their own language's tools,
 through Axiom or the part of it being tested, and check what came of it: the mistake named on its line, a fix proved
 by a copy of the program that ran with it, a crash followed back to where its value came from, a mistake and its change
 each doing what it was seen to. The other cases read code, run Axiom's parts on their own, or run a program without
 the whole check.
 
-On this computer the tests outside the live classes at that commit - 126,634 cases - ran in 20 minutes 56 seconds. The
+On this computer the tests outside the live classes at that commit - 126,721 cases - ran in 22 minutes 50 seconds. The
 few that fail here are tests whose built programs Windows' Smart App Control would not start, which a run on GitHub,
 with no Smart App Control, passes.
 
