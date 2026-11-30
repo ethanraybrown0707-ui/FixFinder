@@ -38,15 +38,15 @@ public sealed record HeatOfFile(string File, IReadOnlyList<HeatOfFunction> Funct
 }
 
 /// <summary>
-/// How critical each function of the file checked is - the V7 plan's criticality score - from what can be measured of it:
-/// how many places call it, how many functions it is connected to by calls, how much of the program reaches it, how
-/// complex it is, what kinds of sensitive data its names say it handles, what of security it handles - the kinds its
-/// names say, and how many places in it text runs as code, a command or SQL - how often its file has changed, and how many
-/// problems this check found in it. Each part's points are its share of the score, as the plan gives them - 15, 15, 20,
-/// 10, 10, 10, 5 and 5 - added up, never weighted again, and the score is those points out of the most the parts measured
-/// could give, as a score out of 100. How much it runs is not measured, and is left out of the most - never guessed - and
-/// so is how often its file changed, when the program has no git history; in a language other than Python, Java and C#,
-/// its security is read from its names alone, as the places where text runs are not read.
+/// How critical each function of the file checked is - the criticality score, with the V8 plan's weights - from what can be
+/// measured of it: how much of the program reaches it, how many places call it, how many functions it is connected to by
+/// calls, what of security it handles - the kinds its names say, and how many places in it text runs as code, a command or
+/// SQL - what kinds of sensitive data its names say it handles, how complex it is, and its file's historical risk. Each
+/// part's points are its share of the score, as the plan gives them - 20, 15, 15, 15, 10, 10 and 5 - added up, never
+/// weighted again, and the score is those points out of the most the parts measured could give, as a score out of 100.
+/// How much it runs, the plan's other 10, is not measured, and is left out of the most - never guessed - and so is the
+/// historical risk, for a file with neither git history nor an earlier check; in a language other than Python, Java and
+/// C#, its security is read from its names alone, as the places where text runs are not read.
 /// </summary>
 public static class Criticality
 {
@@ -61,9 +61,8 @@ public static class Criticality
     private const int ImpactMost = 20;
     private const int ComplexityMost = 10;
     private const int SensitivityMost = 10;
-    private const int SecurityMost = 10;
-    private const int ChangeMost = 5;
-    private const int ProblemsMost = 5;
+    private const int SecurityMost = 15;
+    private const int HistoricalRiskMost = 5;
 
     /// <summary>Points for each place that calls it, each function it is connected to, and each caller that reaches it.</summary>
     private const int PointsPerCallingPlace = 3;
@@ -83,11 +82,9 @@ public static class Criticality
     /// The functions of <paramref name="chosenFile"/> - in every file when none is named - the most critical first, at
     /// most <see cref="MostSaid"/>, and none that scored nothing.
     /// </summary>
-    /// <param name="commitsByFile">How many of the commits read changed each file, by its full path; null when the program has no git history.</param>
-    /// <param name="problemLines">Each problem this check found, by its file's full path and line.</param>
-    public static IReadOnlyList<FunctionCriticality> Of(IrProgram program, CallGraph graph, string? chosenFile,
-        IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines) =>
-        [.. Measured(program, graph, commitsByFile, problemLines)
+    /// <param name="historicalRiskOf">Each file's historical risk score out of 100, by its full path; null for a file it could not be measured for.</param>
+    public static IReadOnlyList<FunctionCriticality> Of(IrProgram program, CallGraph graph, string? chosenFile, Func<string, int?> historicalRiskOf) =>
+        [.. Measured(program, graph, historicalRiskOf)
             .Where(measured => (chosenFile is null || SameFile(measured.Function.Span.File, chosenFile)) && measured.Score > 0)
             .OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line)
             .Take(MostSaid)];
@@ -97,10 +94,9 @@ public static class Criticality
     /// line 3, 52 of 100, standard; of its 4 functions 1 standard and 3 low" - at most <see cref="MostSaid"/>; nothing for
     /// a program of one file, or of one file with functions scored.
     /// </summary>
-    public static IReadOnlyList<string> ByFile(IrProgram program, CallGraph graph,
-        IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines)
+    public static IReadOnlyList<string> ByFile(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf)
     {
-        var files = Measured(program, graph, commitsByFile, problemLines)
+        var files = Measured(program, graph, historicalRiskOf)
             .GroupBy(measured => Path.GetFullPath(measured.Function.Span.File), StringComparer.OrdinalIgnoreCase)
             .Select(file => (File: file.Key, Most: file.OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line).First(),
                              Bands: file.GroupBy(measured => measured.Band).ToDictionary(band => band.Key, band => band.Count()), Count: file.Count()))
@@ -127,10 +123,9 @@ public static class Criticality
     /// program the lists do not already show whole: of more than one file, or of more than <see cref="MostSaid"/> functions;
     /// nothing otherwise.
     /// </summary>
-    public static IReadOnlyList<HeatOfFile> Map(IrProgram program, CallGraph graph,
-        IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines)
+    public static IReadOnlyList<HeatOfFile> Map(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf)
     {
-        var measured = Measured(program, graph, commitsByFile, problemLines).ToList();
+        var measured = Measured(program, graph, historicalRiskOf).ToList();
         var files = measured.GroupBy(each => Path.GetFullPath(each.Function.Span.File), StringComparer.OrdinalIgnoreCase).ToList();
         if (files.Count < 2 && measured.Count <= MostSaid) return [];
 
@@ -147,27 +142,25 @@ public static class Criticality
     }
 
     /// <summary>Every function of the program that can be scored - not the code at the top of a file, nor a lambda - each scored.</summary>
-    private static IEnumerable<FunctionCriticality> Measured(IrProgram program, CallGraph graph,
-        IReadOnlyDictionary<string, int>? commitsByFile, IReadOnlyList<(string File, int Line)> problemLines)
+    public static IReadOnlyList<FunctionCriticality> Measured(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf)
     {
-        var problemsIn = problemLines
-            .Select(problem => CallGraph.FunctionAt(program, problem.File, problem.Line))
-            .OfType<IrFunction>()
-            .GroupBy(function => function, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>)
-            .ToDictionary(group => group.Key, group => group.Count(), ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
+        var historicalRiskByFile = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
+        int? HistoricalRiskOfFile(string file) =>
+            historicalRiskByFile.TryGetValue(Path.GetFullPath(file), out var known) ? known : historicalRiskByFile[Path.GetFullPath(file)] = historicalRiskOf(Path.GetFullPath(file));
 
         var callsMadeBy = graph.Calls.ToLookup(call => call.Caller, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
         var whereTextRuns = Taint.KnowsWhereTextRuns(program.Language) ? new Taint(program, new CallTargets(program)) : null;
 
         return program.AllFunctions
             .Where(function => function.Name != IrFunction.ModuleBody && !function.Name.Contains(' ', StringComparison.Ordinal))
-            .Select(function => Measure(function, graph, callsMadeBy, commitsByFile, problemsIn.GetValueOrDefault(function), whereTextRuns?.PlacesWhereTextRuns(function)))
+            .Select(function => Measure(function, graph, callsMadeBy, HistoricalRiskOfFile(function.Span.File), whereTextRuns?.PlacesWhereTextRuns(function)))
             .ToList();
     }
 
+    /// <param name="historicalRisk">Its file's historical risk score out of 100; null when it could not be measured.</param>
     /// <param name="placesWhereTextRuns">How many places in it text runs as code, a command or SQL; null in a language where they are not known.</param>
     private static FunctionCriticality Measure(IrFunction function, CallGraph graph, ILookup<IrFunction, CallMade> callsMadeBy,
-        IReadOnlyDictionary<string, int>? commitsByFile, int problems, int? placesWhereTextRuns)
+        int? historicalRisk, int? placesWhereTextRuns)
     {
         var callsInto = graph.CallsInto(function);
         var connected = callsInto.Select(call => call.Caller).Concat(callsMadeBy[function].Select(call => call.Callee))
@@ -193,13 +186,9 @@ public static class Criticality
         parts.Add(new(placesWhereTextRuns is { } places ? $"{Count(places, "place")} where text runs as code, a command or SQL, and {securityNamed}" : securityNamed,
             Math.Min(SecurityMost, securityPoints), SecurityMost));
 
-        if (commitsByFile is not null)
-        {
-            var commits = commitsByFile.FirstOrDefault(file => SameFile(file.Key, function.Span.File)).Value;
-            parts.Add(new($"its file changed in {Count(commits, "commit")} read", Math.Min(ChangeMost, commits), ChangeMost));
-        }
-
-        parts.Add(new($"{Count(problems, "problem")} found in it", Math.Min(ProblemsMost, problems), ProblemsMost));
+        // Its file's historical risk, in fifths of a point: 48 of 100 is 2 of 5.
+        if (historicalRisk is { } risk)
+            parts.Add(new($"its file's historical risk {risk} of 100", (int)Math.Round(risk * HistoricalRiskMost / 100.0, MidpointRounding.AwayFromZero), HistoricalRiskMost));
 
         var score = (int)Math.Round(100.0 * parts.Sum(part => part.Points) / parts.Sum(part => part.Most), MidpointRounding.AwayFromZero);
         return new FunctionCriticality(function, score, BandOf(score), parts);
@@ -218,13 +207,14 @@ public static class Criticality
     public static bool ReadsWhereTextRunsIn(SourceLanguage language) => Taint.KnowsWhereTextRuns(language);
 
     /// <summary>What the list is out of: the most the parts measured could give, and the parts not measured.</summary>
+    /// <param name="historicalRiskMeasured">Whether the historical risk of the file checked could be measured.</param>
     /// <param name="textRunsRead">Whether the program's language is read for the places where text runs as code, a command or SQL.</param>
-    public static string OutOfSaid(bool hasGitHistory, bool textRunsRead)
+    public static string OutOfSaid(bool historicalRiskMeasured, bool textRunsRead)
     {
-        var mostMeasured = DependencyMost + CentralityMost + ImpactMost + ComplexityMost + SensitivityMost + SecurityMost + ProblemsMost +
-                           (hasGitHistory ? ChangeMost : 0);
+        var mostMeasured = DependencyMost + CentralityMost + ImpactMost + ComplexityMost + SensitivityMost + SecurityMost +
+                           (historicalRiskMeasured ? HistoricalRiskMost : 0);
         var notMeasuredHere = new List<string>();
-        if (!hasGitHistory) notMeasuredHere.Add("the program has no git history, so how often its files changed was not measured");
+        if (!historicalRiskMeasured) notMeasuredHere.Add("its historical risk was not measured, as the program has neither git history nor an earlier check");
         if (!textRunsRead) notMeasuredHere.Add("the places where text runs as code, a command or SQL are read only in Python, Java and C#, so each function's security was read from its names alone");
 
         return $"Each score is the points its parts scored out of the {mostMeasured} that could be measured, as a score out of 100" +

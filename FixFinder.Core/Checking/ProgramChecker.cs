@@ -230,7 +230,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile);
+        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile, ran: run is not null);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
         bool hadErrors;
@@ -2104,7 +2104,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile);
+        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap) = CriticalityNow(changeHistory, launch.ChosenFile, ran: false);
 
         lock (_gate)
         {

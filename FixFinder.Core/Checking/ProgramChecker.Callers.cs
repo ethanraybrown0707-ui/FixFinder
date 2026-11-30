@@ -36,19 +36,20 @@ public sealed partial class ProgramChecker
     /// found in it. Nothing when the code was not read, or no function scored anything.
     /// </summary>
     private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile, IReadOnlyList<HeatOfFile> Map) CriticalityNow(
-        Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile)
+        Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
     {
         lock (_gate)
         {
             if (_callGraph is not { } read) return ([], null, [], []);
 
-            var problemLines = _findings.Where(finding => finding.Line is not null).Select(finding => (finding.File, finding.Line!.Value)).ToList();
-            var measured = Criticality.Of(read.Program, read.Graph, chosenFile, changeHistory?.TimesByFile, problemLines);
-            var byFile = Criticality.ByFile(read.Program, read.Graph, changeHistory?.TimesByFile, problemLines);
-            var map = Criticality.Map(read.Program, read.Graph, changeHistory?.TimesByFile, problemLines);
+            int? HistoricalRiskOf(string file) => HistoricalRiskScore(changeHistory, file, chosenFile, ran)?.Score;
+            var measured = Criticality.Of(read.Program, read.Graph, chosenFile, HistoricalRiskOf);
+            var byFile = Criticality.ByFile(read.Program, read.Graph, HistoricalRiskOf);
+            var map = Criticality.Map(read.Program, read.Graph, HistoricalRiskOf);
+            var historicalRiskMeasured = chosenFile is not null && HistoricalRiskOf(chosenFile) is not null;
             return measured.Count == 0
                 ? ([], null, byFile, map)
-                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(changeHistory is not null, Criticality.ReadsWhereTextRunsIn(read.Program.Language)), byFile, map);
+                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(historicalRiskMeasured, Criticality.ReadsWhereTextRunsIn(read.Program.Language)), byFile, map);
         }
     }
 
@@ -69,14 +70,20 @@ public sealed partial class ProgramChecker
     /// The program's historical risk in words, from git's history of its file, Axiom's earlier checks of it and this check;
     /// null with no file chosen, or nothing to read it from.
     /// </summary>
-    private string? HistoricalRiskNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
-    {
-        if (chosenFile is null) return null;
+    private string? HistoricalRiskNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran) =>
+        chosenFile is null ? null : HistoricalRiskScore(changeHistory, chosenFile, chosenFile, ran)?.Said;
 
+    /// <summary>
+    /// One file's historical risk: git's history of it, and for the file checked Axiom's earlier checks of it and this one
+    /// - another file of the program has no checks of its own; null when nothing could be measured.
+    /// </summary>
+    private Analysis.Measures.HistoricalRiskScore? HistoricalRiskScore(Analysis.Measures.ChangeHistory? changeHistory, string file, string? chosenFile, bool ran)
+    {
+        var isTheFileChecked = chosenFile is not null && string.Equals(Path.GetFullPath(file), Path.GetFullPath(chosenFile), StringComparison.OrdinalIgnoreCase);
         lock (_gate)
         {
-            var thisCheck = Engine.CheckRecord.Of(chosenFile, [.. _findings], ran: ran);
-            return Analysis.Measures.HistoricalRisk.Of(chosenFile, changeHistory, PastChecks, thisCheck)?.Said;
+            var thisCheck = Engine.CheckRecord.Of(file, isTheFileChecked ? [.. _findings] : [], ran: ran);
+            return Analysis.Measures.HistoricalRisk.Of(file, changeHistory, isTheFileChecked ? PastChecks : [], thisCheck);
         }
     }
 

@@ -96,7 +96,10 @@ public class HistoricalRiskTests : IDisposable
         Assert.Equal(45, risk.Score);
     }
 
-    /// <summary>A whole check given the program's earlier check: its problems both times, and no git history where it is.</summary>
+    /// <summary>
+    /// A whole check given the program's earlier check: its problems both times, and no git history where it is - and the
+    /// file's risk, 100 of 100, is 5 of 5 in its function's criticality, out of the 90 that could be measured.
+    /// </summary>
     [Fact]
     public async Task AWholeCheckSaysTheProgramsHistoricalRisk()
     {
@@ -112,5 +115,7 @@ public class HistoricalRiskTests : IDisposable
 
         Assert.StartsWith("Historical risk of `share.py`: 100 of 100 - problems found in 2 of its 2 checks (100 of 100, weighed 25); not measured: ",
             report.HistoricalRisk, StringComparison.Ordinal);
+        Assert.EndsWith("its file's historical risk 100 of 100 (5 of 5)", Assert.Single(report.Criticality), StringComparison.Ordinal);
+        Assert.Equal(Criticality.OutOfSaid(historicalRiskMeasured: true, textRunsRead: true), report.CriticalityOutOf);
     }
 }

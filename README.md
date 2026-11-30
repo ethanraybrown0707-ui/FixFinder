@@ -299,8 +299,9 @@ the most critical first - from what can be measured of each, each part's points 
 100, low - called from 2 places (6 of 15), connected by calls to 2 functions (6 of 15), reached by 3 callers out to 4
 calls away (12 of 20), complexity 3 (2 of 10), no names that say it handles money, credentials, medical records,
 permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or
-tokens (0 of 10), 0 problems found in it (0 of 5)*. Each part's most is its share of the score as the plan for it gives
-them, so the points are added up and never weighted again: how many places call it, 3 points each, up to 15; how many
+tokens (0 of 15)*. Each part's most is its share of the score as the V8 plan gives them - impact 20, dependency 15,
+centrality 15, security 15, data sensitivity 10, complexity 10, runtime 10 and historical risk 5 - so the points are
+added up and never weighted again: how many places call it, 3 points each, up to 15; how many
 functions it calls or is called by, 3 each, up to 15; how many callers reach it, out to four calls away, 4 each, up to
 20; its complexity less 1, up to 10; what kinds of sensitive data its names say it handles - money, credentials, medical
 records, permissions and personal details, read from its own name, its parameters', the names in it, the fields it reads
@@ -312,14 +313,15 @@ not read as money; what of security it handles: the kinds its names say - logins
 and tokens, a token only as an access, refresh, auth, API or ID token, never a token alone, which code that reads text
 has as often - 2 points a kind, and how many places in it text runs as code, a shell command or SQL - `eval` and `exec`,
 `os.system`, `subprocess` with `shell=True` and a query's `execute` in Python, `exec` and a JDBC query in Java,
-`Process.Start` in C# - 5 each, in Python, Java and C#, the languages whose code is read for them, up to 10 together: *1
-place where text runs as code, a command or SQL, and names that say it handles logins (`login`) (7 of 10)*; how many of
-the commits read changed its file, 1 each, up to 5, when the program has git history; and how many problems this check
-found on its lines, 1 each, up to 5. The score is those points out of the most the parts measured could give - 90 for a
-program with git history, 85 for one without - as a score out of 100: 90 or more is critical, 70 to 89 high, 40 to 69
-standard, and below that low. How much it runs is the one part of the plan's score that is not measured; it is left out
-of the most, and said to be, rather than guessed - and in a language other than Python, Java and C#, a function's
-security is read from its names alone. It is read from the same code as the analyses, in Python, Java, C#, Go,
+`Process.Start` in C# - 5 each, in Python, Java and C#, the languages whose code is read for them, up to 15 together: *1
+place where text runs as code, a command or SQL, and names that say it handles logins (`login`) (7 of 15)*; and its
+file's historical risk, below, in fifths of a point, up to 5 - for the file checked from git and Axiom's checks of it,
+for the program's other files from git alone: *its file's historical risk 48 of 100 (2 of 5)*. The score is those
+points out of the most the parts measured could give - 90 when the historical risk of the file checked could be
+measured, 85 when the program has neither git history nor an earlier check - as a score out of 100: 90 or more is
+critical, 70 to 89 high, 40 to 69 standard, and below that low. How much it runs, the plan's runtime, is the one part of
+its score that is never measured; it is left out of the most, and said to be, rather than guessed - and in a language
+other than Python, Java and C#, a function's security is read from its names alone. It is read from the same code as the analyses, in Python, Java, C#, Go,
 JavaScript, C and C++. For a program of more than one file it maps the files as well, each by its most critical function
 and how many of its functions are in each band, the most critical file first - at most 5: *`Report.cs`: most critical
 `Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low*. And for a program the lists do not show whole - of
@@ -351,7 +353,7 @@ that does not build is broken, not suspicious. It is closed until opened, and in
 as `suspicion:` lines, too.
 
 **Historical risk**, said under the criticality lists after a full check, is the V8 plan's historical risk engine for
-the program checked: how often its file changed - in how many of the commits read, as above - weighed 25; how many of
+the program checked: how often its file changed - in how many of the commits read, as below - weighed 25; how many of
 its commits say in their first line that they fix something - fix, fixed, bug, hotfix and the like, each a whole word -
 weighed 20; how many of the people who made the commits read changed it, past the first, weighed 10 - none when one
 person made them all; how many of Axiom's checks of it found problems, this one with them, weighed 25; and how many of

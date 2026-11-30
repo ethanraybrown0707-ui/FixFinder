@@ -1133,7 +1133,7 @@
                 <Expander x:Name="CriticalityExpander" AutomationProperties.AutomationId="CriticalityExpander" IsExpanded="False" Visibility="Collapsed"
                           Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
                           Header="How critical each function is"
-                          ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, what sensitive data and what of security its names say it handles, the places in it where text runs as code, how often its file changed and the problems found in it - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
+                          ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, what sensitive data and what of security its names say it handles, the places in it where text runs as code, and its file's historical risk - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
                     <StackPanel Margin="0,6,0,0">
                         <ItemsControl x:Name="CriticalityList" AutomationProperties.AutomationId="CriticalityList" Focusable="False">
                             <ItemsControl.ItemTemplate>

@@ -96,13 +96,13 @@ public class SensitivityTests : IDisposable
         var graph = CallGraph.Of(program);
 
         // The data's part comes first of the two read from names, before the security part.
-        CriticalityPart PartOf(string name) => Criticality.Of(program, graph, path, commitsByFile: null, problemLines: [])
+        CriticalityPart PartOf(string name) => Criticality.Of(program, graph, path, historicalRiskOf: _ => null)
             .Single(function => function.Function.Name == name).Parts.First(part => part.Measured.Contains("names that say", StringComparison.Ordinal));
 
         Assert.Equal(new CriticalityPart("names that say it handles money (`deposit`), credentials (`password_hash`) and personal details (`owner_email`)", 6, 10),
             PartOf("pay"));
         Assert.Equal(10, PartOf("everything").Points);
-        Assert.DoesNotContain(Criticality.Of(program, graph, path, commitsByFile: null, problemLines: []), function => function.Function.Name == "add");
+        Assert.DoesNotContain(Criticality.Of(program, graph, path, historicalRiskOf: _ => null), function => function.Function.Name == "add");
     }
 
     [Fact]
@@ -126,7 +126,7 @@ public class SensitivityTests : IDisposable
     }
 
     [Fact]
-    public async Task AFunctionsSecurityIsTwoPointsAKindAndFiveAPlaceWhereTextRunsUpToTen()
+    public async Task AFunctionsSecurityIsTwoPointsAKindAndFiveAPlaceWhereTextRunsUpToFifteen()
     {
         const string code = "import os\n\n\ndef login(user, password):\n    os.system(\"check \" + user)\n    return password\n\n\n" +
                             "def add(a, b):\n    return a + b\n\n\nprint(login(input(), input()), add(1, 2))\n";
@@ -136,7 +136,7 @@ public class SensitivityTests : IDisposable
         await File.WriteAllTextAsync(path, code.ReplaceLineEndings("\n"));
         var program = await PythonFrontend.ReadAsync([path], python);
 
-        var login = Criticality.Of(program, CallGraph.Of(program), path, commitsByFile: null, problemLines: []).Single(function => function.Function.Name == "login");
-        Assert.Contains(new CriticalityPart("1 place where text runs as code, a command or SQL, and names that say it handles logins (`login`)", 7, 10), login.Parts);
+        var login = Criticality.Of(program, CallGraph.Of(program), path, historicalRiskOf: _ => null).Single(function => function.Function.Name == "login");
+        Assert.Contains(new CriticalityPart("1 place where text runs as code, a command or SQL, and names that say it handles logins (`login`)", 7, 15), login.Parts);
     }
 }

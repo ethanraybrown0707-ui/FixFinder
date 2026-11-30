@@ -10,8 +10,8 @@ namespace FixFinder.Tests;
 /// score worked out by hand from its parts: 3 points a calling place up to 15, 3 a connected function up to 15, 4 a
 /// reaching caller up to 20, complexity less 1 up to 10, 2 a kind of sensitive data its names say it handles up to 10, 2 a
 /// kind of security its names say it handles and 5 a place where text runs as code, a command or SQL - read in Python,
-/// Java and C# - up to 10 together, 1 a commit up to 5 when there is git history, 1 a problem up to 5 - out of the points
-/// measured, as a score out of 100, in the plan's bands.
+/// Java and C# - up to 15 together, its file's historical risk in fifths of a point up to 5 when it can be measured - out
+/// of the points measured, as a score out of 100, in the V8 plan's bands.
 /// </summary>
 public class CriticalityTests : IDisposable
 {
@@ -65,26 +65,24 @@ public class CriticalityTests : IDisposable
 
         Assert.Equal([
             "`average` on line 1: 31 of 100, low - called from 2 places (6 of 15), connected by calls to 2 functions (6 of 15), " +
-            "reached by 3 callers out to 4 calls away (12 of 20), complexity 3 (2 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 10), 0 problems found in it (0 of 5)",
+            "reached by 3 callers out to 4 calls away (12 of 20), complexity 3 (2 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 15)",
             "`report` on line 9: 24 of 100, low - called from 2 places (6 of 15), connected by calls to 2 functions (6 of 15), " +
-            "reached by 2 callers out to 4 calls away (8 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 10), 0 problems found in it (0 of 5)",
+            "reached by 2 callers out to 4 calls away (8 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 15)",
             "`main` on line 13: 19 of 100, low - called from 1 place (3 of 15), connected by calls to 3 functions (9 of 15), " +
-            "reached by 1 caller out to 4 calls away (4 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 10), 0 problems found in it (0 of 5)",
-        ], Criticality.Of(program, graph, path, commitsByFile: null, problemLines: []).Select(function => function.Said));
+            "reached by 1 caller out to 4 calls away (4 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 15)",
+        ], Criticality.Of(program, graph, path, historicalRiskOf: _ => null).Select(function => function.Said));
     }
 
-    /// <summary>With git history its file's commits count, out of 90; a problem on one of its lines counts too - average's 26, 3 and 1 make 30 of 90, 33.</summary>
+    /// <summary>Its file's historical risk counts in fifths of a point, out of 90: 48 of 100 is 2 of 5, and average's 26 and 2 make 28 of 90, 31.</summary>
     [Fact]
-    public async Task ItsFilesCommitsAndItsProblemsCount()
+    public async Task ItsFilesHistoricalRiskCountsInFifthsOfAPoint()
     {
         var (program, graph, path) = await ReadAsync();
 
-        var average = Criticality.Of(program, graph, path, new Dictionary<string, int> { [path] = 3 }, [(path, 6)])
-            .Single(function => function.Function.Name == "average");
+        var average = Criticality.Of(program, graph, path, _ => 48).Single(function => function.Function.Name == "average");
 
-        Assert.Equal(33, average.Score);
-        Assert.Contains(new CriticalityPart("its file changed in 3 commits read", 3, 5), average.Parts);
-        Assert.Contains(new CriticalityPart("1 problem found in it", 1, 5), average.Parts);
+        Assert.Equal(31, average.Score);
+        Assert.Contains(new CriticalityPart("its file's historical risk 48 of 100", 2, 5), average.Parts);
     }
 
     [Theory]
@@ -103,17 +101,18 @@ public class CriticalityTests : IDisposable
     {
         const string never = "how much it runs is not measured.";
         Assert.Equal($"Each score is the points its parts scored out of the 90 that could be measured, as a score out of 100; {never}",
-                     Criticality.OutOfSaid(hasGitHistory: true, textRunsRead: true));
+                     Criticality.OutOfSaid(historicalRiskMeasured: true, textRunsRead: true));
         Assert.Equal($"Each score is the points its parts scored out of the 90 that could be measured, as a score out of 100 - the places where text " +
                      $"runs as code, a command or SQL are read only in Python, Java and C#, so each function's security was read from its names alone; {never}",
-                     Criticality.OutOfSaid(hasGitHistory: true, textRunsRead: false));
-        Assert.Equal($"Each score is the points its parts scored out of the 85 that could be measured, as a score out of 100 - the program has no " +
-                     $"git history, so how often its files changed was not measured, and the places where text runs as code, a command or SQL are read " +
-                     $"only in Python, Java and C#, so each function's security was read from its names alone; {never}", Criticality.OutOfSaid(hasGitHistory: false, textRunsRead: false));
+                     Criticality.OutOfSaid(historicalRiskMeasured: true, textRunsRead: false));
+        Assert.Equal($"Each score is the points its parts scored out of the 85 that could be measured, as a score out of 100 - its historical risk " +
+                     $"was not measured, as the program has neither git history nor an earlier check, and the places where text runs as code, a command or SQL are read " +
+                     $"only in Python, Java and C#, so each function's security was read from its names alone; {never}",
+                     Criticality.OutOfSaid(historicalRiskMeasured: false, textRunsRead: false));
     }
 
     /// <summary>
-    /// A C# method that starts a process has one place where text runs, 5 of 10: Run's 3, 3, 4, 0, 0 and 5 make 15 of the 85 a
+    /// A C# method that starts a process has one place where text runs, 5 of 15: Run's 3, 3, 4, 0, 0 and 5 make 15 of the 85 a
     /// C# program in no repository could score, 18; Main, which only calls it, 3 of 85, 4.
     /// </summary>
     [Fact]
@@ -126,10 +125,10 @@ public class CriticalityTests : IDisposable
 
         Assert.Equal([
             "`Tool.Run` on line 5: 18 of 100, low - called from 1 place (3 of 15), connected by calls to 1 function (3 of 15), reached by 1 caller " +
-            "out to 4 calls away (4 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), 1 place where text runs as code, a command or SQL, and no names that say it handles logins, authorisation, sessions, encryption or tokens (5 of 10), 0 problems found in it (0 of 5)",
+            "out to 4 calls away (4 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), 1 place where text runs as code, a command or SQL, and no names that say it handles logins, authorisation, sessions, encryption or tokens (5 of 15)",
             "`Tool.Main` on line 7: 4 of 100, low - called from 0 places (0 of 15), connected by calls to 1 function (3 of 15), reached by 0 callers " +
-            "out to 4 calls away (0 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), 0 places where text runs as code, a command or SQL, and no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 10), 0 problems found in it (0 of 5)",
-        ], Criticality.Of(program, CallGraph.Of(program), path, commitsByFile: null, problemLines: []).Select(function => function.Said));
+            "out to 4 calls away (0 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), 0 places where text runs as code, a command or SQL, and no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 15)",
+        ], Criticality.Of(program, CallGraph.Of(program), path, historicalRiskOf: _ => null).Select(function => function.Said));
     }
 
     /// <summary>
@@ -152,10 +151,10 @@ public class CriticalityTests : IDisposable
         Assert.Equal([
             "`Report.cs`: most critical `Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low",
             "`Stats.cs`: most critical `Stats.Mean` on line 3, 18 of 100, low; of its 2 functions 2 low",
-        ], Criticality.ByFile(program, CallGraph.Of(program), commitsByFile: null, problemLines: []));
+        ], Criticality.ByFile(program, CallGraph.Of(program), historicalRiskOf: _ => null));
 
         // The importance map has every function of each, in the file's order: Main only calls Show, 3 of 85, 4; Count, called by nothing, 0.
-        var map = Criticality.Map(program, CallGraph.Of(program), commitsByFile: null, problemLines: []);
+        var map = Criticality.Map(program, CallGraph.Of(program), historicalRiskOf: _ => null);
         Assert.Equal(["`Report.cs`: `Report.Show` 19 low, `Report.Main` 4 low", "`Stats.cs`: `Stats.Mean` 18 low, `Stats.Count` 0 low"], map.Select(file => file.Said));
         Assert.Equal(new HeatOfFunction("`Stats.Count`", 10, 0, "low"), map[1].Functions[1]);
     }
@@ -171,7 +170,7 @@ public class CriticalityTests : IDisposable
         await File.WriteAllTextAsync(path, string.Concat(Enumerable.Range(1, 42).Select(number => $"function step{number}() {{\n    return {number};\n}}\n\n")));
         var program = await JavaScriptFrontend.ReadAsync([path]);
 
-        var file = Assert.Single(Criticality.Map(program, CallGraph.Of(program), commitsByFile: null, problemLines: []));
+        var file = Assert.Single(Criticality.Map(program, CallGraph.Of(program), historicalRiskOf: _ => null));
         Assert.Equal("many.js", file.File);
         Assert.Equal(40, file.Functions.Count);
         Assert.Equal(2, file.LeftOut);
@@ -179,7 +178,7 @@ public class CriticalityTests : IDisposable
         Assert.Equal("`step1` 0 low", file.Functions[0].Said);
 
         var (marks, graph, _) = await ReadAsync();
-        Assert.Empty(Criticality.Map(marks, graph, commitsByFile: null, problemLines: []));
+        Assert.Empty(Criticality.Map(marks, graph, historicalRiskOf: _ => null));
     }
 
     [Fact]
@@ -202,7 +201,7 @@ public class CriticalityTests : IDisposable
     {
         var (program, graph, _) = await ReadAsync();
 
-        Assert.Empty(Criticality.ByFile(program, graph, commitsByFile: null, problemLines: []));
+        Assert.Empty(Criticality.ByFile(program, graph, historicalRiskOf: _ => null));
     }
 
     /// <summary>A check of the code gives the list and what it is out of: a file in no git repository, so out of 85.</summary>
@@ -222,7 +221,7 @@ public class CriticalityTests : IDisposable
 
         Assert.StartsWith("`average` on line 1: ", report.Criticality[0], StringComparison.Ordinal);
         Assert.Equal(3, report.Criticality.Count);
-        Assert.Equal(Criticality.OutOfSaid(hasGitHistory: false, textRunsRead: false), report.CriticalityOutOf);
+        Assert.Equal(Criticality.OutOfSaid(historicalRiskMeasured: false, textRunsRead: false), report.CriticalityOutOf);
     }
 
     [Fact]
