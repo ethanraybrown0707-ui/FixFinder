@@ -54,6 +54,28 @@ public sealed partial class ProgramChecker
     }
 
     /// <summary>
+    /// How high each analysis finding's function comes in which to look at first before any run, so that its failing input
+    /// is run in that order when there are more than a check runs.
+    /// </summary>
+    private Func<Analysis.Checks.AnalysisFinding, int> RunFirstIn(IrProgram program, IReadOnlyList<Analysis.Checks.AnalysisFinding> findings)
+    {
+        CallGraph graph;
+        lock (_gate) graph = _callGraph?.Graph ?? CallGraph.Of(program);
+        return Priority.BeforeAnyRun(program, graph, findings);
+    }
+
+    /// <summary>Says how many failing inputs worked out were not run, when there were more than a check runs.</summary>
+    private void NoteRunsLeftOut(IReadOnlyList<Analysis.Checks.AnalysisFinding> findings, Func<Analysis.Checks.AnalysisFinding, bool> runnable, int mostRuns)
+    {
+        var workedOut = findings.Count(runnable);
+        if (workedOut <= mostRuns) return;
+
+        var leftOut = workedOut - mostRuns == 1 ? "the other one was not" : $"the other {workedOut - mostRuns} were not";
+        Note($"{workedOut} failing inputs were worked out, more than the {mostRuns} a check runs, so the {mostRuns} in the functions to look at " +
+             $"first - by their criticality and how suspicious the analysis found them, before any run - were run, and {leftOut}.");
+    }
+
+    /// <summary>
     /// Which functions of the file checked to look at first, in words, and what the list is out of: the V8 plan's priority,
     /// from each one's criticality, suspicion, historical risk and verification impact. Nothing when the code was not read,
     /// or no function's priority came to anything.

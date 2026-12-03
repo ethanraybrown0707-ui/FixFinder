@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Recognition;
 using FixFinder.Core.Checking;
@@ -105,6 +106,32 @@ public static class Priority
             .Where(weighed => weighed.Score > 0)
             .OrderByDescending(weighed => weighed.Score).ThenBy(weighed => weighed.Function.Span.Line)
             .Take(MostSaid)];
+    }
+
+    /// <summary>
+    /// How high each analysis finding's function comes in which to look at first before anything is run, for choosing which
+    /// failing inputs to run when there are more than a check runs: its criticality, without its historical risk, and its
+    /// suspicion from the analysis's findings in it alone - see <see cref="Suspicion.BeforeAnyRun"/> - weighed 45 and 35, out
+    /// of 80. A finding in no function that can be scored comes last.
+    /// </summary>
+    public static Func<AnalysisFinding, int> BeforeAnyRun(IrProgram program, CallGraph graph, IReadOnlyList<AnalysisFinding> findings)
+    {
+        var criticalityOf = Criticality.Measured(program, graph, _ => null)
+            .ToDictionary(measured => measured.Function, measured => measured.Score, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
+        IrFunction? ScoredFunctionOf(AnalysisFinding finding) =>
+            finding.Span.File.Length > 0 && CallGraph.FunctionAt(program, finding.Span.File, finding.Span.Line) is { } function && criticalityOf.ContainsKey(function)
+                ? function : null;
+
+        var findingsIn = findings
+            .Select(finding => (Finding: finding, Function: ScoredFunctionOf(finding)))
+            .Where(each => each.Function is not null)
+            .ToLookup(each => each.Function!, each => each.Finding, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
+        var priorityOf = criticalityOf.Keys.Where(function => findingsIn.Contains(function)).ToDictionary(
+            function => function,
+            function => Weighed(function, criticalityOf[function], Suspicion.BeforeAnyRun(function, [.. findingsIn[function]]), null, null).Score,
+            ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
+
+        return finding => ScoredFunctionOf(finding) is { } function && priorityOf.TryGetValue(function, out var priority) ? priority : 0;
     }
 
     /// <summary>One function's priority: each part measured by its weight, out of the weights of the parts measured, as a score out of 100.</summary>

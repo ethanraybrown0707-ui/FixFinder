@@ -378,8 +378,13 @@ function whose names say it handles money; 85 for state corruption, a change los
 70 for a value that was not there being used. A failure of a kind the plan gives no impact for - dividing by zero, a
 position past the end, a wrong answer - is counted at the lowest it gives, 70, and said to be; a function no run showed a
 failure in has 0. The historical risk is left out for a program with neither git history nor an earlier check, and the
-verification impact for a check in which no run gave an answer, and the list says so rather than guess. It is closed
-until opened, and in a saved report and on the command line, as `priority:` lines, too.
+verification impact for a check in which no run gave an answer, and the list says so rather than guess. Before anything
+is run, the same weighing chooses which failing inputs worked out are run when there are more than the 6 a check runs:
+each one's function by its criticality, weighed 45, and the suspicion the analysis's findings in it show, weighed 35, out
+of 80, the highest first and among equals those found first - the plan's proof prioritisation - and the check notes how
+many were left unrun: *7 failing inputs were worked out, more than the 6 a check runs, so the 6 in the functions to look
+at first - by their criticality and how suspicious the analysis found them, before any run - were run, and the other one
+was not*. It is closed until opened, and in a saved report and on the command line, as `priority:` lines, too.
 
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
@@ -2638,7 +2643,8 @@ A check of a program does all of this, as far as its language allows - Python, J
    change in the program's behaviour worked out by reading the code before and after them, and up to 3 have their file
    read again with them made, to find which of the other findings each removes.
 6. **Tries what it predicted for real**, in Python, Java, Go and JavaScript: a crash the analyses predict is run with
-   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first - and a
+   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first, and with
+   more predicted than that, those in the functions to look at first are run and the check says how many were not - and a
    Python, Java or C# program that asks questions is given an answer for each way through it, up to 6 sets of answers,
    10 seconds each - a Java or C# one once it has built, and a sort, a reversal, a test of order, a search - for a
    value, or for the largest or smallest item - a prime test, a leap-year test, a factorial, a greatest common divisor,

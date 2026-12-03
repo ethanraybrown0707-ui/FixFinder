@@ -23,7 +23,8 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// </remarks>
 public static partial class JavaConfirmation
 {
-    private const int MostRuns = 6;
+    /// <summary>The most failing inputs worked out one check runs.</summary>
+    public const int MostRuns = 6;
     private const int LongestList = 100;
     private const string HarnessName = "FixFinderTriesIt";
     private const string Said = "FIXFINDER|";
@@ -34,14 +35,23 @@ public static partial class JavaConfirmation
     private static readonly TimeSpan CompileTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>Whether a finding's failing input can be run: one worked out for a method of a Java file, by a check whose exception is known.</summary>
+    public static bool Runnable(AnalysisFinding finding) =>
+        finding.WitnessValues is { Count: > 0 } && Expected(finding.CheckId).Length > 0 && finding.Function is not null &&
+        Path.GetExtension(finding.Span.File).Equals(".java", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Runs the failing inputs worked out that can be run, at most <see cref="MostRuns"/>: a run that fails as worked out
+    /// makes its finding certain, and one that goes to its end is held against it.
+    /// </summary>
+    /// <param name="priorityOf">
+    /// How high each finding's function comes in which to look at first before any run: with more failing inputs than
+    /// <see cref="MostRuns"/>, the highest are run. Null runs them in the order they were found.
+    /// </param>
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, IrProgram program, string javac, string java,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null)
     {
-        var runs = findings
-            .Select((finding, index) => (Finding: finding, Index: index))
-            .Where(item => item.Finding.WitnessValues is { Count: > 0 } && Expected(item.Finding.CheckId).Length > 0 && item.Finding.Function is not null &&
-                           Path.GetExtension(item.Finding.Span.File).Equals(".java", StringComparison.OrdinalIgnoreCase))
-            .Take(MostRuns)
+        var runs = RunsChosen.Of(findings, Runnable, priorityOf, MostRuns)
             .Select(async item => (item.Index, Shown: await TryAsync(item.Finding, program, javac, java, cancellationToken)));
 
         var confirmed = findings.ToList();

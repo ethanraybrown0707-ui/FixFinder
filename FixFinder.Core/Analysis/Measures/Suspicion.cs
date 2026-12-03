@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Recognition;
 using FixFinder.Core.Checking;
@@ -59,6 +60,10 @@ public static class Suspicion
     /// </summary>
     public const int DeepestNestingAllowed = 3;
 
+    private const int ProofCandidatePoints = 30;
+    private const int FinancialErrorPoints = 40;
+    private const int DeepNestingPoints = 10;
+
     public const string LostMutationSignal = "lost mutation";
     public const string DiscardedStateChangeSignal = "discarded state change";
     public const string SecuritySignal = "potential security issue";
@@ -113,7 +118,7 @@ public static class Suspicion
         foreach (var (function, signals) in signalsOf)
         {
             if (DeepestNesting(function.Body) is var depth && depth > DeepestNestingAllowed)
-                signals.Insert(0, new SuspicionSignal($"deep nesting, {depth} levels", null, 10));
+                signals.Insert(0, new SuspicionSignal($"deep nesting, {depth} levels", null, DeepNestingPoints));
 
             // An algorithm its trial found right in every answer - no finding of a wrong answer on its line - is verified safe.
             if (recognised.Any(seen => seen.Tried is { Length: > 0 } && seen.Function == function.Name && SameFile(seen.File, function.Span.File) &&
@@ -160,7 +165,7 @@ public static class Suspicion
         }
 
         if (finding.Contested is { Length: > 0 }) yield return new SuspicionSignal("proof failure, a run with every value worked out went to its end", line, -15);
-        else if (finding.Witness is { Length: > 0 } && finding.Confirmation is null) yield return new SuspicionSignal("proof candidate", line, 30);
+        else if (finding.Witness is { Length: > 0 } && finding.Confirmation is null) yield return new SuspicionSignal("proof candidate", line, ProofCandidatePoints);
 
         if (finding.RootCause is not null) yield return new SuspicionSignal("root cause candidate", finding.RootCause.IntroducedLine, 25);
 
@@ -170,7 +175,24 @@ public static class Suspicion
 
         // A problem in a function whose names say it handles money is the plan's potential financial error.
         if (finding.Severity is Severity.Error or Severity.Warning && Sensitivity.NamedIn(function).FirstOrDefault(kind => kind.Kind == "money") is { } money)
-            yield return new SuspicionSignal($"potential financial error, its names say money (`{money.Name}`)", line, 40);
+            yield return new SuspicionSignal($"potential financial error, its names say money (`{money.Name}`)", line, FinancialErrorPoints);
+    }
+
+    /// <summary>
+    /// How suspicious a function looks before anything is run, from the analysis's findings in it alone: a failing input worked
+    /// out, a proof candidate, +30; the plan's signals each finding's rule shows; a problem in a function whose names say
+    /// money, +40; and code nested too deep, +10 - kept from 0 to 100. What only a run, a trial or a root cause followed shows
+    /// is not known yet.
+    /// </summary>
+    public static int BeforeAnyRun(IrFunction function, IReadOnlyList<AnalysisFinding> findingsInIt)
+    {
+        var namedForMoney = Sensitivity.NamedIn(function).Any(kind => kind.Kind == "money");
+        var points = findingsInIt.Where(finding => finding.Kind != FindingKind.Syntax).Sum(finding =>
+            (finding.Witness is { Length: > 0 } ? ProofCandidatePoints : 0) +
+            SignalsByRule.Where(signal => RuleShows(finding.CheckId, signal.RuleEndings)).Sum(signal => signal.Points) +
+            (namedForMoney && finding.Severity is Severity.Error or Severity.Warning ? FinancialErrorPoints : 0));
+        if (DeepestNesting(function.Body) > DeepestNestingAllowed) points += DeepNestingPoints;
+        return Math.Clamp(points, 0, 100);
     }
 
     /// <summary>How many levels deep a block's ifs, loops, switches and trys nest; an else if counts at its if's own level.</summary>

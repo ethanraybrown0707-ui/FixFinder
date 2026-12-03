@@ -2323,7 +2323,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (!_codeOnly && program.Language == SourceLanguage.Python && PythonInterpreter(launch) is { } python && findings.Any(f => f.WitnessValues is { Count: > 0 }))
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken);
+                NoteRunsLeftOut(findings, Confirmation.Runnable, Confirmation.MostRuns);
+                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken, RunFirstIn(program, findings));
             }
 
             // A Java method is called the same way, from a small class compiled beside a copy of its file.
@@ -2331,7 +2332,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Analysis.Frontends.JavaFrontend.FindTools(launch.ChosenFile) is { } javaTools)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Analysis.Dynamic.JavaConfirmation.ConfirmAsync(findings, program, javaTools.Javac, javaTools.Java, cancellationToken);
+                NoteRunsLeftOut(findings, Analysis.Dynamic.JavaConfirmation.Runnable, Analysis.Dynamic.JavaConfirmation.MostRuns);
+                findings = await Analysis.Dynamic.JavaConfirmation.ConfirmAsync(findings, program, javaTools.Javac, javaTools.Java, cancellationToken,
+                    RunFirstIn(program, findings));
             }
 
             // A Go function is called from a small file built beside a copy of its own, its panic recovered.
@@ -2339,14 +2342,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 launch.ChosenFile is { } goFile && Analysis.Frontends.GoFrontend.FindGo(goFile) is { } go)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Analysis.Dynamic.GoConfirmation.ConfirmAsync(findings, program, go, cancellationToken);
+                NoteRunsLeftOut(findings, Analysis.Dynamic.GoConfirmation.Runnable, Analysis.Dynamic.GoConfirmation.MostRuns);
+                findings = await Analysis.Dynamic.GoConfirmation.ConfirmAsync(findings, program, go, cancellationToken, RunFirstIn(program, findings));
             }
 
             // A JavaScript function is called from the end of a copy of its file that keeps only the file's definitions.
             if (!_codeOnly && program.Language == SourceLanguage.JavaScript && findings.Any(f => f.WitnessValues is { Count: > 0 }) && NodeOf(launch) is { } node)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Analysis.Dynamic.JavaScriptConfirmation.ConfirmAsync(findings, program, node, cancellationToken);
+                NoteRunsLeftOut(findings, Analysis.Dynamic.JavaScriptConfirmation.Runnable, Analysis.Dynamic.JavaScriptConfirmation.MostRuns);
+                findings = await Analysis.Dynamic.JavaScriptConfirmation.ConfirmAsync(findings, program, node, cancellationToken, RunFirstIn(program, findings));
             }
 
             // A sort or a search recognised in a Python, JavaScript or Java program is called on lists of FixFinder's own, to see it do what it should.
