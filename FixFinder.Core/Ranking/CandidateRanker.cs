@@ -237,6 +237,12 @@ public static partial class CandidateRanker
 
     private static double Resolution(FixCandidate candidate, out string reason)
     {
+        if (candidate.IsOfficialDocumentation)
+        {
+            reason = "the language's official documentation of this error - a reference to read, not a question waiting for an answer";
+            return 1.0;
+        }
+
         if (candidate.HasAcceptedAnswer)
         {
             reason = "the person who asked marked an answer as the one that worked";
@@ -294,6 +300,12 @@ public static partial class CandidateRanker
 
     private static double Authority(FixCandidate candidate, out string reason)
     {
+        if (candidate.IsOfficialDocumentation)
+        {
+            reason = "written by the makers of the language, not voted on";
+            return 1.0;
+        }
+
         if (candidate.Votes <= 0)
         {
             reason = "no votes or reactions";
@@ -384,7 +396,7 @@ public static partial class CandidateRanker
                 $"neither the title nor the body mentions {shortType}");
         }
 
-        if (candidate.AnswerCount == 0 && !candidate.IsClosed && candidate.LinkedPatchUrls.Count == 0)
+        if (candidate.AnswerCount == 0 && !candidate.IsClosed && candidate.LinkedPatchUrls.Count == 0 && !candidate.IsOfficialDocumentation)
         {
             yield return new Penalty("Penalty: unanswered", NoAnswersPenalty,
                 "nobody has replied, so there is no fix here to read");

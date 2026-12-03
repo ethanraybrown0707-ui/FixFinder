@@ -59,8 +59,8 @@ project's libraries writes, when you turn that on.
    Axiom's data folder, under `backups\fixes`, and a file changed since the check began is left alone. The program
    is then checked again, and the notes say what was applied and where the old file is kept. Under it, the idea
    behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, what
-   calls the function it is in, how the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow, and
-   **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
+   calls the function it is in, how the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow,
+   and in the official Python, Microsoft and Java documentation, and **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
    and **Save report…** saves the whole report as a web page to keep, print or hand in: every finding with all the window
    shows of it, the notes, how the program was built and run, what it printed, and how this check compares with the last
    one. The page holds everything it shows, runs no script and fetches nothing, so it opens the same on any computer;
@@ -2757,8 +2757,29 @@ with no Smart App Control, passes.
 
 ## Searching online
 
-**Search online** on a finding looks the error up on GitHub Issues and Stack Overflow. Only the error's text is sent -
-never your code - and nothing is sent until you press it.
+**Search online** on a finding looks the error up on GitHub Issues and Stack Overflow, and in the official documentation
+of its language - the Python documentation, Microsoft Learn for C#, F#, Visual C++ and .NET, and Oracle's documentation
+of Java SE 25. Only the error's text is sent - never your code - and to the documentation only its name: the exception
+type or the compiler's code. Nothing is sent until you press it.
+
+The documentation is looked up by that name, never by the message, and what it says is shown only from a page that was
+fetched and names that very error, as the page wrote it, with its link:
+
+- a Python exception is its entry on the page of built-in exceptions, or on its module's page - `json.JSONDecodeError`
+  on `json`'s - found by the id the page gives the entry;
+- a C#, F# or Visual C++ code is found by Learn's own search, of which only Microsoft's documentation of those tools is
+  taken - never its questions and answers, which are people's - and of a page about many codes, as Learn keeps most of
+  C#'s newer ones, only the section the page's list of codes links that code to;
+- a .NET exception is its own page in the .NET API reference - its summary and its remarks - taken only when the page's
+  title names the type and its namespace;
+- a Java exception is its class's page, found by the module the documentation's index of packages puts its package in -
+  the documentation's description of the class, which says when it is thrown.
+
+An exception from a library outside the language's own - `requests`, JUnit - is not in this documentation, and nothing is
+said of it. A page of documentation has no votes, answers or state, so the ranker counts its resolution and authority in
+full - the makers' own reference, not a question waiting for an answer - and does not mark it down as unanswered; and it
+is shown when it names the error, though it shares none of the message's words, as it is about the error wherever it
+happens. The code examples it gives are shown to read, as the page wrote them, and never offered as the fix.
 
 Results are ranked by a fixed formula, written out in `CandidateRanker`: whether it names the same error type (0.30),
 how much of the message it shares (0.22), whether the query is in the title (0.10), whether it was resolved (0.10),
@@ -2831,7 +2852,7 @@ Inside `FixFinder.Core`:
 | `LocalFixes/Rules` | The fix rules: one folder per language, one file per kind of mistake (`SyntaxRules`, `NameRules`, `TypeRules`, `ClassRules`, `CrashRules`, ...), and one helper class per language (`PythonCode`, `JavaCode`, `CSharpCode`, ...). |
 | `Execution` | Finding toolchains, building and running programs - and, in `Execution/Libraries`, the libraries a Java program is built with and the running of its JUnit tests. |
 | `Parsing` | The stack-trace parsers. |
-| `Fingerprinting`, `Sources`, `Ranking`, `Http`, `Security` | Online search: the query, GitHub and Stack Overflow, ranking, caching and token storage. |
+| `Fingerprinting`, `Sources`, `Ranking`, `Http`, `Security` | Online search: the query, GitHub, Stack Overflow and the official documentation (`Sources/OfficialDocumentation`), ranking, caching and token storage. |
 | `Patching` | Reading diffs from search results and working out where they would land in your code. |
 | `Teaching` | The ideas behind mistakes (`Concepts`), which finding is which (`ConceptMap`) and the habit that stops each (`Habits`); a finding's steps, how to make it happen and what its message says (`FurtherExplanation`); the kinds of mistake that keep turning up (`RecurringMistakes`); and the runner the tests run a mistake and its change with (`SnippetRunner`). |
 | `Display` | The arithmetic of fitting a window to a screen, apart from WPF so it can be tested. |

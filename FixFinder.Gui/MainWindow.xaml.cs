@@ -167,13 +167,22 @@ public partial class MainWindow : Window
 
         var github = new GitHubFixSource(_http);
         var stackOverflow = new StackOverflowFixSource(_http);
+        var pythonDocumentation = new PythonDocumentationSource(_http);
+        var microsoftLearn = new MicrosoftLearnSource(_http);
+        var javaDocumentation = new OracleJavaDocumentationSource(_http);
 
         github.Log += OnLog;
         stackOverflow.Log += OnLog;
+        pythonDocumentation.Log += OnLog;
+        microsoftLearn.Log += OnLog;
+        javaDocumentation.Log += OnLog;
         _sources.Log += OnLog;
 
         _sources.Add(github);
         _sources.Add(stackOverflow);
+        _sources.Add(pythonDocumentation);
+        _sources.Add(microsoftLearn);
+        _sources.Add(javaDocumentation);
 
         if (!string.IsNullOrWhiteSpace(initialFile)) Loaded += (_, _) => Choose(initialFile);
     }

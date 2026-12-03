@@ -50,6 +50,8 @@ public static class RelevanceCheck
         if (IsFixFindersOwn(candidate))
             return new Relevance(true, ["worked out by Axiom from this program itself, not taken from somebody else's"]);
 
+        if (candidate.IsOfficialDocumentation) return OfDocumentation(candidate, fingerprint);
+
         var type = Component(candidate, "Type match");
         var words = Component(candidate, "Message similarity");
         var language = Component(candidate, "Language match");
@@ -80,6 +82,25 @@ public static class RelevanceCheck
             .ToList();
 
         return new Relevance(true, matches);
+    }
+
+    /// <summary>
+    /// Whether a page of the language's own documentation is about this error: it must name the error's type or code - it
+    /// was looked up by that name, and this holds it to it. Its words are not compared with the error's message: the
+    /// documentation says what the error means wherever it happens, not what one program's message said.
+    /// </summary>
+    private static Relevance OfDocumentation(FixCandidate candidate, ErrorFingerprint fingerprint)
+    {
+        var type = Component(candidate, "Type match");
+        var language = Component(candidate, "Language match");
+
+        if (type is null || type.Value < LeastTypeMatch)
+            return new Relevance(false, [$"{type?.Explanation ?? "it does not name this error"} - so it documents a different error"]);
+
+        if (language is { Value: TaggedAnotherLanguage })
+            return new Relevance(false, [$"{language.Explanation} - so it documents another language"]);
+
+        return new Relevance(true, [$"the official documentation of {fingerprint.ErrorCode ?? fingerprint.ExceptionType ?? "this error"}: {type.Explanation}"]);
     }
 
     /// <summary>Whether a candidate is one of FixFinder's own: worked out from the program, or an install for what it is missing.</summary>

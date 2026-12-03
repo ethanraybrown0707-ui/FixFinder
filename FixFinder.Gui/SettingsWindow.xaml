@@ -81,9 +81,9 @@
                 <GroupBox Header="Search online (optional)">
                     <StackPanel Margin="4">
                         <TextBlock TextWrapping="Wrap" Margin="0,0,0,6"
-                                   Text="Nothing is sent while a program is checked. Only when you press Search online on a finding is the normalised text of that error - the exception type, the message with paths, addresses and timestamps stripped out, and the quoted values from it - sent to these two services:"/>
+                                   Text="Nothing is sent while a program is checked. Only when you press Search online on a finding is the normalised text of that error - the exception type, the message with paths, addresses and timestamps stripped out, and the quoted values from it - sent to GitHub and Stack Overflow, and only its name - the exception type or the compiler's code - to the official documentation of its language:"/>
                         <TextBlock FontFamily="{StaticResource CodeFont}" FontSize="11" Margin="8,0,0,0"
-                                   Text="api.stackexchange.com&#x0a;api.github.com&#x0a;github.com  (only when fetching a .patch or .diff)"/>
+                                   Text="api.stackexchange.com&#x0a;api.github.com&#x0a;github.com  (only when fetching a .patch or .diff)&#x0a;docs.python.org  (a Python exception)&#x0a;learn.microsoft.com  (a C#, F# or Visual C++ code, or a .NET exception)&#x0a;docs.oracle.com  (a Java exception)"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,12"
                                    Text="It never sends your source code, your file paths, your machine name, or anything you have not run. A search that was made before is answered from the cache without any network request. A key or token below only raises how many searches the services allow."/>
 

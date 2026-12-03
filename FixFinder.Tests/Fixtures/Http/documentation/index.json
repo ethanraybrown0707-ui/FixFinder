@@ -1,0 +1,74 @@
+[
+  {
+    "url": "https://docs.python.org/3/library/exceptions.html",
+    "file": "python-exceptions.html",
+    "contentType": "text/html",
+    "note": "Written for these tests in the shape of the page as fetched on 2026-12-03 - its markup, not its words: KeyError, OSError with an attribute nested in it, and ZeroDivisionError."
+  },
+  {
+    "url": "https://docs.python.org/3/library/json.html",
+    "file": "python-json.html",
+    "contentType": "text/html",
+    "note": "Written in the shape of json's page: the module names its error json.JSONDecodeError."
+  },
+  {
+    "url": "https://docs.python.org/3/library/requests.html",
+    "file": "python-json.html",
+    "status": 404,
+    "contentType": "text/html",
+    "note": "requests is not in the standard library, so the site has no page for it."
+  },
+  {
+    "url": "https://learn.microsoft.com/api/search?search=%22CS0103%22&locale=en-us&%24top=10",
+    "file": "learn-search-cs0103.json",
+    "note": "Written in the shape of Learn's search: a question and answer first, then the documentation page."
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/cs0103",
+    "file": "learn-cs0103.html",
+    "contentType": "text/html",
+    "note": "Written in the shape of a page about one code: its heading and its article in two content blocks."
+  },
+  {
+    "url": "https://learn.microsoft.com/api/search?search=%22CS8618%22&locale=en-us&%24top=10",
+    "file": "learn-search-cs8618.json",
+    "note": "Neither title names CS8618: the page of nullable warnings is found by the code in its description."
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/nullable-warnings",
+    "file": "learn-nullable.html",
+    "contentType": "text/html",
+    "note": "Written in the shape of a page about many codes: a list linking each code to its section."
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/dotnet/api/system.nullreferenceexception",
+    "file": "learn-api-nullreference.html",
+    "contentType": "text/html",
+    "note": "Written in the shape of a type's page in the .NET API reference: summary, remarks, then constructors."
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/dotnet/api/system.argumentexception",
+    "file": "learn-api-other-title.html",
+    "contentType": "text/html",
+    "note": "A page whose title is another type's, so it must not be taken for ArgumentException's."
+  },
+  {
+    "url": "https://learn.microsoft.com/en-us/dotnet/api/system.madeupexception",
+    "file": "learn-api-other-title.html",
+    "status": 404,
+    "contentType": "text/html",
+    "note": "No such type, so no such page."
+  },
+  {
+    "url": "https://docs.oracle.com/en/java/javase/25/docs/api/package-search-index.js",
+    "file": "oracle-packages.js",
+    "contentType": "text/javascript",
+    "note": "Written in the shape of the documentation's index of packages: three of them, each with its module."
+  },
+  {
+    "url": "https://docs.oracle.com/en/java/javase/25/docs/api/java.base/java/lang/NullPointerException.html",
+    "file": "oracle-npe.html",
+    "contentType": "text/html",
+    "note": "Written in the shape of a class's page: the class description, then the constructor summary."
+  }
+]

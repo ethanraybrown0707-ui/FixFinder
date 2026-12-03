@@ -65,6 +65,13 @@ public sealed class FixCandidate
 
     public string? Attribution { get; init; }
 
+    /// <summary>
+    /// Whether it is the official documentation of the language - the Python documentation, Microsoft Learn, Oracle's Java
+    /// documentation - a reference its makers wrote, rather than a question somebody asked: it has no votes, answers or
+    /// state to be judged by, and is about the error in general, not one program's message.
+    /// </summary>
+    public bool IsOfficialDocumentation { get; init; }
+
     public IReadOnlyList<string> LinkedPatchUrls { get; set; } = [];
 
     public FixTier Tier { get; set; } = FixTier.Advisory;
@@ -106,6 +113,7 @@ public sealed class FixCandidate
     {
         get
         {
+            if (IsOfficialDocumentation) return "official documentation";
             if (HasAcceptedAnswer) return "accepted";
             if (DuplicateOfUrl is not null) return "duplicate";
             if (IsClosed) return ClosedReason is { Length: > 0 } reason ? $"closed ({reason})" : "closed";
