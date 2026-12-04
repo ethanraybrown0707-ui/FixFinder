@@ -155,7 +155,11 @@ public sealed class CallTargets(IrProgram program)
         _ => false,
     };
 
-    private HashSet<string> LocalsOf(IrFunction function) =>
+    /// <summary>
+    /// The names a function declares, its parameters among them, worked out once for each function: they depend only on
+    /// its own code, and a check asks for them at every call it follows.
+    /// </summary>
+    internal IReadOnlySet<string> LocalsOf(IrFunction function) =>
         _localsOf.TryGetValue(function, out var known) ? known : _localsOf[function] = IrWalk.LocalNames(function, assigningDeclares: IsPython);
 
     /// <summary>

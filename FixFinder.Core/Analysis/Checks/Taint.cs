@@ -250,7 +250,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             case Call { Callee: Member { Target: var receiver, MemberName: var method } } call when TextKeepers.Contains(method):
                 return Union(function, [receiver, .. call.Arguments.Select(a => a.Value)], state);
 
-            case Call call when targets.Resolve(call, function, IrWalk.LocalNames(function, assigningDeclares: IsPython)) is { } target &&
+            case Call call when targets.Resolve(call, function, targets.LocalsOf(function)) is { } target &&
                                 _summaries.TryGetValue(target.Function, out var summary):
                 var returned = new HashSet<Origin>();
                 if (summary.ReturnsTainted is { } always) returned.Add(always);
@@ -338,7 +338,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             }
 
             // A function of the program's own that passes one of its parameters on to a sink: tainted text given for it gets there too.
-            if (targets.Resolve(call, function, IrWalk.LocalNames(function, assigningDeclares: IsPython)) is { } target &&
+            if (targets.Resolve(call, function, targets.LocalsOf(function)) is { } target &&
                 _summaries.TryGetValue(target.Function, out var summary))
             {
                 // A copy: a function that calls itself adds to this same summary as it goes - run(fallback, ...) inside

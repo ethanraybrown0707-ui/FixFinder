@@ -102,7 +102,7 @@ internal sealed class Effects(IrProgram program, CallTargets targets)
     /// <summary>The calls a function makes to the program's own functions.</summary>
     private IEnumerable<(Call Call, CallTarget Target)> Calls(IrFunction function)
     {
-        var locals = IrWalk.LocalNames(function, assigningDeclares: IsPython);
+        var locals = targets.LocalsOf(function);
 
         foreach (var call in IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(CallsIn))
             if (targets.Resolve(call, function, locals) is { } target) yield return (call, target);
@@ -133,8 +133,7 @@ internal sealed class Effects(IrProgram program, CallTargets targets)
                 var index = function.Parameters.ToList().FindIndex(p => p.Name == name);
                 if (index >= 0) return IsPython && index == 0 && function.Owner is not null && name is "self" or "cls" ? null : new Reached(Reach.Parameter, name, index);
 
-                var locals = IrWalk.LocalNames(function, assigningDeclares: IsPython);
-                if (locals.Contains(name)) return null;
+                if (targets.LocalsOf(function).Contains(name)) return null;
                 if (IsPython) return new Reached(Reach.Module, name);
 
                 return StaticField(function, name) ?? (FieldOf(function, name) is not null ? new Reached(Reach.Field, name) : null);

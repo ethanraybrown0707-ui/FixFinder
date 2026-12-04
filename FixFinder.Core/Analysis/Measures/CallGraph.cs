@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Ir;
 
@@ -96,14 +97,25 @@ public sealed class CallGraph
     /// </summary>
     public static IrFunction? FunctionAt(IrProgram program, string file, int line)
     {
-        bool InFile(IrFunction function) => string.Equals(Path.GetFullPath(function.Span.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase);
+        var functionsByFile = FunctionsByFileOf(program);
+        if (functionsByFile.Count == 0 || !functionsByFile.TryGetValue(Path.GetFullPath(file), out var inFile)) return null;
 
-        var inFile = program.AllFunctions.Where(InFile).ToList();
-        var holding = inFile.Where(function => function.Name != IrFunction.ModuleBody && function.Span.Line <= line && line <= LastLine(function))
-            .OrderBy(function => function.Span.Line == line).ThenByDescending(function => function.Span.Line).FirstOrDefault();
+        var holding = inFile.Where(functionInFile => functionInFile.Function.Name != IrFunction.ModuleBody && functionInFile.Function.Span.Line <= line && line <= functionInFile.LastLine)
+            .OrderBy(functionInFile => functionInFile.Function.Span.Line == line).ThenByDescending(functionInFile => functionInFile.Function.Span.Line).Select(functionInFile => functionInFile.Function).FirstOrDefault();
 
-        return holding ?? inFile.FirstOrDefault(function => function.Name == IrFunction.ModuleBody);
+        return holding ?? inFile.Select(functionInFile => functionInFile.Function).FirstOrDefault(function => function.Name == IrFunction.ModuleBody);
     }
+
+    /// <summary>
+    /// Each program's functions by the full path of their file, in the order the program lists them, each with its last
+    /// line: worked out once for a program, as a check asks which function a line is in for every finding it has.
+    /// </summary>
+    private static readonly ConditionalWeakTable<IrProgram, Dictionary<string, List<(IrFunction Function, int LastLine)>>> FunctionsByFile = new();
+
+    private static Dictionary<string, List<(IrFunction Function, int LastLine)>> FunctionsByFileOf(IrProgram program) =>
+        FunctionsByFile.GetValue(program, indexedProgram => indexedProgram.AllFunctions
+            .GroupBy(function => Path.GetFullPath(function.Span.File), StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(file => file.Key, file => file.Select(function => (function, LastLine(function))).ToList(), StringComparer.OrdinalIgnoreCase));
 
     /// <summary>The last line of a function's code: where its reader says it ends, or the last line any of its statements is on.</summary>
     public static int LastLine(IrFunction function)

@@ -68,19 +68,28 @@ public static partial class Sensitivity
     private static partial Regex NameWord();
 
     /// <summary>Each kind of sensitive data the function's names say it handles, in the order of the kinds, each with the first name that says it.</summary>
-    public static IReadOnlyList<SensitiveKind> NamedIn(IrFunction function) => Found(function, Kinds);
+    public static IReadOnlyList<SensitiveKind> NamedIn(IrFunction function) => Found(function, KindsInWords);
 
     /// <summary>Each kind of security the function's names say it handles, in the order of the kinds, each with the first name that says it.</summary>
-    public static IReadOnlyList<SensitiveKind> SecurityNamedIn(IrFunction function) => Found(function, SecurityKinds);
+    public static IReadOnlyList<SensitiveKind> SecurityNamedIn(IrFunction function) => Found(function, SecurityKindsInWords);
 
-    private static IReadOnlyList<SensitiveKind> Found(IrFunction function, (string Kind, string[] Words)[] kinds)
+    /// <summary>Each kind with each of its phrases split into its words, once for good rather than at every name read.</summary>
+    private static readonly (string Kind, string[][] Phrases)[] KindsInWords = InWords(Kinds);
+    private static readonly (string Kind, string[][] Phrases)[] SecurityKindsInWords = InWords(SecurityKinds);
+
+    private static (string Kind, string[][] Phrases)[] InWords((string Kind, string[] Words)[] kinds) =>
+        [.. kinds.Select(kind => (kind.Kind, kind.Words.Select(phrase => phrase.Split(' ')).ToArray()))];
+
+    private static IReadOnlyList<SensitiveKind> Found(IrFunction function, (string Kind, string[][] Phrases)[] kinds)
     {
-        var names = NamesIn(function).Select(name => (Name: name, Words: WordsOf(name).ToList())).ToList();
+        // Each name once, at the first place it is written: a name met again says no more than it did the first time, and
+        // the first name that says a kind is the one shown.
+        var names = NamesIn(function).Distinct(StringComparer.Ordinal).Select(name => (Name: name, Words: WordsOf(name).ToList())).ToList();
         var found = new List<SensitiveKind>();
 
         foreach (var (kind, phrases) in kinds)
         {
-            var saying = names.FirstOrDefault(name => phrases.Any(phrase => Says(name.Words, phrase.Split(' '))));
+            var saying = names.FirstOrDefault(name => phrases.Any(phrase => Says(name.Words, phrase)));
             if (saying.Name is { } named) found.Add(new SensitiveKind(kind, named));
         }
 
@@ -92,7 +101,9 @@ public static partial class Sensitivity
     {
         for (var start = 0; start + phrase.Count <= words.Count; start++)
         {
-            if (phrase.Select((word, offset) => words[start + offset] == word).All(same => same)) return true;
+            var offset = 0;
+            while (offset < phrase.Count && words[start + offset] == phrase[offset]) offset++;
+            if (offset == phrase.Count) return true;
         }
 
         return false;
