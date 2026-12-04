@@ -61,6 +61,9 @@ public sealed class Outcome
     /// <summary>The value that goes wrong: the divisor, the index, the null value, the empty collection.</summary>
     public Expr? Culprit { get; internal set; }
 
+    /// <summary>Which nothing the null value is on the ways that fail here: JavaScript's undefined, when it is that on all of them.</summary>
+    public NothingKind? Nothing { get; internal set; }
+
     /// <summary>The collection an index or a pop is taken from, when it is a variable.</summary>
     public string? Collection { get; internal set; }
 

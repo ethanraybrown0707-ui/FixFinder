@@ -71,7 +71,7 @@ public sealed partial class SymbolicExecutor
         LiteralKind.Text => new SymText(((string?)literal.Value ?? "").Length, (string?)literal.Value ?? ""),
         LiteralKind.Character when !IsPython && literal.Value is string { Length: 1 } character => new SymNumber((long)character[0], true),
         LiteralKind.Character => new SymText(1),
-        LiteralKind.Null => SymNull.Value,
+        LiteralKind.Null => SymNull.Of(literal.Nothing),
         _ => SymUnknown.Value,
     };
 
@@ -392,14 +392,15 @@ public sealed partial class SymbolicExecutor
                 }
             }
 
-            return other is SymNull == equal ? Condition.True : Condition.False;
+            var nothing = (Literal)(IsNullLiteral(comparison.Right) ? comparison.Right : comparison.Left);
+            return SameNothing(comparison, other, SymNull.Of(nothing.Nothing)) == equal ? Condition.True : Condition.False;
         }
 
         var left = Evaluate(comparison.Left, path);
         var right = Evaluate(comparison.Right, path);
 
         if ((left is SymNull || right is SymNull) && op is BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Is or BinaryOperator.IsNot)
-            return (left is SymNull && right is SymNull) == (op is BinaryOperator.Equal or BinaryOperator.Is) ? Condition.True : Condition.False;
+            return SameNothing(comparison, left, right) == (op is BinaryOperator.Equal or BinaryOperator.Is) ? Condition.True : Condition.False;
 
         if (left is SymUnknown && comparison.Left is Name { Identifier: var leftName } && _numeric.Contains(leftName)) left = AsNumber(comparison.Left, left, path, !IsPython);
         if (right is SymUnknown && comparison.Right is Name { Identifier: var rightName } && _numeric.Contains(rightName)) right = AsNumber(comparison.Right, right, path, !IsPython);
@@ -427,6 +428,13 @@ public sealed partial class SymbolicExecutor
 
         return Condition.Either;
     }
+
+    /// <summary>
+    /// Whether two values, one of them nothing, are equal: both nothing - and for JavaScript's === and !==, not one null and
+    /// the other undefined. A nothing the program does not say is null or undefined is taken to be the one it is compared with.
+    /// </summary>
+    private static bool SameNothing(Binary comparison, SymbolicValue one, SymbolicValue other) =>
+        one is SymNull first && other is SymNull second && !(comparison.Strict && Nothings.AreDifferent(first.Is, second.Is));
 
     private SymbolicValue UnaryValue(Unary unary, Path path)
     {
@@ -650,7 +658,13 @@ public sealed partial class SymbolicExecutor
     /// <summary>A value used as an object: a path where it is null fails here, and every other path shows it reached this safely.</summary>
     private void Dereferenced(SourceSpan span, Path path, Expr target, SymbolicValue value)
     {
-        if (value is SymNull) Certain("analysis-null-used", span, path, target);
+        if (value is SymNull nothing)
+        {
+            var failing = OutcomeAt("analysis-null-used", span, target);
+            failing.Nothing = failing.Nothing is { } before ? Nothings.Either(before, nothing.Is) : nothing.Is;
+            Certain("analysis-null-used", span, path, target);
+        }
+
         OutcomeAt("analysis-null-used", span, target);
     }
 
@@ -1153,6 +1167,10 @@ public sealed partial class SymbolicExecutor
             case "formatted text":
                 foreach (var part in opaque.Parts) Evaluate(part, path);
                 return new SymText(ApproximateLength(path));
+
+            case "void":
+                foreach (var part in opaque.Parts) Evaluate(part, path);
+                return SymNull.Of(NothingKind.Undefined);
 
             case "lambda" or "lambda expression" or "function" or "class" or "generator" or "anonymous class" or "AssertionError":
                 return new SymOther(opaque.What);

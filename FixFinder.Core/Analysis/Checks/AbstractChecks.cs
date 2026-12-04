@@ -840,7 +840,7 @@ public static partial class AbstractChecks
             if (use is ElementAccess && Failures.NothingCanBeIndexed(evaluator.Language)) return;
 
             var value = evaluator.Evaluate(target, state);
-            var none = Failures.Nothing(evaluator.Language);
+            var none = Failures.Nothing(evaluator.Language, value.NothingIs);
             var failure = Failures.UsingNothing(evaluator.Language, takingAnItem: use is ElementAccess);
 
             if (value.IsNull)

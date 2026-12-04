@@ -8,6 +8,9 @@ namespace FixFinder.Core.Analysis.Checks;
 /// </summary>
 public static class Failures
 {
+    /// <summary>What the language calls this nothing: JavaScript's undefined when it is that one, or else its null.</summary>
+    public static string Nothing(SourceLanguage language, NothingKind kind) => kind == NothingKind.Undefined ? "undefined" : Nothing(language);
+
     /// <summary>What the language calls nothing: None, nil, NULL, nullptr, null.</summary>
     public static string Nothing(SourceLanguage language) => language switch
     {

@@ -166,6 +166,7 @@ public sealed class Evaluator(SourceLanguage language)
         LiteralKind.Boolean => new AbstractValue(ValueKind.Boolean, Interval.Exactly(literal.Value is true ? 1 : 0), Interval.Empty),
         LiteralKind.Text => AbstractValue.Text(Interval.Exactly(((string?)literal.Value ?? "").Length)),
         LiteralKind.Character => AbstractValue.Text(Interval.Exactly(1)),
+        LiteralKind.Null => AbstractValue.NullOf(literal.Nothing),
         _ => AbstractValue.Null,
     };
 
@@ -179,6 +180,7 @@ public sealed class Evaluator(SourceLanguage language)
         "lambda" or "function" => AbstractValue.Of(ValueKind.Function),
         "class" or "generator" or "AssertionError" or "lambda expression" or "anonymous class" => AbstractValue.Of(ValueKind.Object),
         "instanceof" or "is pattern" => AbstractValue.Boolean,
+        "void" => AbstractValue.NullOf(NothingKind.Undefined),
         "typed whole number" or "position" => AbstractValue.Integer(Interval.Top),
         "typed number" => AbstractValue.Real(Interval.Top),
         "typed text" => AbstractValue.Text(Interval.NonNegative),
@@ -971,14 +973,16 @@ public sealed class Evaluator(SourceLanguage language)
 
         if (IsNullLiteral(comparison.Right) || IsNullLiteral(comparison.Left))
         {
-            var other = IsNullLiteral(comparison.Right) ? comparison.Left : comparison.Right;
+            var (other, nothing) = IsNullLiteral(comparison.Right) ? (comparison.Left, (Literal)comparison.Right) : (comparison.Right, (Literal)comparison.Left);
             if (Followed(other) is not { } checkedName) return state;
 
             var value = state[checkedName];
             return op switch
             {
-                BinaryOperator.Equal or BinaryOperator.Is => Store(state, checkedName, value.OnlyNull()),
-                BinaryOperator.NotEqual or BinaryOperator.IsNot => Store(state, checkedName, value.WithoutNull()),
+                BinaryOperator.Equal or BinaryOperator.Is =>
+                    Store(state, checkedName, comparison.Strict ? StrictlyEqual(value, nothing.Nothing) : value.OnlyNull()),
+                BinaryOperator.NotEqual or BinaryOperator.IsNot =>
+                    Store(state, checkedName, comparison.Strict ? StrictlyDifferent(value, nothing.Nothing) : value.WithoutNull()),
                 _ => state,
             };
         }
@@ -1069,6 +1073,33 @@ public sealed class Evaluator(SourceLanguage language)
         !References.Sharing(name).Any(Addresses.Variables.Contains);
 
     private static bool IsNullLiteral(Expr expression) => expression is Literal { Kind: LiteralKind.Null };
+
+    /// <summary>
+    /// What a value is when x === null - or x === undefined - holds: that nothing. A value whose nothing is the other one
+    /// never is, so that way through cannot be taken.
+    /// </summary>
+    private static AbstractValue StrictlyEqual(AbstractValue value, NothingKind nothing)
+    {
+        if (value.MayBeNull && Nothings.AreDifferent(value.KnownNothing, nothing)) return value.Kept(ValueKind.Nothing);
+
+        var only = value.OnlyNull();
+        return only.IsImpossible || nothing == NothingKind.NullOrUndefined ? only : only with { NothingIs = nothing };
+    }
+
+    /// <summary>
+    /// What a value is when x !== null - or x !== undefined - holds. Undefined is not null, so a value whose nothing is the
+    /// other one keeps it, and one that is nothing alone, of a kind not known, is the other one. A value that may or may not
+    /// be nothing, of a kind not known, is taken to be the nothing the program tests for, as it was before === and == were
+    /// told apart: the program can know which nothing what it calls gives back, where the analysis does not.
+    /// </summary>
+    private static AbstractValue StrictlyDifferent(AbstractValue value, NothingKind nothing)
+    {
+        if (!value.MayBeNull || value.KnownNothing == nothing) return value.WithoutNull();
+        if (Nothings.AreDifferent(value.KnownNothing, nothing)) return value;
+
+        var nothingAlone = value.IsNull && value.NullnessKnown && nothing != NothingKind.NullOrUndefined;
+        return nothingAlone ? value with { NothingIs = Nothings.Other(nothing) } : value.WithoutNull();
+    }
 
     /// <summary>The name a variable is followed under: its own, or for this.x in Java and C#, the field's.</summary>
     private string? Followed(Expr expression) => expression is Name name ? name.Identifier : FieldName(expression);

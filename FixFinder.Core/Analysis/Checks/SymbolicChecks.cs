@@ -106,7 +106,7 @@ public static class SymbolicChecks
 
         var whole = source.Of(span) is { Length: > 0 } text ? text : "this";
         var culprit = outcome.Culprit is { } value ? Quote(value) : "the value";
-        var none = Failures.Nothing(language);
+        var none = Failures.Nothing(language, outcome.Nothing ?? NothingKind.NullOrUndefined);
 
         if (!outcome.Forced)
         {

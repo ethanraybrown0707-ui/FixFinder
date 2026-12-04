@@ -33,6 +33,7 @@ public static class IrText
     {
         Literal { Kind: LiteralKind.Text } text => $"\"{text.Value}\"",
         Literal { Kind: LiteralKind.Character } character => $"'{character.Value}'",
+        Literal { Kind: LiteralKind.Null, Nothing: NothingKind.Undefined } => "undefined",
         Literal { Kind: LiteralKind.Null } => "null",
         Literal { Kind: LiteralKind.Boolean, Value: bool flag } => flag ? "true" : "false",
         Literal literal => Convert.ToString(literal.Value, CultureInfo.InvariantCulture) ?? "",

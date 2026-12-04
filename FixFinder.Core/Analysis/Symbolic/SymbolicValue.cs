@@ -65,9 +65,24 @@ public sealed record SymNumber(LinearTerm Term, bool Whole) : SymbolicValue;
 
 public sealed record SymTruth(Condition Condition) : SymbolicValue;
 
-public sealed record SymNull : SymbolicValue
+/// <summary>
+/// Nothing - and in JavaScript which nothing, when the program says: null, or undefined, which void 0 and a variable
+/// declared without a value give. Nothing found by testing for it, or given back by a lookup, could be either.
+/// </summary>
+public sealed record SymNull(NothingKind Is = NothingKind.NullOrUndefined) : SymbolicValue
 {
     public static SymNull Value { get; } = new();
+
+    private static SymNull NullValue { get; } = new(NothingKind.Null);
+
+    private static SymNull UndefinedValue { get; } = new(NothingKind.Undefined);
+
+    public static SymNull Of(NothingKind kind) => kind switch
+    {
+        NothingKind.Null => NullValue,
+        NothingKind.Undefined => UndefinedValue,
+        _ => Value,
+    };
 }
 
 /// <summary>Text of a length; <paramref name="TypedAt"/> is the line it was typed at, when it is input.</summary>

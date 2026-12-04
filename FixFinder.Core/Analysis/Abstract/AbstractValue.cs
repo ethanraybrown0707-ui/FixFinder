@@ -1,3 +1,5 @@
+using FixFinder.Core.Analysis.Ir;
+
 namespace FixFinder.Core.Analysis.Abstract;
 
 [Flags]
@@ -40,6 +42,15 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
 
     public static AbstractValue Null { get; } = new(ValueKind.Null, Interval.Empty, Interval.Empty);
 
+    /// <summary>
+    /// Which nothing the value's null is, when the program says: JavaScript's null or undefined, which === tells apart. It
+    /// says nothing of a null left out only by assumption - see <see cref="NullnessKnown"/>.
+    /// </summary>
+    public NothingKind NothingIs { get; init; }
+
+    /// <summary>Nothing, of the kind given: null, or JavaScript's undefined.</summary>
+    public static AbstractValue NullOf(NothingKind kind) => kind == NothingKind.NullOrUndefined ? Null : Null with { NothingIs = kind };
+
     public static AbstractValue Integer(Interval range) => new(ValueKind.Integer, range, Interval.Empty);
 
     public static AbstractValue Real(Interval range) => new(ValueKind.Real, range, Interval.Empty);
@@ -69,19 +80,40 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
     public bool MayBeNull => MayBe(ValueKind.Null);
 
     public AbstractValue Join(AbstractValue other) =>
-        new(Kinds | other.Kinds, Number.Join(other.Number), Length.Join(other.Length)) { NullnessKnown = NullnessKnown && other.NullnessKnown };
+        new(Kinds | other.Kinds, Number.Join(other.Number), Length.Join(other.Length))
+        {
+            NullnessKnown = NullnessKnown && other.NullnessKnown,
+            NothingIs = NothingJoined(other),
+        };
 
     public AbstractValue Widen(AbstractValue next) =>
-        new(Kinds | next.Kinds, Number.Widen(next.Number), Length.Widen(next.Length)) { NullnessKnown = NullnessKnown && next.NullnessKnown };
+        new(Kinds | next.Kinds, Number.Widen(next.Number), Length.Widen(next.Length))
+        {
+            NullnessKnown = NullnessKnown && next.NullnessKnown,
+            NothingIs = NothingJoined(next),
+        };
 
     public AbstractValue Narrow(AbstractValue next) =>
-        new(Kinds & next.Kinds, Number.Narrow(next.Number), Length.Narrow(next.Length)) { NullnessKnown = NullnessKnown && next.NullnessKnown };
+        new(Kinds & next.Kinds, Number.Narrow(next.Number), Length.Narrow(next.Length))
+        {
+            NullnessKnown = NullnessKnown && next.NullnessKnown,
+            NothingIs = (Kinds & next.Kinds & ValueKind.Null) == 0 ? NothingKind.NullOrUndefined
+                : NothingIs != NothingKind.NullOrUndefined ? NothingIs : next.NothingIs,
+        };
 
-    public AbstractValue WithoutNull() => this with { Kinds = Kinds & ~ValueKind.Null };
+    /// <summary>The nothing a value is that can be what either of two can be: the one either is, or not known which.</summary>
+    private NothingKind NothingJoined(AbstractValue other) =>
+        !MayBeNull ? other.NothingIs : !other.MayBeNull ? NothingIs : Nothings.Either(NothingIs, other.NothingIs);
 
-    public AbstractValue OnlyNull() => MayBeNull || !NullnessKnown ? Null : this with { Kinds = ValueKind.Nothing };
+    /// <summary>Which nothing the value certainly is, if it is nothing: not known when null may be there unseen.</summary>
+    public NothingKind KnownNothing => MayBeNull && NullnessKnown ? NothingIs : NothingKind.NullOrUndefined;
 
-    public AbstractValue Kept(ValueKind kinds) => this with { Kinds = Kinds & kinds };
+    public AbstractValue WithoutNull() => this with { Kinds = Kinds & ~ValueKind.Null, NothingIs = NothingKind.NullOrUndefined };
+
+    public AbstractValue OnlyNull() => MayBeNull || !NullnessKnown ? NullOf(KnownNothing) : this with { Kinds = ValueKind.Nothing };
+
+    public AbstractValue Kept(ValueKind kinds) =>
+        this with { Kinds = Kinds & kinds, NothingIs = (kinds & ValueKind.Null) != 0 ? NothingIs : NothingKind.NullOrUndefined };
 
     public AbstractValue WithNumber(Interval range)
     {

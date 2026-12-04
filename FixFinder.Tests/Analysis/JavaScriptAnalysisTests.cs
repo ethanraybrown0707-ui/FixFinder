@@ -429,4 +429,151 @@ public class JavaScriptAnalysisTests(ITestOutputHelper output) : IDisposable
             .Concat(recognised.Select(seen => seen.Said));
         Assert.DoesNotContain(shown, text => text is not null && Regex.IsMatch(text, @"[\w$]'+(?!\w)"));
     }
+
+    /// <summary>
+    /// npm's diff.js, line 602: options?.ignoreWhitespace != null as TypeScript writes it for older JavaScript. With
+    /// options null the choice gives void 0, which is undefined, and undefined != null is false - == and != count null and
+    /// undefined as the same - so the && stops before options.ignoreWhitespace. void 0 was read as a value not known, which
+    /// could be anything but nothing, so the way with options null went on to read it and was said to fail with a TypeError.
+    /// Node.js prints "trimmed trimmed kept" for null, undefined and { ignoreWhitespace: false }.
+    /// </summary>
+    [Fact]
+    public async Task TheGuardTypeScriptWritesForAnOptionalChainStopsWhenThereIsNothing()
+    {
+        const string code = """
+            function diffWords(oldText, newText, options) {
+                if ((options === null || options === void 0 ? void 0 : options.ignoreWhitespace) != null && !options.ignoreWhitespace) {
+                    return "kept";
+                }
+                return "trimmed";
+            }
+
+            console.log(diffWords("a b", "a c", null), diffWords("a b", "a c", undefined), diffWords("a b", "a c", { ignoreWhitespace: false }));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-null-used");
+    }
+
+    /// <summary>
+    /// What TypeScript writes for value?.name when value is more than a variable - lines 970 and 1000 of npm's diff.js do it
+    /// for hunk.lines[i + 1]?.startsWith('\\'): the value is kept in _a, declared without a value, and _a is tested against
+    /// null and void 0 before it is used. Each use was said to fail with _a null. Node.js prints "undefined true undefined
+    /// undefined 2".
+    /// </summary>
+    [Fact]
+    public async Task TheGuardTypeScriptWritesForAnOptionalChainOnAnyValueStopsWhenThereIsNothing()
+    {
+        const string code = """
+            function endsWithSlash(lines, i) {
+                var _a;
+                return ((_a = lines[i + 1]) === null || _a === void 0 ? void 0 : _a.startsWith('/'));
+            }
+
+            function firstName(people) {
+                var _a;
+                return (_a = people.find(p => p.age > 18)) === null || _a === void 0 ? void 0 : _a.name;
+            }
+
+            function pick(flag, box) {
+                var _a;
+                const chosen = flag ? null : box;
+                return (_a = chosen) === null || _a === void 0 ? void 0 : _a.size;
+            }
+
+            console.log(endsWithSlash(["a"], 0), endsWithSlash(["a", "/b"], 0), firstName([{ age: 3, name: "x" }]), pick(true, {}), pick(false, { size: 2 }));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-null-used");
+    }
+
+    /// <summary>
+    /// The same guard kept in a variable first: width is void 0 when options is null or undefined, and width != null is
+    /// then false, so options.width is read only when options is something. Node.js prints "narrow narrow wide".
+    /// </summary>
+    [Fact]
+    public async Task AVariableHoldingVoidZeroIsLooselyEqualToNull()
+    {
+        const string code = """
+            function widthOf(options) {
+                const width = options === null || options === void 0 ? void 0 : options.width;
+                if (width != null && options.width > 10) {
+                    return "wide";
+                }
+                return "narrow";
+            }
+
+            console.log(widthOf(null), widthOf(undefined), widthOf({ width: 12 }));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-null-used");
+    }
+
+    /// <summary>
+    /// The plain form: name != null keeps out undefined as well as null, so name.length is never read of nothing. Node.js
+    /// prints "? A".
+    /// </summary>
+    [Fact]
+    public async Task ALooseTestAgainstNullKeepsUndefinedOut()
+    {
+        const string code = """
+            function initial(person) {
+                const name = person ? person.name : void 0;
+                if (name != null && name.length > 0) {
+                    return name[0];
+                }
+                return "?";
+            }
+
+            console.log(initial(null), initial({ name: "Ada" }));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-null-used");
+    }
+
+    /// <summary>
+    /// === and !== do not count undefined as null: void 0 === null is never true, and a variable declared without a value
+    /// is always !== null, so each function goes on to read something of undefined. Run on its own, each stops Node.js with
+    /// "TypeError: Cannot read properties of undefined" - (reading 'toUpperCase') on line 6, (reading 'length') on line 12.
+    /// Read as ==, size !== null was said never to be true, and the line it guards never to run.
+    /// </summary>
+    [Fact]
+    public async Task UndefinedIsNeverStrictlyEqualToNull()
+    {
+        const string code = """
+            function shout(word) {
+                const chosen = void 0;
+                if (chosen === null) {
+                    return "nothing to shout";
+                }
+                return chosen.toUpperCase();
+            }
+
+            function measure(box) {
+                let size;
+                if (size !== null) {
+                    return size.length;
+                }
+                return 0;
+            }
+
+            console.log(shout("hi"), measure({}));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        var shouted = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used" && finding.Span.Line == 6);
+        Assert.StartsWith("`chosen` is undefined here", shouted.Message);
+        var measured = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used" && finding.Span.Line == 12);
+        Assert.StartsWith("`size` is undefined here", measured.Message);
+        Assert.Contains(findings, finding => finding.CheckId == "analysis-never-true" && finding.Span.Line == 3);
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-never-true" && finding.Span.Line == 11);
+    }
 }

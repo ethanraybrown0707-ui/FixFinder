@@ -540,7 +540,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             if (Current.Kind is not (JsTokenKind.Identifier or JsTokenKind.Keyword)) break;
 
             var declared = Declare(Take().Text);
-            var initial = Eat("=") ? Assignment() : new Literal(From(start), LiteralKind.Null, null);
+            var initial = Eat("=") ? Assignment() : new Literal(From(start), LiteralKind.Null, NothingKind.Undefined);
             statements.Add(new Declare(From(start), declared, IrType.Unknown, initial));
             if (constant && AtTopLevel && Required(initial) is (var specifier, var part)) _imports.Add(new ModuleImport(declared, specifier, part));
             if (_at == mark) _at++;
@@ -1055,7 +1055,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 _ => (BinaryOperator?)null,
             };
 
-            left = known is { } binary ? new Binary(span, binary, left, right) : Opaque.Of(span, op, left, right);
+            left = known is { } binary ? new Binary(span, binary, left, right) { Strict = op is "===" or "!==" } : Opaque.Of(span, op, left, right);
         }
 
         return left;
@@ -1085,6 +1085,9 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 case "typeof" or "void" or "delete":
                     var what = Take().Text;
                     var examined = Unary();
+
+                    // void 0 is how compiled JavaScript writes undefined, which a program can hide behind a variable of its own.
+                    if (what == "void" && examined is Literal) return new Literal(From(start), LiteralKind.Null, NothingKind.Undefined);
                     return Opaque.Of(From(start), what, examined);
                 case "await":
                     _at++;
@@ -1198,11 +1201,11 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 reached = new Member(From(start), again, member);
             }
 
-            // a?.b.c is nothing when a is nothing: the whole rest of the chain is skipped, not just the next step.
+            // a?.b.c is undefined when a is nothing: the whole rest of the chain is skipped, not just the next step.
             var rest = Following(reached, start);
             var span = From(start);
             return new Conditional(span, new Binary(span, BinaryOperator.NotEqual, first, new Literal(span, LiteralKind.Null, null)), rest,
-                new Literal(span, LiteralKind.Null, null));
+                new Literal(span, LiteralKind.Null, NothingKind.Undefined));
         }
 
         if (Eat("."))
@@ -1352,8 +1355,8 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 return new Literal(span, LiteralKind.Boolean, false);
 
             case "null" or "undefined":
-                _at++;
-                return new Literal(span, LiteralKind.Null, null);
+                var nothing = Take().Text == "null" ? NothingKind.Null : NothingKind.Undefined;
+                return new Literal(span, LiteralKind.Null, nothing);
 
             case "new":
                 return New();
