@@ -95,7 +95,13 @@ public partial class ActionPage : UserControl
         ShowMarkedDone();
     }
 
-    /// <summary>What fixing it would give, each measured: the findings it fixes, the health it gives back, and fixes shown to work.</summary>
+    /// <summary>How many of the problems a fix brings, or of the complexity changes, are named before the rest are counted.</summary>
+    private const int MostNamed = 3;
+
+    /// <summary>
+    /// What fixing it would give and change, each measured: the findings it fixes, the health it gives back, fixes shown to
+    /// work, what its fixes bring and do to complexity when made in a copy, and the code that calls what they change.
+    /// </summary>
     private static List<string> Improvements(RecommendedAction action, int healthNow)
     {
         var said = new List<string>
@@ -111,7 +117,59 @@ public partial class ActionPage : UserControl
         if (action.FixesShownToWork > 0)
             said.Add($"{action.FixesShownToWork} of its fixes shown to work, each run in a copy of the program");
 
+        said.AddRange(SideEffects(action));
         return said;
+    }
+
+    /// <summary>
+    /// What its fixes were measured to bring when each was made in a copy and the file read again by the same checks: new
+    /// problems, and changes in how complex a function is; then what calls the code they change.
+    /// </summary>
+    private static List<string> SideEffects(RecommendedAction action)
+    {
+        var said = new List<string>();
+        if (action.FixesReadAgain > 0)
+        {
+            var fixesRead = action.FixesReadAgain == action.FixesWritten ? "its fixes" : $"{action.FixesReadAgain} of its {action.FixesWritten} fixes";
+            var problems = action.ProblemsBrought;
+            said.Add(problems.Count == 0
+                ? $"No new problem found with {fixesRead} made, each in a copy read again by the same checks"
+                : $"{Shown.Counted(problems.Count, "new problem", "new problems")} found with {fixesRead} made, each in a copy read again: " +
+                  Named(problems.Select(brought => $"{brought.Problem.Said.TrimEnd('.')} - line {brought.Problem.Line} of {Path.GetFileName(brought.File)} with the fix made")));
+
+            if (action.ComplexityChanged.Count > 0)
+            {
+                said.AddRange(action.ComplexityChanged.Take(MostNamed).Select(changed =>
+                    $"Complexity of {changed.Change.Function} {changed.Change.AsItIs} → {changed.Change.WithTheFix} with the fix on line {changed.FixLine} made, by McCabe's count"));
+                if (action.ComplexityChanged.Count > MostNamed)
+                    said.Add($"{action.ComplexityChanged.Count - MostNamed} more changes in complexity, not listed");
+            }
+            else if (action.ComplexityCompared)
+            {
+                said.Add("No function's complexity changed with its fixes made, by McCabe's count");
+            }
+
+            if (action.FixesReadLessWell > 0)
+                said.Add($"{Shown.Counted(action.FixesReadLessWell, "fix", "fixes")} left the file reading less well, so nothing was compared for {(action.FixesReadLessWell == 1 ? "it" : "them")}");
+        }
+        else if (action.FixesWritten > 0)
+        {
+            said.Add("What its fixes bring not measured: an analysis reads again, each in a copy with its fix made, only the first " +
+                     $"{CheckLimits.Standard.FixesFollowed} fixes it finds - {CheckLimits.Deep.FixesFollowed} in Deep - and none of these was among them");
+        }
+
+        if (action.CalledBy.Count > 0)
+            said.Add($"What it changes is called from {Shown.Counted(action.CalledBy.Count, "place", "places")}, which a change there could affect: {Named(action.CalledBy)}");
+
+        return said;
+    }
+
+    /// <summary>The first few of a list, joined, with how many more there are: "a; b; c, and 2 more".</summary>
+    private static string Named(IEnumerable<string> listed)
+    {
+        var all = listed.ToList();
+        var named = string.Join("; ", all.Take(MostNamed));
+        return all.Count > MostNamed ? $"{named}, and {all.Count - MostNamed} more" : named;
     }
 
     private void ShowEvidence(IReadOnlyList<EvidenceSource> evidence, bool searched, bool searchable)

@@ -119,6 +119,12 @@ public sealed partial record ReportPage
             paragraphs.AddRange(finding.CorrectedExample.TrimEnd().Replace("\r\n", "\n").Split('\n').Select(line => new PdfParagraph(line, PdfTextStyle.Code, Indent: 1)));
         }
 
+        if (FindingText.WhatTheFixBrings(finding) is { Count: > 0 } brought)
+        {
+            paragraphs.Add(new("What the fix brings", PdfTextStyle.Label, Indent: 1));
+            paragraphs.AddRange(brought.Select(broughtSaid => new PdfParagraph(broughtSaid, PdfTextStyle.Body, Indent: 1)));
+        }
+
         if (FindingText.Origin(finding) is { } origin)
             AddPart(paragraphs, "Where this fix came from", finding.CameFrom is { HasLink: true, Url: { } url } ? $"{origin} - {url}" : origin);
 
@@ -243,6 +249,7 @@ public sealed partial record ReportPage
         }
 
         WriteWhenGiven(json, "correctedExample", finding.CorrectedExample.Trim().Length > 0 ? finding.CorrectedExample : null);
+        if (finding.FixImpact is { } impact) WriteFixImpact(json, impact);
 
         if (FindingText.Origin(finding) is { } origin)
         {
@@ -252,6 +259,39 @@ public sealed partial record ReportPage
             json.WriteEndObject();
         }
 
+        json.WriteEndObject();
+    }
+
+    /// <summary>
+    /// What a finding's fix was measured to bring, made in a copy and its file read again: the problems found then and not
+    /// before, by check, line with the fix made and what each says, and each function whose complexity it changes.
+    /// </summary>
+    private static void WriteFixImpact(Utf8JsonWriter json, FixImpact impact)
+    {
+        json.WriteStartObject("fixBrings");
+        json.WriteBoolean("readsLessWell", impact.ReadsLessWell);
+        json.WriteStartArray("problems");
+        foreach (var problem in impact.Brought)
+        {
+            json.WriteStartObject();
+            json.WriteString("rule", problem.RuleId);
+            json.WriteNumber("lineWithTheFix", problem.Line);
+            json.WriteString("said", problem.Said);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
+
+        json.WriteBoolean("complexityCompared", impact.ComplexityMeasured);
+        json.WriteStartArray("complexityChanged");
+        foreach (var change in impact.ComplexityChanged)
+        {
+            json.WriteStartObject();
+            json.WriteString("function", change.Function.Trim('`'));
+            json.WriteNumber("asItIs", change.AsItIs);
+            json.WriteNumber("withTheFix", change.WithTheFix);
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
         json.WriteEndObject();
     }
 

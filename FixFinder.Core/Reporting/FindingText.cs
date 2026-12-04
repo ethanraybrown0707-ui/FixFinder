@@ -44,6 +44,27 @@ public static class FindingText
     public static string Follows(Finding cause) => $"Follows from the problem {Where(cause)} - fixing that one should remove this.";
 
     /// <summary>
+    /// What a finding's fix was measured to bring when it was made in a copy and the file read again by the same checks:
+    /// each problem found then that was not found before, and each function whose McCabe complexity it changes - or that
+    /// it brought none and changed none. Empty when its fix's file was not read again.
+    /// </summary>
+    public static IReadOnlyList<string> WhatTheFixBrings(Finding finding)
+    {
+        if (finding.FixImpact is not { } impact) return [];
+        if (impact.ReadsLessWell)
+            return ["With the fix made, in a copy, the file read less well - its parser could read less of it - so what the fix brings could not be compared."];
+
+        var said = new List<string>();
+        if (impact.Brought.Count == 0) said.Add("No new problem was found with the fix made, in a copy, and the file read again by the same checks.");
+        said.AddRange(impact.Brought.Select(problem =>
+            $"Found with the fix made, in a copy, and not before: {problem.Said.TrimEnd('.')} - line {problem.Line} with the fix made."));
+        said.AddRange(impact.ComplexityChanged.Select(change =>
+            $"The complexity of {change.Function} goes from {change.AsItIs} to {change.WithTheFix}, by McCabe's count."));
+        if (impact.ComplexityMeasured && impact.ComplexityChanged.Count == 0) said.Add("No function's complexity changes, by McCabe's count.");
+        return said;
+    }
+
+    /// <summary>
     /// What fixing this finding removes as well: first those a reading of the file with its fix made no longer found, then
     /// those that only look like consequences of it.
     /// </summary>

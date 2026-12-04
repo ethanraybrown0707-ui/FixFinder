@@ -144,6 +144,11 @@ public static class CommandLine
         foreach (var notLooked in report.Coverage.NotLookedFor) await errors.WriteLineAsync($"not looked for: {notLooked}");
         var register = EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried);
         foreach (var seen in register.Observations) await errors.WriteLineAsync($"evidence: {Reporting.FindingText.Observed(seen)}");
+        foreach (var finding in report.Findings)
+        {
+            foreach (var brought in Reporting.FindingText.WhatTheFixBrings(finding))
+                await errors.WriteLineAsync($"fix brings: {Path.GetFileName(finding.File)}:{finding.Line}: {brought}");
+        }
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
         await errors.WriteLineAsync($"logic:  {report.LogicSummary}");
         await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings).Said}");

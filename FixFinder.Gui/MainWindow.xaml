@@ -543,6 +543,18 @@
                                     </ItemsControl>
                                 </StackPanel>
 
+                                <StackPanel Visibility="{Binding HasFixBrings, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="WHAT THE FIX BRINGS" Style="{StaticResource Label}"/>
+                                    <ItemsControl ItemsSource="{Binding FixBrings}" Focusable="False"
+                                                  AutomationProperties.Name="What the fix brings" AutomationProperties.AutomationId="FindingFixBrings">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock desktop:InlineCode.Text="{Binding}" Style="{StaticResource Body}"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
                                 <StackPanel Visibility="{Binding HasOrigin, Converter={StaticResource Visible}}">
                                     <TextBlock Text="WHERE THIS FIX CAME FROM" Style="{StaticResource Label}"/>
                                     <TextBlock desktop:InlineCode.Text="{Binding OriginText}" Style="{StaticResource Body}"

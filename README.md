@@ -1434,7 +1434,8 @@ web page.
   findings shown to follow from one of them. Each gives its impact - an error is high, a warning medium and a suggestion
   low - the lines its fixes change, counted from the fixes themselves, its issues, its confidence - the least sure Axiom
   is of any of its findings - the health points fixing it would give back if nothing else changed, and how many sources
-  its fixes have. Its page says why it matters, what fixing it would improve, its evidence - the rules of Axiom's that
+  its fixes have. Its page says why it matters, what fixing it would improve - and what its fixes bring, each made in a
+  copy and read again, with the code that calls what they change - its evidence - the rules of Axiom's that
   found its findings and wrote their fixes, the documentation each finding points to, and the pages **Search online for
   its error** found - the files it touches and the steps to take. **Mark as done** marks it until Axiom closes; analysing the program again says whether it really is
   done. Reliability, maintenance cost and future risk are not given, as Axiom has nothing to measure them by, and Axiom
@@ -1495,6 +1496,19 @@ r`, the benchmark's own correction, `c < r+1`, removes the `if (c < r)` on line 
 check are followed this way, and nothing is run to do it. A finding on a line the fix changes is never said to be
 removed, nor one found only through another of the program's files, and a fix a copy showed does not work, or after
 which the file cannot be read as well as before, removes nothing.
+
+The same two readings say **what the fix brings**, shown under the finding, in the saved report and as `fix brings:`
+lines from the command line. A problem found with the fix made that was not found as it is - on a line the fix leaves
+alone, by the same check on the same line, moved; on a line the fix writes, by a check that found nothing on the lines
+it replaces - is one the fix brings. Each function whose McCabe complexity is different with the fix made is named with
+both counts, matched by its name and, for two of one name, by which of them it is. A Python `add_mark(mark, marks=[])`,
+whose default list is shared by every call, has the fix `marks=None` with `if marks is None:` and `marks = []` inside
+it; with it made no new problem was found, and `add_mark`'s complexity went from 1 to 2, for the `if` the fix writes. The
+fix of a binary search whose `low = middle` can leave it where it was changes no decision, and with it made no function's
+complexity changed and no new problem was found. This is read again even
+when nothing else was found in the file, and a fix after which the file reads less well is said to have been compared
+for nothing. The V14 plan's gains in reliability, maintainability, scalability and architecture, its hours, its return
+on investment and its fix priority have nothing Axiom could measure them by, so they are not given.
 
 ### Where a missing value came from
 

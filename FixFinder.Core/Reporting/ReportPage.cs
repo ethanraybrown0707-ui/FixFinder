@@ -422,6 +422,13 @@ public sealed partial record ReportPage
             page.Append("</ul>\n");
         }
 
+        if (FindingText.WhatTheFixBrings(finding) is { Count: > 0 } brought)
+        {
+            page.Append("<h4>What the fix brings</h4>\n<ul>\n");
+            foreach (var broughtSaid in brought) page.Append("<li>").Append(Prose(broughtSaid)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
         if (FindingText.Origin(finding) is { } origin)
         {
             page.Append("<h4>Where this fix came from</h4>\n<p>")

@@ -88,7 +88,7 @@
                                     <DockPanel Margin="0,0,0,8">
                                         <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="13" VerticalAlignment="Top"
                                                    Margin="0,2,10,0" Foreground="{DynamicResource SuccessBrush}"/>
-                                        <TextBlock Text="{Binding}" Style="{StaticResource Body}"/>
+                                        <TextBlock desktop:InlineCode.Text="{Binding}" Style="{StaticResource Body}"/>
                                     </DockPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>

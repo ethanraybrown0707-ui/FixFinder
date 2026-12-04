@@ -73,6 +73,9 @@ public partial class HelpPage : UserControl
             "Each is counted, not estimated. The health it gives back is the score without its findings less the score with them, if nothing else " +
             "changes. Its effort is the lines its fixes change, counted from each fix written as a change - a line replaced is one line - and is " +
             "\"not measured\" when none of its fixes is written as one. A fix shown to work was run in a copy of the program, and the failure stopped. " +
+            "For the first fixes an analysis finds - 3, or 12 in Deep - the fix is made in a copy and the file read again by the same checks, beside " +
+            "a copy as it is: a problem found then that was not found before is one the fix brings, and a function whose McCabe complexity is " +
+            "different is named with both counts. What calls the code its fixes change is listed too, as the code a change there could affect. " +
             "Reliability, maintenance cost, future risk and time are not measured, so Axiom does not say them."),
         new("What do Quick, Standard and Deep do?",
             $"Quick: {CheckLimits.Said(CheckDepth.Quick)}\n\nStandard: {CheckLimits.Said(CheckDepth.Standard)}\n\nDeep: {CheckLimits.Said(CheckDepth.Deep)}"),

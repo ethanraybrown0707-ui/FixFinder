@@ -362,6 +362,11 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public bool HasFixChanges => FixChanges.Count > 0;
 
+    /// <summary>What the fix was measured to bring, made in a copy and its file read again: new problems, and changes in complexity.</summary>
+    public IReadOnlyList<string> FixBrings { get; } = FindingText.WhatTheFixBrings(finding);
+
+    public bool HasFixBrings => FixBrings.Count > 0;
+
     /// <summary>The idea this finding is an example of.</summary>
     public Concept Concept { get; } = ConceptMap.Of(finding);
 
@@ -405,6 +410,12 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
         {
             lines.Add("What the fix changes:");
             lines.AddRange(FixChanges.Select(change => "    " + change));
+        }
+
+        if (HasFixBrings)
+        {
+            lines.Add("What the fix brings:");
+            lines.AddRange(FixBrings.Select(brought => "    " + brought));
         }
 
         if (HasCheck) lines.Add($"Checked: {CheckedText}");

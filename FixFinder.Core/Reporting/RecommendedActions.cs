@@ -38,6 +38,45 @@ public sealed record RecommendedAction(string Key, string Title, Severity Impact
     /// <summary>How many of its findings' fixes were run in a copy of the program and stopped the failure.</summary>
     public int FixesShownToWork => Issues.Count(issue => issue.Verified.IsVerified);
 
+    /// <summary>How many of its findings have a fix at all.</summary>
+    public int FixesWritten => Issues.Count(issue => issue.Fix is not null);
+
+    /// <summary>
+    /// How many of its findings' fixes were made in a copy and their file read again, beside a copy as it is - what
+    /// <see cref="ProblemsBrought"/> and <see cref="ComplexityChanged"/> are measured over.
+    /// </summary>
+    public int FixesReadAgain => Issues.Count(issue => issue.FixImpact is not null);
+
+    /// <summary>How many of the fixes read again left their file reading less well, so that nothing about them could be compared.</summary>
+    public int FixesReadLessWell => Issues.Count(issue => issue.FixImpact is { ReadsLessWell: true });
+
+    /// <summary>Whether the analyses read both copies of any fix's file, so that its functions' complexity was compared.</summary>
+    public bool ComplexityCompared => Issues.Any(issue => issue.FixImpact is { ComplexityMeasured: true });
+
+    /// <summary>
+    /// The problems found with its fixes made, each in a copy read again, that were not found as the file is - each once,
+    /// by its file and its line with the fix made.
+    /// </summary>
+    public IReadOnlyList<ProblemBroughtBy> ProblemsBrought =>
+        [.. Issues
+            .Where(issue => issue is { FixImpact: not null, Fix: not null })
+            .SelectMany(issue => issue.FixImpact!.Brought.Select(problem => new ProblemBroughtBy(issue.Fix!.File, problem)))
+            .DistinctBy(brought => (Path.GetFullPath(brought.File).ToUpperInvariant(), brought.Problem.RuleId, brought.Problem.Line))];
+
+    /// <summary>Each function whose McCabe complexity one of its fixes changes, with the line that fix starts on - each fix once.</summary>
+    public IReadOnlyList<ComplexityChangedBy> ComplexityChanged =>
+        [.. Issues
+            .Where(issue => issue is { FixImpact: not null, Fix: not null })
+            .SelectMany(issue => issue.FixImpact!.ComplexityChanged.Select(change => (Fix: issue.Fix!, Change: change)))
+            .DistinctBy(changed => (Path.GetFullPath(changed.Fix.File).ToUpperInvariant(), changed.Fix.StartLine, changed.Change))
+            .Select(changed => new ComplexityChangedBy(changed.Fix.StartLine, changed.Change))];
+
+    /// <summary>
+    /// What calls the functions its findings are in, nearest first, each once - the code that relies on what its fixes
+    /// change, and so the code a change there could affect.
+    /// </summary>
+    public IReadOnlyList<string> CalledBy => [.. Issues.SelectMany(issue => issue.CalledBy).Distinct(StringComparer.Ordinal)];
+
     /// <summary>Its impact in the words the window uses: an error is high, a warning medium, and a suggestion low.</summary>
     public string ImpactSaid => RecommendedActions.ImpactOf(Impact);
 
@@ -50,6 +89,12 @@ public sealed record RecommendedAction(string Key, string Title, Severity Impact
 
     private static string Lines(int count) => count == 1 ? "1 line" : $"{count} lines";
 }
+
+/// <summary>A problem one of an action's fixes brings: the file it is in, and the problem, by its line with the fix made.</summary>
+public sealed record ProblemBroughtBy(string File, ProblemBrought Problem);
+
+/// <summary>A change one of an action's fixes makes to how complex a function is: the line the fix starts on, and the change.</summary>
+public sealed record ComplexityChangedBy(int FixLine, ComplexityChange Change);
 
 /// <summary>Turns what a check found into the actions that would fix it, the one that gives most back first.</summary>
 public static class RecommendedActions

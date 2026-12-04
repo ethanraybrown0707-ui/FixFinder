@@ -168,6 +168,13 @@ public sealed record Finding
     public IReadOnlyList<string>? FixChanges { get; init; }
 
     /// <summary>
+    /// What its fix was measured to do to its file besides the findings it removes - the problems found with the fix made
+    /// that were not found before, and the functions whose complexity it changes - from the file read again with the fix
+    /// made, in a copy. Null when its fix's file was not read again.
+    /// </summary>
+    public FixImpact? FixImpact { get; init; }
+
+    /// <summary>
     /// The user's own lines beside the lines the fix would leave them as, built from the fix rather than described.
     /// Null whenever there is no fix, so nothing is ever shown as a change that FixFinder did not actually work out.
     /// </summary>

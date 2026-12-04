@@ -140,6 +140,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     /// <summary>The mistakes each fix was found to remove, by the fix it is.</summary>
     private readonly Dictionary<string, IReadOnlyList<CodeFindingPlace>> _removedByFix = [];
+
+    /// <summary>What else each fix was measured to do to its file - the problems it brings and the complexity it changes - by the fix it is.</summary>
+    private readonly Dictionary<string, FixImpact> _impactOfFix = [];
     private readonly Dictionary<string, Verification> _verified = [];
 
     /// <summary>Set for a check of the code alone, which compiles and runs nothing.</summary>
@@ -2615,12 +2618,18 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         try
         {
-            // Nothing found in the file as it is leaves nothing for the fix to remove, and no reason to read it again.
-            if (await asItIs is not { Found.Count: > 0 } before) return;
+            // Read again even when nothing was found as it is: a fix can bring a problem of its own, or change how complex
+            // its function is, whatever it removes.
+            if (await asItIs is not { } before) return;
             if (await FixEffects.ReadAsync(source, withTheFix, readWithItsParser, _cancellation) is not { } after) return;
 
             var removed = FixEffects.RemovedBy(fix, source, before, after);
-            lock (_gate) _removedByFix[key] = removed;
+            var impact = FixEffects.ImpactOf(fix, source, before, after);
+            lock (_gate)
+            {
+                _removedByFix[key] = removed;
+                _impactOfFix[key] = impact;
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -2634,7 +2643,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// from, so every link is one step from a root; another finding with the same fix is the same mistake, not one it removes.
     /// A fix that a copy showed does not work - it did not build, or the copy still failed - is not a fix to follow. A link
     /// RootCauses makes of its own - one name missing in several places, a value a run showed was made on another finding's
-    /// line - says more than this one, so a finding it links, either way, is left for it.
+    /// line - says more than this one, so a finding it links, either way, is left for it. Every finding whose fix was read
+    /// again is given what else that fix was measured to do (<see cref="FixImpact"/>).
     /// </summary>
     private void LinkWhatFixesRemove()
     {
@@ -2663,6 +2673,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
                     _findings[index] = other with { CausedBy = new Relation(root.Id, RelationKind.RemovedByItsFix, Confidence.Certain) };
                 }
+            }
+
+            // What else each fix was measured to do goes with every finding it is the fix of.
+            for (var index = 0; index < _findings.Count; index++)
+            {
+                if (_findings[index].Fix is { } fix && _impactOfFix.TryGetValue(FixKey(fix), out var impact))
+                    _findings[index] = _findings[index] with { FixImpact = impact };
             }
         }
     }
