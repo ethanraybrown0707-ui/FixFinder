@@ -1,0 +1,263 @@
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using FixFinder.Core.Checking;
+using FixFinder.Core.Engine;
+
+namespace FixFinder.Core.Reporting;
+
+/// <summary>The report as a PDF to print or hand in, and as JSON for another program to read.</summary>
+public sealed partial record ReportPage
+{
+    /// <summary>A name to save the PDF as: "Marks.java - Axiom report.pdf".</summary>
+    public string SuggestedPdfFileName => $"{Program} - Axiom report.pdf";
+
+    /// <summary>A name to save the JSON as: "Marks.java - Axiom report.json".</summary>
+    public string SuggestedJsonFileName => $"{Program} - Axiom report.json";
+
+    /// <summary>What the PDF leaves to the web page, said at its end so nobody takes the PDF for the whole report.</summary>
+    public const string PdfLeavesOut =
+        "This PDF has the summary, and each finding's cause, fix and code to change. The web page report also has the evidence each " +
+        "finding rests on, how the value got there, the variable timelines, the step-by-step explanations, the inputs tried and the " +
+        "measures of each function.";
+
+    /// <summary>
+    /// The report as a PDF: its summary, the comparison with the last check, the notes, each finding's cause, fix and code to
+    /// change and why it matters, and what the program printed - ending with what only the web page has.
+    /// </summary>
+    public byte[] ToPdf() => PlainPdf.Of($"Axiom report - {Program}", PdfParagraphs());
+
+    /// <summary>The paragraphs the PDF is set from, in the order the web page has them.</summary>
+    public IReadOnlyList<PdfParagraph> PdfParagraphs()
+    {
+        var problems = Findings.Where(finding => finding.Kind != FindingKind.Performance).ToList();
+        var efficiency = Findings.Where(finding => finding.Kind == FindingKind.Performance).ToList();
+
+        var paragraphs = new List<PdfParagraph>
+        {
+            new("Axiom report", PdfTextStyle.Note),
+            new(Program, PdfTextStyle.Title),
+            new($"{Language}  ·  checked {CheckedAt:d MMMM yyyy} at {CheckedAt:HH:mm}", PdfTextStyle.Note),
+            new("Summary", PdfTextStyle.Heading),
+            new($"Syntax: {SyntaxSummary}", PdfTextStyle.Body),
+            new($"Logic: {LogicSummary}", PdfTextStyle.Body),
+        };
+        if (HowItRan is { Length: > 0 } how) paragraphs.Add(new($"How it was checked: {how}", PdfTextStyle.Body));
+        paragraphs.Add(new($"Found: {Counted(problems, efficiency.Count)}", PdfTextStyle.Body));
+        if (Health is { } health) paragraphs.Add(new($"Health: {health}", PdfTextStyle.Body));
+
+        if (SinceLastCheck is { } comparison)
+        {
+            paragraphs.Add(new("Since the last check", PdfTextStyle.Heading));
+            paragraphs.Add(new(comparison.Summary(CheckedAt), PdfTextStyle.Body));
+            if (comparison.Trend is { } trend) paragraphs.Add(new(trend, PdfTextStyle.Body));
+            foreach (var fixedFinding in comparison.Fixed)
+                paragraphs.Add(new($"Fixed: {fixedFinding.Title}  ({FindingText.Location(fixedFinding)})", PdfTextStyle.Body, Indent: 1));
+        }
+
+        if (Recurring.Count > 0)
+        {
+            paragraphs.Add(new("What keeps turning up", PdfTextStyle.Heading));
+            paragraphs.AddRange(Recurring.Select(said => new PdfParagraph(said, PdfTextStyle.Body)));
+        }
+
+        if (Notes.Count > 0)
+        {
+            paragraphs.Add(new("Notes", PdfTextStyle.Heading));
+            paragraphs.AddRange(Notes.Select(note => new PdfParagraph($"• {note}", PdfTextStyle.Body)));
+        }
+
+        paragraphs.Add(new($"Problems ({problems.Count})", PdfTextStyle.Heading));
+        if (problems.Count == 0) paragraphs.Add(new("No problems found: nothing in the code looks like a mistake.", PdfTextStyle.Body));
+        for (var index = 0; index < problems.Count; index++) AddFinding(paragraphs, problems[index], index + 1);
+
+        if (efficiency.Count > 0)
+        {
+            paragraphs.Add(new($"Efficiency ({efficiency.Count})", PdfTextStyle.Heading));
+            paragraphs.Add(new("Ways the program could do less work as its data grows. None of them is a mistake.", PdfTextStyle.Body));
+            for (var index = 0; index < efficiency.Count; index++) AddFinding(paragraphs, efficiency[index], index + 1);
+        }
+
+        if (Output.Count > 0)
+        {
+            paragraphs.Add(new("What it printed", PdfTextStyle.Heading));
+            paragraphs.AddRange(Output.Take(MostOutputLines).Select(line => new PdfParagraph(line, PdfTextStyle.Code)));
+            if (Output.Count > MostOutputLines) paragraphs.Add(new($"The first {MostOutputLines} of the {Output.Count} lines it printed.", PdfTextStyle.Note));
+        }
+
+        paragraphs.Add(new($"Made by Axiom {Version}. There is no AI in it: every finding comes from a compiler, a run of the program, a rule or " +
+                           "an analysis, as each one says. " + PdfLeavesOut, PdfTextStyle.Note));
+        return paragraphs;
+    }
+
+    /// <summary>One finding, as the web page's card has it, less what <see cref="PdfLeavesOut"/> says the PDF leaves out.</summary>
+    private void AddFinding(List<PdfParagraph> paragraphs, Finding finding, int number)
+    {
+        paragraphs.Add(new($"{number}. {finding.Title}", PdfTextStyle.Subheading));
+
+        var tags = $"{finding.Severity}  ·  {Evidence.Labelled(finding)}  ·  {FindingText.Kind(finding)}  ·  {FindingText.Location(finding)}";
+        if (SinceLastCheck?.StatusOf(finding) is { } status) tags += status == Engine.SinceLastCheck.New ? "  ·  New since the last check" : "  ·  Still there";
+        paragraphs.Add(new(tags, PdfTextStyle.Note));
+
+        if (FindingLayout.Summary(finding) is { } summary) paragraphs.Add(new(summary, PdfTextStyle.Body, Indent: 1));
+
+        AddPart(paragraphs, "Cause", FindingLayout.Cause(finding));
+        AddPart(paragraphs, "Most likely fix", FindingLayout.MostLikelyFix(finding));
+        if (FindingLayout.FixConfidence(finding) is { } certainty)
+            paragraphs.Add(new($"Fix confidence: {certainty.Level}. {certainty.Because}", PdfTextStyle.Note, Indent: 1));
+
+        if (finding.Change is { Lines.Count: > 0 } change)
+        {
+            paragraphs.Add(new($"Exact code to change  ·  {change.Summary}", PdfTextStyle.Label, Indent: 1));
+            if (finding.Fix is { } fix && fix.Title.Length > 0) paragraphs.Add(new(fix.Title, PdfTextStyle.Body, Indent: 1));
+            paragraphs.AddRange(change.Lines.Select(line => new PdfParagraph($"{line.Number,4} {MarkOf(line.Kind)} {line.Text}", PdfTextStyle.Code, Indent: 1)));
+        }
+
+        if (finding.CorrectedExample.Trim().Length > 0)
+        {
+            paragraphs.Add(new(finding.ExampleIsFromYourCode ? "Corrected code, from your file" : "An example of corrected code", PdfTextStyle.Label, Indent: 1));
+            paragraphs.AddRange(finding.CorrectedExample.TrimEnd().Replace("\r\n", "\n").Split('\n').Select(line => new PdfParagraph(line, PdfTextStyle.Code, Indent: 1)));
+        }
+
+        if (FindingText.Origin(finding) is { } origin)
+            AddPart(paragraphs, "Where this fix came from", finding.CameFrom is { HasLink: true, Url: { } url } ? $"{origin} - {url}" : origin);
+
+        AddPart(paragraphs, "Why it matters", finding.WhyItMatters);
+    }
+
+    /// <summary>A part of a finding under its name, a paragraph for each the text has - or nothing, when it has no text.</summary>
+    private static void AddPart(List<PdfParagraph> paragraphs, string name, string text)
+    {
+        if (text.Trim().Length == 0) return;
+
+        paragraphs.Add(new(name, PdfTextStyle.Label, Indent: 1));
+        foreach (var paragraph in text.Replace("\r\n", "\n").Split("\n\n", StringSplitOptions.RemoveEmptyEntries))
+            paragraphs.Add(new(paragraph, PdfTextStyle.Body, Indent: 1));
+    }
+
+    /// <summary>How a line of a change is marked, so taken out and put in read apart without colour: - and +.</summary>
+    private static char MarkOf(ChangeKind kind) => kind switch
+    {
+        ChangeKind.Removed => '-',
+        ChangeKind.Added => '+',
+        _ => ' ',
+    };
+
+    /// <summary>
+    /// The report as JSON: what was checked and how, what was found, the comparison with the last check, and each finding
+    /// with its place, cause, fix, code to change and where the fix came from - for another program to read.
+    /// </summary>
+    public string ToJson()
+    {
+        var problems = Findings.Where(finding => finding.Kind != FindingKind.Performance).ToList();
+
+        using var stream = new MemoryStream();
+        using (var json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+        {
+            json.WriteStartObject();
+            json.WriteString("program", Program);
+            json.WriteString("language", Language);
+            json.WriteString("checkedAt", CheckedAt);
+            json.WriteString("madeBy", $"Axiom {Version}");
+            WriteWhenGiven(json, "howItWasChecked", HowItRan);
+            json.WriteString("syntax", SyntaxSummary);
+            json.WriteString("logic", LogicSummary);
+            WriteWhenGiven(json, "health", Health);
+
+            json.WriteStartObject("found");
+            json.WriteNumber("errors", problems.Count(finding => finding.Severity == Severity.Error));
+            json.WriteNumber("warnings", problems.Count(finding => finding.Severity == Severity.Warning));
+            json.WriteNumber("suggestions", problems.Count(finding => finding.Severity == Severity.Suggestion));
+            json.WriteNumber("efficiency", Findings.Count - problems.Count);
+            json.WriteEndObject();
+
+            if (SinceLastCheck is { } comparison)
+            {
+                json.WriteStartObject("sinceLastCheck");
+                json.WriteString("summary", comparison.Summary(CheckedAt));
+                WriteWhenGiven(json, "trend", comparison.Trend);
+                json.WriteStartArray("fixed");
+                foreach (var fixedFinding in comparison.Fixed)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("title", fixedFinding.Title);
+                    json.WriteString("location", FindingText.Location(fixedFinding));
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+                json.WriteEndObject();
+            }
+
+            json.WriteStartArray("notes");
+            foreach (var note in Notes) json.WriteStringValue(note);
+            json.WriteEndArray();
+
+            json.WriteStartArray("findings");
+            foreach (var finding in Findings) WriteFinding(json, finding);
+            json.WriteEndArray();
+
+            json.WriteStartArray("output");
+            foreach (var line in Output.Take(MostOutputLines)) json.WriteStringValue(line);
+            json.WriteEndArray();
+            json.WriteBoolean("outputCut", Output.Count > MostOutputLines);
+
+            json.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    private void WriteFinding(Utf8JsonWriter json, Finding finding)
+    {
+        json.WriteStartObject();
+        json.WriteString("id", finding.Id);
+        json.WriteString("title", finding.Title);
+        json.WriteString("severity", finding.Severity.ToString());
+        json.WriteString("confidence", finding.Confidence.ToString());
+        json.WriteString("kind", FindingText.Kind(finding));
+        json.WriteString("file", finding.InNotebook?.Notebook ?? finding.File);
+        if ((finding.InNotebook?.Line ?? finding.Line) is { } line) json.WriteNumber("line", line);
+        else json.WriteNull("line");
+        json.WriteString("location", FindingText.Location(finding));
+        WriteWhenGiven(json, "rule", finding.RuleId.Length > 0 ? finding.RuleId : null);
+        if (SinceLastCheck?.StatusOf(finding) is { } status) json.WriteString("sinceLastCheck", status == Engine.SinceLastCheck.New ? "new" : "still there");
+        json.WriteString("cause", FindingLayout.Cause(finding));
+        json.WriteString("mostLikelyFix", FindingLayout.MostLikelyFix(finding));
+        json.WriteString("whyItMatters", finding.WhyItMatters);
+
+        if (finding.Change is { Lines.Count: > 0 } change)
+        {
+            json.WriteStartObject("codeToChange");
+            json.WriteString("summary", change.Summary);
+            json.WriteStartArray("lines");
+            foreach (var changed in change.Lines)
+            {
+                json.WriteStartObject();
+                json.WriteNumber("number", changed.Number);
+                json.WriteString("change", changed.Kind switch { ChangeKind.Removed => "removed", ChangeKind.Added => "added", _ => "unchanged" });
+                json.WriteString("text", changed.Text);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+            json.WriteEndObject();
+        }
+
+        WriteWhenGiven(json, "correctedExample", finding.CorrectedExample.Trim().Length > 0 ? finding.CorrectedExample : null);
+
+        if (FindingText.Origin(finding) is { } origin)
+        {
+            json.WriteStartObject("fixCameFrom");
+            json.WriteString("said", origin);
+            WriteWhenGiven(json, "url", finding.CameFrom is { HasLink: true, Url: { } url } ? url : null);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndObject();
+    }
+
+    /// <summary>Writes a property only when it has a value, so a report reads the same as the web page: nothing is said that was not found.</summary>
+    private static void WriteWhenGiven(Utf8JsonWriter json, string name, string? value)
+    {
+        if (value is not null) json.WriteString(name, value);
+    }
+}

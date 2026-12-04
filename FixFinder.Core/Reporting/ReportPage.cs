@@ -14,7 +14,7 @@ namespace FixFinder.Core.Reporting;
 /// computer, offline, and shows nothing it was not written with. Everything taken from the program or the check is
 /// escaped as text, so code that happens to look like HTML is shown, never run.
 /// </remarks>
-public sealed record ReportPage
+public sealed partial record ReportPage
 {
     /// <summary>The program as the reader knows it: the file they chose.</summary>
     public required string Program { get; init; }
