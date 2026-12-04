@@ -3,11 +3,13 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:local="clr-namespace:FixFinder.Gui"
         xmlns:desktop="clr-namespace:FixFinder.Desktop;assembly=FixFinder.Desktop"
-        Title="Axiom" Height="880" Width="1260" MinHeight="640" MinWidth="1000"
+        xmlns:pages="clr-namespace:FixFinder.Gui.Pages"
+        xmlns:checking="clr-namespace:FixFinder.Core.Checking;assembly=FixFinder.Core"
+        Title="Axiom" Height="900" Width="1440" MinHeight="680" MinWidth="1180"
         Icon="Assets/FixFinder.ico"
         FontFamily="Segoe UI" FontSize="13"
         Background="{DynamicResource PageBrush}" Foreground="{DynamicResource TextBrush}"
-        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver"
+        AllowDrop="True" Drop="Window_Drop" DragOver="Window_DragOver" PreviewKeyDown="Window_PreviewKeyDown"
         WindowStartupLocation="CenterScreen">
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="Visible"/>
@@ -599,50 +601,185 @@
     </Window.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="216"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-        <Border Grid.Row="0" Background="{DynamicResource CardBrush}" Padding="24,12">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" x:Name="SettingsButton" AutomationProperties.AutomationId="SettingsButton"
-                        Style="{StaticResource QuietButton}" VerticalAlignment="Center" Click="SettingsButton_Click"
-                        ToolTip="How long a run is given, the colours, the optional keys for searching online, and which languages this computer can run.">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="14" Margin="0,0,8,0"/>
-                        <TextBlock Text="Settings"/>
-                    </StackPanel>
-                </Button>
-
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Image Source="{StaticResource LogoImage}" Width="38" Height="38" Margin="0,0,12,0"/>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Axiom" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock Text="Checks a program's syntax and logic together, and shows how to fix every mistake it finds."
-                                   FontSize="12" Foreground="{DynamicResource HintBrush}"/>
-                    </StackPanel>
+        <!-- The sidebar: every page, from every page. -->
+        <Border Grid.Column="0" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,0,1,0">
+            <DockPanel Margin="12,18,12,14">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="8,0,0,26">
+                    <Image Source="{StaticResource LogoImage}" Width="30" Height="30" Margin="0,0,10,0"/>
+                    <TextBlock Text="AXIOM" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
+                </StackPanel>
+                <StackPanel DockPanel.Dock="Bottom">
+                        <RadioButton x:Name="SettingsNav" AutomationProperties.AutomationId="SettingsNav" AutomationProperties.Name="Settings"
+                                     GroupName="Pages" Style="{StaticResource NavItem}" Tag="Settings" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/>
+                                <TextBlock Text="Settings"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="HelpNav" AutomationProperties.AutomationId="HelpNav" AutomationProperties.Name="Help"
+                                     GroupName="Pages" Style="{StaticResource NavItem}" Tag="Help" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource NavIcon}" Text="&#xE897;"/>
+                                <TextBlock Text="Help"/>
+                            </StackPanel>
+                        </RadioButton>
+                </StackPanel>
+                <StackPanel>
+                        <RadioButton x:Name="OverviewNav" AutomationProperties.AutomationId="OverviewNav" AutomationProperties.Name="Overview"
+                                     GroupName="Pages" Style="{StaticResource NavItem}" Tag="Overview" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;"/>
+                                <TextBlock Text="Overview"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ProjectsNav" AutomationProperties.AutomationId="ProjectsNav" AutomationProperties.Name="Projects"
+                                     GroupName="Pages" Style="{StaticResource NavItem}" Tag="Projects" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource NavIcon}" Text="&#xE8B7;"/>
+                                <TextBlock Text="Projects"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ActionsNav" AutomationProperties.AutomationId="ActionsNav" AutomationProperties.Name="Actions"
+                                     GroupName="Pages" Style="{StaticResource NavItem}" Tag="Actions" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D5;"/>
+                                <TextBlock Text="Actions"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="IssuesNav" AutomationProperties.AutomationId="IssuesNav" AutomationProperties.Name="Issues"
+                                     GroupName="Pages" Style="{StaticResource NavItem}" Tag="Issues" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource NavIcon}" Text="&#xE7BA;"/>
+                                <TextBlock Text="Issues"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton x:Name="ReportsNav" AutomationProperties.AutomationId="ReportsNav" AutomationProperties.Name="Reports"
+                                     GroupName="Pages" Style="{StaticResource NavItem}" Tag="Reports" Click="Nav_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource NavIcon}" Text="&#xE9F9;"/>
+                                <TextBlock Text="Reports"/>
+                            </StackPanel>
+                        </RadioButton>
                 </StackPanel>
             </DockPanel>
         </Border>
 
-        <Rectangle Grid.Row="1" Height="3" Fill="{DynamicResource BrandBlendBrush}"/>
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-        <Grid Grid.Row="2" Margin="20,18,20,8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="370"/>
-                <ColumnDefinition Width="20"/>
-                <ColumnDefinition/>
-            </Grid.ColumnDefinitions>
+            <!-- The top bar: search over every program, file and issue, what Axiom is doing, and Stop. -->
+            <DockPanel Grid.Row="0" Margin="28,14,28,6">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Border x:Name="ActivityPill" Style="{StaticResource Pill}" Margin="0,0,10,0"
+                            Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                            AutomationProperties.AutomationId="ActivityPill"
+                            AutomationProperties.Name="{Binding Text, ElementName=ActivityText}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="ActivityIcon" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="12"
+                                       Margin="0,0,7,0" Foreground="{DynamicResource HintBrush}"/>
+                            <TextBlock x:Name="ActivityText" Text="Not running" FontSize="11.5"
+                                       Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
+                            <ProgressBar x:Name="ActivityProgress" Style="{StaticResource ThinProgress}"
+                                         Width="34" Height="3" Margin="8,0,0,0" IsIndeterminate="True"
+                                         VerticalAlignment="Center" Visibility="Collapsed"/>
+                        </StackPanel>
+                    </Border>
+                    <Button x:Name="StopButton" AutomationProperties.AutomationId="StopButton"
+                            Margin="8,0,0,0" Visibility="Collapsed" Click="StopButton_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" FontSize="12" Margin="0,0,8,0"
+                                       Foreground="{DynamicResource ErrorBrush}"/>
+                            <TextBlock Text="Stop"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="MoreButton" AutomationProperties.AutomationId="MoreButton" AutomationProperties.Name="More"
+                            Style="{StaticResource QuietButton}" Margin="8,0,0,0" Click="MoreButton_Click" ToolTip="More">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE712;" FontSize="14"/>
+                        <Button.ContextMenu>
+                            <ContextMenu x:Name="MoreMenu">
+                                <MenuItem Header="Open a file to analyse…" InputGestureText="Ctrl+O" Click="OpenFileMenu_Click"/>
+                                <MenuItem Header="Choose a folder to analyse…" Click="ChooseFolderButton_Click"/>
+                                <MenuItem x:Name="ExportMenuItem" Header="Export the report as a web page…" InputGestureText="Ctrl+E" Click="ExportMenu_Click"/>
+                                <Separator/>
+                                <MenuItem x:Name="OpenLogMenuItem" Header="Open the log of the last analysis" Click="OpenLogButton_Click"/>
+                                <MenuItem Header="Open Axiom's data folder" Click="OpenDataFolderMenu_Click"/>
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </StackPanel>
 
-            <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <Grid HorizontalAlignment="Left" Width="560">
+                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8"
+                            Padding="10,0">
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE721;" FontSize="13" Margin="0,0,10,0"
+                                       VerticalAlignment="Center" Foreground="{DynamicResource HintBrush}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="Ctrl+K" Style="{StaticResource Hint}" FontSize="11" VerticalAlignment="Center"/>
+                            <Grid>
+                                <TextBox x:Name="SearchBox" AutomationProperties.AutomationId="SearchBox" AutomationProperties.Name="Search projects, files and issues"
+                                         BorderThickness="0" Background="Transparent" Padding="0,7" VerticalContentAlignment="Center"
+                                         TextChanged="Search_Changed" PreviewKeyDown="SearchBox_PreviewKeyDown"/>
+                                <TextBlock x:Name="SearchHint" Text="Search projects, files, issues…" Style="{StaticResource Hint}" VerticalAlignment="Center"
+                                           IsHitTestVisible="False"/>
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <Popup x:Name="SearchPopup" PlacementTarget="{Binding ElementName=SearchBox}" Placement="Bottom" StaysOpen="False"
+                           AllowsTransparency="True" Width="560" HorizontalOffset="-34" VerticalOffset="8">
+                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1"
+                                CornerRadius="10" Padding="6">
+                            <StackPanel>
+                                <ListBox x:Name="SearchResults" AutomationProperties.AutomationId="SearchResults" MaxHeight="380" BorderThickness="0"
+                                         Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                         MouseLeftButtonUp="SearchResults_MouseLeftButtonUp" KeyDown="SearchResults_KeyDown">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:SearchResult}">
+                                            <DockPanel Margin="2,3">
+                                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="{Binding Icon}" FontSize="13" Margin="0,1,10,0"
+                                                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Top"/>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Style="{StaticResource Hint}" FontSize="11" Margin="10,0,0,0"
+                                                           VerticalAlignment="Top"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource Hint}" FontSize="11" TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock x:Name="SearchNothingText" Style="{StaticResource Hint}" Margin="8,6" Visibility="Collapsed"
+                                           Text="Nothing analysed has those words in it."/>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
+                </Grid>
+            </DockPanel>
+
+            <!-- The pages: one shown at a time, chosen in the sidebar or opened from another page. -->
+            <Grid Grid.Row="1" x:Name="PagesHost" Margin="28,10,28,18">
+            <!-- Overview: a program to analyse, how far to go, the totals over every program analysed, and the latest of them. -->
+            <ScrollViewer x:Name="OverviewPage" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="Program" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+                    <StackPanel Margin="0,0,0,18">
+                        <TextBlock x:Name="WelcomeText" AutomationProperties.AutomationId="WelcomeText" Text="Welcome" Style="{StaticResource PageTitle}"/>
+                        <TextBlock Style="{StaticResource PageSubtitle}" Text="Analyse a program, or carry on where you left off."/>
+                    </StackPanel>
 
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="14"/>
+                            <ColumnDefinition Width="300"/>
+                        </Grid.ColumnDefinitions>
+                        <Border Grid.Column="0" Style="{StaticResource Card}">
                             <Border x:Name="DropZone" AutomationProperties.AutomationId="DropZone" Background="Transparent">
                                 <Grid>
                                     <Rectangle RadiusX="10" RadiusY="10" StrokeThickness="1.5" StrokeDashArray="5 3" SnapsToDevicePixels="True">
@@ -663,12 +800,12 @@
                                     <StackPanel x:Name="NothingChosenPanel" Margin="12,18">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE8E5;" FontSize="26" HorizontalAlignment="Center"
                                                    Foreground="{DynamicResource AccentBrush}"/>
-                                        <TextBlock Text="Drop a program file here" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                        <TextBlock Text="Drop a file or folder here" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
                                         <TextBlock Text="or choose one of these" Style="{StaticResource Hint}"
                                                    HorizontalAlignment="Center" Margin="0,2,0,12"/>
 
                                         <!-- Three ways in, side by side and alike: a file, a folder, or the code itself. -->
-                                        <UniformGrid Columns="3" Margin="-4,0">
+                                        <UniformGrid Columns="4" Margin="-4,0">
                                             <Button x:Name="ChooseFileButton" AutomationProperties.AutomationId="ChooseFileButton"
                                                     AutomationProperties.Name="Choose a file" Style="{StaticResource SourceTile}"
                                                     Click="ChooseFileButton_Click" ToolTip="Pick the program's file.">
@@ -686,10 +823,19 @@
                                                     <TextBlock Style="{StaticResource SourceTileLabel}" Text="Folder…"/>
                                                 </StackPanel>
                                             </Button>
+                                            <Button x:Name="CloneButton" AutomationProperties.AutomationId="CloneButton"
+                                                    AutomationProperties.Name="Clone a repository" Style="{StaticResource SourceTile}"
+                                                    Click="CloneButton_Click"
+                                                    ToolTip="Clone a git repository with the git on this computer, then analyse every program in it.">
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource SourceTileIcon}" Text="&#xE896;"/>
+                                                    <TextBlock Style="{StaticResource SourceTileLabel}" Text="Clone…"/>
+                                                </StackPanel>
+                                            </Button>
                                             <Button x:Name="PasteCodeButton" AutomationProperties.AutomationId="PasteCodeButton"
                                                     AutomationProperties.Name="Paste code" Style="{StaticResource SourceTile}"
                                                     Click="PasteCodeButton_Click"
-                                                    ToolTip="For code that is hard to find as a file: paste it in, and press Check this code.">
+                                                    ToolTip="For code that is hard to find as a file: paste it in, and press Analyse this code.">
                                                 <StackPanel>
                                                     <TextBlock Style="{StaticResource SourceTileIcon}" Text="&#xE77F;"/>
                                                     <TextBlock Style="{StaticResource SourceTileLabel}" Text="Paste code"/>
@@ -714,7 +860,7 @@
                                                    Style="{StaticResource Hint}" Margin="0,4,0,0"/>
                                         <WrapPanel Margin="0,10,0,0">
                                             <Button x:Name="CheckAgainButton" AutomationProperties.AutomationId="CheckAgainButton"
-                                                    Content="Check again" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6" Padding="12,4"
+                                                    Content="Analyse again" Style="{StaticResource PrimaryButton}" Margin="0,0,8,6" Padding="12,4"
                                                     Click="CheckAgainButton_Click"
                                                     ToolTip="Compiles and runs it again, and reads its code again - after you change it, or give it input and what it should print."/>
                                             <Button x:Name="ChooseAnotherButton" AutomationProperties.AutomationId="ChooseAnotherButton"
@@ -743,7 +889,7 @@
                                             <TextBlock Text="Paste the program's code" FontWeight="SemiBold" VerticalAlignment="Center"/>
                                         </DockPanel>
                                         <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,8"
-                                                   Text="Then press Check this code. Its language is worked out from the code - or choose it, when the code does not show which it is. It is saved as a file of its own and checked like any program."/>
+                                                   Text="Then press Analyse this code. Its language is worked out from the code - or choose it, when the code does not show which it is. It is saved as a file of its own and analysed like any program."/>
                                         <TextBox x:Name="PastedCodeBox" AutomationProperties.AutomationId="PastedCodeBox"
                                                  AutomationProperties.Name="Pasted code" Style="{StaticResource InputBox}"
                                                  FontSize="12.5" Height="260" AcceptsReturn="True" AcceptsTab="True" TextWrapping="NoWrap"
@@ -753,7 +899,7 @@
                                                    Style="{StaticResource Hint}" Margin="0,6,0,0" Visibility="Collapsed"/>
                                         <DockPanel Margin="0,10,0,0">
                                             <Button DockPanel.Dock="Right" x:Name="CheckPastedButton" AutomationProperties.AutomationId="CheckPastedButton"
-                                                    Content="Check this code" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Padding="12,4"
+                                                    Content="Analyse this code" Style="{StaticResource PrimaryButton}" Margin="8,0,0,0" Padding="12,4"
                                                     Click="CheckPastedButton_Click"/>
                                             <ComboBox x:Name="PastedLanguageBox" AutomationProperties.AutomationId="PastedLanguageBox"
                                                       AutomationProperties.Name="Language of the pasted code" VerticalAlignment="Center"/>
@@ -809,595 +955,886 @@
                                             </StackPanel>
                                         </Button>
                                     </StackPanel>
+
+                                    <!-- A repository to clone: its address, where it goes, and git's progress while it is cloned. -->
+                                    <StackPanel x:Name="ClonePanel" Margin="16,14" Visibility="Collapsed">
+                                        <DockPanel>
+                                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE896;" FontSize="16"
+                                                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Clone a repository" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                        <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,8"
+                                                   Text="Give its https or git@ address, as the repository's own page shows it. It is cloned with the git on this computer, using your own git credentials for a private one, and every program in it is analysed."/>
+                                        <TextBox x:Name="CloneAddressBox" AutomationProperties.AutomationId="CloneAddressBox"
+                                                 AutomationProperties.Name="Repository address" Style="{StaticResource InputBox}" Margin="0,0,0,6"/>
+                                        <DockPanel Margin="0,0,0,10">
+                                            <Button DockPanel.Dock="Right" x:Name="CloneIntoButton" AutomationProperties.AutomationId="CloneIntoButton"
+                                                    Content="Change…" Style="{StaticResource SmallButton}" Click="CloneInto_Click" Margin="8,0,0,0"/>
+                                            <TextBlock x:Name="CloneIntoText" AutomationProperties.AutomationId="CloneIntoText" Style="{StaticResource Hint}"
+                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                        </DockPanel>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Button x:Name="StartCloneButton" AutomationProperties.AutomationId="StartCloneButton" Content="Clone and analyse"
+                                                    Style="{StaticResource PrimaryButton}" Padding="12,4" Click="StartClone_Click"/>
+                                            <Button x:Name="CancelCloneButton" AutomationProperties.AutomationId="CancelCloneButton" Content="Back"
+                                                    Style="{StaticResource SmallButton}" Margin="8,0,0,0" Click="CancelClone_Click"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="CloneProgressText" AutomationProperties.AutomationId="CloneProgressText" Style="{StaticResource Hint}"
+                                                   Margin="0,8,0,0" TextWrapping="Wrap"/>
+                                    </StackPanel>
                                 </Grid>
                             </Border>
+                        </Border>
+                        <Border Grid.Column="2" Style="{StaticResource Card}">
+                            <StackPanel>
+                                <TextBlock Text="Analysis mode" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                                <RadioButton x:Name="QuickDepthChoice" AutomationProperties.AutomationId="QuickDepthChoice" AutomationProperties.Name="Quick"
+                                             GroupName="Depth" Style="{StaticResource ModeChoice}" Tag="Quick" Checked="DepthChoice_Checked">
+                                    <StackPanel>
+                                        <TextBlock Text="Quick" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="QuickDepthSaid" Style="{StaticResource Hint}" FontSize="11.5" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="StandardDepthChoice" AutomationProperties.AutomationId="StandardDepthChoice" AutomationProperties.Name="Standard"
+                                             GroupName="Depth" Style="{StaticResource ModeChoice}" Tag="Standard" Checked="DepthChoice_Checked">
+                                    <StackPanel>
+                                        <TextBlock Text="Standard" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="StandardDepthSaid" Style="{StaticResource Hint}" FontSize="11.5" Margin="0,2,0,0"/>
+                                            <TextBlock Text="Axiom's default" FontSize="11" Foreground="{DynamicResource AccentBrush}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                                <RadioButton x:Name="DeepDepthChoice" AutomationProperties.AutomationId="DeepDepthChoice" AutomationProperties.Name="Deep"
+                                             GroupName="Depth" Style="{StaticResource ModeChoice}" Tag="Deep" Checked="DepthChoice_Checked">
+                                    <StackPanel>
+                                        <TextBlock Text="Deep" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="DeepDepthSaid" Style="{StaticResource Hint}" FontSize="11.5" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                </RadioButton>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <UniformGrid Columns="4" Margin="0,0,-12,14">
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Average health" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="AverageHealthValue" AutomationProperties.AutomationId="AverageHealthValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <ProgressBar x:Name="AverageHealthValueBar" Style="{StaticResource HealthBar}" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="AverageHealthNote" Style="{StaticResource MetricNote}"/>
                         </StackPanel>
                     </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Issues" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="TotalIssuesValue" AutomationProperties.AutomationId="TotalIssuesValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="TotalIssuesNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Recommended actions" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="TotalActionsValue" AutomationProperties.AutomationId="TotalActionsValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="TotalActionsNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Programs analysed" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectsAnalysedValue" AutomationProperties.AutomationId="ProjectsAnalysedValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="ProjectsAnalysedNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    </UniformGrid>
 
-
-                    <Border Style="{StaticResource Card}">
-                        <Expander x:Name="OptionsExpander" AutomationProperties.AutomationId="OptionsExpander" IsExpanded="False">
-                            <Expander.Header>
-                                <StackPanel Margin="4,0,0,0">
-                                    <TextBlock Text="Input and expected output" Style="{StaticResource SectionTitle}"/>
-                                    <TextBlock Text="Optional. Give what it should print to check its output too." Style="{StaticResource Hint}"/>
-                                </StackPanel>
-                            </Expander.Header>
-
-                            <StackPanel Margin="0,12,0,0">
-                                <TextBlock Text="ARGUMENTS" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-                                <TextBox x:Name="ArgumentsTextBox" AutomationProperties.AutomationId="ArgumentsTextBox"
-                                         AutomationProperties.Name="Program arguments" Style="{StaticResource InputBox}"/>
-
-                                <TextBlock Text="INPUT  ·  ONE ANSWER PER LINE" Style="{StaticResource Label}"/>
-                                <TextBox x:Name="InputTextBox" AutomationProperties.AutomationId="InputTextBox"
-                                         AutomationProperties.Name="Input for the first run" Style="{StaticResource InputBox}"
-                                         AcceptsReturn="True" TextWrapping="NoWrap" Height="64" VerticalScrollBarVisibility="Auto"/>
-
-                                <TextBlock Text="WHAT IT SHOULD PRINT" Style="{StaticResource Label}"/>
-                                <TextBox x:Name="ExpectedOutputTextBox" AutomationProperties.AutomationId="ExpectedOutputTextBox"
-                                         AutomationProperties.Name="Expected output for the first run" Style="{StaticResource InputBox}"
-                                         AcceptsReturn="True" TextWrapping="NoWrap" Height="64" VerticalScrollBarVisibility="Auto"/>
-
-                                <ItemsControl x:Name="ExtraRunsList" AutomationProperties.AutomationId="ExtraRunsList">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,4,0,0">
-                                                <StackPanel>
-                                                    <DockPanel>
-                                                        <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource LinkButton}"
-                                                                AutomationProperties.Name="Remove this run" Tag="{Binding}" Click="RemoveRunButton_Click"
-                                                                VerticalAlignment="Bottom"/>
-                                                        <TextBlock Text="ANOTHER RUN  ·  INPUT" Style="{StaticResource Label}"/>
-                                                    </DockPanel>
-                                                    <TextBox Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Input for another run"
-                                                             Style="{StaticResource InputBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="50"
-                                                             VerticalScrollBarVisibility="Auto"/>
-                                                    <TextBlock Text="WHAT IT SHOULD PRINT" Style="{StaticResource Label}"/>
-                                                    <TextBox Text="{Binding Expected, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Expected output for another run"
-                                                             Style="{StaticResource InputBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="50"
-                                                             VerticalScrollBarVisibility="Auto"/>
-                                                </StackPanel>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <Button x:Name="AddRunButton" AutomationProperties.AutomationId="AddRunButton"
-                                        Content="+ Add another run with different input" Style="{StaticResource LinkButton}"
-                                        HorizontalAlignment="Left" Margin="0,12,0,0" Click="AddRunButton_Click"/>
-                            </StackPanel>
-                        </Expander>
+                    <Border Style="{StaticResource Card}" Padding="6,14,6,8">
+                        <StackPanel>
+                            <DockPanel Margin="12,0,12,10">
+                                <Button DockPanel.Dock="Right" x:Name="ViewAllProjectsButton" AutomationProperties.AutomationId="ViewAllProjectsButton"
+                                        Content="View all projects →" Style="{StaticResource LinkButton}" Click="ViewAllProjects_Click"/>
+                                <TextBlock Text="Recent projects" Style="{StaticResource SectionTitle}"/>
+                            </DockPanel>
+                            <pages:ProjectTable x:Name="RecentProjectsTable"/>
+                        </StackPanel>
                     </Border>
                 </StackPanel>
             </ScrollViewer>
 
-            <Grid Grid.Column="2">
+            <!-- One program: its health and size, how it runs, its actions, its code, and its full report. -->
+            <Grid x:Name="ProjectPage" Visibility="Collapsed">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <DockPanel Grid.Row="0" Margin="0,0,0,12">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Learn or Fix: whether a finding's corrected code waits to be asked for, or is shown straight away. -->
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0"
-                                    AutomationProperties.Name="Learn or fix">
-                            <RadioButton x:Name="LearnMode" AutomationProperties.AutomationId="LearnMode" GroupName="Mode" Content="Learn"
-                                         Style="{StaticResource FilterPill}" Checked="Mode_Checked" Margin="0,0,4,0"
-                                         ToolTip="The corrected code waits behind Show the corrected code, so the fix can be worked out from what is wrong and tried first."/>
-                            <RadioButton x:Name="FixMode" AutomationProperties.AutomationId="FixMode" GroupName="Mode" Content="Fix"
-                                         Style="{StaticResource FilterPill}" Checked="Mode_Checked"
-                                         ToolTip="The corrected code is shown with each finding straight away."/>
-                        </StackPanel>
-                        <Border x:Name="ActivityPill" Style="{StaticResource Pill}" Margin="0,0,10,0"
-                                Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                                AutomationProperties.AutomationId="ActivityPill"
-                                AutomationProperties.Name="{Binding Text, ElementName=ActivityText}">
+                <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                    <StackPanel DockPanel.Dock="Right" VerticalAlignment="Top">
+                        <Button x:Name="ReanalyseButton" AutomationProperties.AutomationId="ReanalyseButton" Style="{StaticResource PrimaryButton}"
+                                HorizontalAlignment="Right" Click="CheckAgainButton_Click"
+                                ToolTip="Builds, runs and reads the program again - after you change it, or give it input and what it should print. Ctrl+R">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="ActivityIcon" Style="{StaticResource Icon}" Text="&#xE73E;" FontSize="12"
-                                           Margin="0,0,7,0" Foreground="{DynamicResource HintBrush}"/>
-                                <TextBlock x:Name="ActivityText" Text="Not running" FontSize="11.5"
-                                           Foreground="{DynamicResource SecondaryTextBrush}" VerticalAlignment="Center"/>
-                                <ProgressBar x:Name="ActivityProgress" Style="{StaticResource ThinProgress}"
-                                             Width="34" Height="3" Margin="8,0,0,0" IsIndeterminate="True"
-                                             VerticalAlignment="Center" Visibility="Collapsed"/>
-                            </StackPanel>
-                        </Border>
-
-
-                        <Button x:Name="CopyReportButton" AutomationProperties.AutomationId="CopyReportButton"
-                                Style="{StaticResource QuietButton}" IsEnabled="False" Click="CopyReportButton_Click"
-                                ToolTip="Copies every finding as plain text.">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="13" Margin="0,0,8,0"/>
-                                <TextBlock Text="Copy report"/>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="12" Margin="0,0,8,0"/>
+                                <TextBlock Text="Re-analyse"/>
                             </StackPanel>
                         </Button>
-                        <Button x:Name="SaveReportButton" AutomationProperties.AutomationId="SaveReportButton"
-                                Style="{StaticResource QuietButton}" IsEnabled="False" Click="SaveReportButton_Click" Margin="6,0,0,0"
-                                ToolTip="Saves the whole report - every finding, its fix and how it was checked - as a web page to keep, print or hand in.">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" FontSize="13" Margin="0,0,8,0"/>
-                                <TextBlock Text="Save report…"/>
-                            </StackPanel>
-                        </Button>
-                        <Button x:Name="StopButton" AutomationProperties.AutomationId="StopButton"
-                                Margin="8,0,0,0" Visibility="Collapsed" Click="StopButton_Click">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" FontSize="12" Margin="0,0,8,0"
-                                           Foreground="{DynamicResource ErrorBrush}"/>
-                                <TextBlock Text="Stop"/>
-                            </StackPanel>
-                        </Button>
+                        <TextBlock x:Name="ProjectLastAnalysedText" AutomationProperties.AutomationId="ProjectLastAnalysedText" Style="{StaticResource Hint}"
+                                   HorizontalAlignment="Right" Margin="0,6,0,0"/>
                     </StackPanel>
-
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Report" FontSize="20" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="ReportSubtitleText" AutomationProperties.AutomationId="ReportSubtitleText"
-                                   Style="{StaticResource Hint}" Text="Nothing checked yet."/>
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                            <Button Content="Projects" Style="{StaticResource LinkButton}" FontSize="12.5" Click="BackToProjects_Click"
+                                    AutomationProperties.AutomationId="ProjectBreadcrumb"/>
+                            <TextBlock Text="  ›  " Style="{StaticResource Hint}" FontSize="12.5"/>
+                            <TextBlock x:Name="ProjectBreadcrumbText" Style="{StaticResource Hint}" FontSize="12.5"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ProjectTitleText" AutomationProperties.AutomationId="ProjectTitleText" Style="{StaticResource PageTitle}"/>
+                        <TextBlock x:Name="ProjectPathText" AutomationProperties.AutomationId="ProjectPathText" Style="{StaticResource PageSubtitle}"
+                                   FontFamily="{StaticResource CodeFont}" FontSize="12" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
                     </StackPanel>
                 </DockPanel>
 
-                <Grid Grid.Row="1" Margin="0,0,0,12">
+                <UniformGrid Grid.Row="1" Columns="7" Margin="0,0,-12,14">
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Health" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectHealthValue" AutomationProperties.AutomationId="ProjectHealthValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <ProgressBar x:Name="ProjectHealthValueBar" Style="{StaticResource HealthBar}" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="ProjectHealthNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Files" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectFilesValue" AutomationProperties.AutomationId="ProjectFilesValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="ProjectFilesNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Classes" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectClassesValue" AutomationProperties.AutomationId="ProjectClassesValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="ProjectClassesNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Functions" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectFunctionsValue" AutomationProperties.AutomationId="ProjectFunctionsValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="ProjectFunctionsNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Lines of code" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectLinesValue" AutomationProperties.AutomationId="ProjectLinesValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="ProjectLinesNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Issues" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectIssuesValue" AutomationProperties.AutomationId="ProjectIssuesValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="ProjectIssuesNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource MetricCard}">
+                        <StackPanel>
+                            <TextBlock Text="Actions" Style="{StaticResource MetricLabel}"/>
+                            <TextBlock x:Name="ProjectActionsValue" AutomationProperties.AutomationId="ProjectActionsValue" Style="{StaticResource MetricValue}" Text="—"/>
+                            <TextBlock x:Name="ProjectActionsNote" Style="{StaticResource MetricNote}"/>
+                        </StackPanel>
+                    </Border>
+                </UniformGrid>
+
+                <Grid Grid.Row="2">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition/>
-                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="350"/>
+                        <ColumnDefinition Width="16"/>
                         <ColumnDefinition/>
                     </Grid.ColumnDefinitions>
 
-                    <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0" Padding="0">
-                        <Grid>
-                            <DockPanel Margin="16,12">
-                                <TextBlock x:Name="SyntaxIcon" DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE943;"
-                                           FontSize="20" Foreground="{DynamicResource HintBrush}" Margin="0,0,12,0"/>
-                                <StackPanel>
-                                    <TextBlock Text="Syntax check" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="SyntaxStatusText" AutomationProperties.AutomationId="SyntaxStatusText"
-                                               Style="{StaticResource Hint}" Text="Waiting for a program" TextTrimming="CharacterEllipsis"
-                                               TextWrapping="NoWrap"/>
-                                </StackPanel>
-                            </DockPanel>
-                            <ProgressBar x:Name="SyntaxProgress" Style="{StaticResource ThinProgress}" VerticalAlignment="Bottom"
-                                         IsIndeterminate="True" Visibility="Collapsed" Margin="12,0,12,1"/>
-                        </Grid>
-                    </Border>
-
-                    <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0" Padding="0">
-                        <Grid>
-                            <DockPanel Margin="16,12">
-                                <TextBlock x:Name="LogicIcon" DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE9D9;"
-                                           FontSize="20" Foreground="{DynamicResource HintBrush}" Margin="0,0,12,0"/>
-                                <StackPanel>
-                                    <TextBlock Text="Logic check" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="LogicStatusText" AutomationProperties.AutomationId="LogicStatusText"
-                                               Style="{StaticResource Hint}" Text="Waiting for a program" TextTrimming="CharacterEllipsis"
-                                               TextWrapping="NoWrap"/>
-                                </StackPanel>
-                            </DockPanel>
-                            <ProgressBar x:Name="LogicProgress" Style="{StaticResource ThinProgress}" VerticalAlignment="Bottom"
-                                         IsIndeterminate="True" Visibility="Collapsed" Margin="12,0,12,1"/>
-                        </Grid>
-                    </Border>
-                </Grid>
-
-                <StackPanel Grid.Row="2">
-                    <!-- How healthy the code is, out of 100, with what each kind of problem found took off. -->
-                    <Border x:Name="HealthPanel" AutomationProperties.AutomationId="HealthPanel" Visibility="Collapsed"
-                            Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
-                        <TextBlock x:Name="HealthText" AutomationProperties.AutomationId="HealthText"
-                                   TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    </Border>
-
-                    <!-- This check beside the last one of the same program: what was fixed, what is new, what is still there. -->
-                    <Border x:Name="SinceLastPanel" AutomationProperties.AutomationId="SinceLastPanel" Visibility="Collapsed"
-                            Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
-                            BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel>
-                            <TextBlock x:Name="SinceLastText" AutomationProperties.AutomationId="SinceLastText"
-                                       TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                            <ItemsControl x:Name="FixedSinceLastList" AutomationProperties.AutomationId="FixedSinceLastList"
-                                          Margin="0,4,0,0" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
-                                            <Border Style="{StaticResource Pill}" Background="{DynamicResource SuccessSoftBrush}"
-                                                    BorderBrush="{DynamicResource SuccessBorderBrush}">
-                                                <TextBlock Text="Fixed" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
-                                            </Border>
-                                            <TextBlock desktop:InlineCode.Text="{Binding Title}" FontSize="12.5" VerticalAlignment="Center"/>
-                                            <TextBlock Text="{Binding Where}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"
-                                                       FontFamily="{StaticResource CodeFont}" Foreground="{DynamicResource HintBrush}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <!-- The kinds of mistake this check found that turned up in other programs lately, with the habit that stops each. -->
-                            <TextBlock x:Name="RecurringText" AutomationProperties.AutomationId="RecurringText" Visibility="Collapsed"
-                                       TextWrapping="Wrap" FontSize="12.5" Margin="0,6,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                        </StackPanel>
-                    </Border>
-
-                    <StackPanel x:Name="ViewTabs" Orientation="Horizontal" Margin="0,0,0,12" Visibility="Collapsed">
-                        <RadioButton x:Name="ProblemsTab" AutomationProperties.AutomationId="ProblemsTab" GroupName="View"
-                                     Style="{StaticResource ViewTab}" IsChecked="True" Checked="View_Checked"
-                                     ToolTip="What is wrong with the program, or likely to go wrong."/>
-                        <RadioButton x:Name="EfficiencyTab" AutomationProperties.AutomationId="EfficiencyTab" GroupName="View"
-                                     Style="{StaticResource ViewTab}" Checked="View_Checked"
-                                     ToolTip="Ways the program could do less work as its data grows. None of them is a mistake."/>
-                    </StackPanel>
-
-                    <StackPanel x:Name="FilterPanel" Orientation="Horizontal" Margin="0,0,0,12" Visibility="Collapsed">
-                        <StackPanel x:Name="SeverityFilters" Orientation="Horizontal">
-                            <RadioButton x:Name="FilterAll" AutomationProperties.AutomationId="FilterAll" GroupName="Filter"
-                                         Style="{StaticResource FilterPill}" IsChecked="True" Checked="Filter_Checked"/>
-                            <RadioButton x:Name="FilterErrors" AutomationProperties.AutomationId="FilterErrors" GroupName="Filter"
-                                         Style="{StaticResource FilterPill}" Checked="Filter_Checked"/>
-                            <RadioButton x:Name="FilterWarnings" AutomationProperties.AutomationId="FilterWarnings" GroupName="Filter"
-                                         Style="{StaticResource FilterPill}" Checked="Filter_Checked"/>
-                            <RadioButton x:Name="FilterSuggestions" AutomationProperties.AutomationId="FilterSuggestions" GroupName="Filter"
-                                         Style="{StaticResource FilterPill}" Checked="Filter_Checked"/>
-                        </StackPanel>
-                    </StackPanel>
-
-                    <Border x:Name="EfficiencyIntro" AutomationProperties.AutomationId="EfficiencyIntro" Visibility="Collapsed"
-                            Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource SuggestionBorderBrush}"
-                            BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
-                        <DockPanel>
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="14" VerticalAlignment="Top" Margin="0,1,10,0"
-                                       Foreground="{DynamicResource AccentBrush}"/>
-                            <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
-                                       Text="Ways this program could do less work as its data grows. Each one says what Axiom noticed and why it costs time and, where Axiom can show that a change gives exactly the same answers, what to change and why it is quicker. None of them is a mistake: the program is right either way."/>
-                        </DockPanel>
-                    </Border>
-                </StackPanel>
-
-                <StackPanel Grid.Row="3">
-                <ItemsControl x:Name="NotesList" AutomationProperties.AutomationId="NotesList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource SuggestionBorderBrush}"
-                                    BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
-                                <DockPanel>
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="14" VerticalAlignment="Top" Margin="0,1,10,0"
-                                               Foreground="{DynamicResource AccentBrush}"/>
-                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                </DockPanel>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Project overview" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                                    <ItemsControl x:Name="ProjectFactsList" AutomationProperties.AutomationId="ProjectFactsList" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid Margin="0,0,0,7">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="118"/>
+                                                        <ColumnDefinition/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Hint}"/>
+                                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12.5" TextWrapping="Wrap"/>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
 
-                <!-- One input for each way through the program, and what it printed with each: closed until opened. -->
-                <Expander x:Name="TriedExpander" AutomationProperties.AutomationId="TriedExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="Try these inputs - one for each way through the program">
-                    <ItemsControl x:Name="TriedList" AutomationProperties.AutomationId="TriedList" Margin="0,6,0,0" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,0,0,8">
-                                    <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}">
-                                        <Run Text="Typing "/><Run Text="{Binding TypedSaid, Mode=OneWay}"/>
-                                    </TextBlock>
-                                    <TextBox Text="{Binding PrintedText, Mode=OneWay}" Style="{StaticResource CodeBlock}"
-                                             AutomationProperties.Name="What it printed"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Recommended actions" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                                    <ItemsControl x:Name="ProjectActionsList" AutomationProperties.AutomationId="ProjectActionsList" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type pages:ActionRow}">
+                                                <DockPanel Margin="0,0,0,8">
+                                                    <Border DockPanel.Dock="Left" Width="20" Height="20" CornerRadius="5" Background="{DynamicResource AccentSoftBrush}"
+                                                            VerticalAlignment="Top" Margin="0,0,10,0">
+                                                        <TextBlock Text="{Binding Number}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource AccentBrush}"
+                                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                    </Border>
+                                                    <TextBlock DockPanel.Dock="Right" Text="{Binding IssuesSaid}" Style="{StaticResource Hint}"
+                                                               VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                                    <Border DockPanel.Dock="Right" Style="{StaticResource Badge}" Tag="{Binding Impact}" Margin="8,0,0,0">
+                                                        <TextBlock Text="{Binding Impact}" Style="{StaticResource BadgeText}"/>
+                                                    </Border>
+                                                    <Button Content="{Binding Title}" Tag="{Binding}" Style="{StaticResource LinkButton}" HorizontalAlignment="Left"
+                                                            Click="ProjectAction_Click" ToolTip="{Binding Title}"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock x:Name="ProjectActionsEmptyText" Style="{StaticResource Hint}" Visibility="Collapsed"/>
+                                    <Button x:Name="ViewProjectActionsButton" AutomationProperties.AutomationId="ViewProjectActionsButton"
+                                            Content="View all its actions →" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Margin="0,2,0,0"
+                                            Click="ViewProjectActions_Click"/>
                                 </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
+                            </Border>
 
-                <!-- The algorithms the code has the shape of, and what makes it look so: closed until opened. -->
-                <Expander x:Name="RecognisedExpander" AutomationProperties.AutomationId="RecognisedExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="What the code looks like - the algorithms recognised in it">
-                    <ItemsControl x:Name="RecognisedList" AutomationProperties.AutomationId="RecognisedList" Margin="0,6,0,0" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <StackPanel Margin="0,0,0,8">
-                                    <TextBlock desktop:InlineCode.Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                    <TextBlock desktop:InlineCode.Text="{Binding HowItWorks}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                    <TextBlock Text="{Binding WhatToKnow}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                    <TextBlock desktop:InlineCode.Text="{Binding Tried}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}" Visibility="{Binding HasTried, Converter={StaticResource Visible}}"/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Code explorer" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                                    <TreeView x:Name="CodeExplorer" AutomationProperties.AutomationId="CodeExplorer" MaxHeight="320" BorderThickness="0"
+                                              Background="Transparent" KeyDown="CodeExplorer_KeyDown">
+                                        <TreeView.ItemTemplate>
+                                            <HierarchicalDataTemplate DataType="{x:Type checking:ExplorerEntry}" ItemsSource="{Binding Children}">
+                                                <StackPanel Orientation="Horizontal" Margin="0,1" Background="Transparent" Tag="{Binding}"
+                                                            MouseLeftButtonUp="ExplorerEntry_MouseLeftButtonUp">
+                                                    <TextBlock FontSize="13" Margin="0,0,7,0" Foreground="{DynamicResource AccentBrush}">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                                <Setter Property="Text" Value="&#xE8A5;"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsFolder}" Value="True">
+                                                                        <Setter Property="Text" Value="&#xE8B7;"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                    <TextBlock Text="{Binding Name}" FontSize="12.5" ToolTip="{Binding Path}"/>
+                                                </StackPanel>
+                                            </HierarchicalDataTemplate>
+                                        </TreeView.ItemTemplate>
+                                    </TreeView>
+                                    <TextBlock x:Name="CodeExplorerNote" AutomationProperties.AutomationId="CodeExplorerNote" Style="{StaticResource Hint}" Margin="0,6,0,0"/>
                                 </StackPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
+                            </Border>
 
-                <!-- How complex the most complex functions of the file checked are, by McCabe's count: closed until opened. -->
-                <Expander x:Name="ComplexityExpander" AutomationProperties.AutomationId="ComplexityExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="How complex each function is"
-                          ToolTip="McCabe's cyclomatic complexity: 1 for the function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each &amp;&amp; and || - and and or in Python.">
-                    <ItemsControl x:Name="ComplexityList" AutomationProperties.AutomationId="ComplexityList" Margin="0,6,0,0" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextBrush}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
+                            <Border Style="{StaticResource Card}">
+                                <Expander x:Name="OptionsExpander" AutomationProperties.AutomationId="OptionsExpander" IsExpanded="False">
+                                    <Expander.Header>
+                                        <StackPanel Margin="4,0,0,0">
+                                            <TextBlock Text="Input and expected output" Style="{StaticResource SectionTitle}"/>
+                                            <TextBlock Text="Optional. Give what it should print to check its output too." Style="{StaticResource Hint}"/>
+                                        </StackPanel>
+                                    </Expander.Header>
 
-                <!-- How critical each function of the file checked is, with each part's points: closed until opened. -->
-                <Expander x:Name="CriticalityExpander" AutomationProperties.AutomationId="CriticalityExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="How critical each function is"
-                          ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, what sensitive data and what of security its names say it handles, the places in it where text runs as code, and its file's historical risk - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
-                    <StackPanel Margin="0,6,0,0">
-                        <ItemsControl x:Name="CriticalityList" AutomationProperties.AutomationId="CriticalityList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock x:Name="CriticalityOutOfText" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
-                        <TextBlock x:Name="HistoricalRiskText" AutomationProperties.AutomationId="HistoricalRiskText" FontSize="12" Margin="0,4,0,0"
-                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed"/>
-                        <TextBlock x:Name="CriticalityByFileLabel" Text="BY FILE" Style="{StaticResource Label}" Margin="0,8,0,4"/>
-                        <ItemsControl x:Name="CriticalityByFileList" AutomationProperties.AutomationId="CriticalityByFileList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <!-- The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band. -->
-                        <TextBlock x:Name="CriticalityMapLabel" Text="MAP" Style="{StaticResource Label}" Margin="0,8,0,4"/>
-                        <ItemsControl x:Name="CriticalityMapList" AutomationProperties.AutomationId="CriticalityMapList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <StackPanel Margin="0,0,0,6">
-                                        <TextBlock Text="{Binding File}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                        <ItemsControl ItemsSource="{Binding Functions}" Focusable="False">
-                                            <ItemsControl.ItemsPanel>
-                                                <ItemsPanelTemplate>
-                                                    <WrapPanel/>
-                                                </ItemsPanelTemplate>
-                                            </ItemsControl.ItemsPanel>
+                                    <StackPanel Margin="0,12,0,0">
+                                        <TextBlock Text="ARGUMENTS" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                                        <TextBox x:Name="ArgumentsTextBox" AutomationProperties.AutomationId="ArgumentsTextBox"
+                                                 AutomationProperties.Name="Program arguments" Style="{StaticResource InputBox}"/>
+
+                                        <TextBlock Text="INPUT  ·  ONE ANSWER PER LINE" Style="{StaticResource Label}"/>
+                                        <TextBox x:Name="InputTextBox" AutomationProperties.AutomationId="InputTextBox"
+                                                 AutomationProperties.Name="Input for the first run" Style="{StaticResource InputBox}"
+                                                 AcceptsReturn="True" TextWrapping="NoWrap" Height="64" VerticalScrollBarVisibility="Auto"/>
+
+                                        <TextBlock Text="WHAT IT SHOULD PRINT" Style="{StaticResource Label}"/>
+                                        <TextBox x:Name="ExpectedOutputTextBox" AutomationProperties.AutomationId="ExpectedOutputTextBox"
+                                                 AutomationProperties.Name="Expected output for the first run" Style="{StaticResource InputBox}"
+                                                 AcceptsReturn="True" TextWrapping="NoWrap" Height="64" VerticalScrollBarVisibility="Auto"/>
+
+                                        <ItemsControl x:Name="ExtraRunsList" AutomationProperties.AutomationId="ExtraRunsList">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <Border x:Name="Chip" CornerRadius="6" Padding="6,1" Margin="0,2,4,2" BorderThickness="1"
-                                                            Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
-                                                        <TextBlock x:Name="ChipText" desktop:InlineCode.Text="{Binding Said}" FontSize="12"
-                                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                    <Border BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="0,4,0,0">
+                                                        <StackPanel>
+                                                            <DockPanel>
+                                                                <Button DockPanel.Dock="Right" Content="Remove" Style="{StaticResource LinkButton}"
+                                                                        AutomationProperties.Name="Remove this run" Tag="{Binding}" Click="RemoveRunButton_Click"
+                                                                        VerticalAlignment="Bottom"/>
+                                                                <TextBlock Text="ANOTHER RUN  ·  INPUT" Style="{StaticResource Label}"/>
+                                                            </DockPanel>
+                                                            <TextBox Text="{Binding Input, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Input for another run"
+                                                                     Style="{StaticResource InputBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="50"
+                                                                     VerticalScrollBarVisibility="Auto"/>
+                                                            <TextBlock Text="WHAT IT SHOULD PRINT" Style="{StaticResource Label}"/>
+                                                            <TextBox Text="{Binding Expected, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Expected output for another run"
+                                                                     Style="{StaticResource InputBox}" AcceptsReturn="True" TextWrapping="NoWrap" Height="50"
+                                                                     VerticalScrollBarVisibility="Auto"/>
+                                                        </StackPanel>
                                                     </Border>
-                                                    <DataTemplate.Triggers>
-                                                        <DataTrigger Binding="{Binding Band}" Value="critical">
-                                                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource ErrorSoftBrush}"/>
-                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}"/>
-                                                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Band}" Value="high">
-                                                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource WarningSoftBrush}"/>
-                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}"/>
-                                                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding Band}" Value="standard">
-                                                            <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SuggestionSoftBrush}"/>
-                                                            <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource SuggestionBorderBrush}"/>
-                                                            <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource SuggestionBrush}"/>
-                                                        </DataTrigger>
-                                                    </DataTemplate.Triggers>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <TextBlock Text="{Binding LeftOutSaid}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
-                                            <TextBlock.Style>
-                                                <Style TargetType="TextBlock">
-                                                    <Style.Triggers>
-                                                        <Trigger Property="Text" Value="">
-                                                            <Setter Property="Visibility" Value="Collapsed"/>
-                                                        </Trigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </TextBlock.Style>
-                                        </TextBlock>
+
+                                        <Button x:Name="AddRunButton" AutomationProperties.AutomationId="AddRunButton"
+                                                Content="+ Add another run with different input" Style="{StaticResource LinkButton}"
+                                                HorizontalAlignment="Left" Margin="0,12,0,0" Click="AddRunButton_Click"/>
                                     </StackPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Expander>
-
-                <!-- How suspicious each function looks, from the V8 plan's signals in what was found: closed until opened. -->
-                <Expander x:Name="SuspicionExpander" AutomationProperties.AutomationId="SuspicionExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="How suspicious each function looks"
-                          ToolTip="The signals each function showed, as the V8 plan names them and with the points it gives them, added up and kept from 0 to 100 - each read from a finding's rule, a failing input worked out, a run, a trial, a root cause followed or how deep its code nests.">
-                    <ItemsControl x:Name="SuspicionList" AutomationProperties.AutomationId="SuspicionList" Focusable="False" Margin="0,6,0,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextBrush}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
-
-                <!-- Which functions to look at first, the V8 plan's priority: closed until opened. -->
-                <Expander x:Name="PriorityExpander" AutomationProperties.AutomationId="PriorityExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="Which functions to look at first"
-                          ToolTip="Each function's criticality, suspicion, historical risk and verification impact - the worst failure a run showed in it - by the V8 plan's weights, 45, 35, 10 and 10, out of the weights of those that could be measured.">
-                    <StackPanel Margin="0,6,0,0">
-                        <ItemsControl x:Name="PriorityList" AutomationProperties.AutomationId="PriorityList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock x:Name="PriorityOutOfText" AutomationProperties.AutomationId="PriorityOutOfText" FontSize="12" Margin="0,4,0,0"
-                                   TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    </StackPanel>
-                </Expander>
-
-                <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
-                <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="How often its files have changed"
-                          ToolTip="Of the last commits in the git history of the program's repository that changed any of its files, how many changed each, and when the last of those was.">
-                    <ItemsControl x:Name="OftenChangedList" AutomationProperties.AutomationId="OftenChangedList" Margin="0,6,0,0" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextBrush}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
-
-                <!-- The functions of the file checked the rest of the program relies on most: closed until opened. -->
-                <Expander x:Name="ReliedOnExpander" AutomationProperties.AutomationId="ReliedOnExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="What the rest relies on most"
-                          ToolTip="The functions of the file checked that the most of the program calls, itself or through what calls them - read from the calls the code makes plainly - so a mistake in one reaches the most.">
-                    <ItemsControl x:Name="ReliedOnList" AutomationProperties.AutomationId="ReliedOnList" Margin="0,6,0,0" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextBrush}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
-
-                <!-- What the check looked for, and what it could not look at: closed until opened. -->
-                <Expander x:Name="CoverageExpander" AutomationProperties.AutomationId="CoverageExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="What was looked for"
-                          ToolTip="Each part of the check that looked, and what came of it; then what it could not look at, and why.">
-                    <StackPanel Margin="0,6,0,0">
-                        <TextBlock Text="LOOKED FOR" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-                        <ItemsControl x:Name="CoverageLookedForList" AutomationProperties.AutomationId="CoverageLookedForList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <TextBlock x:Name="CoverageNotLookedForLabel" Text="NOT LOOKED FOR" Style="{StaticResource Label}" Margin="0,8,0,4"/>
-                        <ItemsControl x:Name="CoverageNotLookedForList" AutomationProperties.AutomationId="CoverageNotLookedForList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                               Foreground="{DynamicResource TextBrush}"/>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Expander>
-
-                <!-- Everything the check saw that a finding can rest on, each under the id its findings cite: closed until opened. -->
-                <Expander x:Name="EvidenceExpander" AutomationProperties.AutomationId="EvidenceExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="Evidence"
-                          ToolTip="What the compiler said, each run and call, each trial and each value worked out to run with, numbered once and cited by the findings that rest on it.">
-                    <ItemsControl x:Name="EvidenceList" AutomationProperties.AutomationId="EvidenceList" Focusable="False" Margin="0,6,0,0">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextBrush}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
-
-                <!-- How the program's own files use each other, for a program of more than one: closed until opened. -->
-                <Expander x:Name="FileMapExpander" AutomationProperties.AutomationId="FileMapExpander" IsExpanded="False" Visibility="Collapsed"
-                          Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                          Header="How the files use each other">
-                    <ItemsControl x:Name="FileMapList" AutomationProperties.AutomationId="FileMapList" Margin="0,6,0,0" Focusable="False">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextBrush}"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Expander>
-                </StackPanel>
-
-                <Grid Grid.Row="4">
-                    <ScrollViewer x:Name="FindingsScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl x:Name="FindingsList" AutomationProperties.AutomationId="FindingsList"
-                                      ItemTemplate="{StaticResource FindingTemplate}"/>
+                                </Expander>
+                            </Border>
+                        </StackPanel>
                     </ScrollViewer>
 
-                    <StackPanel x:Name="EmptyState" AutomationProperties.AutomationId="EmptyState" VerticalAlignment="Center"
-                                HorizontalAlignment="Center" MaxWidth="440">
-                        <Image x:Name="EmptyImage" Source="{StaticResource LogoImage}" Width="64" Height="64" Opacity="0.9"/>
-                        <TextBlock x:Name="EmptyTitleText" AutomationProperties.AutomationId="EmptyTitleText"
-                                   Text="Check a program" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
-                        <TextBlock x:Name="EmptyBodyText" AutomationProperties.AutomationId="EmptyBodyText"
-                                   Style="{StaticResource Body}" TextAlignment="Center"
-                                   Text="Choose a file - or paste its code in. Axiom works out its language, compiles and runs it while it reads the code for logic mistakes, and lists every problem with how sure it is, where it is, why it matters and how to fix it."/>
-                    </StackPanel>
+                    <Grid Grid.Column="2">
+                        <Grid x:Name="ReportColumn">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <!-- Learn or Fix: whether a finding's corrected code waits to be asked for, or is shown straight away. -->
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0"
+                                                AutomationProperties.Name="Learn or fix">
+                                        <RadioButton x:Name="LearnMode" AutomationProperties.AutomationId="LearnMode" GroupName="Mode" Content="Learn"
+                                                     Style="{StaticResource FilterPill}" Checked="Mode_Checked" Margin="0,0,4,0"
+                                                     ToolTip="The corrected code waits behind Show the corrected code, so the fix can be worked out from what is wrong and tried first."/>
+                                        <RadioButton x:Name="FixMode" AutomationProperties.AutomationId="FixMode" GroupName="Mode" Content="Fix"
+                                                     Style="{StaticResource FilterPill}" Checked="Mode_Checked"
+                                                     ToolTip="The corrected code is shown with each finding straight away."/>
+                                    </StackPanel>
+
+
+                                    <Button x:Name="CopyReportButton" AutomationProperties.AutomationId="CopyReportButton"
+                                            Style="{StaticResource QuietButton}" IsEnabled="False" Click="CopyReportButton_Click"
+                                            ToolTip="Copies every finding as plain text.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="13" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Copy report"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="SaveReportButton" AutomationProperties.AutomationId="SaveReportButton"
+                                            Style="{StaticResource QuietButton}" IsEnabled="False" Click="SaveReportButton_Click" Margin="6,0,0,0"
+                                            ToolTip="Saves the whole report - every finding, its fix and how it was checked - as a web page to keep, print or hand in.">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" FontSize="13" Margin="0,0,8,0"/>
+                                            <TextBlock Text="Save report…"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Report" FontSize="20" FontWeight="SemiBold"/>
+                                    <TextBlock x:Name="ReportSubtitleText" AutomationProperties.AutomationId="ReportSubtitleText"
+                                               Style="{StaticResource Hint}" Text="Nothing checked yet."/>
+                                </StackPanel>
+                            </DockPanel>
+
+                            <Grid Grid.Row="1" Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition/>
+                                </Grid.ColumnDefinitions>
+
+                                <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0" Padding="0">
+                                    <Grid>
+                                        <DockPanel Margin="16,12">
+                                            <TextBlock x:Name="SyntaxIcon" DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE943;"
+                                                       FontSize="20" Foreground="{DynamicResource HintBrush}" Margin="0,0,12,0"/>
+                                            <StackPanel>
+                                                <TextBlock Text="Syntax check" FontWeight="SemiBold"/>
+                                                <TextBlock x:Name="SyntaxStatusText" AutomationProperties.AutomationId="SyntaxStatusText"
+                                                           Style="{StaticResource Hint}" Text="Waiting for a program" TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <ProgressBar x:Name="SyntaxProgress" Style="{StaticResource ThinProgress}" VerticalAlignment="Bottom"
+                                                     IsIndeterminate="True" Visibility="Collapsed" Margin="12,0,12,1"/>
+                                    </Grid>
+                                </Border>
+
+                                <Border Grid.Column="2" Style="{StaticResource Card}" Margin="0" Padding="0">
+                                    <Grid>
+                                        <DockPanel Margin="16,12">
+                                            <TextBlock x:Name="LogicIcon" DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE9D9;"
+                                                       FontSize="20" Foreground="{DynamicResource HintBrush}" Margin="0,0,12,0"/>
+                                            <StackPanel>
+                                                <TextBlock Text="Logic check" FontWeight="SemiBold"/>
+                                                <TextBlock x:Name="LogicStatusText" AutomationProperties.AutomationId="LogicStatusText"
+                                                           Style="{StaticResource Hint}" Text="Waiting for a program" TextTrimming="CharacterEllipsis"
+                                                           TextWrapping="NoWrap"/>
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <ProgressBar x:Name="LogicProgress" Style="{StaticResource ThinProgress}" VerticalAlignment="Bottom"
+                                                     IsIndeterminate="True" Visibility="Collapsed" Margin="12,0,12,1"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+
+                            <StackPanel Grid.Row="2">
+                                <!-- How healthy the code is, out of 100, with what each kind of problem found took off. -->
+                                <Border x:Name="HealthPanel" AutomationProperties.AutomationId="HealthPanel" Visibility="Collapsed"
+                                        Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                                    <TextBlock x:Name="HealthText" AutomationProperties.AutomationId="HealthText"
+                                               TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </Border>
+
+                                <!-- This check beside the last one of the same program: what was fixed, what is new, what is still there. -->
+                                <Border x:Name="SinceLastPanel" AutomationProperties.AutomationId="SinceLastPanel" Visibility="Collapsed"
+                                        Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}"
+                                        BorderThickness="1" CornerRadius="8" Padding="12,8" Margin="0,0,0,12">
+                                    <StackPanel>
+                                        <TextBlock x:Name="SinceLastText" AutomationProperties.AutomationId="SinceLastText"
+                                                   TextWrapping="Wrap" FontSize="12.5" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <ItemsControl x:Name="FixedSinceLastList" AutomationProperties.AutomationId="FixedSinceLastList"
+                                                      Margin="0,4,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                        <Border Style="{StaticResource Pill}" Background="{DynamicResource SuccessSoftBrush}"
+                                                                BorderBrush="{DynamicResource SuccessBorderBrush}">
+                                                            <TextBlock Text="Fixed" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource SuccessBrush}"/>
+                                                        </Border>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding Title}" FontSize="12.5" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding Where}" FontSize="12" Margin="10,0,0,0" VerticalAlignment="Center"
+                                                                   FontFamily="{StaticResource CodeFont}" Foreground="{DynamicResource HintBrush}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <!-- The kinds of mistake this check found that turned up in other programs lately, with the habit that stops each. -->
+                                        <TextBlock x:Name="RecurringText" AutomationProperties.AutomationId="RecurringText" Visibility="Collapsed"
+                                                   TextWrapping="Wrap" FontSize="12.5" Margin="0,6,0,0" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                    </StackPanel>
+                                </Border>
+
+                                <StackPanel x:Name="ViewTabs" Orientation="Horizontal" Margin="0,0,0,12" Visibility="Collapsed">
+                                    <RadioButton x:Name="ProblemsTab" AutomationProperties.AutomationId="ProblemsTab" GroupName="View"
+                                                 Style="{StaticResource ViewTab}" IsChecked="True" Checked="View_Checked"
+                                                 ToolTip="What is wrong with the program, or likely to go wrong."/>
+                                    <RadioButton x:Name="EfficiencyTab" AutomationProperties.AutomationId="EfficiencyTab" GroupName="View"
+                                                 Style="{StaticResource ViewTab}" Checked="View_Checked"
+                                                 ToolTip="Ways the program could do less work as its data grows. None of them is a mistake."/>
+                                </StackPanel>
+
+                                <StackPanel x:Name="FilterPanel" Orientation="Horizontal" Margin="0,0,0,12" Visibility="Collapsed">
+                                    <StackPanel x:Name="SeverityFilters" Orientation="Horizontal">
+                                        <RadioButton x:Name="FilterAll" AutomationProperties.AutomationId="FilterAll" GroupName="Filter"
+                                                     Style="{StaticResource FilterPill}" IsChecked="True" Checked="Filter_Checked"/>
+                                        <RadioButton x:Name="FilterErrors" AutomationProperties.AutomationId="FilterErrors" GroupName="Filter"
+                                                     Style="{StaticResource FilterPill}" Checked="Filter_Checked"/>
+                                        <RadioButton x:Name="FilterWarnings" AutomationProperties.AutomationId="FilterWarnings" GroupName="Filter"
+                                                     Style="{StaticResource FilterPill}" Checked="Filter_Checked"/>
+                                        <RadioButton x:Name="FilterSuggestions" AutomationProperties.AutomationId="FilterSuggestions" GroupName="Filter"
+                                                     Style="{StaticResource FilterPill}" Checked="Filter_Checked"/>
+                                    </StackPanel>
+                                </StackPanel>
+
+                                <Border x:Name="EfficiencyIntro" AutomationProperties.AutomationId="EfficiencyIntro" Visibility="Collapsed"
+                                        Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource SuggestionBorderBrush}"
+                                        BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
+                                    <DockPanel>
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="14" VerticalAlignment="Top" Margin="0,1,10,0"
+                                                   Foreground="{DynamicResource AccentBrush}"/>
+                                        <TextBlock TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                   Text="Ways this program could do less work as its data grows. Each one says what Axiom noticed and why it costs time and, where Axiom can show that a change gives exactly the same answers, what to change and why it is quicker. None of them is a mistake: the program is right either way."/>
+                                    </DockPanel>
+                                </Border>
+                            </StackPanel>
+
+                            <!-- The notes, the findings, and then the folds of further analysis, in one column that scrolls. -->
+                            <ScrollViewer Grid.Row="3" Grid.RowSpan="2" x:Name="FindingsScroller" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel>
+                                    <ItemsControl x:Name="NotesList" AutomationProperties.AutomationId="NotesList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource SuggestionBorderBrush}"
+                                                        BorderThickness="1" CornerRadius="10" Padding="12,9" Margin="0,0,0,10">
+                                                    <DockPanel>
+                                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="14" VerticalAlignment="Top" Margin="0,1,10,0"
+                                                                   Foreground="{DynamicResource AccentBrush}"/>
+                                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                    </DockPanel>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <StackPanel x:Name="EmptyState" AutomationProperties.AutomationId="EmptyState" Margin="0,36,0,36"
+                                                HorizontalAlignment="Center" MaxWidth="440">
+                                        <Image x:Name="EmptyImage" Source="{StaticResource LogoImage}" Width="64" Height="64" Opacity="0.9"/>
+                                        <TextBlock x:Name="EmptyTitleText" AutomationProperties.AutomationId="EmptyTitleText"
+                                                   Text="Check a program" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
+                                        <TextBlock x:Name="EmptyBodyText" AutomationProperties.AutomationId="EmptyBodyText"
+                                                   Style="{StaticResource Body}" TextAlignment="Center"
+                                                   Text="Choose a file - or paste its code in. Axiom works out its language, compiles and runs it while it reads the code for logic mistakes, and lists every problem with how sure it is, where it is, why it matters and how to fix it."/>
+                                    </StackPanel>
+                                    <ItemsControl x:Name="FindingsList" AutomationProperties.AutomationId="FindingsList"
+                                                  ItemTemplate="{StaticResource FindingTemplate}"/>
+
+                                    <StackPanel Margin="0,8,0,0">
+                                        <!-- One input for each way through the program, and what it printed with each: closed until opened. -->
+                                        <Expander x:Name="TriedExpander" AutomationProperties.AutomationId="TriedExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="Try these inputs - one for each way through the program">
+                                            <ItemsControl x:Name="TriedList" AutomationProperties.AutomationId="TriedList" Margin="0,6,0,0" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,0,8">
+                                                            <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}">
+                                                                <Run Text="Typing "/><Run Text="{Binding TypedSaid, Mode=OneWay}"/>
+                                                            </TextBlock>
+                                                            <TextBox Text="{Binding PrintedText, Mode=OneWay}" Style="{StaticResource CodeBlock}"
+                                                                     AutomationProperties.Name="What it printed"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
+                                        <!-- The algorithms the code has the shape of, and what makes it look so: closed until opened. -->
+                                        <Expander x:Name="RecognisedExpander" AutomationProperties.AutomationId="RecognisedExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="What the code looks like - the algorithms recognised in it">
+                                            <ItemsControl x:Name="RecognisedList" AutomationProperties.AutomationId="RecognisedList" Margin="0,6,0,0" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,0,8">
+                                                            <TextBlock desktop:InlineCode.Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock desktop:InlineCode.Text="{Binding HowItWorks}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock Text="{Binding WhatToKnow}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                            <TextBlock desktop:InlineCode.Text="{Binding Tried}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}" Visibility="{Binding HasTried, Converter={StaticResource Visible}}"/>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
+                                        <!-- How complex the most complex functions of the file checked are, by McCabe's count: closed until opened. -->
+                                        <Expander x:Name="ComplexityExpander" AutomationProperties.AutomationId="ComplexityExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="How complex each function is"
+                                                  ToolTip="McCabe's cyclomatic complexity: 1 for the function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each &amp;&amp; and || - and and or in Python.">
+                                            <ItemsControl x:Name="ComplexityList" AutomationProperties.AutomationId="ComplexityList" Margin="0,6,0,0" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
+                                        <!-- How critical each function of the file checked is, with each part's points: closed until opened. -->
+                                        <Expander x:Name="CriticalityExpander" AutomationProperties.AutomationId="CriticalityExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="How critical each function is"
+                                                  ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, what sensitive data and what of security its names say it handles, the places in it where text runs as code, and its file's historical risk - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
+                                            <StackPanel Margin="0,6,0,0">
+                                                <ItemsControl x:Name="CriticalityList" AutomationProperties.AutomationId="CriticalityList" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock x:Name="CriticalityOutOfText" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                <TextBlock x:Name="HistoricalRiskText" AutomationProperties.AutomationId="HistoricalRiskText" FontSize="12" Margin="0,4,0,0"
+                                                           TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed"/>
+                                                <TextBlock x:Name="CriticalityByFileLabel" Text="BY FILE" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                                                <ItemsControl x:Name="CriticalityByFileList" AutomationProperties.AutomationId="CriticalityByFileList" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <!-- The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band. -->
+                                                <TextBlock x:Name="CriticalityMapLabel" Text="MAP" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                                                <ItemsControl x:Name="CriticalityMapList" AutomationProperties.AutomationId="CriticalityMapList" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <StackPanel Margin="0,0,0,6">
+                                                                <TextBlock Text="{Binding File}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                                <ItemsControl ItemsSource="{Binding Functions}" Focusable="False">
+                                                                    <ItemsControl.ItemsPanel>
+                                                                        <ItemsPanelTemplate>
+                                                                            <WrapPanel/>
+                                                                        </ItemsPanelTemplate>
+                                                                    </ItemsControl.ItemsPanel>
+                                                                    <ItemsControl.ItemTemplate>
+                                                                        <DataTemplate>
+                                                                            <Border x:Name="Chip" CornerRadius="6" Padding="6,1" Margin="0,2,4,2" BorderThickness="1"
+                                                                                    Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
+                                                                                <TextBlock x:Name="ChipText" desktop:InlineCode.Text="{Binding Said}" FontSize="12"
+                                                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                                            </Border>
+                                                                            <DataTemplate.Triggers>
+                                                                                <DataTrigger Binding="{Binding Band}" Value="critical">
+                                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource ErrorSoftBrush}"/>
+                                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}"/>
+                                                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Band}" Value="high">
+                                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource WarningSoftBrush}"/>
+                                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}"/>
+                                                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                                                </DataTrigger>
+                                                                                <DataTrigger Binding="{Binding Band}" Value="standard">
+                                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SuggestionSoftBrush}"/>
+                                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource SuggestionBorderBrush}"/>
+                                                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource SuggestionBrush}"/>
+                                                                                </DataTrigger>
+                                                                            </DataTemplate.Triggers>
+                                                                        </DataTemplate>
+                                                                    </ItemsControl.ItemTemplate>
+                                                                </ItemsControl>
+                                                                <TextBlock Text="{Binding LeftOutSaid}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
+                                                                    <TextBlock.Style>
+                                                                        <Style TargetType="TextBlock">
+                                                                            <Style.Triggers>
+                                                                                <Trigger Property="Text" Value="">
+                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                                </Trigger>
+                                                                            </Style.Triggers>
+                                                                        </Style>
+                                                                    </TextBlock.Style>
+                                                                </TextBlock>
+                                                            </StackPanel>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Expander>
+
+                                        <!-- How suspicious each function looks, from the V8 plan's signals in what was found: closed until opened. -->
+                                        <Expander x:Name="SuspicionExpander" AutomationProperties.AutomationId="SuspicionExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="How suspicious each function looks"
+                                                  ToolTip="The signals each function showed, as the V8 plan names them and with the points it gives them, added up and kept from 0 to 100 - each read from a finding's rule, a failing input worked out, a run, a trial, a root cause followed or how deep its code nests.">
+                                            <ItemsControl x:Name="SuspicionList" AutomationProperties.AutomationId="SuspicionList" Focusable="False" Margin="0,6,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
+                                        <!-- Which functions to look at first, the V8 plan's priority: closed until opened. -->
+                                        <Expander x:Name="PriorityExpander" AutomationProperties.AutomationId="PriorityExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="Which functions to look at first"
+                                                  ToolTip="Each function's criticality, suspicion, historical risk and verification impact - the worst failure a run showed in it - by the V8 plan's weights, 45, 35, 10 and 10, out of the weights of those that could be measured.">
+                                            <StackPanel Margin="0,6,0,0">
+                                                <ItemsControl x:Name="PriorityList" AutomationProperties.AutomationId="PriorityList" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock x:Name="PriorityOutOfText" AutomationProperties.AutomationId="PriorityOutOfText" FontSize="12" Margin="0,4,0,0"
+                                                           TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            </StackPanel>
+                                        </Expander>
+
+                                        <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
+                                        <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="How often its files have changed"
+                                                  ToolTip="Of the last commits in the git history of the program's repository that changed any of its files, how many changed each, and when the last of those was.">
+                                            <ItemsControl x:Name="OftenChangedList" AutomationProperties.AutomationId="OftenChangedList" Margin="0,6,0,0" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
+                                        <!-- The functions of the file checked the rest of the program relies on most: closed until opened. -->
+                                        <Expander x:Name="ReliedOnExpander" AutomationProperties.AutomationId="ReliedOnExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="What the rest relies on most"
+                                                  ToolTip="The functions of the file checked that the most of the program calls, itself or through what calls them - read from the calls the code makes plainly - so a mistake in one reaches the most.">
+                                            <ItemsControl x:Name="ReliedOnList" AutomationProperties.AutomationId="ReliedOnList" Margin="0,6,0,0" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
+                                        <!-- What the check looked for, and what it could not look at: closed until opened. -->
+                                        <Expander x:Name="CoverageExpander" AutomationProperties.AutomationId="CoverageExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="What was looked for"
+                                                  ToolTip="Each part of the check that looked, and what came of it; then what it could not look at, and why.">
+                                            <StackPanel Margin="0,6,0,0">
+                                                <TextBlock Text="LOOKED FOR" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                                                <ItemsControl x:Name="CoverageLookedForList" AutomationProperties.AutomationId="CoverageLookedForList" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <TextBlock x:Name="CoverageNotLookedForLabel" Text="NOT LOOKED FOR" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                                                <ItemsControl x:Name="CoverageNotLookedForList" AutomationProperties.AutomationId="CoverageNotLookedForList" Focusable="False">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                       Foreground="{DynamicResource TextBrush}"/>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                            </StackPanel>
+                                        </Expander>
+
+                                        <!-- Everything the check saw that a finding can rest on, each under the id its findings cite: closed until opened. -->
+                                        <Expander x:Name="EvidenceExpander" AutomationProperties.AutomationId="EvidenceExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="Evidence"
+                                                  ToolTip="What the compiler said, each run and call, each trial and each value worked out to run with, numbered once and cited by the findings that rest on it.">
+                                            <ItemsControl x:Name="EvidenceList" AutomationProperties.AutomationId="EvidenceList" Focusable="False" Margin="0,6,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
+                                        <!-- How the program's own files use each other, for a program of more than one: closed until opened. -->
+                                        <Expander x:Name="FileMapExpander" AutomationProperties.AutomationId="FileMapExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="How the files use each other">
+                                            <ItemsControl x:Name="FileMapList" AutomationProperties.AutomationId="FileMapList" Margin="0,6,0,0" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+
+                            <Expander Grid.Row="5" x:Name="DetailsExpander" AutomationProperties.AutomationId="DetailsExpander"
+                                      IsExpanded="False" Margin="0,8,0,0">
+                                <Expander.Header>
+                                    <TextBlock Text="What the program printed" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                </Expander.Header>
+
+                                <Border Background="{DynamicResource ConsoleBrush}" CornerRadius="10" Margin="0,8,0,0" Padding="0,8" Height="170">
+                                    <ListBox x:Name="OutputListBox" AutomationProperties.AutomationId="OutputListBox"
+                                             Background="Transparent" BorderThickness="0"
+                                             FontFamily="{StaticResource CodeFont}" FontSize="12"
+                                             VirtualizingPanel.IsVirtualizing="True"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             ItemContainerStyle="{StaticResource OutputItemContainerStyle}">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding DisplayLine}" TextWrapping="NoWrap">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock">
+                                                            <Setter Property="Foreground" Value="{DynamicResource ConsoleTextBrush}"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsError}" Value="True">
+                                                                    <Setter Property="Foreground" Value="{DynamicResource ConsoleErrorBrush}"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </Border>
+                            </Expander>
+                        </Grid>
+
+                        <!-- A file of the program, read-only, over the report until it is closed. -->
+                        <Border x:Name="CodeViewer" AutomationProperties.AutomationId="CodeViewer" Visibility="Collapsed" Style="{StaticResource Card}"
+                                Margin="0" Padding="0">
+                            <DockPanel>
+                                <DockPanel DockPanel.Dock="Top" Margin="14,10,8,8">
+                                    <Button DockPanel.Dock="Right" x:Name="CloseCodeViewerButton" AutomationProperties.AutomationId="CloseCodeViewerButton"
+                                            AutomationProperties.Name="Close the file" Style="{StaticResource QuietButton}" Click="CloseCodeViewer_Click"
+                                            ToolTip="Back to the report">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE711;" FontSize="12"/>
+                                    </Button>
+                                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE8A5;" FontSize="14" Margin="0,0,8,0"
+                                               Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="CodeViewerTitle" AutomationProperties.AutomationId="CodeViewerTitle" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="CodeViewerNote" Style="{StaticResource Hint}" FontSize="11.5"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <TextBox x:Name="CodeViewerText" AutomationProperties.AutomationId="CodeViewerText" AutomationProperties.Name="The file's code"
+                                         IsReadOnly="True" IsInactiveSelectionHighlightEnabled="True" SelectionBrush="{DynamicResource AccentBrush}" FontFamily="{StaticResource CodeFont}" FontSize="12.5" BorderThickness="0,1,0,0"
+                                         BorderBrush="{DynamicResource CardBorderBrush}" Background="{DynamicResource CodeBrush}"
+                                         Foreground="{DynamicResource CodeTextBrush}" Padding="10,8" TextWrapping="NoWrap" AcceptsReturn="True"
+                                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+                            </DockPanel>
+                        </Border>
+                    </Grid>
                 </Grid>
 
-                <Expander Grid.Row="5" x:Name="DetailsExpander" AutomationProperties.AutomationId="DetailsExpander"
-                          IsExpanded="False" Margin="0,8,0,0">
-                    <Expander.Header>
-                        <TextBlock Text="What the program printed" FontWeight="SemiBold" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                    </Expander.Header>
+                <Border Grid.Row="3" Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="14,8" Margin="0,10,0,0">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" x:Name="OpenLogButton" AutomationProperties.AutomationId="OpenLogButton"
+                                Content="Open log" Style="{StaticResource LinkButton}" VerticalAlignment="Center"
+                                Visibility="Collapsed" Click="OpenLogButton_Click"/>
+                        <TextBlock x:Name="LogPathText" AutomationProperties.AutomationId="LogPathText"
+                                   Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                                   Text="Axiom changes your code only when you press Apply this fix. Other fixes are shown for you to copy."/>
+                    </DockPanel>
+                </Border>
+            </Grid>
 
-                    <Border Background="{DynamicResource ConsoleBrush}" CornerRadius="10" Margin="0,8,0,0" Padding="0,8" Height="170">
-                        <ListBox x:Name="OutputListBox" AutomationProperties.AutomationId="OutputListBox"
-                                 Background="Transparent" BorderThickness="0"
-                                 FontFamily="{StaticResource CodeFont}" FontSize="12"
-                                 VirtualizingPanel.IsVirtualizing="True"
-                                 ScrollViewer.HorizontalScrollBarVisibility="Auto"
-                                 ItemContainerStyle="{StaticResource OutputItemContainerStyle}">
-                            <ListBox.ItemTemplate>
-                                <DataTemplate>
-                                    <TextBlock Text="{Binding DisplayLine}" TextWrapping="NoWrap">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Foreground" Value="{DynamicResource ConsoleTextBrush}"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsError}" Value="True">
-                                                        <Setter Property="Foreground" Value="{DynamicResource ConsoleErrorBrush}"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                </DataTemplate>
-                            </ListBox.ItemTemplate>
-                        </ListBox>
-                    </Border>
-                </Expander>
+                <pages:ProjectsPage x:Name="ProjectsPageView" Visibility="Collapsed"/>
+                <pages:ActionsPage x:Name="ActionsPageView" Visibility="Collapsed"/>
+                <pages:ActionPage x:Name="ActionPageView" Visibility="Collapsed"/>
+                <pages:IssuesPage x:Name="IssuesPageView" Visibility="Collapsed"/>
+                <pages:ReportsPage x:Name="ReportsPageView" Visibility="Collapsed"/>
+                <pages:SettingsPage x:Name="SettingsPageView" Visibility="Collapsed"/>
+                <pages:HelpPage x:Name="HelpPageView" Visibility="Collapsed"/>
             </Grid>
         </Grid>
-
-        <Border Grid.Row="3" Background="{DynamicResource CardBrush}"
-                BorderBrush="{DynamicResource CardBorderBrush}" BorderThickness="0,1,0,0" Padding="24,8">
-            <DockPanel>
-                <Button DockPanel.Dock="Right" x:Name="OpenLogButton" AutomationProperties.AutomationId="OpenLogButton"
-                        Content="Open log" Style="{StaticResource LinkButton}" VerticalAlignment="Center"
-                        Visibility="Collapsed" Click="OpenLogButton_Click"/>
-                <TextBlock x:Name="LogPathText" AutomationProperties.AutomationId="LogPathText"
-                           Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0,0,16,0"
-                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
-                           Text="Axiom changes your code only when you press Apply this fix. Other fixes are shown for you to copy."/>
-            </DockPanel>
-        </Border>
     </Grid>
 </Window>

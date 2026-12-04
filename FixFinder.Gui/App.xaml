@@ -8,6 +8,9 @@
                 <ResourceDictionary Source="pack://application:,,,/FixFinder.Desktop;component/Styles.xaml"/>
             </ResourceDictionary.MergedDictionaries>
 
+            <!-- Shows an element when the value it is bound to is true, and leaves no room for it when false. -->
+            <BooleanToVisibilityConverter x:Key="VisibleWhenTrue"/>
+
             <!--
                 FixFinder's logo on its black tile, as Assets\make-icon.py makes it from the logo as it was given, filling the
                 picture it is shown in, and shrunk smoothly to that picture's size.

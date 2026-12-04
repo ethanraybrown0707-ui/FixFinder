@@ -1,0 +1,122 @@
+using System.Reflection;
+using System.Windows;
+using System.Windows.Controls;
+using FixFinder.Core.Checking;
+using FixFinder.Core.Engine;
+
+namespace FixFinder.Gui.Pages;
+
+/// <summary>A step of getting started, and the page it is done on.</summary>
+public sealed record HelpStep(int Number, string Title, string Said, AppPage Page);
+
+/// <summary>A key to press, and what it does.</summary>
+public sealed record HelpShortcut(string Keys, string Does);
+
+/// <summary>A question, and its answer - each answer said from what Axiom's code does.</summary>
+public sealed record HelpQuestion(string Question, string Answer)
+{
+    public bool IsOpen { get; set; }
+}
+
+/// <summary>Getting started, the keyboard shortcuts, and the questions people ask, answered from what the code does - searchable.</summary>
+public partial class HelpPage : UserControl
+{
+    public HelpPage()
+    {
+        InitializeComponent();
+
+        StepsList.ItemsSource = Steps;
+        ShortcutsList.ItemsSource = Shortcuts;
+        QuestionsList.ItemsSource = Questions;
+
+        var version = typeof(HelpPage).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
+        VersionText.Text = $"Axiom {version.Split('+')[0]}";
+        VersionText.ToolTip = version;
+    }
+
+    /// <summary>Asks for a page to be shown: the one a step of getting started is done on.</summary>
+    public event Action<AppPage>? NavigateRequested;
+
+    public static readonly IReadOnlyList<HelpStep> Steps =
+    [
+        new(1, "Analyse a project",
+            "On the overview, drop a file or a folder, choose one, clone a repository or paste code, and choose how far the analysis goes.", AppPage.Overview),
+        new(2, "Understand your results",
+            "A program's page has its health, its size, its code and every finding, each with its cause, its fix and why Axiom thinks it.", AppPage.Projects),
+        new(3, "Work with actions",
+            "Each action is one fix for every finding one rule made, listed by the health it would give back.", AppPage.Actions),
+        new(4, "Track improvements",
+            "Analyse the program again after a fix: Issues says what is new, still there or fixed, and Reports compares any two analyses.", AppPage.Reports),
+    ];
+
+    public static readonly IReadOnlyList<HelpShortcut> Shortcuts =
+    [
+        new("Ctrl+O", "Open a file to analyse"),
+        new("Ctrl+R", "Analyse the program open again"),
+        new("Ctrl+E", "Export the report open as a web page"),
+        new("Ctrl+K", "Search projects, files and issues"),
+    ];
+
+    public static readonly IReadOnlyList<HelpQuestion> Questions =
+    [
+        new("What is the health score?",
+            "A number out of 100 for how healthy a program's code is: 100 when no problem is found, and less for each one. An error takes off 20 " +
+            "points when Axiom is certain of it, 15 when it thinks it likely and 10 when it thinks it possible; a warning takes off 8, 6 or 4, and a " +
+            "suggestion 2, 2 or 1. It never goes below 0, and efficiency findings take nothing off. The points are Axiom's own choice, not worked " +
+            "out from any study of programs, so every report says what each kind of finding took off. Its bar is green from 80, amber from 60 and red below."),
+        new("What is an action?",
+            "One thing to do to a program: every finding one rule made - the same mistake wherever it is - together with any finding shown to follow " +
+            "from one of them, as fixing that one fixes it too. Actions are listed by the health they would give back, then by impact, then by how " +
+            "many findings they fix. Impact is the most severe of its findings - high for an error, medium for a warning, low for a suggestion - and " +
+            "confidence is the least sure Axiom is of any of them."),
+        new("How are an action's improvements worked out?",
+            "Each is counted, not estimated. The health it gives back is the score without its findings less the score with them, if nothing else " +
+            "changes. Its effort is the lines its fixes change, counted from each fix written as a change - a line replaced is one line - and is " +
+            "\"not measured\" when none of its fixes is written as one. A fix shown to work was run in a copy of the program, and the failure stopped. " +
+            "Reliability, maintenance cost, future risk and time are not measured, so Axiom does not say them."),
+        new("What do Quick, Standard and Deep do?",
+            $"Quick: {CheckLimits.Said(CheckDepth.Quick)}\n\nStandard: {CheckLimits.Said(CheckDepth.Standard)}\n\nDeep: {CheckLimits.Said(CheckDepth.Deep)}"),
+        new("Where do the findings and fixes come from?",
+            "There is no AI in Axiom. Every finding comes from a compiler, a run of the program, one of Axiom's own rules or an analysis of the code, " +
+            "and says which. Every fix says where it came from: Axiom's own rule, the language's own suggestion, or - only when you press Search online " +
+            "on a finding with an error - an answer on GitHub or Stack Overflow, or a page of the official Python, Microsoft or Java documentation. A " +
+            "finding also points to further reading in its language's documentation: the Python, Oracle Java, Microsoft Learn and Go documentation, " +
+            "MDN Web Docs or cppreference. An action's page lists each of these with its link."),
+        new("Does Axiom work on private repositories?",
+            "Yes, when git on this computer can already reach them. Clone runs your own git, which uses your own credentials - its credential helper " +
+            "or your SSH key - as it would if you cloned the repository yourself. git is told not to ask for a password at the terminal, and Axiom never " +
+            "asks for, sees or keeps one. Only https and ssh addresses, and folders on this computer, are cloned. A folder already on this computer " +
+            "needs no clone: choose it with Select folder."),
+        new("Is my code sent anywhere?",
+            "No. An analysis runs on this computer and sends nothing. Search online sends an error's normalised text - never your code, your file " +
+            "paths or your machine name - and only when you press it; Clone downloads only the repository you typed; and restoring a project's " +
+            "libraries, which is off unless chosen in Settings, downloads only what the project names. Axiom collects no usage data."),
+        new("What does the history keep?",
+            $"For each analysis: when, which program, how many errors, warnings and suggestions it found, its health score, its number of actions, " +
+            $"its size, its mode, and a fingerprint of each finding - a hash of its rule, its file's name and its line's code, never the code. It keeps " +
+            $"the last {CheckHistory.MostKept} analyses. The findings themselves are held only until Axiom closes, so a program analysed before is " +
+            "listed with its counts, and analysed again for its findings. Saving the history can be turned off in Settings."),
+    ];
+
+    private void Step_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is AppPage page) NavigateRequested?.Invoke(page);
+    }
+
+    /// <summary>Shows only the questions whose words or answer have every word typed, each opened; all of them, closed, when nothing is typed.</summary>
+    private void HelpSearch_Changed(object sender, TextChangedEventArgs e)
+    {
+        var words = HelpSearchBox.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        HelpSearchHint.Visibility = HelpSearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var shown = words.Length == 0
+            ? Questions.Select(question => question with { IsOpen = false }).ToList()
+            : Questions
+                .Where(question => words.All(word => $"{question.Question} {question.Answer}".Contains(word, StringComparison.OrdinalIgnoreCase)))
+                .Select(question => question with { IsOpen = true })
+                .ToList();
+
+        QuestionsList.ItemsSource = shown;
+        NoAnswerText.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+}

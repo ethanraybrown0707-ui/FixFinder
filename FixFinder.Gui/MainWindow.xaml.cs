@@ -18,6 +18,7 @@ using FixFinder.Core.Security;
 using FixFinder.Core.Sources;
 using FixFinder.Core.Teaching;
 using FixFinder.Desktop;
+using FixFinder.Gui.Pages;
 using Microsoft.Win32;
 
 namespace FixFinder.Gui;
@@ -39,10 +40,10 @@ public partial class MainWindow : Window
     private List<FindingRow> _findings = [];
 
     /// <summary>
-    /// What the person chose last time they used FixFinder, read when the window opens - and again when Settings closes,
-    /// which writes each choice down as it is made, so saving these never puts back what Settings changed.
+    /// What the person chose last time they used Axiom, read when the window opens. The Settings page changes this same copy
+    /// and writes each choice down as it is made, so saving it here never puts back what Settings changed.
     /// </summary>
-    private Preferences _preferences = Preferences.Load();
+    private readonly Preferences _preferences = Preferences.Load();
 
     /// <summary>What was found the last few times, so a report can say whether things are getting better.</summary>
     private readonly CheckHistory _history = CheckHistory.Load();
@@ -51,14 +52,13 @@ public partial class MainWindow : Window
     /// The last check of each program in this session, findings and all - the only place a fixed finding can be named from,
     /// as the history on disk keeps no more than a fingerprint of each.
     /// </summary>
-    private readonly Dictionary<string, (CheckRecord Record, IReadOnlyList<Finding> Findings)> _checkedThisSession = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, HeldCheck> _checkedThisSession = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>This check beside the last check of the same program, when there was one; null while a check runs.</summary>
     private CheckComparison? _comparison;
 
     /// <summary>The report on screen, as it finished, for saving: the summaries the lanes show, and whether it was only read.</summary>
     private CheckReport? _shownReport;
-    private bool _shownReportOnlyRead;
     private DateTimeOffset _shownReportAt;
 
     private Severity? _filter;
@@ -96,6 +96,12 @@ public partial class MainWindow : Window
 
     private CancellationTokenSource? _cancellation;
     private FixFinderLogger? _logger;
+
+    /// <summary>Whether an analysis, a folder's analysis or a clone is running, so another cannot be started.</summary>
+    private bool _busy;
+
+    /// <summary>How far the analysis running, or the last one, goes - Quick, Standard or Deep - as chosen when it started.</summary>
+    private CheckDepth _checkDepth = CheckDepth.Standard;
 
     /// <summary>The inputs the last check tried, for the saved report.</summary>
     private IReadOnlyList<Core.Analysis.Dynamic.InputTried> _tried = [];
@@ -184,6 +190,8 @@ public partial class MainWindow : Window
         _sources.Add(microsoftLearn);
         _sources.Add(javaDocumentation);
 
+        WireUpPages();
+
         if (!string.IsNullOrWhiteSpace(initialFile)) Loaded += (_, _) => Choose(initialFile);
     }
 
@@ -213,7 +221,9 @@ public partial class MainWindow : Window
 
     private void ChooseFolderButton_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Choose the folder to check" };
+        if (!IsFree) return;
+
+        var dialog = new OpenFolderDialog { Title = "Choose the folder to analyse" };
         if (dialog.ShowDialog(this) != true) return;
 
         _ = CheckFolderAsync(dialog.FolderName);
@@ -237,14 +247,12 @@ public partial class MainWindow : Window
         FolderList.ItemsSource = _programs;
         _manifestsSeenInFolder.Clear();
 
-        _pasting = false;
-        _offerOneClickFixes = false;
-        _pastedLanguage = null;
-        NothingChosenPanel.Visibility = Visibility.Collapsed;
-        ChosenPanel.Visibility = Visibility.Collapsed;
-        PastePanel.Visibility = Visibility.Collapsed;
-        FolderPanel.Visibility = Visibility.Visible;
-        EmptyState.Visibility = Visibility.Collapsed;
+        // Each program is analysed as far as was chosen when the folder's analysis started.
+        var depth = _preferences.Depth;
+
+        // The folder's programs are listed on the overview as each is analysed; the program open keeps its own page.
+        ShowDropZonePanel(FolderPanel);
+        ShowPage(AppPage.Overview);
 
         FolderSummaryText.Text = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar));
         FolderProgressText.Text = "Looking through the folder…";
@@ -285,22 +293,18 @@ public partial class MainWindow : Window
             }
 
             row.Starting();
-            FolderProgressText.Text = $"Checking {row.Program.Name} - {checkedSoFar} of {_programs.Count} done";
-            ShowActivity(true, $"Checking {checkedSoFar + 1} of {_programs.Count}…");
+            FolderProgressText.Text = $"Analysing {row.Program.Name} - {checkedSoFar} of {_programs.Count} done";
+            ShowActivity(true, $"Analysing {checkedSoFar + 1} of {_programs.Count}…");
 
             try
             {
-                var report = await CheckOneAsync(row.Program.Entry, cancellation);
+                var startedAt = DateTime.UtcNow;
+                var report = await CheckOneAsync(row.Program.Entry, depth, cancellation);
                 row.Finished(report?.Findings ?? []);
 
-                // A program checked as part of a folder was still checked, so it counts: the next look at that file on
-                // its own has something to be compared with.
-                if (report is not null)
-                {
-                    var record = CheckRecord.Of(row.Program.Entry, report.Findings, ran: report.Run is not null);
-                    _history.Record(record);
-                    _checkedThisSession[row.Program.Entry] = (record, report.Findings);
-                }
+                // A program analysed as part of a folder was still analysed, so it counts: the next look at that file on its
+                // own has something to be compared with, and its page has its report.
+                if (report is not null) RememberFolderProgram(row.Program.Entry, report, depth, startedAt, folder);
             }
             catch (OperationCanceledException)
             {
@@ -315,9 +319,6 @@ public partial class MainWindow : Window
             }
 
             checkedSoFar++;
-
-            // Show the first program that has something wrong with it, so the report is not empty while the rest run.
-            if (FolderList.SelectedItem is null && row.State == ProgramState.HasProblems) FolderList.SelectedItem = row;
         }
 
         SetBusy(false);
@@ -326,15 +327,17 @@ public partial class MainWindow : Window
         var withProblems = _programs.Count(r => r.State == ProgramState.HasProblems);
         var problems = _programs.Where(r => r.Findings is not null).Sum(r => r.Findings!.Count(f => f.Severity != Severity.Suggestion));
 
-        FolderProgressText.Text = problems == 0
+        FolderProgressText.Text = (problems == 0
             ? $"Nothing wrong found in {Many(_programs.Count, "program")}."
-            : $"{Many(problems, "problem")} in {Many(withProblems, "file")}.";
+            : $"{Many(problems, "problem")} in {Many(withProblems, "file")}.") + " Click a program to open its report.";
     }
 
-    /// <summary>Checks one program of a folder, away from the window, and gives back what it found.</summary>
-    private async Task<CheckReport?> CheckOneAsync(string file, CancellationToken cancellation)
+    /// <summary>Analyses one program of a folder as far as <paramref name="depth"/> says, away from the window, and gives back what it found.</summary>
+    private async Task<CheckReport?> CheckOneAsync(string file, CheckDepth depth, CancellationToken cancellation)
     {
-        var libraries = await LibrariesForFolderProgramAsync(file, cancellation);
+        // A quick analysis builds and runs nothing, so the libraries it would need are left as they are.
+        var quick = depth == CheckDepth.Quick;
+        var libraries = quick ? null : await LibrariesForFolderProgramAsync(file, cancellation);
 
         var launch = TargetFactory.FromFile(file);
         if (!launch.Ok) return null;
@@ -342,25 +345,38 @@ public partial class MainWindow : Window
         var checker = new ProgramChecker(_http, _sources)
         {
             Language = CodeLanguage.Of(file) ?? CodeLanguage.Any, Cache = _analysisCache, NotesFirst = libraries is null ? [] : [libraries],
+            Limits = CheckLimits.For(depth),
         };
 
-        return await Task.Run(() => checker.CheckAsync(launch, cancellation), cancellation);
+        return await Task.Run(() => quick ? checker.CheckCodeAsync(launch, cancellation) : checker.CheckAsync(launch, cancellation), cancellation);
     }
 
+    /// <summary>Writes one program of a folder down as it was analysed, and holds its report for its page.</summary>
+    private void RememberFolderProgram(string file, CheckReport report, CheckDepth depth, DateTime startedAt, string folder)
+    {
+        var language = CodeLanguage.Of(file) ?? CodeLanguage.Any;
+        var notes = new List<string>();
+        if (depth == CheckDepth.Quick) notes.Add(QuickNote);
+        notes.AddRange(report.Notes);
+
+        List<OutputRow> output = report.Run?.Run is { } run
+            ? [.. run.Lines.Select(line => new OutputRow { DisplayLine = line.DisplayLine, IsError = line.IsError })]
+            : [];
+        var subtitle = $"{Path.GetFileName(file)}  ·  {(language.IsAny ? "Auto-detected" : language.Name)}  ·  {Shown.DepthOf(depth)}  ·  " +
+                       $"analysed at {DateTime.Now:HH:mm} with the rest of {Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))}";
+
+        RememberCheck(file, report, depth, checkedAlone: false, notes, output, subtitle, startedAt, language, workedOutLanguage: null);
+        if (_pageShown == AppPage.Overview) RefreshOverview();
+    }
+
+    /// <summary>A program of the folder clicked: its page opens, with its report once it has been analysed.</summary>
     private void FolderList_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         if (FolderList.SelectedItem is not ProgramRow row) return;
 
-        ShowChosen(row.Program.Entry);
-        _chosenPath = row.Program.Entry;
-
-        // Saves are followed for one program checked on its own; a folder's programs were each checked once, as they were.
-        StopWatchingForSaves();
-
-        ShowFindings(row.Findings ?? []);
-
-        // With findings, the open tab has already said whether it has any of them to show.
-        if (row.Findings is not { Count: > 0 }) EmptyState.Visibility = Visibility.Visible;
+        // Unselected again, so clicking the same program after going back opens it again.
+        FolderList.SelectedItem = null;
+        OpenProject(row.Program.Entry);
     }
 
     /// <summary>"3 problems", and "1 problem" rather than "1 problems".</summary>
@@ -386,10 +402,14 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    /// <summary>A file dropped is analysed on its own; a folder, every program in it.</summary>
     private void Window_Drop(object sender, DragEventArgs e)
     {
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files) Choose(files[0]);
         e.Handled = true;
+        if (!IsFree || e.Data.GetData(DataFormats.FileDrop) is not string[] { Length: > 0 } dropped) return;
+
+        if (Directory.Exists(dropped[0])) _ = CheckFolderAsync(dropped[0]);
+        else Choose(dropped[0]);
     }
 
     /// <summary>
@@ -409,18 +429,23 @@ public partial class MainWindow : Window
         // Saves to the program chosen before mean nothing now; this one is followed once it has been checked.
         StopWatchingForSaves();
 
-        NothingChosenPanel.Visibility = Visibility.Collapsed;
-        FolderPanel.Visibility = Visibility.Collapsed;
-        ChosenPanel.Visibility = Visibility.Visible;
+        ShowDropZonePanel(ChosenPanel);
+        ShowChosenOnOverview();
 
-        ShowChosen(_launch.ShownFile ?? path);
+        _ = CheckAsync();
+    }
+
+    /// <summary>Says on the overview which program is open, in what language, and how it runs.</summary>
+    private void ShowChosenOnOverview()
+    {
+        if (_chosenPath is null || _launch is null) return;
+
+        ShowChosen(_launch.ShownFile ?? _chosenPath);
         ChosenLanguageText.Text = _language.IsAny
             ? "Its name says no language Axiom checks, so it is run as its kind of file is run."
             : $"{_language.Name}, from the file's name.";
         HowItRunsText.Text = _launch.Ok ? _launch.Explanation : _launch.Problem ?? "";
         HowItRunsText.Foreground = (Brush)FindResource(_launch.Ok ? "HintBrush" : "ErrorBrush");
-
-        _ = CheckAsync();
     }
 
     private void ShowChosen(string path)
@@ -434,7 +459,7 @@ public partial class MainWindow : Window
     /// <summary>Checks the chosen program again - after it was changed, or given input and what it should print.</summary>
     private async void CheckAgainButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_cancellation is not null || _chosenPath is null) return;
+        if (!IsFree || _chosenPath is null) return;
 
         await CheckAsync();
     }
@@ -453,28 +478,20 @@ public partial class MainWindow : Window
     /// <summary>Checks the pasted code: as the language chosen for it, or the one the code shows it is written in.</summary>
     private async void CheckPastedButton_Click(object sender, RoutedEventArgs e)
     {
-        if (_cancellation is not null) return;
+        if (!IsFree) return;
 
-        _language = (PastedLanguageBox.SelectedItem as ComboBoxItem)?.Tag as CodeLanguage ?? CodeLanguage.Any;
-        if (!SavePastedCode()) return;
+        if (!SavePastedCode((PastedLanguageBox.SelectedItem as ComboBoxItem)?.Tag as CodeLanguage ?? CodeLanguage.Any)) return;
 
+        // Pasted code has no file of the person's to follow for saves: Analyse this code analyses it again.
+        StopWatchingForSaves();
         await CheckAsync();
     }
 
     /// <summary>Shows the box code can be pasted into, for a program that is hard to find as a file.</summary>
+    /// <remarks>The program open stays open until the code is checked, so its page and its report are left as they are.</remarks>
     private void PasteCodeButton_Click(object sender, RoutedEventArgs e)
     {
-        _pasting = true;
-        _chosenPath = null;
-        _launch = null;
-
-        // Pasted code has no file of the person's to follow for saves: Check this code checks it again.
-        StopWatchingForSaves();
-
-        NothingChosenPanel.Visibility = Visibility.Collapsed;
-        ChosenPanel.Visibility = Visibility.Collapsed;
-        FolderPanel.Visibility = Visibility.Collapsed;
-        PastePanel.Visibility = Visibility.Visible;
+        ShowDropZonePanel(PastePanel);
         PastedSavedAsText.Visibility = Visibility.Collapsed;
 
         PastedCodeBox.Focus();
@@ -489,43 +506,51 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Saves the pasted code as the file its language needs, for the check to read: as the language chosen, or the one
-    /// the code shows it is written in; and says why not, when it cannot be.
+    /// the code shows it is written in - and makes it the program open; and says why not, under the box, when it cannot be.
     /// </summary>
-    private bool SavePastedCode()
+    private bool SavePastedCode(CodeLanguage chosen)
     {
         var code = PastedCodeBox.Text;
 
-        // Said again only once this code is saved: until then, what it said was of code checked before.
-        PastedSavedAsText.Visibility = Visibility.Collapsed;
+        void Say(string said, bool problem)
+        {
+            PastedSavedAsText.Text = said;
+            PastedSavedAsText.Foreground = (Brush)FindResource(problem ? "ErrorBrush" : "HintBrush");
+            PastedSavedAsText.Visibility = Visibility.Visible;
+        }
 
         if (string.IsNullOrWhiteSpace(code))
         {
-            ShowProblem("There is no code to check.", "Paste the program's code into the box, then press Check this code.");
+            Say("There is no code to analyse. Paste the program's code into the box, then press Analyse this code.", problem: true);
             return false;
         }
 
-        var language = _language.IsAny ? PastedCode.LanguageOf(code) : _language;
+        var language = chosen.IsAny ? PastedCode.LanguageOf(code) : chosen;
         if (language is null)
         {
-            ShowProblem("Axiom cannot tell which language this is.",
-                "The code does not show clearly enough which language it is written in. Choose it in the box beside Check this code, and it is checked as that.");
+            Say("Axiom cannot tell which language this is: the code does not show it clearly enough. Choose it in the box beside " +
+                "Analyse this code, and it is analysed as that.", problem: true);
             return false;
         }
 
+        string saved;
         try
         {
-            _chosenPath = PastedCode.Save(code, language, _pastedFolder ??= PastedCode.NewFolder());
+            saved = PastedCode.Save(code, language, _pastedFolder ??= PastedCode.NewFolder());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            ShowProblem("The pasted code could not be saved to be checked.", ex.Message);
+            Say($"The pasted code could not be saved to be checked: {ex.Message}", problem: true);
             return false;
         }
 
-        _pastedLanguage = _language.IsAny ? language : null;
-        PastedSavedAsText.Text = $"Checked as {language.Name}{(_language.IsAny ? ", worked out from the code" : "")} - saved as " +
-                                 $"{Path.GetFileName(_chosenPath)} in a folder of its own.";
-        PastedSavedAsText.Visibility = Visibility.Visible;
+        _pasting = true;
+        _chosenPath = saved;
+        _launch = null;
+        _language = chosen;
+        _pastedLanguage = chosen.IsAny ? language : null;
+        Say($"Checked as {language.Name}{(chosen.IsAny ? ", worked out from the code" : "")} - saved as {Path.GetFileName(saved)} in a folder of its own.",
+            problem: false);
         return true;
     }
 
@@ -551,9 +576,17 @@ public partial class MainWindow : Window
         _codeCheck?.Cancel();
         _checkStartedAt = DateTime.UtcNow;
         _offerOneClickFixes = false;
+        _checkDepth = _preferences.Depth;
+        var quick = _checkDepth == CheckDepth.Quick;
 
-        // Before the program is set up to run, as a restore can make the environment it runs in.
-        var libraries = await LibrariesBeforeCheckingAsync(_chosenPath!);
+        // The analysis is shown on the program's own page, whichever page it was started from.
+        CloseCodeViewer();
+        FillProjectPage(_chosenPath!);
+        ShowPage(AppPage.Project);
+
+        // Before the program is set up to run, as a restore can make the environment it runs in. A quick analysis builds and
+        // runs nothing, so the libraries it would need are left as they are.
+        (bool Stopped, string? Note) libraries = quick ? (false, null) : await LibrariesBeforeCheckingAsync(_chosenPath!);
         if (libraries.Stopped) return;
 
         _launch = TargetFactory.FromFile(_chosenPath!);
@@ -594,6 +627,7 @@ public partial class MainWindow : Window
             PastChecks = _chosenPath is { Length: > 0 } chosenFile ? _history.ChecksOf(chosenFile) : [],
             WindowsRunUntilClosed = _preferences.WindowsRunUntilClosed,
             NotesFirst = libraries.Note is { } librariesNote ? [librariesNote] : [],
+            Limits = CheckLimits.For(_checkDepth),
         };
         checker.FindingsChanged += OnFindingsChanged;
         checker.Progress += OnProgress;
@@ -603,7 +637,8 @@ public partial class MainWindow : Window
 
         try
         {
-            var report = await checker.CheckAsync(launch, _cancellation.Token);
+            // A quick analysis reads the code as it was saved, and builds and runs nothing.
+            var report = quick ? await checker.CheckCodeAsync(launch, _cancellation.Token) : await checker.CheckAsync(launch, _cancellation.Token);
             FinishReport(report);
         }
         catch (OperationCanceledException)
@@ -681,46 +716,13 @@ public partial class MainWindow : Window
 
     private void StartReport(LaunchPlan launch)
     {
-        _output.Clear();
-        _notes.Clear();
-        _findings = [];
-        _visibleFindings.Clear();
-        FilterAll.IsChecked = true;
-        UpdateFilterCounts();
+        ResetReport();
 
-        FilterPanel.Visibility = Visibility.Collapsed;
-        ViewTabs.Visibility = Visibility.Collapsed;
-        EfficiencyIntro.Visibility = Visibility.Collapsed;
-        EmptyState.Visibility = Visibility.Collapsed;
-        TriedExpander.Visibility = Visibility.Collapsed;
-        _tried = [];
-        RecognisedExpander.Visibility = Visibility.Collapsed;
-        _recognised = [];
-        FileMapExpander.Visibility = Visibility.Collapsed;
-        _fileMap = [];
-        ComplexityExpander.Visibility = Visibility.Collapsed;
-        _complexity = [];
-        CoverageExpander.Visibility = Visibility.Collapsed;
-        _coverage = Coverage.None;
-        EvidenceExpander.Visibility = Visibility.Collapsed;
-        ReliedOnExpander.Visibility = Visibility.Collapsed;
-        _reliedOn = [];
-        OftenChangedExpander.Visibility = Visibility.Collapsed;
-        _oftenChanged = [];
-        CriticalityExpander.Visibility = Visibility.Collapsed;
-        _criticality = ([], null, []);
-        SuspicionExpander.Visibility = Visibility.Collapsed;
-        PriorityExpander.Visibility = Visibility.Collapsed;
-        CopyReportButton.IsEnabled = false;
-        SaveReportButton.IsEnabled = false;
-        HealthPanel.Visibility = Visibility.Collapsed;
-        SinceLastPanel.Visibility = Visibility.Collapsed;
-        _comparison = null;
-        _shownReport = null;
+        ReportSubtitleText.Text =
+            $"{ProgramShown(launch.ShownFile ?? launch.Spec!.ExecutablePath)}  ·  {LanguageShown(finished: false)}  ·  {Shown.DepthOf(_checkDepth)}  ·  analysing…";
 
-        ReportSubtitleText.Text = $"{ProgramShown(launch.ShownFile ?? launch.Spec!.ExecutablePath)}  ·  {LanguageShown(finished: false)}  ·  checking…";
-
-        SetLane(SyntaxStatusText, SyntaxIcon, SyntaxProgress, launch.NeedsCompiling ? "Compiling…" : "Reading the code…", LaneState.Running);
+        SetLane(SyntaxStatusText, SyntaxIcon, SyntaxProgress,
+            launch.NeedsCompiling && _checkDepth != CheckDepth.Quick ? "Compiling…" : "Reading the code…", LaneState.Running);
         SetLane(LogicStatusText, LogicIcon, LogicProgress, "Reading the code for logic mistakes…", LaneState.Running);
 
         SetBusy(true);
@@ -819,74 +821,46 @@ public partial class MainWindow : Window
         _fileMap = fileMap;
     }
 
+    /// <summary>
+    /// Writes the finished analysis down, holds it for the pages and shows it: its notes first - pasted code, a Quick analysis,
+    /// a fix applied - then what it found.
+    /// </summary>
     private void FinishReport(CheckReport report)
     {
+        if (_chosenPath is not { Length: > 0 } file) return;
+
+        var notes = new List<string>();
+
         // Said first, as it bears on everything else: the code was checked with nothing of its program beside it.
-        if (_pasting && _chosenPath is { } saved)
+        if (_pasting)
         {
-            _notes.Add($"This code was pasted in, so it was checked on its own, saved as {Path.GetFileName(saved)}: anything else of its " +
-                       "program - another file it imports, a file it reads - was not there with it.");
+            notes.Add($"This code was pasted in, so it was checked on its own, saved as {Path.GetFileName(file)}: anything else of its " +
+                      "program - another file it imports, a file it reads - was not there with it.");
         }
+
+        if (_checkDepth == CheckDepth.Quick) notes.Add(QuickNote);
 
         // A fix applied with one click started this check, and it is said where the file as it was is kept.
         if (_afterApplying is { } applied)
         {
-            _notes.Add(applied);
+            notes.Add(applied);
             _afterApplying = null;
         }
 
-        foreach (var note in report.Notes) _notes.Add(note);
-
-        TriedList.ItemsSource = report.Tried.Select(tried => new TriedInputRow(tried)).ToList();
-        TriedExpander.Visibility = report.Tried.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        _tried = report.Tried;
-        ShowRecognised(report.Recognised);
-        ShowFileMap(report.FileMap);
-        ShowComplexity(report.Complexity);
-        ShowReliedOn(report.ReliedOn);
-        ShowOftenChanged(report.OftenChanged);
-        ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
-        ShowSuspicion(report.Suspicion);
-        ShowPriority(report.Priority, report.PriorityOutOf);
-        ShowHistoricalRisk(report.HistoricalRisk);
-        ShowCoverage(report.Coverage);
-        ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
-
-        // Said only after a full check: reading the code again on a save leaves out what building and running it finds.
-        HealthText.Text = $"Health {HealthScore.Of(report.Findings).Said}";
-        HealthPanel.Visibility = Visibility.Visible;
-
-        // Compared before the findings are shown, so each is shown with where it stands against the last check. A fix can be
-        // applied with one click only now that the check has finished, and only to a program chosen as a file.
-        RememberThisCheck(report);
-        _offerOneClickFixes = !_pasting;
-        ShowFindings(report.Findings);
-
-        SetLane(SyntaxStatusText, SyntaxIcon, SyntaxProgress, report.SyntaxSummary,
-            report.Findings.Any(f => f.Severity == Severity.Error && f.Kind is FindingKind.Syntax or FindingKind.Runtime && f.FoundBy is null) ? LaneState.Failed : LaneState.Passed);
-        SetLane(LogicStatusText, LogicIcon, LogicProgress, report.LogicSummary,
-            report.Findings.Any(f => (f.Kind == FindingKind.Logic || f.FoundBy is not null) && f.Severity != Severity.Suggestion) ? LaneState.Warned : LaneState.Passed);
-
-        ReportSubtitleText.Text = $"{ProgramShown(_launch?.ShownFile)}  ·  {LanguageShown(finished: true)}  ·  checked at {DateTime.Now:HH:mm}";
+        notes.AddRange(report.Notes);
 
         if (report.Run?.Run is { } run && _output.Count == 0)
         {
             foreach (var line in run.Lines) _output.Add(new OutputRow { DisplayLine = line.DisplayLine, IsError = line.IsError });
         }
 
-        if (report.Findings.Count == 0)
-        {
-            EmptyState.Visibility = Visibility.Visible;
-            EmptyTitleText.Text = "No problems found";
-            EmptyBodyText.Text = "It builds and runs, and nothing in the code looks like a logic mistake. Give it the output it should print, " +
-                                 "under Input and expected output, to check what it prints as well.";
-        }
+        var subtitle = $"{ProgramShown(_launch?.ShownFile)}  ·  {LanguageShown(finished: true)}  ·  {Shown.DepthOf(_checkDepth)}  ·  analysed at {DateTime.Now:HH:mm}";
+        var held = RememberCheck(file, report, _checkDepth, checkedAlone: true, notes, [.. _output], subtitle, _checkStartedAt, _language, _pastedLanguage);
+        ShowHeld(held);
+        FillProjectPage(file);
 
         _logger?.WriteSection("Findings");
         foreach (var row in _findings) _logger?.Write(row.AsText() + Environment.NewLine);
-
-        CopyReportButton.IsEnabled = report.Findings.Count > 0;
-        KeepForSaving(report, onlyRead: false);
 
         // From now on every save of a program chosen as a file is read again at once - no box to tick for it.
         if (!_pasting && _launch is { Ok: true }) WatchForSaves();
@@ -894,129 +868,14 @@ public partial class MainWindow : Window
 
     private void OnFindingsChanged(IReadOnlyList<Finding> findings) => Dispatcher.BeginInvoke(() => ShowFindings(findings));
 
-    /// <summary>
-    /// Writes this check down and says how it compares with the last one of the same program.
-    /// </summary>
-    /// <remarks>
-    /// The comparison is the point of keeping any of it. Five problems is good news or bad news depending on what
-    /// there were before, and only the history knows which. Counts and times are kept, never code.
-    /// </remarks>
-    private void RememberThisCheck(CheckReport report)
-    {
-        _comparison = null;
-        SinceLastPanel.Visibility = Visibility.Collapsed;
-        if (_chosenPath is not { Length: > 0 } file) return;
-
-        var ran = report.Run is not null;
-        var now = CheckRecord.Of(file, report.Findings, ran: ran);
-        var last = _history.LastTime(file);
-        var before = _history.ChecksOf(file);
-
-        // The last check's findings themselves are to hand only when it was made in this session, and only then is a fixed
-        // one named; the history on disk keeps no more than a fingerprint of each.
-        var lastFindings = last is not null && _checkedThisSession.TryGetValue(file, out var held) && held.Record.When == last.When ? held.Findings : null;
-
-        _comparison = CheckComparison.Of(last, report.Findings, ran, lastFindings, [.. before.Skip(1)]) is { } compared
-            ? compared with { Trend = CheckHistory.Trend(before, now) }
-            : null;
-        var said = _comparison?.Summary(now.When) ?? CheckHistory.Since(last, now);
-        if (said is not null && _comparison?.Trend is { } trend) said += " " + trend;
-
-        SinceLastText.Text = said ?? "";
-        SinceLastText.Visibility = said is null ? Visibility.Collapsed : Visibility.Visible;
-        FixedSinceLastList.ItemsSource = _comparison?.Fixed.Select(finding => new FixedRow(finding.Title, FindingText.Location(finding))).ToList();
-
-        // The kinds of mistake that turned up in other programs lately, read before this check is added to the history.
-        _recurring = [.. RecurringMistakes.Of(_history.Checks, now).Select(RecurringMistakes.Said)];
-        RecurringText.Text = string.Join("\n\n", _recurring);
-        RecurringText.Visibility = _recurring.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SinceLastPanel.Visibility = said is null && _recurring.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-
-        // Recorded after the comparison, so this check is not compared with itself.
-        _history.Record(now);
-        _checkedThisSession[file] = (now, report.Findings);
-    }
-
-    /// <summary>What this check said of the kinds of mistake that turned up in the person's other programs lately.</summary>
+    /// <summary>What the report on screen said of the kinds of mistake that turned up in the person's other programs lately.</summary>
     private IReadOnlyList<string> _recurring = [];
 
     /// <summary>A finding the last check of this program found and this one did not, as the report names it.</summary>
     private sealed record FixedRow(string Title, string Where);
 
-    /// <summary>Keeps the report on screen as it finished, so it can be saved as it stands.</summary>
-    private void KeepForSaving(CheckReport report, bool onlyRead)
-    {
-        _shownReport = report;
-        _shownReportOnlyRead = onlyRead;
-        _shownReportAt = DateTimeOffset.Now;
-        SaveReportButton.IsEnabled = true;
-    }
-
-    /// <summary>
-    /// Saves the report on screen as a web page: everything the window shows of each finding, with the comparison with the
-    /// last check and what the program printed - to keep, print or hand in.
-    /// </summary>
-    private void SaveReportButton_Click(object sender, RoutedEventArgs e)
-    {
-        if (_shownReport is not { } report) return;
-
-        var page = new ReportPage
-        {
-            Program = ProgramShown(_launch?.ShownFile ?? _chosenPath),
-            Language = LanguageShown(finished: true),
-            CheckedAt = _shownReportAt,
-            HowItRan = _shownReportOnlyRead ? "Read again as it was saved, and not compiled or run." : _launch?.Explanation,
-            SyntaxSummary = report.SyntaxSummary,
-            LogicSummary = report.LogicSummary,
-            Notes = [.. _notes],
-            Tried = _tried,
-            Recognised = _recognised,
-            FileMap = _fileMap,
-            Complexity = _complexity,
-            Coverage = _coverage,
-            ReliedOn = _reliedOn,
-            OftenChanged = _oftenChanged,
-            Criticality = _criticality.Said,
-            CriticalityOutOf = _criticality.OutOf,
-            CriticalityByFile = _criticality.ByFile,
-            CriticalityMap = report.CriticalityMap,
-            Suspicion = report.Suspicion,
-            Priority = report.Priority,
-            PriorityOutOf = report.PriorityOutOf,
-            HistoricalRisk = report.HistoricalRisk,
-            Health = _shownReportOnlyRead ? null : HealthScore.Of(report.Findings).Said,
-            Findings = [.. _findings.Select(row => row.Finding)],
-            SinceLastCheck = _comparison,
-            Recurring = _recurring,
-            Output = [.. _output.Select(row => row.DisplayLine)],
-        };
-
-        // Beside the program, where the person will look for it - unless it was pasted, and lives in the temp folder.
-        var programFolder = _pasting ? null : Path.GetDirectoryName(_chosenPath);
-        var dialog = new SaveFileDialog
-        {
-            Title = "Save the report",
-            Filter = "Web page (*.html)|*.html",
-            FileName = page.SuggestedFileName,
-            DefaultExt = ".html",
-            AddExtension = true,
-            OverwritePrompt = true,
-            InitialDirectory = programFolder is not null && Directory.Exists(programFolder) ? programFolder : Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
-        };
-
-        if (dialog.ShowDialog(this) != true) return;
-
-        try
-        {
-            File.WriteAllText(dialog.FileName, page.ToHtml(), new System.Text.UTF8Encoding(false));
-            Flash(SaveReportButton, "Saved");
-            _logger?.Write($"Report saved to {dialog.FileName}");
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            MessageBox.Show(this, $"The report could not be saved there:\n\n{ex.Message}", "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
+    /// <summary>Saves the report on screen as a web page, to keep, print or hand in; Reports exports it as a PDF or as JSON too.</summary>
+    private void SaveReportButton_Click(object sender, RoutedEventArgs e) => ExportReport(ReportFormat.WebPage);
 
     /// <summary>
     /// Opens the page a fix was taken from, so the reader can judge it themselves.
@@ -1258,48 +1117,26 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Shows the code read again after a save in place of the report, keeping what the reader opened, and holds it for the program's page.</summary>
     private void ShowCodeReport(CheckReport report)
     {
-        _notes.Clear();
-        foreach (var note in report.Notes) _notes.Add(note);
+        if (_chosenPath is not { } file || !_checkedThisSession.TryGetValue(file, out var held)) return;
 
-        // Read again, not run: no input was tried, but what the code looks like is read from the code.
-        TriedExpander.Visibility = Visibility.Collapsed;
-        _tried = [];
-        ShowRecognised(report.Recognised);
-        ShowFileMap(report.FileMap);
-        ShowComplexity(report.Complexity);
-        ShowReliedOn(report.ReliedOn);
-        ShowOftenChanged(report.OftenChanged);
-        ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
-        ShowSuspicion(report.Suspicion);
-        ShowPriority(report.Priority, report.PriorityOutOf);
-        ShowHistoricalRisk(report.HistoricalRisk);
-        ShowCoverage(report.Coverage);
-        ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
-
-        // Only read, so it is not set beside a check that compiled and ran the program, nor given a health that leaves out
-        // what running it would have found.
-        _comparison = null;
-        SinceLastPanel.Visibility = Visibility.Collapsed;
-        HealthPanel.Visibility = Visibility.Collapsed;
-
-        ShowFindings(report.Findings);
-
-        if (report.Findings.Count == 0)
+        // Only read, so it is not set beside an analysis that built and ran the program, nor given a health that leaves out
+        // what running it would have found; and the history is told nothing of it.
+        held = held with
         {
-            EmptyState.Visibility = Visibility.Visible;
-            EmptyTitleText.Text = "No mistakes found in the code";
-            EmptyBodyText.Text = "It was read again as it was saved, but not compiled or run. Press Check again to check what it does when it runs.";
-        }
-
-        SetLane(SyntaxStatusText, SyntaxIcon, SyntaxProgress, report.SyntaxSummary, LaneState.Stopped);
-        SetLane(LogicStatusText, LogicIcon, LogicProgress, report.LogicSummary,
-            report.Findings.Any(f => f.Severity != Severity.Suggestion) ? LaneState.Warned : LaneState.Passed);
-
-        ReportSubtitleText.Text = $"{Path.GetFileName(_chosenPath ?? "")}  ·  read again as saved at {DateTime.Now:HH:mm:ss}  ·  not compiled or run";
-        CopyReportButton.IsEnabled = report.Findings.Count > 0;
-        KeepForSaving(report, onlyRead: true);
+            Report = report,
+            Kind = AnalysisKind.ReadAgainOnSave,
+            AnalysedAt = DateTimeOffset.Now,
+            Comparison = null,
+            SinceLastSaid = null,
+            Recurring = [],
+            Notes = [.. report.Notes],
+            Subtitle = $"{Path.GetFileName(file)}  ·  read again as saved at {DateTime.Now:HH:mm:ss}  ·  not compiled or run",
+        };
+        _checkedThisSession[file] = held;
+        ShowHeld(held, keepOpened: true);
 
         _logger?.WriteSection("Checked on save");
         foreach (var row in _findings) _logger?.Write(row.AsText() + Environment.NewLine);
@@ -1321,12 +1158,21 @@ public partial class MainWindow : Window
 
     private void OnLog(string message) => _logger?.Write(message);
 
+    /// <summary>Ends whatever is running: one program's analysis, a folder's, or a clone.</summary>
     private void StopButton_Click(object sender, RoutedEventArgs e)
     {
         StopButton.IsEnabled = false;
-        SyntaxStatusText.Text = "Stopping…";
-        LogicStatusText.Text = "Stopping…";
-        _cancellation?.Cancel();
+        ShowActivity(true, "Stopping…");
+
+        if (_cancellation is not null)
+        {
+            SyntaxStatusText.Text = "Stopping…";
+            LogicStatusText.Text = "Stopping…";
+            _cancellation.Cancel();
+        }
+
+        _folderCheck?.Cancel();
+        _cloning?.Cancel();
     }
 
     /// <summary>
@@ -1350,7 +1196,8 @@ public partial class MainWindow : Window
 
     private void SetBusy(bool busy)
     {
-        ShowActivity(busy, busy ? "Checking…" : "Not running");
+        _busy = busy;
+        ShowActivity(busy, busy ? "Analysing…" : "Not running");
 
         StopButton.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         StopButton.IsEnabled = busy;
@@ -1366,7 +1213,10 @@ public partial class MainWindow : Window
         PasteInsteadButton.IsEnabled = !busy;
         ChooseFileInsteadButton.IsEnabled = !busy;
         ClearPastedCodeButton.IsEnabled = !busy;
-        SettingsButton.IsEnabled = !busy;
+        ReanalyseButton.IsEnabled = !busy;
+        CloneButton.IsEnabled = !busy;
+        StartCloneButton.IsEnabled = !busy;
+        CancelCloneButton.IsEnabled = !busy;
         AllowDrop = !busy;
     }
 
@@ -1463,7 +1313,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async void ApplyFix_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is not FindingRow row || _cancellation is not null || _chosenPath is null) return;
+        if ((sender as FrameworkElement)?.Tag is not FindingRow row || !IsFree || _chosenPath is null) return;
 
         var (applied, whyNot) = OneClickFix.Apply(row.Finding, _checkStartedAt, OneClickFix.KeptIn);
         if (applied is null)
@@ -1502,35 +1352,17 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>Search online, pressed on a finding of the report: what was found is shown, and kept for the actions' sources.</summary>
     private async void SearchOnline_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is not FindingRow { Finding.Error: { } error } row || _launch?.Spec is not { } spec) return;
+        if ((sender as FrameworkElement)?.Tag is not FindingRow { Finding.Error: not null } row || _launch is not { Spec: not null } launch || _chosenPath is null) return;
 
         var button = sender as Button;
         if (button is not null) button.IsEnabled = false;
 
         try
         {
-            var session = new FixFinderSession(_http, _sources) { Language = _language };
-            session.Log += OnLog;
-
-            var run = new TargetRunResult
-            {
-                Outcome = RunOutcome.ExitedNonZero,
-                Lines = [],
-                Duration = TimeSpan.Zero,
-                Explanation = "",
-                Error = error,
-            };
-
-            var outcome = await session.LookUpAsync(run, error, spec, _launch.SourceFolder, row.Finding.Kind == FindingKind.Syntax);
-            session.Log -= OnLog;
-
-            new FixFoundWindow(new FixFoundContext(outcome, _http, _logger)) { Owner = this }.ShowDialog();
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show(this, $"The search did not work:\n\n{ex.Message}", "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
+            if (await LookUpOnlineAsync(row.Finding, _chosenPath, launch, _language) is { } outcome) ShowFixFound(outcome);
         }
         finally
         {
@@ -1565,18 +1397,6 @@ public partial class MainWindow : Window
             timer.Stop();
         };
         timer.Start();
-    }
-
-    private void SettingsButton_Click(object sender, RoutedEventArgs e)
-    {
-        var settings = new SettingsWindow(_http) { Owner = this };
-        settings.ShowDialog();
-
-        if (settings.Saved) _logger?.Write("Credentials updated.");
-
-        // Settings wrote down what it changed - the time a run is given, whether a program with a window runs until it is
-        // closed - so this window's copy is read again, and the next check runs as was chosen.
-        _preferences = Preferences.Load();
     }
 
     private void OpenLogButton_Click(object sender, RoutedEventArgs e)
