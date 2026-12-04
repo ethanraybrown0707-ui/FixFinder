@@ -25,7 +25,7 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// </remarks>
 public static partial class GoConfirmation
 {
-    /// <summary>The most failing inputs worked out one check runs.</summary>
+    /// <summary>The most failing inputs worked out a standard check runs: <see cref="Checking.CheckLimits.Standard"/>.</summary>
     public const int MostRuns = 6;
     private const int LongestList = 100;
     private const string HarnessFile = "fixfinder_tries_it.go";
@@ -42,17 +42,18 @@ public static partial class GoConfirmation
         Path.GetExtension(finding.Span.File).Equals(".go", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Runs the failing inputs worked out that can be run, at most <see cref="MostRuns"/>: a run that fails as worked out
+    /// Runs the failing inputs worked out that can be run, at most <paramref name="mostRuns"/>: a run that fails as worked out
     /// makes its finding certain, and one that goes to its end is held against it.
     /// </summary>
     /// <param name="priorityOf">
     /// How high each finding's function comes in which to look at first before any run: with more failing inputs than
-    /// <see cref="MostRuns"/>, the highest are run. Null runs them in the order they were found.
+    /// <paramref name="mostRuns"/>, the highest are run. Null runs them in the order they were found.
     /// </param>
+    /// <param name="mostRuns">The most to run: <see cref="MostRuns"/>, unless a deep check asks for more.</param>
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, IrProgram program, string go,
-        CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null)
+        CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null, int mostRuns = MostRuns)
     {
-        var runs = RunsChosen.Of(findings, Runnable, priorityOf, MostRuns)
+        var runs = RunsChosen.Of(findings, Runnable, priorityOf, mostRuns)
             .Select(async item => (item.Index, Shown: await TryAsync(item.Finding, program, go, cancellationToken)));
 
         var confirmed = findings.ToList();

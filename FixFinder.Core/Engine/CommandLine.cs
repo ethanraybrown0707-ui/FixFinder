@@ -45,8 +45,11 @@ public static class CommandLine
                                       package.json, go.mod or pubspec.yaml names that are not
                                       here are downloaded first (default: your setting, else
                                       never); ask needs someone at the terminal to answer
+          --depth quick|standard|deep quick reads the code without building or running it;
+                                      deep runs 4 times as many failing inputs and fixes as
+                                      standard (default: your setting, else standard)
 
-        The program is compiled and run, exactly as the Axiom window does it.
+        At standard or deep, the program is compiled and run, exactly as the Axiom window does it.
         Exit code: 0 nothing wrong, 1 at least one error, 2 it could not be checked.
         """;
 
@@ -75,7 +78,7 @@ public static class CommandLine
 
         try
         {
-            return await CheckAsync(asked, asked.Restore ?? preferences.RestoreLibraries, output, errors, cancellationToken);
+            return await CheckAsync(asked, asked.Restore ?? preferences.RestoreLibraries, asked.Depth ?? preferences.Depth, output, errors, cancellationToken);
         }
         finally
         {
@@ -84,11 +87,13 @@ public static class CommandLine
     }
 
     private static async Task<int> CheckAsync(
-        Asked asked, RestoreChoice restore, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+        Asked asked, RestoreChoice restore, CheckDepth depth, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
     {
         // Before the program is set up to run, as a restore can make the environment it runs in. An editor running this has
-        // nobody at the terminal to answer a question, so nothing is downloaded when it would have to be asked.
-        var libraries = restore == RestoreChoice.Ask && Console.IsInputRedirected
+        // nobody at the terminal to answer a question, so nothing is downloaded when it would have to be asked. A quick check
+        // builds and runs nothing, so the libraries it would need are left as they are.
+        var libraries = depth == CheckDepth.Quick ? null
+            : restore == RestoreChoice.Ask && Console.IsInputRedirected
             ? (await LibraryRestore.PlanForAsync(asked.File!, cancellationToken))?.UnansweredNote
             : await LibraryRestore.PrepareAsync(asked.File!, restore, plan => AskAtTheTerminalAsync(plan, errors),
                 plan => errors.WriteLine($"restoring: {string.Join(" && ", plan.Steps.Select(step => step.Shown))}"), cancellationToken);
@@ -108,9 +113,13 @@ public static class CommandLine
             Language = asked.Language ?? CodeLanguage.Of(asked.File!) ?? CodeLanguage.Any,
             Expected = expected is { IsEmpty: false } ? expected : null,
             NotesFirst = libraries is null ? [] : [libraries],
+            Limits = CheckLimits.For(depth),
         };
 
-        var report = await checker.CheckAsync(launch, cancellationToken);
+        // A quick check reads the code as it was saved, and builds and runs nothing.
+        var report = depth == CheckDepth.Quick
+            ? await checker.CheckCodeAsync(launch, cancellationToken)
+            : await checker.CheckAsync(launch, cancellationToken);
 
         foreach (var note in report.Notes) await errors.WriteLineAsync($"note: {note}");
         foreach (var tried in report.Tried)
@@ -118,6 +127,7 @@ public static class CommandLine
                                         (tried.StoppedWith is { } stopped ? $" and stopped with {stopped}" : ""));
         foreach (var seen in report.Recognised)
             await errors.WriteLineAsync($"algorithm: {Path.GetFileName(seen.File)}:{seen.Line}: {seen.Said}" + (seen.Tried is { } tried ? $" {tried}" : ""));
+        if (report.Size is { } size) await errors.WriteLineAsync($"size: {SizeSaid(size)}");
         foreach (var uses in report.FileMap) await errors.WriteLineAsync($"uses: {uses}");
         foreach (var complex in report.Complexity) await errors.WriteLineAsync($"complexity: {complex}");
         foreach (var relied in report.ReliedOn) await errors.WriteLineAsync($"relied on: {relied}");
@@ -200,6 +210,17 @@ public static class CommandLine
         }
     }
 
+    /// <summary>"2 files, 140 lines, 3 classes, 12 functions" - the classes and functions left out where they were not counted.</summary>
+    private static string SizeSaid(ProgramSize size)
+    {
+        static string Counted(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
+
+        var parts = new List<string> { Counted(size.Files, "file", "files"), Counted(size.Lines, "line", "lines") };
+        if (size.Classes is { } classes) parts.Add(Counted(classes, "class", "classes"));
+        if (size.Functions is { } functions) parts.Add(Counted(functions, "function", "functions"));
+        return string.Join(", ", parts);
+    }
+
     /// <summary>Asks on the terminal before anything is downloaded, and reads the answer: only y or yes restores.</summary>
     private static async Task<bool> AskAtTheTerminalAsync(RestorePlan plan, TextWriter errors)
     {
@@ -219,6 +240,9 @@ public static class CommandLine
 
         /// <summary>Whether the project's libraries are restored first, when asked for on the command line.</summary>
         public RestoreChoice? Restore { get; init; }
+
+        /// <summary>How far the check goes, when asked for on the command line.</summary>
+        public CheckDepth? Depth { get; init; }
     }
 
     /// <summary>The command line read, or null when it asked for help rather than a check.</summary>
@@ -229,6 +253,7 @@ public static class CommandLine
         string? file = null, expect = null, html = null;
         TimeSpan? timeLimit = null;
         RestoreChoice? restore = null;
+        CheckDepth? depth = null;
         var format = DiagnosticFormat.MsBuild;
         CodeLanguage? language = null;
 
@@ -285,12 +310,21 @@ public static class CommandLine
                     if (restore is null) return Refused($"'{value}' is not a way to restore libraries - use never, ask or auto");
                     break;
 
+                case "--depth":
+                    if (!Enum.TryParse<CheckDepth>(value, ignoreCase: true, out var asked) || !Enum.IsDefined(asked) || int.TryParse(value, out _))
+                        return Refused($"'{value}' is not a depth of check - use quick, standard or deep");
+                    depth = asked;
+                    break;
+
                 default:
                     return Refused($"there is no option called {arg}");
             }
         }
 
-        return file is null ? Refused("no program was named") : new Asked(Path.GetFullPath(file), format, language, expect, null) { HtmlReport = html, TimeLimit = timeLimit, Restore = restore };
+        return file is null ? Refused("no program was named") : new Asked(Path.GetFullPath(file), format, language, expect, null)
+        {
+            HtmlReport = html, TimeLimit = timeLimit, Restore = restore, Depth = depth,
+        };
     }
 
     /// <summary>A language by the name somebody would type for it.</summary>

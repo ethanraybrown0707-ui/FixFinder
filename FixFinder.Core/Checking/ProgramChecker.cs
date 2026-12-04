@@ -102,6 +102,9 @@ public sealed record CheckReport(
     /// <summary>What the priorities are out of: the plan's weights and the parts that could not be measured; null with no list.</summary>
     public string? PriorityOutOf { get; init; }
 
+    /// <summary>How big the program is - its files, lines, classes and functions - as the check read it; null when it read none of it.</summary>
+    public ProgramSize? Size { get; init; }
+
     /// <summary>
     /// The program's historical risk, from git's history of its file and Axiom's earlier checks of it - Historical risk of
     /// `grades.py`: 46 of 100 - ...; null for a check that only read the code, or a program with neither.
@@ -115,10 +118,6 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 {
     private const int MostErrorsFixed = 12;
     private const int MostWarningsFixed = 20;
-    private const int MostFixesCompared = 5;
-
-    /// <summary>How many fixes are actually run to see whether they work; each one runs the program again.</summary>
-    private const int MostFixesVerified = 3;
 
     private readonly object _gate = new();
     private readonly List<Finding> _findings = [];
@@ -132,9 +131,6 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// copies that try the fixes, rather than after them, and waited for before the report is finished.
     /// </summary>
     private readonly List<Task> _explainingWhyTheLineRan = [];
-
-    /// <summary>How many fixes have their file read again with them made, to see which other findings each removes.</summary>
-    private const int MostFixesFollowed = 3;
 
     /// <summary>Each fix's file read again with the fix made, by the fix it is.</summary>
     private readonly Dictionary<string, Task> _following = [];
@@ -172,6 +168,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private Task<bool> _built = Task.FromResult(false);
 
     public CodeLanguage Language { get; init; } = CodeLanguage.Any;
+
+    /// <summary>
+    /// How many times the check takes each of its costly steps - running failing inputs, and running, comparing and following
+    /// fixes - each of which builds, runs or reads the program again: the standard limits unless a deep check is asked for.
+    /// </summary>
+    public CheckLimits Limits { get; init; } = CheckLimits.Standard;
 
     public ExpectedBehaviour? Expected { get; init; }
 
@@ -277,9 +279,15 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
-                Priority = priority, PriorityOutOf = priorityOutOf,
+                Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
             };
         }
+    }
+
+    /// <summary>The program's size: its files and lines as read, and its classes and functions when its code was read into them.</summary>
+    private ProgramSize? SizeOf(IReadOnlyList<string> files)
+    {
+        lock (_gate) return ProgramSize.Of(files, _callGraph?.Program);
     }
 
     /// <summary>
@@ -2131,7 +2139,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
-                Priority = priority, PriorityOutOf = priorityOutOf,
+                Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
             };
         }
     }
@@ -2323,8 +2331,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (!_codeOnly && program.Language == SourceLanguage.Python && PythonInterpreter(launch) is { } python && findings.Any(f => f.WitnessValues is { Count: > 0 }))
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                NoteRunsLeftOut(findings, Confirmation.Runnable, Confirmation.MostRuns);
-                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken, RunFirstIn(program, findings));
+                NoteRunsLeftOut(findings, Confirmation.Runnable, Limits.FailingInputsRun);
+                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken, RunFirstIn(program, findings), Limits.FailingInputsRun);
             }
 
             // A Java method is called the same way, from a small class compiled beside a copy of its file.
@@ -2332,9 +2340,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Analysis.Frontends.JavaFrontend.FindTools(launch.ChosenFile) is { } javaTools)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                NoteRunsLeftOut(findings, Analysis.Dynamic.JavaConfirmation.Runnable, Analysis.Dynamic.JavaConfirmation.MostRuns);
+                NoteRunsLeftOut(findings, Analysis.Dynamic.JavaConfirmation.Runnable, Limits.FailingInputsRun);
                 findings = await Analysis.Dynamic.JavaConfirmation.ConfirmAsync(findings, program, javaTools.Javac, javaTools.Java, cancellationToken,
-                    RunFirstIn(program, findings));
+                    RunFirstIn(program, findings), Limits.FailingInputsRun);
             }
 
             // A Go function is called from a small file built beside a copy of its own, its panic recovered.
@@ -2342,16 +2350,17 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 launch.ChosenFile is { } goFile && Analysis.Frontends.GoFrontend.FindGo(goFile) is { } go)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                NoteRunsLeftOut(findings, Analysis.Dynamic.GoConfirmation.Runnable, Analysis.Dynamic.GoConfirmation.MostRuns);
-                findings = await Analysis.Dynamic.GoConfirmation.ConfirmAsync(findings, program, go, cancellationToken, RunFirstIn(program, findings));
+                NoteRunsLeftOut(findings, Analysis.Dynamic.GoConfirmation.Runnable, Limits.FailingInputsRun);
+                findings = await Analysis.Dynamic.GoConfirmation.ConfirmAsync(findings, program, go, cancellationToken, RunFirstIn(program, findings), Limits.FailingInputsRun);
             }
 
             // A JavaScript function is called from the end of a copy of its file that keeps only the file's definitions.
             if (!_codeOnly && program.Language == SourceLanguage.JavaScript && findings.Any(f => f.WitnessValues is { Count: > 0 }) && NodeOf(launch) is { } node)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                NoteRunsLeftOut(findings, Analysis.Dynamic.JavaScriptConfirmation.Runnable, Analysis.Dynamic.JavaScriptConfirmation.MostRuns);
-                findings = await Analysis.Dynamic.JavaScriptConfirmation.ConfirmAsync(findings, program, node, cancellationToken, RunFirstIn(program, findings));
+                NoteRunsLeftOut(findings, Analysis.Dynamic.JavaScriptConfirmation.Runnable, Limits.FailingInputsRun);
+                findings = await Analysis.Dynamic.JavaScriptConfirmation.ConfirmAsync(findings, program, node, cancellationToken, RunFirstIn(program, findings),
+                    Limits.FailingInputsRun);
             }
 
             // A sort or a search recognised in a Python, JavaScript or Java program is called on lists of FixFinder's own, to see it do what it should.
@@ -2589,7 +2598,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         lock (_gate)
         {
-            if (_following.ContainsKey(key) || _following.Count >= MostFixesFollowed) return;
+            if (_following.ContainsKey(key) || _following.Count >= Limits.FixesFollowed) return;
 
             if (!_readAsItIs.TryGetValue(source.Path, out var asItIs))
             {
@@ -2676,7 +2685,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         lock (_gate)
         {
-            if (_verifying.ContainsKey(key) || _verifying.Count >= MostFixesVerified) return;
+            if (_verifying.ContainsKey(key) || _verifying.Count >= Limits.FixesVerified) return;
             _verifying[key] = Task.Run(() => VerifyFixAsync(finding, source, fix, key), CancellationToken.None);
         }
     }
@@ -2722,7 +2731,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var key = FixKey(fix);
         lock (_gate)
         {
-            if (_comparing.ContainsKey(key) || _comparing.Count >= MostFixesCompared) return;
+            if (_comparing.ContainsKey(key) || _comparing.Count >= Limits.FixesCompared) return;
             _comparing[key] = Task.Run(() => CompareFixAsync(fix, key, launch), CancellationToken.None);
         }
     }
