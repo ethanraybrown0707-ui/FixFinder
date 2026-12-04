@@ -60,6 +60,12 @@ public static class ProjectScan
         ".py", ".ipynb", ".java", ".cs", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".js", ".mjs", ".cjs", ".go", ".scala", ".sc", ".ml", ".rs", ".rb", ".php", ".lua", ".pl", ".pm", ".dart", ".f90", ".f95", ".f03", ".f08", ".ps1", ".exs", ".ex", ".erl", ".fsx", ".ts", ".mts", ".cts",
     };
 
+    /// <summary>Whether a folder of this name holds what was fetched, built or cached rather than written: node_modules, bin, .venv.</summary>
+    public static bool IsNotOurs(string folderName) => NotOurs.Contains(folderName);
+
+    /// <summary>Whether a file is of a kind Axiom checks, by its extension.</summary>
+    public static bool IsSource(string file) => Source.Contains(Path.GetExtension(file));
+
     /// <summary>Headers are part of a program rather than programs, so they never start a check of their own.</summary>
     private static readonly HashSet<string> NeverAnEntry = new(StringComparer.OrdinalIgnoreCase) { ".h", ".hpp", ".hh" };
 
