@@ -156,4 +156,31 @@ public class CheckHistoryTests : IDisposable
         Assert.DoesNotContain("Title", written, StringComparison.Ordinal);
         Assert.DoesNotContain("fix", written, StringComparison.Ordinal);
     }
+
+    /// <summary>
+    /// With saving turned off, a check is compared with and listed for the rest of the session, and never written down -
+    /// not even when saving is turned on again and the next check is written.
+    /// </summary>
+    [Fact]
+    public void ACheckNotToBeSavedIsKeptForTheSessionAndNeverWritten()
+    {
+        var history = new CheckHistory();
+        var earlier = DateTimeOffset.Now.AddMinutes(-5);
+        var notSaved = Record(@"C:\work\one.py", 2, 0, when: earlier);
+
+        Assert.True(history.Record(notSaved, File, save: false));
+
+        Assert.False(System.IO.File.Exists(File));
+        Assert.Same(notSaved, history.LastTime(@"C:\work\one.py"));
+        Assert.Single(history.ChecksOf(@"C:\work\one.py"));
+        Assert.Empty(history.Checks);
+
+        var saved = Record(@"C:\work\one.py", 1, 0);
+        Assert.True(history.Record(saved, File));
+
+        Assert.Equal([saved.When, earlier], history.ChecksOf(@"C:\work\one.py").Select(check => check.When));
+        var written = CheckHistory.Load(File);
+        Assert.Equal([saved.When], written.Checks.Select(check => check.When));
+        Assert.Empty(written.NotSaved);
+    }
 }

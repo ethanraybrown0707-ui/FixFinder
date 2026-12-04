@@ -1,7 +1,9 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using FixFinder.Core.Checking;
+using FixFinder.Core.Reporting;
 
 namespace FixFinder.Core.Engine;
 
@@ -28,7 +30,20 @@ public sealed record CheckRecord(DateTimeOffset When, string File, int Errors, i
     /// </summary>
     public IReadOnlyList<string> Concepts { get; init; } = [];
 
-    public static CheckRecord Of(string file, IEnumerable<Finding> findings, DateTimeOffset? when = null, bool ran = false)
+    /// <summary>The program's health score out of 100 at this check; null in a record from before it was kept.</summary>
+    public int? Health { get; init; }
+
+    /// <summary>How many actions the check recommended; null in a record from before they were counted.</summary>
+    public int? Actions { get; init; }
+
+    /// <summary>How big the program was - files, lines, classes and functions, counts only; null when it was not measured.</summary>
+    public ProgramSize? Size { get; init; }
+
+    /// <summary>How far the check went - quick, standard or deep; null in a record from before it was kept.</summary>
+    public CheckDepth? Depth { get; init; }
+
+    public static CheckRecord Of(
+        string file, IEnumerable<Finding> findings, DateTimeOffset? when = null, bool ran = false, ProgramSize? size = null, CheckDepth? depth = null)
     {
         var counted = findings.ToList();
 
@@ -42,6 +57,10 @@ public sealed record CheckRecord(DateTimeOffset When, string File, int Errors, i
             Fingerprints = [.. counted.Select(Fingerprint)],
             Ran = ran,
             Concepts = [.. counted.Select(finding => Teaching.ConceptMap.Of(finding).Code)],
+            Health = HealthScore.Of(counted).Score,
+            Actions = RecommendedActions.Of(counted).Count,
+            Size = size,
+            Depth = depth,
         };
     }
 
@@ -87,6 +106,48 @@ public sealed record CheckRecord(DateTimeOffset When, string File, int Errors, i
             return "";
         }
     }
+}
+
+/// <summary>
+/// Two checks of one program set side by side from the history alone, by the fingerprints each kept: how many of the
+/// earlier check's findings the later one did not find, how many it found that the earlier one did not, and how many both
+/// found - each fingerprint matched once, as the same mistake twice is two findings.
+/// </summary>
+/// <param name="Fixed">The earlier check's findings the later one did not find, less those it could not have found.</param>
+/// <param name="New">The later check's findings the earlier one did not find.</param>
+/// <param name="StillThere">Findings both checks found.</param>
+/// <param name="NotLookedFor">
+/// The earlier check's findings only a run finds that the later one did not find because the program did not run then.
+/// </param>
+public sealed record RecordComparison(int Fixed, int New, int StillThere, int NotLookedFor)
+{
+    /// <summary>The two checks compared, or null when either found something and kept no fingerprints to compare it by.</summary>
+    public static RecordComparison? Of(CheckRecord earlier, CheckRecord later)
+    {
+        if (!Comparable(earlier) || !Comparable(later)) return null;
+
+        var unmatched = earlier.Fingerprints.GroupBy(fingerprint => fingerprint, StringComparer.Ordinal)
+            .ToDictionary(sameFingerprint => sameFingerprint.Key, sameFingerprint => sameFingerprint.Count(), StringComparer.Ordinal);
+
+        var stillThere = 0;
+        foreach (var fingerprint in later.Fingerprints)
+        {
+            if (!unmatched.TryGetValue(fingerprint, out var left) || left == 0) continue;
+            unmatched[fingerprint] = left - 1;
+            stillThere++;
+        }
+
+        var notLookedFor = earlier.Ran && !later.Ran
+            ? unmatched.Where(pair => pair.Key.StartsWith(CheckRecord.RunPrefix, StringComparison.Ordinal)).Sum(pair => pair.Value)
+            : 0;
+
+        return new RecordComparison(
+            earlier.Fingerprints.Count - stillThere - notLookedFor, later.Fingerprints.Count - stillThere, stillThere, notLookedFor);
+    }
+
+    /// <summary>A check whose findings can be compared: it kept a fingerprint of each, or found nothing.</summary>
+    private static bool Comparable(CheckRecord check) =>
+        check.Fingerprints.Count > 0 || check.Errors + check.Warnings + check.Suggestions == 0;
 }
 
 /// <summary>How long a finding still there has been there: found by this check and each of the checks before it.</summary>
@@ -272,6 +333,17 @@ public sealed class CheckHistory
 
     public List<CheckRecord> Checks { get; set; } = [];
 
+    /// <summary>
+    /// The checks made while saving the history was turned off: compared with and listed for the rest of the session, and
+    /// never written down - not even when saving is turned on again.
+    /// </summary>
+    [JsonIgnore]
+    public List<CheckRecord> NotSaved { get; } = [];
+
+    /// <summary>Every check known: those written down, and those of this session that were not.</summary>
+    [JsonIgnore]
+    public IEnumerable<CheckRecord> All => Checks.Concat(NotSaved);
+
     public static CheckHistory Load(string? path = null)
     {
         var file = path ?? FilePath;
@@ -290,7 +362,7 @@ public sealed class CheckHistory
 
     /// <summary>Every earlier check of this file, newest first.</summary>
     public IReadOnlyList<CheckRecord> ChecksOf(string file) =>
-        [.. Checks.Where(check => string.Equals(check.File, file, StringComparison.OrdinalIgnoreCase)).OrderByDescending(check => check.When)];
+        [.. All.Where(check => string.Equals(check.File, file, StringComparison.OrdinalIgnoreCase)).OrderByDescending(check => check.When)];
 
     /// <summary>How many of a program's last checks the trend of its problems is said over.</summary>
     public const int MostInTheTrend = 8;
@@ -309,13 +381,22 @@ public sealed class CheckHistory
 
     /// <summary>The last time this file was checked before now, or null the first time it is seen.</summary>
     public CheckRecord? LastTime(string file) =>
-        Checks.Where(check => string.Equals(check.File, file, StringComparison.OrdinalIgnoreCase))
+        All.Where(check => string.Equals(check.File, file, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(check => check.When)
             .FirstOrDefault();
 
-    /// <summary>Adds a check to the history, oldest dropped first, and says whether it could be written down.</summary>
-    public bool Record(CheckRecord check, string? path = null)
+    /// <summary>
+    /// Adds a check to the history, oldest dropped first, and says whether it could be written down - or, when
+    /// <paramref name="save"/> is false, keeps it for this session only and writes nothing.
+    /// </summary>
+    public bool Record(CheckRecord check, string? path = null, bool save = true)
     {
+        if (!save)
+        {
+            NotSaved.Add(check);
+            return true;
+        }
+
         Checks.Add(check);
 
         if (Checks.Count > MostKept)
@@ -359,7 +440,7 @@ public sealed class CheckHistory
     private static string Many(int count, string thing) => count == 1 ? $"1 {thing}" : $"{count} {thing}s";
 
     /// <summary>Roughly how long ago, in the words somebody would use rather than to the second.</summary>
-    internal static string Ago(TimeSpan since) => since switch
+    public static string Ago(TimeSpan since) => since switch
     {
         { TotalMinutes: < 2 } => "a moment ago",
         { TotalMinutes: < 60 } => $"{(int)since.TotalMinutes} minutes ago",

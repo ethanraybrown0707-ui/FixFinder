@@ -1,0 +1,126 @@
+using FixFinder.Core.Checking;
+
+namespace FixFinder.Core.Reporting;
+
+/// <summary>
+/// One thing to do to a program: every finding one rule made - the same mistake wherever it is - with the findings shown
+/// to follow from one of them, fixed together; with what doing it would take and give, as far as the check measured it.
+/// </summary>
+/// <param name="Key">What the action is known by: the rule its findings share, or the title of a finding no rule names.</param>
+/// <param name="Title">The first of its findings' titles, by where it is.</param>
+/// <param name="Impact">The most severe of its findings.</param>
+/// <param name="Confidence">The least sure Axiom is of any of its findings - an action is no surer than its weakest part.</param>
+/// <param name="Issues">Its findings, by file and line, those that follow from another last.</param>
+public sealed record RecommendedAction(string Key, string Title, Severity Impact, Confidence Confidence, IReadOnlyList<Finding> Issues)
+{
+    /// <summary>
+    /// The points of the health score fixing all of its findings would give back, if nothing else changed: the score
+    /// without them less the score with them.
+    /// </summary>
+    public int HealthGain { get; init; }
+
+    /// <summary>
+    /// The lines the fixes of its findings change, counted from each fix's change - a line replaced is one line - over the
+    /// findings whose fix is written as a change; null when none is.
+    /// </summary>
+    public int? LinesToChange { get; init; }
+
+    /// <summary>How many of its findings have a fix written as a change, which <see cref="LinesToChange"/> counts.</summary>
+    public int ChangesCounted { get; init; }
+
+    /// <summary>How many of its findings are shown to follow from another of them, and go when that one is fixed.</summary>
+    public int FollowingFromAnother { get; init; }
+
+    /// <summary>The files its findings are in, in the order its findings are.</summary>
+    public IReadOnlyList<string> Files =>
+        [.. Issues.Select(issue => issue.InNotebook?.Notebook ?? issue.File).Distinct(StringComparer.OrdinalIgnoreCase)];
+
+    /// <summary>How many of its findings' fixes were run in a copy of the program and stopped the failure.</summary>
+    public int FixesShownToWork => Issues.Count(issue => issue.Verified.IsVerified);
+
+    /// <summary>Its impact in the words the window uses: an error is high, a warning medium, and a suggestion low.</summary>
+    public string ImpactSaid => RecommendedActions.ImpactOf(Impact);
+
+    /// <summary>What it would take, from the lines counted: "3 lines", or "3 lines, for 2 of its 4 findings", or not measured.</summary>
+    public string EffortSaid => LinesToChange is not { } lines
+        ? RecommendedActions.NotMeasured
+        : ChangesCounted == Issues.Count
+            ? Lines(lines)
+            : $"{Lines(lines)}, for {ChangesCounted} of its {Issues.Count} findings";
+
+    private static string Lines(int count) => count == 1 ? "1 line" : $"{count} lines";
+}
+
+/// <summary>Turns what a check found into the actions that would fix it, the one that gives most back first.</summary>
+public static class RecommendedActions
+{
+    /// <summary>What the window says where Axiom has nothing to count.</summary>
+    public const string NotMeasured = "not measured";
+
+    /// <summary>A severity in the words the pages use for impact.</summary>
+    public static string ImpactOf(Severity severity) => severity switch
+    {
+        Severity.Error => "High",
+        Severity.Warning => "Medium",
+        _ => "Low",
+    };
+
+    /// <summary>
+    /// The actions that would fix these findings: one for each rule they were made by, each finding shown to follow from
+    /// another found put with that one's action. Ordered by the health they give back, then by how severe they are, then
+    /// by how many findings they fix, then by where the first of them is.
+    /// </summary>
+    public static IReadOnlyList<RecommendedAction> Of(IReadOnlyList<Finding> findings)
+    {
+        if (findings.Count == 0) return [];
+
+        var byId = findings.GroupBy(finding => finding.Id, StringComparer.Ordinal).ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+
+        // A finding that follows from another found is fixed by fixing that one: it is part of that one's action.
+        Finding FixedWith(Finding finding)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var cause = finding;
+            while (cause.CausedBy is { } relation && byId.TryGetValue(relation.RootId, out var root) && seen.Add(root.Id)) cause = root;
+            return cause;
+        }
+
+        var healthNow = HealthScore.Of(findings).Score;
+
+        return findings
+            .GroupBy(finding => KeyOf(FixedWith(finding)), StringComparer.Ordinal)
+            .Select(group =>
+            {
+                var issues = group
+                    .OrderBy(issue => ReferenceEquals(FixedWith(issue), issue) ? 0 : 1)
+                    .ThenBy(issue => issue.InNotebook?.Notebook ?? issue.File, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(issue => issue.Line ?? 0)
+                    .ToList();
+                var changes = issues.Where(issue => issue.Change is not null).Select(issue => issue.Change!).ToList();
+                var inThisAction = new HashSet<Finding>(issues, ReferenceEqualityComparer.Instance);
+                var others = findings.Where(finding => !inThisAction.Contains(finding)).ToList();
+
+                return new RecommendedAction(
+                    group.Key,
+                    issues[0].Title,
+                    issues.Min(issue => issue.Severity),
+                    issues.Max(issue => issue.Confidence),
+                    issues)
+                {
+                    HealthGain = HealthScore.Of(others).Score - healthNow,
+                    LinesToChange = changes.Count == 0 ? null : changes.Sum(change => Math.Max(change.RemovedCount, change.AddedCount)),
+                    ChangesCounted = changes.Count,
+                    FollowingFromAnother = issues.Count(issue => !ReferenceEquals(FixedWith(issue), issue)),
+                };
+            })
+            .OrderByDescending(action => action.HealthGain)
+            .ThenBy(action => action.Impact)
+            .ThenByDescending(action => action.Issues.Count)
+            .ThenBy(action => action.Issues[0].InNotebook?.Notebook ?? action.Issues[0].File, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(action => action.Issues[0].Line ?? 0)
+            .ToList();
+    }
+
+    /// <summary>What a finding's action is known by: its rule, or its title when no rule made it.</summary>
+    private static string KeyOf(Finding finding) => finding.RuleId is { Length: > 0 } rule ? rule : finding.Title;
+}
