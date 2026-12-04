@@ -69,6 +69,12 @@ public static class Suspicion
     public const string SecuritySignal = "potential security issue";
     public const string DataCorruptionSignal = "potential data corruption";
 
+    /// <summary>How the signal of a problem in a function whose names say money begins: the plan's potential financial error.</summary>
+    public const string FinancialErrorSignal = "potential financial error";
+
+    /// <summary>How the signal of a failure a run showed begins: the plan's proof of incorrectness.</summary>
+    public const string ProofOfIncorrectnessSignal = "proof of incorrectness";
+
     /// <summary>The plan's signals, each with its points, and the rules - by the end of their name - that show it.</summary>
     private static readonly (string Signal, int Points, string[] RuleEndings)[] SignalsByRule =
     [
@@ -153,14 +159,14 @@ public static class Suspicion
         switch (ShownBy(finding))
         {
             case FailureShown.ByARunOfWhatWasWorkedOut:
-                yield return new SuspicionSignal("proof of incorrectness, a run broke as worked out", line, 100);
+                yield return new SuspicionSignal($"{ProofOfIncorrectnessSignal}, a run broke as worked out", line, 100);
                 break;
             case FailureShown.ByATrial:
                 yield return new SuspicionSignal("behavioural contradiction", line, 20);
-                yield return new SuspicionSignal("proof of incorrectness, a trial's answer wrong", line, 100);
+                yield return new SuspicionSignal($"{ProofOfIncorrectnessSignal}, a trial's answer wrong", line, 100);
                 break;
             case FailureShown.ByTheProgramsRun:
-                yield return new SuspicionSignal("proof of incorrectness, the program's run stopped here", line, 100);
+                yield return new SuspicionSignal($"{ProofOfIncorrectnessSignal}, the program's run stopped here", line, 100);
                 break;
         }
 
@@ -175,7 +181,7 @@ public static class Suspicion
 
         // A problem in a function whose names say it handles money is the plan's potential financial error.
         if (finding.Severity is Severity.Error or Severity.Warning && Sensitivity.NamedIn(function).FirstOrDefault(kind => kind.Kind == "money") is { } money)
-            yield return new SuspicionSignal($"potential financial error, its names say money (`{money.Name}`)", line, FinancialErrorPoints);
+            yield return new SuspicionSignal($"{FinancialErrorSignal}, its names say money (`{money.Name}`)", line, FinancialErrorPoints);
     }
 
     /// <summary>
@@ -193,6 +199,23 @@ public static class Suspicion
             (namedForMoney && finding.Severity is Severity.Error or Severity.Warning ? FinancialErrorPoints : 0));
         if (DeepestNesting(function.Body) > DeepestNestingAllowed) points += DeepNestingPoints;
         return Math.Clamp(points, 0, 100);
+    }
+
+    /// <summary>
+    /// The first of the V8 plan's emergencies a function shows before anything is run, from the analysis's findings in it
+    /// alone - a potential security issue or potential data corruption its rule shows, or a potential financial error, a
+    /// problem in a function whose names say money - or null when it shows none. A proof of incorrectness needs a run.
+    /// </summary>
+    public static string? EmergencyBeforeAnyRun(IrFunction function, IReadOnlyList<AnalysisFinding> findingsInIt)
+    {
+        var problems = findingsInIt.Where(finding => finding.Kind != FindingKind.Syntax).ToList();
+        if (problems.SelectMany(finding => SignalsOfRule(finding.CheckId)).FirstOrDefault(signal => signal is SecuritySignal or DataCorruptionSignal) is { } shown)
+            return shown;
+
+        return problems.Any(finding => finding.Severity is Severity.Error or Severity.Warning) &&
+               Sensitivity.NamedIn(function).FirstOrDefault(kind => kind.Kind == "money") is { } money
+            ? $"{FinancialErrorSignal}, its names say money (`{money.Name}`)"
+            : null;
     }
 
     /// <summary>How many levels deep a block's ifs, loops, switches and trys nest; an else if counts at its if's own level.</summary>

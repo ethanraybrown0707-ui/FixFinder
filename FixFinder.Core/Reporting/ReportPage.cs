@@ -68,6 +68,9 @@ public sealed partial record ReportPage
     /// <summary>How suspicious each function of the file checked looks, the most first, with the signals it showed.</summary>
     public IReadOnlyList<string> Suspicion { get; init; } = [];
 
+    /// <summary>The V8 plan's escalation level of each function at the enhanced level or above, or lowered by verification, the highest first.</summary>
+    public IReadOnlyList<string> Escalation { get; init; } = [];
+
     /// <summary>Which functions of the file checked to look at first, the highest priority first, with each part and its weight.</summary>
     public IReadOnlyList<string> Priority { get; init; } = [];
 
@@ -232,6 +235,17 @@ public sealed partial record ReportPage
                 .Append("added up and kept from 0 to 100 - each read from what Axiom found: a finding's rule, a failing input worked out, a ")
                 .Append("run, a trial, a root cause followed, how deep its code nests.</p>\n<ul>\n");
             foreach (var suspicious in Suspicion) page.Append("<li>").Append(Prose(suspicious)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Escalation.Count > 0)
+        {
+            page.Append("<section class=\"escalation\">\n<h2>How far each function's analysis goes</h2>\n")
+                .Append("<p class=\"intro\">The V8 plan's escalation levels, from each function's suspicion: over 40 enhanced, over 60 deep, ")
+                .Append("over 80 proof. A security issue, data corruption, a problem in a function whose names say money, or a failure a run ")
+                .Append("showed puts a function at the proof level whatever its score, and a run or a trial that showed it safe can lower it. ")
+                .Append("Every failing input worked out in a function at the proof level before any run is run first, past the check's limit.</p>\n<ul>\n");
+            foreach (var escalated in Escalation) page.Append("<li>").Append(Prose(escalated)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }
 

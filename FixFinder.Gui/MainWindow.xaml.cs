@@ -779,6 +779,13 @@ public partial class MainWindow : Window
         SuspicionExpander.Visibility = suspicion.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Lists how far each function's analysis goes, the V8 plan's levels, closed until opened; hidden when none came to the enhanced level.</summary>
+    private void ShowEscalation(IReadOnlyList<string> escalation)
+    {
+        EscalationList.ItemsSource = escalation;
+        EscalationExpander.Visibility = escalation.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>Lists how often the program's own files have changed, closed until opened; hidden when it is in no git repository.</summary>
     private void ShowOftenChanged(IReadOnlyList<string> oftenChanged)
     {

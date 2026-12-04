@@ -190,6 +190,7 @@ public partial class MainWindow
         CriticalityExpander.Visibility = Visibility.Collapsed;
         _criticality = ([], null, []);
         SuspicionExpander.Visibility = Visibility.Collapsed;
+        EscalationExpander.Visibility = Visibility.Collapsed;
         PriorityExpander.Visibility = Visibility.Collapsed;
         CopyReportButton.IsEnabled = false;
         SaveReportButton.IsEnabled = false;
@@ -230,6 +231,7 @@ public partial class MainWindow
         ShowOftenChanged(report.OftenChanged);
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowSuspicion(report.Suspicion);
+        ShowEscalation(report.Escalation);
         ShowPriority(report.Priority, report.PriorityOutOf);
         ShowHistoricalRisk(report.HistoricalRisk);
         ShowCoverage(report.Coverage);
@@ -703,6 +705,7 @@ public partial class MainWindow
             CriticalityByFile = _criticality.ByFile,
             CriticalityMap = report.CriticalityMap,
             Suspicion = report.Suspicion,
+            Escalation = report.Escalation,
             Priority = report.Priority,
             PriorityOutOf = report.PriorityOutOf,
             HistoricalRisk = report.HistoricalRisk,

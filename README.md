@@ -388,6 +388,24 @@ many were left unrun: *7 failing inputs were worked out, more than the 6 a check
 at first - by their criticality and how suspicious the analysis found them, before any run - were run, and the other one
 was not*. It is closed until opened, and in a saved report and on the command line, as `priority:` lines, too.
 
+**How far each function's analysis goes**, beside them, is the V8 plan's escalation level of each function, from its
+suspicion: over 40 enhanced (level 2), over 60 deep (level 3), over 80 proof (level 4); any suspicion at all is standard
+(level 1), and none a quick scan (level 0), as the plan gives no line between those two. Four of the plan's six
+emergencies force the proof level whatever the score - a security issue, data corruption, a problem in a function whose
+names say money, and a failure a run showed; Axiom has no check for the other two, a credential leak and an
+authentication bypass. A run given every value worked out that went to its end, or a trial right in every answer, takes
+points off, and a function they lower says so: *`average` on line 1: level 3, deep - suspicion 75 - lowered by what
+verification showed, from level 4, proof*. Only functions at the enhanced level or above, or lowered, are listed, at most
+5. The level does more than describe: before anything is run, every failing input worked out in a function at the proof
+level is run first, and every one of them, past the 6 a check runs and up to the 24 of a deep check. In a Python file
+whose two functions each divide by the lengths of four lists they are given - four failing inputs worked out and four
+divisions by what can be 0 in each, 180 points before any run, kept at 100 - the eight failing inputs were all run: *8 of the failing inputs worked out were in functions at the V8
+plan's proof level before any run, so they were run first, every one of them - 2 more than the 6 a check runs*. A Python
+failing input gives a function only the values it was worked out for, so `ratio(total, parts)` called with `parts=[]`
+alone stops for the missing `total` and shows nothing; `mean(values)`, given `values=[]`, broke as worked out, and that
+proof of incorrectness put it at level 4. It is closed until opened, and in a saved report and on the command line, as
+`escalation:` lines.
+
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
 changed most first: *`grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20*. The code worked on most is

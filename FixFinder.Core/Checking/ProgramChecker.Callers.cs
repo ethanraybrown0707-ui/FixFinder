@@ -54,25 +54,60 @@ public sealed partial class ProgramChecker
     }
 
     /// <summary>
-    /// How high each analysis finding's function comes in which to look at first before any run, so that its failing input
-    /// is run in that order when there are more than a check runs.
+    /// The order the failing inputs worked out are run in, and how many are run, the V8 plan's proof prioritisation: those in
+    /// functions at the proof level before any run first, and every one of them, past the check's limit, up to a deep
+    /// check's; then the rest by how high their function comes in which to look at first, as many as the check's limit
+    /// allows. Says how many ran past the limit, and how many were not run.
     /// </summary>
-    private Func<Analysis.Checks.AnalysisFinding, int> RunFirstIn(IrProgram program, IReadOnlyList<Analysis.Checks.AnalysisFinding> findings)
+    private (Func<Analysis.Checks.AnalysisFinding, int> RunFirst, int MostRuns) RunsFor(
+        IrProgram program, IReadOnlyList<Analysis.Checks.AnalysisFinding> findings, Func<Analysis.Checks.AnalysisFinding, bool> runnable)
     {
         CallGraph graph;
         lock (_gate) graph = _callGraph?.Graph ?? CallGraph.Of(program);
-        return Priority.BeforeAnyRun(program, graph, findings);
+        var priorityOf = Priority.BeforeAnyRun(program, graph, findings);
+        var atProof = Escalation.AtProofBeforeAnyRun(program, findings);
+
+        // A priority is at most 100, so a run at the proof level always comes before every other.
+        const int ProofFirst = 1000;
+        int RunFirst(Analysis.Checks.AnalysisFinding finding) => (atProof(finding) ? ProofFirst : 0) + priorityOf(finding);
+
+        var proofRuns = findings.Count(finding => runnable(finding) && atProof(finding));
+        var mostRuns = Math.Max(Limits.FailingInputsRun, Math.Min(proofRuns, CheckLimits.Deep.FailingInputsRun));
+        NoteRunsChosen(findings.Count(runnable), proofRuns, mostRuns);
+        return (RunFirst, mostRuns);
     }
 
-    /// <summary>Says how many failing inputs worked out were not run, when there were more than a check runs.</summary>
-    private void NoteRunsLeftOut(IReadOnlyList<Analysis.Checks.AnalysisFinding> findings, Func<Analysis.Checks.AnalysisFinding, bool> runnable, int mostRuns)
+    /// <summary>
+    /// Says how many failing inputs worked out ran past the check's limit, being in functions at the proof level, and how
+    /// many were not run, when there were more than were run.
+    /// </summary>
+    private void NoteRunsChosen(int workedOut, int proofRuns, int mostRuns)
     {
-        var workedOut = findings.Count(runnable);
+        var run = Math.Min(workedOut, mostRuns);
+        if (run > Limits.FailingInputsRun)
+            Note($"{proofRuns} of the failing inputs worked out were in functions at the V8 plan's proof level before any run, so they were run first, " +
+                 $"{(proofRuns <= mostRuns ? "every one of them" : $"the first {mostRuns} of them")} - {run - Limits.FailingInputsRun} more than the " +
+                 $"{Limits.FailingInputsRun} a check runs.");
+
         if (workedOut <= mostRuns) return;
 
         var leftOut = workedOut - mostRuns == 1 ? "the other one was not" : $"the other {workedOut - mostRuns} were not";
         Note($"{workedOut} failing inputs were worked out, more than the {mostRuns} a check runs, so the {mostRuns} in the functions to look at " +
-             $"first - by their criticality and how suspicious the analysis found them, before any run - were run, and {leftOut}.");
+             $"first - {(proofRuns > 0 ? "those at the proof level, then the others " : "")}by their criticality and how suspicious the analysis " +
+             $"found them, before any run - were run, and {leftOut}.");
+    }
+
+    /// <summary>
+    /// The V8 plan's escalation level of each function of the file checked at the enhanced level or above, or lowered by
+    /// what verification showed, in words, the highest first. Nothing when the code was not read, or no function came to that.
+    /// </summary>
+    private IReadOnlyList<string> EscalationNow(string? chosenFile)
+    {
+        lock (_gate)
+        {
+            if (_callGraph is not { } read) return [];
+            return [.. Escalation.Of(Suspicion.Measured(read.Program, [.. _findings], _recognised), chosenFile).Select(function => function.Said)];
+        }
     }
 
     /// <summary>

@@ -1656,6 +1656,21 @@
                                             </ItemsControl>
                                         </Expander>
 
+                                        <!-- How far each function's analysis goes, the V8 plan's escalation levels: closed until opened. -->
+                                        <Expander x:Name="EscalationExpander" AutomationProperties.AutomationId="EscalationExpander" IsExpanded="False" Visibility="Collapsed"
+                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                                  Header="How far each function's analysis goes"
+                                                  ToolTip="The V8 plan's escalation levels, from each function's suspicion: over 40 enhanced, over 60 deep, over 80 proof. A security issue, data corruption, a problem in a function whose names say money, or a failure a run showed puts a function at the proof level whatever its score; a run or a trial that showed it safe can lower it.">
+                                            <ItemsControl x:Name="EscalationList" AutomationProperties.AutomationId="EscalationList" Focusable="False" Margin="0,6,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Expander>
+
                                         <!-- Which functions to look at first, the V8 plan's priority: closed until opened. -->
                                         <Expander x:Name="PriorityExpander" AutomationProperties.AutomationId="PriorityExpander" IsExpanded="False" Visibility="Collapsed"
                                                   Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
