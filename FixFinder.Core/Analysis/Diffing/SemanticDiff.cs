@@ -121,7 +121,9 @@ public static class SemanticDiff
             Scopes.Volatile(program, function), new Dictionary<string, IrType>())
         {
             KeepEnds = true,
-            MostTime = TimeSpan.FromMilliseconds(400),
+            // Counted, not timed, like each function's own search: about the 400 ms of work this comparison was given
+            // before, on the computer it was set on.
+            MostWork = 75_000,
             OwnTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal),
             Addresses = HandedAddresses.Of(function, program),
         }.Explore();

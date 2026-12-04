@@ -432,9 +432,10 @@ call themselves, when it did; and what the program printed against what you said
 looked for*: a program read as it was saved and not built or run, or one that did not build or could not be started; a
 file too large to read, or the files past the 200 it reads; a language whose values it does not follow - Ruby, PHP,
 TypeScript and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
-read; a logic check that gave up reading a file; functions it recognised but did not call; and, with no expected output
-given, whether the program prints the right answers. It is closed until opened, and in a saved report and on the command
-line, as `looked for:` and `not looked for:` lines, too.
+read; functions not followed one path at a time, or only part of the way, because the work or time a check gives that
+ran out first; a logic check that gave up reading a file; functions it recognised but did not call; and, with no
+expected output given, whether the program prints the right answers. It is closed until opened, and in a saved report
+and on the command line, as `looked for:` and `not looked for:` lines, too.
 
 **Evidence**, under the notes as well, numbers everything the check saw that a finding can rest on, once each: what the
 compiler said; what the program's own run did where it stopped, or printed what it should not; each change to a copy
@@ -2480,8 +2481,13 @@ fractions, with branching for whole numbers.
 - Dividing by a number someone types is reported with the number that breaks it.
 
 A loop is followed as many times as its bound when the code shows one (`for i in range(10)`, `for (i = 0; i < n; i++)`
-with `n` known), and a few times otherwise. A search cut short like that never drops a finding. Paths, steps and time
-are all capped - a quarter of a second per function, five seconds per program - so a large program still checks quickly.
+with `n` known), and a few times otherwise. A search cut short like that never drops a finding. Paths, steps and the
+solver's work are all capped - 256 paths, 20,000 steps and 50,000 constraints handed to the solver for each function,
+counting a question's constraints again for each branch the solver takes, and 1,000,000 for the whole program - so a
+large program still checks quickly. The work is counted, not timed, so a slow or busy computer finds what a fast one
+does, only later: on the computer the limits were set on, an AMD Ryzen 9 270, 50,000 was about a quarter of a second's
+work and 1,000,000 about five seconds'. Time is only a guard - ten seconds for one function, a minute for the whole
+check - and when it stops a search, *Not looked for* says so.
 
 Each of these findings also shows **the lines that decide it**, found by **program slicing**: working backwards from the
 value that goes wrong, through the assignments that can reach it and the conditions that decide whether they run. For

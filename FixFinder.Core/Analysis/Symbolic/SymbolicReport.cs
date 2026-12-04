@@ -106,6 +106,15 @@ public sealed class SymbolicReport
 
     public int Paths { get; internal set; }
 
+    /// <summary>The work the search did: the constraints handed to the solver, as <see cref="SymbolicExecutor.MostWork"/> counts them.</summary>
+    public long Work { get; internal set; }
+
+    /// <summary>
+    /// The search was stopped by its time guard, not by its paths, steps or work - so a faster or less busy computer could
+    /// have followed it further.
+    /// </summary>
+    public bool StoppedForTime { get; internal set; }
+
     public Dictionary<(string Check, SourceSpan Span), Outcome> Outcomes { get; } = [];
 
     /// <summary>Every expression some path evaluated; one that is missing is on no feasible path.</summary>

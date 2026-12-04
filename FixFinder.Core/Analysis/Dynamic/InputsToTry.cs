@@ -72,9 +72,10 @@ public static class InputsToTry
             isPython ? new Dictionary<string, IrType>() : AbstractChecks.DeclaredTypes(body))
         {
             KeepEnds = true,
-            // The executor's steps and paths are what bound the work; the time is only a guard, and a long one, so how busy
-            // the computer is does not decide how many of the ways through are found.
-            MostTime = TimeSpan.FromSeconds(10),
+            // The executor's steps and paths are what bound this search, as they did before the solver's work was counted
+            // too; the time is only the executor's guard, a long one, so how busy the computer is does not decide how many
+            // of the ways through are found.
+            MostWork = long.MaxValue,
             OwnTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal),
         }.Explore();
         if (report.Symbols is not { } symbols) return ([], []);

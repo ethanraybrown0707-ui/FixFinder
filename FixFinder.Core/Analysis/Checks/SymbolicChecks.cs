@@ -22,7 +22,9 @@ public static class SymbolicChecks
         "analysis-division-by-zero", "analysis-null-used", "analysis-index-out-of-range", "analysis-empty-collection",
     };
 
-    public static IEnumerable<AnalysisFinding> Refine(ControlFlowGraph graph, Evaluator evaluator, IReadOnlyList<AnalysisFinding> found, SourceText source)
+    /// <param name="following">What following paths has come to so far in this check of the program, to add this search to.</param>
+    public static IEnumerable<AnalysisFinding> Refine(ControlFlowGraph graph, Evaluator evaluator, IReadOnlyList<AnalysisFinding> found, SourceText source,
+        PathFollowing? following = null)
     {
         var report = new SymbolicExecutor(graph, evaluator.Language, evaluator.Locals ?? new HashSet<string>(), evaluator.Volatile, evaluator.DeclaredTypes)
         {
@@ -30,6 +32,7 @@ public static class SymbolicChecks
             OwnTypes = evaluator.OwnTypes,
             Addresses = evaluator.Addresses,
         }.Explore();
+        following?.Add(report);
         var refined = new List<AnalysisFinding>();
 
         foreach (var finding in found)

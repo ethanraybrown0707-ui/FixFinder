@@ -16,9 +16,6 @@ public static partial class AbstractChecks
 {
     public const string FoundBy = "abstract interpretation";
 
-    /// <summary>How long following paths may add to checking one program; functions past it keep what abstract interpretation found.</summary>
-    private static readonly TimeSpan SymbolicBudget = TimeSpan.FromSeconds(5);
-
     /// <summary>How many times the functions' summaries are worked out again from each other's; enough for a chain of calls.</summary>
     private const int SummaryRounds = 3;
 
@@ -26,11 +23,16 @@ public static partial class AbstractChecks
     /// What earlier checks found in each function. A function whose code, and the code it depends on, is unchanged keeps
     /// what was found in it before; the rest are analysed afresh, and the checks across the whole program always run.
     /// </param>
-    public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null)
+    /// <param name="following">
+    /// The limits on following each function's paths in this check, and what it came to: the work done, and the functions
+    /// left at what abstract interpretation found. The usual limits when not given.
+    /// </param>
+    public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null, PathFollowing? following = null)
     {
         var findings = new List<AnalysisFinding>();
         var keys = cache is null ? null : AnalysisCache.KeysFor(program, source);
-        var symbolic = System.Diagnostics.Stopwatch.StartNew();
+        var checking = System.Diagnostics.Stopwatch.StartNew();
+        following ??= new PathFollowing();
         var targets = new CallTargets(program);
         var effects = new Effects(program, targets);
         var ownTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal);
@@ -63,7 +65,7 @@ public static partial class AbstractChecks
 
         // Summaries are only needed to analyse a function afresh; when every function was analysed before with the same
         // code, there is nothing to work them out for.
-        var allKnown = keys is not null && functions.All(f => cache!.TryGet(keys[f.Function], canRefine: true, out _));
+        var allKnown = keys is not null && functions.All(f => cache!.TryGet(keys[f.Function], canRefine: true, out _, out _));
 
         for (var round = 0; round < SummaryRounds && !allKnown; round++)
         {
@@ -80,23 +82,27 @@ public static partial class AbstractChecks
         }
 
         var (reused, analysed) = (0, 0);
+        following.Functions = functions.Count;
 
         foreach (var (function, evaluator, graph) in functions)
         {
-            var canRefine = symbolic.Elapsed < SymbolicBudget;
-            if (keys is not null && cache!.TryGet(keys[function], canRefine, out var before))
+            var canRefine = following.CanFollow(checking.Elapsed);
+            if (keys is not null && cache!.TryGet(keys[function], canRefine, out var before, out var refinedBefore))
             {
                 findings.AddRange(before);
+                if (!refinedBefore) following.NotFollowed(checking.Elapsed);
                 reused++;
                 continue;
             }
+
+            if (!canRefine) following.NotFollowed(checking.Elapsed);
 
             var fixpoint = Fixpoint.Run(graph, evaluator, StartOf(function, evaluator));
 
             var local = new List<AnalysisFinding>();
             new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf).Run();
 
-            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source) : local;
+            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source, following) : local;
             var uncaught = CaughtFailures.Uncaught(refined, function, program, evaluator.DeclaredTypes).ToList();
 
             var found = WithSlices(graph, uncaught).Select(finding => finding with { Function = function.FullName }).ToList();

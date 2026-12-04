@@ -54,6 +54,31 @@ public sealed record Coverage(IReadOnlyList<string> LookedFor, IReadOnlyList<str
         (wrong == 0 ? (called == 1 ? "it gave the right answer each time." : "each gave the right answer each time.")
             : $"{wrong} of them gave a wrong answer{(called > wrong ? $", and the other {called - wrong} the right one each time" : "")}.");
 
+    /// <summary>
+    /// What following the code one path at a time left out, when a limit came first: the functions not followed because
+    /// the program's work ran out, those not followed because the check's time guard did, and those whose own search the
+    /// time guard stopped part of the way - the last two being the only ones a faster or less busy computer would change.
+    /// </summary>
+    public static string PathsNotFollowedSaid(int functions, int notFollowedForWork, int notFollowedForTime, int searchesStoppedForTime, long mostWork)
+    {
+        var left = new List<string>();
+        if (notFollowedForWork > 0)
+            left.Add($"{notFollowedForWork} of its {functions} functions and blocks of top-level code were not followed, as the solver's work one check may do - " +
+                     $"{mostWork.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} constraints handed to it - ran out before them");
+        if (notFollowedForTime > 0)
+            left.Add($"{notFollowedForTime} {(notFollowedForWork > 0 ? "more" : $"of its {functions} functions and blocks of top-level code")} were not followed, " +
+                     "as the time the check may take ran out before them - a faster or less busy computer would follow them");
+        if (searchesStoppedForTime > 0)
+            left.Add($"{Count(searchesStoppedForTime, "function")} {(searchesStoppedForTime == 1 ? "was" : "were")} followed only part of the way, stopped by the " +
+                     "time one function's search may take rather than by its work - a faster or less busy computer would follow " +
+                     $"{(searchesStoppedForTime == 1 ? "it" : "them")} further");
+
+        var unfollowed = notFollowedForWork + notFollowedForTime > 0
+            ? " What was found in a function not followed has no inputs that make it fail, and a possible mistake no path reaches is not dropped."
+            : "";
+        return $"Following the code one path at a time: {string.Join("; ", left)}.{unfollowed}";
+    }
+
     /// <summary>The files, by name - "grades.py", "grades.py and stats.py" - or counted when there are more than <see cref="MostNamed"/>.</summary>
     public static string FilesSaid(IReadOnlyList<string> files)
     {

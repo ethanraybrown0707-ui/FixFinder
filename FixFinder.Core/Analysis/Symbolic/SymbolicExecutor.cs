@@ -36,6 +36,7 @@ public sealed partial class SymbolicExecutor
     private readonly Stack<Path> _pending = new();
     private readonly HashSet<string> _seen = [];
     private int _steps;
+    private long _constraintsAsked;
     private readonly System.Diagnostics.Stopwatch _clock = new();
 
     public SymbolicExecutor(ControlFlowGraph graph, SourceLanguage language, IReadOnlySet<string> locals, IReadOnlySet<string> volatileNames,
@@ -96,8 +97,22 @@ public sealed partial class SymbolicExecutor
 
     public int MostSteps { get; init; } = 20_000;
 
-    /// <summary>How long one function may be followed; past it the report is incomplete, like any other budget.</summary>
-    public TimeSpan MostTime { get; init; } = TimeSpan.FromMilliseconds(250);
+    /// <summary>
+    /// The most work following one function may do: the constraints handed to the solver, counted in every question the
+    /// search asks it and again in every branch the solver takes. Past it the report is incomplete, like any other limit.
+    /// It is counted, not timed, so how fast or busy the computer is does not decide what is found: 50,000 was about a
+    /// quarter of a second's work on the computer it was set on, an AMD Ryzen 9 270.
+    /// </summary>
+    public long MostWork { get; init; } = 50_000;
+
+    /// <summary>
+    /// How long one function may be followed whatever its work - only a guard, long enough that the paths, steps and work
+    /// end a search first. A search it stops says so in <see cref="SymbolicReport.StoppedForTime"/>.
+    /// </summary>
+    public TimeSpan MostTime { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The work done so far, counted as <see cref="MostWork"/> counts it.</summary>
+    private long Work => _constraintsAsked + _solver.ConstraintsWorkedOn;
 
     /// <summary>Whether a call runs one of the program's own functions whose summary says it can return null.</summary>
     public Func<Call, bool>? MayReturnNull { get; init; }
@@ -188,7 +203,7 @@ public sealed partial class SymbolicExecutor
 
         while (_pending.Count > 0)
         {
-            if (_report.Paths >= MostPaths || _steps >= MostSteps || _clock.Elapsed > MostTime)
+            if (_report.Paths >= MostPaths || _steps >= MostSteps || Work >= MostWork || OutOfTime())
             {
                 _report.Complete = false;
                 break;
@@ -199,7 +214,16 @@ public sealed partial class SymbolicExecutor
         }
 
         _report.Symbols = _symbols;
+        _report.Work = Work;
         return _report;
+    }
+
+    /// <summary>Whether the time guard has run out - noted in the report, as the one limit the computer's speed decides.</summary>
+    private bool OutOfTime()
+    {
+        if (_clock.Elapsed < MostTime) return false;
+        _report.StoppedForTime = true;
+        return true;
     }
 
     private void End(Path path, IReadOnlyList<Constraint> constraints, EndKind kind, SymbolicValue? value, string? detail, IReadOnlyList<Constraint>? failing = null)
@@ -274,7 +298,7 @@ public sealed partial class SymbolicExecutor
 
             while (path.Instruction < block.Instructions.Count)
             {
-                if (++_steps > MostSteps || _clock.Elapsed > MostTime)
+                if (++_steps > MostSteps || Work >= MostWork || OutOfTime())
                 {
                     _report.Complete = false;
                     return;
@@ -621,6 +645,7 @@ public sealed partial class SymbolicExecutor
     {
         if (constraints.Count == 0) return new SolverResult(Verdict.Satisfiable, new Dictionary<int, Rational>());
 
+        _constraintsAsked += constraints.Count;
         var key = string.Join(" & ", constraints.Select(c => c.ToString()).Order(StringComparer.Ordinal));
         if (!_solved.TryGetValue(key, out var result))
         {

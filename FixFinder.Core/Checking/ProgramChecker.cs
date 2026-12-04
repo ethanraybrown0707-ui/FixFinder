@@ -2305,7 +2305,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                      "Check it with its language to compile or run it, which reports the mistake with a fix.");
             }
 
-            var findings = AbstractChecks.Run(program, new SourceText(), Cache);
+            var following = new PathFollowing();
+            var findings = AbstractChecks.Run(program, new SourceText(), Cache, following);
+            if (following.AnythingLeft)
+                NotLookedFor(CoveragePart.Values, Coverage.PathsNotFollowedSaid(following.Functions, following.NotFollowedForWork, following.NotFollowedForTime,
+                    following.SearchesStoppedForTime, following.MostWork));
 
             // Functions written twice - the same lines but for their own names - with one in the file that was chosen; and
             // classes of 250 methods or more in it.
