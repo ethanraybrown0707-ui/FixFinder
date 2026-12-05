@@ -17,8 +17,9 @@ public sealed record CalledBy(IrFunction Caller, SourceSpan At, IrFunction? Thro
 /// file of the program has imported. A call it leaves unresolved - two functions of one name, a name given another value,
 /// a function handed in as a value - is not in the graph, so the graph holds only calls that are certainly made where the
 /// code says; a function calling itself is left out, as that reaches nothing beyond it. A call inside a Python
-/// comprehension is one the function it is written in makes, [mark(v) for v in values] a call of mark - but not one
-/// through the comprehension's own variable, f(v) for f in steps.
+/// comprehension or lambda is one the function it is written in makes - [mark(v) for v in values] and key=lambda v:
+/// mark(v) are calls of mark - but not one through the comprehension's own variable or the lambda's parameter, f(v) for
+/// f in steps or lambda f: f(1).
 /// </summary>
 public sealed class CallGraph
 {
@@ -54,7 +55,7 @@ public sealed class CallGraph
             {
                 var call = (Call)expression;
 
-                // A call in a comprehension through one of its own variables - f(x) for f in steps - runs a value, not a function named so.
+                // A call through a comprehension's own variable or a lambda's parameter - f(x) for f in steps, lambda f: f(1) - runs a value, not a function named so.
                 if (boundAround.Count > 0 && NameItStartsFrom(call.Callee) is { } name && boundAround.Contains(name)) continue;
                 if (targets.Resolve(call, function, locals) is not { } target || ReferenceEquals(target.Function, function)) continue;
                 calls.Add(new CallMade(function, target.Function, call.Span));

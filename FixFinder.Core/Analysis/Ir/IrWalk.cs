@@ -80,9 +80,10 @@ public static class IrWalk
 
     /// <summary>
     /// Every expression inside an expression, as <see cref="Within"/> gives them, and also those in the code a construct
-    /// keeps apart from its value - a Python comprehension's element, conditions and later lists - in the order written,
-    /// each with the names the constructs around it bind for itself: a comprehension's own variables, which mean those
-    /// and not anything of the function's when that code names them. Elsewhere the set is empty.
+    /// keeps apart from its value - a Python comprehension's element, conditions and later lists, a Python lambda's body -
+    /// in the order written, each with the names the constructs around it bind for themselves: a comprehension's own
+    /// variables and a lambda's parameters, which mean those and not anything of the function's when that code names
+    /// them. Elsewhere the set is empty.
     /// </summary>
     public static IEnumerable<(Expr Expression, IReadOnlySet<string> BoundAround)> WithinAndApart(Expr expression) => WithinAndApart(expression, NothingBound);
 
@@ -91,7 +92,7 @@ public static class IrWalk
         if (expression is not Opaque { Apart.Count: > 0 } opaque)
             return Children(expression).SelectMany(child => WithinAndApart(child, boundAround)).Prepend((expression, boundAround));
 
-        // A comprehension's first list runs where it is written; the rest runs inside it, where its own variables are bound.
+        // A comprehension's first list runs where it is written; the rest, and a lambda's body, run inside, where their own names are bound.
         var boundInside = boundAround.Concat(opaque.BoundApart).ToHashSet(StringComparer.Ordinal);
         return opaque.Parts.Select(part => (Expression: part, Bound: boundAround))
             .Concat(opaque.Apart.Select(apart => (Expression: apart, Bound: (IReadOnlySet<string>)boundInside)))

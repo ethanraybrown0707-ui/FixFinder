@@ -289,6 +289,72 @@ public class CallGraphTests : IDisposable
         Assert.Equal([(IrFunction.ModuleBody, 8)], graph.CallsInto(Named(program, "run")).Select(call => (call.Caller.Name, call.At.Line)));
     }
 
+    /// <summary>
+    /// A call written inside a lambda is one the function it is written in makes: mark, called only from the key report
+    /// sorts by, was found called from nowhere, as the reader kept nothing of a lambda.
+    /// </summary>
+    [Fact]
+    public async Task ACallInsideALambdaIsMadeByTheFunctionItIsWrittenIn()
+    {
+        var read = await ReadAsync("sorting.py", """
+            def mark(value):
+                return value * 2
+
+            def report(values):
+                return sorted(values, key=lambda value: mark(value))
+
+            print(report(list(range(12))))
+            """);
+        if (read is null) return;
+        var (program, path) = read.Value;
+        var graph = CallGraph.Of(program);
+
+        var call = Assert.Single(graph.CallsInto(Named(program, "mark")));
+        Assert.Equal(("report", 5), (call.Caller.Name, call.At.Line));
+        Assert.Equal(["`mark` on line 1: called from 1 place, by `report`, and through it by 1 more"], graph.MostReliedOn(program, path));
+    }
+
+    /// <summary>
+    /// A comprehension inside a lambda and a lambda inside a comprehension make their calls; one through a lambda's own
+    /// parameter - named, *args or **options, or a name a comprehension around it binds - does not call the function of
+    /// that name, while one through a name only the function holds still does.
+    /// </summary>
+    [Fact]
+    public async Task LambdasAndComprehensionsInsideEachOtherMakeTheirCalls()
+    {
+        var read = await ReadAsync("lambdas.py", """
+            def mark(value):
+                return value * 2
+
+            def step(value):
+                return value + 1
+
+            def apply(steps, values):
+                return [list(map(lambda step: step(value), steps)) for value in values]
+
+            def each(values):
+                return list(map(lambda value: [mark(cell) for cell in range(value)], values))
+
+            def later(values):
+                return [lambda: step(value) for value in values]
+
+            def collect(handler):
+                return handler(lambda *step, **mark: mark(step))
+
+            def counted(handler):
+                return handler(lambda *args, **options: mark(len(args) + len(options)))
+
+            print(apply([step], [1]), each([2]), later([3]), collect(lambda callback: callback()), counted(lambda callback: callback()))
+            """);
+        if (read is null) return;
+        var (program, _) = read.Value;
+
+        Assert.Equal([(IrFunction.ModuleBody, "apply", 22), (IrFunction.ModuleBody, "each", 22), (IrFunction.ModuleBody, "later", 22),
+                      (IrFunction.ModuleBody, "collect", 22), (IrFunction.ModuleBody, "counted", 22),
+                      ("each", "mark", 11), ("later", "step", 14), ("counted", "mark", 20)],
+                     CallGraph.Of(program).Calls.Select(call => (call.Caller.Name, call.Callee.Name, call.At.Line)));
+    }
+
     /// <summary>A finding the check makes in a function is given what calls it, in the report and on the saved page.</summary>
     [Fact]
     public async Task AFindingInAFunctionSaysWhatCallsIt()

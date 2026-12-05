@@ -118,10 +118,11 @@ public sealed record Opaque(SourceSpan Span, string What, IReadOnlyList<Expr> Pa
     /// <summary>
     /// Code the construct runs that is kept out of <see cref="Parts"/>, because it runs with names of the construct's own
     /// and no analysis is to take it as part of the value: a Python comprehension's element, its conditions and the lists
-    /// of its later fors. Only <see cref="IrWalk.WithinAndApart"/> visits it, to find the calls a program makes.
+    /// of its later fors, and a Python lambda's body. Only <see cref="IrWalk.WithinAndApart"/> visits it, to find the calls
+    /// a program makes.
     /// </summary>
     public IReadOnlyList<Expr> Apart { get; init; } = [];
 
-    /// <summary>The names the construct binds for the code <see cref="Apart"/>: a comprehension's own variables.</summary>
+    /// <summary>The names the construct binds for the code <see cref="Apart"/>: a comprehension's own variables, a lambda's parameters.</summary>
     public IReadOnlyList<string> BoundApart { get; init; } = [];
 }

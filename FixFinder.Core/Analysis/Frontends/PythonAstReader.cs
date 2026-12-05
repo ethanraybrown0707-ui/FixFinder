@@ -573,7 +573,16 @@ internal sealed class PythonAstReader(string file)
                 };
 
             case "Lambda":
-                return Opaque.Of(span, "lambda");
+                // Its value is a function no analysis follows. Its body is kept apart with its parameters, so the calls in it
+                // count as the function it is written in making them; its defaults, as a def's, are not looked in for calls.
+                var lambdaArguments = Field(node, "args")!.Value;
+                var lambdaParameters = Items(lambdaArguments, "posonlyargs").Concat(Items(lambdaArguments, "args")).Concat(Items(lambdaArguments, "kwonlyargs"))
+                    .Concat(new[] { Field(lambdaArguments, "vararg"), Field(lambdaArguments, "kwarg") }.OfType<JsonElement>());
+                return new Opaque(span, "lambda", [])
+                {
+                    Apart = [Expression(Field(node, "body")!.Value)],
+                    BoundApart = [.. lambdaParameters.Select(parameter => Text(parameter, "arg"))],
+                };
 
             case "Starred":
                 return Opaque.Of(span, "unpacked", Expression(Field(node, "value")!.Value));

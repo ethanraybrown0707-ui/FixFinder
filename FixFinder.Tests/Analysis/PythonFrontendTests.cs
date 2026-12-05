@@ -76,6 +76,27 @@ public class PythonFrontendTests : IDisposable
         Assert.Equal(["<list comprehension>", "values"],IrWalk.Statements(doubled.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).Select(IrText.Of));
     }
 
+    /// <summary>
+    /// A lambda is still a function whose value no analysis follows, holding nothing; its body is kept apart with every
+    /// kind of parameter it takes - for the calls in it - where no analysis of the function around it walks.
+    /// </summary>
+    [Fact]
+    public async Task ALambdaKeepsItsBodyApartFromItsValue()
+    {
+        if (await Read("def order(values):\n    return sorted(values, key=lambda value, *rest, scale=2, **options: mark(value) * scale)\n") is not { } program) return;
+
+        var order = program.Functions.Single(function => function.Name == "order");
+        var sorting = Assert.IsType<Call>(Assert.IsType<Return>(Assert.Single(order.Body)).Value);
+        var lambda = Assert.IsType<Opaque>(Assert.Single(sorting.Arguments, argument => argument.Name == "key").Value);
+        Assert.Equal("lambda", lambda.What);
+        Assert.Empty(lambda.Parts);
+        Assert.Equal(["mark(value) * scale"], lambda.Apart.Select(IrText.Of));
+        Assert.Equal(["value", "scale", "rest", "options"], lambda.BoundApart);
+
+        // What the analyses walk is what it was: the call to sorted and its list, and nothing of the lambda's.
+        Assert.Equal(["sorted", "values"], IrWalk.Statements(order.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
+    }
+
     [Fact]
     public async Task AndOrAndNotBecomeOneSimpleTestPerBranch()
     {
