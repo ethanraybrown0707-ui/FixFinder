@@ -53,11 +53,11 @@ public static partial class GoConfirmation
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, IrProgram program, string go,
         CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null, int mostRuns = MostRuns)
     {
-        var runs = RunsChosen.Of(findings, Runnable, priorityOf, mostRuns)
-            .Select(async item => (item.Index, Shown: await TryAsync(item.Finding, program, go, cancellationToken)));
+        var runs = await RunsAtOnce.EachAsync(RunsChosen.Of(findings, Runnable, priorityOf, mostRuns),
+            async item => (item.Index, Shown: await TryAsync(item.Finding, program, go, cancellationToken)), cancellationToken);
 
         var confirmed = findings.ToList();
-        foreach (var (index, shown) in await Task.WhenAll(runs))
+        foreach (var (index, shown) in runs)
         {
             if (shown is { Confirmed: { } evidence }) confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
             else if (shown is { WentToItsEnd: { } wentToItsEnd }) confirmed[index] = Contest.Against(confirmed[index], wentToItsEnd);

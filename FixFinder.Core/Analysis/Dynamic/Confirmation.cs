@@ -44,11 +44,11 @@ public static partial class Confirmation
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, string interpreter,
         CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null, int mostRuns = MostRuns)
     {
-        var runs = RunsChosen.Of(findings, Runnable, priorityOf, mostRuns)
-            .Select(async item => (item.Index, Shown: await TryAsync(item.Finding, interpreter, cancellationToken)));
+        var runs = await RunsAtOnce.EachAsync(RunsChosen.Of(findings, Runnable, priorityOf, mostRuns),
+            async item => (item.Index, Shown: await TryAsync(item.Finding, interpreter, cancellationToken)), cancellationToken);
 
         var confirmed = findings.ToList();
-        foreach (var (index, shown) in await Task.WhenAll(runs))
+        foreach (var (index, shown) in runs)
         {
             if (shown is not { } seen) continue;
 

@@ -2748,7 +2748,8 @@ A check of a program does all of this, as far as its language allows - Python, J
    change in the program's behaviour worked out by reading the code before and after them, and up to 3 have their file
    read again with them made, to find which of the other findings each removes.
 6. **Tries what it predicted for real**, in Python, Java, Go and JavaScript: a crash the analyses predict is run with
-   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first, and with
+   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first, no more
+   of them going at once than the computer has processors and each one's time counted from when it starts, and with
    more predicted than that, those in the functions to look at first are run and the check says how many were not - and a
    Python, Java or C# program that asks questions is given an answer for each way through it, up to 6 sets of answers,
    10 seconds each - a Java or C# one once it has built, and a sort, a reversal, a test of order, a search - for a
