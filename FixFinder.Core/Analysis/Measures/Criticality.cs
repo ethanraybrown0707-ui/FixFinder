@@ -20,11 +20,36 @@ public sealed record FunctionCriticality(IrFunction Function, int Score, string 
         string.Join(", ", Parts.Select(part => $"{part.Measured} ({part.Points} of {part.Most})"));
 }
 
-/// <summary>One function on the importance map: its name as the report writes it, its line, its score and its band.</summary>
+/// <summary>
+/// What the V8 plan's heat map shows beside a function's criticality, from a check: its suspicion and its priority, each out
+/// of 100, how many of the check's findings are in it, and how sure Axiom is of the surest of them - null when none is.
+/// </summary>
+public sealed record HeatBeside(int Suspicion, int Priority, int Findings, Checking.Confidence? Surest)
+{
+    /// <summary>As the map says it: "suspicion 95, priority 57, 2 findings, the surest certain" - "no finding" when none is in it.</summary>
+    public string Said =>
+        $"suspicion {Suspicion}, priority {Priority}, " +
+        (Surest is { } surest ? $"{Findings} {(Findings == 1 ? "finding" : "findings")}, the surest {surest.ToString().ToLowerInvariant()}" : "no finding");
+
+    /// <summary>What the map shows beside a function, from its weighing for the priority and the check's findings in it.</summary>
+    public static HeatBeside Of(FunctionPriority weighed, IReadOnlyList<Checking.Finding> findingsInIt) =>
+        new(weighed.Suspicion, weighed.Score, findingsInIt.Count, findingsInIt.Count == 0 ? null : findingsInIt.Min(finding => finding.Confidence));
+}
+
+/// <summary>
+/// One function on the importance map: its name as the report writes it, its line, its criticality score and band, and -
+/// on a map made in a check - its suspicion, priority and findings beside them.
+/// </summary>
 public sealed record HeatOfFunction(string Name, int Line, int Score, string Band)
 {
-    /// <summary>As a line of the map says it: "`mean` 52 standard".</summary>
-    public string Said => $"{Name} {Score} {Band}";
+    /// <summary>Its suspicion, priority and findings; null on a map made from the code alone, with no check's findings to weigh.</summary>
+    public HeatBeside? Beside { get; init; }
+
+    /// <summary>
+    /// As a line of the map says it: "`mean` 52 standard" - and on a map made in a check, with what is beside it: "`mean` 52
+    /// standard, suspicion 95, priority 57, 2 findings, the surest certain".
+    /// </summary>
+    public string Said => Beside is { } beside ? $"{Name} {Score} {Band}, {beside.Said}" : $"{Name} {Score} {Band}";
 }
 
 /// <summary>One file on the importance map: its name, its functions in the order the file has them, and how many more were left off.</summary>
@@ -137,8 +162,12 @@ public static class Criticality
     public static IReadOnlyList<HeatOfFile> Map(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf) =>
         Map(Measured(program, graph, historicalRiskOf));
 
-    /// <summary>The importance map, from the program's functions already scored by <see cref="Measured"/>.</summary>
-    public static IReadOnlyList<HeatOfFile> Map(IReadOnlyList<FunctionCriticality> measured)
+    /// <summary>
+    /// The importance map, from the program's functions already scored by <see cref="Measured"/> - with, beside each
+    /// function's criticality, what <paramref name="besideOf"/> gives for it: in a check, the V8 plan's heat map.
+    /// </summary>
+    /// <param name="besideOf">What to show beside each function's criticality - its suspicion, priority and findings; null for nothing.</param>
+    public static IReadOnlyList<HeatOfFile> Map(IReadOnlyList<FunctionCriticality> measured, Func<IrFunction, HeatBeside?>? besideOf = null)
     {
         var files = measured.GroupBy(each => Path.GetFullPath(each.Function.Span.File), StringComparer.OrdinalIgnoreCase).ToList();
         if (files.Count < 2 && measured.Count <= MostSaid) return [];
@@ -150,7 +179,10 @@ public static class Criticality
             {
                 var inOrder = file.OrderBy(each => each.Function.Span.Line).ToList();
                 return new HeatOfFile(Path.GetFileName(file.Key),
-                    [.. inOrder.Take(MostFunctionsMappedInAFile).Select(each => new HeatOfFunction(CallGraph.NameOf(each.Function), each.Function.Span.Line, each.Score, each.Band))],
+                    [.. inOrder.Take(MostFunctionsMappedInAFile).Select(each => new HeatOfFunction(CallGraph.NameOf(each.Function), each.Function.Span.Line, each.Score, each.Band)
+                    {
+                        Beside = besideOf?.Invoke(each.Function),
+                    })],
                     Math.Max(0, inOrder.Count - MostFunctionsMappedInAFile));
             })];
     }

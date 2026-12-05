@@ -92,26 +92,57 @@ public static class Priority
     /// </param>
     public static IReadOnlyList<FunctionPriority> Of(IrProgram program, CallGraph graph, string? chosenFile, IReadOnlyList<Finding> findings,
         IReadOnlyList<AlgorithmSeen> recognised, Func<string, int?> historicalRiskOf, bool programRan,
-        IReadOnlyList<FunctionCriticality>? criticality = null)
+        IReadOnlyList<FunctionCriticality>? criticality = null) =>
+        Of(Every(criticality ?? Criticality.Measured(program, graph, historicalRiskOf), Suspicion.Measured(program, findings, recognised),
+                 FindingsByFunction(program, findings), historicalRiskOf, VerificationMeasured(findings, recognised, programRan)),
+           chosenFile);
+
+    /// <summary>
+    /// The functions of <paramref name="chosenFile"/> - every file's when none is named - those to look at first first, at
+    /// most <see cref="MostSaid"/>, and none whose priority came to nothing, from every function already weighed by <see cref="Every"/>.
+    /// </summary>
+    public static IReadOnlyList<FunctionPriority> Of(IReadOnlyList<FunctionPriority> everyWeighed, string? chosenFile) =>
+        [.. everyWeighed
+            .Where(weighed => (chosenFile is null || SameFile(weighed.Function.Span.File, chosenFile)) && weighed.Score > 0)
+            .OrderByDescending(weighed => weighed.Score).ThenBy(weighed => weighed.Function.Span.Line)
+            .Take(MostSaid)];
+
+    /// <summary>
+    /// Every function of the program weighed - its criticality, suspicion, historical risk and verification impact - in the
+    /// order its criticality was scored: what <see cref="Of(IReadOnlyList{FunctionPriority}, string)"/> lists the first of, and
+    /// what the heat map shows beside each function.
+    /// </summary>
+    /// <param name="criticality">The program's functions scored for criticality, by <see cref="Criticality.Measured"/>.</param>
+    /// <param name="suspicion">The program's functions scored for suspicion, by <see cref="Suspicion.Measured"/>.</param>
+    /// <param name="findingsIn">The check's findings in each function, by <see cref="FindingsByFunction"/>.</param>
+    /// <param name="historicalRiskOf">Each file's historical risk score out of 100, by its full path; null for a file it could not be measured for.</param>
+    /// <param name="verificationMeasured">Whether the check ran anything that could show a failure - see <see cref="VerificationMeasured"/>.</param>
+    public static IReadOnlyList<FunctionPriority> Every(IReadOnlyList<FunctionCriticality> criticality, IReadOnlyList<FunctionSuspicion> suspicion,
+        ILookup<IrFunction, Finding> findingsIn, Func<string, int?> historicalRiskOf, bool verificationMeasured)
     {
-        var criticalityOf = (criticality ?? Criticality.Measured(program, graph, historicalRiskOf))
+        var suspicionOf = suspicion
             .ToDictionary(measured => measured.Function, measured => measured.Score, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
-        var suspicionOf = Suspicion.Measured(program, findings, recognised)
-            .ToDictionary(measured => measured.Function, measured => measured.Score, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
-        var verificationMeasured = VerificationMeasured(findings, recognised, programRan);
 
         var historicalRiskByFile = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
         int? HistoricalRiskOfFile(string file) =>
             historicalRiskByFile.TryGetValue(Path.GetFullPath(file), out var known) ? known : historicalRiskByFile[Path.GetFullPath(file)] = historicalRiskOf(Path.GetFullPath(file));
 
-        return [.. criticalityOf.Keys
-            .Where(function => (chosenFile is null || SameFile(function.Span.File, chosenFile)) && suspicionOf.ContainsKey(function))
-            .Select(function => Weighed(function, criticalityOf[function], suspicionOf[function], HistoricalRiskOfFile(function.Span.File),
-                                        verificationMeasured ? VerificationImpactOf(program, function, findings) : null))
-            .Where(weighed => weighed.Score > 0)
-            .OrderByDescending(weighed => weighed.Score).ThenBy(weighed => weighed.Function.Span.Line)
-            .Take(MostSaid)];
+        return [.. criticality
+            .Where(measured => suspicionOf.ContainsKey(measured.Function))
+            .Select(measured => Weighed(measured.Function, measured.Score, suspicionOf[measured.Function], HistoricalRiskOfFile(measured.Function.Span.File),
+                                        verificationMeasured ? VerificationImpactOf(measured.Function, findingsIn[measured.Function]) : null))];
     }
+
+    /// <summary>
+    /// The check's findings in each function of the program, in the order they were found: each finding's function looked up
+    /// once, for the verification impact of every function and the findings the heat map counts in each.
+    /// </summary>
+    public static ILookup<IrFunction, Finding> FindingsByFunction(IrProgram program, IReadOnlyList<Finding> findings) =>
+        findings
+            .Where(finding => finding.Line is not null)
+            .Select(finding => (Function: CallGraph.FunctionAt(program, finding.File, finding.Line!.Value), Finding: finding))
+            .Where(placed => placed.Function is not null)
+            .ToLookup(placed => placed.Function!, placed => placed.Finding, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
 
     /// <summary>
     /// How high each analysis finding's function comes in which to look at first before anything is run, for choosing which
@@ -161,9 +192,13 @@ public static class Priority
 
     /// <summary>The worst failure a run showed in the function, by the plan's verification impact; 0 when none was shown.</summary>
     public static VerificationImpact VerificationImpactOf(IrProgram program, IrFunction function, IReadOnlyList<Finding> findings) =>
-        findings
-            .Where(finding => finding.Line is not null && finding.Kind != FindingKind.Syntax &&
-                              ReferenceEquals(CallGraph.FunctionAt(program, finding.File, finding.Line!.Value), function))
+        VerificationImpactOf(function, findings.Where(finding => finding.Line is not null &&
+                                                                 ReferenceEquals(CallGraph.FunctionAt(program, finding.File, finding.Line!.Value), function)));
+
+    /// <summary>The worst failure a run showed in the function, from the check's findings in it; 0 when none was shown.</summary>
+    public static VerificationImpact VerificationImpactOf(IrFunction function, IEnumerable<Finding> findingsInIt) =>
+        findingsInIt
+            .Where(finding => finding.Kind != FindingKind.Syntax)
             .Select(finding => ImpactOf(finding, function))
             .OfType<VerificationImpact>()
             .OrderByDescending(impact => impact.Score).ThenBy(impact => impact.Line)

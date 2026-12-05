@@ -329,8 +329,12 @@ and how many of its functions are in each band, the most critical file first - a
 `Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low*. And for a program the lists do not show whole - of
 more than one file, or of more than 5 functions - it maps every function, the plan's importance map: a row for each
 file, the most critical first, at most 20, and in it a chip for each of the file's functions in the order the file has
-them, at most 40 and how many more, each with its score and coloured by its band: *`Report.cs`: `Report.Show` 19 low,
-`Report.Main` 4 low*. It is closed until opened, and in a saved report and on the command line, as `critical:`,
+them, at most 40 and how many more, each with its score, coloured by its band, and beside it what the V8 plan's heat
+map shows: the function's suspicion and its priority, below, each out of 100, how many of the check's findings are in
+it, and how sure Axiom is of the surest of them - *`marks.py`: `average` 22 low, suspicion 80, priority 50, 1 finding,
+the surest certain, `highest` 21 low, suspicion 0, priority 11, no finding*, and so on for the file's other four
+functions. They come from the same weighing as the list of functions to look at first, so a function on both has the
+same priority on both. It is closed until opened, and in a saved report and on the command line, as `critical:`,
 `critical file:` and `critical map:` lines, too.
 
 **How suspicious each function looks**, under the notes too, is the V8 plan's suspicion engine: the signals the plan

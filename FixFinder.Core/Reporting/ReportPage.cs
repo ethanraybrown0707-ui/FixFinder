@@ -209,17 +209,27 @@ public sealed partial record ReportPage
                 page.Append("</ul>\n");
             }
 
-            // The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band.
+            // The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band -
+            // and in a check, the V8 plan's heat map: each chip with the function's suspicion, priority and findings beside its score.
             if (CriticalityMap.Count > 0)
             {
+                var anythingBeside = CriticalityMap.Any(file => file.Functions.Any(function => function.Beside is not null));
                 page.Append("<h3>Map</h3>\n<p class=\"hint\">Every function of each file, in the order the file has them, with its score, ")
-                    .Append("coloured by its band.</p>\n");
+                    .Append("coloured by its band")
+                    .Append(anythingBeside ? ", and beside it its suspicion, its priority, how many findings are in it and how sure the surest of them is" : "")
+                    .Append(".</p>\n");
                 foreach (var file in CriticalityMap)
                 {
                     page.Append("<p class=\"heatrow\"><span class=\"heatfile\">").Append(Text(file.File)).Append("</span>");
                     foreach (var function in file.Functions)
-                        page.Append(" <span class=\"heat ").Append(function.Band).Append("\" title=\"").Append(Text($"line {function.Line}: {function.Score} of 100, {function.Band}"))
-                            .Append("\">").Append(Prose(function.Name)).Append(' ').Append(function.Score).Append("</span>");
+                    {
+                        var besideSaid = function.Beside is { } beside ? $", {beside.Said}" : "";
+                        page.Append(" <span class=\"heat ").Append(function.Band).Append("\" title=\"")
+                            .Append(Text($"line {function.Line}: {function.Score} of 100, {function.Band}{besideSaid}"))
+                            .Append("\">").Append(Prose(function.Name)).Append(' ').Append(function.Score);
+                        if (function.Beside is { } shownBeside) page.Append(" <span class=\"beside\">").Append(Text(shownBeside.Said)).Append("</span>");
+                        page.Append("</span>");
+                    }
                     if (file.LeftOut > 0) page.Append(' ').Append(Text(file.LeftOutSaid));
                     page.Append("</p>\n");
                 }
@@ -669,6 +679,7 @@ public sealed partial record ReportPage
         .heat.critical { color: var(--error); background: var(--error-soft); }
         .heat.high { color: var(--warning); background: var(--warning-soft); }
         .heat.standard { color: var(--suggestion); background: var(--suggestion-soft); }
+        .heat .beside { font-size: 0.9em; }
         .tag.suggestion { color: var(--suggestion); background: var(--suggestion-soft); }
         .tag.new { color: var(--warning); background: var(--warning-soft); }
         .tag.still { color: var(--secondary); }

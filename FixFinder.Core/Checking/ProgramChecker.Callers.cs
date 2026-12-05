@@ -36,26 +36,25 @@ public sealed partial class ProgramChecker
     /// found in it. Nothing when the code was not read, or no function scored anything.
     /// </summary>
     /// <returns>
-    /// Also every function of the program scored, for the priority to weigh - so a check scores them once, not once for
-    /// each way it says them.
+    /// Also every function of the program scored, for the priority to weigh and the importance map to show - so a check
+    /// scores them once, not once for each way it says them.
     /// </returns>
-    private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile, IReadOnlyList<HeatOfFile> Map, IReadOnlyList<FunctionCriticality> Scored)
+    private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile, IReadOnlyList<FunctionCriticality> Scored)
         CriticalityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
     {
         lock (_gate)
         {
-            if (_callGraph is not { } read) return ([], null, [], [], []);
+            if (_callGraph is not { } read) return ([], null, [], []);
 
             int? HistoricalRiskOf(string file) => HistoricalRiskScore(changeHistory, file, chosenFile, ran)?.Score;
             var scored = Criticality.Measured(read.Program, read.Graph, HistoricalRiskOf);
             var measured = Criticality.Of(scored, chosenFile);
             var byFile = Criticality.ByFile(scored);
-            var map = Criticality.Map(scored);
             var historicalRiskMeasured = chosenFile is not null && HistoricalRiskOf(chosenFile) is not null;
             return measured.Count == 0
-                ? ([], null, byFile, map, scored)
+                ? ([], null, byFile, scored)
                 : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(historicalRiskMeasured, Criticality.ReadsWhereTextRunsIn(read.Program.Language)),
-                   byFile, map, scored);
+                   byFile, scored);
         }
     }
 
@@ -118,26 +117,33 @@ public sealed partial class ProgramChecker
 
     /// <summary>
     /// Which functions of the file checked to look at first, in words, and what the list is out of: the V8 plan's priority,
-    /// from each one's criticality, suspicion, historical risk and verification impact. Nothing when the code was not read,
-    /// or no function's priority came to anything.
+    /// from each one's criticality, suspicion, historical risk and verification impact - nothing when the code was not read,
+    /// or no function's priority came to anything; and from the same weighing the importance map, with each function's
+    /// suspicion, priority and findings beside its criticality - the V8 plan's heat map.
     /// </summary>
     /// <param name="criticality">Every function of the program scored for criticality, by <see cref="CriticalityNow"/> with the same history.</param>
-    private (IReadOnlyList<string> Said, string? OutOf) PriorityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran,
-        IReadOnlyList<FunctionCriticality> criticality)
+    private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<HeatOfFile> Map) PriorityAndHeatMapNow(Analysis.Measures.ChangeHistory? changeHistory,
+        string? chosenFile, bool ran, IReadOnlyList<FunctionCriticality> criticality)
     {
         lock (_gate)
         {
-            if (_callGraph is not { } read) return ([], null);
+            if (_callGraph is not { } read) return ([], null, []);
 
             int? HistoricalRiskOf(string file) => HistoricalRiskScore(changeHistory, file, chosenFile, ran)?.Score;
             var findings = _findings.ToList();
-            var prioritised = Priority.Of(read.Program, read.Graph, chosenFile, findings, _recognised, HistoricalRiskOf, programRan: ran,
-                                          criticality.Count > 0 ? criticality : null);
-            if (prioritised.Count == 0) return ([], null);
+            var scored = criticality.Count > 0 ? criticality : Criticality.Measured(read.Program, read.Graph, HistoricalRiskOf);
+            var findingsIn = Priority.FindingsByFunction(read.Program, findings);
+            var verificationMeasured = Priority.VerificationMeasured(findings, _recognised, programRan: ran);
+            var everyWeighed = Priority.Every(scored, Suspicion.Measured(read.Program, findings, _recognised), findingsIn, HistoricalRiskOf, verificationMeasured);
+
+            var weighedOf = everyWeighed.ToDictionary(weighed => weighed.Function, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
+            var heatMap = Criticality.Map(scored, function => weighedOf.TryGetValue(function, out var weighed) ? HeatBeside.Of(weighed, [.. findingsIn[function]]) : null);
+
+            var prioritised = Priority.Of(everyWeighed, chosenFile);
+            if (prioritised.Count == 0) return ([], null, heatMap);
 
             var historicalRiskMeasured = chosenFile is not null && HistoricalRiskOf(chosenFile) is not null;
-            return ([.. prioritised.Select(function => function.Said)],
-                    Priority.OutOfSaid(historicalRiskMeasured, Priority.VerificationMeasured(findings, _recognised, programRan: ran)));
+            return ([.. prioritised.Select(function => function.Said)], Priority.OutOfSaid(historicalRiskMeasured, verificationMeasured), heatMap);
         }
     }
 

@@ -273,8 +273,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap, scored) = CriticalityNow(changeHistory, launch.ChosenFile, ran: run is not null);
-        var (priority, priorityOutOf) = PriorityNow(changeHistory, launch.ChosenFile, ran: run is not null, scored);
+        var (criticality, criticalityOutOf, criticalityByFile, scored) = CriticalityNow(changeHistory, launch.ChosenFile, ran: run is not null);
+        var (priority, priorityOutOf, criticalityMap) = PriorityAndHeatMapNow(changeHistory, launch.ChosenFile, ran: run is not null, scored);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
         bool hadErrors;
@@ -2156,8 +2156,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile, criticalityMap, scored) = CriticalityNow(changeHistory, launch.ChosenFile, ran: false);
-        var (priority, priorityOutOf) = PriorityNow(changeHistory, launch.ChosenFile, ran: false, scored);
+        var (criticality, criticalityOutOf, criticalityByFile, scored) = CriticalityNow(changeHistory, launch.ChosenFile, ran: false);
+        var (priority, priorityOutOf, criticalityMap) = PriorityAndHeatMapNow(changeHistory, launch.ChosenFile, ran: false, scored);
 
         lock (_gate)
         {
