@@ -129,9 +129,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private readonly object _gate = new();
     private readonly List<Finding> _findings = [];
     private readonly List<string> _notes = [];
-    private readonly Dictionary<string, Task> _comparing = [];
-    private readonly Dictionary<string, IReadOnlyList<string>> _fixChanges = [];
-    private readonly Dictionary<string, Task> _verifying = [];
+
+    /// <summary>The fixes being compared with the code as it is - what each changes in what the program does - by the fix it is.</summary>
+    private readonly Dictionary<string, FixStepRun<IReadOnlyList<string>>> _comparing = [];
+
+    /// <summary>The fixes being run in a copy of the program, to see whether the failure stops, by the fix it is.</summary>
+    private readonly Dictionary<string, FixStepRun<Verification>> _verifying = [];
 
     /// <summary>
     /// The copies saying why the line a run stopped on ran, each of which builds and runs the program again: run beside the
@@ -140,7 +143,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private readonly List<Task> _explainingWhyTheLineRan = [];
 
     /// <summary>Each fix's file read again with the fix made, by the fix it is.</summary>
-    private readonly Dictionary<string, Task> _following = [];
+    private readonly Dictionary<string, FixStepRun<FollowedFix>> _following = [];
+
+    /// <summary>The steps started for fixes that a later choice of them did not keep: stopped, and waited for before the report is finished.</summary>
+    private readonly List<(Task Done, CancellationTokenSource Stop)> _stoppedSteps = [];
+
+    /// <summary>Lets one choice of the fixes given the costly steps be made at a time.</summary>
+    private readonly object _choosing = new();
+
+    /// <summary>Each file a fix is in, read once for every fix in it: null for one that could not be read.</summary>
+    private readonly Dictionary<string, SourceFile?> _fixFiles = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Each file read on its own as it is, once, for every fix in it to be compared with.</summary>
     private readonly Dictionary<string, Task<CodeReading?>> _readAsItIs = new(StringComparer.OrdinalIgnoreCase);
@@ -150,7 +162,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     /// <summary>What else each fix was measured to do to its file - the problems it brings and the complexity it changes - by the fix it is.</summary>
     private readonly Dictionary<string, FixImpact> _impactOfFix = [];
-    private readonly Dictionary<string, Verification> _verified = [];
+
+    /// <summary>One costly step started for one fix: the finding it was started for, what it gives, and how to stop it.</summary>
+    private sealed record FixStepRun<T>(Finding For, Task<T?> Result, CancellationTokenSource Stop) where T : class;
+
+    /// <summary>What reading a fix's file again with the fix made found: the other findings it removes, and what else it does.</summary>
+    private sealed record FollowedFix(IReadOnlyList<CodeFindingPlace> Removed, FixImpact Impact);
 
     /// <summary>Set for a check of the code alone, which compiles and runs nothing.</summary>
     private bool _codeOnly;
@@ -233,6 +250,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         try
         {
+            // A first choice of the fixes to try, from what the lane that finished first found, so they are tried beside the other.
+            await Task.WhenAny(syntax, logic);
+            ChooseFixSteps();
             await Task.WhenAll(syntax, logic);
         }
         finally
@@ -243,10 +263,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var (syntaxSummary, run) = syntax.Result;
         KeepWhatRunningShowed(launch, syntaxSummary, run);
 
-        // Both of these run in the background while the report fills in; the report waits for them so that what it
-        // finally says about a fix is what was actually established, not what had been established so far.
+        // These run in the background while the report fills in; the report waits for them so that what it finally says
+        // about a fix is what was actually established, not what had been established so far.
+        await SettleFixStepsAsync();
         Task[] finishing;
-        lock (_gate) finishing = [.. _comparing.Values, .. _verifying.Values, .. _explainingWhyTheLineRan, .. _following.Values];
+        lock (_gate) finishing = [.. _explainingWhyTheLineRan];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
@@ -2128,8 +2149,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             LaneFinished?.Invoke(CheckLane.Logic, "done");
         }
 
+        await SettleFixStepsAsync();
         Task[] finishing;
-        lock (_gate) finishing = [.. _comparing.Values, .. _verifying.Values, .. _explainingWhyTheLineRan, .. _following.Values];
+        lock (_gate) finishing = [.. _explainingWhyTheLineRan];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
@@ -2174,6 +2196,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Interlocked.Increment(ref found);
         }, cancellationToken);
 
+        // A first choice of the fixes to try, while the analyses go on: what it starts is kept only if the last one is the same.
+        ChooseFixSteps();
         return found + await analysed + await importsInACircle;
     }
 
@@ -2585,66 +2609,236 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 finding = Joined(better, other) with { Confidence = surest };
             }
 
-            if (finding.Fix is { } fix && _fixChanges.TryGetValue(FixKey(fix), out var changes)) finding = finding with { FixChanges = changes };
-            if (finding.Fix is { } tried && _verified.TryGetValue(FixKey(tried), out var already)) finding = finding with { Verified = already };
-
             _findings.Add(finding);
             snapshot = Sorted(_findings);
         }
 
         FindingsChanged?.Invoke(snapshot);
-        CompareFix(finding);
-        VerifyFix(finding);
-        FollowFix(finding);
     }
 
     /// <summary>
-    /// Starts reading the fix's file again with the fix made, beside the file as it is, to find which of the other mistakes
-    /// in it the fix removes as well - for the first few fixes, since each reading runs the language's parser again.
+    /// Gives the first fixes, in <see cref="InFixOrder"/> among the findings in so far, the costly steps a fix is given -
+    /// comparing it with the code as it is, running it in a copy, and reading its file again with it made - up to each step's
+    /// limit, and stops each step started for a fix that is no longer among them. Made while the checks that find the
+    /// mistakes are still going, it is a first choice, so that the steps run beside them; <see cref="SettleFixStepsAsync"/>
+    /// makes it once more when every finding is in, and only what that last choice keeps is reported. The checks run side by
+    /// side and finish in any order, so a fix given a step as its finding came in was one the order of finishing chose, and the
+    /// same code could have a different fix followed from one check to the next.
     /// </summary>
-    private void FollowFix(Finding finding)
+    private void ChooseFixSteps()
     {
-        if (finding.Fix is not { } fix || _launch is not { } launch || NotebookScript.Of(fix.File) is not null) return;
-        if (SourceFile.Read(fix.File) is not { } source || fix.ApplyTo(source) is not { } withTheFix) return;
-
-        var key = FixKey(fix);
-        Task<IrProgram>? ReadWithItsParser(IReadOnlyList<string> files) => ReadProgramAsync(launch, files, _cancellation);
-
-        lock (_gate)
+        lock (_choosing)
         {
-            if (_following.ContainsKey(key) || _following.Count >= Limits.FixesFollowed) return;
+            List<Finding> inOrder;
+            lock (_gate) inOrder = InFixOrder(_findings);
 
-            if (!_readAsItIs.TryGetValue(source.Path, out var asItIs))
+            List<(string Key, Finding For)> compare = [], verify = [], follow = [];
+            foreach (var finding in inOrder)
             {
-                asItIs = Task.Run(() => FixEffects.ReadAsync(source, source.Lines, ReadWithItsParser, _cancellation), CancellationToken.None);
-                _readAsItIs[source.Path] = asItIs;
+                if (compare.Count >= Limits.FixesCompared && verify.Count >= Limits.FixesVerified && follow.Count >= Limits.FixesFollowed) break;
+                if (finding.Fix is not { } fix) continue;
+
+                var key = FixKey(fix);
+                if (compare.Count < Limits.FixesCompared && compare.All(chosen => chosen.Key != key) && CanCompare(fix)) compare.Add((key, finding));
+                if (verify.Count < Limits.FixesVerified && verify.All(chosen => chosen.Key != key) && CanVerify(finding, fix)) verify.Add((key, finding));
+                if (follow.Count < Limits.FixesFollowed && follow.All(chosen => chosen.Key != key) && CanFollow(fix)) follow.Add((key, finding));
             }
 
-            _following[key] = Task.Run(() => FollowFixAsync(fix, source, withTheFix, asItIs, ReadWithItsParser, key), CancellationToken.None);
+            List<CancellationTokenSource> stopping = [];
+            lock (_gate)
+            {
+                Keep(_comparing, compare, CompareFixAsync, (_, _) => true, stopping);
+                // A copy is run to see whether the failure its finding says stops, so a finding joined with its twin since,
+                // with another failure, is run again.
+                Keep(_verifying, verify, VerifyFixAsync, (was, now) => ReferenceEquals(was.Error, now.Error) && was.Verified == now.Verified, stopping);
+                Keep(_following, follow, FollowFixAsync, (_, _) => true, stopping);
+            }
+
+            // Stopped once the gate is let go: what a stopped step does next can run at once, on this thread.
+            foreach (var stop in stopping) stop.Cancel();
+            Log?.Invoke($"Fixes chosen to try, with {Count(inOrder.Count, "finding")} in so far: {compare.Count} to compare, {verify.Count} to run in a copy, " +
+                        $"{follow.Count} to read again" + (stopping.Count > 0 ? $"; {stopping.Count} started before stopped, as no longer among the first." : "."));
         }
     }
 
-    private async Task FollowFixAsync(
-        LocalFix fix, SourceFile source, IReadOnlyList<string> withTheFix, Task<CodeReading?> asItIs, Func<IReadOnlyList<string>, Task<IrProgram>?> readWithItsParser, string key)
+    /// <summary>
+    /// Starts <paramref name="step"/> for each fix chosen for it that it is not running for already - or is running for a
+    /// finding that has changed since in a way that matters to it, by <paramref name="same"/> - and stops it for each fix no
+    /// longer chosen, adding what stops it to <paramref name="stopping"/>.
+    /// </summary>
+    private void Keep<T>(Dictionary<string, FixStepRun<T>> running, List<(string Key, Finding For)> chosen,
+        Func<Finding, CancellationToken, Task<T?>> step, Func<Finding, Finding, bool> same, List<CancellationTokenSource> stopping) where T : class
     {
+        foreach (var key in running.Keys.Where(key => chosen.All(kept => kept.Key != key)).ToList())
+        {
+            Stopped(running[key]);
+            running.Remove(key);
+        }
+
+        foreach (var (key, finding) in chosen)
+        {
+            if (running.TryGetValue(key, out var run))
+            {
+                if (same(run.For, finding)) continue;
+                Stopped(run);
+            }
+
+            var stop = CancellationTokenSource.CreateLinkedTokenSource(_cancellation);
+            running[key] = new FixStepRun<T>(finding, Task.Run(() => step(finding, stop.Token), CancellationToken.None), stop);
+        }
+
+        void Stopped(FixStepRun<T> run)
+        {
+            stopping.Add(run.Stop);
+            _stoppedSteps.Add((run.Result, run.Stop));
+        }
+    }
+
+    /// <summary>
+    /// Once every finding is in, makes the last choice of the fixes given each step (<see cref="ChooseFixSteps"/>), waits for
+    /// those steps - and for each a first choice started and this one stopped - and gives every finding what its fix's
+    /// comparison and run in a copy found; what reading its file again found is given out by <see cref="LinkWhatFixesRemove"/>.
+    /// </summary>
+    private async Task SettleFixStepsAsync()
+    {
+        ChooseFixSteps();
+
+        Task[] kept, leftOver;
+        lock (_gate)
+        {
+            kept = [.. _comparing.Values.Select(run => run.Result), .. _verifying.Values.Select(run => run.Result), .. _following.Values.Select(run => run.Result)];
+            leftOver = [.. _stoppedSteps.Select(run => run.Done), .. _readAsItIs.Values];
+        }
+
+        try
+        {
+            await Task.WhenAll(kept);
+        }
+        finally
+        {
+            // A stopped step, and a file's reading that only stopped steps wanted, end as they will: nothing they found is used.
+            await Task.WhenAll(leftOver.Select(async task =>
+            {
+                try
+                {
+                    await task;
+                }
+                catch (Exception)
+                {
+                    // Stopped, or failed on the way: either way it is not reported.
+                }
+            }));
+
+            lock (_gate)
+            {
+                foreach (var run in _stoppedSteps) run.Stop.Dispose();
+                foreach (var run in _comparing.Values) run.Stop.Dispose();
+                foreach (var run in _verifying.Values) run.Stop.Dispose();
+                foreach (var run in _following.Values) run.Stop.Dispose();
+            }
+        }
+
+        IReadOnlyList<Finding> snapshot;
+
+        lock (_gate)
+        {
+            foreach (var (key, run) in _following)
+            {
+                if (run.Result.Result is not { } followed) continue;
+                _removedByFix[key] = followed.Removed;
+                _impactOfFix[key] = followed.Impact;
+            }
+
+            for (var index = 0; index < _findings.Count; index++)
+            {
+                if (_findings[index].Fix is not { } fix) continue;
+                var key = FixKey(fix);
+                if (_comparing.TryGetValue(key, out var compared) && compared.Result.Result is { } changes) _findings[index] = _findings[index] with { FixChanges = changes };
+                if (_verifying.TryGetValue(key, out var tried) && tried.Result.Result is { } verified) _findings[index] = _findings[index] with { Verified = verified };
+            }
+
+            snapshot = Sorted(_findings);
+        }
+
+        FindingsChanged?.Invoke(snapshot);
+    }
+
+    private bool CanCompare(LocalFix fix) => FixDiffs.Supports(fix.File) && _launch is not null;
+
+    /// <summary>
+    /// A copy is only worth running when there is something for it to settle: a failure that might stop, or output the
+    /// person said the program should print - and not for a fix a copy already showed does not compile.
+    /// </summary>
+    private bool CanVerify(Finding finding, LocalFix fix) =>
+        finding.Verified.ResultOf(VerificationStage.Compiled) != StageResult.Failed && (finding.Error is not null || Expected is { IsEmpty: false }) &&
+        FixFile(fix.File) is not null;
+
+    private bool CanFollow(LocalFix fix) =>
+        _launch is not null && NotebookScript.Of(fix.File) is null && FixFile(fix.File) is { } source && fix.ApplyTo(source) is not null;
+
+    /// <summary>The file a fix is in, read once for every fix in it: null when it cannot be read.</summary>
+    private SourceFile? FixFile(string path)
+    {
+        lock (_fixFiles)
+        {
+            if (!_fixFiles.TryGetValue(path, out var source)) _fixFiles[path] = source = SourceFile.Read(path);
+            return source;
+        }
+    }
+
+    /// <summary>
+    /// The order findings' fixes are given the costly steps in: the order the report lists the findings - the most severe
+    /// first, then by file and line - and then by rule and by the fix itself, so that no two findings are left in the order
+    /// they came in.
+    /// </summary>
+    internal static List<Finding> InFixOrder(IEnumerable<Finding> findings) =>
+    [
+        .. findings
+            .OrderBy(f => f.Severity)
+            .ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(f => f.Line ?? 0)
+            .ThenBy(f => f.RuleId, StringComparer.Ordinal)
+            .ThenBy(f => f.Fix is { } fix ? FixKey(fix) : "", StringComparer.Ordinal)
+            .ThenBy(f => f.Title, StringComparer.Ordinal),
+    ];
+
+    /// <summary>
+    /// Reads the fix's file again with the fix made, beside the file as it is, to find which of the other mistakes in it the
+    /// fix removes as well, and what else it does - for the first few fixes in <see cref="InFixOrder"/>, since each reading
+    /// runs the language's parser again.
+    /// </summary>
+    private async Task<FollowedFix?> FollowFixAsync(Finding finding, CancellationToken stop)
+    {
+        var fix = finding.Fix!;
+        var launch = _launch!;
+        var source = FixFile(fix.File)!;
+        var withTheFix = fix.ApplyTo(source)!;
+        Task<CodeReading?> asItIs;
+
+        // Read once for every fix in the file, so not stopped with any one of them.
+        lock (_gate)
+        {
+            if (!_readAsItIs.TryGetValue(source.Path, out var read))
+            {
+                _readAsItIs[source.Path] = read = Task.Run(
+                    () => FixEffects.ReadAsync(source, source.Lines, files => ReadProgramAsync(launch, files, _cancellation), _cancellation), CancellationToken.None);
+            }
+
+            asItIs = read;
+        }
+
         try
         {
             // Read again even when nothing was found as it is: a fix can bring a problem of its own, or change how complex
             // its function is, whatever it removes.
-            if (await asItIs is not { } before) return;
-            if (await FixEffects.ReadAsync(source, withTheFix, readWithItsParser, _cancellation) is not { } after) return;
-
-            var removed = FixEffects.RemovedBy(fix, source, before, after);
-            var impact = FixEffects.ImpactOf(fix, source, before, after);
-            lock (_gate)
-            {
-                _removedByFix[key] = removed;
-                _impactOfFix[key] = impact;
-            }
+            if (await asItIs is not { } before) return null;
+            if (await FixEffects.ReadAsync(source, withTheFix, files => ReadProgramAsync(launch, files, stop), stop) is not { } after) return null;
+            return new FollowedFix(FixEffects.RemovedBy(fix, source, before, after), FixEffects.ImpactOf(fix, source, before, after));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Reading the code again with a fix made stopped early: {ex.Message}");
+            return null;
         }
     }
 
@@ -2696,105 +2890,44 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Starts running a copy of the program with the fix in it, to find out whether the failure stops happening.
+    /// Runs a copy of the program with the fix in it, to find out whether the failure stops happening.
     /// </summary>
     /// <remarks>
-    /// Only worth the run when there is something for it to settle: a failure that might stop, or output the person
-    /// said the program should print. Bounded the same way the fix comparison is, because each one of these runs the
-    /// program again and a report full of fixes would otherwise run it a dozen times.
+    /// Only worth the run when there is something for it to settle (<see cref="CanVerify"/>). Bounded the same way the fix
+    /// comparison is, because each one of these runs the program again and a report full of fixes would otherwise run it a
+    /// dozen times.
     /// </remarks>
-    private void VerifyFix(Finding finding)
+    private async Task<Verification?> VerifyFixAsync(Finding finding, CancellationToken stop)
     {
-        if (finding.Fix is not { } fix || finding.Verified.ResultOf(VerificationStage.Compiled) == StageResult.Failed) return;
-        if (finding.Error is null && Expected is not { IsEmpty: false }) return;
-        if (SourceFile.Read(fix.File) is not { } source) return;
-
-        var key = FixKey(fix);
-
-        lock (_gate)
-        {
-            if (_verifying.ContainsKey(key) || _verifying.Count >= Limits.FixesVerified) return;
-            _verifying[key] = Task.Run(() => VerifyFixAsync(finding, source, fix, key), CancellationToken.None);
-        }
-    }
-
-    private async Task VerifyFixAsync(Finding finding, SourceFile source, LocalFix fix, string key)
-    {
-        Verification verified;
-
         try
         {
             // The copy runs from the file the program was run from, whichever of its files the fix is in.
-            verified = await FixRun.CheckAsync(finding.Verified, source, fix, finding.Error, Expected, _cancellation, _launch?.ChosenFile, _launch?.Spec?.StandardInput);
+            var verified = await FixRun.CheckAsync(finding.Verified, FixFile(finding.Fix!.File)!, finding.Fix, finding.Error, Expected, stop,
+                _launch?.ChosenFile, _launch?.Spec?.StandardInput);
+            return verified.WasTested ? verified : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Trying a fix out stopped early: {ex.Message}");
-            return;
-        }
-
-        if (!verified.WasTested) return;
-
-        IReadOnlyList<Finding> snapshot;
-
-        lock (_gate)
-        {
-            _verified[key] = verified;
-            for (var i = 0; i < _findings.Count; i++)
-            {
-                if (_findings[i].Fix is { } other && FixKey(other) == key) _findings[i] = _findings[i] with { Verified = verified };
-            }
-
-            snapshot = Sorted(_findings);
-        }
-
-        FindingsChanged?.Invoke(snapshot);
-    }
-
-    /// <summary>Starts working out what a finding's fix changes in what the program does - semantic diffing of the fix.</summary>
-    private void CompareFix(Finding finding)
-    {
-        if (finding.Fix is not { } fix || !FixDiffs.Supports(fix.File) || _launch is not { } launch) return;
-
-        var key = FixKey(fix);
-        lock (_gate)
-        {
-            if (_comparing.ContainsKey(key) || _comparing.Count >= Limits.FixesCompared) return;
-            _comparing[key] = Task.Run(() => CompareFixAsync(fix, key, launch), CancellationToken.None);
+            return null;
         }
     }
 
-    private async Task CompareFixAsync(LocalFix fix, string key, LaunchPlan launch)
+    /// <summary>Works out what a finding's fix changes in what the program does - semantic diffing of the fix.</summary>
+    private async Task<IReadOnlyList<string>?> CompareFixAsync(Finding finding, CancellationToken stop)
     {
-        IReadOnlyList<string>? changes;
+        var fix = finding.Fix!;
 
         try
         {
-            var python = Path.GetExtension(fix.File).Equals(".py", StringComparison.OrdinalIgnoreCase) ? PythonInterpreter(launch) : null;
-            changes = await FixDiffs.DescribeAsync(fix, python, _cancellation);
+            var python = Path.GetExtension(fix.File).Equals(".py", StringComparison.OrdinalIgnoreCase) ? PythonInterpreter(_launch!) : null;
+            return await FixDiffs.DescribeAsync(fix, python, stop) is { Count: > 0 } changes ? changes : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Comparing a fix with the original stopped early: {ex.Message}");
-            return;
+            return null;
         }
-
-        if (changes is not { Count: > 0 }) return;
-
-        IReadOnlyList<Finding> snapshot;
-
-        lock (_gate)
-        {
-            _fixChanges[key] = changes;
-            for (var i = 0; i < _findings.Count; i++)
-            {
-                if (_findings[i].Fix is { } other && FixKey(other) == key) _findings[i] = _findings[i] with { FixChanges = changes };
-            }
-
-            snapshot = Sorted(_findings);
-        }
-
-        FindingsChanged?.Invoke(snapshot);
     }
 
     private static string FixKey(LocalFix fix) =>

@@ -155,7 +155,8 @@ public partial class ActionPage : UserControl
         else if (action.FixesWritten > 0)
         {
             said.Add("What its fixes bring not measured: an analysis reads again, each in a copy with its fix made, only the first " +
-                     $"{CheckLimits.Standard.FixesFollowed} fixes it finds - {CheckLimits.Deep.FixesFollowed} in Deep - and none of these was among them");
+                     $"{CheckLimits.Standard.FixesFollowed} fixes in the order the report lists their findings - {CheckLimits.Deep.FixesFollowed} in Deep - " +
+                     "and none of these was among them");
         }
 
         if (action.CalledBy.Count > 0)

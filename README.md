@@ -1512,9 +1512,14 @@ the same loop's fix removed the position it asked for in the same way. A Python 
 search's fix, `low = mid + 1`, removed it too. Among 397 open-source programs checked without being run, whose reports
 held a fix 222 times, one fix removed another finding: in QuixBugs' `PASCAL.java`, whose loop over a row stops at `c <
 r`, the benchmark's own correction, `c < r+1`, removes the `if (c < r)` on line 29 that is always true. Up to 3 fixes a
-check are followed this way, and nothing is run to do it. A finding on a line the fix changes is never said to be
-removed, nor one found only through another of the program's files, and a fix a copy showed does not work, or after
-which the file cannot be read as well as before, removes nothing.
+check are followed this way, and nothing is run to do it. Which 3 are chosen once every finding is in: the first in the
+order the report lists their findings - the most severe first, then by file, line and rule - and the fixes run in a copy
+and the fixes compared are chosen the same way. A first choice made while the checks are still going starts them early,
+and one the last choice does not keep is stopped and left out. Chosen as each finding came in, they were the first whose
+checks, which run side by side, happened to finish: in nine checks of QuixBugs' Java folder, read without being run, the
+fix of `FIND_FIRST_IN_SORTED.java` on line 19 was followed four times and the one on line 20 the other five. A finding
+on a line the fix changes is never said to be removed, nor one found only through another of the program's files, and a
+fix a copy showed does not work, or after which the file cannot be read as well as before, removes nothing.
 
 The same two readings say **what the fix brings**, shown under the finding, in the saved report and as `fix brings:`
 lines from the command line. A problem found with the fix made that was not found as it is - on a line the fix leaves
