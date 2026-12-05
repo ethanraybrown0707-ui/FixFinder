@@ -35,21 +35,27 @@ public sealed partial class ProgramChecker
     /// the program's call graph, each function's complexity, how often its file changed, and the problems this check
     /// found in it. Nothing when the code was not read, or no function scored anything.
     /// </summary>
-    private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile, IReadOnlyList<HeatOfFile> Map) CriticalityNow(
-        Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
+    /// <returns>
+    /// Also every function of the program scored, for the priority to weigh - so a check scores them once, not once for
+    /// each way it says them.
+    /// </returns>
+    private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile, IReadOnlyList<HeatOfFile> Map, IReadOnlyList<FunctionCriticality> Scored)
+        CriticalityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
     {
         lock (_gate)
         {
-            if (_callGraph is not { } read) return ([], null, [], []);
+            if (_callGraph is not { } read) return ([], null, [], [], []);
 
             int? HistoricalRiskOf(string file) => HistoricalRiskScore(changeHistory, file, chosenFile, ran)?.Score;
-            var measured = Criticality.Of(read.Program, read.Graph, chosenFile, HistoricalRiskOf);
-            var byFile = Criticality.ByFile(read.Program, read.Graph, HistoricalRiskOf);
-            var map = Criticality.Map(read.Program, read.Graph, HistoricalRiskOf);
+            var scored = Criticality.Measured(read.Program, read.Graph, HistoricalRiskOf);
+            var measured = Criticality.Of(scored, chosenFile);
+            var byFile = Criticality.ByFile(scored);
+            var map = Criticality.Map(scored);
             var historicalRiskMeasured = chosenFile is not null && HistoricalRiskOf(chosenFile) is not null;
             return measured.Count == 0
-                ? ([], null, byFile, map)
-                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(historicalRiskMeasured, Criticality.ReadsWhereTextRunsIn(read.Program.Language)), byFile, map);
+                ? ([], null, byFile, map, scored)
+                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(historicalRiskMeasured, Criticality.ReadsWhereTextRunsIn(read.Program.Language)),
+                   byFile, map, scored);
         }
     }
 
@@ -115,7 +121,9 @@ public sealed partial class ProgramChecker
     /// from each one's criticality, suspicion, historical risk and verification impact. Nothing when the code was not read,
     /// or no function's priority came to anything.
     /// </summary>
-    private (IReadOnlyList<string> Said, string? OutOf) PriorityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
+    /// <param name="criticality">Every function of the program scored for criticality, by <see cref="CriticalityNow"/> with the same history.</param>
+    private (IReadOnlyList<string> Said, string? OutOf) PriorityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran,
+        IReadOnlyList<FunctionCriticality> criticality)
     {
         lock (_gate)
         {
@@ -123,7 +131,8 @@ public sealed partial class ProgramChecker
 
             int? HistoricalRiskOf(string file) => HistoricalRiskScore(changeHistory, file, chosenFile, ran)?.Score;
             var findings = _findings.ToList();
-            var prioritised = Priority.Of(read.Program, read.Graph, chosenFile, findings, _recognised, HistoricalRiskOf, programRan: ran);
+            var prioritised = Priority.Of(read.Program, read.Graph, chosenFile, findings, _recognised, HistoricalRiskOf, programRan: ran,
+                                          criticality.Count > 0 ? criticality : null);
             if (prioritised.Count == 0) return ([], null);
 
             var historicalRiskMeasured = chosenFile is not null && HistoricalRiskOf(chosenFile) is not null;

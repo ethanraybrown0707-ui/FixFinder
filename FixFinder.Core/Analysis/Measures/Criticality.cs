@@ -84,7 +84,14 @@ public static class Criticality
     /// </summary>
     /// <param name="historicalRiskOf">Each file's historical risk score out of 100, by its full path; null for a file it could not be measured for.</param>
     public static IReadOnlyList<FunctionCriticality> Of(IrProgram program, CallGraph graph, string? chosenFile, Func<string, int?> historicalRiskOf) =>
-        [.. Measured(program, graph, historicalRiskOf)
+        Of(Measured(program, graph, historicalRiskOf), chosenFile);
+
+    /// <summary>
+    /// The functions of <paramref name="chosenFile"/>, the most critical first, from the program's functions already scored
+    /// by <see cref="Measured"/> - so a check that says them as a list, by file and as a map scores them once.
+    /// </summary>
+    public static IReadOnlyList<FunctionCriticality> Of(IReadOnlyList<FunctionCriticality> scored, string? chosenFile) =>
+        [.. scored
             .Where(measured => (chosenFile is null || SameFile(measured.Function.Span.File, chosenFile)) && measured.Score > 0)
             .OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line)
             .Take(MostSaid)];
@@ -94,9 +101,13 @@ public static class Criticality
     /// line 3, 52 of 100, standard; of its 4 functions 1 standard and 3 low" - at most <see cref="MostSaid"/>; nothing for
     /// a program of one file, or of one file with functions scored.
     /// </summary>
-    public static IReadOnlyList<string> ByFile(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf)
+    public static IReadOnlyList<string> ByFile(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf) =>
+        ByFile(Measured(program, graph, historicalRiskOf));
+
+    /// <summary>The program's files by their most critical function, from its functions already scored by <see cref="Measured"/>.</summary>
+    public static IReadOnlyList<string> ByFile(IReadOnlyList<FunctionCriticality> scored)
     {
-        var files = Measured(program, graph, historicalRiskOf)
+        var files = scored
             .GroupBy(measured => Path.GetFullPath(measured.Function.Span.File), StringComparer.OrdinalIgnoreCase)
             .Select(file => (File: file.Key, Most: file.OrderByDescending(measured => measured.Score).ThenBy(measured => measured.Function.Span.Line).First(),
                              Bands: file.GroupBy(measured => measured.Band).ToDictionary(band => band.Key, band => band.Count()), Count: file.Count()))
@@ -123,9 +134,12 @@ public static class Criticality
     /// program the lists do not already show whole: of more than one file, or of more than <see cref="MostSaid"/> functions;
     /// nothing otherwise.
     /// </summary>
-    public static IReadOnlyList<HeatOfFile> Map(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf)
+    public static IReadOnlyList<HeatOfFile> Map(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf) =>
+        Map(Measured(program, graph, historicalRiskOf));
+
+    /// <summary>The importance map, from the program's functions already scored by <see cref="Measured"/>.</summary>
+    public static IReadOnlyList<HeatOfFile> Map(IReadOnlyList<FunctionCriticality> measured)
     {
-        var measured = Measured(program, graph, historicalRiskOf).ToList();
         var files = measured.GroupBy(each => Path.GetFullPath(each.Function.Span.File), StringComparer.OrdinalIgnoreCase).ToList();
         if (files.Count < 2 && measured.Count <= MostSaid) return [];
 

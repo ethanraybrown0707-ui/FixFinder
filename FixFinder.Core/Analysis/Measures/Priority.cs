@@ -86,10 +86,15 @@ public static class Priority
     /// </summary>
     /// <param name="historicalRiskOf">Each file's historical risk score out of 100, by its full path; null for a file it could not be measured for.</param>
     /// <param name="programRan">Whether the check ran the program itself.</param>
+    /// <param name="criticality">
+    /// The program's functions already scored for criticality with <paramref name="historicalRiskOf"/>, by
+    /// <see cref="Criticality.Measured"/>; scored here when not given.
+    /// </param>
     public static IReadOnlyList<FunctionPriority> Of(IrProgram program, CallGraph graph, string? chosenFile, IReadOnlyList<Finding> findings,
-        IReadOnlyList<AlgorithmSeen> recognised, Func<string, int?> historicalRiskOf, bool programRan)
+        IReadOnlyList<AlgorithmSeen> recognised, Func<string, int?> historicalRiskOf, bool programRan,
+        IReadOnlyList<FunctionCriticality>? criticality = null)
     {
-        var criticalityOf = Criticality.Measured(program, graph, historicalRiskOf)
+        var criticalityOf = (criticality ?? Criticality.Measured(program, graph, historicalRiskOf))
             .ToDictionary(measured => measured.Function, measured => measured.Score, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
         var suspicionOf = Suspicion.Measured(program, findings, recognised)
             .ToDictionary(measured => measured.Function, measured => measured.Score, ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
