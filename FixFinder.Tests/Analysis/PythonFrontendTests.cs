@@ -55,6 +55,27 @@ public class PythonFrontendTests : IDisposable
             expression => expression is Opaque { What: "text holding half a character" });
     }
 
+    /// <summary>
+    /// A comprehension's value is read from the list its first for goes through, as before; its element, condition and
+    /// later lists are kept apart with its own variables - for the calls in them - where no analysis of its value walks.
+    /// </summary>
+    [Fact]
+    public async Task AComprehensionKeepsItsElementApartFromItsValue()
+    {
+        if (await Read("def doubled(values, limits):\n    return [mark(value) for value in values if value > 0 for limit in limits(value)]\n") is not { } program) return;
+
+        var doubled = program.Functions.Single(function => function.Name == "doubled");
+        var comprehension = Assert.IsType<Opaque>(Assert.IsType<Return>(Assert.Single(doubled.Body)).Value);
+        Assert.Equal("list comprehension", comprehension.What);
+        Assert.Equal("values", Assert.IsType<Name>(Assert.Single(comprehension.Parts)).Identifier);
+        Assert.Equal(["mark(value)", "value > 0", "limits(value)"], comprehension.Apart.Select(IrText.Of));
+        Assert.Equal(["value", "limit"], comprehension.BoundApart);
+
+        // What the analyses walk is what it was: the list the comprehension goes through, and none of its own names or calls.
+        Assert.Equal(["values"], IrWalk.Statements(doubled.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
+        Assert.Equal(["<list comprehension>", "values"],IrWalk.Statements(doubled.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).Select(IrText.Of));
+    }
+
     [Fact]
     public async Task AndOrAndNotBecomeOneSimpleTestPerBranch()
     {

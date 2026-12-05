@@ -132,6 +132,48 @@ public class CriticalityTests : IDisposable
     }
 
     /// <summary>
+    /// A Python function called only inside a comprehension is scored with that call: mark, called from report's
+    /// comprehension, 3; connected to report, 3; reached by report and the top of the file, 8; complexity 1 - 14 of 85,
+    /// 16. report, called from the top, 3; connected to it and mark, 6; reached by the top, 4 - 13 of 85, 15. Before, mark
+    /// was called from nowhere, scored 0 and was left out.
+    /// </summary>
+    [Fact]
+    public async Task AFunctionCalledInsideAComprehensionIsScoredWithThatCall()
+    {
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+        var path = Path.Combine(_temp.Path, "report.py");
+        await File.WriteAllTextAsync(path, "def mark(value):\n    return value * 2\n\ndef report(values):\n    return [mark(value) for value in values]\n\n" +
+                                           "print(report(list(range(12))))\n");
+        var program = await PythonFrontend.ReadAsync([path], python);
+        var graph = CallGraph.Of(program);
+
+        Assert.Equal([
+            "`mark` on line 1: 16 of 100, low - called from 1 place (3 of 15), connected by calls to 1 function (3 of 15), reached by 2 callers " +
+            "out to 4 calls away (8 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), 0 places where text runs as code, a command or SQL, and no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 15)",
+            "`report` on line 4: 15 of 100, low - called from 1 place (3 of 15), connected by calls to 2 functions (6 of 15), reached by 1 caller " +
+            "out to 4 calls away (4 of 20), complexity 1 (0 of 10), no names that say it handles money, credentials, medical records, permissions or personal details (0 of 10), 0 places where text runs as code, a command or SQL, and no names that say it handles logins, authorisation, sessions, encryption or tokens (0 of 15)",
+        ], Criticality.Of(program, graph, path, historicalRiskOf: _ => null).Select(function => function.Said));
+    }
+
+    /// <summary>
+    /// The importance map counts a call another file makes inside a comprehension: stats.py's mark, imported and called in
+    /// report.py's comprehension, scores the 16 above and puts its file first; unused, called by nothing, 0.
+    /// </summary>
+    [Fact]
+    public async Task TheMapCountsACallAnotherFileMakesInsideAComprehension()
+    {
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+        var stats = Path.Combine(_temp.Path, "stats.py");
+        var report = Path.Combine(_temp.Path, "report.py");
+        await File.WriteAllTextAsync(stats, "def mark(value):\n    return value * 2\n\ndef unused(value):\n    return value\n");
+        await File.WriteAllTextAsync(report, "from stats import mark\n\ndef report(values):\n    return [mark(value) for value in values]\n\nprint(report([1, 2]))\n");
+        var program = await PythonFrontend.ReadAsync([stats, report], python);
+
+        Assert.Equal(["`stats.py`: `mark` 16 low, `unused` 0 low", "`report.py`: `report` 15 low"],
+                     Criticality.Map(program, CallGraph.Of(program), historicalRiskOf: _ => null).Select(file => file.Said));
+    }
+
+    /// <summary>
     /// Two C# files by their most critical function: Report.Show, called from 2 places by Main, 6, connected to Main and
     /// Stats.Mean, 6, reached by Main, 4, complexity 1 - 16 of 85, 19; Stats.Mean, called from Show, 3, connected to it, 3,
     /// reached by Show and Main, 8, a foreach, 1 - 15 of 85, 18. Each file's other function, Main and Count, is low.

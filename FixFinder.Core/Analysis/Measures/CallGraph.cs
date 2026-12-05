@@ -16,7 +16,9 @@ public sealed record CalledBy(IrFunction Caller, SourceSpan At, IrFunction? Thro
 /// resolves them: a function called by name, a method called on self or this, a class's static method, and those another
 /// file of the program has imported. A call it leaves unresolved - two functions of one name, a name given another value,
 /// a function handed in as a value - is not in the graph, so the graph holds only calls that are certainly made where the
-/// code says; a function calling itself is left out, as that reaches nothing beyond it.
+/// code says; a function calling itself is left out, as that reaches nothing beyond it. A call inside a Python
+/// comprehension is one the function it is written in makes, [mark(v) for v in values] a call of mark - but not one
+/// through the comprehension's own variable, f(v) for f in steps.
 /// </summary>
 public sealed class CallGraph
 {
@@ -45,10 +47,15 @@ public sealed class CallGraph
         foreach (var function in program.AllFunctions)
         {
             var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
-            var callsInIt = IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>();
+            var callsInIt = IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.WithinAndApart)
+                .Where(each => each.Expression is Call);
 
-            foreach (var call in callsInIt)
+            foreach (var (expression, boundAround) in callsInIt)
             {
+                var call = (Call)expression;
+
+                // A call in a comprehension through one of its own variables - f(x) for f in steps - runs a value, not a function named so.
+                if (boundAround.Count > 0 && NameItStartsFrom(call.Callee) is { } name && boundAround.Contains(name)) continue;
                 if (targets.Resolve(call, function, locals) is not { } target || ReferenceEquals(target.Function, function)) continue;
                 calls.Add(new CallMade(function, target.Function, call.Span));
             }
@@ -56,6 +63,14 @@ public sealed class CallGraph
 
         return new CallGraph(calls);
     }
+
+    /// <summary>The name a callee starts from: total of total(), item of item.total() or item.parts.total(); null for anything else.</summary>
+    private static string? NameItStartsFrom(Expr callee) => callee switch
+    {
+        Name { Identifier: var name } => name,
+        Member { Target: var holder } => NameItStartsFrom(holder),
+        _ => null,
+    };
 
     /// <summary>The calls made into a function, each where it is made.</summary>
     public IReadOnlyList<CallMade> CallsInto(IrFunction function) => [.. _callsInto[function]];

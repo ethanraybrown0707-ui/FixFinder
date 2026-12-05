@@ -194,6 +194,101 @@ public class CallGraphTests : IDisposable
                      CallGraph.Of(program).MostReliedOn(program, path));
     }
 
+    /// <summary>
+    /// A call written inside a list comprehension is one the function it is in makes: mark, called only from report's
+    /// comprehension - twelve times when the program runs - was found called from nowhere, as the reader kept only the
+    /// list the comprehension goes through.
+    /// </summary>
+    [Fact]
+    public async Task ACallInsideAComprehensionIsMadeByTheFunctionItIsWrittenIn()
+    {
+        var read = await ReadAsync("report.py", """
+            def mark(value):
+                return value * 2
+
+            def report(values):
+                return [mark(value) for value in values]
+
+            print(report(list(range(12))))
+            """);
+        if (read is null) return;
+        var (program, path) = read.Value;
+        var graph = CallGraph.Of(program);
+
+        var call = Assert.Single(graph.CallsInto(Named(program, "mark")));
+        Assert.Equal(("report", 5), (call.Caller.Name, call.At.Line));
+        Assert.Equal([("report", 5, null), (IrFunction.ModuleBody, 7, "report")],
+                     graph.CallersOf(Named(program, "mark")).Select(caller => (caller.Caller.Name, caller.At.Line, caller.Through?.Name)));
+        Assert.Equal(["`report`, on line 5", "the code at the top of report.py, on line 7, through `report`"], graph.CallersSaid(program, path, 2));
+        Assert.Equal(["`mark` on line 1: called from 1 place, by `report`, and through it by 1 more"], graph.MostReliedOn(program, path));
+    }
+
+    /// <summary>
+    /// Every kind of comprehension and each of its parts makes its calls: a generator's element, a dictionary
+    /// comprehension's value and its condition, a comprehension inside another's element and its list, a later for's list,
+    /// and a comprehension inside the list another goes through - in the order they are written.
+    /// </summary>
+    [Fact]
+    public async Task EveryKindOfComprehensionAndEachOfItsPartsMakesItsCalls()
+    {
+        var read = await ReadAsync("comprehensions.py", """
+            def mark(value):
+                return value * 2
+
+            def keep(value):
+                return value > 3
+
+            def cells(value):
+                return range(value)
+
+            def total(values):
+                return sum(mark(value) for value in values)
+
+            def chosen(values):
+                return {value: mark(value) for value in values if keep(value)}
+
+            def table(values):
+                return [[mark(cell) for cell in cells(value)] for value in values]
+
+            def flat(values):
+                return {cell for value in values for cell in cells(value)}
+
+            def doubled(values):
+                return [cell for cell in [mark(value) for value in values]]
+            """);
+        if (read is null) return;
+        var (program, _) = read.Value;
+
+        Assert.Equal([("total", "mark", 11), ("chosen", "mark", 14), ("chosen", "keep", 14), ("table", "mark", 17), ("table", "cells", 17),
+                      ("flat", "cells", 20), ("doubled", "mark", 23)],
+                     CallGraph.Of(program).Calls.Select(call => (call.Caller.Name, call.Callee.Name, call.At.Line)));
+    }
+
+    /// <summary>
+    /// A call in a comprehension through one of its own variables runs whatever that variable holds, not the function of
+    /// that name - inside a function, with two fors, and at the top of the file, where the function's own names are not asked.
+    /// </summary>
+    [Fact]
+    public async Task ACallThroughAComprehensionsOwnVariableIsNotInTheGraph()
+    {
+        var read = await ReadAsync("steps.py", """
+            def step(value):
+                return value + 1
+
+            def run(steps, values):
+                return [step(value) for step in steps for value in values]
+
+            print([step(1) for step in [step]])
+            print(run([step], [1, 2]))
+            """);
+        if (read is null) return;
+        var (program, _) = read.Value;
+        var graph = CallGraph.Of(program);
+
+        Assert.Empty(graph.CallsInto(Named(program, "step")));
+        Assert.Equal([(IrFunction.ModuleBody, 8)], graph.CallsInto(Named(program, "run")).Select(call => (call.Caller.Name, call.At.Line)));
+    }
+
     /// <summary>A finding the check makes in a function is given what calls it, in the report and on the saved page.</summary>
     [Fact]
     public async Task AFindingInAFunctionSaysWhatCallsIt()

@@ -76,6 +76,30 @@ public static class IrWalk
     /// <summary>Every expression inside an expression, the expression itself first.</summary>
     public static IEnumerable<Expr> Within(Expr expression) => Children(expression).SelectMany(Within).Prepend(expression);
 
+    private static readonly IReadOnlySet<string> NothingBound = new HashSet<string>();
+
+    /// <summary>
+    /// Every expression inside an expression, as <see cref="Within"/> gives them, and also those in the code a construct
+    /// keeps apart from its value - a Python comprehension's element, conditions and later lists - in the order written,
+    /// each with the names the constructs around it bind for itself: a comprehension's own variables, which mean those
+    /// and not anything of the function's when that code names them. Elsewhere the set is empty.
+    /// </summary>
+    public static IEnumerable<(Expr Expression, IReadOnlySet<string> BoundAround)> WithinAndApart(Expr expression) => WithinAndApart(expression, NothingBound);
+
+    private static IEnumerable<(Expr Expression, IReadOnlySet<string> BoundAround)> WithinAndApart(Expr expression, IReadOnlySet<string> boundAround)
+    {
+        if (expression is not Opaque { Apart.Count: > 0 } opaque)
+            return Children(expression).SelectMany(child => WithinAndApart(child, boundAround)).Prepend((expression, boundAround));
+
+        // A comprehension's first list runs where it is written; the rest runs inside it, where its own variables are bound.
+        var boundInside = boundAround.Concat(opaque.BoundApart).ToHashSet(StringComparer.Ordinal);
+        return opaque.Parts.Select(part => (Expression: part, Bound: boundAround))
+            .Concat(opaque.Apart.Select(apart => (Expression: apart, Bound: (IReadOnlySet<string>)boundInside)))
+            .OrderBy(each => each.Expression.Span.Line).ThenBy(each => each.Expression.Span.Column)
+            .SelectMany(each => WithinAndApart(each.Expression, each.Bound))
+            .Prepend((expression, boundAround));
+    }
+
     /// <summary>Whether assigning to a target binds the name: the target is the name, or a tuple or list that holds it.</summary>
     public static bool Binds(Expr target, string name) => Bound(target).Contains(name, StringComparer.Ordinal);
 

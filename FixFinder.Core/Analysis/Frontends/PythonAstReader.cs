@@ -553,14 +553,24 @@ internal sealed class PythonAstReader(string file)
                 return new Opaque(span, "formatted text", formatted.ToList());
 
             case "ListComp" or "SetComp" or "DictComp" or "GeneratorExp":
-                var source = Items(node, "generators").Take(1).Select(g => Expression(Field(g, "iter")!.Value));
+                // Only the list its first for goes through is a part of it, as only that runs where the comprehension is
+                // written. The element, the conditions and the lists of later fors run for each item, with the
+                // comprehension's own variables: they are kept apart, in the order written, so the calls in them are seen.
+                var generators = Items(node, "generators").ToList();
+                var source = generators.Take(1).Select(g => Expression(Field(g, "iter")!.Value));
+                var element = new[] { "elt", "key", "value" }.Select(name => Field(node, name)).OfType<JsonElement>();
+                var eachItem = generators.SelectMany((g, index) => index == 0 ? Items(g, "ifs") : Items(g, "ifs").Prepend(Field(g, "iter")!.Value));
                 return new Opaque(span, Kind(node) switch
                 {
                     "ListComp" => "list comprehension",
                     "SetComp" => "set comprehension",
                     "DictComp" => "dictionary comprehension",
                     _ => "generator",
-                }, source.ToList());
+                }, source.ToList())
+                {
+                    Apart = element.Concat(eachItem).Select(Expression).ToList(),
+                    BoundApart = generators.SelectMany(g => NamesAssignedIn(Field(g, "target")!.Value)).Distinct().ToList(),
+                };
 
             case "Lambda":
                 return Opaque.Of(span, "lambda");
