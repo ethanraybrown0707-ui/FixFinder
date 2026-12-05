@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using FixFinder.Core;
 using FixFinder.Core.Analysis.Checks;
@@ -159,7 +160,10 @@ public partial class MainWindow : Window
 
         OutputListBox.ItemsSource = _output;
         ExtraRunsList.ItemsSource = _extraRuns;
-        FindingsList.ItemsSource = _visibleFindings;
+        // The findings column's items: the notes at its top and the folds at its end, as the window was written, with the
+        // findings each check shows between them.
+        FindingsList.Items.Clear();
+        FindingsList.ItemsSource = new CompositeCollection { ColumnTop, new CollectionContainer { Collection = _visibleFindings }, ColumnFolds };
         NotesList.ItemsSource = _notes;
 
         FillPastedLanguageBox();
@@ -873,7 +877,19 @@ public partial class MainWindow : Window
         if (!_pasting && _launch is { Ok: true }) WatchForSaves();
     }
 
-    private void OnFindingsChanged(IReadOnlyList<Finding> findings) => Dispatcher.BeginInvoke(() => ShowFindings(findings));
+    /// <summary>The findings the check last said it had, while the window has not shown them yet; null once it has.</summary>
+    private IReadOnlyList<Finding>? _findingsToShow;
+
+    /// <summary>
+    /// Shows the findings the check has so far once the window is free. Each time the check says them it says every one,
+    /// and a big program's come one at a time - 600 times for a program with 600 - so the window shows the latest it was
+    /// given, rather than each list in turn.
+    /// </summary>
+    private void OnFindingsChanged(IReadOnlyList<Finding> findings)
+    {
+        if (Interlocked.Exchange(ref _findingsToShow, findings) is null)
+            Dispatcher.BeginInvoke(() => ShowFindings(Interlocked.Exchange(ref _findingsToShow, null)!));
+    }
 
     /// <summary>What the report on screen said of the kinds of mistake that turned up in the person's other programs lately.</summary>
     private IReadOnlyList<string> _recurring = [];

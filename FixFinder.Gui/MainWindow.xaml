@@ -1469,10 +1469,28 @@
                                 </Border>
                             </StackPanel>
 
-                            <!-- The notes, the findings, and then the folds of further analysis, in one column that scrolls. -->
-                            <ScrollViewer Grid.Row="3" Grid.RowSpan="2" x:Name="FindingsScroller" VerticalScrollBarVisibility="Auto"
-                                          HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel>
+                            <!-- The notes, the findings, and then the folds of further analysis, in one column that scrolls: one list
+                                 whose first item is the notes, whose last is the folds and whose items between are the findings, put
+                                 together when the window is made. Only the cards the column shows are built and laid out - every card
+                                 of a program with hundreds of findings at once held hundreds of megabytes. -->
+                            <ItemsControl Grid.Row="3" Grid.RowSpan="2" x:Name="FindingsList" AutomationProperties.AutomationId="FindingsList"
+                                          ItemTemplate="{StaticResource FindingTemplate}" Focusable="False"
+                                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard"
+                                          VirtualizingPanel.ScrollUnit="Pixel" ScrollViewer.CanContentScroll="True">
+                                <ItemsControl.Template>
+                                    <ControlTemplate TargetType="ItemsControl">
+                                        <ScrollViewer x:Name="FindingsScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                                      CanContentScroll="True" Focusable="False">
+                                            <ItemsPresenter/>
+                                        </ScrollViewer>
+                                    </ControlTemplate>
+                                </ItemsControl.Template>
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <StackPanel x:Name="ColumnTop">
                                     <ItemsControl x:Name="NotesList" AutomationProperties.AutomationId="NotesList">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
@@ -1496,288 +1514,286 @@
                                                    Style="{StaticResource Body}" TextAlignment="Center"
                                                    Text="Choose a file - or paste its code in. Axiom works out its language, compiles and runs it while it reads the code for logic mistakes, and lists every problem with how sure it is, where it is, why it matters and how to fix it."/>
                                     </StackPanel>
-                                    <ItemsControl x:Name="FindingsList" AutomationProperties.AutomationId="FindingsList"
-                                                  ItemTemplate="{StaticResource FindingTemplate}"/>
-
-                                    <StackPanel Margin="0,8,0,0">
-                                        <!-- One input for each way through the program, and what it printed with each: closed until opened. -->
-                                        <Expander x:Name="TriedExpander" AutomationProperties.AutomationId="TriedExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="Try these inputs - one for each way through the program">
-                                            <ItemsControl x:Name="TriedList" AutomationProperties.AutomationId="TriedList" Margin="0,6,0,0" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Margin="0,0,0,8">
-                                                            <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}">
-                                                                <Run Text="Typing "/><Run Text="{Binding TypedSaid, Mode=OneWay}"/>
-                                                            </TextBlock>
-                                                            <TextBox Text="{Binding PrintedText, Mode=OneWay}" Style="{StaticResource CodeBlock}"
-                                                                     AutomationProperties.Name="What it printed"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- The algorithms the code has the shape of, and what makes it look so: closed until opened. -->
-                                        <Expander x:Name="RecognisedExpander" AutomationProperties.AutomationId="RecognisedExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="What the code looks like - the algorithms recognised in it">
-                                            <ItemsControl x:Name="RecognisedList" AutomationProperties.AutomationId="RecognisedList" Margin="0,6,0,0" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <StackPanel Margin="0,0,0,8">
-                                                            <TextBlock desktop:InlineCode.Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock desktop:InlineCode.Text="{Binding HowItWorks}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}"/>
-                                                            <TextBlock Text="{Binding WhatToKnow}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                                            <TextBlock desktop:InlineCode.Text="{Binding Tried}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}" Visibility="{Binding HasTried, Converter={StaticResource Visible}}"/>
-                                                        </StackPanel>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- How complex the most complex functions of the file checked are, by McCabe's count: closed until opened. -->
-                                        <Expander x:Name="ComplexityExpander" AutomationProperties.AutomationId="ComplexityExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="How complex each function is"
-                                                  ToolTip="McCabe's cyclomatic complexity: 1 for the function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each &amp;&amp; and || - and and or in Python.">
-                                            <ItemsControl x:Name="ComplexityList" AutomationProperties.AutomationId="ComplexityList" Margin="0,6,0,0" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource TextBrush}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- How critical each function of the file checked is, with each part's points: closed until opened. -->
-                                        <Expander x:Name="CriticalityExpander" AutomationProperties.AutomationId="CriticalityExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="How critical each function is"
-                                                  ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, what sensitive data and what of security its names say it handles, the places in it where text runs as code, and its file's historical risk - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
-                                            <StackPanel Margin="0,6,0,0">
-                                                <ItemsControl x:Name="CriticalityList" AutomationProperties.AutomationId="CriticalityList" Focusable="False">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}"/>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                                <TextBlock x:Name="CriticalityOutOfText" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                                <TextBlock x:Name="HistoricalRiskText" AutomationProperties.AutomationId="HistoricalRiskText" FontSize="12" Margin="0,4,0,0"
-                                                           TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed"/>
-                                                <TextBlock x:Name="CriticalityByFileLabel" Text="BY FILE" Style="{StaticResource Label}" Margin="0,8,0,4"/>
-                                                <ItemsControl x:Name="CriticalityByFileList" AutomationProperties.AutomationId="CriticalityByFileList" Focusable="False">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}"/>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                                <!-- The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band. -->
-                                                <TextBlock x:Name="CriticalityMapLabel" Text="MAP" Style="{StaticResource Label}" Margin="0,8,0,4"/>
-                                                <ItemsControl x:Name="CriticalityMapList" AutomationProperties.AutomationId="CriticalityMapList" Focusable="False">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <StackPanel Margin="0,0,0,6">
-                                                                <TextBlock Text="{Binding File}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                                                <ItemsControl ItemsSource="{Binding Functions}" Focusable="False">
-                                                                    <ItemsControl.ItemsPanel>
-                                                                        <ItemsPanelTemplate>
-                                                                            <WrapPanel/>
-                                                                        </ItemsPanelTemplate>
-                                                                    </ItemsControl.ItemsPanel>
-                                                                    <ItemsControl.ItemTemplate>
-                                                                        <DataTemplate>
-                                                                            <Border x:Name="Chip" CornerRadius="6" Padding="6,1" Margin="0,2,4,2" BorderThickness="1"
-                                                                                    Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
-                                                                                <TextBlock x:Name="ChipText" desktop:InlineCode.Text="{Binding Said}" FontSize="12"
-                                                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                                                            </Border>
-                                                                            <DataTemplate.Triggers>
-                                                                                <DataTrigger Binding="{Binding Band}" Value="critical">
-                                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource ErrorSoftBrush}"/>
-                                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}"/>
-                                                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding Band}" Value="high">
-                                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource WarningSoftBrush}"/>
-                                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}"/>
-                                                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding Band}" Value="standard">
-                                                                                    <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SuggestionSoftBrush}"/>
-                                                                                    <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource SuggestionBorderBrush}"/>
-                                                                                    <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource SuggestionBrush}"/>
-                                                                                </DataTrigger>
-                                                                            </DataTemplate.Triggers>
-                                                                        </DataTemplate>
-                                                                    </ItemsControl.ItemTemplate>
-                                                                </ItemsControl>
-                                                                <TextBlock Text="{Binding LeftOutSaid}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
-                                                                    <TextBlock.Style>
-                                                                        <Style TargetType="TextBlock">
-                                                                            <Style.Triggers>
-                                                                                <Trigger Property="Text" Value="">
-                                                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                                                </Trigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </TextBlock.Style>
-                                                                </TextBlock>
-                                                            </StackPanel>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </StackPanel>
-                                        </Expander>
-
-                                        <!-- How suspicious each function looks, from the V8 plan's signals in what was found: closed until opened. -->
-                                        <Expander x:Name="SuspicionExpander" AutomationProperties.AutomationId="SuspicionExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="How suspicious each function looks"
-                                                  ToolTip="The signals each function showed, as the V8 plan names them and with the points it gives them, added up and kept from 0 to 100 - each read from a finding's rule, a failing input worked out, a run, a trial, a root cause followed or how deep its code nests.">
-                                            <ItemsControl x:Name="SuspicionList" AutomationProperties.AutomationId="SuspicionList" Focusable="False" Margin="0,6,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource TextBrush}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- How far each function's analysis goes, the V8 plan's escalation levels: closed until opened. -->
-                                        <Expander x:Name="EscalationExpander" AutomationProperties.AutomationId="EscalationExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="How far each function's analysis goes"
-                                                  ToolTip="The V8 plan's escalation levels, from each function's suspicion: over 40 enhanced, over 60 deep, over 80 proof. A security issue, data corruption, a problem in a function whose names say money, or a failure a run showed puts a function at the proof level whatever its score; a run or a trial that showed it safe can lower it.">
-                                            <ItemsControl x:Name="EscalationList" AutomationProperties.AutomationId="EscalationList" Focusable="False" Margin="0,6,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource TextBrush}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- Which functions to look at first, the V8 plan's priority: closed until opened. -->
-                                        <Expander x:Name="PriorityExpander" AutomationProperties.AutomationId="PriorityExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="Which functions to look at first"
-                                                  ToolTip="Each function's criticality, suspicion, historical risk and verification impact - the worst failure a run showed in it - by the V8 plan's weights, 45, 35, 10 and 10, out of the weights of those that could be measured.">
-                                            <StackPanel Margin="0,6,0,0">
-                                                <ItemsControl x:Name="PriorityList" AutomationProperties.AutomationId="PriorityList" Focusable="False">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}"/>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                                <TextBlock x:Name="PriorityOutOfText" AutomationProperties.AutomationId="PriorityOutOfText" FontSize="12" Margin="0,4,0,0"
-                                                           TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
-                                            </StackPanel>
-                                        </Expander>
-
-                                        <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
-                                        <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="How often its files have changed"
-                                                  ToolTip="Of the last commits in the git history of the program's repository that changed any of its files, how many changed each, and when the last of those was.">
-                                            <ItemsControl x:Name="OftenChangedList" AutomationProperties.AutomationId="OftenChangedList" Margin="0,6,0,0" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource TextBrush}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- The functions of the file checked the rest of the program relies on most: closed until opened. -->
-                                        <Expander x:Name="ReliedOnExpander" AutomationProperties.AutomationId="ReliedOnExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="What the rest relies on most"
-                                                  ToolTip="The functions of the file checked that the most of the program calls, itself or through what calls them - read from the calls the code makes plainly - so a mistake in one reaches the most.">
-                                            <ItemsControl x:Name="ReliedOnList" AutomationProperties.AutomationId="ReliedOnList" Margin="0,6,0,0" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource TextBrush}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- What the check looked for, and what it could not look at: closed until opened. -->
-                                        <Expander x:Name="CoverageExpander" AutomationProperties.AutomationId="CoverageExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="What was looked for"
-                                                  ToolTip="Each part of the check that looked, and what came of it; then what it could not look at, and why.">
-                                            <StackPanel Margin="0,6,0,0">
-                                                <TextBlock Text="LOOKED FOR" Style="{StaticResource Label}" Margin="0,0,0,4"/>
-                                                <ItemsControl x:Name="CoverageLookedForList" AutomationProperties.AutomationId="CoverageLookedForList" Focusable="False">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}"/>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                                <TextBlock x:Name="CoverageNotLookedForLabel" Text="NOT LOOKED FOR" Style="{StaticResource Label}" Margin="0,8,0,4"/>
-                                                <ItemsControl x:Name="CoverageNotLookedForList" AutomationProperties.AutomationId="CoverageNotLookedForList" Focusable="False">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                       Foreground="{DynamicResource TextBrush}"/>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </StackPanel>
-                                        </Expander>
-
-                                        <!-- Everything the check saw that a finding can rest on, each under the id its findings cite: closed until opened. -->
-                                        <Expander x:Name="EvidenceExpander" AutomationProperties.AutomationId="EvidenceExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="Evidence"
-                                                  ToolTip="What the compiler said, each run and call, each trial and each value worked out to run with, numbered once and cited by the findings that rest on it.">
-                                            <ItemsControl x:Name="EvidenceList" AutomationProperties.AutomationId="EvidenceList" Focusable="False" Margin="0,6,0,0">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource TextBrush}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-
-                                        <!-- How the program's own files use each other, for a program of more than one: closed until opened. -->
-                                        <Expander x:Name="FileMapExpander" AutomationProperties.AutomationId="FileMapExpander" IsExpanded="False" Visibility="Collapsed"
-                                                  Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                                  Header="How the files use each other">
-                                            <ItemsControl x:Name="FileMapList" AutomationProperties.AutomationId="FileMapList" Margin="0,6,0,0" Focusable="False">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate>
-                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
-                                                                   Foreground="{DynamicResource TextBrush}"/>
-                                                    </DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
-                                        </Expander>
-                                    </StackPanel>
                                 </StackPanel>
-                            </ScrollViewer>
+
+                                <StackPanel x:Name="ColumnFolds" Margin="0,8,0,0">
+                                    <!-- One input for each way through the program, and what it printed with each: closed until opened. -->
+                                    <Expander x:Name="TriedExpander" AutomationProperties.AutomationId="TriedExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="Try these inputs - one for each way through the program">
+                                        <ItemsControl x:Name="TriedList" AutomationProperties.AutomationId="TriedList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,8">
+                                                        <TextBlock FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}">
+                                                            <Run Text="Typing "/><Run Text="{Binding TypedSaid, Mode=OneWay}"/>
+                                                        </TextBlock>
+                                                        <TextBox Text="{Binding PrintedText, Mode=OneWay}" Style="{StaticResource CodeBlock}"
+                                                                 AutomationProperties.Name="What it printed"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- The algorithms the code has the shape of, and what makes it look so: closed until opened. -->
+                                    <Expander x:Name="RecognisedExpander" AutomationProperties.AutomationId="RecognisedExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="What the code looks like - the algorithms recognised in it">
+                                        <ItemsControl x:Name="RecognisedList" AutomationProperties.AutomationId="RecognisedList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,8">
+                                                        <TextBlock desktop:InlineCode.Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding HowItWorks}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock Text="{Binding WhatToKnow}" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding Tried}" FontSize="12.5" Margin="0,2,0,0" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}" Visibility="{Binding HasTried, Converter={StaticResource Visible}}"/>
+                                                    </StackPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- How complex the most complex functions of the file checked are, by McCabe's count: closed until opened. -->
+                                    <Expander x:Name="ComplexityExpander" AutomationProperties.AutomationId="ComplexityExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="How complex each function is"
+                                              ToolTip="McCabe's cyclomatic complexity: 1 for the function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each &amp;&amp; and || - and and or in Python.">
+                                        <ItemsControl x:Name="ComplexityList" AutomationProperties.AutomationId="ComplexityList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- How critical each function of the file checked is, with each part's points: closed until opened. -->
+                                    <Expander x:Name="CriticalityExpander" AutomationProperties.AutomationId="CriticalityExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="How critical each function is"
+                                              ToolTip="Each function's points for how many places call it, how much of the program it is connected to and reached by, its complexity, what sensitive data and what of security its names say it handles, the places in it where text runs as code, and its file's historical risk - 90 or more is critical, 70 to 89 high, 40 to 69 standard, below that low.">
+                                        <StackPanel Margin="0,6,0,0">
+                                            <ItemsControl x:Name="CriticalityList" AutomationProperties.AutomationId="CriticalityList" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock x:Name="CriticalityOutOfText" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                            <TextBlock x:Name="HistoricalRiskText" AutomationProperties.AutomationId="HistoricalRiskText" FontSize="12" Margin="0,4,0,0"
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}" Visibility="Collapsed"/>
+                                            <TextBlock x:Name="CriticalityByFileLabel" Text="BY FILE" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                                            <ItemsControl x:Name="CriticalityByFileList" AutomationProperties.AutomationId="CriticalityByFileList" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <!-- The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band. -->
+                                            <TextBlock x:Name="CriticalityMapLabel" Text="MAP" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                                            <ItemsControl x:Name="CriticalityMapList" AutomationProperties.AutomationId="CriticalityMapList" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Margin="0,0,0,6">
+                                                            <TextBlock Text="{Binding File}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                                            <ItemsControl ItemsSource="{Binding Functions}" Focusable="False">
+                                                                <ItemsControl.ItemsPanel>
+                                                                    <ItemsPanelTemplate>
+                                                                        <WrapPanel/>
+                                                                    </ItemsPanelTemplate>
+                                                                </ItemsControl.ItemsPanel>
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Border x:Name="Chip" CornerRadius="6" Padding="6,1" Margin="0,2,4,2" BorderThickness="1"
+                                                                                Background="{DynamicResource SubtleBrush}" BorderBrush="{DynamicResource CardBorderBrush}">
+                                                                            <TextBlock x:Name="ChipText" desktop:InlineCode.Text="{Binding Said}" FontSize="12"
+                                                                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                                        </Border>
+                                                                        <DataTemplate.Triggers>
+                                                                            <DataTrigger Binding="{Binding Band}" Value="critical">
+                                                                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource ErrorSoftBrush}"/>
+                                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource ErrorBorderBrush}"/>
+                                                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Band}" Value="high">
+                                                                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource WarningSoftBrush}"/>
+                                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource WarningBorderBrush}"/>
+                                                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource WarningBrush}"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding Band}" Value="standard">
+                                                                                <Setter TargetName="Chip" Property="Background" Value="{DynamicResource SuggestionSoftBrush}"/>
+                                                                                <Setter TargetName="Chip" Property="BorderBrush" Value="{DynamicResource SuggestionBorderBrush}"/>
+                                                                                <Setter TargetName="ChipText" Property="Foreground" Value="{DynamicResource SuggestionBrush}"/>
+                                                                            </DataTrigger>
+                                                                        </DataTemplate.Triggers>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                            <TextBlock Text="{Binding LeftOutSaid}" FontSize="12" Foreground="{DynamicResource SecondaryTextBrush}">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Style.Triggers>
+                                                                            <Trigger Property="Text" Value="">
+                                                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                                                            </Trigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Expander>
+
+                                    <!-- How suspicious each function looks, from the V8 plan's signals in what was found: closed until opened. -->
+                                    <Expander x:Name="SuspicionExpander" AutomationProperties.AutomationId="SuspicionExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="How suspicious each function looks"
+                                              ToolTip="The signals each function showed, as the V8 plan names them and with the points it gives them, added up and kept from 0 to 100 - each read from a finding's rule, a failing input worked out, a run, a trial, a root cause followed or how deep its code nests.">
+                                        <ItemsControl x:Name="SuspicionList" AutomationProperties.AutomationId="SuspicionList" Focusable="False" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- How far each function's analysis goes, the V8 plan's escalation levels: closed until opened. -->
+                                    <Expander x:Name="EscalationExpander" AutomationProperties.AutomationId="EscalationExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="How far each function's analysis goes"
+                                              ToolTip="The V8 plan's escalation levels, from each function's suspicion: over 40 enhanced, over 60 deep, over 80 proof. A security issue, data corruption, a problem in a function whose names say money, or a failure a run showed puts a function at the proof level whatever its score; a run or a trial that showed it safe can lower it.">
+                                        <ItemsControl x:Name="EscalationList" AutomationProperties.AutomationId="EscalationList" Focusable="False" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- Which functions to look at first, the V8 plan's priority: closed until opened. -->
+                                    <Expander x:Name="PriorityExpander" AutomationProperties.AutomationId="PriorityExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="Which functions to look at first"
+                                              ToolTip="Each function's criticality, suspicion, historical risk and verification impact - the worst failure a run showed in it - by the V8 plan's weights, 45, 35, 10 and 10, out of the weights of those that could be measured.">
+                                        <StackPanel Margin="0,6,0,0">
+                                            <ItemsControl x:Name="PriorityList" AutomationProperties.AutomationId="PriorityList" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock x:Name="PriorityOutOfText" AutomationProperties.AutomationId="PriorityOutOfText" FontSize="12" Margin="0,4,0,0"
+                                                       TextWrapping="Wrap" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        </StackPanel>
+                                    </Expander>
+
+                                    <!-- How often the program's own files have changed, from the git history of its repository: closed until opened. -->
+                                    <Expander x:Name="OftenChangedExpander" AutomationProperties.AutomationId="OftenChangedExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="How often its files have changed"
+                                              ToolTip="Of the last commits in the git history of the program's repository that changed any of its files, how many changed each, and when the last of those was.">
+                                        <ItemsControl x:Name="OftenChangedList" AutomationProperties.AutomationId="OftenChangedList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- The functions of the file checked the rest of the program relies on most: closed until opened. -->
+                                    <Expander x:Name="ReliedOnExpander" AutomationProperties.AutomationId="ReliedOnExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="What the rest relies on most"
+                                              ToolTip="The functions of the file checked that the most of the program calls, itself or through what calls them - read from the calls the code makes plainly - so a mistake in one reaches the most.">
+                                        <ItemsControl x:Name="ReliedOnList" AutomationProperties.AutomationId="ReliedOnList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- What the check looked for, and what it could not look at: closed until opened. -->
+                                    <Expander x:Name="CoverageExpander" AutomationProperties.AutomationId="CoverageExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="What was looked for"
+                                              ToolTip="Each part of the check that looked, and what came of it; then what it could not look at, and why.">
+                                        <StackPanel Margin="0,6,0,0">
+                                            <TextBlock Text="LOOKED FOR" Style="{StaticResource Label}" Margin="0,0,0,4"/>
+                                            <ItemsControl x:Name="CoverageLookedForList" AutomationProperties.AutomationId="CoverageLookedForList" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                            <TextBlock x:Name="CoverageNotLookedForLabel" Text="NOT LOOKED FOR" Style="{StaticResource Label}" Margin="0,8,0,4"/>
+                                            <ItemsControl x:Name="CoverageNotLookedForList" AutomationProperties.AutomationId="CoverageNotLookedForList" Focusable="False">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Expander>
+
+                                    <!-- Everything the check saw that a finding can rest on, each under the id its findings cite: closed until opened. -->
+                                    <Expander x:Name="EvidenceExpander" AutomationProperties.AutomationId="EvidenceExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="Evidence"
+                                              ToolTip="What the compiler said, each run and call, each trial and each value worked out to run with, numbered once and cited by the findings that rest on it.">
+                                        <ItemsControl x:Name="EvidenceList" AutomationProperties.AutomationId="EvidenceList" Focusable="False" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
+                                    <!-- How the program's own files use each other, for a program of more than one: closed until opened. -->
+                                    <Expander x:Name="FileMapExpander" AutomationProperties.AutomationId="FileMapExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="How the files use each other">
+                                        <ItemsControl x:Name="FileMapList" AutomationProperties.AutomationId="FileMapList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+                                </StackPanel>
+                            </ItemsControl>
 
                             <Expander Grid.Row="5" x:Name="DetailsExpander" AutomationProperties.AutomationId="DetailsExpander"
                                       IsExpanded="False" Margin="0,8,0,0">

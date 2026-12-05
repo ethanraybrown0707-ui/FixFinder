@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 using FixFinder.Core;
 using FixFinder.Core.Checking;
@@ -594,8 +595,85 @@ public partial class MainWindow
         }
 
         shownRow.IsExpanded = true;
-        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
-            (FindingsList.ItemContainerGenerator.ContainerFromItem(shownRow) as FrameworkElement)?.BringIntoView());
+        Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BringFindingIntoView(shownRow));
+    }
+
+    /// <summary>
+    /// Scrolls the findings column to a finding's card. Only the cards the column shows are built, so a card further down
+    /// is brought into the column by its place in the list first, and scrolled to once the column has built it - looked
+    /// for again each time the column has laid itself out, a few times at most.
+    /// </summary>
+    private void BringFindingIntoView(FindingRow row, int triesLeft = 4)
+    {
+        var place = FindingsList.Items.IndexOf(row);
+        if (place < 0 || FindingsColumnPanel() is not { } column || column.ScrollOwner is not { } scroller) return;
+
+        if (FindingsList.ItemContainerGenerator.ContainerFromIndex(place) is not FrameworkElement card)
+        {
+            column.BringIndexIntoViewPublic(place);
+            if (triesLeft > 1) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BringFindingIntoView(row, triesLeft - 1));
+            return;
+        }
+
+        // As much of it as the column shows at once, as WPF's scroll viewer shows a child taller than itself: its top when it
+        // is below the column, its bottom when it is above, and the part shown already when it fills the column.
+        var top = card.TransformToAncestor(scroller).Transform(new Point(0, 0)).Y;
+        var shown = Math.Min(card.ActualHeight, scroller.ViewportHeight);
+        var fillsTheColumn = top <= 0 && top + card.ActualHeight >= scroller.ViewportHeight;
+        var partTop = fillsTheColumn ? -top : top < 0 ? card.ActualHeight - shown : 0;
+        KeepPartOfCardShown(card, scroller, new Rect(0, partTop, card.ActualWidth, shown));
+    }
+
+    /// <summary>
+    /// Scrolls the findings column to show that part of a card, and keeps it there while the column settles: the cards
+    /// built around it make the column estimate again the height of those not built, which moves what it shows. Each time
+    /// the estimate changes the part is shown again - until the reader scrolls, clicks or types in the column, or for 5
+    /// seconds at most.
+    /// </summary>
+    private void KeepPartOfCardShown(FrameworkElement card, ScrollViewer scroller, Rect part)
+    {
+        var settling = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+
+        void ShowIfMoved()
+        {
+            if (!card.IsDescendantOf(scroller)) return;
+            var partTop = card.TransformToAncestor(scroller).Transform(new Point(0, part.Top)).Y;
+            if (partTop < -0.5 || partTop + part.Height > scroller.ViewportHeight + 0.5) card.BringIntoView(part);
+        }
+        void OnScrollChanged(object sender, ScrollChangedEventArgs changed)
+        {
+            // Only the column's own estimate, not a code block's scrolling inside a card.
+            if (ReferenceEquals(changed.OriginalSource, scroller) && changed.ExtentHeightChange != 0) ShowIfMoved();
+        }
+        void StopKeeping()
+        {
+            settling.Stop();
+            scroller.ScrollChanged -= OnScrollChanged;
+            scroller.PreviewMouseWheel -= OnReadersOwn;
+            scroller.PreviewMouseDown -= OnReadersOwn;
+            scroller.PreviewKeyDown -= OnReadersOwn;
+        }
+        void OnReadersOwn(object sender, RoutedEventArgs e) => StopKeeping();
+
+        ShowIfMoved();
+        scroller.ScrollChanged += OnScrollChanged;
+        scroller.PreviewMouseWheel += OnReadersOwn;
+        scroller.PreviewMouseDown += OnReadersOwn;
+        scroller.PreviewKeyDown += OnReadersOwn;
+        settling.Tick += (_, _) => StopKeeping();
+        settling.Start();
+    }
+
+    /// <summary>The panel the findings column lays its items out in: the nearest of its kind inside the column.</summary>
+    private VirtualizingStackPanel? FindingsColumnPanel()
+    {
+        var waiting = new Queue<DependencyObject>([FindingsList]);
+        while (waiting.TryDequeue(out var element))
+        {
+            if (element is VirtualizingStackPanel panel) return panel;
+            for (var child = 0; child < VisualTreeHelper.GetChildrenCount(element); child++) waiting.Enqueue(VisualTreeHelper.GetChild(element, child));
+        }
+        return null;
     }
 
     /// <summary>An action as a row, with its sources and whether it was marked done.</summary>
