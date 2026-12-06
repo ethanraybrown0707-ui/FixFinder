@@ -17,7 +17,7 @@ namespace FixFinder.Core.Checking;
 /// </remarks>
 public static class FixRun
 {
-    private static string Root => Path.Combine(Path.GetTempPath(), "FixFinder-run");
+    internal static string Root => Path.Combine(Path.GetTempPath(), "FixFinder-run");
 
     /// <summary>
     /// Tries the fix for real and records what that showed, leaving <paramref name="sofar"/> as it was if it could not
@@ -154,7 +154,7 @@ public static class FixRun
     /// of a program that will not run without the others - or without its scores.txt - cannot be tried on its own. When
     /// the program's folder holds more than a program's worth of files, its source files alone are copied, side by side.
     /// </summary>
-    private static (string ChosenInCopy, bool Whole) CopyProgram(string chosen, string folder)
+    internal static (string ChosenInCopy, bool Whole) CopyProgram(string chosen, string folder)
     {
         var root = ProgramCopy.RootOf(chosen);
         if (ProgramCopy.TryCopyWhole(root, folder)) return (ProgramCopy.InCopy(root, chosen, folder), true);

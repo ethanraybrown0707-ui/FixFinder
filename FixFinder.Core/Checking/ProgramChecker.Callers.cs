@@ -32,28 +32,35 @@ public sealed partial class ProgramChecker
 
     /// <summary>
     /// How critical each function of the file checked is, in words, the most first, and what the scores are out of: from
-    /// the program's call graph, each function's complexity, how often its file changed, and the problems this check
-    /// found in it. Nothing when the code was not read, or no function scored anything.
+    /// the program's call graph, each function's complexity, how often its file changed, the problems this check found in
+    /// it, and - when a run of the program counted them - how many times it started. Nothing when the code was not read, or
+    /// no function scored anything.
     /// </summary>
+    /// <param name="started">What started in a run of a copy of the program with each function's calls counted; null when none was counted.</param>
+    /// <param name="runtimeNotMeasuredBecause">Why how much each function runs was not measured; null when it was.</param>
     /// <returns>
     /// Also every function of the program scored, for the priority to weigh and the importance map to show - so a check
     /// scores them once, not once for each way it says them.
     /// </returns>
     private (IReadOnlyList<string> Said, string? OutOf, IReadOnlyList<string> ByFile, IReadOnlyList<FunctionCriticality> Scored)
-        CriticalityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran)
+        CriticalityNow(Analysis.Measures.ChangeHistory? changeHistory, string? chosenFile, bool ran,
+            IReadOnlyList<Analysis.Dynamic.FunctionStarts>? started, string? runtimeNotMeasuredBecause)
     {
         lock (_gate)
         {
             if (_callGraph is not { } read) return ([], null, [], []);
 
             int? HistoricalRiskOf(string file) => HistoricalRiskScore(changeHistory, file, chosenFile, ran)?.Score;
-            var scored = Criticality.Measured(read.Program, read.Graph, HistoricalRiskOf);
+            var counted = started is null ? null : Analysis.Dynamic.CountedRun.Of(read.Program, started);
+            var scored = Criticality.Measured(read.Program, read.Graph, HistoricalRiskOf, counted);
             var measured = Criticality.Of(scored, chosenFile);
             var byFile = Criticality.ByFile(scored);
             var historicalRiskMeasured = chosenFile is not null && HistoricalRiskOf(chosenFile) is not null;
             return measured.Count == 0
                 ? ([], null, byFile, scored)
-                : ([.. measured.Select(function => function.Said)], Criticality.OutOfSaid(historicalRiskMeasured, Criticality.ReadsWhereTextRunsIn(read.Program.Language)),
+                : ([.. measured.Select(function => function.Said)],
+                   Criticality.OutOfSaid(historicalRiskMeasured, Criticality.ReadsWhereTextRunsIn(read.Program.Language),
+                       counted is null ? runtimeNotMeasuredBecause ?? Criticality.CountedOnlyInADeepCheck : null),
                    byFile, scored);
         }
     }

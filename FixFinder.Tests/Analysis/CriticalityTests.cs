@@ -99,7 +99,7 @@ public class CriticalityTests : IDisposable
     [Fact]
     public void WhatTheScoresAreOutOfSaysWhatWasNotMeasured()
     {
-        const string never = "how much it runs is not measured.";
+        const string never = "how much it runs is not measured, as only a deep check of a Python program runs a copy of it to count each function's calls.";
         Assert.Equal($"Each score is the points its parts scored out of the 90 that could be measured, as a score out of 100; {never}",
                      Criticality.OutOfSaid(historicalRiskMeasured: true, textRunsRead: true));
         Assert.Equal($"Each score is the points its parts scored out of the 90 that could be measured, as a score out of 100 - the places where text " +
@@ -110,6 +110,33 @@ public class CriticalityTests : IDisposable
                      $"only in Python, Java and C#, so each function's security was read from its names alone; {never}",
                      Criticality.OutOfSaid(historicalRiskMeasured: false, textRunsRead: false));
     }
+
+    /// <summary>With every part measured - a run counted how much each function runs - a score is out of the plan's whole 100.</summary>
+    [Fact]
+    public void WithTheCallsCountedEveryPartIsMeasured()
+    {
+        Assert.Equal("Each score is the points its parts scored out of the 100 that could be measured, as a score out of 100; how much it runs is " +
+                     "the times it started in a run of a copy of the program with each function's calls counted.",
+                     Criticality.OutOfSaid(historicalRiskMeasured: true, textRunsRead: true, runtimeNotMeasuredBecause: null));
+        Assert.Equal("Each score is the points its parts scored out of the 90 that could be measured, as a score out of 100; how much it runs is " +
+                     "not measured, as the program was not run.",
+                     Criticality.OutOfSaid(historicalRiskMeasured: true, textRunsRead: true, Criticality.ProgramNotRun));
+    }
+
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(1, 2)]
+    [InlineData(9, 2)]
+    [InlineData(10, 4)]
+    [InlineData(99, 4)]
+    [InlineData(100, 6)]
+    [InlineData(999, 6)]
+    [InlineData(1_000, 8)]
+    [InlineData(9_999, 8)]
+    [InlineData(10_000, 10)]
+    [InlineData(5_000_000, 10)]
+    public void HowMuchItRunsIsTwoPointsAndTwoMoreForEachTenfold(int timesStarted, int points) =>
+        Assert.Equal(points, Criticality.RuntimePoints(timesStarted));
 
     /// <summary>
     /// A C# method that starts a process has one place where text runs, 5 of 15: Run's 3, 3, 4, 0, 0 and 5 make 15 of the 85 a
@@ -246,7 +273,7 @@ public class CriticalityTests : IDisposable
         Assert.Empty(Criticality.ByFile(program, graph, historicalRiskOf: _ => null));
     }
 
-    /// <summary>A check of the code gives the list and what it is out of: a file in no git repository, so out of 85.</summary>
+    /// <summary>A check of the code gives the list and what it is out of: a file in no git repository, so out of 85, and a program not run.</summary>
     [Fact]
     public async Task ACheckOfTheCodeGivesTheListAndWhatItIsOutOf()
     {
@@ -263,7 +290,7 @@ public class CriticalityTests : IDisposable
 
         Assert.StartsWith("`average` on line 1: ", report.Criticality[0], StringComparison.Ordinal);
         Assert.Equal(3, report.Criticality.Count);
-        Assert.Equal(Criticality.OutOfSaid(historicalRiskMeasured: false, textRunsRead: false), report.CriticalityOutOf);
+        Assert.Equal(Criticality.OutOfSaid(historicalRiskMeasured: false, textRunsRead: false, Criticality.ProgramNotRun), report.CriticalityOutOf);
     }
 
     [Fact]

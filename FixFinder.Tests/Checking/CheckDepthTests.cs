@@ -8,8 +8,9 @@ namespace FixFinder.Tests;
 
 /// <summary>
 /// The three depths of check: quick reads the code and runs nothing; standard takes each costly step as often as a check
-/// always has; deep four times as often - so seven failing inputs worked out are all run, where standard runs six. And the
-/// size of a program, counted from its files and its code as read.
+/// always has; deep four times as often - so seven failing inputs worked out are all run, where standard runs six - and
+/// counts each function's calls in a run of a copy of a Python program. And the size of a program, counted from its files
+/// and its code as read.
 /// </summary>
 public class CheckDepthTests : IDisposable
 {
@@ -37,7 +38,8 @@ public class CheckDepthTests : IDisposable
     public void DeepTakesEachStepFourTimesAsOftenAsStandard()
     {
         Assert.Equal(new CheckLimits(FailingInputsRun: 6, FixesVerified: 3, FixesCompared: 5, FixesFollowed: 3), CheckLimits.Standard);
-        Assert.Equal(new CheckLimits(FailingInputsRun: 24, FixesVerified: 12, FixesCompared: 20, FixesFollowed: 12), CheckLimits.Deep);
+        Assert.Equal(new CheckLimits(FailingInputsRun: 24, FixesVerified: 12, FixesCompared: 20, FixesFollowed: 12) { CountsCalls = true }, CheckLimits.Deep);
+        Assert.False(CheckLimits.Standard.CountsCalls);
         Assert.Same(CheckLimits.Standard, CheckLimits.For(CheckDepth.Standard));
         Assert.Same(CheckLimits.Standard, CheckLimits.For(CheckDepth.Quick));
         Assert.Same(CheckLimits.Deep, CheckLimits.For(CheckDepth.Deep));
@@ -45,6 +47,7 @@ public class CheckDepthTests : IDisposable
         // What each depth is said to do is the limits themselves, not a claim about how long it takes.
         Assert.Contains("up to 6 failing inputs", CheckLimits.Said(CheckDepth.Standard), StringComparison.Ordinal);
         Assert.Contains("up to 24 failing inputs run, 12 fixes run in a copy, 20 compared and 12 followed", CheckLimits.Said(CheckDepth.Deep), StringComparison.Ordinal);
+        Assert.Contains("A Python program is also run once more, in a copy, with each function's calls counted", CheckLimits.Said(CheckDepth.Deep), StringComparison.Ordinal);
         Assert.Contains("Nothing is built or run", CheckLimits.Said(CheckDepth.Quick), StringComparison.Ordinal);
         Assert.Equal(Confirmation.MostRuns, CheckLimits.Standard.FailingInputsRun);
     }

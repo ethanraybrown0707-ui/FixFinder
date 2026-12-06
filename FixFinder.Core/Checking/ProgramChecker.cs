@@ -263,6 +263,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var (syntaxSummary, run) = syntax.Result;
         KeepWhatRunningShowed(launch, syntaxSummary, run);
 
+        // A deep check of a Python program that ran runs a copy of it once more, with each function's calls counted, while
+        // the fixes below are still being tried: how much each function runs, for its criticality.
+        var countingCalls = Limits.CountsCalls && run is not null && CallCounts.CanCount(launch)
+            ? Task.Run(() => CallCounts.CountAsync(launch, cancellationToken), CancellationToken.None)
+            : null;
+
         // These run in the background while the report fills in; the report waits for them so that what it finally says
         // about a fix is what was actually established, not what had been established so far.
         await SettleFixStepsAsync();
@@ -273,7 +279,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile, scored) = CriticalityNow(changeHistory, launch.ChosenFile, ran: run is not null);
+        var started = countingCalls is null ? null : await countingCalls;
+        var runtimeNotMeasuredBecause =
+            run is null ? Analysis.Measures.Criticality.ProgramNotRun
+            : countingCalls is null ? CallCounts.WhyNotCounted(launch, Limits)
+            : started is null ? CallCounts.RunNotFinished
+            : null;
+        var (criticality, criticalityOutOf, criticalityByFile, scored) =
+            CriticalityNow(changeHistory, launch.ChosenFile, ran: run is not null, started, runtimeNotMeasuredBecause);
         var (priority, priorityOutOf, criticalityMap) = PriorityAndHeatMapNow(changeHistory, launch.ChosenFile, ran: run is not null, scored);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
@@ -2156,7 +2169,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
-        var (criticality, criticalityOutOf, criticalityByFile, scored) = CriticalityNow(changeHistory, launch.ChosenFile, ran: false);
+        var (criticality, criticalityOutOf, criticalityByFile, scored) =
+            CriticalityNow(changeHistory, launch.ChosenFile, ran: false, started: null, Analysis.Measures.Criticality.ProgramNotRun);
         var (priority, priorityOutOf, criticalityMap) = PriorityAndHeatMapNow(changeHistory, launch.ChosenFile, ran: false, scored);
 
         lock (_gate)

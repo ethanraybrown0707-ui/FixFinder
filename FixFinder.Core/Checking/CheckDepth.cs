@@ -23,16 +23,25 @@ public enum CheckDepth
 /// <param name="FixesFollowed">The most fixes whose file is read again with the fix made, to see which other findings each removes.</param>
 public sealed record CheckLimits(int FailingInputsRun, int FixesVerified, int FixesCompared, int FixesFollowed)
 {
+    /// <summary>
+    /// Whether a Python program is run once more, in a copy, with each function's calls counted, for how much each function
+    /// runs - the part of its criticality only a run measures. A deep check does; a standard one does not.
+    /// </summary>
+    public bool CountsCalls { get; init; }
+
     /// <summary>What a check has always taken: 6 failing inputs run, 3 fixes verified, 5 compared and 3 followed.</summary>
     public static readonly CheckLimits Standard = new(FailingInputsRun: 6, FixesVerified: 3, FixesCompared: 5, FixesFollowed: 3);
 
     /// <summary>How many times more often a deep check takes each step than a standard one.</summary>
     public const int DeepMultiple = 4;
 
-    /// <summary>Four times the standard limits: 24 failing inputs run, 12 fixes verified, 20 compared and 12 followed.</summary>
+    /// <summary>Four times the standard limits - 24 failing inputs run, 12 fixes verified, 20 compared and 12 followed - and calls counted.</summary>
     public static readonly CheckLimits Deep = new(
         Standard.FailingInputsRun * DeepMultiple, Standard.FixesVerified * DeepMultiple,
-        Standard.FixesCompared * DeepMultiple, Standard.FixesFollowed * DeepMultiple);
+        Standard.FixesCompared * DeepMultiple, Standard.FixesFollowed * DeepMultiple)
+    {
+        CountsCalls = true,
+    };
 
     /// <summary>The limits of a check of this depth; a quick check builds and runs nothing, so it takes none of these steps.</summary>
     public static CheckLimits For(CheckDepth depth) => depth == CheckDepth.Deep ? Deep : Standard;
@@ -45,6 +54,7 @@ public sealed record CheckLimits(int FailingInputsRun, int FixesVerified, int Fi
         CheckDepth.Deep =>
             $"As Standard, with each step taken {DeepMultiple} times as often: up to {Deep.FailingInputsRun} failing inputs run, " +
             $"{Deep.FixesVerified} fixes run in a copy, {Deep.FixesCompared} compared and {Deep.FixesFollowed} followed. " +
+            "A Python program is also run once more, in a copy, with each function's calls counted, for how much each runs. " +
             "Each of those builds, runs or reads the program again, so it takes longer.",
         _ =>
             $"Builds and runs the program. Runs up to {Standard.FailingInputsRun} failing inputs the analysis works out, " +

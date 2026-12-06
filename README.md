@@ -318,12 +318,18 @@ has as often - 2 points a kind, and how many places in it text runs as code, a s
 `Process.Start` in C# - 5 each, in Python, Java and C#, the languages whose code is read for them, up to 15 together: *1
 place where text runs as code, a command or SQL, and names that say it handles logins (`login`) (7 of 15)*; and its
 file's historical risk, below, in fifths of a point, up to 5 - for the file checked from git and Axiom's checks of it,
-for the program's other files from git alone: *its file's historical risk 48 of 100 (2 of 5)*. The score is those
-points out of the most the parts measured could give - 90 when the historical risk of the file checked could be
-measured, 85 when the program has neither git history nor an earlier check - as a score out of 100: 90 or more is
-critical, 70 to 89 high, 40 to 69 standard, and below that low. How much it runs, the plan's runtime, is the one part of
-its score that is never measured; it is left out of the most, and said to be, rather than guessed - and in a language
-other than Python, Java and C#, a function's security is read from its names alone. It is read from the same code as the analyses, in Python, Java, C#, Go,
+for the program's other files from git alone: *its file's historical risk 48 of 100 (2 of 5)*; and how much it runs, the
+plan's runtime, in a deep check of a Python program, which runs a copy of the program once more - given what its own run
+was given, so the person's own folder is not written to again - with Python counting each time each of its functions
+starts, not each time a generator goes on after a `yield`: 2 points for starting once and 2 more for each ten times as
+many, up to 10 from 10,000 - *started 12 times in the run counted (4 of 10)*. The score is those points out of the most
+the parts measured could give - 90 when the historical risk of the file checked could be measured, 85 when the program
+has neither git history nor an earlier check, and 10 more when a run counted the calls - as a score out of 100: 90 or
+more is critical, 70 to 89 high, 40 to 69 standard, and below that low. In any other check how much it runs is not
+measured, and is left out of the most, and said to be, with why, rather than guessed - *how much it runs is not
+measured, as only a deep check of a Python program runs a copy of it to count each function's calls* - and so is a run
+that did not finish in the program's time limit; and in a language other than Python, Java and C#, a function's security
+is read from its names alone. It is read from the same code as the analyses, in Python, Java, C#, Go,
 JavaScript, C and C++. For a program of more than one file it maps the files as well, each by its most critical function
 and how many of its functions are in each band, the most critical file first - at most 5: *`Report.cs`: most critical
 `Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low*. And for a program the lists do not show whole - of
@@ -1434,8 +1440,9 @@ web page.
   shows was not looked for; its health leaves out what only a run finds. **Standard**, Axiom's default, builds and runs
   the program, runs up to 6 failing inputs the analysis works out, runs up to 3 fixes in a copy of the program, compares
   5 and follows 3. **Deep** takes each of those steps 4 times as often - up to 24 failing inputs, 12 fixes run in a copy,
-  20 compared and 12 followed - so it takes longer. The mode chosen is kept for next time, as **Default analysis mode** in
-  **Settings**; from the command line, `--depth quick|standard|deep` chooses it for one analysis.
+  20 compared and 12 followed - and runs a Python program once more, in a copy, with each function's calls counted, for
+  how much each function runs, so it takes longer. The mode chosen is kept for next time, as **Default analysis mode**
+  in **Settings**; from the command line, `--depth quick|standard|deep` chooses it for one analysis.
 - **Clone…** takes a repository's address - one starting `https://`, as the **Code** button on GitHub shows it, a
   `git@` address, or a folder on this computer - and the folder to clone it into, your Documents unless you choose
   another. Plain `http` is refused, as what it downloads can be changed on its way, and so is every other form git takes.

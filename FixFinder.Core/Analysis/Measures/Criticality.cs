@@ -66,20 +66,25 @@ public sealed record HeatOfFile(string File, IReadOnlyList<HeatOfFunction> Funct
 /// How critical each function of the file checked is - the criticality score, with the V8 plan's weights - from what can be
 /// measured of it: how much of the program reaches it, how many places call it, how many functions it is connected to by
 /// calls, what of security it handles - the kinds its names say, and how many places in it text runs as code, a command or
-/// SQL - what kinds of sensitive data its names say it handles, how complex it is, and its file's historical risk. Each
-/// part's points are its share of the score, as the plan gives them - 20, 15, 15, 15, 10, 10 and 5 - added up, never
-/// weighted again, and the score is those points out of the most the parts measured could give, as a score out of 100.
-/// How much it runs, the plan's other 10, is not measured, and is left out of the most - never guessed - and so is the
-/// historical risk, for a file with neither git history nor an earlier check; in a language other than Python, Java and
-/// C#, its security is read from its names alone, as the places where text runs are not read.
+/// SQL - what kinds of sensitive data its names say it handles, how complex it is, its file's historical risk and how
+/// much it runs. Each part's points are its share of the score, as the plan gives them - 20, 15, 15, 15, 10, 10, 10 and 5 -
+/// added up, never weighted again, and the score is those points out of the most the parts measured could give, as a
+/// score out of 100. How much it runs is the times it started in a run of a copy of the program with each function's
+/// calls counted - see <see cref="Dynamic.CallCounts"/> - which only a deep check of a Python program makes; otherwise it
+/// is left out of the most, never guessed, and so is the historical risk, for a file with neither git history nor an
+/// earlier check. In a language other than Python, Java and C#, its security is read from its names alone, as the places
+/// where text runs are not read.
 /// </summary>
 public static class Criticality
 {
     /// <summary>The most functions listed, the most critical first.</summary>
     public const int MostSaid = 5;
 
-    /// <summary>The parts of the plan's score that are never measured, said with every list.</summary>
-    public const string NeverMeasured = "how much it runs";
+    /// <summary>Why how much each function runs was not measured in a check that is not deep, or not of Python.</summary>
+    public const string CountedOnlyInADeepCheck = "only a deep check of a Python program runs a copy of it to count each function's calls";
+
+    /// <summary>Why how much each function runs was not measured in a check that did not run the program.</summary>
+    public const string ProgramNotRun = "the program was not run";
 
     private const int DependencyMost = 15;
     private const int CentralityMost = 15;
@@ -88,6 +93,7 @@ public static class Criticality
     private const int SensitivityMost = 10;
     private const int SecurityMost = 15;
     private const int HistoricalRiskMost = 5;
+    private const int RuntimeMost = 10;
 
     /// <summary>Points for each place that calls it, each function it is connected to, and each caller that reaches it.</summary>
     private const int PointsPerCallingPlace = 3;
@@ -102,6 +108,14 @@ public static class Criticality
 
     /// <summary>Points for each place where text runs as code, a shell command or SQL.</summary>
     private const int PointsPerPlaceWhereTextRuns = 5;
+
+    /// <summary>
+    /// Points for how much it runs: 2 for starting once in the run counted, and 2 more for each ten times as many - 4 from 10
+    /// times, 6 from 100, 8 from 1,000 and the most, 10, from 10,000 - and none for a function that never started: 2 for
+    /// each digit of the count, counted as written, so no rounding of a logarithm can put 1,000 below 8.
+    /// </summary>
+    public static int RuntimePoints(int timesStarted) =>
+        timesStarted <= 0 ? 0 : Math.Min(RuntimeMost, 2 * timesStarted.ToString(System.Globalization.CultureInfo.InvariantCulture).Length);
 
     /// <summary>
     /// The functions of <paramref name="chosenFile"/> - in every file when none is named - the most critical first, at
@@ -188,7 +202,9 @@ public static class Criticality
     }
 
     /// <summary>Every function of the program that can be scored - not the code at the top of a file, nor a lambda - each scored.</summary>
-    public static IReadOnlyList<FunctionCriticality> Measured(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf)
+    /// <param name="counted">How many times each function started in a run of a copy of the program, for how much it runs; null when no run was counted.</param>
+    public static IReadOnlyList<FunctionCriticality> Measured(IrProgram program, CallGraph graph, Func<string, int?> historicalRiskOf,
+        Dynamic.CountedRun? counted = null)
     {
         var historicalRiskByFile = new Dictionary<string, int?>(StringComparer.OrdinalIgnoreCase);
         int? HistoricalRiskOfFile(string file) =>
@@ -199,14 +215,16 @@ public static class Criticality
 
         return program.AllFunctions
             .Where(function => function.Name != IrFunction.ModuleBody && !function.Name.Contains(' ', StringComparison.Ordinal))
-            .Select(function => Measure(function, graph, callsMadeBy, HistoricalRiskOfFile(function.Span.File), whereTextRuns?.PlacesWhereTextRuns(function)))
+            .Select(function => Measure(function, graph, callsMadeBy, HistoricalRiskOfFile(function.Span.File), whereTextRuns?.PlacesWhereTextRuns(function),
+                counted?.CallsOf(function)))
             .ToList();
     }
 
     /// <param name="historicalRisk">Its file's historical risk score out of 100; null when it could not be measured.</param>
     /// <param name="placesWhereTextRuns">How many places in it text runs as code, a command or SQL; null in a language where they are not known.</param>
+    /// <param name="timesStarted">How many times it started in the run counted; null when no run was counted.</param>
     private static FunctionCriticality Measure(IrFunction function, CallGraph graph, ILookup<IrFunction, CallMade> callsMadeBy,
-        int? historicalRisk, int? placesWhereTextRuns)
+        int? historicalRisk, int? placesWhereTextRuns, int? timesStarted)
     {
         var callsInto = graph.CallsInto(function);
         var connected = callsInto.Select(call => call.Caller).Concat(callsMadeBy[function].Select(call => call.Callee))
@@ -236,6 +254,10 @@ public static class Criticality
         if (historicalRisk is { } risk)
             parts.Add(new($"its file's historical risk {risk} of 100", (int)Math.Round(risk * HistoricalRiskMost / 100.0, MidpointRounding.AwayFromZero), HistoricalRiskMost));
 
+        // How much it runs: the times it started in the run counted.
+        if (timesStarted is { } started)
+            parts.Add(new(started == 0 ? "never started in the run counted" : $"started {Count(started, "time")} in the run counted", RuntimePoints(started), RuntimeMost));
+
         var score = (int)Math.Round(100.0 * parts.Sum(part => part.Points) / parts.Sum(part => part.Most), MidpointRounding.AwayFromZero);
         return new FunctionCriticality(function, score, BandOf(score), parts);
     }
@@ -255,17 +277,23 @@ public static class Criticality
     /// <summary>What the list is out of: the most the parts measured could give, and the parts not measured.</summary>
     /// <param name="historicalRiskMeasured">Whether the historical risk of the file checked could be measured.</param>
     /// <param name="textRunsRead">Whether the program's language is read for the places where text runs as code, a command or SQL.</param>
-    public static string OutOfSaid(bool historicalRiskMeasured, bool textRunsRead)
+    /// <param name="runtimeNotMeasuredBecause">
+    /// Why how much each function runs was not measured - <see cref="CountedOnlyInADeepCheck"/> unless said - or null when
+    /// a run of the program counted each function's calls.
+    /// </param>
+    public static string OutOfSaid(bool historicalRiskMeasured, bool textRunsRead, string? runtimeNotMeasuredBecause = CountedOnlyInADeepCheck)
     {
         var mostMeasured = DependencyMost + CentralityMost + ImpactMost + ComplexityMost + SensitivityMost + SecurityMost +
-                           (historicalRiskMeasured ? HistoricalRiskMost : 0);
+                           (historicalRiskMeasured ? HistoricalRiskMost : 0) + (runtimeNotMeasuredBecause is null ? RuntimeMost : 0);
         var notMeasuredHere = new List<string>();
         if (!historicalRiskMeasured) notMeasuredHere.Add("its historical risk was not measured, as the program has neither git history nor an earlier check");
         if (!textRunsRead) notMeasuredHere.Add("the places where text runs as code, a command or SQL are read only in Python, Java and C#, so each function's security was read from its names alone");
 
         return $"Each score is the points its parts scored out of the {mostMeasured} that could be measured, as a score out of 100" +
                (notMeasuredHere.Count > 0 ? " - " + string.Join(", and ", notMeasuredHere) : "") +
-               $"; {NeverMeasured} is not measured.";
+               (runtimeNotMeasuredBecause is { } because
+                   ? $"; how much it runs is not measured, as {because}."
+                   : "; how much it runs is the times it started in a run of a copy of the program with each function's calls counted.");
     }
 
     private static bool SameFile(string first, string second) =>
