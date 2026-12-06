@@ -11,10 +11,11 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// <summary>
 /// Hybrid static and dynamic analysis: what the static checks predicted - this line fails when `values` is empty - is
 /// tried for real. The function, or for top-level code the whole program, is run under the probe with exactly those
-/// inputs. Only if it stops with the predicted error on the predicted line does the finding become certain, and the
-/// report then says what ran, the values at that moment and the lines it went through. A function called with every value
-/// the failing way turns on that goes to its end without stopping is held against the finding instead - see
-/// <see cref="Contest"/>.
+/// inputs - and a parameter of the function they leave free, one the failing way does not turn on, given what the
+/// program's own call passes it, or 0. Only if it stops with the predicted error on the predicted line does the finding
+/// become certain, and the report then says what ran, each value it chose, the values at that moment and the lines it went
+/// through. A function called with every value the failing way turns on, and nothing chosen, that goes to its end without
+/// stopping is held against the finding instead - see <see cref="Contest"/>.
 /// </summary>
 public static partial class Confirmation
 {
@@ -103,13 +104,15 @@ public static partial class Confirmation
 
             var literal = "{" + string.Join(", ", arguments.Select(v => $"'{v.Parameter}': {Literal(v)}")) + "}";
             trace = await PythonProbe.CallAsync(interpreter, file, finding.Function, literal, input, RunTimeout, cancellationToken, finding.Span.Line);
-            ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{IrText.AsWritten(v.Parameter!)}={Literal(v)}"))})`";
+            ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{IrText.AsWritten(v.Parameter!)}={Literal(v)}"))})`" +
+                  (trace is { Filled.Count: > 0 } ? $" - {FilledSaid(trace.Filled)} -" : "");
         }
 
         // A function called with every value the failing way turns on, that raised nothing and did not end the program: the line
         // was run, or never reached, with the values it was predicted to fail for. The lines a run recorded say which, unless
-        // they were cut short.
-        if (trace is { Error: null, Exited: false } && finding.Function != IrFunction.ModuleBody && Contest.CanBeContested(finding, LongestList))
+        // they were cut short. A run that gave a parameter a value of its own choosing is not held against the finding: only
+        // a failure as predicted counts from it.
+        if (trace is { Error: null, Exited: false, Filled.Count: 0 } && finding.Function != IrFunction.ModuleBody && Contest.CanBeContested(finding, LongestList))
         {
             bool? lineRan = trace.Lines.Contains(finding.Span.Line) ? true : trace.Cut ? null : false;
             return new Tried(null, null, Contest.WentToItsEnd(ran, finding.Span.Line, lineRan));
@@ -129,6 +132,23 @@ public static partial class Confirmation
 
         return new Tried(evidence, state, null);
     }
+
+    /// <summary>
+    /// The parameters the failing input left free, as the run said what it gave them, those from the same call together:
+    /// "`total` given 10 and `factor` given 2, as the call on line 6 gives them; `offset` given 0, as no call in the file
+    /// passes it a value written out".
+    /// </summary>
+    private static string FilledSaid(IReadOnlyList<FilledParameter> filled) =>
+        string.Join("; ", filled.GroupBy(parameter => parameter.CalledOn).Select(fromOneCall =>
+        {
+            var given = fromOneCall.Select(parameter => $"`{parameter.Name}` given {parameter.Value}").ToList();
+            var listed = given.Count == 1 ? given[0] : string.Join(", ", given.SkipLast(1)) + " and " + given[^1];
+            var itOrThem = given.Count == 1 ? "it" : "them";
+
+            return fromOneCall.Key is { } line
+                ? $"{listed}, as the call on line {line} gives {itOrThem}"
+                : $"{listed}, as no call in the file passes {itOrThem} {(given.Count == 1 ? "a value" : "values")} written out";
+        }));
 
     /// <summary>
     /// The lines a run of a notebook's code went through, cell by cell and counted in each cell as Jupyter counts them -

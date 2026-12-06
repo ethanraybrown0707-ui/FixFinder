@@ -137,14 +137,17 @@ public class EscalationTests : IDisposable
         Assert.Contains("note: 8 of the failing inputs worked out were in functions at the V8 plan's proof level before any run, so they were run first, " +
                         "every one of them - 2 more than the 6 a check runs.", lines);
         Assert.DoesNotContain(lines, line => line.Contains("were not.", StringComparison.Ordinal));
-        Assert.Contains("escalation: `ratios` on line 1: level 4, proof - suspicion 100", lines);
-        Assert.Contains("escalation: `shares` on line 9: level 4, proof - suspicion 100", lines);
+        // Each run is given, for the parameters its failing input leaves free, what the call on line 17 passes them, and
+        // every one of the eight breaks as worked out, which forces both functions to the proof level.
+        Assert.Equal(8, lines.Count(line => line.Contains(", as the call on line 17 gives them - stopped with ZeroDivisionError", StringComparison.Ordinal)));
+        Assert.Contains("escalation: `ratios` on line 1: level 4, proof - forced by proof of incorrectness, a run broke as worked out, suspicion 100", lines);
+        Assert.Contains("escalation: `shares` on line 9: level 4, proof - forced by proof of incorrectness, a run broke as worked out, suspicion 100", lines);
     }
 
     /// <summary>
     /// mean's failing input, an empty list, is run and breaks as worked out: a proof of incorrectness, which forces the proof
-    /// level. ratio's needs a total as well, which the input worked out does not give, so nothing about it is shown by a run,
-    /// and a proof candidate and a division by what can be 0, 45, leave it enhanced.
+    /// level. ratio's needs a total as well, which the input worked out does not give: the run gives it the 4 the program's
+    /// own call passes, and it breaks as worked out too.
     /// </summary>
     [Fact]
     public async Task AFailureARunShowedForcesTheProofLevel()
@@ -158,6 +161,7 @@ public class EscalationTests : IDisposable
 
         Assert.Contains(lines, line => line.StartsWith("escalation: `mean` on line 1: level 4, proof - forced by proof of incorrectness, a run broke as worked out, suspicion ",
                                                        StringComparison.Ordinal));
-        Assert.Contains("escalation: `ratio` on line 5: level 2, enhanced - suspicion 45", lines);
+        Assert.Contains(lines, line => line.StartsWith("escalation: `ratio` on line 5: level 4, proof - forced by proof of incorrectness, a run broke as worked out, suspicion ",
+                                                       StringComparison.Ordinal));
     }
 }

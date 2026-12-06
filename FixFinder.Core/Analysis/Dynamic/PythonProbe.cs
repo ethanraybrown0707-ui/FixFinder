@@ -41,7 +41,19 @@ public sealed record Trace(IReadOnlyList<int> Lines, bool Cut, string? Error, st
     /// reach is not here.
     /// </summary>
     public IReadOnlyDictionary<int, IReadOnlyDictionary<string, string>> Decided { get; init; } = new Dictionary<int, IReadOnlyDictionary<string, string>>();
+
+    /// <summary>
+    /// For a function called on its own, each parameter it needs that it was not given, and what the run gave it instead:
+    /// what the first of the program's own calls to the function that passes it a value written out passes it, or else 0.
+    /// </summary>
+    public IReadOnlyList<FilledParameter> Filled { get; init; } = [];
 }
+
+/// <summary>A parameter a function called on its own was not given, and what the run gave it instead.</summary>
+/// <param name="Name">The parameter's name.</param>
+/// <param name="Value">What it was given, as Python writes it, cut to 60 characters.</param>
+/// <param name="CalledOn">The line of the program's own call the value came from, or null when no call passes it as a value and it was given 0.</param>
+public sealed record FilledParameter(string Name, string Value, int? CalledOn);
 
 /// <summary>One change to what a followed name held.</summary>
 /// <param name="Line">The line that ran just before the change was seen - the one that made it - or null when the name already held it as its frame began: a parameter.</param>
@@ -71,7 +83,7 @@ public static class PythonProbe
     private const int MostStates = 200;
 
     private const string Script = """
-        import ast, collections, json, os, runpy, sys, threading, types
+        import ast, collections, inspect, json, os, runpy, sys, threading, types
         out, target, mode = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
         wanted = os.path.normcase(target)
         lines, state = [], {"cut": False, "watchcut": False}
@@ -194,10 +206,36 @@ public static class PythonProbe
                 name, arguments = sys.argv[4], ast.literal_eval(sys.argv[5])
                 with open(target, encoding="utf-8") as source:
                     tree = ast.parse(source.read(), target)
+                calls_to_it = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name]
                 tree.body = [node for node in tree.body if kept(node)]
                 space = {"__name__": "fixfinder_probe", "__file__": target}
                 exec(compile(tree, target, "exec"), space)
                 function = space[name]
+                # A parameter the failing input leaves free - one the failing way does not turn on - is given what the first
+                # of the program's own calls to the function that passes it a value written out passes it, or else 0.
+                filled = {}
+                try:
+                    parameters = list(inspect.signature(function).parameters.values())
+                except (TypeError, ValueError):
+                    parameters = []
+                positional = [each.name for each in parameters if each.kind in (each.POSITIONAL_ONLY, each.POSITIONAL_OR_KEYWORD)]
+                for parameter in parameters:
+                    if parameter.name in arguments or parameter.default is not parameter.empty or parameter.kind not in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY):
+                        continue
+                    value, called_on = 0, None
+                    for call in sorted(calls_to_it, key=lambda node: (node.lineno, node.col_offset)):
+                        written = [keyword.value for keyword in call.keywords if keyword.arg == parameter.name]
+                        place = positional.index(parameter.name) if parameter.name in positional else None
+                        if not written and place is not None and place < len(call.args) and not any(isinstance(each, ast.Starred) for each in call.args[:place + 1]):
+                            written = [call.args[place]]
+                        try:
+                            value, called_on = ast.literal_eval(written[0]), call.lineno
+                            break
+                        except (IndexError, ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+                            continue
+                    arguments[parameter.name] = value
+                    filled[parameter.name] = {"value": repr(value)[:60], "line": called_on}
+                result["filled"] = filled
                 sys.settrace(calls)
                 try:
                     function(**arguments)
@@ -382,6 +420,12 @@ public static class PythonProbe
                     condition => (IReadOnlyDictionary<string, string>)condition.Value.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "", StringComparer.Ordinal))
             : new Dictionary<int, IReadOnlyDictionary<string, string>>();
 
+        var filled = root.TryGetProperty("filled", out var given) && given.ValueKind == JsonValueKind.Object
+            ? given.EnumerateObject()
+                .Select(parameter => new FilledParameter(parameter.Name, parameter.Value.GetProperty("value").GetString() ?? "", NumberOrNull(parameter.Value, "line")))
+                .ToList()
+            : [];
+
         if (root.GetProperty("error") is not { ValueKind: JsonValueKind.Object } error)
         {
             return new Trace(lines, cut, null, null, null, new Dictionary<string, string>())
@@ -393,6 +437,7 @@ public static class PythonProbe
                 TimesRun = timesRun,
                 GaveNone = gaveNone,
                 Decided = decided,
+                Filled = filled,
             };
         }
 
@@ -406,6 +451,7 @@ public static class PythonProbe
             TimesRun = timesRun,
             GaveNone = gaveNone,
             Decided = decided,
+            Filled = filled,
         };
     }
 

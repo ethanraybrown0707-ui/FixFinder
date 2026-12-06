@@ -404,11 +404,10 @@ verification showed, from level 4, proof*. Only functions at the enhanced level 
 level is run first, and every one of them, past the 6 a check runs and up to the 24 of a deep check. In a Python file
 whose two functions each divide by the lengths of four lists they are given - four failing inputs worked out and four
 divisions by what can be 0 in each, 180 points before any run, kept at 100 - the eight failing inputs were all run: *8 of the failing inputs worked out were in functions at the V8
-plan's proof level before any run, so they were run first, every one of them - 2 more than the 6 a check runs*. A Python
-failing input gives a function only the values it was worked out for, so `ratio(total, parts)` called with `parts=[]`
-alone stops for the missing `total` and shows nothing; `mean(values)`, given `values=[]`, broke as worked out, and that
-proof of incorrectness put it at level 4. It is closed until opened, and in a saved report and on the command line, as
-`escalation:` lines.
+plan's proof level before any run, so they were run first, every one of them - 2 more than the 6 a check runs*.
+`mean(values)`, given `values=[]`, broke as worked out, and that proof of incorrectness put it at level 4; so did
+`ratio(total, parts)`, given `parts=[]` and, for the `total` its failing input leaves free, the 4 the program's own call
+passes it. It is closed until opened, and in a saved report and on the command line, as `escalation:` lines.
 
 **How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
 200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
@@ -2506,8 +2505,12 @@ value that goes wrong, through the assignments that can reach it and the conditi
 For Python, a finding with inputs that break it is then **tried for real**: the function is called with exactly those
 inputs - or, for top-level code, the program is run with them typed in - under a line tracer. Only if it stops with the
 predicted error on the predicted line does the finding become Certain, and it says what happened: *Running
-`average(values=[])` stopped with ZeroDivisionError on line 8, where `count` was 0. Lines it ran: 1-5, 8.* The lines it
-ran are compressed, so a loop that went round three times shows as `(5-7)×3`; in a notebook they are given cell by cell,
+`average(values=[])` stopped with ZeroDivisionError on line 8, where `count` was 0. Lines it ran: 1-5, 8.* A parameter
+the inputs leave free - one the failing way does not turn on - is given what the first of the program's own calls to
+the function that passes it a value written out passes it, or else 0, and it says so: *Running `ratio(parts=[])` - `total`
+given 10, as the call on line 5 gives it - stopped with ZeroDivisionError: division by zero on line 2, where `total` was
+10 and `parts` was []. Lines it ran: 1-2.* Such a run can make a finding Certain, but is never held against it. The
+lines it ran are compressed, so a loop that went round three times shows as `(5-7)×3`; in a notebook they are given cell by cell,
 `cell 2: 1-4; cell 3: 2`. A method, which needs its object, is left as it was. A static Java method - a private one too -
 is tried the same way: a small class compiled beside a copy of its file calls it through reflection with the inputs
 written as Java writes them - `new int[0]`, `""`, `null`, a list of zeros - so the program's own `main` never runs, and
