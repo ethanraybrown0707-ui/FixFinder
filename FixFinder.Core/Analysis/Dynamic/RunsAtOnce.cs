@@ -13,7 +13,8 @@ public static class RunsAtOnce
 
     /// <summary>
     /// Runs <paramref name="run"/> for each item, no more than <paramref name="mostAtOnce"/> - <see cref="Most"/> when not
-    /// given - at once, and gives back what each gave in the items' order.
+    /// given - at once, and gives back what each gave in the items' order. Once <paramref name="cancellationToken"/> is
+    /// cancelled, no run still waiting its turn is started.
     /// </summary>
     public static async Task<TResult[]> EachAsync<TItem, TResult>(IReadOnlyList<TItem> items, Func<TItem, Task<TResult>> run,
         CancellationToken cancellationToken, int? mostAtOnce = null)
@@ -25,6 +26,8 @@ public static class RunsAtOnce
             await turns.WaitAsync(cancellationToken);
             try
             {
+                // A stopped run gives up its turn, which can go to a run still waiting before that run's wait sees the stop.
+                cancellationToken.ThrowIfCancellationRequested();
                 return await run(item);
             }
             finally

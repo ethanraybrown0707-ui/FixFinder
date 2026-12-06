@@ -78,6 +78,37 @@ public class RunsAtOnceTests
         Assert.Equal(new[] { 1 }, started);
     }
 
+    /// <summary>
+    /// When a check is stopped, the run holding the only turn ends and gives it up, and a run still waiting can be given it
+    /// before its own wait sees the stop. The run given it is not started: stopped a thousand times, no run that was
+    /// waiting starts. Taking the turn without looking again, a console program here started one after the stop in 4,949
+    /// of 20,000 such stops.
+    /// </summary>
+    [Fact]
+    public async Task NoRunStillWaitingStartsOnceTheCheckIsStopped()
+    {
+        for (var stop = 1; stop <= 1000; stop++)
+        {
+            using var stopping = new CancellationTokenSource();
+            var started = new List<int>();
+            var firstRunGoing = new TaskCompletionSource();
+
+            var running = RunsAtOnce.EachAsync(new[] { 1, 2, 3 }, async item =>
+            {
+                lock (started) started.Add(item);
+                firstRunGoing.TrySetResult();
+                await Task.Delay(Timeout.Infinite, stopping.Token);
+                return item;
+            }, stopping.Token, mostAtOnce: 1);
+
+            await firstRunGoing.Task;
+            stopping.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+            Assert.True(started is [1], $"stop {stop} started {string.Join(", ", started)}");
+        }
+    }
+
     [Fact]
     public async Task NoRunsAskedForGivesNothingBack()
     {
