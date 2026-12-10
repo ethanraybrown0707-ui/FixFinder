@@ -37,6 +37,7 @@ public static partial class AbstractChecks
         var effects = new Effects(program, targets);
         var ownTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal);
         var summaries = new Dictionary<IrFunction, AbstractValue>(ReferenceEqualityComparer.Instance);
+        var promises = new Dictionary<IrFunction, Promise>(ReferenceEqualityComparer.Instance);
         var contracts = new Dictionary<IrFunction, IReadOnlyList<Precondition>>(ReferenceEqualityComparer.Instance);
         IReadOnlyList<Precondition> ContractsOf(IrFunction callee) => contracts.TryGetValue(callee, out var known) ? known : contracts[callee] = Contracts.Of(callee);
 
@@ -72,9 +73,10 @@ public static partial class AbstractChecks
             var changed = false;
             foreach (var (function, evaluator, graph) in functions.Where(f => Summarised(f.Function)))
             {
-                var returned = Returned(graph, Fixpoint.Run(graph, evaluator, StartOf(function, evaluator)), evaluator);
-                if (returned is null || summaries.TryGetValue(function, out var known) && known == returned) continue;
-                summaries[function] = returned;
+                var promised = Promised(graph, Fixpoint.Run(graph, evaluator, StartOf(function, evaluator)), evaluator);
+                if (promised is null || summaries.TryGetValue(function, out var known) && known == promised.Summary) continue;
+                summaries[function] = promised.Summary;
+                promises[function] = promised;
                 changed = true;
             }
 
@@ -100,7 +102,7 @@ public static partial class AbstractChecks
             var fixpoint = Fixpoint.Run(graph, evaluator, StartOf(function, evaluator));
 
             var local = new List<AnalysisFinding>();
-            new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf).Run();
+            new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf) { PromiseOf = promises.GetValueOrDefault }.Run();
 
             var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source, following) : local;
             var uncaught = CaughtFailures.Uncaught(refined, function, program, evaluator.DeclaredTypes).ToList();
@@ -279,12 +281,15 @@ public static partial class AbstractChecks
         function.ReturnType.Name != IrType.Nothing.Name;
 
     /// <summary>
-    /// What a function can return, joined over every way out. A Python function that runs off its end returns None - unless
-    /// the last thing it does is a call, which may well be one that always raises.
+    /// What a function promises it gives back: what it can return, joined over every way out, and the lines it returns on. A
+    /// Python function that runs off its end returns None - unless the last thing it does is a call, which may well be one
+    /// that always raises.
     /// </summary>
-    private static AbstractValue? Returned(ControlFlowGraph graph, Fixpoint fixpoint, Evaluator evaluator)
+    private static Promise? Promised(ControlFlowGraph graph, Fixpoint fixpoint, Evaluator evaluator)
     {
         AbstractValue? joined = null;
+        var returnLines = new SortedSet<int>();
+        var (everyWayOutGivesAValue, returnsWithoutAValue) = (true, false);
 
         foreach (var block in graph.Blocks)
         {
@@ -300,17 +305,38 @@ public static partial class AbstractChecks
             if (!state.IsReachable) continue;
 
             AbstractValue value;
-            if (leave.Value is { } returned) value = evaluator.Evaluate(returned, state);
-            else if (evaluator.Language == SourceLanguage.Python && !MayNotReturn(block.Instructions.LastOrDefault())) value = AbstractValue.Null;
-            else continue;
+            if (leave.Value is { } returned)
+            {
+                value = evaluator.Evaluate(returned, state);
+                returnLines.Add(returned.Span.Line);
+            }
+            else if (evaluator.Language == SourceLanguage.Python && !MayNotReturn(block.Instructions.LastOrDefault()))
+            {
+                value = AbstractValue.Null;
+                returnsWithoutAValue = true;
+            }
+            else
+            {
+                // A way out that gives nothing the analysis can see - JavaScript's undefined, or a last call that may come
+                // back after all - leaves what it gives open.
+                everyWayOutGivesAValue = false;
+                continue;
+            }
 
             joined = joined is null ? value : joined.Join(value);
         }
 
         if (joined is not { IsImpossible: false, IsUnknown: false }) return null;
 
+        // Whether it can give back nothing is decided by its own returns, before what it declares: a value each way out of it
+        // gives that is known not to be nothing is a promise its callers can rely on. Anything less - a value whose
+        // nothingness is not known, a way out that gives no value, a decorator that may change what calling it gives -
+        // leaves it open, so a caller's own test for nothing can still succeed.
+        var givesNothingNever = everyWayOutGivesAValue && joined.NullnessKnown && !joined.MayBeNull && !graph.Function.IsDecorated;
+
         joined = evaluator.AsDeclared(joined, graph.Function.ReturnType);
-        return joined.IsNull ? joined : joined.WithoutNull() with { NullnessKnown = false };
+        var summary = joined.IsNull ? joined : joined.WithoutNull() with { NullnessKnown = givesNothingNever };
+        return new Promise(joined, summary, givesNothingNever, returnLines.ToList(), returnsWithoutAValue);
     }
 
     /// <summary>A last call that may never come back: a function of the program's that could always raise, or exit.</summary>
@@ -410,6 +436,15 @@ public static partial class AbstractChecks
         Func<IrFunction, IReadOnlyList<Precondition>> contractsOf)
     {
         private readonly Dictionary<SourceSpan, (bool CanBeTrue, bool CanBeFalse, BasicBlock Block, Branch Branch)> _conditions = [];
+
+        /// <summary>
+        /// For each condition, the promise of one of the program's own functions that alone decides it, said - null where some
+        /// way to the condition is not decided by one.
+        /// </summary>
+        private readonly Dictionary<SourceSpan, string?> _promisesBehind = [];
+
+        /// <summary>What each of the program's own functions promises to give back, where that was worked out.</summary>
+        public Func<IrFunction, Promise?>? PromiseOf { get; init; }
 
         /// <summary>Told of each call to one of the program's own functions, with what its parameters get from here - null when that cannot be told.</summary>
         public Action<CallTarget, Dictionary<string, AbstractValue>?>? CallMade { get; init; }
@@ -1167,6 +1202,77 @@ public static partial class AbstractChecks
             _conditions[branch.Span] = _conditions.TryGetValue(branch.Span, out var seen)
                 ? (seen.CanBeTrue || canBeTrue, seen.CanBeFalse || canBeFalse, seen.Block, seen.Branch)
                 : (canBeTrue, canBeFalse, block, branch);
+
+            var behind = PromiseBehind(branch.Condition, state);
+            _promisesBehind[branch.Span] = _promisesBehind.TryGetValue(branch.Span, out var saidBefore) && saidBefore != behind ? null : behind;
+        }
+
+        /// <summary>
+        /// Why a test of what one of the program's own functions gave back comes out one way only, when the function's promise
+        /// alone decides it: the test compares a value written out with the call itself, or with a variable the function sets
+        /// once, from the call, and that still holds just what the call gave. Null for any other test.
+        /// </summary>
+        private string? PromiseBehind(Expr condition, AbstractState state)
+        {
+            while (condition is Unary { Operator: UnaryOperator.Not, Operand: var negated }) condition = negated;
+            if (PromiseOf is null || condition is not Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Is or
+                    BinaryOperator.IsNot or BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual } comparison)
+                return null;
+
+            var tested = IsWrittenOut(comparison.Right) ? comparison.Left : IsWrittenOut(comparison.Left) ? comparison.Right : null;
+            var (call, setOn) = tested switch
+            {
+                Call direct => (direct, (int?)null),
+                Name { Identifier: var name } when OnlySetting(name) is { } setting => (setting.Call, setting.Line),
+                _ => (null, null),
+            };
+
+            if (call is null || targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is not { Overridable: false } target ||
+                PromiseOf(target.Function) is not { } promise || evaluator.Evaluate(tested!, state) != promise.Summary ||
+                promise.Said(evaluator.Language) is not { } gives || promise.WhereSaid(evaluator.Language) is not { } where)
+                return null;
+
+            var callee = target.Function.Name;
+            var promised = $"`{callee}` gives back {gives} - {where}";
+            return setOn is { } line ? $"`{Quote(tested!)}` is what `{callee}` gave back on line {line}, and {promised}" : promised;
+        }
+
+        /// <summary>A value written out: a number, a text, true or false, None or null - or a number with a minus sign.</summary>
+        private static bool IsWrittenOut(Expr expression) =>
+            expression is Literal or Unary { Operator: UnaryOperator.Negate, Operand: Literal { Kind: LiteralKind.Integer or LiteralKind.Real } };
+
+        /// <summary>
+        /// The one statement in this function that sets a variable, when it sets it to what a call gives back: none of the
+        /// function's parameters, loops, handlers, nor any other statement or function, sets it.
+        /// </summary>
+        private (Call Call, int Line)? OnlySetting(string name)
+        {
+            var function = graph.Function;
+            if (function.Parameters.Any(parameter => parameter.Name == name) || evaluator.Volatile.Contains(name)) return null;
+
+            var settings = IrWalk.Statements(function.Body).Where(statement => Sets(statement, name)).Take(2).ToList();
+            return settings switch
+            {
+                [Assign { Target: Name, Value: Call call, Compound: null } setting] => (call, setting.Span.Line),
+                [Declare { Initial: Call call } setting] => (call, setting.Span.Line),
+                _ => null,
+            };
+        }
+
+        private static bool Sets(Stmt statement, string name)
+        {
+            var bound = statement switch
+            {
+                Assign assign => IrWalk.Binds(assign.Target, name),
+                Declare declare => declare.Variable == name,
+                ForEach loop => IrWalk.Binds(loop.Target, name),
+                Using { Variable: { } variable } => IrWalk.Binds(variable, name),
+                Try attempt => attempt.Handlers.Any(handler => handler.Variable == name),
+                OpaqueStmt opaque => opaque.MayAssign.Contains(name),
+                _ => false,
+            };
+
+            return bound || IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<AssignValue>().Any(assigned => IrWalk.Binds(assigned.Target, name));
         }
 
         private void ReportConditions()
@@ -1206,11 +1312,12 @@ public static partial class AbstractChecks
 
                 if (!canBeTrue && OnlyThrows(guarded) || canBeTrue && branch.TestsACase) continue;
 
+                var because = _promisesBehind.GetValueOrDefault(span) is { } promise ? $": {promise}" : "";
                 if (!canBeTrue)
-                    Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs",
+                    Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs{because}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic);
                 else
-                    Report("analysis-always-true", span, $"`{text}` is always true here, so checking it changes nothing",
+                    Report("analysis-always-true", span, $"`{text}` is always true here, so checking it changes nothing{because}",
                         Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
             }
         }

@@ -2314,8 +2314,16 @@ checked against the arguments the function takes, the type hints it gives and th
 **contract**. A guard that ends the whole program instead of raising - `sys.exit`, `System.exit`, C's `exit` - is where the
 program stops rather than a contract, so a call that reaches it is not reported as breaking one. What a function returns
 is worked out once and used at every call, which is how a function that always returns None is caught where its result
-is used. A function that divides by what it is given - `sum(values) / len(values)` - is followed from every call the program
-makes to it, with that call's own arguments: when none of them can make the divisor zero, the finding stays, since the
+is used. That is the function's **promise** - its postcondition - read from every way out of it: the values its returns
+can give, and whether every one of them gives a value that is never None or null. A caller's test the promise rules out
+can never be true, and the finding says why: `if place is None:` after `place = find(items, 3)`, where `find` gives back
+a position or -1, is told that `place` is what `find` gave back on line 9, and `find` gives back a whole number of -1 or
+more, never None - it returns on lines 4 and 5; `place == -1`, where `find` gives back a position or None, is told the
+same way. A function promises never to give nothing only when every way out of it gives a value known not to be nothing:
+one that can run off its end after calling a function that comes back, gives back what `dict.get` or a parameter gave,
+is wrapped by a decorator, or in JavaScript ends without a `return`, promises nothing either way. A function that
+divides by what it is given - `sum(values) / len(values)` - is followed from every call the program makes to it, with
+that call's own arguments: when none of them can make the divisor zero, the finding stays, since the
 function still does not check what it is given, but as a warning that says every call gives it what keeps this from
 happening. When one call can, nothing calls the function, the function is handed around as a value, or it is called from
 more than twenty places, the finding is reported as it was found. What a method returns is never assumed, because a subclass can
