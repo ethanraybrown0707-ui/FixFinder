@@ -54,6 +54,79 @@ public class NativeCrashReportTests : IDisposable
         Assert.DoesNotContain("Average", report.RawText, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// What a program gcc 15.2 built here with the report printed when a check of the C++ library's stopped it: the library's
+    /// message - its folder written as the one GitHub's runner unpacks gcc 15.2 to - then the report of the abort that
+    /// followed, with the calls from operator[] to main and on into the C runtime's start.
+    /// </summary>
+    private static readonly (StreamKind, string)[] LibraryCheckThenAbort =
+    [
+        (StreamKind.StdErr, "C:/mingw64/lib/gcc/x86_64-w64-mingw32/15.2.0/include/c++/bits/stl_vector.h:1263: std::vector<_Tp, _Alloc>::reference std::vector<_Tp, _Alloc>::operator[](size_type) [with _Tp = int; _Alloc = std::allocator<int>; reference = int&; size_type = long long unsigned int]: Assertion '__n < this->size()' failed."),
+        (StreamKind.StdErr, "Axiom crash report: abort"),
+        (StreamKind.StdErr, "Axiom crash report: frame 0000000000008456"),
+        (StreamKind.StdErr, "Axiom crash report: frame 000000000000146c"),
+        (StreamKind.StdErr, "Axiom crash report: frame 00000000000010c6"),
+        (StreamKind.StdErr, "Axiom crash report: frame 0000000000001405"),
+    ];
+
+    [Fact]
+    public void AnAbortIsReadWithItsCallsAndNoException()
+    {
+        var report = NativeCrashReport.Read(Captured(LibraryCheckThenAbort))!;
+
+        Assert.True(report.Aborted);
+        Assert.Equal(0u, report.Code);
+        Assert.Null(report.Address);
+        Assert.Equal([0x8456UL, 0x146CUL, 0x10C6UL, 0x1405UL], report.Calls.Select(call => call.Offset));
+        Assert.Equal("abort() ended the program", NativeCrashReport.MessageOf(report));
+    }
+
+    [Fact]
+    public void AnAbortAfterACheckOfTheLibrarysIsThatCheck()
+    {
+        var error = NativeCrashReport.Located(Captured(LibraryCheckThenAbort), NoProgram)!;
+
+        Assert.Equal(Core.Parsing.Parsers.CppLibraryCheckParser.LibraryCheck, error.ExceptionType);
+        Assert.Equal("'__n < this->size()' failed in std::vector::operator[]", error.Message);
+        Assert.StartsWith(LibraryCheckThenAbort[0].Item2 + Environment.NewLine + "Axiom crash report: abort", error.RawText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnAbortAfterAnAssertOfTheProgramsOwnIsThatAssert()
+    {
+        var error = NativeCrashReport.Located(Captured(
+            (StreamKind.StdErr, @"Assertion failed: total(marks, 3) == 210, file C:\work\marks.c, line 14"),
+            (StreamKind.StdErr, "Axiom crash report: abort"),
+            (StreamKind.StdErr, "Axiom crash report: frame 00000000000016E5")), NoProgram)!;
+
+        Assert.Equal(Core.Parsing.Parsers.CAssertParser.AssertionFailed, error.ExceptionType);
+        Assert.Equal("total(marks, 3) == 210", error.Message);
+    }
+
+    [Fact]
+    public void AnAbortWithNothingPrintedBeforeItIsAnAbort()
+    {
+        var error = NativeCrashReport.Located(Captured(
+            (StreamKind.StdOut, "Checking marks"),
+            (StreamKind.StdErr, "Axiom crash report: abort"),
+            (StreamKind.StdErr, "Axiom crash report: frame 00000000000016E5")), NoProgram)!;
+
+        Assert.Equal(NativeCrashReport.Abort, error.ExceptionType);
+        Assert.Equal("abort() ended the program", error.Message);
+    }
+
+    /// <summary>A check of the library's printed after the report is not what the report's abort was.</summary>
+    [Fact]
+    public void ACheckPrintedAfterTheAbortIsNotTheAborts()
+    {
+        var error = NativeCrashReport.Located(Captured(
+            (StreamKind.StdErr, "Axiom crash report: abort"),
+            (StreamKind.StdErr, "Axiom crash report: frame 00000000000016E5"),
+            LibraryCheckThenAbort[0]), NoProgram)!;
+
+        Assert.Equal(NativeCrashReport.Abort, error.ExceptionType);
+    }
+
     [Fact]
     public void ARunThatPrintedNoReportHasNone() =>
         Assert.Null(NativeCrashReport.Located(Captured((StreamKind.StdOut, "Average: 75"), (StreamKind.StdErr, "Segmentation fault")), NoProgram));

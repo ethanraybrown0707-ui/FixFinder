@@ -415,6 +415,47 @@ internal static class NativeGuides
                 """),
         },
 
+        new GuideEntry
+        {
+            ExceptionTypes = [Parsing.Parsers.CppLibraryCheckParser.LibraryCheck],
+            Guide = new MistakeGuide(
+                "The C++ library checks what some of its functions are given when a program is built with its checks on, as gcc " +
+                "15 builds every program it does not optimise: an index past the end of a vector, a string or an array; front(), " +
+                "back() or pop_back() on an empty vector; * on a unique_ptr or an optional that holds nothing. One of those " +
+                "checks was not true here, so the library printed which, and stopped the program (abort).",
+                "Without the check - built optimised, or by a gcc before 15 - the same line reads or writes memory the container " +
+                "does not have: the program may crash there, or carry on with a value that was never put there, and say nothing.",
+                "Look at the line of the program shown, where it called the library, and make what it gives the library right: " +
+                "give the vector its items first (push_back), keep an index below size(), check empty() before front(), back() " +
+                "or pop_back(), and that a unique_ptr or optional holds something before *. Turning the checks off " +
+                "(-D_GLIBCXX_NO_ASSERTIONS) does not make the index right.",
+                """
+                std::vector<int> marks;
+                marks.push_back(70);
+                if (!marks.empty()) {
+                    std::cout << marks.front() << '\n';
+                }
+                """),
+        },
+
+        new GuideEntry
+        {
+            ExceptionTypes = [Execution.NativeCrashReport.Abort],
+            Guide = new MistakeGuide(
+                "abort() ends the program at once. The program called it at the line shown - or a function of a library it " +
+                "called did - usually having found something wrong it would not go on from, and nothing was printed to say what.",
+                "Nothing after the call runs, and output the program had not yet written out may never appear: the program ends " +
+                "as a crash ends.",
+                "Find what the program, or the library, found wrong before the abort at the line shown, and fix that value - " +
+                "or, where going on is impossible, print why before stopping, so the next run says.",
+                """
+                if (mark < 0) {
+                    fprintf(stderr, "mark %d is below 0\n", mark);
+                    return 1;
+                }
+                """),
+        },
+
         Crash(@"heap-buffer-overflow|stack-buffer-overflow|global-buffer-overflow",
             "An array, or a block from malloc, has a fixed number of places. The program read or wrote past the end of one, " +
             "into memory that belongs to something else. A checker built into the program, AddressSanitizer, caught it the " +

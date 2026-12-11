@@ -1147,10 +1147,21 @@ not let `addr2line` run, as Smart App Control can refuse it or the `libzstd.dll`
 it crashed on is then not known. The crash is named as
 AddressSanitizer names it - `access-violation`, `int-divide-by-zero`, `stack-overflow` - so the same fixes are offered,
 and described as Windows describes it: `access violation (0xC0000005) reading address 0x4 (a null pointer)`. The report
-keeps 64 KB of the stack back for itself, so a program that ran out of stack is reported too. A fast fail ends a program
-without an exception any handler sees - `abort()` ends one built by the UCRT gcc here that way - so such a program is
-not built again. The report was seen with gcc 13.2 (MinGW-w64, 64-bit); a 32-bit build reports only the place the
-exception happened, and was not tried.
+keeps 64 KB of the stack back for itself, so a program that ran out of stack is reported too. It hears an **abort** as
+well: `abort()` raises SIGABRT before it ends the program - with a fast fail, 0xC0000409, in the UCRT runtime gcc 13.2
+and 15.2 here build against - and the report prints the calls from there, so a program's own `abort()` that printed
+nothing is found at its line. So is a **check of the C++ library's** that failed. Built without optimising, as Axiom
+builds, gcc 15's library checks an index into a vector, a string or an array, `front()`, `back()` and `pop_back()` of an
+empty vector, and `*` of an empty `unique_ptr` or `optional` - gcc 13's does when the program defines
+`_GLIBCXX_ASSERTIONS` - and a check that fails prints the line of the library's own header it is on, then aborts. Axiom
+reads that message - `'__n < this->size()' failed in std::vector::operator[]` - builds the copy with the report, and
+puts the finding on the line of the program that called the library, with the calls that led there; a write to `[0]` of
+an empty vector gets the same `push_back` change whether the library's check or an access violation stopped it. A fast
+fail that is not an abort's leaves the report nothing to print, and a program that loads a C++ library built for another
+runtime - Git for Windows' own, first on PATH in Git Bash - aborts through that runtime, which the report does not hear.
+The report was seen with gcc 13.2 (MinGW-w64, Strawberry Perl's, 64-bit) and gcc 15.2 (MinGW-Builds, the build GitHub's
+Windows runner has); a 32-bit build reports only the place an exception happened and no calls for an abort, and was not
+tried.
 
 A Java program is built and run with the **libraries** its project names, found as its own tools find them: a Maven
 project's `pom.xml`, with its parents, its properties, the versions its dependencyManagement and imported BOMs set, and

@@ -15,7 +15,8 @@ namespace FixFinder.Tests;
 /// crash is found at its line, named as AddressSanitizer names it, with the calls that led there and the fix the same
 /// crash gets from AddressSanitizer's report - or, for a NULL a C program read through, the way it was followed back and
 /// the check that skips it. Each row is what Axiom showed for the program here, with gcc 13.2; a
-/// computer without gcc, or that is not Windows, passes them over.
+/// computer without gcc, or that is not Windows, passes them over. A write to [0] of an empty vector, which gcc 15's
+/// library checks stop before it crashes, is in <see cref="CppLibraryCheckLiveTests"/>.
 /// </summary>
 [Collection(BuildsRunAlone.Name)]
 public class NativeCrashReportLiveTests(ITestOutputHelper output) : IDisposable
@@ -50,8 +51,6 @@ public class NativeCrashReportLiveTests(ITestOutputHelper output) : IDisposable
         new object[] { "deeper.cpp", "#include <iostream>\n#include <vector>\n\nint average(const std::vector<int>& marks) {\n    int total = 0;\n    for (int mark : marks) total += mark;\n    return total / static_cast<int>(marks.size());\n}\n\nvoid report(const std::vector<int>& marks) {\n    std::cout << \"Average: \" << average(marks) << '\\n';\n}\n\nint main() {\n    std::vector<int> none;\n    report(none);\n    return 0;\n}\n",
             7, "int-divide-by-zero", "integer divide by zero (0xC0000094)", "", "",
             "0 `main()`, line 16 - calls `report(none)`\n1 `report()`, line 11 - calls `average(marks)`\n2 `average()`, line 7 - stops on `return total / static_cast<int>(marks.size());`" },
-        new object[] { "emptyvector.cpp", "#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> values;\n    values[0] = 5;\n    std::cout << values.size() << '\\n';\n    return 0;\n}\n",
-            6, "access-violation", "access violation (0xC0000005) writing address 0x0 (a null pointer)", "cpp-index-empty-vector", "Fix verified", "" },
         new object[] { "nofunction.c", "#include <stdio.h>\n\ntypedef int (*marker)(int);\n\nstatic int apply(marker chosen, int mark)\n{\n    return chosen(mark);\n}\n\nint main(void)\n{\n    marker none = NULL;\n    printf(\"%d\\n\", apply(none, 70));\n    return 0;\n}\n",
             7, "access-violation", "access violation (0xC0000005) running address 0x0 (a null pointer)", "", "",
             "0 `main()`, line 13 - calls `apply(none, 70)`\n1 `apply()`, line 7 - stops on `return chosen(mark);`" },

@@ -8,8 +8,9 @@ namespace FixFinder.Tests;
 
 /// <summary>
 /// Which second build a C or C++ program that crashed without a word is run again in: AddressSanitizer's when there is
-/// one, Axiom's crash report when there is not or AddressSanitizer's run named no line - and the crash report not at all for
-/// a program a fast fail or abort() ended, which no handler sees.
+/// one, Axiom's crash report when there is not or AddressSanitizer's run named no line - for a program a fast fail or
+/// abort() ended too, as the report hears the SIGABRT abort() raises first - and that only an error the report itself
+/// printed is taken from its copy.
 /// </summary>
 public class SilentCrashRerunTests
 {
@@ -27,20 +28,27 @@ public class SilentCrashRerunTests
     };
 
     /// <summary>A crash as a second build's run named it, at a line of the program when one is given.</summary>
-    private static ParsedError Crash(string message, int? line)
+    private static ParsedError Crash(string message, int? line, string? printed = null)
     {
         ErrorFrame? frame = line is { } number ? new ErrorFrame { Order = 0, Symbol = "main", File = "app.c", Line = number, RawLine = "" } : null;
 
         return new ParsedError
         {
-            LanguageId = "gcc", Confidence = 90, RawText = message, FirstLineSequence = 0, ExceptionType = "access-violation", Message = message,
+            LanguageId = "gcc", Confidence = 90, RawText = printed ?? message, FirstLineSequence = 0, ExceptionType = "access-violation", Message = message,
             Frames = frame is null ? [] : [frame], CulpritFrame = frame,
         };
     }
 
+    /// <summary>A crash as Axiom's crash report names it: its lines, which start with the report's marker, are in what was read.</summary>
+    private static ParsedError Reported(string message, int? line) =>
+        Crash(message, line, printed: $"{message}\n{NativeCrashReport.Marker} exception 0xC0000005 reading address 0000000000000004\n{NativeCrashReport.Marker} frame 000000000000177C");
+
     private sealed record Reruns(int Sanitizer, int CrashReport, SessionOutcome Outcome);
 
-    private static async Task<Reruns> AfterAsync(TargetRunResult run, ParsedError? sanitizerSays, bool hasSanitizer, ParsedError? crashReportSays)
+    private static Task<Reruns> AfterAsync(TargetRunResult run, ParsedError? sanitizerSays, bool hasSanitizer, ParsedError? crashReportSays) =>
+        AfterAsync(run, sanitizerSays, hasSanitizer, Ended(RunOutcome.Crashed, AccessViolation, crashReportSays));
+
+    private static async Task<Reruns> AfterAsync(TargetRunResult run, ParsedError? sanitizerSays, bool hasSanitizer, TargetRunResult crashReportRun)
     {
         using var folder = new TempFolder();
         using var http = new FixFinderHttpClient(new HttpCache(folder.Path));
@@ -59,7 +67,7 @@ public class SilentCrashRerunTests
             rerunWithCrashReport: _ =>
             {
                 crashReportRuns++;
-                return Task.FromResult<TargetRunResult?>(Ended(RunOutcome.Crashed, AccessViolation, crashReportSays));
+                return Task.FromResult<TargetRunResult?>(crashReportRun);
             });
 
         return new Reruns(sanitizerRuns, crashReportRuns, outcome);
@@ -68,7 +76,7 @@ public class SilentCrashRerunTests
     [Fact]
     public async Task WithoutAddressSanitizerTheCrashReportSaysWhere()
     {
-        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), null, hasSanitizer: false, Crash("from the report", 20));
+        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), null, hasSanitizer: false, Reported("from the report", 20));
 
         Assert.Equal(1, reruns.CrashReport);
         Assert.Equal("from the report", reruns.Outcome.Error?.Message);
@@ -78,7 +86,7 @@ public class SilentCrashRerunTests
     [Fact]
     public async Task AddressSanitizersLineIsKeptAndTheCrashReportNotBuilt()
     {
-        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), Crash("from AddressSanitizer", 20), hasSanitizer: true, Crash("from the report", 20));
+        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), Crash("from AddressSanitizer", 20), hasSanitizer: true, Reported("from the report", 20));
 
         Assert.Equal((1, 0), (reruns.Sanitizer, reruns.CrashReport));
         Assert.Equal("from AddressSanitizer", reruns.Outcome.Error?.Message);
@@ -87,7 +95,7 @@ public class SilentCrashRerunTests
     [Fact]
     public async Task WhenAddressSanitizerNamedNoLineTheCrashReportsLineIsShown()
     {
-        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), Crash("from AddressSanitizer", null), hasSanitizer: true, Crash("from the report", 7));
+        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), Crash("from AddressSanitizer", null), hasSanitizer: true, Reported("from the report", 7));
 
         Assert.Equal((1, 1), (reruns.Sanitizer, reruns.CrashReport));
         Assert.Equal("from the report", reruns.Outcome.Error?.Message);
@@ -96,25 +104,50 @@ public class SilentCrashRerunTests
     [Fact]
     public async Task WhenNeitherNamesALineAddressSanitizersErrorIsShown()
     {
-        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), Crash("from AddressSanitizer", null), hasSanitizer: true, Crash("from the report", null));
+        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, AccessViolation), Crash("from AddressSanitizer", null), hasSanitizer: true, Reported("from the report", null));
 
         Assert.Equal("from AddressSanitizer", reruns.Outcome.Error?.Message);
     }
 
     [Fact]
-    public async Task AFastFailIsNotBuiltAgainForAReportItCannotPrint()
+    public async Task AFastFailIsBuiltAgainAsAnAbortsReportSaysWhere()
     {
-        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, FastFail), null, hasSanitizer: false, Crash("from the report", 20));
+        var abortReported = Ended(RunOutcome.Crashed, FastFail, Reported("abort() ended the program", 12));
 
-        Assert.Equal(0, reruns.CrashReport);
+        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, FastFail), null, hasSanitizer: false, abortReported);
+
+        Assert.Equal(1, reruns.CrashReport);
+        Assert.Equal("abort() ended the program", reruns.Outcome.Error?.Message);
+    }
+
+    [Fact]
+    public async Task AFastFailTheReportPrintedNothingForStaysSilent()
+    {
+        var reruns = await AfterAsync(Ended(RunOutcome.Crashed, FastFail), null, hasSanitizer: false, Ended(RunOutcome.Crashed, FastFail));
+
+        Assert.Equal(1, reruns.CrashReport);
         Assert.Equal(SessionResult.FailedSilently, reruns.Outcome.Result);
     }
 
     [Fact]
-    public async Task AProgramAbortEndedIsNotBuiltAgainWithTheReport()
+    public async Task AProgramAbortEndedWithThreeIsBuiltAgainWithTheReportWhenAddressSanitizerNamesNoLine()
     {
-        var reruns = await AfterAsync(Ended(RunOutcome.ExitedNonZero, 3), null, hasSanitizer: true, Crash("from the report", 20));
+        var abortReported = Ended(RunOutcome.Crashed, FastFail, Reported("abort() ended the program", 12));
 
-        Assert.Equal((1, 0), (reruns.Sanitizer, reruns.CrashReport));
+        var reruns = await AfterAsync(Ended(RunOutcome.ExitedNonZero, 3), null, hasSanitizer: true, abortReported);
+
+        Assert.Equal((1, 1), (reruns.Sanitizer, reruns.CrashReport));
+        Assert.Equal("abort() ended the program", reruns.Outcome.Error?.Message);
+    }
+
+    [Fact]
+    public async Task AnErrorTheCopyPrintedThatIsNotTheReportsIsNotTaken()
+    {
+        var printedByTheProgram = Ended(RunOutcome.ExitedNonZero, 3, Crash("printed by the program", 20));
+
+        var reruns = await AfterAsync(Ended(RunOutcome.ExitedNonZero, 3), null, hasSanitizer: false, printedByTheProgram);
+
+        Assert.Equal(1, reruns.CrashReport);
+        Assert.Equal(SessionResult.FailedSilently, reruns.Outcome.Result);
     }
 }

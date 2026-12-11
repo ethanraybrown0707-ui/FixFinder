@@ -84,7 +84,8 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
     // abort() ends a C or C++ program with 3 on Windows, and a race with another thread can stop it printing why first.
     private const int WindowsAbortExitCode = 3;
 
-    // A fast fail, 0xC0000409, ends a program at once, without an exception any handler sees.
+    // A fast fail, 0xC0000409, ends a program at once, without an exception any handler sees: abort() ends one the UCRT gcc
+    // builds against that way, after raising SIGABRT, which Axiom's crash report hears.
     private const int FastFailExitCode = unchecked((int)0xC0000409);
 
     public CodeLanguage Language { get; init; } = CodeLanguage.Any;
@@ -327,6 +328,31 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
 
         var error = ReportedFailure(run);
 
+        // A check of the C++ library's that failed names the line of the library's header it is on, not the line of the
+        // program that called the library; a copy built with Axiom's crash report says which line that was.
+        if (error is { ExceptionType: CppLibraryCheckParser.LibraryCheck } && rerunWithCrashReport is not null)
+        {
+            Progress?.Invoke("It stopped at a check of the C++ library's - building it again with a crash report to find the line that called it...");
+
+            var reported = await rerunWithCrashReport(cancellationToken);
+            NoteRefused(reported, CrashReportRefused, ref warnings);
+
+            // The report's calls run from the library's function to the program's, and the program's is the one chosen.
+            if (reported is { Error: { ExceptionType: CppLibraryCheckParser.LibraryCheck, CulpritFrame: { Line: not null } called } located } &&
+                called.Origin is not (FrameOrigin.Runtime or FrameOrigin.ThirdParty))
+            {
+                (warnings ??= []).Add(
+                    "It stopped at a check of the C++ library's own, whose message names the line of the library's header the " +
+                    "check is on, not the line of the program that called it. So Axiom built it again with a crash report of its " +
+                    "own, which says where each call on the stack was - addr2line reads those back to lines - and ran it once " +
+                    "more. The error shown is from that second run.");
+
+                return await SearchForAsync(
+                    reported, located, spec, budget, sourceFolder, failedToCompile: false,
+                    warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
+            }
+        }
+
         if (error is null)
         {
             var wentWrong = run.Outcome is RunOutcome.Crashed or RunOutcome.ExitedNonZero;
@@ -345,12 +371,11 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                 }
 
                 // Without AddressSanitizer, or when its run named no line, a program gcc built is built again with a crash
-                // report of Axiom's. A fast fail ends a program without an exception any handler sees - abort() ends one the
-                // UCRT gcc here built that way, 0xC0000409 - so such a program is not built again for a report it cannot print.
+                // report of Axiom's - for an abort too, which the report hears before abort() ends the program, whether with
+                // 3 or with a fast fail. A fast fail that is not an abort's leaves the report nothing to print.
                 TargetRunResult? reported = null;
 
-                if (sanitized is not { Error.CulpritFrame.Line: not null } && run.Outcome == RunOutcome.Crashed &&
-                    run.ExitCode != FastFailExitCode && rerunWithCrashReport is not null)
+                if (sanitized is not { Error.CulpritFrame.Line: not null } && rerunWithCrashReport is not null)
                 {
                     Progress?.Invoke("It crashed without a word - building it again with a crash report to find where...");
 
@@ -359,13 +384,14 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                 }
 
                 // The crash report's error is shown when it is the only one, or names a line AddressSanitizer's did not.
-                if (reported is { Outcome: RunOutcome.Crashed, Error: { } reportedError } &&
+                if (reported is { Outcome: RunOutcome.Crashed or RunOutcome.ExitedNonZero, Error: { } reportedError } &&
+                    reportedError.RawText.Contains(NativeCrashReport.Marker, StringComparison.Ordinal) &&
                     (sanitized?.Error is null || reportedError.CulpritFrame?.Line is not null))
                 {
                     (warnings ??= []).Add(
                         "It crashed without printing anything, so Axiom built it again with a crash report of its own, which " +
-                        "says which exception stopped the program and where each call on the stack was - addr2line reads " +
-                        "those back to lines - and ran it once more. The error shown is from that second run.");
+                        "says what stopped the program - an exception, or abort() - and where each call on the stack was - " +
+                        "addr2line reads those back to lines - and ran it once more. The error shown is from that second run.");
 
                     // With no line, the user is told when it is Windows, not the report, that kept the line from being known.
                     if (reportedError.CulpritFrame?.Line is null && NativeCrashReport.Addr2Line() is { } addr2line &&

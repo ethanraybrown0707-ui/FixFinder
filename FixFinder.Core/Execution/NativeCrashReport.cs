@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Parsing;
+using FixFinder.Core.Parsing.Parsers;
 
 namespace FixFinder.Core.Execution;
 
@@ -9,7 +10,9 @@ namespace FixFinder.Core.Execution;
 /// dividing a whole number by zero, running out of stack - and prints nothing, so Axiom builds a second copy of it with a
 /// small crash report of its own (<see cref="ReporterSource"/>) and runs that once more. The report prints which exception
 /// stopped the program and, for each call on the stack, where in the program it was; addr2line, from the same toolchain,
-/// takes each of those to its function, file and line.
+/// takes each of those to its function, file and line. It reports an abort the same way: a check of the C++ library's that
+/// failed names only the line of the library's header it is on (<see cref="CppLibraryCheckParser"/>), and the calls say
+/// which line of the program called it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,8 +24,10 @@ namespace FixFinder.Core.Execution;
 /// program; added to the load address the program's file gives, it is the address addr2line knows it by.
 /// </para>
 /// <para>
-/// Seen here with gcc 13.2 (MinGW-w64, 64-bit). On a 32-bit build the report names only the place the exception happened,
-/// not the calls that led there; no 32-bit gcc was there to try it with.
+/// Seen here with gcc 13.2 (MinGW-w64, Strawberry Perl's) and gcc 15.2 (MinGW-Builds), both 64-bit and built against the UCRT,
+/// whose abort() raises SIGABRT and then ends the program with a fast fail. A C++ library built for msvcrt.dll - Git for
+/// Windows' own, first on PATH in Git Bash - aborts through msvcrt instead, which the report does not hear. On a 32-bit build
+/// the report names only the place an exception happened, and no calls for an abort; no 32-bit gcc was there to try it with.
 /// </para>
 /// </remarks>
 public static partial class NativeCrashReport
@@ -40,12 +45,26 @@ public static partial class NativeCrashReport
     [GeneratedRegex(@"^Axiom crash report: exception 0x(?<code>[0-9A-Fa-f]{1,8})(?: (?<access>reading|writing|running) address (?:0x)?(?<address>[0-9A-Fa-f]+))?\s*$")]
     private static partial Regex ExceptionPattern();
 
+    /// <summary>An abort - a check of the C++ library's that failed, or the program's own abort() - with no exception: <c>Axiom crash report: abort</c>.</summary>
+    [GeneratedRegex(@"^Axiom crash report: abort\s*$")]
+    private static partial Regex AbortPattern();
+
+    /// <summary>What a program that ended in abort() with no message the report reads is said to have stopped with.</summary>
+    public const string Abort = "abort";
+
     /// <summary>One call on the stack, as its distance from where the program was loaded: <c>Axiom crash report: frame 000000000000177C</c>.</summary>
     [GeneratedRegex(@"^Axiom crash report: frame (?:0x)?(?<offset>[0-9A-Fa-f]+)\s*$")]
     private static partial Regex FramePattern();
 
-    /// <summary>What the report printed: the exception's code, how the address was used and which address, and the calls.</summary>
-    public sealed record Report(uint Code, string? Access, ulong? Address, IReadOnlyList<(ulong Offset, string RawLine)> Calls, int FirstLineSequence, string RawText);
+    /// <summary>
+    /// What the report printed: the exception's code, how the address was used and which address, and the calls - or, for an
+    /// abort, no code.
+    /// </summary>
+    public sealed record Report(uint Code, string? Access, ulong? Address, IReadOnlyList<(ulong Offset, string RawLine)> Calls, int FirstLineSequence, string RawText)
+    {
+        /// <summary>Whether the program ended in abort() rather than an exception.</summary>
+        public bool Aborted { get; init; }
+    }
 
     /// <summary>The names AddressSanitizer gives the crashes it shares with Windows, by Windows' code for each.</summary>
     private static readonly Dictionary<uint, string> SanitizerNames = new()
@@ -61,7 +80,8 @@ public static partial class NativeCrashReport
         // Every run's output is read for it, so a line is looked at closely only once it holds the report's first words.
         var exceptionIndex = -1;
         for (var index = 0; index < lines.Count && exceptionIndex < 0; index++)
-            if (lines[index].Text.Contains(Marker, StringComparison.Ordinal) && ExceptionPattern().IsMatch(lines[index].Text.Trim())) exceptionIndex = index;
+            if (lines[index].Text.Contains(Marker, StringComparison.Ordinal) &&
+                (ExceptionPattern().IsMatch(lines[index].Text.Trim()) || AbortPattern().IsMatch(lines[index].Text.Trim()))) exceptionIndex = index;
         if (exceptionIndex < 0) return null;
 
         var exception = ExceptionPattern().Match(lines[exceptionIndex].Text.Trim());
@@ -76,6 +96,9 @@ public static partial class NativeCrashReport
             calls.Add((ulong.Parse(frame.Groups["offset"].Value, NumberStyles.HexNumber), lines[index].Text.Trim()));
             reportLines.Add(lines[index].Text.Trim());
         }
+
+        if (!exception.Success)
+            return new Report(0, null, null, calls, lines[exceptionIndex].Sequence, string.Join(Environment.NewLine, reportLines)) { Aborted = true };
 
         return new Report(
             uint.Parse(exception.Groups["code"].Value, NumberStyles.HexNumber),
@@ -92,11 +115,31 @@ public static partial class NativeCrashReport
 
     /// <summary>
     /// The crash the report a run printed describes, with the calls that led there that addr2line takes to a line of a file
-    /// that is here, innermost first - null when the run printed no report.
+    /// that is here, innermost first - null when the run printed no report. An abort is the check of the C++ library's the
+    /// run printed before it, when it printed one, else abort.
     /// </summary>
     public static ParsedError? Located(IReadOnlyList<CapturedLine> lines, TargetSpec run)
     {
         if (Read(lines) is not { } report) return null;
+
+        if (report.Aborted)
+        {
+            // What was printed before the abort says why: a check of the C++ library's, or an assert of the program's own.
+            IReadOnlyList<CapturedLine> before = [.. lines.Where(line => line.Sequence < report.FirstLineSequence)];
+            var check = CppLibraryCheckParser.LastIn(before);
+            var asserted = check is null ? new CAssertParser().Parse(before) : null;
+
+            return new ParsedError
+            {
+                LanguageId = "gcc",
+                Confidence = 90,
+                RawText = (check?.Check.RawLine ?? asserted?.RawText) is { } said ? said + Environment.NewLine + report.RawText : report.RawText,
+                FirstLineSequence = check?.Line.Sequence ?? asserted?.FirstLineSequence ?? report.FirstLineSequence,
+                ExceptionType = check is not null ? CppLibraryCheckParser.LibraryCheck : asserted?.ExceptionType ?? Abort,
+                Message = check?.Check.Message ?? asserted?.Message ?? "abort() ended the program",
+                Frames = Frames(report, run),
+            };
+        }
 
         return new ParsedError
         {
@@ -116,6 +159,8 @@ public static partial class NativeCrashReport
     /// </summary>
     public static string MessageOf(Report report)
     {
+        if (report.Aborted) return "abort() ended the program";
+
         var meaning = RunClassifier.MeaningOf(unchecked((int)report.Code)) ?? $"exception 0x{report.Code:X8}";
         if (report is not { Access: { } access, Address: { } address }) return meaning;
 
@@ -150,15 +195,17 @@ public static partial class NativeCrashReport
 
     /// <summary>
     /// The crash report, built into the second copy of the program from this source. It is C that also builds as C++, so it
-    /// goes into a C++ program as it is; it runs before main, and when the program crashes it prints its report to the error
-    /// stream and lets the program stop as it would have.
+    /// goes into a C++ program as it is; it runs before main, and when the program crashes, or aborts, it prints its report to
+    /// the error stream and lets the program stop as it would have.
     /// </summary>
     public const string ReporterSource = """
         /* Written by Axiom, into the copy of the program it builds again to find where it crashed. When Windows stops the program
            for an exception nothing handled - reading through a null pointer, dividing a whole number by zero, running out of
            stack - this prints which exception it was, and where in the program each call on the stack was, as an offset from
-           where the program was loaded. The program then stops as it would have without it. */
+           where the program was loaded. When the program aborts - a check of the C++ library's that failed, or its own
+           abort() - it prints the calls that led there. The program then stops as it would have without it. */
         #include <windows.h>
+        #include <signal.h>
         #include <stdio.h>
 
         static HMODULE axiom_program;
@@ -175,6 +222,36 @@ public static partial class NativeCrashReport
             }
         }
 
+        #if defined(_WIN64)
+        /* The calls on the stack, walked back from the place the context holds, the first `skipped` of them not printed. A caller
+           is printed one byte before the place it goes on from, so the address falls inside its call. A call through a null
+           function pointer stops at address 0, outside the program, so the walk goes on from there to the caller. */
+        static void axiom_say_calls(CONTEXT context, int skipped)
+        {
+            int depth;
+            for (depth = 0; depth < 64 + skipped && (context.Rip != 0 || depth == 0); depth++)
+            {
+                DWORD64 image_base = 0;
+                PRUNTIME_FUNCTION function;
+
+                if (depth >= skipped) axiom_say_frame((ULONG_PTR)(depth == 0 ? context.Rip : context.Rip - 1));
+
+                function = RtlLookupFunctionEntry(context.Rip, &image_base, NULL);
+                if (function == NULL)
+                {
+                    context.Rip = *(DWORD64 *)context.Rsp;
+                    context.Rsp += 8;
+                }
+                else
+                {
+                    PVOID handler_data = NULL;
+                    DWORD64 establisher_frame = 0;
+                    RtlVirtualUnwind(UNW_FLAG_NHANDLER, image_base, context.Rip, function, &context, &handler_data, &establisher_frame, NULL);
+                }
+            }
+        }
+        #endif
+
         static LONG WINAPI axiom_report(EXCEPTION_POINTERS *exception)
         {
             EXCEPTION_RECORD *record = exception->ExceptionRecord;
@@ -188,39 +265,32 @@ public static partial class NativeCrashReport
             fprintf(stderr, "\n");
 
         #if defined(_WIN64)
-            {
-                /* The stack walked back from where it stopped. A caller is printed one byte before the place it goes on from, so
-                   the address falls inside its call. A call through a null function pointer stops at address 0, outside the
-                   program, so the walk goes on from there to the caller. */
-                CONTEXT context = *exception->ContextRecord;
-                int depth;
-                for (depth = 0; depth < 64 && (context.Rip != 0 || depth == 0); depth++)
-                {
-                    DWORD64 image_base = 0;
-                    PRUNTIME_FUNCTION function;
-
-                    axiom_say_frame((ULONG_PTR)(depth == 0 ? context.Rip : context.Rip - 1));
-
-                    function = RtlLookupFunctionEntry(context.Rip, &image_base, NULL);
-                    if (function == NULL)
-                    {
-                        context.Rip = *(DWORD64 *)context.Rsp;
-                        context.Rsp += 8;
-                    }
-                    else
-                    {
-                        PVOID handler_data = NULL;
-                        DWORD64 establisher_frame = 0;
-                        RtlVirtualUnwind(UNW_FLAG_NHANDLER, image_base, context.Rip, function, &context, &handler_data, &establisher_frame, NULL);
-                    }
-                }
-            }
+            axiom_say_calls(*exception->ContextRecord, 0);
         #else
             axiom_say_frame((ULONG_PTR)record->ExceptionAddress);
         #endif
 
             fflush(stderr);
             return axiom_handler_before != NULL ? axiom_handler_before(exception) : EXCEPTION_CONTINUE_SEARCH;
+        }
+
+        /* abort() raises SIGABRT before it ends the program, and no exception: the calls are walked from here, past this
+           function itself, and abort then goes on as it would have. */
+        static void axiom_report_abort(int signal_number)
+        {
+        #if defined(_WIN64)
+            CONTEXT context;
+        #endif
+
+            (void)signal_number;
+            fprintf(stderr, "Axiom crash report: abort\n");
+
+        #if defined(_WIN64)
+            RtlCaptureContext(&context);
+            axiom_say_calls(context, 1);
+        #endif
+
+            fflush(stderr);
         }
 
         static void axiom_install(void) __attribute__((constructor));
@@ -233,6 +303,7 @@ public static partial class NativeCrashReport
             axiom_program = GetModuleHandleA(NULL);
             SetThreadStackGuarantee(&room_kept_for_the_report);
             axiom_handler_before = SetUnhandledExceptionFilter(axiom_report);
+            signal(SIGABRT, axiom_report_abort);
         }
 
         """;

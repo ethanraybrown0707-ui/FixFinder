@@ -162,7 +162,7 @@ public static partial class CompiledLanguages
         };
 
         return new BuildAndRun(compile, run,
-            $"Building it again with {gnu.Name} and a crash report of Axiom's, which says which exception stopped it and where, then running it again.");
+            $"Building it again with {gnu.Name} and a crash report of Axiom's, which says what stopped it - an exception, or abort() - and where, then running it again.");
     }
 
     /// <summary>The gcc or g++ that would build a C or C++ program's crash report on Windows - null for any other program.</summary>
