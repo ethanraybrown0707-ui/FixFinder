@@ -40,9 +40,9 @@ project's libraries writes, when you turn that on.
    words, and always in the same order, this program first: the **summary**; the **cause**, in the program's own names
    and lines; the **most likely fix**, with its **fix confidence** - how sure Axiom is of the change, which is not
    how sure it is of the finding; the exact code to change; **why Axiom thinks this**, as a list of what it saw, each
-   marked - with, for a Python program that stopped, or a Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby,
-   Perl or Rust program that stopped on a missing value, a **variable timeline** of what each variable held, line by
-   line; and then
+   marked - with, for a Python program that stopped, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua,
+   Ruby, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null,
+   a **variable timeline** of what each variable held, line by line; and then
    **Learn more** - what this kind of mistake is, why it matters, and **step by step**: the file and line to go to, with
    the code on it, what happened there, making the change and checking it again. Where the language said something about it,
    **what it said** is shown as it said it, with how to read a message of that kind, part by part; the programming words
@@ -1518,12 +1518,12 @@ web page.
 | **Line** | The file and line it is on - for a notebook, the cell and the line in it. |
 | **Summary** | For a crash traced back to where it began, the line it stopped on and the line the root cause was introduced on: *Crash on line 10. Root cause introduced on line 9.* |
 | **Cause** | Why it happened in this program, before anything about the language: what the check that found it said of this code, or what the compiler or the run said of this line - *The program stopped on line 10 with TypeError: ...*; for an error the program printed and carried on past - a PHP or Perl warning, an error PowerShell printed as the script went on, an exception printed by a run that ended with success - *The program printed this on line 3, and carried on: ...* |
-| **How it got there** | For a program that stopped on a missing value - None in Python; null, undefined, nil or undef in Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl and Rust - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
-| **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
+| **How it got there** | For a program that stopped on a missing value - None in Python; null, undefined, nil or undef in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl and Rust; NULL in C; and $null in a PowerShell script that printed an error on it - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
+| **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
 | **Most likely fix** | What to change. Where a run traced the value a program stopped on, and the only change worked out makes the line skip that value, this is what the trace says to decide instead. |
 | **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
 | **Why Axiom thinks this** | What it saw, a line each, marked ✓ or ✕: what the run that traced the value recorded, or what stands behind the finding; what goes against it - a call given every value it was worked out to fail with that went to its end; then how each stage of trying the fix went. Under it, the ids of the evidence it rests on, from the check's Evidence. |
-| **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl or Rust program that stopped on a missing value: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl and Rust the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; and in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug. In a saved report, each variable is a fold to open. |
+| **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl, Rust, C and PowerShell the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug; in Scala as its own `toString` writes it, `List(40, 55)` or `Map(Ada -> a)`, with text in quotes and an array as its items, `Array(3, 4, 5)`; in C as a whole number, a number with a point, a letter or text in quotes, true or false, or an address - NULL when it is one - with a struct, or a type the file names for itself, not shown; and in PowerShell as JSON on one line, as `ConvertTo-Json -Compress` writes it, `{"Ada":"a"}`. In a saved report, each variable is a fold to open. |
 | **What this kind of mistake is** | Under **Learn more**: the explanation for someone new to programming, with the idea behind it spelled out in plain words - after what happened in this program, never before it. |
 | **Why it matters** | What goes wrong because of it. |
 | **To see it happen** | How to make it happen yourself, said only from what Axiom ran or worked out: the call a run confirmed it with - call `take(flag=False)`; what the program's own run was given - run share.py typing `12` then `0`; the values worked out from the code that make it fail; or the language refusing the code before it starts. A finding nothing ran - a way of writing code that is usually a mistake - has none, rather than a guess, and so does one whose values a call was given in full and went to its end with. |
@@ -1613,26 +1613,27 @@ given 2, `if n > 0:` was true with `n` as `2`, though the call given 0 reached t
 more than one line, and the else of a for, a while or a try, are left out with their chain, as what was decided there
 is not read here; and when the run does not record the call reaching one of the conditions, none is shown.
 
-Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl and C say it too, whatever the error, from a copy
-of the program that prints what each condition read - C's on Windows with gcc, where the copy is built with Axiom's
-crash report, so the same crash is one of the same kind on the same line: through a null pointer when the program's
-was, or not. Their ifs, else ifs, elses and whiles are read from the blocks: a
-brace on the header's line or alone on the next, or, in Ruby and Lua, the block to its end, split where an elsif or else
-of its own starts - one inside a block of the branch is that block's. Go's while is a for with a condition alone,
-`for index <= len(prices) {`. An if chain's names are printed just before its if, which runs each time the chain is
-worked out, so what they held is what every condition of the chain read; a while's are printed at the start of its body,
-which runs each time its condition was true. A print can only name what the program has there, so only the function's
-parameters and the variables a line of it above gave a value are printed - in Perl, a parameter copied out of `@_` into
-an array is not one - and a while whose condition changes what it reads, `while (index++ < count)`, is left out, as its
-body sees its names after the change. The copy has to stop with the same error on the same line, in the call the
-function began last; as what a function that calls itself printed cannot be told apart from call to call, nothing is
+Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl and C say it too, whatever the error, from
+a copy of the program that prints what each condition read - C's on Windows with gcc, where the copy is built with
+Axiom's crash report, so the same crash is one of the same kind on the same line: through a null pointer when the
+program's was, or not. Their ifs, else ifs, elses and whiles are read from the blocks: a brace on the header's line or
+alone on the next, or, in Ruby and Lua, the block to its end, split where an elsif or else of its own starts - one
+inside a block of the branch is that block's. Go's while is a for with a condition alone, `for index <= len(prices) {`.
+Scala's are read only when their blocks are in braces, `if (temperature < 0) {` - not when written by indentation alone,
+as Scala 3 allows, `if temperature < 0 then`. An if chain's names are printed just before its if, which runs each time
+the chain is worked out, so what they held is what every condition of the chain read; a while's are printed at the start
+of its body, which runs each time its condition was true. A print can only name what the program has there, so only the
+function's parameters and the variables a line of it above gave a value are printed - in Perl, a parameter copied out of
+`@_` into an array is not one - and a while whose condition changes what it reads, `while (index++ < count)`, is left
+out, as its body sees its names after the change. The copy has to stop with the same error on the same line, in the call
+the function began last; as what a function that calls itself printed cannot be told apart from call to call, nothing is
 said of one in these languages. For `describe(21, readings)`, which passes over an if and an else if into the else,
-where a while reads one item past the end, each language but C said the if and the else if were false with
-`temperature` as 21, that the else ran, and that the while was true with the index as 3 - 4 in Lua, which counts from 1.
-Reading one item past an array's end is undefined in C, and need not stop the program, so C was measured on two programs
-of its own: `describe(nobody, 30)`, which reads through NULL inside `else if (age > 18)`, said `if (age > 65)` was false
-and the else if true with `age` as 30; and `average(marks, 0)`, which divides by zero inside `if (count >= 0)`, said
-that if was true with `count` as 0.
+where a while reads one item past the end, each language but C said the if and the else if were false with `temperature`
+as 21, that the else ran, and that the while was true with the index as 3 - 4 in Lua, which counts from 1. Reading one
+item past an array's end is undefined in C, and need not stop the program, so C was measured on two programs of its own:
+`describe(nobody, 30)`, which reads through NULL inside `else if (age > 18)`, said `if (age > 65)` was false and the
+else if true with `age` as 30; and `average(marks, 0)`, which divides by zero inside `if (count >= 0)`, said that if was
+true with `count` as 0.
 PowerShell says it for the line a script printed its error on. Its copy has `trap { break }` written after its last
 line, so it stops at its first error, and the same error is one with the same id - InvokeMethodOnNull, say - on the same
 line. Its if, elseif, else and while are read only when the script writes every one in small letters, as PowerShell
@@ -1772,10 +1773,30 @@ foreach's own, or when it writes the variable, or one of its functions' names, i
 takes `$Found` for `$found`. The change offered runs the line only when the variable is not $null -
 `if ($null -ne $found) { ... }` - kept only when a copy with it runs without the error.
 
-When the function that gave the missing value gives back a variable - `return best;` - the copy also prints what each
-line of the function setting that variable gave it, so the finding goes on to say which line gave it the missing value
-in that call and which lines that would have changed it never ran - in Java, JavaScript, TypeScript, C#, Go, PHP, Dart,
-Lua, Ruby, Perl, Rust and C.
+A Scala program that stops with a NullPointerException is followed as a Java program is: Scala runs on the JVM, whose
+message names what was null - `Cannot invoke "String.toUpperCase()" because "mark" is null` - or the program's own
+method whose result was null. A local `var` that the body of a `for` or a `foreach` changes is kept by Scala in a box,
+so the message names it `best.elem`; it is read as `best`. Only a method whose body is in braces opened on its header's
+line - `def find(marks: Map[String, String], name: String): String = {` - is followed; one written by indentation alone,
+as Scala 3 allows, is not read as a method, and a method with more than one list of parameters is not read either. A
+Scala method gives back its body's last line without a `return`, so the copy prints at that line as it does at a return,
+when it is a value alone - `found`, or `names.find(_ == wanted).orNull` - in a method whose result is not `Unit`: the
+line is wrapped as `{ print; found }`, which gives back the same value. The copy writes a value as Scala's own
+`toString` does - `Map(Ada -> a, Grace -> b)`, `List(40, 55)` - with text in quotes, an array as its items,
+`Array(3, 4, 5)`, and null as null. The finding then says the line that gave the variable null and why: a method whose
+`return null` ran, or whose last line gave back null, with what it was called with - and, when that line is a variable
+alone, the line that set it to null and the line that would have changed it that never ran, as the `if` above it was
+never true; `var best: String = null` that the only line setting it never reached; and a parameter the call gave null,
+followed to the caller's line that set what it passed. Scala's own `Map` gives back an `Option` from `get`, never null,
+so no library call is said to give it. The change offered runs the line only when the variable is not null -
+`if (mark != null) { ... }` - kept only when a copy with it runs without the error; it is not offered for the last line
+a method gives back, as skipping that line would change what the method gives back. Measured here with Scala 3.8.4 and
+2.13.18.
+
+When the function that gave the missing value gives back a variable - `return best;`, or in Scala a method's last line
+that is the variable alone, `best` - the copy also prints what each line of the function setting that variable gave it,
+so the finding goes on to say which line gave it the missing value in that call and which lines that would have changed
+it never ran - in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl, Rust and C.
 Each of the copy's prints goes before a comment its line ends with, where it would not run. A line that is the one
 statement of an if, else, for or while written without braces has its print put inside braces with it, so the print runs
 only when the line does. When another line of the function gives the variable a value that the copy cannot print after -
@@ -2901,9 +2922,10 @@ A check of a program does all of this, as far as its language allows - Python, J
    line it failed on, and tests in a file of their own that all pass measured with up to 24 small changes to the code
    they call, each made in a copy, none started once a minute has gone.
 9. **Follows a crash back**, when the program stopped with an error in its own code: a Python program is run a second
-   time recording what each variable held and what the conditions around the line read; a Java, JavaScript, TypeScript,
-   C#, Go, Rust, PHP, Dart, Lua, Ruby or Perl program that stopped on a missing value is copied and run again with a line
-   printed wherever the value could have come from; and one of those languages that stopped inside an if, an else or a
+   time recording what each variable held and what the conditions around the line read; a Java, Scala, JavaScript,
+   TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl or C program that stopped on a missing value, or a PowerShell
+   script that printed an error on $null, is copied and run again with a line printed wherever the value could have come
+   from; and one of those languages that stopped - or, in PowerShell, printed its error - inside an if, an else or a
    while is copied and run once more, printing what each of those conditions read - beside the copies that prove the
    fixes, not after them.
 10. **Runs again the failing inputs it kept**: for a Python program checked in the window while **Save analysis

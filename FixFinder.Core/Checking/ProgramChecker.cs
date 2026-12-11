@@ -710,6 +710,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 "python" => await FollowNoneAsync(launch, run, error, frame, chosen, message, crashLine, cancellationToken),
                 "java" => await FollowNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
+                "scala" => await FollowScalaNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "node" => await FollowUndefinedAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "csharp" => await FollowCSharpNullAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "go" => await FollowGoNilAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
@@ -793,7 +794,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Why the line a Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl or C program stopped on ran, or
+    /// Why the line a Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl or C program stopped on ran, or
     /// the line a PowerShell script printed its error on: the ifs, else ifs, elses and whiles around it and what their
     /// conditions read, from a copy of the program that prints them, put on the finding for that line. A Python program's
     /// come from the run that records its variables.
@@ -882,21 +883,45 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static async Task<Followed?> FollowNullAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed,
         string message, int crashLine, CancellationToken cancellationToken)
     {
-        if (error.ShortExceptionType != "NullPointerException" || frame.File is not { } named) return null;
-        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
-        if (SourceFile.Read(file) is not { } source) return null;
-
-        // The line it was called from, when the call was made in the same file: what gave a parameter its null.
-        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
-        var calledFrom = below is { Line: { } line, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
-            ? line
-            : (int?)null;
-
+        if (error.ShortExceptionType != "NullPointerException" || JvmFileStoppedIn(error, frame, chosen) is not var (file, source, calledFrom)) return null;
         if (await Analysis.Dynamic.JavaNullOrigin.TraceAsync(chosen, file, typed, message, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
         if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
 
         var doing = string.Format(Analysis.Dynamic.JavaNullOrigin.DoingIn(message), cause.Name);
         return new Followed(cause, source, Analysis.Dynamic.JavaNullOrigin.GuardFor(cause, source, doing), traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where a Scala program's null came from, and the change that skips it on the line it stopped on. Scala runs on the JVM,
+    /// so its trace and message are Java's.
+    /// </summary>
+    private static async Task<Followed?> FollowScalaNullAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed,
+        string message, int crashLine, CancellationToken cancellationToken)
+    {
+        if (error.ShortExceptionType != "NullPointerException" || JvmFileStoppedIn(error, frame, chosen) is not var (file, source, calledFrom)) return null;
+        if (await Analysis.Dynamic.ScalaNullOrigin.TraceAsync(chosen, file, typed, message, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        var doing = string.Format(Analysis.Dynamic.JavaNullOrigin.DoingIn(message), cause.Name);
+        return new Followed(cause, source, Analysis.Dynamic.ScalaNullOrigin.GuardFor(cause, source, doing), traced.Timeline);
+    }
+
+    /// <summary>
+    /// The program's own file a JVM program stopped in - its trace names a file by its name alone, so the program's one file
+    /// of that name - and the line of that file the method it stopped in was called from, when the call was made there: what
+    /// gave a parameter its null. Null when no one file of the program has that name.
+    /// </summary>
+    private static (string File, SourceFile Source, int? CalledFrom)? JvmFileStoppedIn(ParsedError error, ErrorFrame frame, string chosen)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } line, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? line
+            : (int?)null;
+        return (file, source, calledFrom);
     }
 
     /// <summary>

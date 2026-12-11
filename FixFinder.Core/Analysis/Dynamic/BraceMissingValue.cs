@@ -188,6 +188,13 @@ internal abstract partial class BraceDialect
     /// </summary>
     public virtual bool OpensAFunctionBody(string before) => false;
 
+    /// <summary>
+    /// Whether a function with this header gives back the value of its body's last line with no return, as Scala's
+    /// def find(...): String = { ... found } does - not one whose result is Unit. The copy prints at that line as it does at
+    /// a return, so which line a call ended on can be told. False for a language that gives back only what a return gives.
+    /// </summary>
+    public virtual bool GivesBackItsLastLine(string maskedHeader) => false;
+
     /// <summary>The words the first step begins with: "The program stopped on line 10" - or PowerShell's, which printed the error and carried on.</summary>
     public virtual string StoppedOnLine(int line) => $"The program stopped on line {line}";
 
@@ -375,7 +382,8 @@ internal static class BraceMissingValue
     /// <summary>
     /// The change that stops the program stopping: line <paramref name="cause"/>.CrashLine runs only when the variable holds
     /// something. Null for a line that is not a statement of its own - a declaration, whose name the lines after it use, a
-    /// return, a block's first line - since skipping one of those changes more than the line.
+    /// return, a block's first line, a last line whose value its function gives back - since skipping one of those changes
+    /// more than the line.
     /// </summary>
     public static LocalFix? GuardFor(BraceDialect dialect, string ruleId, RootCause cause, SourceFile source, string doing)
     {
@@ -384,6 +392,7 @@ internal static class BraceMissingValue
         var masked = dialect.Blanked(source.Lines);
         var stopped = masked[cause.CrashLine - 1].TrimEnd();
         if (dialect.NotAStatementToSkip.IsMatch(stopped) || dialect.StatementsEndInSemicolons && !stopped.EndsWith(';')) return null;
+        if (new BraceCode(dialect, source.Lines, masked) is var code && code.FunctionAround(cause.CrashLine) is { } around && code.LastLineGivenBack(around) == cause.CrashLine) return null;
         if (stopped.Count(c => c is '(') != stopped.Count(c => c is ')') || stopped.Count(c => c is '[') != stopped.Count(c => c is ']') ||
             stopped.Contains('{') || stopped.Contains('}') || stopped.EndsWith(',') || stopped.EndsWith('+')) return null;
 
@@ -511,10 +520,12 @@ internal static class BraceMissingValue
             var text = _lines[line - 1];
             if (text != original[line - 1]) return;
 
-            // Found in the masked line, so a ; or a return in a comment or in text is passed over.
+            // Found in the masked line, so a ; or a return in a comment or in text is passed over. A last line whose value a
+            // function gives back has no return: all of it is what is given back.
             var code = masked[line - 1];
             var at = code.IndexOf("return", StringComparison.Ordinal);
             var end = code.LastIndexOf(';');
+            if (!Regex.IsMatch(code, @"^\s*return\b")) (at, end) = (code.Length - code.TrimStart().Length, code.TrimEnd().Length - 1);
             if (at < 0) return;
             if (end < at) end = code.TrimEnd().Length - 1;
             _lines[line - 1] = text[..at] + dialect.WrappedReturn(statement, text[at..(end + 1)]) + text[(end + 1)..];
@@ -1193,7 +1204,40 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     /// its ifs, elses, loops, switches, trys, catches and finallys - and not in a function written inside it.
     /// </summary>
     public IEnumerable<int> Returns(BraceFunction function) =>
-        OwnLines(function).Where(line => ReturnStatement().IsMatch(masked[line - 1]) && ReturnsFrom(function, line, ReturnColumn(line)).From == ReturnFrom.TheFunction);
+        OwnLines(function).Where(line => ReturnStatement().IsMatch(masked[line - 1]) && ReturnsFrom(function, line, ReturnColumn(line)).From == ReturnFrom.TheFunction)
+            .Concat(LastLineGivenBack(function) is { } last ? [last] : []);
+
+    /// <summary>
+    /// The last line of a function that gives back its body's last line, when that line is a value alone: the function's
+    /// body is in braces closed on a line of their own, and the line is not a declaration, an assignment, a return, a
+    /// block's line, nor the end or the start of a statement that runs over more than one line. Null otherwise.
+    /// </summary>
+    public int? LastLineGivenBack(BraceFunction function)
+    {
+        if (function.End <= function.Header || !dialect.GivesBackItsLastLine(masked[function.Header - 1]) || masked[function.End - 1].Trim() != "}") return null;
+        if (BodyOpening(function) is not var (bodyLine, _)) return null;
+
+        var last = Enumerable.Range(bodyLine + 1, Math.Max(0, function.End - bodyLine - 1)).LastOrDefault(line => masked[line - 1].Trim().Length > 0);
+        if (last == 0) return null;
+
+        var text = masked[last - 1].Trim();
+        if (NotAValueAlone().IsMatch(text) || dialect.SetsAnyName.IsMatch(masked[last - 1]) || !dialect.EndsAStatement(text) || !EndsAStatement(last - 1)) return null;
+        return text.Count(c => c == '(') == text.Count(c => c == ')') && text.Count(c => c == '[') == text.Count(c => c == ']') &&
+               text.Count(c => c == '{') == text.Count(c => c == '}')
+            ? last
+            : null;
+    }
+
+    /// <summary>
+    /// A line that is not a value alone: a block's close, a declaration, a decision, a loop, a return or a throw - or one that
+    /// goes on from the line above, starting with a . or an operator that needs something before it.
+    /// </summary>
+    [GeneratedRegex(@"^(?:[})\]@.]|&&|\|\||==|!=|<=|>=|[*/%^|&<>]|(?:val|var|lazy|def|if|else|for|while|do|match|case|try|catch|finally|return|throw|import|class|object|trait|enum|given|type|private|protected|override|implicit|final|sealed|abstract)\b)")]
+    private static partial Regex NotAValueAlone();
+
+    /// <summary>A name alone on a line, all that a last line given back gives.</summary>
+    [GeneratedRegex(@"^\s*(?<name>[A-Za-z_$][\w$]*)\s*;?\s*$")]
+    private static partial Regex NameAlone();
 
     /// <summary>
     /// Whether the function has a return the copy does not print at - one after other code on its line, as in
@@ -1335,11 +1379,16 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
         return false;
     }
 
-    /// <summary>The variable a return gives back, when that is all it gives - return best; - or null.</summary>
-    public string? ReturnedName(int line) =>
-        ReturnedVariable().Match(masked[line - 1]) is { Success: true } returned && returned.Groups["name"].Value is not ("null" or "nil" or "undefined" or "this" or "true" or "false")
+    /// <summary>The variable a return gives back, when that is all it gives - return best; or a last line given back, best - or null.</summary>
+    public string? ReturnedName(int line)
+    {
+        var returned = ReturnedVariable().Match(masked[line - 1]);
+        if (!returned.Success && FunctionAround(line) is { } function && LastLineGivenBack(function) == line) returned = NameAlone().Match(masked[line - 1]);
+
+        return returned.Success && returned.Groups["name"].Value is not ("null" or "nil" or "undefined" or "this" or "true" or "false")
             ? returned.Groups["name"].Value
             : null;
+    }
 
     /// <summary>Each line of the function setting a variable one of its returns gives back, with the variable.</summary>
     public IEnumerable<(int Line, string Name)> LinesSettingWhatItReturns(BraceFunction function) =>

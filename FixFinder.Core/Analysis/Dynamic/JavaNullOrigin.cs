@@ -46,15 +46,23 @@ public static partial class JavaNullOrigin
     public static Task<BraceTraced?> TraceAsync(string program, string file, string? typed, string message, int crashLine, int? calledFrom,
         CancellationToken cancellationToken)
     {
-        if (SourceFile.Read(file) is not { } source) return Task.FromResult<BraceTraced?>(null);
+        if (SourceFile.Read(file) is not { } source || WhatWasNull(message) is not var (name, method)) return Task.FromResult<BraceTraced?>(null);
 
+        return BraceMissingValue.TraceAsync(Java, program, source, typed, crashLine, calledFrom, DoingIn(message), "null", name, method,
+            error => error.ShortExceptionType == "NullPointerException" && error.Message == message, cancellationToken);
+    }
+
+    /// <summary>
+    /// What the JVM's message says was null - a variable, by its name, or what a method gave back, by the method's name - or
+    /// null when it says neither. Scala's are the same messages, as Scala runs on the JVM.
+    /// </summary>
+    internal static (string? Name, string? Method)? WhatWasNull(string message)
+    {
         var named = NamedNull().Match(message);
         var returned = ReturnedNull().Match(message);
-        if (!named.Success && !returned.Success) return Task.FromResult<BraceTraced?>(null);
+        if (!named.Success && !returned.Success) return null;
 
-        return BraceMissingValue.TraceAsync(Java, program, source, typed, crashLine, calledFrom, DoingIn(message), "null",
-            named.Success ? named.Groups["name"].Value : null, returned.Success ? returned.Groups["method"].Value : null,
-            error => error.ShortExceptionType == "NullPointerException" && error.Message == message, cancellationToken);
+        return (named.Success ? named.Groups["name"].Value : null, returned.Success ? returned.Groups["method"].Value : null);
     }
 
     /// <summary>The change that makes line it stopped on run only when the variable is not null - or null for a line no such change suits.</summary>
