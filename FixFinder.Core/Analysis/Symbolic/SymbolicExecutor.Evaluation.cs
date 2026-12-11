@@ -297,8 +297,19 @@ public sealed partial class SymbolicExecutor
     /// <summary>More items than any collection in any of the languages can hold: Python's own limit, sys.maxsize.</summary>
     private static readonly Rational LongestCollection = new(long.MaxValue, 1);
 
-    private bool Choose(Expr at, Expr test, Path path) =>
-        path.Choices.TryGetValue(at, out var chosen) ? chosen : Settle(at, Truth(test, path), test);
+    /// <summary>Which way the test at <paramref name="at"/> goes on this path: as chosen before, or as the path decides it.</summary>
+    /// <remarks>
+    /// Once the choice is made the instruction runs again from its start, so a test that assigns as it is worked out -
+    /// (found = text.match(pattern)) ? found[0] : "" - is worked out again for what it assigns. What it reads that is typed
+    /// is the same symbol as when the choice was made (<see cref="TypedSymbol"/>), so the choice still holds of it.
+    /// </remarks>
+    private bool Choose(Expr at, Expr test, Path path)
+    {
+        if (!path.Choices.TryGetValue(at, out var chosen)) return Settle(at, Truth(test, path), test);
+
+        if (Assigned(test).Any()) Evaluate(test, path);
+        return chosen;
+    }
 
     private bool Choose(Expr at, Condition condition, Path path) =>
         path.Choices.TryGetValue(at, out var chosen) ? chosen : Settle(at, condition);
@@ -818,9 +829,32 @@ public sealed partial class SymbolicExecutor
         }
     }
 
+    /// <summary>What each read of what is typed was read as, the symbol kept for it with the line and which read of it it is.</summary>
+    private enum TypedAs { Text, Number, TextAsANumber }
+
+    private readonly Dictionary<(TypedAs As, int Line, int Occurrence, bool Whole), LinearTerm> _typedSymbols = [];
+
+    /// <summary>
+    /// The symbol for one read of what is typed: the same for the same read - what it is read as, its line, and which read
+    /// of the line on the path it is - so an instruction run again after a choice, which reads again what it read before,
+    /// reads the value the choice was made on. A path counts the reads of each line, so no two reads on one path share a
+    /// symbol, and each path holds a symbol it shares with another to its own conditions alone.
+    /// </summary>
+    private LinearTerm TypedSymbol(TypedAs typedAs, string describes, SymbolOrigin origin, bool whole, int line, int occurrence)
+    {
+        var read = (typedAs, line, occurrence, whole);
+        if (!_typedSymbols.TryGetValue(read, out var symbol))
+        {
+            symbol = _symbols.New(describes, origin, whole, typedAt: line, occurrence: occurrence);
+            _typedSymbols[read] = symbol;
+        }
+
+        return symbol;
+    }
+
     private SymText Typed(int line, Path path)
     {
-        var characters = _symbols.New($"the text typed at line {line}", SymbolOrigin.TextLength, typedAt: line, occurrence: Read(SymbolOrigin.TextLength, line, path));
+        var characters = TypedSymbol(TypedAs.Text, $"the text typed at line {line}", SymbolOrigin.TextLength, true, line, Read(SymbolOrigin.TextLength, line, path));
         path.Constraints = path.Constraints.Add(Constraint.AtLeast(characters, 0));
         return new SymText(characters, null, line);
     }
@@ -839,7 +873,9 @@ public sealed partial class SymbolicExecutor
         var read = text.Length.Symbols.ToList() is [var only] ? only : -1;
         if (read >= 0 && path.Parsed.TryGetValue((read, whole), out var known)) return new SymNumber(known, whole);
 
-        var number = _symbols.New($"the number typed at line {line}", SymbolOrigin.Input, whole, typedAt: line, occurrence: read >= 0 ? _symbols[read].Occurrence : 0);
+        var number = read >= 0
+            ? TypedSymbol(TypedAs.TextAsANumber, $"the number typed at line {line}", SymbolOrigin.Input, whole, line, _symbols[read].Occurrence)
+            : _symbols.New($"the number typed at line {line}", SymbolOrigin.Input, whole, typedAt: line);
         if (read >= 0) path.Parsed = path.Parsed.SetItem((read, whole), number);
         return new SymNumber(number, whole);
     }
@@ -848,11 +884,11 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue? InputValue(string method, Call call, Path path) => method switch
     {
         "nextInt" or "nextLong" or "nextShort" or "nextByte" =>
-            new SymNumber(_symbols.New($"the number typed at line {call.Span.Line}", SymbolOrigin.Input, typedAt: call.Span.Line,
-                occurrence: Read(SymbolOrigin.Input, call.Span.Line, path)), true),
+            new SymNumber(TypedSymbol(TypedAs.Number, $"the number typed at line {call.Span.Line}", SymbolOrigin.Input, true, call.Span.Line,
+                Read(SymbolOrigin.Input, call.Span.Line, path)), true),
         "nextDouble" or "nextFloat" =>
-            new SymNumber(_symbols.New($"the number typed at line {call.Span.Line}", SymbolOrigin.Input, isWhole: false, typedAt: call.Span.Line,
-                occurrence: Read(SymbolOrigin.Input, call.Span.Line, path)), false),
+            new SymNumber(TypedSymbol(TypedAs.Number, $"the number typed at line {call.Span.Line}", SymbolOrigin.Input, false, call.Span.Line,
+                Read(SymbolOrigin.Input, call.Span.Line, path)), false),
         "nextLine" or "next" or "readLine" => Typed(call.Span.Line, path),
         _ => null,
     };
@@ -1143,8 +1179,8 @@ public sealed partial class SymbolicExecutor
         {
             case "typed whole number" or "typed number":
                 var whole = opaque.What == "typed whole number";
-                return new SymNumber(_symbols.New($"the number typed at line {opaque.Span.Line}", SymbolOrigin.Input, whole, typedAt: opaque.Span.Line,
-                    occurrence: Read(SymbolOrigin.Input, opaque.Span.Line, path)), whole);
+                return new SymNumber(TypedSymbol(TypedAs.Number, $"the number typed at line {opaque.Span.Line}", SymbolOrigin.Input, whole, opaque.Span.Line,
+                    Read(SymbolOrigin.Input, opaque.Span.Line, path)), whole);
 
             case "typed text":
                 return Typed(opaque.Span.Line, path);

@@ -708,4 +708,28 @@ public class JavaScriptAnalysisTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(3, used.Span.Line);
         Assert.StartsWith("`entry` is undefined here", used.Message);
     }
+
+    /// <summary>
+    /// A test that assigns - (found = text.match(...)) ? found[0] : ... - is worked out again for what it assigns when
+    /// the way through the code is chosen, as glob's bundle reads its patterns. Node.js prints "3 2 0". The test was taken
+    /// as chosen without being worked out again, so found kept the undefined it was declared with, and following each way
+    /// said `found` was always undefined at found[0].
+    /// </summary>
+    [Fact]
+    public async Task WhatATestAssignsIsKeptOnTheWayItChooses()
+    {
+        const string code = """
+            function kind(text) {
+                let found, size = null;
+                (found = text.match(/^a+$/)) ? size = found[0].length : (found = text.match(/^(b+)$/)) ? size = found[1].length : size = 0;
+                return size;
+            }
+
+            console.log(kind("aaa"), kind("bb"), kind("c"));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-null-used");
+    }
 }
