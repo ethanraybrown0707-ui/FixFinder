@@ -98,6 +98,62 @@ public class PowerShellNullOriginTests
         Assert.Equal(read, PowerShellNullOrigin.Dialect.DecisionsReadAsWritten(masked.Split('|')));
     }
 
+    /// <summary>
+    /// A param(...) over several lines, after the attributes above it, gives each parameter with its type, and the line it
+    /// ends on - where what the copy puts at the body's start goes; on the line of the function's { too.
+    /// </summary>
+    [Theory]
+    [InlineData("function Find-Member {|    [CmdletBinding()]|    param(|        [Parameter(Mandatory)]|        $Team,|        [string]$Name = 'Ada'|    )|    return $null|}", 7)]
+    [InlineData("function Find-Member { param(|        $Team,|        [string]$Name)|    return $null|}", 3)]
+    [InlineData("function Find-Member|{|    param($Team, [string]$Name)|    return $null|}", 3)]
+    public void AParamBlockOverSeveralLinesGivesItsParametersAndTheLineItEndsOn(string lines, int endsOn)
+    {
+        var masked = CodeText.MaskAll(lines.Split('|'), Syntax.PowerShell);
+
+        var function = Assert.Single(PowerShellNullOrigin.Dialect.Functions(masked));
+
+        Assert.Equal("Find-Member", function.Name);
+        Assert.Equal([("", "$Team"), ("string", "$Name")], function.Parameters);
+        Assert.Equal(endsOn, function.ParametersEndOn);
+    }
+
+    /// <summary>Attributes with no param(...) after them, or a param(...) with code after its ) on that line, are not followed.</summary>
+    [Theory]
+    [InlineData("function Find-Member {|    [CmdletBinding()]|    return $null|}")]
+    [InlineData("function Find-Member {|    param(|        $Team|    ) ; return $null|}")]
+    public void AFunctionWhoseParametersCannotBeToldIsNotFollowed(string lines)
+    {
+        Assert.Empty(PowerShellNullOrigin.Dialect.Functions(CodeText.MaskAll(lines.Split('|'), Syntax.PowerShell)));
+    }
+
+    /// <summary>
+    /// Where the copy puts what goes at a function's start: after the ) a param(...) over several lines ends on, after a {,
+    /// and nowhere on a line whose brackets all close on it.
+    /// </summary>
+    [Theory]
+    [InlineData("    )", 5)]
+    [InlineData("        [string]$Name)", 22)]
+    [InlineData("function Find-Member {", 22)]
+    [InlineData("    param($Team)", 16)]
+    [InlineData("    $count = (Get-Count)", null)]
+    public void TheFirstStatementGoesAfterTheParametersOrTheBrace(string masked, int? after)
+    {
+        Assert.Equal(after, PowerShellNullOrigin.Dialect.FirstStatementGoesAfter(masked));
+    }
+
+    /// <summary>A function's last line is taken for what it gives back only when it is a variable alone, which writes its value out.</summary>
+    [Theory]
+    [InlineData("    $found", true)]
+    [InlineData("    $null", true)]
+    [InlineData("    Write-Host \"nobody\"", false)]
+    [InlineData("    $found.Name", false)]
+    [InlineData("    Get-Member", false)]
+    public void OnlyAVariableAloneOnTheLastLineIsWhatAFunctionGivesBack(string masked, bool givesBack)
+    {
+        Assert.True(PowerShellNullOrigin.Dialect.GivesBackItsLastLine("function Find-Member {"));
+        Assert.Equal(givesBack, PowerShellNullOrigin.Dialect.LastLineGivesBack(masked));
+    }
+
     /// <summary>A here-string, and a &lt;# #&gt; comment, run on over the lines until they close.</summary>
     [Fact]
     public void HereStringsAndBlockCommentsRunOnOverLines()

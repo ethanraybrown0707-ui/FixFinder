@@ -68,9 +68,10 @@ internal static partial class BraceBranches
         var marks = new BraceMissingValue.Marks(dialect, source.Lines, code.Masked);
         foreach (var (line, added) in dialect.Additions(code.Masked)) marks.AtTheEnd(line, added);
 
-        // Which call printed what: the call that began the function it stopped in, printed as the function starts.
+        // Which call printed what: the call that began the function it stopped in, printed as the function starts - after a
+        // block of parameters that has to come first, PowerShell's param(...), when it has one.
         if (stoppedIn is not null)
-            marks.AfterOpening(stoppedIn.Header, dialect.Print(dialect.Quoted($"{BraceMissingValue.Marker} call {stoppedIn.Name}")));
+            marks.AfterOpening(stoppedIn.ParametersEndOn ?? stoppedIn.Header, dialect.Print(dialect.Quoted($"{BraceMissingValue.Marker} call {stoppedIn.Name}")));
 
         var printed = new Dictionary<int, IReadOnlyList<string>>();
         foreach (var point in around.Select(decision => decision.PrintedFor).Distinct())

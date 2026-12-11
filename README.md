@@ -1653,7 +1653,10 @@ text, a closing bracket, a block's opening, `++` or `--`, or a here-string's clo
 backtick or an operator such as `-and`, nor after a command's switch, `Get-ChildItem -Recurse`, which reads as one. In
 PowerShell an item past an array's end is $null and no error, so its `Describe-Weather 21 @(3, 4, 5)` calls a method on
 that item; it said the if and the elseif were false with `$temperature` as 21, that the else ran, and that the while was
-true with `$index` as 3 and `$readings` as `[3,4,5]`.
+true with `$index` as 3 and `$readings` as `[3,4,5]`. In a function, the copy prints that it was called after its
+`param(...)`, which PowerShell needs before anything else: for `Show-Age`, whose `param($Member)` is on a line of its
+own, it said `if ($Member.Age -gt 0)` was true with `$Member` as `{"Age":30}` - before, the print went above the
+`param(...)`, the copy failed, and nothing was said.
 
 A Java program that stops with a NullPointerException is followed the same way. Java's own message names what was null -
 Axiom builds Java with `-g`, so it gives the variable's name - and a copy of the program is run with a line printed
@@ -1776,12 +1779,18 @@ line. Neither message names what was $null, so it is read from the line: the one
 cause is kept only when the copy printed $null for the variable itself. The finding then says the line that gave it
 $null and why: a function that gave back $null, with the `return $null` that ran, and what it was called with, when it
 gave it back with a return; `$best = $null` that the only line changing it never reached; a hashtable given a key it
-does not have, `$ages["Grace"]`; and a `Where-Object` that no item passed. A function's parameters are read from its
-header - `function Find-Member($members, $wanted)` - or from a `param(...)` written on one line. A script is not
-followed when anything in it can set a variable where the copy's prints would not see it - a scope such as `$script:`,
-`${...}`, `Set-Variable`, `-OutVariable`, `[ref]`, `Invoke-Expression` or a dot-sourced script - when the variable is a
-foreach's own, or when it writes the variable, or one of its functions' names, in more than one case, as PowerShell
-takes `$Found` for `$found`. The change offered runs the line only when the variable is not $null -
+does not have, `$ages["Grace"]`; and a `Where-Object` that no item passed. A function that gave back a variable -
+`return $found`, or `$found` alone on its last line, which writes it out as what the function gives back - has the line
+that last set it in that call said too, and the lines setting it that never ran: in `Find-Member`, whose loop never
+found the name, `$found` was set to $null on line 2 and line 5, `$found = $candidate`, never ran. Only a variable alone
+on the last line is taken for what was given back - a command there, `Write-Host`, may write nothing out - and a
+function that wrote out something before it gave back a list, not $null, so nothing is said of it. A function's
+parameters are read from its header - `function Find-Member($members, $wanted)` - or from its `param(...)`, on one line
+or over several, and after attributes such as `[CmdletBinding()]`; one with anything after the `)` on that line is not
+followed. A script is not followed when anything in it can set a variable where the copy's prints would not see it - a
+scope such as `$script:`, `${...}`, `Set-Variable`, `-OutVariable`, `[ref]`, `Invoke-Expression` or a dot-sourced script
+- when the variable is a foreach's own, or when it writes the variable, or one of its functions' names, in more than one
+case, as PowerShell takes `$Found` for `$found`. The change offered runs the line only when the variable is not $null -
 `if ($null -ne $found) { ... }` - kept only when a copy with it runs without the error.
 
 A Scala program that stops with a NullPointerException is followed as a Java program is: Scala runs on the JVM, whose

@@ -195,6 +195,12 @@ internal abstract partial class BraceDialect
     /// </summary>
     public virtual bool GivesBackItsLastLine(string maskedHeader) => false;
 
+    /// <summary>
+    /// Whether a last line written so is what such a function gives back: any value alone, unless the language says less -
+    /// PowerShell only a variable alone, as a command on that line may write nothing.
+    /// </summary>
+    public virtual bool LastLineGivesBack(string maskedLine) => true;
+
     /// <summary>The words the first step begins with: "The program stopped on line 10" - or PowerShell's, which printed the error and carried on.</summary>
     public virtual string StoppedOnLine(int line) => $"The program stopped on line {line}";
 
@@ -1222,6 +1228,7 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
 
         var text = masked[last - 1].Trim();
         if (NotAValueAlone().IsMatch(text) || dialect.SetsAnyName.IsMatch(masked[last - 1]) || !dialect.EndsAStatement(text) || !EndsAStatement(last - 1)) return null;
+        if (!dialect.LastLineGivesBack(masked[last - 1])) return null;
         return text.Count(c => c == '(') == text.Count(c => c == ')') && text.Count(c => c == '[') == text.Count(c => c == ']') &&
                text.Count(c => c == '{') == text.Count(c => c == '}')
             ? last

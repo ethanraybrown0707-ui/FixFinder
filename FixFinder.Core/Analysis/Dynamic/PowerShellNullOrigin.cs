@@ -9,7 +9,8 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// <summary>
 /// The root cause of a PowerShell script calling a method on $null, or taking an item out of it: the variable that held
 /// $null, the line that gave it $null, and - when one of the script's own functions gave it - which return gave back $null
-/// and why the others never ran.
+/// and why the others never ran. A function that ends on a variable alone, $found, writes it out as what it gives back, so
+/// that line is read as a return of it.
 /// </summary>
 /// <remarks>
 /// PowerShell prints "You cannot call a method on a null-valued expression." and "Cannot index into a null array." and
@@ -152,6 +153,14 @@ public static partial class PowerShellNullOrigin
         [GeneratedRegex(@"^\s*param\s*\(", RegexOptions.IgnoreCase)]
         private static partial Regex ParamOpening();
 
+        /// <summary>An attribute alone on its line, [CmdletBinding()] or [OutputType([string])], which may come before a param(...).</summary>
+        [GeneratedRegex(@"^\s*\[[A-Za-z_][\w.]*\s*\(.*\)\]\s*$")]
+        private static partial Regex AttributeAlone();
+
+        /// <summary>A variable alone on its line, $found, which writes its value out.</summary>
+        [GeneratedRegex(@"^\s*\$[A-Za-z_]\w*\s*$")]
+        private static partial Regex VariableAlone();
+
         /// <summary>A return and the like, a block's first line, and a line that sets a variable, which the lines after it use.</summary>
         [GeneratedRegex(@"^\s*(?:return|throw|break|continue|exit|if|else|elseif|for|foreach|while|do|until|switch|try|catch|finally|trap|function|filter|param|begin|process|end|class)\b|^\s*(?:\[[\w.\[\]]+\]\s*)?\$\w+\s*(?:[-+*/%])?=(?!=)", RegexOptions.IgnoreCase)]
         private static partial Regex NotToSkip();
@@ -205,6 +214,15 @@ public static partial class PowerShellNullOrigin
         /// </summary>
         public override string? ReachingTheEndGives => null;
 
+        /// <summary>
+        /// Every function: it gives back all it writes out and does not keep, so a last line that writes a value is one way it
+        /// gives one back. A caller that got $null got nothing else - what was written before would be in what it got.
+        /// </summary>
+        public override bool GivesBackItsLastLine(string maskedHeader) => true;
+
+        /// <summary>Only a variable alone, $found: a command on the last line may write nothing out - Write-Host writes to the screen.</summary>
+        public override bool LastLineGivesBack(string maskedLine) => VariableAlone().IsMatch(maskedLine);
+
         public override bool StatementsEndInSemicolons => false;
 
         public override bool EndsAStatement(string code) => StatementEnd().IsMatch(code);
@@ -253,7 +271,10 @@ public static partial class PowerShellNullOrigin
         public override string? CommandRun(string right) =>
             CommandAlone().Match(Blanked(right).Trim()) is { Success: true } command ? command.Groups["command"].Value : null;
 
-        /// <summary>After the param(...) a body begins with, when it is on the line, or after the line's last {.</summary>
+        /// <summary>
+        /// After the param(...) a body begins with, when it is on the line, or after the line's last { - or, on the line a
+        /// param(...) written over several lines ends on, after its ).
+        /// </summary>
         public override int? FirstStatementGoesAfter(string masked)
         {
             var brace = masked.LastIndexOf('{');
@@ -264,7 +285,21 @@ public static partial class PowerShellNullOrigin
                 return Brackets.ClosingParenthesis(masked, opening) is { } closing and >= 0 ? closing + 1 : null;
             }
 
-            return brace >= 0 ? brace + 1 : null;
+            if (brace >= 0) return brace + 1;
+            return ClosingOpenedAbove(masked) is { } closingAbove ? closingAbove + 1 : null;
+        }
+
+        /// <summary>The last ) on the line whose ( is on a line above it - or null when every ) on it was opened on it.</summary>
+        private static int? ClosingOpenedAbove(string masked)
+        {
+            var (depth, closing) = (0, (int?)null);
+            for (var index = 0; index < masked.Length; index++)
+            {
+                if (masked[index] == '(') depth++;
+                else if (masked[index] == ')' && --depth < 0) (closing, depth) = (index, 0);
+            }
+
+            return closing;
         }
 
         public override IEnumerable<BraceFunction> Functions(IReadOnlyList<string> masked)
@@ -275,23 +310,37 @@ public static partial class PowerShellNullOrigin
                 if (Brackets.BlockEnd(masked, index) is not { } end) continue;
 
                 // The parameters: in brackets after the name, or in the param(...) the body begins with - on the line of its {,
-                // or on the first line of code after it. One whose param(...) runs on over more lines is not followed.
+                // or on the first line of code after it and after the attributes above it, [CmdletBinding()] and the like -
+                // whose ) may be lines further on. Attributes with no param(...) after them are not followed.
                 var parameters = header.Groups["parameters"].Value;
                 int? parametersEndOn = null;
-                var rest = header.Groups["rest"].Value;
-                if (rest.Trim().Length > 0)
+                var rest = header.Groups["rest"];
+                if (rest.Value.Trim().Length > 0)
                 {
-                    if (ParamOpening().IsMatch(rest) && ParamBlock(rest) is { } onTheLine) parameters = onTheLine;
-                    else if (ParamOpening().IsMatch(rest)) continue;
+                    if (ParamOpening().Match(rest.Value) is { Success: true } onTheLine)
+                    {
+                        if (ParamBlock(masked, index, rest.Index + onTheLine.Index + onTheLine.Length - 1, end) is not { } own) continue;
+                        parameters = own.Parameters;
+                        if (own.ClosesOn != index) parametersEndOn = own.ClosesOn + 1;
+                    }
                 }
                 else
                 {
                     var brace = header.Groups["brace"].Success ? index : NextCode(masked, index + 1, end) is { } next && masked[next].Trim() == "{" ? next : -1;
                     if (brace < 0) continue;
-                    if (NextCode(masked, brace + 1, end) is { } first && ParamOpening().IsMatch(masked[first]))
+
+                    var firstCode = NextCode(masked, brace + 1, end);
+                    var afterAttributes = firstCode;
+                    while (afterAttributes is { } attribute && AttributeAlone().IsMatch(masked[attribute])) afterAttributes = NextCode(masked, attribute + 1, end);
+
+                    if (afterAttributes is { } paramLine && ParamOpening().Match(masked[paramLine]) is { Success: true } opening)
                     {
-                        if (ParamBlock(masked[first]) is not { } own) continue;
-                        (parameters, parametersEndOn) = (own, first + 1);
+                        if (ParamBlock(masked, paramLine, opening.Index + opening.Length - 1, end) is not { } own) continue;
+                        (parameters, parametersEndOn) = (own.Parameters, own.ClosesOn + 1);
+                    }
+                    else if (afterAttributes != firstCode)
+                    {
+                        continue;
                     }
                 }
 
@@ -340,13 +389,30 @@ public static partial class PowerShellNullOrigin
             return null;
         }
 
-        /// <summary>What is between param( and its ) when the ) is on the same line and nothing follows it - or null.</summary>
-        private static string? ParamBlock(string masked)
+        /// <summary>
+        /// What is between the ( of a param( - at <paramref name="opening"/> on line <paramref name="line"/>, 0-based - and its
+        /// ), which may be lines further on, with the line the ) is on; or null when it does not close before the block's end,
+        /// or something follows it on its line.
+        /// </summary>
+        private static (string Parameters, int ClosesOn)? ParamBlock(IReadOnlyList<string> masked, int line, int opening, int end)
         {
-            var opening = ParamOpening().Match(masked);
-            if (Brackets.ClosingParenthesis(masked, opening.Index + opening.Length - 1) is not { } closing || closing < 0) return null;
-            if (masked[(closing + 1)..].Trim().Length > 0) return null;
-            return masked[(opening.Index + opening.Length)..closing];
+            var between = new System.Text.StringBuilder();
+            var depth = 0;
+            for (var index = line; index <= end && index < masked.Count; index++)
+            {
+                var text = masked[index];
+                for (var at = index == line ? opening : 0; at < text.Length; at++)
+                {
+                    if (text[at] == '(') depth++;
+                    else if (text[at] == ')' && --depth == 0) return text[(at + 1)..].Trim().Length == 0 ? (between.ToString(), index) : null;
+
+                    if (index != line || at != opening) between.Append(text[at]);
+                }
+
+                between.Append('\n');
+            }
+
+            return null;
         }
 
         /// <summary>

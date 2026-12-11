@@ -12,7 +12,8 @@ namespace FixFinder.Tests;
 /// Why the line a PowerShell script printed its error on ran, beyond the program every language is given: ifs at the
 /// script's top level, whose lines end with no semicolon, and a while - each shown with what its condition read, from a
 /// copy that a trap stops at its first error. A script that writes if or else with a capital is not read, as PowerShell
-/// takes If for if and the lines that read decisions look for if. Each row is what Axiom showed for the script on this
+/// takes If for if and the lines that read decisions look for if. In a function, the copy prints that it was called after
+/// its param(...), which has to come first. Each row is what Axiom showed for the script on this
 /// computer when these were written; a computer without Windows PowerShell passes them over.
 /// </summary>
 public class PowerShellBranchesLiveTests(ITestOutputHelper output) : IDisposable
@@ -32,6 +33,8 @@ public class PowerShellBranchesLiveTests(ITestOutputHelper output) : IDisposable
             "`if ($name -ne \"\")` on line 4 was true - `$name` was `\"Grace\"`\n`if ($limit -gt 0)` on line 6 was true - `$limit` was `50`" },
         new object[] { "queue.ps1", "$queue = [System.Collections.ArrayList]@(\"a\", $null)\n$index = 0\nwhile ($index -lt $queue.Count) {\n    $item = $queue[$index]\n    Write-Output $item.ToUpper()\n    $index++\n}\n", 5,
             "`while ($index -lt $queue.Count)` on line 3 was true - `$index` was `1`, `$queue` was `[\"a\",null]`" },
+        new object[] { "param_first.ps1", "function Show-Age {\n    param($Member)\n    if ($Member.Age -gt 0) {\n        Write-Output $Member.Name.ToUpper()\n    }\n}\n\nShow-Age @{ Age = 30 }\n", 4,
+            "`if ($Member.Age -gt 0)` on line 3 was true - `$Member` was `{\"Age\":30}`" },
     ];
 
     [Theory]
