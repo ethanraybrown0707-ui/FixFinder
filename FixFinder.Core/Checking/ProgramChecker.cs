@@ -48,6 +48,13 @@ public sealed record CheckReport(
     /// </summary>
     public IReadOnlyList<string> FileMap { get; init; } = [];
 
+    /// <summary>
+    /// Each failing input kept from an earlier check of the program, run again, with what came of it - "`mean(values=[])`,
+    /// kept since the check of 3 December 2026, still stops with ZeroDivisionError: division by zero on line 4" - for a
+    /// Python program checked by the window while it keeps the history; nothing otherwise.
+    /// </summary>
+    public IReadOnlyList<string> RanAgain { get; init; } = [];
+
     /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
     public Coverage Coverage { get; init; } = Coverage.None;
 
@@ -191,6 +198,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>How the program's own files use each other, in words, read when its files are found.</summary>
     private IReadOnlyList<string> _fileMap = [];
 
+    /// <summary>What came of running each failing input kept from an earlier check of the program again, in words.</summary>
+    private IReadOnlyList<string> _ranAgain = [];
+
     /// <summary>Whether the program built, once the syntax lane knows: true when it did, false when it did not or was not built.</summary>
     private Task<bool> _built = Task.FromResult(false);
 
@@ -221,6 +231,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// problems, and which findings came back. Empty from the command line, which keeps none.
     /// </summary>
     public IReadOnlyList<CheckRecord> PastChecks { get; init; } = [];
+
+    /// <summary>
+    /// The failing inputs kept from earlier checks - the counterexample library - as the window keeps it while it keeps the
+    /// history: each kept for the program is run again, each call this check sees fail as worked out is kept, and each that
+    /// now runs to its end is no longer kept. Null runs and keeps none, as from the command line.
+    /// </summary>
+    public FailureLibrary? Failures { get; init; }
 
     public event Action<IReadOnlyList<Finding>>? FindingsChanged;
     public event Action<CheckLane, string>? Progress;
@@ -320,8 +337,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
             {
                 HistoricalRisk = HistoricalRiskNow(changeHistory, launch.ChosenFile, ran: run is not null),
-                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
-                OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
+                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, RanAgain = _ranAgain, Complexity = _complexity, Coverage = CoverageNow(),
+                ReliedOn = _reliedOn, OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
                 Escalation = EscalationNow(launch.ChosenFile), Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
             };
@@ -2379,13 +2396,29 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _tried = await Analysis.Dynamic.InputsToTry.TryAsync(spec, waysAndEdges.Ways, cancellationToken, waysAndEdges.Edges);
             }
 
+            // The failing inputs kept from earlier checks of the program are run again, each to see whether the mistake a run
+            // once showed is still there, before this check's own runs add to them.
+            var ranAgain = Array.Empty<RanAgain>();
+            if (!_codeOnly && program.Language == SourceLanguage.Python && Failures is { } library && launch.ChosenFile is { } keptFor &&
+                PythonInterpreter(launch) is { } keptRunner && library.Of(keptFor) is { Count: > 0 } keptBefore)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Running the failing inputs kept from earlier checks again...");
+                ranAgain = await RunsAtOnce.EachAsync(keptBefore, kept => Confirmation.RunAgainAsync(kept, program, keptRunner, cancellationToken), cancellationToken);
+                _ranAgain = [.. ranAgain.Select(again => again.Said)];
+            }
+
             // Confirming runs the program's own functions, which a check of the code alone never does.
+            var failedNow = new List<KeptFailure>();
             if (!_codeOnly && program.Language == SourceLanguage.Python && PythonInterpreter(launch) is { } python && findings.Any(f => f.WitnessValues is { Count: > 0 }))
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
                 var (runFirst, mostRuns) = RunsFor(program, findings, Confirmation.Runnable);
-                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken, runFirst, mostRuns);
+                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken, runFirst, mostRuns,
+                    keep: failed => failedNow.Add(failed with { Program = launch.ChosenFile ?? failed.File }));
             }
+
+            var nowRunToTheirEnd = ranAgain.Where(again => again.Outcome == RunAgainOutcome.RunsToItsEnd).Select(again => again.Kept).ToList();
+            if (Failures is { } keeping && (failedNow.Count > 0 || nowRunToTheirEnd.Count > 0)) keeping.Update(failedNow, nowRunToTheirEnd);
 
             // A Java method is called the same way, from a small class compiled beside a copy of its file.
             if (!_codeOnly && program.Language == SourceLanguage.Java && findings.Any(f => f.WitnessValues is { Count: > 0 }) &&

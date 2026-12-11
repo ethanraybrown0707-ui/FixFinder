@@ -41,6 +41,9 @@ public sealed partial record ReportPage
     /// <summary>How the program's own files use each other, a line for each that uses others.</summary>
     public IReadOnlyList<string> FileMap { get; init; } = [];
 
+    /// <summary>Each failing input kept from an earlier check, run again, with what came of it.</summary>
+    public IReadOnlyList<string> RanAgain { get; init; } = [];
+
     /// <summary>The most complex functions of the file checked, by McCabe's cyclomatic complexity, most complex first.</summary>
     public IReadOnlyList<string> Complexity { get; init; } = [];
 
@@ -181,6 +184,14 @@ public sealed partial record ReportPage
             page.Append("<section class=\"files\">\n<h2>How the files use each other</h2>\n")
                 .Append("<p class=\"intro\">Each of the program's own files that uses others of them, named from the folder of the file checked.</p>\n<ul>\n");
             foreach (var uses in FileMap) page.Append("<li>").Append(Prose(uses)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (RanAgain.Count > 0)
+        {
+            page.Append("<section class=\"kept\">\n<h2>Failing inputs kept from earlier checks</h2>\n")
+                .Append("<p class=\"intro\">Each call an earlier check of this program ran and saw fail as worked out, run again in the program as it is now.</p>\n<ul>\n");
+            foreach (var again in RanAgain) page.Append("<li>").Append(Prose(again)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }
 

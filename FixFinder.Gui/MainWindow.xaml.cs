@@ -8,6 +8,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using FixFinder.Core;
 using FixFinder.Core.Analysis.Checks;
+using FixFinder.Core.Analysis.Dynamic;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Engine;
 using FixFinder.Core.Execution;
@@ -112,6 +113,12 @@ public partial class MainWindow : Window
 
     /// <summary>How the program's own files use each other, as the last check said it, for the saved report.</summary>
     private IReadOnlyList<string> _fileMap = [];
+
+    /// <summary>What came of running each failing input kept from an earlier check again, for the saved report.</summary>
+    private IReadOnlyList<string> _ranAgain = [];
+
+    /// <summary>The failing inputs kept from earlier checks, run again by each check while the history is kept.</summary>
+    private readonly FailureLibrary _failures = FailureLibrary.Load();
 
     /// <summary>The most complex functions of the file checked, as the last check said them, for the saved report.</summary>
     private IReadOnlyList<string> _complexity = [];
@@ -629,6 +636,7 @@ public partial class MainWindow : Window
             Expected = expected.IsEmpty ? null : expected,
             Cache = _analysisCache,
             PastChecks = _chosenPath is { Length: > 0 } chosenFile ? _history.ChecksOf(chosenFile) : [],
+            Failures = _preferences.KeepHistory ? _failures : null,
             WindowsRunUntilClosed = _preferences.WindowsRunUntilClosed,
             NotesFirst = libraries.Note is { } librariesNote ? [librariesNote] : [],
             Limits = CheckLimits.For(_checkDepth),
@@ -830,6 +838,14 @@ public partial class MainWindow : Window
         FileMapList.ItemsSource = fileMap;
         FileMapExpander.Visibility = fileMap.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _fileMap = fileMap;
+    }
+
+    /// <summary>Lists what came of running each failing input kept from an earlier check again, closed until opened; hidden when none was run.</summary>
+    private void ShowRanAgain(IReadOnlyList<string> ranAgain)
+    {
+        RanAgainList.ItemsSource = ranAgain;
+        RanAgainExpander.Visibility = ranAgain.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _ranAgain = ranAgain;
     }
 
     /// <summary>

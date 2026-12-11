@@ -42,8 +42,9 @@ public static partial class Confirmation
     /// <paramref name="mostRuns"/>, the highest are run. Null runs them in the order they were found.
     /// </param>
     /// <param name="mostRuns">The most to run: <see cref="MostRuns"/>, unless a deep check asks for more.</param>
+    /// <param name="keep">Told of each call to a function that failed as worked out, to keep for later checks to run again.</param>
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, string interpreter,
-        CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null, int mostRuns = MostRuns)
+        CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null, int mostRuns = MostRuns, Action<KeptFailure>? keep = null)
     {
         var runs = await RunsAtOnce.EachAsync(RunsChosen.Of(findings, Runnable, priorityOf, mostRuns),
             async item => (item.Index, Shown: await TryAsync(item.Finding, interpreter, cancellationToken)), cancellationToken);
@@ -52,6 +53,7 @@ public static partial class Confirmation
         foreach (var (index, shown) in runs)
         {
             if (shown is not { } seen) continue;
+            if (seen.Kept is { } failed) keep?.Invoke(failed);
 
             confirmed[index] = seen.WentToItsEnd is { } wentToItsEnd
                 ? Contest.Against(confirmed[index], wentToItsEnd)
@@ -67,10 +69,11 @@ public static partial class Confirmation
     }
 
     /// <summary>
-    /// What one run given a finding's witness showed: the failure as predicted, with what the variables held at the line; or,
-    /// for a run that could have shown it, the run going to its end without it.
+    /// What one run given a finding's witness showed: the failure as predicted, with what the variables held at the line, and
+    /// for a call to a function the call itself, to keep; or, for a run that could have shown it, the run going to its end
+    /// without it.
     /// </summary>
-    private sealed record Tried(string? Evidence, StateTrace? State, string? WentToItsEnd);
+    private sealed record Tried(string? Evidence, StateTrace? State, string? WentToItsEnd, KeptFailure? Kept = null);
 
     private static string[] Expected(string check) => check switch
     {
@@ -89,6 +92,7 @@ public static partial class Confirmation
 
         Trace? trace;
         string ran;
+        List<KeptArgument>? keptArguments = null;
 
         if (finding.Function == IrFunction.ModuleBody)
         {
@@ -102,7 +106,8 @@ public static partial class Confirmation
             var arguments = values.Where(v => v.Parameter is not null).ToList();
             if (finding.Function!.Contains('.') || arguments.Any(v => Literal(v) is null)) return null;
 
-            var literal = "{" + string.Join(", ", arguments.Select(v => $"'{v.Parameter}': {Literal(v)}")) + "}";
+            keptArguments = [.. arguments.Select(v => new KeptArgument(v.Parameter!, Literal(v)!))];
+            var literal = ArgumentsLiteral(keptArguments);
             trace = await PythonProbe.CallAsync(interpreter, file, finding.Function, literal, input, RunTimeout, cancellationToken, finding.Span.Line);
             ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{IrText.AsWritten(v.Parameter!)}={Literal(v)}"))})`" +
                   (trace is { Filled.Count: > 0 } ? $" - {FilledSaid(trace.Filled)} -" : "");
@@ -130,7 +135,10 @@ public static partial class Confirmation
         // extra and every value in it is one the program really held.
         var state = StateTrace.From(finding.Span.Line, trace.Watched, Mentioned(file, finding.Span.Line), failedOnLastPass: true, trace.WatchedCut);
 
-        return new Tried(evidence, state, null);
+        var kept = keptArguments is null
+            ? null
+            : new KeptFailure(file, file, finding.Function!, keptArguments, input, error, finding.Span.Line, DateTimeOffset.Now);
+        return new Tried(evidence, state, null, kept);
     }
 
     /// <summary>

@@ -1746,14 +1746,15 @@ failure.
 
 ## What Axiom keeps on this computer
 
-Everything Axiom keeps on this computer - the history of checks, the preferences, its builds, its cache, a saved
-sign-in and each file as it was before **Apply this fix** changed it - is in `%LOCALAPPDATA%\Axiom`, or in the folder the
-`AXIOM_DATA_FOLDER` environment variable names when it is set: a way to try Axiom without the checks made going into
-your own history. Until version 6.3 Axiom was called FixFinder, and kept these in `%LOCALAPPDATA%\FixFinder`; the first
-time Axiom starts, it copies the history, the preferences, the saved sign-in and the files kept before a fix from there
-into its own folder, and leaves the old folder as it was. `FIXFINDER_DATA_FOLDER` is still read when
-`AXIOM_DATA_FOLDER` is not set. With **Save analysis history** turned off in **Settings**, an analysis is not written to
-the history at all: it is kept only until Axiom closes.
+Everything Axiom keeps on this computer - the history of checks, the failing inputs kept from them, the preferences,
+its builds, its cache, a saved sign-in and each file as it was before **Apply this fix** changed it - is in
+`%LOCALAPPDATA%\Axiom`, or in the folder the `AXIOM_DATA_FOLDER` environment variable names when it is set: a way to
+try Axiom without the checks made going into your own history. Until version 6.3 Axiom was called FixFinder, and kept
+these in `%LOCALAPPDATA%\FixFinder`; the first time Axiom starts, it copies the history, the preferences, the saved
+sign-in and the files kept before a fix from there into its own folder, and leaves the old folder as it was.
+`FIXFINDER_DATA_FOLDER` is still read when `AXIOM_DATA_FOLDER` is not set. With **Save analysis history** turned off in
+**Settings**, an analysis is not written to the history at all: it is kept only until Axiom closes, and no failing input
+is kept or run again.
 
 ## How the two checks work
 
@@ -2791,6 +2792,14 @@ A check of a program does all of this, as far as its language allows - Python, J
    printed wherever the value could have come from; and one of those languages that stopped inside an if, an else or a
    while is copied and run once more, printing what each of those conditions read - beside the copies that prove the
    fixes, not after them.
+10. **Runs again the failing inputs it kept**: for a Python program checked in the window while **Save analysis
+    history** is on, each call a run showed failing as worked out is kept - the newest 20 for a program, in
+    `failing-inputs.json` - and each later check of the program runs every one kept again, 10 seconds each, before its
+    own runs. Each is said, under **Failing inputs kept from earlier checks**, to still stop with the error it was kept
+    for, to stop with another, to run to its end - after which it is no longer kept - or not to have been run again, as
+    the function or a parameter it was given is no longer in the file: *`average(values=[])`, kept since the check of 1
+    December 2026, still stops with ZeroDivisionError: division by zero on line 8*. The command line keeps none, as it
+    keeps no history.
 
 ### How big a program can be
 
