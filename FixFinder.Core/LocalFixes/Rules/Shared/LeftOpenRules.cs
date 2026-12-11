@@ -39,13 +39,31 @@ internal sealed class BracketLeftOpen(string id, Func<LocalFixContext, bool> sai
                 source.Path, number, corrected);
         }
 
-        if (LeftOpen.NearestRepaired(context, writing, LeftOpen.InterpolatedBracketsClosed) is not var (textSource, textNumber, textCorrected)) return null;
-
-        return LocalFix.ReplaceLine(Id, "Close the bracket left open",
-            $"Line {textNumber} opens a bracket inside {writing.Interpolation}...}} - a value put into the text - and never closes it, so the " +
-            "compiler reached the } that ends the value with the bracket still open. The bracket is closed just before that }.",
-            textSource.Path, textNumber, textCorrected);
+        return ClosedInsideText(Id, context, writing);
     }
+
+    /// <summary>The bracket left open inside a value put into text closed just before the } that ends the value - null when there is none.</summary>
+    public static LocalFix? ClosedInsideText(string id, LocalFixContext context, LeftOpen.Writing writing)
+    {
+        if (LeftOpen.NearestRepaired(context, writing, LeftOpen.InterpolatedBracketsClosed) is not var (source, number, corrected)) return null;
+
+        return LocalFix.ReplaceLine(id, "Close the bracket left open",
+            $"Line {number} opens a bracket inside {writing.Interpolation}...}} - a value put into the text - and never closes it, so the " +
+            "compiler reached the } that ends the value with the bracket still open. The bracket is closed just before that }.",
+            source.Path, number, corrected);
+    }
+}
+
+/// <summary>
+/// A bracket left open inside a value put into text - JavaScript's <c>`${average(marks}`</c>, Python's
+/// <c>f"{marks[0}"</c>, Ruby's <c>"#{average(marks}"</c> - for a language whose compiler names it in words of its own: closed
+/// just before the } that ends the value. The line's own brackets are left to the language's other rules.
+/// </summary>
+internal sealed class BracketLeftOpenInsideText(string id, Func<LocalFixContext, bool> said, LeftOpen.Writing writing) : ILocalFixRule
+{
+    public string Id => id;
+
+    public LocalFix? Propose(LocalFixContext context) => said(context) ? BracketLeftOpen.ClosedInsideText(Id, context, writing) : null;
 }
 
 /// <summary>
@@ -74,7 +92,8 @@ internal sealed class BlockLeftOpen(string id, Func<LocalFixContext, bool> said,
 /// <summary>
 /// The left-open rules of the languages whose compilers name a string, bracket or block left open in words of their own - each
 /// with the words it was seen to use on this computer when these were written: the C# compiler's CS1010 and CS1026, rustc,
-/// PHP, Elixir, Erlang's compiler, Dart's analyzer, F# Interactive and Perl.
+/// PHP, Elixir, Erlang's compiler, Dart's analyzer, F# Interactive and Perl - and a bracket left open inside a value put
+/// into text, in JavaScript and TypeScript, Python, Ruby, Scala, C# and PHP.
 /// </summary>
 internal static partial class LeftOpenRulesByLanguage
 {
@@ -86,6 +105,18 @@ internal static partial class LeftOpenRulesByLanguage
     private static readonly LeftOpen.Writing Erlang = new(Files(".erl"), Syntax.Erlang, "\"", "%", ".,;", ClosesAtLineEnd: false);
     private static readonly LeftOpen.Writing Dart = new(Files(".dart"), Syntax.CLike, "'\"", "//", ";", ClosesAtLineEnd: false, Interpolation: "${");
     private static readonly LeftOpen.Writing FSharp = new(Files(".fsx", ".fs"), Syntax.FSharp, "\"", "//", "", ClosesAtLineEnd: true);
+
+    // The text that takes values in each language that puts values into text: `...${x}` in JavaScript and TypeScript, f"...{x}"
+    // in Python, "...#{x}" in Ruby, s"...${x}" in Scala, $"...{x}" in C#, and "...{$x}" in PHP.
+    private static readonly LeftOpen.Writing JavaScriptTemplates = new(
+        Files(".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"), Syntax.CLike, "'\"`", "//", ";", ClosesAtLineEnd: false, Interpolation: "${", InterpolatingText: "`");
+    private static readonly LeftOpen.Writing PythonFStrings = new(
+        Files(".py", ".pyw"), Syntax.Python, "'\"", "#", "", ClosesAtLineEnd: false, Interpolation: "{", InterpolatingText: @"(?<![A-Za-z0-9_])(?:[fF][rR]?|[rR][fF])['""]");
+    private static readonly LeftOpen.Writing RubyText = new(Files(".rb"), Syntax.Python, "'\"", "#", "", ClosesAtLineEnd: false, Interpolation: "#{", InterpolatingText: "\"");
+    private static readonly LeftOpen.Writing ScalaText = new(
+        Files(".scala", ".sc"), Syntax.Scala, "\"", "//", "", ClosesAtLineEnd: false, Interpolation: "${", InterpolatingText: @"(?<![A-Za-z0-9_])[sf]""");
+    private static readonly LeftOpen.Writing CSharpText = CSharp with { Interpolation = "{", InterpolatingText = @"(?:\$@?|@\$)""" };
+    private static readonly LeftOpen.Writing PhpText = Php with { Interpolation = "{$", InterpolatingText = "\"" };
 
     private static IReadOnlySet<string> Files(params string[] extensions) => new HashSet<string>(extensions, StringComparer.OrdinalIgnoreCase);
 
@@ -125,5 +156,18 @@ internal static partial class LeftOpenRulesByLanguage
 
         // Perl says only "syntax error", so the rule acts only on a line whose own brackets do not balance.
         new BracketLeftOpen("perl-unclosed-bracket", context => Says(context, "perl", "syntax error"), Perl),
+
+        // A bracket left open inside a value put into text, in the words each language was seen to use for it here: the
+        // value's } comes where a ) or ] was expected.
+        new BracketLeftOpenInsideText("js-bracket-left-open-in-text",
+            context => Says(context, "node", "missing ) after argument list") || Says(context, "node", "Unexpected token '}'") || Says(context, "node", "got '}'"),
+            JavaScriptTemplates),
+        new BracketLeftOpenInsideText("python-bracket-left-open-in-text", context => Says(context, "python", "does not match opening parenthesis"), PythonFStrings),
+        new BracketLeftOpenInsideText("ruby-bracket-left-open-in-text",
+            context => Says(context, "ruby", "unexpected '}'") || Says(context, "ruby", "Unmatched `(") || Says(context, "ruby", "Unmatched `["), RubyText),
+        new BracketLeftOpenInsideText("scala-bracket-left-open-in-text", context => Says(context, "scala", "expected, but '}' found"), ScalaText),
+        new BracketLeftOpenInsideText("csharp-bracket-left-open-in-text",
+            context => CSharpCode.HasErrorCode(context, "CS1026") || CSharpCode.HasErrorCode(context, "CS1003"), CSharpText),
+        new BracketLeftOpenInsideText("php-bracket-left-open-in-text", context => Says(context, "php", "does not match '}'"), PhpText),
     ];
 }

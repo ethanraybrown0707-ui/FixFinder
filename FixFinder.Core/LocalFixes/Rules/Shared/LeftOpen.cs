@@ -14,7 +14,13 @@ internal static partial class LeftOpen
     /// <param name="Endings">What can end a statement: <c>;</c>, or <c>.,;</c> for Erlang, or nothing.</param>
     /// <param name="ClosesAtLineEnd">Whether text can be closed at the end of a line with nothing after it, as F#'s <c>printfn "hello</c> is.</param>
     /// <param name="Interpolation">What opens a value put into text, closed by <c>}</c>: <c>${</c> for Dart, or nothing.</param>
-    public sealed record Writing(IReadOnlySet<string> Files, Syntax Syntax, string Quotes, string Comment, string Endings, bool ClosesAtLineEnd, string Interpolation = "");
+    /// <param name="InterpolatingText">
+    /// How text that takes values opens, up to and including its quote: <c>`</c> for JavaScript, <c>f"</c> for Python,
+    /// <c>$"</c> for C#. Empty when all of the language's text takes values, as Dart's does.
+    /// </param>
+    public sealed record Writing(
+        IReadOnlySet<string> Files, Syntax Syntax, string Quotes, string Comment, string Endings, bool ClosesAtLineEnd,
+        string Interpolation = "", string InterpolatingText = "");
 
     /// <summary>A name or constant after a comma at the end of text - , PHP_EOL or , $name - meant to follow the text, not be in it.</summary>
     [GeneratedRegex(@",\s*(?:\$[A-Za-z_]\w*|[A-Z][A-Z0-9_]+)\s*$")]
@@ -128,6 +134,28 @@ internal static partial class LeftOpen
     private static char Closer(char opener) => opener switch { '(' => ')', '[' => ']', _ => '}' };
 
     /// <summary>
+    /// Whether <paramref name="at"/> is inside text that takes values: inside text, in the language's quotes, that opens as
+    /// <see cref="Writing.InterpolatingText"/> says - a { outside text is code's own, and a { in Python's plain "..." is a
+    /// character.
+    /// </summary>
+    private static bool InTextThatTakesValues(string code, int at, Writing writing)
+    {
+        for (var position = 0; position < at; position++)
+        {
+            if (!writing.Quotes.Contains(code[position])) continue;
+
+            var textStart = position;
+            for (position++; position < code.Length && code[position] != code[textStart]; position++)
+                if (code[position] == '\\') position++;
+
+            if (position <= at) continue;
+            return writing.InterpolatingText.Length == 0 || Regex.IsMatch(code[..(textStart + 1)], $"(?:{writing.InterpolatingText})\\z");
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// The line with the brackets left open inside a value put into text closed just before the <c>}</c> that ends the value:
     /// <c>"Average: ${average(marks}"</c> becomes <c>"Average: ${average(marks)}"</c>, and <c>"${marks[0}"</c> becomes
     /// <c>"${marks[0]}"</c>. The line's own brackets are read with its text hidden, so these are the ones they cannot see. Null
@@ -145,8 +173,10 @@ internal static partial class LeftOpen
              valueStart >= 0;
              valueStart = code.IndexOf(writing.Interpolation, valueStart + 1, StringComparison.Ordinal))
         {
-            // \${ is the characters themselves, not a value.
+            // \${ is the characters themselves, not a value, and so is {{ where a value opens with {.
             if (valueStart > 0 && code[valueStart - 1] == '\\') continue;
+            if (writing.Interpolation == "{" && valueStart + 1 < code.Length && code[valueStart + 1] == '{') { valueStart++; continue; }
+            if (!InTextThatTakesValues(code, valueStart, writing)) continue;
 
             var opened = new Stack<char>();
             var position = valueStart + writing.Interpolation.Length;

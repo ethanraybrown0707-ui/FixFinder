@@ -1812,7 +1812,11 @@ that returns 0 first, and an assignment an `if` that gives the name 0 - declared
 declared it; a division anywhere else on a Go line, such as inside a call, is left as it is. The answer takes in the
 whole dividend, as the language works the line out: `total * 100 / count` becomes `(count == 0 ? 0 : total * 100 /
 count)`, never `total * (count == 0 ? 0 : 100 / count)`, and a divisor that is only part of what is written, such as
-`static_cast<int>(marks.size())`, is left as it is.
+`static_cast<int>(marks.size())`, is left as it is. A bracket left open inside a value put into text - JavaScript's and
+TypeScript's `${average(marks}`, Python's `f"{marks[0}"`, Ruby's `"#{average(marks}"`, Scala's `s"${average(marks}"`,
+C#'s `$"{marks[0}"`, PHP's `"{$marks[0}"` and Dart's `"${average(marks}"` - is closed just before the `}` that ends the
+value, where each language's message points. Only text that takes values counts: a `{` in Python's plain `"..."`, in
+JavaScript's `'...'` or in C# code is left as it is, and so is `{{`, a brace written as itself.
 
 The **logic check** reads the code for mistakes that compile and then give the wrong answer: `answer == "yes" or "y"`,
 `total = 0` inside the loop that adds to it, `Console.Read()` used as a number, removing items while counting up through
@@ -2686,18 +2690,18 @@ Python, Java and C# are checked most thoroughly.
 
 | Language | Fix rules | Logic checks | Guides |
 |---|---:|---:|---:|
-| Python | 91 | 117 | 41 |
+| Python | 92 | 117 | 41 |
 | Java | 67 | 104 | 51 |
-| C# | 52 | 91 | 49 |
+| C# | 53 | 91 | 49 |
 | C | 47 | 69 | 39 |
 | C++ | 46 | 85 | 39 |
-| JavaScript | 44 | 95 | 16 |
+| JavaScript | 45 | 95 | 16 |
 | Go | 39 | 67 | 18 |
-| Scala | 6 | 68 | 28 |
+| Scala | 7 | 68 | 28 |
 | OCaml | 6 | 28 | 26 |
 | Rust | 7 | 56 | 33 |
-| Ruby | 13 | 78 | 26 |
-| PHP | 16 | 74 | 18 |
+| Ruby | 14 | 78 | 26 |
+| PHP | 17 | 74 | 18 |
 | Lua | 12 | 66 | 26 |
 | Perl | 14 | 71 | 26 |
 | Dart | 16 | 63 | 23 |
@@ -2706,7 +2710,7 @@ Python, Java and C# are checked most thoroughly.
 | Elixir | 15 | 38 | 29 |
 | Erlang | 13 | 29 | 23 |
 | F# | 17 | 42 | 33 |
-| TypeScript | 48 | 100 | 26 |
+| TypeScript | 49 | 100 | 26 |
 
 A guide is the explanation, the reason it matters and the example shown for one kind of mistake. Every logic check has
 one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
@@ -2762,7 +2766,7 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 1. **Builds and runs it** with its own compiler or interpreter - the time chosen in Settings for each run, a minute
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
-2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 549 fix rules across the languages; an error
+2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 555 fix rules across the languages; an error
    past the twelfth is listed without one.
 3. **Reads the code for logic mistakes** with 1,223 logic checks, each written for one language or several - the table
    above counts each language's - over at most 200 of the program's files, and says which of a Python, JavaScript or
