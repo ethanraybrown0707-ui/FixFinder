@@ -576,4 +576,136 @@ public class JavaScriptAnalysisTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(findings, finding => finding.CheckId == "analysis-never-true" && finding.Span.Line == 3);
         Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-never-true" && finding.Span.Line == 11);
     }
+
+    /// <summary>
+    /// Only one arm of ?: runs, so what each arm assigns is kept only as a value the variable may hold: found is set only
+    /// when a line is not empty, and stays undefined while every line read is - as tar's bundle reads its options. Node.js
+    /// prints "tar at 2 2 empty". Both arms used to be taken to run, which said `found === void 0` could never be true.
+    /// </summary>
+    [Fact]
+    public async Task WhatOneArmOfAChoiceAssignsMayNotHaveHappened()
+    {
+        const string code = """
+            function firstFilled(lines) {
+                let found = void 0;
+                let empty = 0;
+                let index = 0;
+                do {
+                    lines[index].length > 0 ? found = [index, lines[index]] : empty = empty + 1;
+                    index++;
+                } while (index < lines.length && found === void 0);
+                return found === void 0 ? empty + " empty" : found[1] + " at " + found[0];
+            }
+
+            console.log(firstFilled(["", "", "tar"]), firstFilled(["", ""]));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId is "analysis-never-true" or "analysis-always-true");
+    }
+
+    /// <summary>
+    /// What both arms of ?: assign is known after it, whichever ran: here x is an array either way, so x === void 0 is still
+    /// never true. Node.js prints "1".
+    /// </summary>
+    [Fact]
+    public async Task WhatBothArmsOfAChoiceAssignIsKnownAfterIt()
+    {
+        const string code = """
+            function pick(small) {
+                let x = void 0;
+                small ? x = [1] : x = [1, 2];
+                if (x === void 0) {
+                    return 0;
+                }
+                return x[0];
+            }
+
+            console.log(pick(true));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.Contains(findings, finding => finding.CheckId == "analysis-never-true" && finding.Span.Line == 4);
+    }
+
+    /// <summary>
+    /// The right of &amp;&amp; runs only when the left is true, so text may still be undefined after it. Node.js prints
+    /// "count 3 unknown". The assignment used to be taken to have happened, which said `text === void 0` could never be true.
+    /// </summary>
+    [Fact]
+    public async Task WhatTheRightOfAndAssignsMayNotHaveHappened()
+    {
+        const string code = """
+            function label(count, known) {
+                let text = void 0;
+                known && (text = "count " + count);
+                if (text === void 0) {
+                    return "unknown";
+                }
+                return text;
+            }
+
+            console.log(label(3, true), label(3, false));
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId is "analysis-never-true" or "analysis-always-true");
+    }
+
+    /// <summary>
+    /// A comma list runs one value after another, so a value read after an assignment in it is read as the assignment left
+    /// it - as glob's bundle fills its cache: this.#seen, undefined until then, is set to a Set before .add is read of it.
+    /// Node.js prints "1 3". Each read used to be checked as the variables were before the list, which said `this.#seen`
+    /// and `entry` were undefined there.
+    /// </summary>
+    [Fact]
+    public async Task AValueLaterInACommaListIsReadAfterTheAssignmentsBeforeIt()
+    {
+        const string code = """
+            class Lister {
+                #seen;
+
+                seen() {
+                    return this.#seen !== void 0 ? this.#seen : (this.#seen = new Set(), this.#seen.add("."), this.#seen);
+                }
+            }
+
+            function cached(store) {
+                let entry = void 0;
+                return entry !== void 0 ? entry : (entry = { hits: 0 }, entry.hits = store.length, entry);
+            }
+
+            console.log(new Lister().seen().size, cached([1, 2, 3]).hits);
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-null-used");
+    }
+
+    /// <summary>
+    /// A value read before the assignment in a comma list is still read as the variables were: entry.hits is read of
+    /// undefined, which stops Node.js with "TypeError: Cannot set properties of undefined (setting 'hits')" on line 3.
+    /// </summary>
+    [Fact]
+    public async Task AValueEarlierInACommaListIsReadBeforeTheAssignmentsAfterIt()
+    {
+        const string code = """
+            function cached(store) {
+                let entry = void 0;
+                return (entry.hits = store.length, entry = { hits: 0 }, entry);
+            }
+
+            console.log(cached([1, 2, 3]).hits);
+            """;
+
+        var (_, findings) = await CheckAsync(code);
+
+        var used = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used");
+        Assert.Equal(3, used.Span.Line);
+        Assert.StartsWith("`entry` is undefined here", used.Message);
+    }
 }

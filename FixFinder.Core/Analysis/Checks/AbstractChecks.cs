@@ -596,6 +596,17 @@ public static partial class AbstractChecks
                     Inspect(choice.WhenFalse, evaluator.Assume(state, choice.Test, false));
                     return;
 
+                // A comma list works out one value after another, so each is read as the assignments before it left the
+                // variables: in (entry = {}, entry.hits = 0), entry is something by the time .hits is written.
+                case Opaque { What: "one value then another", Parts.Count: 2 } list:
+                    foreach (var value in OneAfterAnother(list))
+                    {
+                        Inspect(value, state);
+                        state = evaluator.AfterAssignmentsIn(state, value);
+                    }
+
+                    return;
+
                 case Binary binary:
                     CheckDivision(binary, state);
                     CheckOverflow(binary, state);
@@ -625,6 +636,25 @@ public static partial class AbstractChecks
 
             foreach (var child in Children(expression))
                 Inspect(child, state, asCallee: expression is Call call && ReferenceEquals(child, call.Callee));
+        }
+
+        /// <summary>
+        /// The values of a comma list in the order they are worked out. a, b, c is read as (a, b), c, so the list is taken
+        /// apart from the left, which keeps the work to one pass over a long list.
+        /// </summary>
+        private static List<Expr> OneAfterAnother(Opaque list)
+        {
+            var values = new List<Expr>();
+            Expr earlier = list;
+            while (earlier is Opaque { What: "one value then another", Parts: [var before, var after] })
+            {
+                values.Add(after);
+                earlier = before;
+            }
+
+            values.Add(earlier);
+            values.Reverse();
+            return values;
         }
 
         private static bool IsSpecialName(string name) => name.Length > 4 && name.StartsWith("__", StringComparison.Ordinal) && name.EndsWith("__", StringComparison.Ordinal);
