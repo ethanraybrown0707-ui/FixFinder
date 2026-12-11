@@ -3,6 +3,7 @@ using FixFinder.Core.Execution;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
 using FixFinder.Core.Parsing;
+using FixFinder.Core.Parsing.Parsers;
 using FixFinder.Core.Teaching;
 using Xunit.Abstractions;
 
@@ -184,8 +185,10 @@ public class LibraryMistakeLiveTests(ITestOutputHelper output)
 
     /// <summary>
     /// reserve, then [] past the vector's size: C++ leaves what the write does undefined, and two gccs did different things -
-    /// built by gcc 13.2 the program ran on and printed a size of 0, and by gcc 15.2 it was stopped with 0xC0000409. Neither
-    /// printed 3; the change, resize, did with both.
+    /// built by gcc 13.2 the program ran on and printed a size of 0, and built by gcc 15.2, whose library checks an index
+    /// against the size when not optimising, it stopped at that check - '__n &lt; this-&gt;size()' failed in
+    /// std::vector::operator[] - and then with 0xC0000409, which Axiom reads as the library's check. Neither printed 3; the
+    /// change, resize, did with both.
     /// </summary>
     [Fact]
     public async Task WritingPastAReservedVectorsSizeMakesNoItemAndTheChangeMakesThem()
@@ -194,7 +197,8 @@ public class LibraryMistakeLiveTests(ITestOutputHelper output)
                 "#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> marks;\n    marks.reserve(3);\n    marks[0] = 70;\n    std::cout << marks.size() << std::endl;\n}\n") is not var (wrong, right)) return;
 
         output.WriteLine($"what the mistake wrote:\n{string.Join("\n", wrong.Output)}");
-        Assert.True(wrong.Shows(Behaviour.Printing("0")) || wrong.Crash is not null, wrong.Said("C++"));
+        Assert.True(wrong.Shows(Behaviour.Printing("0")) || wrong.Crash is not null || wrong.Error is { ExceptionType: CppLibraryCheckParser.LibraryCheck },
+            wrong.Said("C++"));
         Assert.True(right.Shows(Behaviour.Printing("3")), right.Said("C++"));
     }
 
