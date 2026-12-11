@@ -310,8 +310,8 @@ internal static class FortranGuides
             """),
 
         Stopped("SIGFPE", @"^Floating-point exception",
-            "A whole number was divided by zero, which has no answer, so the program stopped with SIGFPE. On Windows it names no line " +
-            "for it. Dividing reals by zero does not stop it: it gives Infinity.",
+            "A whole number was divided by zero, which has no answer, so the program stopped with SIGFPE. The message names no line " +
+            "for it: the line is read from the backtrace the program prints after it. Dividing reals by zero does not stop it: it gives Infinity.",
             "Check the divisor is not zero first, and decide what the answer should be when it is.",
             """
             program marks

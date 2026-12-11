@@ -378,6 +378,7 @@ public static partial class LocalFixEngine
         new FortranCloseBracket(),
         new FortranCloseUnits(),
         new FortranConcatenateNumber(),
+        new FortranDivisionGuard(),
         new PowerShellElseIf(),
         new PowerShellComparisonWords(),
         new PowerShellMissingDollar(),

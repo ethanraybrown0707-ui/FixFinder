@@ -903,7 +903,13 @@ A **Fortran** program - a `.f90`, `.f95`, `.f03` or `.f08` file - is built with 
 the files beside it that define the modules it uses, each before the files that use it. It is built into Axiom's own
 build folder, `.mod` files and all, so nothing is written beside the program, with `-Wall` and `-fcheck=all`: a position
 outside an array stops the program at its line, and gfortran often warns of it before the program runs. A whole number
-divided by zero stops it with SIGFPE, which names no line on Windows. gfortran's own "did you mean" becomes a fix, and
+divided by zero stops it with SIGFPE, whose message names no line: the line, and the calls that led to it, are read from
+the backtrace the program prints after it. On Windows that backtrace gives only addresses, so they are taken back to
+lines by `addr2line` - the one beside gfortran, as Strawberry Perl has it, else one on PATH - for a program linked to be
+loaded where its file says, `-Wl,--disable-dynamicbase`, when gfortran's linker takes it. The statement on that line -
+an assignment, a `print`, a `write` or a `call` that divides once - is put inside an `if` that uses 0 in the division's
+place when the divisor is zero, `if (count == 0) then` ... `else` ... `end if`, as Fortran has no `?:`; a line that also
+takes a remainder with `mod` is left as it is. gfortran's own "did you mean" becomes a fix, and
 so do `=` in an `if`'s condition, `!=` - which Fortran reads as the start of a comment - a missing `then`, a do loop or
 block if left open, text or a bracket left open on its line, a file that ends with no end line for its program or a
 subroutine in it, an `intent(in)` argument the subroutine changes, a `parameter` given a new value, and a loop that
@@ -1734,9 +1740,9 @@ more times, how many there were. A path through more than one of the program's f
 the 12 steps nearest the line it stopped on are shown at most. PHP names, at each line of its trace, the function called
 there rather than the one the line is in, so a line's function is read from the line the trace lists next. In C and C++
 the calls are the ones AddressSanitizer lists, when a crash that said nothing is run again in its build. This is shown in
-Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F#. Perl's die and
-PowerShell's error name one line only, and the backtrace gfortran prints here gives addresses and no lines, so a Perl,
-PowerShell or Fortran crash shows none.
+Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang, F# and Fortran - in
+Fortran, the calls its backtrace lists, read as described above. Perl's die and PowerShell's error name one line only,
+so a Perl or PowerShell crash shows none.
 
 A crash traced this way follows from the logic check that names the same function or line, and is shown under it.
 Where the line it stopped on is a statement of its own, the change that runs it only when the value is there is offered -
@@ -2705,7 +2711,7 @@ Python, Java and C# are checked most thoroughly.
 | Lua | 12 | 66 | 26 |
 | Perl | 14 | 71 | 26 |
 | Dart | 16 | 63 | 23 |
-| Fortran | 13 | 50 | 20 |
+| Fortran | 14 | 50 | 20 |
 | PowerShell | 11 | 75 | 16 |
 | Elixir | 15 | 38 | 29 |
 | Erlang | 13 | 29 | 23 |
@@ -2766,7 +2772,7 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 1. **Builds and runs it** with its own compiler or interpreter - the time chosen in Settings for each run, a minute
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
-2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 555 fix rules across the languages; an error
+2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 556 fix rules across the languages; an error
    past the twelfth is listed without one.
 3. **Reads the code for logic mistakes** with 1,223 logic checks, each written for one language or several - the table
    above counts each language's - over at most 200 of the program's files, and says which of a Python, JavaScript or

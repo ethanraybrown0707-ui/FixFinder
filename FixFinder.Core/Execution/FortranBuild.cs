@@ -30,7 +30,20 @@ public static partial class FortranBuild
     /// <summary>What gfortran says it is - "GNU Fortran (MinGW-W64 ...) 13.2.0" - asked once; null when there is none.</summary>
     public static string? Version() => AskedVersion.Value;
 
-    private static string? FirstLine(string program, string arguments)
+    /// <summary>
+    /// Whether gfortran's linker on Windows takes --disable-dynamicbase, asked once from what -Wl,--help lists. The one
+    /// gfortran 13.2 uses here, GNU ld 2.42, marks a program as one Windows may move unless told this; a linker with no
+    /// such word is told nothing, and a program it leaves movable is left unlocated by FortranBacktrace.
+    /// </summary>
+    private static readonly Lazy<bool> LinkerTakesDisableDynamicBase = new(() =>
+        OperatingSystem.IsWindows() && Gfortran() is { } gfortran && AllSaid(gfortran, "-Wl,--help") is { } help &&
+        (help.Contains("--[disable-]dynamicbase", StringComparison.Ordinal) || help.Contains("--disable-dynamicbase", StringComparison.Ordinal)));
+
+    private static string? FirstLine(string program, string arguments) =>
+        AllSaid(program, arguments)?.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0);
+
+    /// <summary>What a program printed to its output when started with these arguments - null when it could not be started or took longer than 30 seconds.</summary>
+    private static string? AllSaid(string program, string arguments)
     {
         try
         {
@@ -40,8 +53,9 @@ public static partial class FortranBuild
             });
             if (process is null) return null;
 
+            _ = process.StandardError.ReadToEndAsync();
             var said = process.StandardOutput.ReadToEnd();
-            return process.WaitForExit(30_000) ? said.Split('\n').Select(line => line.Trim()).FirstOrDefault(line => line.Length > 0) : null;
+            return process.WaitForExit(30_000) ? said : null;
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
@@ -81,9 +95,14 @@ public static partial class FortranBuild
         return (new BuildAndRun(compile, run, $"Building {Path.GetFileName(source)}{together} with gfortran, checking each array position and more as it runs, then running it."), null);
     }
 
-    /// <summary>gfortran's arguments: debugging information, -Wall, the run-time checks, where the .mod files and the program go, and the files.</summary>
+    /// <summary>
+    /// gfortran's arguments: debugging information, -Wall, the run-time checks, where the .mod files and the program go, and
+    /// the files - and on Windows, that the program is loaded where its file says, so the addresses its backtrace prints
+    /// can be taken back to lines (<see cref="FortranBacktrace"/>).
+    /// </summary>
     public static string CompileArguments(string moduleFolder, string outputFile, IEnumerable<string> files) =>
-        $"-g -Wall -fcheck=all -fbacktrace -J \"{moduleFolder}\" -o \"{outputFile}\" " + string.Join(" ", files.Select(file => $"\"{file}\""));
+        $"-g -Wall -fcheck=all -fbacktrace{(LinkerTakesDisableDynamicBase.Value ? " -Wl,--disable-dynamicbase" : "")} -J \"{moduleFolder}\" -o \"{outputFile}\" " +
+        string.Join(" ", files.Select(file => $"\"{file}\""));
 
     /// <summary>The arguments that check files without building them, for a change tried in a copy.</summary>
     public static string CheckArguments(string moduleFolder, IEnumerable<string> files) =>

@@ -173,6 +173,14 @@ public sealed class TargetRunner
 
         // The traceback doctest prints for an example that raised is its report of the example, not the program stopping.
         var parsed = _parsers.Parse(DoctestReport.WithoutReports(captured), SourceRoots);
+
+        // A Fortran program stopped by a signal names no line in its message; the backtrace printed after it says where it was.
+        if (parsed is { LanguageId: "fortran", Frames.Count: 0 })
+        {
+            parsed = FortranBacktrace.Located(parsed, captured, spec);
+            if (parsed.Frames.Count > 0) CulpritFrameSelector.Select(parsed, SourceRoots);
+        }
+
         if (parsed is not null)
             Log?.Invoke($"Detected: {parsed.LanguageId} · {parsed.Summary} · confidence {parsed.Confidence}");
 
