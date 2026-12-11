@@ -2899,6 +2899,56 @@ Release build of `axiom`, given no expected output, with nothing else running:
 A C# program is built with `dotnet build` before it runs, which took 6 seconds of the 100-line program's check. Telling
 Axiom what the program should print adds a run for each change the search for a fix tries.
 
+### On an older computer
+
+Axiom is built for 64-bit Windows with .NET 8 - `publish-exe.ps1` makes a `win-x64` exe - so it needs a 64-bit
+processor and a 64-bit Windows; it is not built for 32-bit Windows. Of the processor, .NET 8 asks only for what every
+64-bit Intel or AMD processor has, x86-64-v1 (`CMOV`, `CX8`, `SSE` and `SSE2`); it is .NET 11 that asks for more
+([Microsoft: minimum hardware requirements updated](https://learn.microsoft.com/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)).
+The versions of Windows .NET 8 supports are in its
+[list](https://github.com/dotnet/core/blob/main/release-notes/8.0/supported-os.md): Windows 11 24H2, 25H2 and 26H1;
+23H2 only in the editions it marks E; and Windows 10 21H2, 1809 and 1607 only in those it marks E or IoT. Windows 10
+22H2 is among the versions it lists as out of support, from 14 October 2025, and Windows 7 and 8.1 are not listed.
+Microsoft's support for .NET 8 itself ended on 10 November 2026
+([.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)).
+
+What a check needs was measured on this computer only - an AMD Ryzen 9 270, with 16 logical processors and 31 GB of
+memory, on Windows 11 - with every processor, and with Windows letting the check use only 2 of them, which stands in
+for a computer with two cores but not for a slower one. Other programs were running at the same time.
+
+- **The command line**, `axiom`, held at most 98 MB to 182 MB (its peak working set) checking a file of 24 lines and
+  Python programs of 5,413 and 10,213 lines, quick and standard, three times each, not counting the programs it ran. The
+  10,213-line program's quick check took 10.6 s with every processor and 10.3 s with 2, the fastest of the three.
+- **The window** held 201 MB (its working set) when a 5-line program's check ended, and 294 MB when the check of the
+  10,213-line program, with its 600 findings, ended - 335 MB at most once every page had been drawn and the Project page
+  scrolled to its end - as only the finding cards the page shows are built.
+- **The runs of the failing inputs worked out** - up to 24 in a deep check - go no more at once than the computer has
+  processors. In a deep check of a Java program with 30 functions that each divide by an array's length, Axiom and the
+  compilers and runs it started held at most 283 MB together with 2 processors, taking 25.6 s, and 1,349 MB with all
+  16, taking 6.2 s.
+- **The exe** that `publish-exe.ps1` makes is not compressed unless it is given `-Compress`. A compressed exe is less
+  than half the size, but the .NET code in it - Axiom's and .NET's own - is unpacked into memory as it starts, where from
+  an exe that is not compressed it is read from the disk a part at a time, as each part is needed. From starting the exe to its first page being there, the
+  middle of five tries with every processor and with 2:
+
+  | The exe | Its size | Open in, every processor | Open in, 2 processors | Memory held, open |
+  |---|---:|---:|---:|---:|
+  | Compressed (`-Compress`) | 73.1 MB | 0.92 s | 0.95 s | 242 MB |
+  | Not compressed | 163.8 MB | 0.72 s | 0.75 s | 131 MB |
+  | Not compressed, with `-ReadyToRun` | 247.6 MB | 0.59 s | 0.60 s | 145 MB |
+
+  `-ReadyToRun` compiles Axiom's code to machine code as the exe is built, so less of it is compiled as it runs.
+  Compressed as well, it opened no sooner, in a run of its own - 1.19 s against 1.20 s without it with every processor,
+  1.15 s against 0.96 s with 2 - and held 336 MB against 242 MB.
+
+How fast the computer is does not decide what the searches through each function find: their work is counted, not
+timed, as *How the two checks work* says, so a slower computer finds the same, later. What is still timed is each run
+of the program, the search for a fix and the program's own tests, as *What one check runs* says, and a run a slower
+computer cannot finish in its time is stopped there.
+
+Not measured: on an older or slower processor, with less memory than this computer has, from a hard disk rather than
+this computer's solid-state one, on Windows 10, or with an older graphics card.
+
 ### The tests Axiom itself passes
 
 Axiom's own tests are in `FixFinder.Tests`, most of them run once for each program, mistake or language they are
@@ -3091,7 +3141,9 @@ powershell -ExecutionPolicy Bypass -File publish-exe.ps1
 ```
 
 That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 8 desktop
-runtime installed. Keep it somewhere writable, since Axiom writes its `Logs` folder beside itself.
+runtime installed, `-Compress` for one less than half the size, for sharing, that holds more memory as it opens, and
+`-ReadyToRun` for one that opens sooner from a larger exe - *On an older computer* has what each measured. Keep it
+somewhere writable, since Axiom writes its `Logs` folder beside itself.
 
 On a machine with Windows Smart App Control, a newly built exe or DLL can be refused until Windows has seen it before,
 even when it is signed. `run-fixfinder.cmd` starts the DLL through `dotnet.exe`, which Windows already trusts, and is the

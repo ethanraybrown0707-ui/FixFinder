@@ -8,8 +8,16 @@
   exe is a few hundred KB but is just a launcher for a runtime that has to already be there, which
   is no more portable than the DLL it replaces.
 
-  Compression is on. It roughly halves the output at the cost of a slower first start, which is
-  the right trade for a tool launched by hand rather than in a loop.
+  Compression is off unless -Compress is given. A compressed exe is less than half the size, but
+  the .NET code in it - Axiom's and .NET's own - is unpacked into memory as it starts; from an exe
+  that is not compressed it is read from the disk a part at a time, as each is needed, and Windows
+  can drop those parts again when memory runs short. On an older computer the memory is what is
+  short. Measured here on 2026-12-11, from starting the exe to its first page being there, the
+  middle of five tries each: compressed, 73.1 MB, open in 0.92 s holding 242 MB; not compressed,
+  163.8 MB, open in 0.72 s holding 131 MB.
+
+  -ReadyToRun compiles Axiom's code to machine code as it is built, so less of it is compiled as
+  it runs: not compressed, it opened in 0.59 s holding 145 MB, from an exe of 247.6 MB.
 
   The exe is Authenticode-signed with the same local certificate the Debug DLLs use. Read the
   warning printed at the end before assuming that makes them runnable everywhere: local trust
@@ -37,6 +45,12 @@ param(
     # Skip the runtime bundle: much smaller, but requires the .NET 8 desktop runtime installed.
     [switch]$FrameworkDependent,
 
+    # Compress the bundle: less than half the size, for sharing, but it holds more memory and opens more slowly.
+    [switch]$Compress,
+
+    # Compile Axiom's code to machine code as it is built: it opens sooner, from a larger exe.
+    [switch]$ReadyToRun,
+
     [switch]$SkipSigning,
 
     [string]$CertificateSubject = $env:FIXFINDER_CERT_SUBJECT
@@ -59,7 +73,7 @@ foreach ($application in $applications) {
 }
 
 Write-Host ""
-Write-Host "Publishing Axiom ($Configuration, $Runtime, $(if ($FrameworkDependent) { 'framework-dependent' } else { 'self-contained' }))..."
+Write-Host "Publishing Axiom ($Configuration, $Runtime, $(if ($FrameworkDependent) { 'framework-dependent' } else { 'self-contained' })$(if ($Compress -and -not $FrameworkDependent) { ', compressed' })$(if ($ReadyToRun) { ', ReadyToRun' }))..."
 Write-Host ""
 
 # Everything except Logs, which is not ours to throw away: it is the record of what Axiom
@@ -83,13 +97,14 @@ $sharedArguments = @(
 )
 
 if ($Version) { $sharedArguments += "-p:Version=$Version" }
+if ($ReadyToRun) { $sharedArguments += "-p:PublishReadyToRun=true" }
 
 if ($FrameworkDependent) {
     $sharedArguments += "--self-contained:false"
 } else {
     $sharedArguments += "--self-contained:true"
     # Compression only applies to a self-contained bundle.
-    $sharedArguments += "-p:EnableCompressionInSingleFile=true"
+    if ($Compress) { $sharedArguments += "-p:EnableCompressionInSingleFile=true" }
 }
 
 $finishedExes = @()
