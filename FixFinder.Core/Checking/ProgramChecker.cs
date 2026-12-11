@@ -482,7 +482,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         try
         {
             var outcome = report.Build is { } build
-                ? await session.RunAsync(spec, null, cancellationToken, launch.SourceFolder, build.Lines, session.SanitizerFor(launch))
+                ? await session.RunAsync(spec, null, cancellationToken, launch.SourceFolder, build.Lines, session.SanitizerFor(launch), session.CrashReportFor(launch))
                 : await session.RunAsync(launch with { Spec = spec }, null, cancellationToken);
 
             RecordRun(outcome, launch);

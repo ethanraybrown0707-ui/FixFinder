@@ -84,6 +84,9 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
     // abort() ends a C or C++ program with 3 on Windows, and a race with another thread can stop it printing why first.
     private const int WindowsAbortExitCode = 3;
 
+    // A fast fail, 0xC0000409, ends a program at once, without an exception any handler sees.
+    private const int FastFailExitCode = unchecked((int)0xC0000409);
+
     public CodeLanguage Language { get; init; } = CodeLanguage.Any;
 
     public ExpectedBehaviour? Expected { get; init; }
@@ -130,9 +133,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             buildOutput = build?.Lines;
         }
 
-        var sanitizer = SanitizerFor(launch);
-
-        return await RunAsync(launch.Spec!, budget, cancellationToken, launch.SourceFolder, buildOutput, sanitizer);
+        return await RunAsync(launch.Spec!, budget, cancellationToken, launch.SourceFolder, buildOutput, SanitizerFor(launch), CrashReportFor(launch));
     }
 
     public Func<CancellationToken, Task<TargetRunResult?>>? SanitizerFor(LaunchPlan launch) =>
@@ -142,32 +143,48 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
     {
         if (CompiledLanguages.PrepareSanitized(source, run) is not { } plan) return null;
 
-        return async cancellationToken =>
+        return cancellationToken => BuildAndRunAgainAsync(plan, "The AddressSanitizer build", cancellationToken);
+    }
+
+    /// <summary>
+    /// For a C or C++ program gcc builds, a second build with Axiom's crash report and a run of it, to find where a program
+    /// that crashed without a word crashed - null for any other program. The copy is built only once it is asked for.
+    /// </summary>
+    public Func<CancellationToken, Task<TargetRunResult?>>? CrashReportFor(LaunchPlan launch)
+    {
+        if (launch is not { Compile: not null, ChosenFile: { } chosen, Spec: { } run } || CompiledLanguages.CrashReportBuilder(chosen) is null) return null;
+
+        return cancellationToken => CompiledLanguages.PrepareCrashReported(chosen, run) is { } plan
+            ? BuildAndRunAgainAsync(plan, "The build with Axiom's crash report", cancellationToken)
+            : Task.FromResult<TargetRunResult?>(null);
+    }
+
+    /// <summary>A second build of the program and a run of what it built - null when the build did not work.</summary>
+    private async Task<TargetRunResult?> BuildAndRunAgainAsync(BuildAndRun plan, string whichBuild, CancellationToken cancellationToken)
+    {
+        var runner = new TargetRunner(Parsers);
+
+        void ForwardLog(string message) => Log?.Invoke(message);
+        runner.Log += ForwardLog;
+
+        try
         {
-            var runner = new TargetRunner(Parsers);
+            Log?.Invoke(plan.Explanation);
 
-            void ForwardLog(string message) => Log?.Invoke(message);
-            runner.Log += ForwardLog;
+            var build = await runner.RunAsync(plan.Compile, cancellationToken);
 
-            try
+            if (build.Outcome != RunOutcome.ExitedClean)
             {
-                Log?.Invoke(plan.Explanation);
-
-                var build = await runner.RunAsync(plan.Compile, cancellationToken);
-
-                if (build.Outcome != RunOutcome.ExitedClean)
-                {
-                    Log?.Invoke($"The AddressSanitizer build did not work, so the crash stays unlocated: {build.Explanation}");
-                    return null;
-                }
-
-                return await runner.RunAsync(plan.Run, cancellationToken);
+                Log?.Invoke($"{whichBuild} did not work, so the crash stays unlocated: {build.Explanation}");
+                return null;
             }
-            finally
-            {
-                runner.Log -= ForwardLog;
-            }
-        };
+
+            return await runner.RunAsync(plan.Run, cancellationToken);
+        }
+        finally
+        {
+            runner.Log -= ForwardLog;
+        }
     }
 
     private async Task<(SessionOutcome? Outcome, TargetRunResult? Build)> BuildAsync(
@@ -239,7 +256,8 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         CancellationToken cancellationToken = default,
         string? sourceFolder = null,
         IReadOnlyList<CapturedLine>? buildOutput = null,
-        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null)
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null,
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithCrashReport = null)
     {
         var warnings = new List<string>();
 
@@ -279,7 +297,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         return await ContinueFromAsync(
             run, spec, budget, sourceFolder, failedToCompile: false,
             warnings: warnings, cancellationToken: cancellationToken,
-            buildOutput: buildOutput, rerunWithSanitizer: rerunWithSanitizer);
+            buildOutput: buildOutput, rerunWithSanitizer: rerunWithSanitizer, rerunWithCrashReport: rerunWithCrashReport);
     }
 
     public async Task<SessionOutcome> ContinueFromAsync(
@@ -291,7 +309,8 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         List<string>? warnings = null,
         CancellationToken cancellationToken = default,
         IReadOnlyList<CapturedLine>? buildOutput = null,
-        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null)
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null,
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithCrashReport = null)
     {
         if (WindowsRefused(run) is { } refusal)
         {
@@ -313,12 +332,45 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             var wentWrong = run.Outcome is RunOutcome.Crashed or RunOutcome.ExitedNonZero;
             var abortedSilently = run.Outcome == RunOutcome.ExitedNonZero && run.ExitCode == WindowsAbortExitCode;
 
-            if ((run.Outcome == RunOutcome.Crashed || abortedSilently) && rerunWithSanitizer is not null)
+            if (run.Outcome == RunOutcome.Crashed || abortedSilently)
             {
-                Progress?.Invoke("It crashed without a word - rebuilding it to find where and why...");
+                TargetRunResult? sanitized = null;
 
-                var sanitized = await rerunWithSanitizer(cancellationToken);
-                NoteRefused(sanitized, ref warnings);
+                if (rerunWithSanitizer is not null)
+                {
+                    Progress?.Invoke("It crashed without a word - rebuilding it to find where and why...");
+
+                    sanitized = await rerunWithSanitizer(cancellationToken);
+                    NoteRefused(sanitized, SanitizerRefused, ref warnings);
+                }
+
+                // Without AddressSanitizer, or when its run named no line, a program gcc built is built again with a crash
+                // report of Axiom's. A fast fail ends a program without an exception any handler sees - abort() ends one the
+                // UCRT gcc here built that way, 0xC0000409 - so such a program is not built again for a report it cannot print.
+                TargetRunResult? reported = null;
+
+                if (sanitized is not { Error.CulpritFrame.Line: not null } && run.Outcome == RunOutcome.Crashed &&
+                    run.ExitCode != FastFailExitCode && rerunWithCrashReport is not null)
+                {
+                    Progress?.Invoke("It crashed without a word - building it again with a crash report to find where...");
+
+                    reported = await rerunWithCrashReport(cancellationToken);
+                    NoteRefused(reported, CrashReportRefused, ref warnings);
+                }
+
+                // The crash report's error is shown when it is the only one, or names a line AddressSanitizer's did not.
+                if (reported is { Outcome: RunOutcome.Crashed, Error: { } reportedError } &&
+                    (sanitized?.Error is null || reportedError.CulpritFrame?.Line is not null))
+                {
+                    (warnings ??= []).Add(
+                        "It crashed without printing anything, so Axiom built it again with a crash report of its own, which " +
+                        "says which exception stopped the program and where each call on the stack was - addr2line reads " +
+                        "those back to lines - and ran it once more. The error shown is from that second run.");
+
+                    return await SearchForAsync(
+                        reported, reportedError, spec, budget, sourceFolder, failedToCompile: false,
+                        warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
+                }
 
                 if (sanitized is { Error: { } located })
                 {
@@ -358,7 +410,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                     Progress?.Invoke("It ran without failing - checking it once more under AddressSanitizer...");
 
                     var checkedRun = await rerunWithSanitizer(cancellationToken);
-                    NoteRefused(checkedRun, ref warnings);
+                    NoteRefused(checkedRun, SanitizerRefused, ref warnings);
 
                     if (checkedRun is { Error: { } found })
                     {
@@ -952,13 +1004,22 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         fingerprint.ShortExceptionType is { Length: > 0 } type &&
         EnvironmentalTypes.Contains(type, StringComparer.OrdinalIgnoreCase);
 
-    private void NoteRefused(TargetRunResult? rerun, ref List<string>? warnings)
+    /// <summary>What was built again, and what is not known because Windows would not start it.</summary>
+    private sealed record RebuildRefused(string Built, string NotKnown);
+
+    private static readonly RebuildRefused SanitizerRefused = new(
+        "Axiom rebuilt it with AddressSanitizer to check every memory access", "So this run has not been checked that way.");
+
+    private static readonly RebuildRefused CrashReportRefused = new(
+        "Axiom built it again with a crash report of its own to find where it crashed", "So where it crashed is not known.");
+
+    private static void NoteRefused(TargetRunResult? rerun, RebuildRefused rebuild, ref List<string>? warnings)
     {
         if (rerun is not { Outcome: RunOutcome.LaunchFailed }) return;
 
         (warnings ??= []).Add(
-            "Axiom rebuilt it with AddressSanitizer to check every memory access, but Windows would not start that build" +
-            (rerun.LaunchError is { Length: > 0 } reason ? $": {reason}" : ".") + " So this run has not been checked that way.");
+            $"{rebuild.Built}, but Windows would not start that build" +
+            (rerun.LaunchError is { Length: > 0 } reason ? $": {reason}" : ".") + $" {rebuild.NotKnown}");
     }
 
     private ParsedError? StaticLogicError(string file, RunOutcome outcome)

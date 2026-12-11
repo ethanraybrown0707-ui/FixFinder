@@ -1136,6 +1136,20 @@ does not name a type; did you mean 'const'?", and the note quotes it. A mistake 
 standard, so it changes nothing. Axiom keeps no list of which feature came in which standard of C or C++: the
 compiler is the one that knows. A program built with MSVC keeps to the standard it was given.
 
+A C or C++ program that **crashes without a word** - Windows stops one that reads through a null pointer, divides a
+whole number by zero or runs out of stack, and nothing is printed - is built again to find where, and run once more.
+With MSVC, the second build has AddressSanitizer, which names the crash and lists the calls that led to it. Without it,
+or when its run named no line, a program gcc builds is built again with a small crash report of Axiom's, a C file that
+builds as C++ too: before `main` it asks Windows to call it when an exception nothing handled stops the program, and it
+then prints which exception that was and, for each call on the stack inside the program, how far it is from where the
+program was loaded. `addr2line`, beside gcc, takes each of those to its function, file and line. The crash is named as
+AddressSanitizer names it - `access-violation`, `int-divide-by-zero`, `stack-overflow` - so the same fixes are offered,
+and described as Windows describes it: `access violation (0xC0000005) reading address 0x4 (a null pointer)`. The report
+keeps 64 KB of the stack back for itself, so a program that ran out of stack is reported too. A fast fail ends a program
+without an exception any handler sees - `abort()` ends one built by the UCRT gcc here that way - so such a program is
+not built again. The report was seen with gcc 13.2 (MinGW-w64, 64-bit); a 32-bit build reports only the place the
+exception happened, and was not tried.
+
 A Java program is built and run with the **libraries** its project names, found as its own tools find them: a Maven
 project's `pom.xml`, with its parents, its properties, the versions its dependencyManagement and imported BOMs set, and
 each library's own dependencies, the nearest declaration winning as in Maven; a Gradle build file's `implementation` and
@@ -1739,10 +1753,10 @@ step that says how many of those calls the trace lists - or, where Python lists 
 more times, how many there were. A path through more than one of the program's files names the file of each step, and
 the 12 steps nearest the line it stopped on are shown at most. PHP names, at each line of its trace, the function called
 there rather than the one the line is in, so a line's function is read from the line the trace lists next. In C and C++
-the calls are the ones AddressSanitizer lists, when a crash that said nothing is run again in its build. This is shown in
-Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang, F# and Fortran - in
-Fortran, the calls its backtrace lists, read as described above. Perl's die and PowerShell's error name one line only,
-so a Perl or PowerShell crash shows none.
+the calls are the ones AddressSanitizer lists, or Axiom's crash report, when a crash that said nothing is run again in a
+second build. This is shown in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir,
+Erlang, F# and Fortran - in Fortran, the calls its backtrace lists, read as described above. Perl's die and PowerShell's
+error name one line only, so a Perl or PowerShell crash shows none.
 
 A crash traced this way follows from the logic check that names the same function or line, and is shown under it.
 Where the line it stopped on is a statement of its own, the change that runs it only when the value is there is offered -
@@ -1812,17 +1826,18 @@ or to the compiler, rather than to a rule of Axiom's. Every fix is made in a cop
 only offered if that passes. The copy is then run - built first, for C, C++ and Java - and the fix is said to be verified
 only when the copy ran without the failure; a copy that could not be built or started is said to be that, never taken as
 a pass. A whole number divided by zero gets an answer for when the divisor is zero, the change that says what an empty
-case should give. In C and C++ the line is the one AddressSanitizer names as `int-divide-by-zero`, since Windows stops
-the program without a word, and the division is given `?:` as in C# and Java. Go has no `?:`, so a `return` gets an `if`
-that returns 0 first, and an assignment an `if` that gives the name 0 - declared first, with its type, when the line
-declared it; a division anywhere else on a Go line, such as inside a call, is left as it is. The answer takes in the
-whole dividend, as the language works the line out: `total * 100 / count` becomes `(count == 0 ? 0 : total * 100 /
-count)`, never `total * (count == 0 ? 0 : 100 / count)`, and a divisor that is only part of what is written, such as
-`static_cast<int>(marks.size())`, is left as it is. A bracket left open inside a value put into text - JavaScript's and
-TypeScript's `${average(marks}`, Python's `f"{marks[0}"`, Ruby's `"#{average(marks}"`, Scala's `s"${average(marks}"`,
-C#'s `$"{marks[0}"`, PHP's `"{$marks[0}"` and Dart's `"${average(marks}"` - is closed just before the `}` that ends the
-value, where each language's message points. Only text that takes values counts: a `{` in Python's plain `"..."`, in
-JavaScript's `'...'` or in C# code is left as it is, and so is `{{`, a brace written as itself.
+case should give. In C and C++ the line is the one AddressSanitizer, or Axiom's crash report, names as
+`int-divide-by-zero`, since Windows stops the program without a word, and the division is given `?:` as in C# and Java.
+Go has no `?:`, so a `return` gets an `if` that returns 0 first, and an assignment an `if` that gives the name 0 -
+declared first, with its type, when the line declared it; a division anywhere else on a Go line, such as inside a call,
+is left as it is. The answer takes in the whole dividend, as the language works the line out: `total * 100 / count`
+becomes `(count == 0 ? 0 : total * 100 / count)`, never `total * (count == 0 ? 0 : 100 / count)`, and a divisor that is
+only part of what is written, such as `static_cast<int>(marks.size())`, is left as it is. A bracket left open inside a
+value put into text - JavaScript's and TypeScript's `${average(marks}`, Python's `f"{marks[0}"`, Ruby's
+`"#{average(marks}"`, Scala's `s"${average(marks}"`, C#'s `$"{marks[0}"`, PHP's `"{$marks[0}"` and Dart's
+`"${average(marks}"` - is closed just before the `}` that ends the value, where each language's message points. Only
+text that takes values counts: a `{` in Python's plain `"..."`, in JavaScript's `'...'` or in C# code is left as it is,
+and so is `{{`, a brace written as itself.
 
 The **logic check** reads the code for mistakes that compile and then give the wrong answer: `answer == "yes" or "y"`,
 `total = 0` inside the loop that adds to it, `Console.Read()` used as a number, removing items while counting up through

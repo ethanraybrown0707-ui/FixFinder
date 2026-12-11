@@ -436,7 +436,7 @@ internal static class NativeGuides
             node = NULL;
             """),
 
-        Crash(@"SEGV|Segmentation fault|access violation|0xC0000005",
+        Crash(@"SEGV|Segmentation fault|access.violation|0xC0000005",
             "A pointer holds an address in memory. This one pointed somewhere the program is not allowed to touch - often NULL, " +
             "which is address 0, a pointer that was never set, or one past the end of an array - so the operating system " +
             "stopped the program.",

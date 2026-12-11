@@ -1,5 +1,3 @@
-using System.Buffers.Binary;
-using System.Diagnostics;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Parsing;
 
@@ -39,10 +37,6 @@ public static partial class FortranBacktrace
     /// <summary>The file and line a frame is at, on the line after it: <c>	at /home/ann/marks/main.f90:10</c>.</summary>
     [GeneratedRegex(@"^\s+at\s+(?<file>.+?):(?<line>\d+)\s*$")]
     private static partial Regex WhereItIsPattern();
-
-    /// <summary>addr2line's answer for one address: <c>C:/Users/ann/marks/main.f90:10</c>, or <c>??:0</c> for none.</summary>
-    [GeneratedRegex(@"^(?<file>.+?):(?<line>\d+)(?:\s+\(discriminator \d+\))?\s*$")]
-    private static partial Regex Addr2LineAnswerPattern();
 
     /// <summary>A frame as the backtrace lists it: its address, the name of what it is in, and its file and line when it says them.</summary>
     public sealed record ListedFrame(ulong Address, string? Symbol, string? File, int? Line, string RawLine);
@@ -104,7 +98,7 @@ public static partial class FortranBacktrace
     /// </summary>
     private static IReadOnlyList<ListedFrame> WithLinesFromAddresses(IReadOnlyList<ListedFrame> listed, string program)
     {
-        if (!OperatingSystem.IsWindows() || LoadedAt(program) is not { } image || Addr2Line() is not { } addr2line) return [];
+        if (!OperatingSystem.IsWindows() || LoadedAt(program) is not { } image || ProgramAddresses.Addr2LineBeside(FortranBuild.Gfortran()) is not { } addr2line) return [];
 
         var insideProgram = new List<(ListedFrame Frame, ulong Full)>();
         foreach (var frame in listed)
@@ -114,21 +108,14 @@ public static partial class FortranBacktrace
         }
         if (insideProgram.Count == 0) return [];
 
-        var answers = Ask(addr2line, $"-f -e \"{program}\" " + string.Join(" ", insideProgram.Select(inside => $"0x{inside.Full:x}")));
-        if (answers is null || answers.Count < insideProgram.Count * 2) return [];
+        if (ProgramAddresses.PlacesOf(addr2line, program, insideProgram.Select(inside => inside.Full).ToList()) is not { } places) return [];
 
         var placed = new List<ListedFrame>();
         for (var index = 0; index < insideProgram.Count; index++)
         {
-            var function = answers[index * 2].Trim();
-            if (Addr2LineAnswerPattern().Match(answers[index * 2 + 1].Trim()) is not { Success: true } answer || answer.Groups["file"].Value == "??") continue;
+            if (places[index] is not { } place) continue;
 
-            placed.Add(insideProgram[index].Frame with
-            {
-                Symbol = function == "??" ? null : function,
-                File = answer.Groups["file"].Value,
-                Line = int.Parse(answer.Groups["line"].Value),
-            });
+            placed.Add(insideProgram[index].Frame with { Symbol = place.Function, File = place.File, Line = place.Line });
         }
 
         return placed;
@@ -182,76 +169,6 @@ public static partial class FortranBacktrace
     /// Where a Windows program's file says it is to be loaded, and how much it takes there - null when its file cannot be read
     /// or lets Windows load it anywhere (DYNAMIC_BASE), as then the addresses it prints say nothing of its lines.
     /// </summary>
-    public static (ulong Base, ulong Size)? LoadedAt(string program)
-    {
-        const int OffsetOfHeaderAddress = 0x3C;
-        const ushort SixtyFourBitHeader = 0x20B;
-        const ushort ThirtyTwoBitHeader = 0x10B;
-        const ushort MayBeMoved = 0x0040;
-
-        try
-        {
-            var bytes = File.ReadAllBytes(program);
-            if (bytes.Length < OffsetOfHeaderAddress + 4) return null;
-
-            var header = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(OffsetOfHeaderAddress));
-            var optional = header + 24;
-            if (header < 0 || optional + 72 > bytes.Length || BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(header)) != 0x0000_4550) return null;
-
-            var kind = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(optional));
-            var imageBase = kind switch
-            {
-                SixtyFourBitHeader => BinaryPrimitives.ReadUInt64LittleEndian(bytes.AsSpan(optional + 24)),
-                ThirtyTwoBitHeader => BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(optional + 28)),
-                _ => 0UL,
-            };
-            if (imageBase == 0) return null;
-
-            var size = BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(optional + 56));
-            var characteristics = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(optional + 70));
-
-            return (characteristics & MayBeMoved) != 0 ? null : (imageBase, size);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-    }
-
-    /// <summary>The addr2line beside gfortran, from the same toolchain, else one on PATH.</summary>
-    private static string? Addr2Line()
-    {
-        if (FortranBuild.Gfortran() is { } gfortran && Path.Combine(Path.GetDirectoryName(gfortran)!, "addr2line.exe") is var beside && File.Exists(beside))
-            return beside;
-
-        return TargetFactory.FindOnPath("addr2line");
-    }
-
-    /// <summary>What a tool printed, line by line - null when it could not be started or took longer than 15 seconds.</summary>
-    private static IReadOnlyList<string>? Ask(string tool, string arguments)
-    {
-        try
-        {
-            using var process = Process.Start(new ProcessStartInfo(tool, arguments)
-            {
-                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
-            });
-            if (process is null) return null;
-
-            var printed = process.StandardOutput.ReadToEndAsync();
-            _ = process.StandardError.ReadToEndAsync();
-
-            if (!process.WaitForExit(15_000))
-            {
-                process.Kill(entireProcessTree: true);
-                return null;
-            }
-
-            return printed.Result.Split('\n').Select(line => line.TrimEnd('\r')).Where(line => line.Length > 0).ToList();
-        }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
-        {
-            return null;
-        }
-    }
+    public static (ulong Base, ulong Size)? LoadedAt(string program) =>
+        ProgramAddresses.ImageOf(program) is { MayBeMoved: false } image ? (image.Base, image.Size) : null;
 }

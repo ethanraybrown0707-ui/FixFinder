@@ -14,7 +14,8 @@ namespace FixFinder.Tests;
 /// it got there is read from the run's own trace, each step a line of the program, outermost first. A call the trace left
 /// out - Lua, Elixir and Erlang end loadAverage by calling average, so they drop it - is not filled in. A Python countdown
 /// that calls itself four times from one line, then reads past an empty list, shows those calls as one step. C and C++ name the
-/// calls in the AddressSanitizer build their silent crash is run again in. Each row is what FixFinder showed for the program
+/// calls in the second build their silent crash is run again in - AddressSanitizer's, or where it is not, or its run said
+/// nothing, Axiom's crash report's (<see cref="NativeCrashReportLiveTests"/>). Each row is what FixFinder showed for the program
 /// on this computer when these were written; a computer without the language passes it over.
 /// </summary>
 public class CallPathLiveTests(ITestOutputHelper output) : IDisposable
