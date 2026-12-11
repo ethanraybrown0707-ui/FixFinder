@@ -115,6 +115,66 @@ public static partial class ProgramAddresses
         return function;
     }
 
+    /// <summary>
+    /// STATUS_SYSTEM_INTEGRITY_POLICY_VIOLATION, the exit code of a program Windows stopped as it started because an
+    /// Application Control policy blocks a file it loads - the addr2line of Strawberry Perl's gcc loads the libzstd.dll beside it.
+    /// </summary>
+    private const int StoppedByApplicationControl = unchecked((int)0xC0E90002);
+
+    /// <summary>ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION: Windows would not start a program an Application Control policy blocks.</summary>
+    private const int NotStartedByApplicationControl = 4551;
+
+    /// <summary>
+    /// Why Windows will not let a tool run - an Application Control policy, such as Smart App Control, blocking the tool or a
+    /// file it loads - or null when it runs, or fails for any other reason. The tool is asked for its version, which every
+    /// binutils tool answers.
+    /// </summary>
+    public static string? WhyWindowsRefuses(string tool)
+    {
+        var name = Path.GetFileNameWithoutExtension(tool);
+
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(tool, "--version")
+            {
+                UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
+            });
+            if (process is null) return null;
+
+            _ = process.StandardOutput.ReadToEndAsync();
+            _ = process.StandardError.ReadToEndAsync();
+
+            if (!process.WaitForExit(15_000))
+            {
+                process.Kill(entireProcessTree: true);
+                return null;
+            }
+
+            return RefusalOf(name, process.ExitCode, startError: null);
+        }
+        catch (System.ComponentModel.Win32Exception notStarted)
+        {
+            return RefusalOf(name, exitCode: null, notStarted.NativeErrorCode);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// What is said of a tool that ended with the exit code, or could not be started with the error - null for anything but
+    /// an Application Control policy.
+    /// </summary>
+    public static string? RefusalOf(string name, int? exitCode, int? startError) => (exitCode, startError) switch
+    {
+        (_, NotStartedByApplicationControl) =>
+            $"Windows would not start {name}: an Application Control policy, such as Smart App Control, has blocked it.",
+        (StoppedByApplicationControl, _) =>
+            $"Windows stopped {name} as it started: an Application Control policy, such as Smart App Control, has blocked it or a file it loads.",
+        _ => null,
+    };
+
     /// <summary>What a tool printed, line by line - null when it could not be started or took longer than 15 seconds.</summary>
     private static IReadOnlyList<string>? Ask(string tool, string arguments)
     {

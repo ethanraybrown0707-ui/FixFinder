@@ -86,6 +86,10 @@ public static partial class NativeCrashReport
             string.Join(Environment.NewLine, reportLines));
     }
 
+    /// <summary>The addr2line that reads the report's places back to lines: the one beside the gcc or g++ that built the copy.</summary>
+    public static string? Addr2Line() =>
+        ProgramAddresses.Addr2LineBeside(Toolchains.FindGnu(cpp: false)?.Program ?? Toolchains.FindGnu(cpp: true)?.Program);
+
     /// <summary>
     /// The crash the report a run printed describes, with the calls that led there that addr2line takes to a line of a file
     /// that is here, innermost first - null when the run printed no report.
@@ -122,7 +126,7 @@ public static partial class NativeCrashReport
     private static IReadOnlyList<ErrorFrame> Frames(Report report, TargetSpec run)
     {
         if (report.Calls.Count == 0 || ProgramAddresses.ImageOf(run.ExecutablePath) is not { } image) return [];
-        if (ProgramAddresses.Addr2LineBeside(Toolchains.FindGnu(cpp: false)?.Program ?? Toolchains.FindGnu(cpp: true)?.Program) is not { } addr2line) return [];
+        if (Addr2Line() is not { } addr2line) return [];
 
         // A call that calls itself until the stack runs out is listed as many times as the report had room for: once is enough.
         var calls = report.Calls.Where((call, index) => index == 0 || call.Offset != report.Calls[index - 1].Offset).ToList();

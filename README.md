@@ -1142,7 +1142,9 @@ With MSVC, the second build has AddressSanitizer, which names the crash and list
 or when its run named no line, a program gcc builds is built again with a small crash report of Axiom's, a C file that
 builds as C++ too: before `main` it asks Windows to call it when an exception nothing handled stops the program, and it
 then prints which exception that was and, for each call on the stack inside the program, how far it is from where the
-program was loaded. `addr2line`, beside gcc, takes each of those to its function, file and line. The crash is named as
+program was loaded. `addr2line`, beside gcc, takes each of those to its function, file and line - and when Windows will
+not let `addr2line` run, as Smart App Control can refuse it or the `libzstd.dll` it loads, a note says so, as the line
+it crashed on is then not known. The crash is named as
 AddressSanitizer names it - `access-violation`, `int-divide-by-zero`, `stack-overflow` - so the same fixes are offered,
 and described as Windows describes it: `access violation (0xC0000005) reading address 0x4 (a null pointer)`. The report
 keeps 64 KB of the stack back for itself, so a program that ran out of stack is reported too. A fast fail ends a program

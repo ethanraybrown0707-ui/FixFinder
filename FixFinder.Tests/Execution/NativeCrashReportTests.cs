@@ -113,4 +113,23 @@ public class NativeCrashReportTests : IDisposable
     [InlineData("__stats_MOD_show_average", "__stats_MOD_show_average")]
     public void AFunctionsNameIsShownWithoutWhatItTakes(string fromAddr2Line, string shown) =>
         Assert.Equal(shown, ProgramAddresses.WithoutParameters(fromAddr2Line));
+
+    /// <summary>
+    /// Windows stopping a tool as it started, STATUS_SYSTEM_INTEGRITY_POLICY_VIOLATION, or not starting it,
+    /// ERROR_SYSTEM_INTEGRITY_POLICY_VIOLATION, is said to be an Application Control policy; any other way a tool ends or is
+    /// not started - a clean exit, a failure, STATUS_DLL_NOT_FOUND, ERROR_FILE_NOT_FOUND - is not put down to one.
+    /// </summary>
+    [Theory]
+    [InlineData(unchecked((int)0xC0E90002), null, "Windows stopped addr2line as it started: an Application Control policy, such as Smart App Control, has blocked it or a file it loads.")]
+    [InlineData(null, 4551, "Windows would not start addr2line: an Application Control policy, such as Smart App Control, has blocked it.")]
+    [InlineData(0, null, null)]
+    [InlineData(1, null, null)]
+    [InlineData(unchecked((int)0xC0000135), null, null)]
+    [InlineData(null, 2, null)]
+    public void OnlyAnApplicationControlPolicyIsSaidToHaveRefusedATool(int? exitCode, int? startError, string? said) =>
+        Assert.Equal(said, ProgramAddresses.RefusalOf("addr2line", exitCode, startError));
+
+    [Fact]
+    public void AToolThatIsNotThereIsNotSaidToBeRefused() =>
+        Assert.Null(ProgramAddresses.WhyWindowsRefuses(Path.Combine(_temp.Path, "addr2line.exe")));
 }

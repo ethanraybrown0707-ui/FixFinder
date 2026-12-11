@@ -367,6 +367,15 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                         "says which exception stopped the program and where each call on the stack was - addr2line reads " +
                         "those back to lines - and ran it once more. The error shown is from that second run.");
 
+                    // With no line, the user is told when it is Windows, not the report, that kept the line from being known.
+                    if (reportedError.CulpritFrame?.Line is null && NativeCrashReport.Addr2Line() is { } addr2line &&
+                        ProgramAddresses.WhyWindowsRefuses(addr2line) is { } refused)
+                    {
+                        warnings.Add(
+                            $"{refused} addr2line is what reads the places the crash report gave back to lines, so which line it " +
+                            "crashed on is not known.");
+                    }
+
                     return await SearchForAsync(
                         reported, reportedError, spec, budget, sourceFolder, failedToCompile: false,
                         warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
