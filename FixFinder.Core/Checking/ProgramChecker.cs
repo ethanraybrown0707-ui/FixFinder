@@ -55,6 +55,13 @@ public sealed record CheckReport(
     /// </summary>
     public IReadOnlyList<string> RanAgain { get; init; } = [];
 
+    /// <summary>
+    /// For each of the program's functions whose own code can give back None, what the program did when the first of its
+    /// calls to give back something else gave back None instead - measured by running it so - for a Python program run on its
+    /// own, with no arguments, that ends without an error as it is; nothing otherwise. See <see cref="Analysis.Dynamic.WhatIfNone"/>.
+    /// </summary>
+    public IReadOnlyList<string> WhatIf { get; init; } = [];
+
     /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
     public Coverage Coverage { get; init; } = Coverage.None;
 
@@ -200,6 +207,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     /// <summary>What came of running each failing input kept from an earlier check of the program again, in words.</summary>
     private IReadOnlyList<string> _ranAgain = [];
+    private IReadOnlyList<string> _whatIf = [];
 
     /// <summary>Whether the program built, once the syntax lane knows: true when it did, false when it did not or was not built.</summary>
     private Task<bool> _built = Task.FromResult(false);
@@ -337,7 +345,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
             {
                 HistoricalRisk = HistoricalRiskNow(changeHistory, launch.ChosenFile, ran: run is not null),
-                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, RanAgain = _ranAgain, Complexity = _complexity, Coverage = CoverageNow(),
+                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, RanAgain = _ranAgain, WhatIf = _whatIf, Complexity = _complexity, Coverage = CoverageNow(),
                 ReliedOn = _reliedOn, OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
                 Escalation = EscalationNow(launch.ChosenFile), Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
@@ -2494,6 +2502,15 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 var (runFirst, mostRuns) = RunsFor(program, findings, Confirmation.Runnable);
                 findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken, runFirst, mostRuns,
                     keep: failed => failedNow.Add(failed with { Program = launch.ChosenFile ?? failed.File }));
+            }
+
+            // What if a function that can give back None did: the program is run again with one of its values made None, for a
+            // program run on its own, not one with a window or a server, nor one given arguments, which the run would not have.
+            if (!_codeOnly && program.Language == SourceLanguage.Python && launch.ChosenFile is { } triedFile && launch.Spec is { ProgramArguments.Length: 0 } triedSpec &&
+                NotebookScript.Of(triedFile) is null && RunsUntilStoppedOf(triedFile) is null && PythonInterpreter(launch) is { } triedPython)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Running the program with None in place of what its functions gave back...");
+                _whatIf = await WhatIfNone.TryAsync(triedPython, triedFile, triedSpec.StandardInput ?? "", cancellationToken);
             }
 
             var nowRunToTheirEnd = ranAgain.Where(again => again.Outcome == RunAgainOutcome.RunsToItsEnd).Select(again => again.Kept).ToList();

@@ -181,6 +181,8 @@ public partial class MainWindow
         _fileMap = [];
         RanAgainExpander.Visibility = Visibility.Collapsed;
         _ranAgain = [];
+        WhatIfExpander.Visibility = Visibility.Collapsed;
+        _whatIf = [];
         ComplexityExpander.Visibility = Visibility.Collapsed;
         _complexity = [];
         CoverageExpander.Visibility = Visibility.Collapsed;
@@ -230,6 +232,7 @@ public partial class MainWindow
         ShowRecognised(report.Recognised);
         ShowFileMap(report.FileMap);
         ShowRanAgain(report.RanAgain);
+        ShowWhatIf(report.WhatIf);
         ShowComplexity(report.Complexity);
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
@@ -778,6 +781,7 @@ public partial class MainWindow
             Recognised = _recognised,
             FileMap = _fileMap,
             RanAgain = _ranAgain,
+            WhatIf = _whatIf,
             Complexity = _complexity,
             Coverage = _coverage,
             ReliedOn = _reliedOn,

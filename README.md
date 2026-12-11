@@ -2956,6 +2956,17 @@ A check of a program does all of this, as far as its language allows - Python, J
     the function or a parameter it was given is no longer in the file: *`average(values=[])`, kept since the check of 1
     December 2026, still stops with ZeroDivisionError: division by zero on line 8*. The command line keeps none, as it
     keeps no history.
+11. **Asks what if a function gave back None**, for a Python program run on its own with no arguments - not a notebook,
+    a window or a server - that ends without an error: each function written at the top level of the file that is run
+    whose own returns give back a value in one place and None in another - `return None`, or `return` alone - is
+    tried, up to 6 of them in the order they are written, 10 seconds each. A copy of the program is run as the program was, with what was typed in,
+    and the first of the function's calls to give back anything but None gives back None instead; what that copy did is
+    said under **What if a function gave back None**, and printed by the command line as `what if:`: *`find_member`
+    gives back None on line 5, `return None`. In a copy of the program in which its call on line 9, which gave back
+    `{'name': 'Ada', 'age': 36}`, gave back None instead, the program stopped on line 10 with TypeError: 'NoneType'
+    object is not subscriptable - as it is, it runs to its end.* A copy that still runs to its end is said to, and a
+    function none of whose calls gave back anything but None is said not to have been tried. Only the first such call
+    is changed, and only top-level functions - not methods - are tried.
 
 ### How big a program can be
 

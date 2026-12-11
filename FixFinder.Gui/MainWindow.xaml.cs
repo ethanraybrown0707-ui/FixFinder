@@ -116,6 +116,7 @@ public partial class MainWindow : Window
 
     /// <summary>What came of running each failing input kept from an earlier check again, for the saved report.</summary>
     private IReadOnlyList<string> _ranAgain = [];
+    private IReadOnlyList<string> _whatIf = [];
 
     /// <summary>The failing inputs kept from earlier checks, run again by each check while the history is kept.</summary>
     private readonly FailureLibrary _failures = FailureLibrary.Load();
@@ -846,6 +847,14 @@ public partial class MainWindow : Window
         RanAgainList.ItemsSource = ranAgain;
         RanAgainExpander.Visibility = ranAgain.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _ranAgain = ranAgain;
+    }
+
+    /// <summary>Lists what the program did with None in place of each value tried, closed until opened; hidden when none was tried.</summary>
+    private void ShowWhatIf(IReadOnlyList<string> whatIf)
+    {
+        WhatIfList.ItemsSource = whatIf;
+        WhatIfExpander.Visibility = whatIf.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _whatIf = whatIf;
     }
 
     /// <summary>

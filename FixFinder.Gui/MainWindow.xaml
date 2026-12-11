@@ -1806,6 +1806,18 @@
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
                                     </Expander>
+                                    <Expander x:Name="WhatIfExpander" AutomationProperties.AutomationId="WhatIfExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="What if a function gave back None">
+                                        <ItemsControl x:Name="WhatIfList" AutomationProperties.AutomationId="WhatIfList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
                                 </StackPanel>
                             </ItemsControl>
 
