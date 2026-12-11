@@ -1738,7 +1738,11 @@ that fits: `BadMapError` for `member.name` or `Map.get(member, :age)` - or a fie
 `Team.find_member(members, "Grace").age`; `ArithmeticError` for `age + 1` or `10 - left`, on the side the message shows
 nil; `FunctionClauseError` for the argument it lists as nil, `String.upcase(grade)` or `word |> String.upcase()`;
 `Protocol.UndefinedError` for what `Enum` or `for` was given; and `ArgumentError` for a name joined with `<>`. When two
-names fit - `first.name <> second.name` - or a read goes on, `member.address.city`, nothing is said. An Elixir function
+names fit - `first.name <> second.name` - or a read goes on, `member.address.city`, nothing is said of where the nil came
+from. For a `BadMapError` the most likely fix still uses the line's own names: *Line 3 reads from `first` and `second` -
+Elixir says a map was needed and it was given nil, not which of these held it*, then to check each, or *Check what
+`List.first` gave back is not nil before line 2 reads `name` from it*. A line that reads a map some other way - a module
+attribute, a map update, `Map.merge` - keeps the general advice, which names nothing of the program's. An Elixir function
 gives back its last line and has no `return`, so the copy prints at a `def` or `defp`'s last line when that is a value
 alone, as `(print; value)`: the finding says *`find_member` gave back nil on line 3: `Enum.find(members, fn member ->
 member.name == name end)`*, and, for a library call there, what Elixir's documentation says of it - `Enum.find` and

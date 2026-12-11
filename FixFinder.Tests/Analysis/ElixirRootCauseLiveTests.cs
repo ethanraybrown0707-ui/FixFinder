@@ -2,6 +2,7 @@ using FixFinder.Core;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Http;
+using FixFinder.Core.Reporting;
 using FixFinder.Core.Sources;
 using Xunit.Abstractions;
 
@@ -133,14 +134,33 @@ public class ElixirRootCauseLiveTests(ITestOutputHelper output) : IDisposable
             stopped.Timeline.SelectMany(variable => variable.Changes.Select(change => (variable.Name, change.Line, change.Value))));
     }
 
-    /// <summary>A line reading two maps, either of which could be the nil: nothing is said of where it came from.</summary>
-    [Fact]
-    public async Task ALineWhereTwoNamesCouldHoldTheNilIsNotFollowed()
+    /// <summary>
+    /// A line reading two maps, either of which could be the nil, a chain of reads, and a library call's result read from:
+    /// nothing is said of where the nil came from, and the fix says what to do in the line's own names. Each fix is what
+    /// Axiom gave for the program with Elixir 1.20.4.
+    /// </summary>
+    [Theory]
+    [InlineData("two_names.exs", "first = nil\nsecond = %{name: \"Ada\"}\nIO.puts(first.name <> second.name)\n",
+        "Line 3 reads from `first` and `second` - Elixir says a map was needed and it was given nil, not which of these held it. Check each is " +
+        "not nil before it is read from, or find where it was given nil and give it a map there. Map.get, for one, gives nil for a key the " +
+        "map does not have, unless it is given a third argument to give back instead.")]
+    [InlineData("chain.exs", "member = %{name: \"Ada\", address: nil}\nIO.puts(member.address.city)\n",
+        "Line 2 reads from `member` and `member.address` - Elixir says a map was needed and it was given nil, not which of these held it. " +
+        "Check each is not nil before it is read from, or find where it was given nil and give it a map there. Map.get, for one, gives nil " +
+        "for a key the map does not have, unless it is given a third argument to give back instead.")]
+    [InlineData("map_get_result.exs", "people = %{\"Ada\" => %{age: 36}}\nIO.puts(Map.get(people, \"Bob\").age)\n",
+        "Line 2 reads from `people` and what `Map.get` gave back - Elixir says a map was needed and it was given nil, not which of these held " +
+        "it. Check each is not nil before it is read from, or find where it was given nil and give it a map there. Map.get, for one, gives " +
+        "nil for a key the map does not have, unless it is given a third argument to give back instead.")]
+    [InlineData("list_first.exs", "rows = []\nIO.puts(List.first(rows).name)\n",
+        "Check what `List.first` gave back is not nil before line 2 reads `name` from it, or find why `List.first` gave back nil.")]
+    public async Task ALineThatDoesNotSayWhereTheNilCameFromIsNotFollowedAndItsFixUsesTheLinesNames(string fileName, string code, string fix)
     {
-        if (await CheckAsync("two_names.exs", "first = nil\nsecond = %{name: \"Ada\"}\nIO.puts(first.name <> second.name)\n") is not { } report) return;
+        if (await CheckAsync(fileName, code) is not { } report) return;
 
         var stopped = Assert.Single(report.Findings, finding => finding.RuleId == "BadMapError");
         Assert.Null(stopped.RootCause);
+        Assert.Equal(fix, FindingLayout.MostLikelyFix(stopped));
     }
 
     private string ProgramPath(string fileName) => Path.Combine(_temp.Path, fileName);

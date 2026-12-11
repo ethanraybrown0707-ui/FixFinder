@@ -69,6 +69,82 @@ public static partial class ElixirNilOrigin
         _ => null,
     };
 
+    /// <summary>
+    /// What to do about a BadMapError on nil, in the names of the line it stopped on: check the one name it reads from - or
+    /// each, when it reads from more than one and Elixir does not say which held nil - and find where it was given nil. Null
+    /// when the error is not a map given nil, or when the line reads a map some other way - a module attribute, a call's
+    /// result read on, a map update, a Map function given more than one map - so no name is put forward that may not be the one.
+    /// </summary>
+    /// <param name="type">The exception's type: BadMapError.</param>
+    /// <param name="message">Its message's first line: expected a map, got:.</param>
+    /// <param name="rawText">All Elixir printed for it, in which the nil is on a line of its own.</param>
+    /// <param name="line">The line it stopped on, as written.</param>
+    /// <param name="lineNumber">That line's number, which the fix names.</param>
+    public static string? FixInTheLinesNames(string? type, string? message, string rawText, string line, int lineNumber)
+    {
+        if (type != "BadMapError" || message?.StartsWith("expected a map, got:", StringComparison.Ordinal) != true || !NilAlone(rawText)) return null;
+
+        var chains = ReadChain().Matches(line).ToList();
+        var mapCalls = MapCall().Matches(line).ToList();
+        var resultReads = ResultFieldRead().Matches(line).ToList();
+
+        var everyFieldRead = FieldAccess().Matches(line).Count(access => !char.IsUpper(access.Groups["before"].Value[0]));
+        var followed = chains.Sum(chain => chain.Groups["field"].Captures.Count) + resultReads.Count;
+        if (everyFieldRead != followed || AnyMapCall().Count(line) != mapCalls.Count || OtherMapUse().IsMatch(line)) return null;
+
+        var readFrom = chains.SelectMany(ReadsAlong)
+            .Concat(mapCalls.Select(call => new MapRead($"`{call.Groups["name"].Value}`", call.Groups["name"].Value, null, $"passes it to `Map.{call.Groups["function"].Value}`")))
+            .Concat(resultReads.Select(read => new MapRead($"what `{Called(read)}` gave back", null, Called(read), $"reads `{read.Groups["field"].Value}` from it")))
+            .Where(read => read.Name is not ("nil" or "true" or "false"))
+            .DistinctBy(read => read.Held)
+            .ToList();
+
+        const string MapGetsDefault = "Map.get, for one, gives nil for a key the map does not have, unless it is given a third argument to give back instead.";
+
+        return readFrom switch
+        {
+            [] => null,
+            [{ Name: { } name } only] =>
+                $"Check `{name}` is not nil before line {lineNumber} {only.Doing} - `if !is_nil({name}) do ... end` - or find where `{name}` was " +
+                $"given nil and give it a map there. {MapGetsDefault}",
+            [{ Called: "Map.get" or "Keyword.get" } only] =>
+                $"Check {only.Held} is not nil before line {lineNumber} {only.Doing}, or give `{only.Called}` a third argument, which it gives " +
+                "back in place of nil when the key is not there.",
+            [var only] =>
+                $"Check {only.Held} is not nil before line {lineNumber} {only.Doing}, or find why `{only.Called}` gave back nil.",
+            _ =>
+                $"Line {lineNumber} reads from {JoinedWithAnd(readFrom.Select(read => read.Held).ToList())} - Elixir says a map was needed and it was " +
+                "given nil, not which of these held it. Check each is not nil before it is read from, or find where it was given nil and give " +
+                $"it a map there. {MapGetsDefault}",
+        };
+    }
+
+    /// <summary>
+    /// Each map a chain of reads reads from, in order: member.address.city reads address from member, then city from
+    /// member.address - either of which could be the nil.
+    /// </summary>
+    private static IEnumerable<MapRead> ReadsAlong(Match chain)
+    {
+        var readSoFar = chain.Groups["name"].Value;
+
+        foreach (Capture field in chain.Groups["field"].Captures)
+        {
+            yield return new MapRead($"`{readSoFar}`", readSoFar, null, $"reads `{field.Value}` from it");
+            readSoFar = $"{readSoFar}.{field.Value}";
+        }
+    }
+
+    /// <summary>One way the line reads a map: what is read from, said as the fix says it; the name, or the call whose result it is; and what the line does with it.</summary>
+    private sealed record MapRead(string Held, string? Name, string? Called, string Doing);
+
+    /// <summary>The call whose result a field was read from, with its module when the line names one: find_member, or Map.get.</summary>
+    private static string Called(Match resultRead) =>
+        resultRead.Groups["module"].Success ? $"{resultRead.Groups["module"].Value}.{resultRead.Groups["function"].Value}" : resultRead.Groups["function"].Value;
+
+    /// <summary>`a` and `b`, or `a`, `b` and `c`.</summary>
+    private static string JoinedWithAnd(IReadOnlyList<string> items) =>
+        items.Count == 1 ? items[0] : $"{string.Join(", ", items.Take(items.Count - 1))} and {items[^1]}";
+
     /// <summary>Whether a line of what Elixir printed is nil alone: BadMapError and Protocol.UndefinedError put the value under the message.</summary>
     private static bool NilAlone(string rawText) => rawText.Split('\n').Any(printed => printed.Trim() == "nil");
 
@@ -211,12 +287,30 @@ public static partial class ElixirNilOrigin
     [GeneratedRegex(@"(?<![\w.@:?])(?<name>[a-z_]\w*)\s*\.\s*(?<field>[a-z_]\w*)(?![\w?!(])(?!\s*\.\s*[a-z_])")]
     private static partial Regex FieldRead();
 
+    /// <summary>member.name, or member.address.city - each field read in turn - but not member.name(), a call.</summary>
+    [GeneratedRegex(@"(?<![\w.@:?])(?<name>[a-z_]\w*)(?:\s*\.\s*(?<field>[a-z_]\w*)(?![\w?!(]))+")]
+    private static partial Regex ReadChain();
+
     [GeneratedRegex(@"(?<![\w.])Map\.(?<function>[a-z_]\w*!?)\(\s*(?<name>[a-z_]\w*)\s*[,)]")]
     private static partial Regex MapCall();
 
     /// <summary>find_member(members, "Grace").name, or Team.find_member(...).name.</summary>
-    [GeneratedRegex(@"(?<![\w.])(?:[A-Z][\w.]*\.)?(?<function>[a-z_]\w*[?!]?)\s*\((?:[^()]|\([^()]*\))*\)\s*\.\s*(?<field>[a-z_]\w*)(?![\w?!(])(?!\s*\.\s*[a-z_])")]
+    [GeneratedRegex(@"(?<![\w.])(?:(?<module>[A-Z][\w.]*)\.)?(?<function>[a-z_]\w*[?!]?)\s*\((?:[^()]|\([^()]*\))*\)\s*\.\s*(?<field>[a-z_]\w*)(?![\w?!(])(?!\s*\.\s*[a-z_])")]
     private static partial Regex ResultFieldRead();
+
+    /// <summary>
+    /// Every field read on the line - member.name, member.address.city's two, @config.name, &amp;1.name, a call's result's or a
+    /// [key]'s - with what is before its dot, so that a module's function written without brackets, IO.puts value, is told apart.
+    /// </summary>
+    [GeneratedRegex(@"(?<=(?<before>\b[A-Za-z_][\w?!]*|&\d+|[)\]}])\s*)\.\s*[a-z_]\w*(?![\w?!(])")]
+    private static partial Regex FieldAccess();
+
+    [GeneratedRegex(@"(?<![\w.])Map\.[a-z_]\w*[?!]?\s*\(")]
+    private static partial Regex AnyMapCall();
+
+    /// <summary>What else reads a map, or may be given more than one: map_size, put_in and its kind, :maps, Map.merge, a map update %{map | key: value}.</summary>
+    [GeneratedRegex(@"(?<![\w.])(?:map_size|is_map_key|put_in|update_in|get_in|get_and_update_in|pop_in|struct!?)\s*\(|:maps\.|(?<![\w.])Map\.(?:merge|equal\?|intersect|from_struct|split)\b|%[\w.]*\{[^{}]*?(?<!\|)\|(?![|>])")]
+    private static partial Regex OtherMapUse();
 
     [GeneratedRegex(@"^(?:[A-Z][\w.]*\.)?(?<function>[a-z_]\w*[?!]?)\s*\(.*\)$")]
     private static partial Regex OwnCall();

@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FixFinder.Core.Analysis.Checks;
+using FixFinder.Core.Analysis.Dynamic;
 using FixFinder.Core.Checking.Guides;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
@@ -40,6 +41,11 @@ public static partial class FindingFactory
         if (!isWarning && kind == FindingKind.Runtime && fix?.LocalFix is null && line is { } stopped && RaisedHere(file, stopped) is { } raises)
             guide = GeneralGuides.RaisedOnPurpose(Guidebook.LanguageName(file), raises);
 
+        // A guide's fix is written for any program. Where the line it stopped on shows which of the program's own names the
+        // error was about, the fix says what to do in those names.
+        if (!isWarning && kind == FindingKind.Runtime && fix is null && line is { } crashed && FixInTheLinesNames(file, crashed, error) is { } inItsNames)
+            guide = guide with { SuggestedFix = inItsNames };
+
         return Build(kind, severity, confidence, file, line, TitleOf(error), guide.Explanation, guide, fix) with
         {
             RuleId = fix?.LocalFix?.RuleId ?? error.ErrorCode ?? error.ShortExceptionType ?? "",
@@ -54,6 +60,12 @@ public static partial class FindingFactory
     /// <summary>"raise" or "throw" when the line is one in the program's own code - raise ValueError(...), throw new ... - or null.</summary>
     private static string? RaisedHere(string file, int line) =>
         SourceFile.Read(file)?.Line(line) is { } written && RaiseOrThrow().Match(written) is { Success: true } said ? said.Groups["raises"].Value : null;
+
+    /// <summary>What to do, in the names of the line it stopped on - for an Elixir map given nil - or null when the guide's words stand.</summary>
+    private static string? FixInTheLinesNames(string file, int line, ParsedError error) =>
+        Path.GetExtension(file).ToLowerInvariant() is ".ex" or ".exs" && SourceFile.Read(file)?.Line(line) is { } written
+            ? ElixirNilOrigin.FixInTheLinesNames(error.ExceptionType, error.Message, error.RawText, written, line)
+            : null;
 
     [GeneratedRegex(@"^pop from (?:an )?empty (?:list|deque)$")]
     private static partial Regex PoppedFromEmpty();

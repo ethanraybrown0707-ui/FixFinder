@@ -260,7 +260,8 @@ internal static class ElixirGuides
         Stopped("BadMapError", null,
             "A map was needed - for person.age, or a Map function - and the value was something else: most often nil, from a lookup " +
             "that found nothing, as Map.get gives nil for a key that is not there.",
-            "Give Map.get a value to use when the key is not there - Map.get(people, \"Bob\", %{age: 0}) - or check for nil first.",
+            "Check the value is not nil before reading from it, or find where it was given nil and give it a map there - Map.get gives " +
+            "back its third argument, when it is given one, in place of nil for a key that is not there.",
             """
             people = %{"Ada" => %{age: 36}}
             person = Map.get(people, "Bob", %{age: 0})

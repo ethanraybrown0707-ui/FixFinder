@@ -43,6 +43,52 @@ public class ElixirNilOriginTests
         Assert.Null(ElixirNilOrigin.Read(type, message, rawText, line));
     }
 
+    private const string MapGetsDefault = "Map.get, for one, gives nil for a key the map does not have, unless it is given a third argument to give back instead.";
+
+    /// <summary>What to do about a map given nil, said in the line's own names: the one it reads from, or each when it reads from more than one.</summary>
+    [Theory]
+    [InlineData("IO.puts(String.upcase(member.name))", 4,
+        "Check `member` is not nil before line 4 reads `name` from it - `if !is_nil(member) do ... end` - or find where `member` was given nil and give it a map there. " + MapGetsDefault)]
+    [InlineData("age = Map.get(member, :age)", 6,
+        "Check `member` is not nil before line 6 passes it to `Map.get` - `if !is_nil(member) do ... end` - or find where `member` was given nil and give it a map there. " + MapGetsDefault)]
+    [InlineData("IO.puts(Team.find_member(members, \"Grace\").age)", 9,
+        "Check what `Team.find_member` gave back is not nil before line 9 reads `age` from it, or find why `Team.find_member` gave back nil.")]
+    [InlineData("IO.puts(Keyword.get(options, :user).name)", 3,
+        "Check what `Keyword.get` gave back is not nil before line 3 reads `name` from it, or give `Keyword.get` a third argument, which it gives back in place of nil when the key is not there.")]
+    [InlineData("IO.puts(first.name <> second.name)", 3,
+        "Line 3 reads from `first` and `second` - Elixir says a map was needed and it was given nil, not which of these held it. Check each is not nil before it is read from, or find where it was given nil and give it a map there. " + MapGetsDefault)]
+    [InlineData("IO.puts(member.name <> \" \" <> member.address.city)", 5,
+        "Line 5 reads from `member` and `member.address` - Elixir says a map was needed and it was given nil, not which of these held it. Check each is not nil before it is read from, or find where it was given nil and give it a map there. " + MapGetsDefault)]
+    [InlineData("IO.puts(left.x + middle.y + right.z)", 7,
+        "Line 7 reads from `left`, `middle` and `right` - Elixir says a map was needed and it was given nil, not which of these held it. Check each is not nil before it is read from, or find where it was given nil and give it a map there. " + MapGetsDefault)]
+    public void AMapGivenNilIsFixedInTheLinesOwnNames(string line, int lineNumber, string fix)
+    {
+        Assert.Equal(fix, ElixirNilOrigin.FixInTheLinesNames("BadMapError", "expected a map, got:", MapNil, line, lineNumber));
+    }
+
+    /// <summary>
+    /// A map read some other way - a module attribute, a map update, Map.merge given two, map_size, a pipe into Map.get,
+    /// Map.has_key?, a call's result read on, &amp;1 - a value that is not nil, and an error that is not a map given one: the
+    /// guide's own words are used.
+    /// </summary>
+    [Theory]
+    [InlineData("BadMapError", MapNil, "IO.puts(@config.name)")]
+    [InlineData("BadMapError", MapNil, "IO.puts(%{member | age: 37}.age)")]
+    [InlineData("BadMapError", MapNil, "both = Map.merge(defaults, given)")]
+    [InlineData("BadMapError", MapNil, "IO.puts(map_size(member))")]
+    [InlineData("BadMapError", MapNil, "found |> Map.get(:name) |> IO.puts()")]
+    [InlineData("BadMapError", MapNil, "IO.puts(Map.has_key?(member, :name))")]
+    [InlineData("BadMapError", MapNil, "IO.puts(List.first(rows).address.city)")]
+    [InlineData("BadMapError", MapNil, "Enum.each(rows, &IO.puts(&1.name))")]
+    [InlineData("BadMapError", MapNil, "IO.puts(nil.name)")]
+    [InlineData("BadMapError", "** (BadMapError) expected a map, got:\n\n    5\n", "IO.puts(member.name)")]
+    [InlineData("KeyError", "", "IO.puts(member.name)")]
+    public void AMapReadSomeOtherWayKeepsTheGuidesWords(string type, string rawText, string line)
+    {
+        var message = type == "BadMapError" ? "expected a map, got:" : "key :name not found in: %{age: 36}";
+        Assert.Null(ElixirNilOrigin.FixInTheLinesNames(type, message, rawText, line, 1));
+    }
+
     /// <summary>A do and a fn each open a block and an end closes one - not do:, a block written on one line.</summary>
     [Theory]
     [InlineData("  def find(members, name) do", 1)]
