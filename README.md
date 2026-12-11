@@ -1803,7 +1803,14 @@ mean: 'print'?`, gcc's and clang's `did you mean` - that is the change, made on 
 or to the compiler, rather than to a rule of Axiom's. Every fix is made in a copy and checked by the compiler or interpreter, and
 only offered if that passes. The copy is then run - built first, for C, C++ and Java - and the fix is said to be verified
 only when the copy ran without the failure; a copy that could not be built or started is said to be that, never taken as
-a pass.
+a pass. A whole number divided by zero gets an answer for when the divisor is zero, the change that says what an empty
+case should give. In C and C++ the line is the one AddressSanitizer names as `int-divide-by-zero`, since Windows stops
+the program without a word, and the division is given `?:` as in C# and Java. Go has no `?:`, so a `return` gets an `if`
+that returns 0 first, and an assignment an `if` that gives the name 0 - declared first, with its type, when the line
+declared it; a division anywhere else on a Go line, such as inside a call, is left as it is. The answer takes in the
+whole dividend, as the language works the line out: `total * 100 / count` becomes `(count == 0 ? 0 : total * 100 /
+count)`, never `total * (count == 0 ? 0 : 100 / count)`, and a divisor that is only part of what is written, such as
+`static_cast<int>(marks.size())`, is left as it is.
 
 The **logic check** reads the code for mistakes that compile and then give the wrong answer: `answer == "yes" or "y"`,
 `total = 0` inside the loop that adds to it, `Console.Read()` used as a number, removing items while counting up through
@@ -2680,10 +2687,10 @@ Python, Java and C# are checked most thoroughly.
 | Python | 91 | 117 | 41 |
 | Java | 67 | 104 | 51 |
 | C# | 52 | 91 | 49 |
-| C | 46 | 69 | 39 |
+| C | 47 | 69 | 39 |
 | C++ | 46 | 85 | 39 |
 | JavaScript | 44 | 95 | 16 |
-| Go | 38 | 67 | 18 |
+| Go | 39 | 67 | 18 |
 | Scala | 6 | 68 | 28 |
 | OCaml | 6 | 28 | 26 |
 | Rust | 7 | 56 | 33 |
@@ -2753,7 +2760,7 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 1. **Builds and runs it** with its own compiler or interpreter - the time chosen in Settings for each run, a minute
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
-2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 547 fix rules across the languages; an error
+2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 549 fix rules across the languages; an error
    past the twelfth is listed without one.
 3. **Reads the code for logic mistakes** with 1,223 logic checks, each written for one language or several - the table
    above counts each language's - over at most 200 of the program's files, and says which of a Python, JavaScript or

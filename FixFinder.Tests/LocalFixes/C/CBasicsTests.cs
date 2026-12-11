@@ -87,6 +87,12 @@ public class CBasicsTests : IDisposable
     [InlineData("c-struct-semicolon", "app.c", "gcc", null, "expected ';', identifier or '(' before 'int'", "struct parcel { int weight; }\nint main(void) {\n", 2, "compile error", "struct parcel { int weight; };")]
     [InlineData("c-struct-semicolon", "app.c", "gcc", null, "expected ';', identifier or '(' before 'int'", "int f(void) { return 1; }\nint main(void) {\n", 2, "compile error", null)]
     [InlineData("c-nearest-name", "app.c", "msvc", "C2039", "'wieght': is not a member of 'Parcel'", "typedef struct { int weight; } Parcel;\nint main(void) {\n    Parcel p = { 4 };\n    return p.wieght;\n}\n", 4, "compile error", "    return p.weight;")]
+    [InlineData("c-division-guard", "app.c", "gcc", null, "int-divide-by-zero on unknown address 0x7ff61f8710d0", "int average(const int marks[], int count) {\n    int total = 0;\n    return total / count;\n}\n", 3, "int-divide-by-zero", "    return (count == 0 ? 0 : total / count);")]
+    [InlineData("c-division-guard", "app.c", "gcc", null, "int-divide-by-zero on unknown address 0x7ff61f8710d0", "int percent(int part, int whole) {\n    int result = part * 100 / whole;\n    return result;\n}\n", 2, "int-divide-by-zero", "    int result = (whole == 0 ? 0 : part * 100 / whole);")]
+    [InlineData("c-division-guard", "app.cpp", "gcc", null, "int-divide-by-zero on unknown address 0x7ff61f8710d0", "int average(const std::vector<int>& marks, int total) {\n    int count = static_cast<int>(marks.size());\n    return total / count;\n}\n", 3, "int-divide-by-zero", "    return (count == 0 ? 0 : total / count);")]
+    [InlineData("c-division-guard", "app.cpp", "gcc", null, "int-divide-by-zero on unknown address 0x7ff61f8710d0", "int average(const std::vector<int>& marks, int total) {\n    return total % (int)marks.size();\n}\n", 2, "int-divide-by-zero", null)]
+    [InlineData("c-division-guard", "app.cpp", "gcc", null, "int-divide-by-zero on unknown address 0x7ff61f8710d0", "int average(const std::vector<int>& marks, int total) {\n    return total / static_cast<int>(marks.size());\n}\n", 2, "int-divide-by-zero", null)]
+    [InlineData("c-division-guard", "app.c", "gcc", null, "stack-buffer-overflow on address 0x00ad0acff76c", "int average(const int marks[], int count) {\n    int total = 0;\n    return total / count;\n}\n", 3, "stack-buffer-overflow", null)]
     public void EachConstructGetsItsFixOrARefusal(
         string rule, string fileName, string language, string? code, string message, string source, int line, string type, string? expected)
     {
@@ -170,6 +176,7 @@ public class CBasicsTests : IDisposable
 
             data.Add("asan", "double free", "#include <stdlib.h>\nint main(void) {\n    int *p = malloc(sizeof(int));\n    free(p);\n    free(p);\n    return 0;\n}\n", "c-double-free", "free(p);\n    return 0;", "free(p);\n    free(p);");
             data.Add("asan", "loop past the end of an array", "#include <stdio.h>\nint main(void) {\n    int values[3];\n    for (int i = 0; i <= 100000; i++) values[i] = i;\n    printf(\"%d\\n\", values[0]);\n    return 0;\n}\n", "c-array-bound-loop", "for (int i = 0; i < 3; i++)", null);
+            data.Add("asan", "average of no marks", "#include <stdio.h>\nint average(const int marks[], int count) {\n    int total = 0;\n    for (int i = 0; i < count; i++) {\n        total += marks[i];\n    }\n    return total / count;\n}\nint main(void) {\n    int marks[1];\n    printf(\"%d\\n\", average(marks, 0));\n    return 0;\n}\n", "c-division-guard", "return (count == 0 ? 0 : total / count);", "return total / count;");
 
             return data;
         }

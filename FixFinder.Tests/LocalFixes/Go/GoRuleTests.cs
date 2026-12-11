@@ -40,6 +40,7 @@ public class GoRuleTests : IDisposable
         LocalFixEngine.Rules.Single(r => r.Id == rule).Propose(new LocalFixContext { Error = error, Others = others ?? [], SourceRoot = _temp.Path });
 
     private const string Main = "package main\n\nimport \"fmt\"\n\nfunc main() {\n";
+    private const string DivideByZero = "runtime error: integer divide by zero";
     private const string NilMapInStruct = "package main\n\nimport \"fmt\"\n\ntype Counter struct {\n\tcounts map[string]int\n}\n\nfunc main() {\n\tc := Counter{}\n\tc.counts[\"a\"]++\n\tfmt.Println(c.counts)\n}\n";
 
     [Theory]
@@ -92,7 +93,16 @@ public class GoRuleTests : IDisposable
     [InlineData("go-index-loop", "runtime error", "runtime error: index out of range [3] with length 3", "package main\n\nfunc main() {\n\titems := []int{1, 2, 3}\n\tfor i := 0; i <= len(items); i++ {\n\t\tprintln(items[i])\n\t}\n}\n", 6, "\tfor i := 0; i < len(items); i++ {")]
     [InlineData("go-nil-map", "panic", "assignment to entry in nil map", "package main\n\nfunc main() {\n\tvar ages map[string]int\n\tages[\"Ada\"] = 36\n}\n", 5, "\tages := make(map[string]int)")]
     [InlineData("go-nil-map", "panic", "assignment to entry in nil map", NilMapInStruct, 11, "\tc := Counter{counts: make(map[string]int)}")]
-    public void EachPanicGetsItsFix(string rule, string type, string message, string source, int line, string expected)
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc average(marks []int) int {\n\ttotal := 0\n\treturn total / len(marks)\n}\n", 5, "\tif len(marks) == 0 {|\t\treturn 0|\t}|\treturn total / len(marks)")]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc average(marks []int) int {\n    total := 0\n    return total * 100 / len(marks)\n}\n", 5, "    if len(marks) == 0 {|        return 0|    }|    return total * 100 / len(marks)")]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc main() {\n\tmarks := []int{}\n\ttotal := 0\n\taverage := total / len(marks)\n\tprintln(average)\n}\n", 6, "\tvar average int|\tif len(marks) != 0 {|\t\taverage = total / len(marks)|\t}")]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc share(total, people int64) int64 {\n\teach := total % people\n\treturn each\n}\n", 4, "\tvar each int64|\tif people != 0 {|\t\teach = total % people|\t}")]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc main() {\n\tvar average int\n\ttotal, count := 10, 0\n\taverage = total / count\n\tprintln(average)\n}\n", 6, "\tif count == 0 {|\t\taverage = 0|\t} else {|\t\taverage = total / count|\t}")]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nimport \"fmt\"\n\nfunc main() {\n\ttotal, count := 10, 0\n\tfmt.Println(total / count)\n}\n", 7, null)]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc average(marks []int) (int, error) {\n\ttotal := 0\n\treturn total / len(marks), nil\n}\n", 5, null)]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc main() {\n\tvalues := []int{}\n\tget := func() int {\n\t\treturn 10 / len(values)\n\t}\n\tprintln(get())\n}\n", 6, null)]
+    [InlineData("go-division-guard", "runtime error", DivideByZero, "package main\n\nfunc main() {\n\tmarks := []int{}\n\tcount := tally(marks)\n\taverage := sum(marks) / count\n\tprintln(average)\n}\n", 6, null)]
+    public void EachPanicGetsItsFix(string rule, string type, string message, string source, int line, string? expected)
     {
         var file = Write("app.go", source);
         var fix = Fix(rule, Error(type, message, file, line));
