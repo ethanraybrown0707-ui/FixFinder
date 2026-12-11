@@ -4,6 +4,7 @@ using FixFinder.Core.Checking;
 using FixFinder.Core.Checking.Guides;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Http;
+using FixFinder.Core.Reporting;
 using FixFinder.Core.Sources;
 using Xunit.Abstractions;
 
@@ -147,6 +148,10 @@ public class PowerShellLiveTests(ITestOutputHelper output) : IDisposable
         Assert.Equal((FindingKind.Runtime, line), (found.Kind, found.Line!.Value));
         Assert.StartsWith("It printed an error and carried on: ", found.Title, StringComparison.Ordinal);
         Assert.Equal(changedTo, found.Fix?.NewLines.Single());
+
+        // The script carried on past the error, so the copy with the change is said not to print it - never not to stop with it.
+        var ran = Assert.Single(found.Verified.Steps, step => step.Stage == VerificationStage.Ran);
+        Assert.StartsWith("The copy ran and did not print ", ran.Detail, StringComparison.Ordinal);
         Assert.Equal(fixedPrints, await RunAsync(powershell, Changed(code, found), $"printed{code.Length}"));
     }
 
@@ -161,6 +166,29 @@ public class PowerShellLiveTests(ITestOutputHelper output) : IDisposable
         var printed = report.Findings.Where(finding => finding.Kind == FindingKind.Runtime).OrderBy(finding => finding.Line).ToList();
         Assert.Equal(new int?[] { 2, 4 }, printed.Select(finding => finding.Line));
         Assert.Equal(["InvokeMethodOnNull", "RuntimeException"], printed.Select(finding => finding.Error?.ErrorCode));
+
+        // The script carried on past both, and printed "end": neither is said to have stopped it.
+        Assert.All(printed, finding => Assert.True(finding.CarriedOn));
+        Assert.Equal("The program printed this on line 2, and carried on: RuntimeException: You cannot call a method on a null-valued expression.",
+            FindingLayout.Cause(printed[0]));
+        Assert.All(printed, finding => Assert.Equal("The program was run and printed this here, and carried on.", Evidence.For(finding)));
+    }
+
+    /// <summary>An error the script carried on past is said as printed, and the throw that then stopped it as where it stopped.</summary>
+    [Fact]
+    public async Task AnErrorItCarriedOnPastIsToldApartFromTheThrowThatStoppedIt()
+    {
+        if (PowerShell() is null) return;
+
+        var report = await CheckAsync(Write(Path.Combine("carried", "main.ps1"),
+            "$found = $null\nWrite-Output $found.ToUpper()\nthrow \"the list was empty\"\n"));
+
+        var printed = report.Findings.Where(finding => finding.Kind == FindingKind.Runtime).OrderBy(finding => finding.Line).ToList();
+        Assert.Equal(new int?[] { 2, 3 }, printed.Select(finding => finding.Line));
+        Assert.Equal((true, false), (printed[0].CarriedOn, printed[1].CarriedOn));
+        Assert.StartsWith("The program printed this on line 2, and carried on: ", FindingLayout.Cause(printed[0]), StringComparison.Ordinal);
+        Assert.Equal("The program stopped on line 3 with RuntimeException: the list was empty.", FindingLayout.Cause(printed[1]));
+        Assert.Equal("The program was run and stopped here.", Evidence.For(printed[1]));
     }
 
     [Theory]

@@ -759,7 +759,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         if (cause is not null && traced.Fix is null && guard is not null)
         {
-            var verified = await FixRun.CheckAsync(Verification.NotTested, source, guard, error, Expected, cancellationToken, chosen, spec.StandardInput);
+            var verified = await FixRun.CheckAsync(Verification.NotTested, source, guard, error, Expected, cancellationToken, chosen, spec.StandardInput, stopped.CarriedOn);
 
             // Kept only when a copy with the check in it ran without the error: a check that moves the crash somewhere else is no fix.
             if (verified.ResultOf(VerificationStage.Ran) == StageResult.Passed)
@@ -1146,6 +1146,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Add(FindingFactory.FromError(warning, FindingKind.Runtime, Severity.Warning, Confidence.Certain, chosen, fix) with
             {
                 Title = $"It printed {CarriedOnPast.WhatItWas(warning) ?? "a warning"} and carried on: {warning.Message ?? FindingFactory.TitleOf(warning)}",
+                CarriedOn = true,
             });
         }
     }
@@ -1933,6 +1934,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Add(FindingFactory.FromError(error, kind, finishedNormally ? Severity.Warning : Severity.Error, Confidence.Certain, chosen, local) with
             {
                 Title = kind != FindingKind.Runtime ? FindingFactory.TitleOf(error) : RunTitle(error, outcome.Run),
+                CarriedOn = finishedNormally && error.ExceptionType != JavaStackTraceParser.LauncherError,
                 RanWith = kind == FindingKind.Runtime && launch.Spec is { } spec
                     ? new RunGiven(Path.GetFileName(launch.ShownFile ?? chosen), spec.ProgramArguments, spec.StandardInput)
                     : null,
@@ -2983,7 +2985,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             // The copy runs from the file the program was run from, whichever of its files the fix is in.
             var verified = await FixRun.CheckAsync(finding.Verified, FixFile(finding.Fix!.File)!, finding.Fix, finding.Error, Expected, stop,
-                _launch?.ChosenFile, _launch?.Spec?.StandardInput);
+                _launch?.ChosenFile, _launch?.Spec?.StandardInput, finding.CarriedOn);
             return verified.WasTested ? verified : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -3066,6 +3068,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static Finding Joined(Finding better, Finding other) => better with
     {
         Error = better.Error ?? other.Error,
+        CarriedOn = better.Error is not null ? better.CarriedOn : other.CarriedOn,
         RanWith = better.RanWith ?? other.RanWith,
         FoundBy = better.FoundBy ?? other.FoundBy,
         Witness = better.Witness ?? other.Witness,

@@ -86,6 +86,12 @@ public sealed record Finding
 
     public ParsedError? Error { get; init; }
 
+    /// <summary>
+    /// Whether the program printed the error and carried on, rather than stopping on it: a PHP or Perl warning, an error
+    /// PowerShell printed as the script went on, or an exception printed by a run that went on to end with success.
+    /// </summary>
+    public bool CarriedOn { get; init; }
+
     /// <summary>What the program's own run was given, for a finding that run made - so how to make it happen can be said.</summary>
     public RunGiven? RanWith { get; init; }
 

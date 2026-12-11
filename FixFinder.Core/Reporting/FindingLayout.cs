@@ -77,14 +77,16 @@ public static class FindingLayout
 
     /// <summary>
     /// What the compiler or the run said of the finding, where and in the language's own words - "The program stopped on line
-    /// 10 with TypeError: ..." - or null when neither said anything readable of it.
+    /// 10 with TypeError: ..." - or null when neither said anything readable of it. An error the program printed and carried
+    /// on past is said as that: "The program printed this on line 3, and carried on: ...".
     /// </summary>
     public static string? ErrorSeen(Finding finding)
     {
         if (finding.Error is not { } error || Said(error) is not { } said) return null;
+        if (finding.Kind == FindingKind.Syntax) return $"The compiler refused the code {Where(finding)}: {said}";
 
-        return finding.Kind == FindingKind.Syntax
-            ? $"The compiler refused the code {Where(finding)}: {said}"
+        return finding.CarriedOn
+            ? $"The program printed this{(Where(finding) is { Length: > 0 } where ? " " + where : "")}, and carried on: {said}"
             : $"The program stopped {Where(finding)} with {said}";
     }
 

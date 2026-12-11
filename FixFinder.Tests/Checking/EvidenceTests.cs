@@ -61,6 +61,20 @@ public class EvidenceTests
         Assert.Equal("Likely (pattern only)", Evidence.Labelled(Finding()));
     }
 
+    /// <summary>
+    /// An error the program printed and carried on past - a PHP warning, an error PowerShell printed as the script went on -
+    /// is said as that, and never as where the run stopped.
+    /// </summary>
+    [Fact]
+    public void AnErrorTheProgramCarriedOnPastIsNotSaidToHaveStoppedIt()
+    {
+        var stopped = Evidence.For(Finding(FindingKind.Runtime, error: Said()));
+        var carriedOn = Evidence.For(Finding(FindingKind.Runtime, error: Said()) with { CarriedOn = true });
+
+        Assert.Equal("The program was run and stopped here.", stopped);
+        Assert.Equal("The program was run and printed this here, and carried on.", carriedOn);
+    }
+
     [Fact]
     public void ARunThatBrokeExactlyAsPredictedIsTheStrongestThingThereIs()
     {

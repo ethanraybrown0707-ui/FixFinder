@@ -31,6 +31,10 @@ public static class FixRun
     /// What was typed into the program when it failed: a copy run with nothing typed would stop at its first read, before it
     /// reached what the fix changed, so the plain run is given the same.
     /// </param>
+    /// <param name="carriedOn">
+    /// Whether the program printed the original error and carried on past it, rather than stopping on it - a PHP warning, an
+    /// error PowerShell printed - so the copy's run is said as printing it again, or not.
+    /// </param>
     public static async Task<Verification> CheckAsync(
         Verification sofar,
         SourceFile source,
@@ -39,7 +43,8 @@ public static class FixRun
         ExpectedBehaviour? expected,
         CancellationToken cancellationToken,
         string? program = null,
-        string? typed = null)
+        string? typed = null,
+        bool carriedOn = false)
     {
         if (fix.ApplyTo(source) is not { } changed) return sofar;
 
@@ -65,7 +70,7 @@ public static class FixRun
                 return sofar.With(VerificationStage.Ran, StageResult.Skipped, "There was nothing on this machine to run it with.");
             }
 
-            return await JudgeAsync(sofar, plan, original, expected, cancellationToken, typed);
+            return await JudgeAsync(sofar, plan, original, expected, cancellationToken, typed, carriedOn);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -183,7 +188,8 @@ public static class FixRun
     }
 
     internal static async Task<Verification> JudgeAsync(
-        Verification sofar, LaunchPlan plan, ParsedError? original, ExpectedBehaviour? expected, CancellationToken cancellationToken, string? typed = null)
+        Verification sofar, LaunchPlan plan, ParsedError? original, ExpectedBehaviour? expected, CancellationToken cancellationToken, string? typed = null,
+        bool carriedOn = false)
     {
         var runner = new TargetRunner(new ParserRegistry());
 
@@ -227,9 +233,13 @@ public static class FixRun
 
             if (run.Error is { } still)
             {
-                return sofar.With(VerificationStage.Ran, StageResult.Failed, Same(still, original)
-                    ? $"The copy still stopped with {Name(still)}."
-                    : $"The copy stopped with a different error: {Name(still)}.");
+                return sofar.With(VerificationStage.Ran, StageResult.Failed, (Same(still, original), carriedOn) switch
+                {
+                    (true, false) => $"The copy still stopped with {Name(still)}.",
+                    (true, true) => $"The copy still printed {Name(still)}.",
+                    (false, false) => $"The copy stopped with a different error: {Name(still)}.",
+                    (false, true) => $"The copy printed a different error: {Name(still)}.",
+                });
             }
 
             // A crash the runtime printed nothing readable about is still a crash.
@@ -245,6 +255,7 @@ public static class FixRun
         var ran = sofar.With(VerificationStage.Ran, StageResult.Passed,
             original is null ? "The copy ran to the end without failing."
             : IsCompilersOwn(original) ? "The copy built, and ran without stopping with an error."
+            : carriedOn ? $"The copy ran and did not print {Name(original)} the way it did before."
             : $"The copy ran and did not stop with {Name(original)} the way it did before.");
 
         if (!checkingOutput)

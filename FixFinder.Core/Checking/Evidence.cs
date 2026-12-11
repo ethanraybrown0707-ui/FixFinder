@@ -33,7 +33,7 @@ public static class Evidence
         }
         else if (finding.Error is not null)
         {
-            parts.Add("the program was run and stopped here");
+            parts.Add(finding.CarriedOn ? "the program was run and printed this here, and carried on" : "the program was run and stopped here");
         }
         else if (finding.RuleId == "wrong-output")
         {

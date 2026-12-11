@@ -159,6 +159,9 @@ public class PhpLiveTests(ITestOutputHelper output) : IDisposable
         Assert.All(warned, finding => Assert.Equal((FindingKind.Runtime, Severity.Warning), (finding.Kind, finding.Severity)));
         Assert.Equal(["It printed a warning and carried on: Undefined array key \"Bob\"", "It printed a warning and carried on: Undefined array key \"Cy\""],
             warned.Select(finding => finding.Title));
+        Assert.All(warned, finding => Assert.True(finding.CarriedOn));
+        Assert.All(warned, finding => Assert.StartsWith($"The program printed this on line {finding.Line}, and carried on: ",
+            Core.Reporting.FindingLayout.Cause(finding), StringComparison.Ordinal));
     }
 
     /// <summary>
