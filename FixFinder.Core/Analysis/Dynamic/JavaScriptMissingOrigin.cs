@@ -129,6 +129,12 @@ public static partial class JavaScriptMissingOrigin
     /// <summary>How JavaScript writes what following a missing value needs: its functions, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class JavaScriptDialect : BraceDialect
     {
+        /// <summary>An arrow function's =&gt;, or function and its parameters, before the { of its body.</summary>
+        [GeneratedRegex(@"(?:=>\s*|(?<![\w$])function\b[^{};]*)$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         [GeneratedRegex(@"^\s*(?:export\s+(?:default\s+)?)?(?:async\s+)?function\s*\*?\s*(?<name>[A-Za-z_$][\w$]*)\s*\((?<parameters>[^)]*)\)\s*(?::[^{]+)?\{?\s*$")]
         private static partial Regex FunctionDeclaration();
 

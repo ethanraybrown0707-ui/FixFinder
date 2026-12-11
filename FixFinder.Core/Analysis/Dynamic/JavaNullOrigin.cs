@@ -85,6 +85,12 @@ public static partial class JavaNullOrigin
     /// <summary>How Java writes what following a null needs: its methods, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class JavaDialect : BraceDialect
     {
+        /// <summary>A lambda's -&gt;, before the { of its body.</summary>
+        [GeneratedRegex(@"->\s*$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         [GeneratedRegex(@"^\s*(?:(?:public|private|protected|static|final|synchronized|abstract|native)\s+)*(?:<[^>]+>\s+)?[\w.$<>\[\],? ]+\s+(?<name>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)\s*(?:throws\s+[\w.,\s]+)?\{?\s*$")]
         private static partial Regex MethodHeader();
 

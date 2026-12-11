@@ -73,6 +73,12 @@ public static partial class DartNullOrigin
     /// <summary>How Dart writes what following a null needs: its functions and methods, what sets a variable, and a printed line.</summary>
     private sealed partial class DartDialect : BraceDialect
     {
+        /// <summary>A function's parameters with nothing named before them - forEach((member) {, = (int x) { - before the { of its body.</summary>
+        [GeneratedRegex(@"(?:^|[(,=:]\s*)\([^()]*\)\s*(?:async\s*)?$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         /// <summary>A function or method with a body in braces: Member? findMember(List&lt;Member&gt; members, int id) {.</summary>
         [GeneratedRegex(@"^\s*(?:(?:static|external)\s+)*(?:[\w.]+(?:<[^()]*>)?\??\s+)?(?<name>[A-Za-z_$][\w$]*)\s*(?:<[^()]*>)?\s*\((?<parameters>[^)]*)\)\s*(?:async\*?|sync\*)?\s*\{\s*$")]
         private static partial Regex FunctionHeader();

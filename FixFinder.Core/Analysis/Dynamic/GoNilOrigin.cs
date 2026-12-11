@@ -76,6 +76,12 @@ public static partial class GoNilOrigin
     /// <summary>How Go writes what following a nil needs: its functions and methods, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class GoDialect : BraceDialect
     {
+        /// <summary>func and its parameters, before the { of a function literal's body.</summary>
+        [GeneratedRegex(@"(?<!\w)func\b[^{};]*$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         /// <summary>func name(...) result {, or a method's func (s *Shelf) name(...) result {.</summary>
         [GeneratedRegex(@"^\s*func\s+(?:\([^)]*\)\s*)?(?<name>[A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)?\((?<parameters>[^)]*)\)[^{]*\{\s*$")]
         private static partial Regex FunctionHeader();

@@ -1759,6 +1759,28 @@ value cannot be told from what the copy printed, so it is not said; nor is it fo
 parameter when the caller sets it on such a line. `*best = ...` in C or Go writes where `best` points, and is not such a
 line.
 
+The copy prints at the returns that start a line in a function's own blocks - its ifs, elses, loops, switches, trys,
+catches and finallys, and in Ruby a `do ... end` block, whose return gives back from the method. A return in a function
+written inside it gives back from that function instead: the arrow function or `function` given to `forEach` in
+JavaScript or TypeScript, a Java lambda's `->`, C#'s `=>` and `delegate`, Go's `func`, a PHP closure, Perl's `sub` with
+no name, a Dart function given to a call, Lua's `function(a, b)`, and Ruby's `lambda`, `->` and `define_method` with a
+`do ... end` block. So when a function's only return is in one, as in
+
+```js
+function findMember(members, wanted) {
+  members.forEach((member) => {
+    if (member.name === wanted) {
+      return member;
+    }
+  });
+}
+```
+
+the finding says `findMember` reached its end without a return of its own, and that line 4's gives back from the function
+on line 2, not from `findMember`. A return after other code on its line - `if (count($members) == 0) { return null; }` -
+or in a block that is none of these, such as a Rust closure, is not printed at all; while a function has one, a call
+that printed no return is said only to have given back the missing value, since it may have run that return.
+
 In Java, JavaScript, TypeScript and C#, a method called on an object - `shelf.longest()` - is followed into the method
 when the file declares the object as one of its own classes, as `Shelf shelf = new Shelf();` does, and the method is in
 that class; a method of a list, a Map or any class the file does not have is not. The call has to be all the line gives:

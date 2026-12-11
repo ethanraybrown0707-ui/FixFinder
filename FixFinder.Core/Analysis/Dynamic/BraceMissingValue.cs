@@ -154,6 +154,15 @@ internal abstract partial class BraceDialect
     /// </summary>
     public virtual bool GivesAFunction(string masked) => FunctionAfterEquals().IsMatch(masked);
 
+    /// <summary>
+    /// Whether the code before a block's { makes the block the body of a function written inside another - Java's x -&gt; {,
+    /// JavaScript's (x) =&gt; { and function (x) {, Go's func(x int) { - so a return in it gives back from that function, not
+    /// from the one it is written in. False where the language has none the dialect can tell: a return in such a block is
+    /// then not printed, and what the function gave back is not said to come from it. For a language whose blocks end with a
+    /// word, the line that opens the block.
+    /// </summary>
+    public virtual bool OpensAFunctionBody(string before) => false;
+
     [GeneratedRegex(@"(?<![=!<>])=(?![=>])\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*(?::[^=]*)?(?:=>|->)|[A-Za-z_$][\w$]*\s*(?:=>|->))")]
     private static partial Regex FunctionAfterEquals();
 
@@ -726,11 +735,25 @@ internal static class BraceMissingValue
                 evidence.Add($"{Code(function.Name)}, called from line {calledFrom}, ended on line {returned}, and what it gave back was {value}.");
                 whatToChange = $"Decide what {Code(function.Name)} should give back on line {returned}, and whether its callers expect {value}.";
             }
-            else if (dialect.ReachingTheEndGives is { } endGives && endGives == value)
+            else if (dialect.ReachingTheEndGives is { } endGives && endGives == value && !code.ReturnsWhereNothingIsPrinted(function))
             {
                 steps.Add($"{Code(function.Name)} reached its end without a return, and a function that does gives back {endGives}.");
-                evidence.Add($"{Code(function.Name)}, called from line {calledFrom}, reached its end without running a return.");
                 whatToChange = $"Give {Code(function.Name)} a return at its end, for when it gets there.";
+
+                // A return in a function written inside it - the function given to forEach - gives back only from that function.
+                var within = code.ReturnsOfFunctionsWithin(function).ToList();
+                foreach (var (line, openedOn) in within)
+                {
+                    steps.Add($"Line {line}, {Code(code.Text(line))}, is in a function written inside {Code(function.Name)}, on line {openedOn}, " +
+                              $"so it gives back from that function, not from {Code(function.Name)}.");
+                }
+
+                evidence.Add($"{Code(function.Name)}, called from line {calledFrom}, reached its end without running a return{(within.Count > 0 ? " of its own" : "")}.");
+                if (within.Count > 0)
+                {
+                    whatToChange = $"Give {Code(function.Name)} a return of its own for what it should give back: the return on line {within[0].Line} " +
+                                   $"gives back only from the function on line {within[0].OpenedOn}.";
+                }
             }
             else
             {
@@ -864,6 +887,14 @@ internal static class BraceMissingValue
     }
 }
 
+/// <summary>What a return gives back from: the function it is written in, a function written inside that one, or a block that cannot be told.</summary>
+internal enum ReturnFrom
+{
+    TheFunction,
+    AFunctionInside,
+    Untold,
+}
+
 /// <summary>A file's lines, read once: where its functions are, and what sets, returns and decides in each.</summary>
 internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<string> lines, IReadOnlyList<string> masked)
 {
@@ -872,6 +903,18 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
 
     [GeneratedRegex(@"^\s*return\s+(?<name>[A-Za-z_$][\w$]*)\s*;?\s*$")]
     private static partial Regex ReturnedVariable();
+
+    /// <summary>The word return, wherever it is on a line.</summary>
+    [GeneratedRegex(@"(?<![\w$])return\b")]
+    private static partial Regex ReturnWord();
+
+    /// <summary>A statement whose block runs as part of the function it is in: an if, else, loop, switch, try, catch, finally and the like.</summary>
+    [GeneratedRegex(@"^(?:else|if|elseif|elsif|unless|for|foreach|while|until|do|loop|switch|match|select|try|catch|finally|using|lock|synchronized|fixed|unsafe|checked|unchecked)\b")]
+    private static partial Regex ControlWordFirst();
+
+    /// <summary>A case or a default of a switch, whose block follows its colon.</summary>
+    [GeneratedRegex(@"^(?:case\b.*|default\s*):$")]
+    private static partial Regex CaseLabel();
 
     /// <summary>An else with its one statement after it on the same line - not an else if, or an else opening a block.</summary>
     [GeneratedRegex(@"^(?<before>\s*(?:\}\s*)?else\s+)(?!if\b|\{)\S")]
@@ -1081,7 +1124,152 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     public bool CallsItself(BraceFunction function) =>
         OwnLines(function).Any(line => Regex.IsMatch(masked[line - 1], $@"(?<![\w.$]){Regex.Escape(function.Name)}\s*\("));
 
-    public IEnumerable<int> Returns(BraceFunction function) => OwnLines(function).Where(line => ReturnStatement().IsMatch(masked[line - 1]));
+    /// <summary>
+    /// The lines of a function with a return the copy prints at: a return that starts its line, in the function's own blocks -
+    /// its ifs, elses, loops, switches, trys, catches and finallys - and not in a function written inside it.
+    /// </summary>
+    public IEnumerable<int> Returns(BraceFunction function) =>
+        OwnLines(function).Where(line => ReturnStatement().IsMatch(masked[line - 1]) && ReturnsFrom(function, line, ReturnColumn(line)).From == ReturnFrom.TheFunction);
+
+    /// <summary>
+    /// Whether the function has a return the copy does not print at - one after other code on its line, as in
+    /// <c>if (x) { return null; }</c>, or one in a block that cannot be told from a function's body - so a call that printed no
+    /// return may still have run one, and is not said to have reached the function's end.
+    /// </summary>
+    public bool ReturnsWhereNothingIsPrinted(BraceFunction function)
+    {
+        var printed = Returns(function).ToHashSet();
+
+        foreach (var line in OwnLines(function))
+        {
+            foreach (Match word in ReturnWord().Matches(masked[line - 1]))
+            {
+                var printedThere = printed.Contains(line) && word.Index == ReturnColumn(line);
+                if (!printedThere && ReturnsFrom(function, line, word.Index).From != ReturnFrom.AFunctionInside) return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The returns starting a line inside a function written within this one - the function given to forEach, a lambda - each
+    /// with the line that function opens on: they give back from that function, not from this one.
+    /// </summary>
+    public IEnumerable<(int Line, int OpenedOn)> ReturnsOfFunctionsWithin(BraceFunction function)
+    {
+        foreach (var line in OwnLines(function))
+        {
+            if (!ReturnStatement().IsMatch(masked[line - 1])) continue;
+            if (ReturnsFrom(function, line, ReturnColumn(line)) is (ReturnFrom.AFunctionInside, var openedOn)) yield return (line, openedOn);
+        }
+    }
+
+    /// <summary>Where the return that starts the line is.</summary>
+    private int ReturnColumn(int line) => masked[line - 1].Length - masked[line - 1].TrimStart().Length;
+
+    /// <summary>
+    /// What a return at the column of the line gives back from, told from the blocks around it, innermost first, out to the
+    /// function's own body: the function, when each is an if, else, loop, switch, try, catch or finally's, a case's, or a block
+    /// of its own; a function written inside it, when the first that is not one opens such a function, with the line it opens
+    /// on; untold, when it is any other. In a language whose blocks end with a word - Ruby's and Lua's end - the blocks are
+    /// counted line by line, and a return is the function's unless one of them opens a function: Lua's function(a, b), Ruby's
+    /// lambda; a return in Ruby's do ... end block gives back from the method.
+    /// </summary>
+    private (ReturnFrom From, int OpenedOn) ReturnsFrom(BraceFunction function, int line, int column)
+    {
+        if (dialect.BlocksEndWithAWord)
+        {
+            var opened = 0;
+            for (var above = line - 1; above > function.Header; above--)
+            {
+                opened += dialect.BlocksOpened(masked[above - 1]);
+                if (opened <= 0) continue;
+                if (dialect.OpensAFunctionBody(masked[above - 1])) return (ReturnFrom.AFunctionInside, above);
+                opened = 0;
+            }
+
+            return (ReturnFrom.TheFunction, function.Header);
+        }
+        if (BodyOpening(function) is not var (bodyLine, bodyColumn)) return (ReturnFrom.Untold, function.Header);
+
+        var depth = 0;
+        for (var at = line; at >= bodyLine; at--)
+        {
+            var code = masked[at - 1];
+            for (var index = (at == line ? column : code.Length) - 1; index >= 0; index--)
+            {
+                if (at == bodyLine && index <= bodyColumn) return (ReturnFrom.TheFunction, function.Header);
+
+                if (code[index] == '}') depth++;
+                else if (code[index] == '{' && depth > 0) depth--;
+                else if (code[index] == '{')
+                {
+                    var before = StatementBefore(at, index);
+                    if (dialect.OpensAFunctionBody(before)) return (ReturnFrom.AFunctionInside, at);
+                    if (!RunsAsPartOfTheFunction(before)) return (ReturnFrom.Untold, at);
+                }
+            }
+        }
+
+        return (ReturnFrom.TheFunction, function.Header);
+    }
+
+    /// <summary>Where the function's body opens: its {, on its header's line or the next, as the copy finds it - or null.</summary>
+    private (int Line, int Column)? BodyOpening(BraceFunction function)
+    {
+        for (var line = function.Header; line <= Math.Min(function.Header + 1, masked.Count); line++)
+        {
+            if (dialect.BodyStartsAfter(masked[line - 1]) is { } after && after > 0 && masked[line - 1][after - 1] == '{') return (line, after - 1);
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The code a block's { follows: the line's code before it - or, for a { on a line of its own, the line above - with the
+    /// lines above while its brackets are still open, as in an if whose condition runs over two lines.
+    /// </summary>
+    private string StatementBefore(int line, int column)
+    {
+        var code = masked[line - 1][..column];
+        var above = line - 1;
+
+        if (code.Trim().Length == 0)
+        {
+            while (above >= 1 && masked[above - 1].Trim().Length == 0) above--;
+            if (above < 1) return "";
+            code = masked[above - 1];
+            above--;
+        }
+
+        for (var added = 0; added < MostConditionLines && above >= 1 && code.Count(c => c == ')') > code.Count(c => c == '('); added++, above--)
+            code = masked[above - 1] + " " + code;
+
+        return code.Trim();
+    }
+
+    /// <summary>
+    /// Whether a block after this code runs as part of the function it is in: an if, else, loop, switch, try, catch or finally's,
+    /// a case's, or a block of its own - after a ;, a { or a }, or at the start.
+    /// </summary>
+    private static bool RunsAsPartOfTheFunction(string before)
+    {
+        var statement = before.TrimStart('}', ' ', '\t');
+        if (statement.Length == 0 || statement[^1] is ';' or '{' or '}') return true;
+        if (ControlWordFirst().IsMatch(statement) || CaseLabel().IsMatch(statement)) return true;
+
+        // After other code on the line - total = 0; if (x) { - the statement after the last ;, { or } outside brackets.
+        var depth = 0;
+        for (var index = statement.Length - 1; index >= 0; index--)
+        {
+            if (statement[index] is ')' or ']') depth++;
+            else if (statement[index] is '(' or '[') depth--;
+            else if (depth == 0 && statement[index] is ';' or '{' or '}') return RunsAsPartOfTheFunction(statement[(index + 1)..]);
+        }
+
+        return false;
+    }
 
     /// <summary>The variable a return gives back, when that is all it gives - return best; - or null.</summary>
     public string? ReturnedName(int line) =>

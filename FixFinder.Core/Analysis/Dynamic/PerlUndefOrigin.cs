@@ -76,6 +76,12 @@ public static partial class PerlUndefOrigin
     /// <summary>How Perl writes what following undef needs: its subs, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class PerlDialect : BraceDialect
     {
+        /// <summary>sub with no name, before the { of an anonymous sub's body.</summary>
+        [GeneratedRegex(@"(?<![\w$@%])sub\s*$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         [GeneratedRegex(@"^\s*sub\s+(?<name>[A-Za-z_]\w*)\s*\{?\s*$")]
         private static partial Regex SubHeader();
 
