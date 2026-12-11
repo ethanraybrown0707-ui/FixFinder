@@ -2689,10 +2689,10 @@ Python, Java and C# are checked most thoroughly.
 | Rust | 7 | 56 | 33 |
 | Ruby | 13 | 78 | 26 |
 | PHP | 16 | 74 | 18 |
-| Lua | 12 | 65 | 25 |
+| Lua | 12 | 66 | 26 |
 | Perl | 14 | 71 | 26 |
 | Dart | 16 | 63 | 23 |
-| Fortran | 13 | 49 | 19 |
+| Fortran | 13 | 50 | 20 |
 | PowerShell | 11 | 75 | 16 |
 | Elixir | 15 | 38 | 29 |
 | Erlang | 13 | 29 | 23 |

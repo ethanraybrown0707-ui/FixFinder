@@ -539,6 +539,16 @@ internal static class EveryLanguagePatternGuides
             "Count from the other end with length - 1 - i.",
             example);
 
+    private static GuideEntry MirrorIndexFromOne(string id, string example) =>
+        GuideFor([id], "The other end counted one short",
+            "In this language positions in a list or text run from 1 to its length - \"level\" has positions 1 to 5. The position " +
+            "matching i from the other end is length - i + 1, the last one when i is 1. length - i is one short: on the first pass " +
+            "it is position 4 of \"level\", the one before the last, and once i reaches the length it is 0, before the first.",
+            "A palindrome check says \"level\" is not one, and a list or text turned round leaves out its first item. Lua finds " +
+            "nothing at position 0 and carries on; a Fortran array stops the program there.",
+            "Count from the other end with length - i + 1.",
+            example);
+
     public static IReadOnlyList<GuideEntry> All { get; } =
     [
         ResultDropped("logic-c-result-discarded",
@@ -655,6 +665,22 @@ internal static class EveryLanguagePatternGuides
             same = Enum.all?(0..(String.length(word) - 1), fn i ->
               String.at(word, i) == String.at(word, String.length(word) - 1 - i)
             end)
+            """),
+        MirrorIndexFromOne("logic-lua-mirror-index",
+            """
+            for i = 1, #word do
+              if word:sub(i, i) ~= word:sub(#word - i + 1, #word - i + 1) then
+                same = false
+              end
+            end
+            """),
+        MirrorIndexFromOne("logic-fortran-mirror-index",
+            """
+            do i = 1, len(word)
+              if (word(i:i) /= word(len(word) - i + 1:len(word) - i + 1)) then
+                same = .false.
+              end if
+            end do
             """),
         ResetInLoop("logic-go-reset-in-loop",
             """
