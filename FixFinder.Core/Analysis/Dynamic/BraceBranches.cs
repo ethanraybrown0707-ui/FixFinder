@@ -34,6 +34,7 @@ internal static partial class BraceBranches
         ".lua" => LuaNilOrigin.Dialect,
         ".rb" => RubyNilOrigin.Dialect,
         ".pl" or ".pm" => PerlUndefOrigin.Dialect,
+        ".c" => CNullOrigin.Dialect,
         _ => null,
     };
 
@@ -72,6 +73,7 @@ internal static partial class BraceBranches
         {
             var names = NamesKnownAt(code, stoppedIn, point)
                 .Where(name => around.Where(decision => decision.PrintedFor == point && decision.Kind != BranchKind.Else).Any(decision => Reads(code.Masked[decision.Line - 1], name.Name)))
+                .Where(name => dialect.Shows(code.TypeOf(name.Name, name.Type, stoppedIn)))
                 .ToList();
             printed[point] = [.. names.Select(name => name.Name)];
 
@@ -90,7 +92,7 @@ internal static partial class BraceBranches
         if (dialect.BeforeTheFirstLine is { } first && Enumerable.Range(1, source.Lines.Count).FirstOrDefault(line => !source.Lines[line - 1].StartsWith("#!", StringComparison.Ordinal)) is > 0 and var firstLine)
             marks.AtTheStart(firstLine, first);
 
-        if (await FixRun.RunChangedAsync(source, marks.Lines, program, typed, cancellationToken) is not { } run) return null;
+        if (await FixRun.RunChangedAsync(source, marks.Lines, program, typed, cancellationToken, dialect.BuildsTheCopyWithACrashReport) is not { } run) return null;
         if (run.Error is not { } error || !stoppedTheSameWay(error) || LocalFixContext.OwnFrame(error)?.Line != crashLine) return null;
 
         var events = run.Lines.Select(line => line.Text.TrimEnd('\r', '\n'))

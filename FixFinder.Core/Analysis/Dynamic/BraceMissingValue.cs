@@ -55,6 +55,21 @@ internal abstract partial class BraceDialect
     /// <summary>An expression giving a parameter's value as text.</summary>
     public abstract string Shown(string type, string name);
 
+    /// <summary>Whether the copy can write a value of the type as text - every type, but a C struct, or a type a C file names for itself.</summary>
+    public virtual bool Shows(string type) => true;
+
+    /// <summary>
+    /// The type a line declares the name with when it gives it no value - C's <c>struct node *found;</c> - or null, for a
+    /// line that does not, or a language whose lines that give no value say nothing of the type.
+    /// </summary>
+    public virtual string? DeclaredType(string masked, string name) => null;
+
+    /// <summary>
+    /// Whether the copy is built with Axiom's crash report, which names where a program that stops without a word stopped -
+    /// C's, which Windows stops on a NULL pointer without one.
+    /// </summary>
+    public virtual bool BuildsTheCopyWithACrashReport => false;
+
     /// <summary>A line no change should make run only sometimes: a return, a declaration, a block's first line.</summary>
     public abstract Regex NotAStatementToSkip { get; }
 
@@ -210,7 +225,10 @@ internal static class BraceMissingValue
             // A function that gives back a variable - return best; - says what each line setting it gave it, so where the
             // missing value it gave back came from can be told. Written as any value is, since its type may hold no null.
             foreach (var (line, variable) in code.LinesSettingWhatItReturns(each))
-                marks.After(line, dialect.Print(dialect.Quoted($"{Marker} inner {line} ") + dialect.Joining + dialect.Shown(code.TypeOf(variable, "", each), variable)), dialect.StatementsEndInSemicolons);
+            {
+                if (code.TypeOf(variable, "", each) is var returnedType && !dialect.Shows(returnedType)) continue;
+                marks.After(line, dialect.Print(dialect.Quoted($"{Marker} inner {line} ") + dialect.Joining + dialect.Shown(returnedType, variable)), dialect.StatementsEndInSemicolons);
+            }
         }
 
         // Each if once, whichever function it is in, so how many times it was checked is counted once.
@@ -219,14 +237,17 @@ internal static class BraceMissingValue
 
         // The variable timeline: each value a variable is given where it stopped, printed after the line that gives it.
         foreach (var (line, variable, type) in code.LinesSettingAny(stoppedIn).Take(MostLinesFollowed))
-            marks.After(line, dialect.Print(dialect.Quoted($"{Marker} value {line} {variable}{Between}") + dialect.Joining + dialect.Shown(code.TypeOf(variable, type, stoppedIn), variable)),
+        {
+            if (code.TypeOf(variable, type, stoppedIn) is var heldType && !dialect.Shows(heldType)) continue;
+            marks.After(line, dialect.Print(dialect.Quoted($"{Marker} value {line} {variable}{Between}") + dialect.Joining + dialect.Shown(heldType, variable)),
                 dialect.StatementsEndInSemicolons);
+        }
 
         // Before everything else on its line, so it is there before any of the program runs: not on a #! line, which has to stay first.
         if (dialect.BeforeTheFirstLine is { } first && Enumerable.Range(1, source.Lines.Count).FirstOrDefault(line => !source.Lines[line - 1].StartsWith("#!", StringComparison.Ordinal)) is > 0 and var firstLine)
             marks.AtTheStart(firstLine, first);
 
-        if (await Checking.FixRun.RunChangedAsync(source, marks.Lines, program, typed, cancellationToken) is not { } run) return null;
+        if (await Checking.FixRun.RunChangedAsync(source, marks.Lines, program, typed, cancellationToken, dialect.BuildsTheCopyWithACrashReport) is not { } run) return null;
         if (run.Error is not { } error || !stoppedTheSameWay(error) || LocalFixContext.OwnFrame(error)?.Line != crashLine) return null;
 
         var events = run.Lines.Select(line => line.Text.TrimEnd('\r', '\n'))
@@ -982,14 +1003,19 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
         }
     }
 
-    /// <summary>What a name is declared as - on the line, among the function's parameters, or on a line of it that declares it - or "".</summary>
+    /// <summary>
+    /// What a name is declared as - on the line, among the function's parameters, on a line of it that declares it and gives
+    /// it a value, or on one that declares it alone - or "".
+    /// </summary>
     public string TypeOf(string name, string onTheLine, BraceFunction? function)
     {
         if (onTheLine.Length > 0 && onTheLine is not ("var" or "let" or "const" or "val" or "final")) return onTheLine;
         if (function?.Parameters.FirstOrDefault(parameter => parameter.Name == name) is { Name.Length: > 0 } parameter) return parameter.Type;
 
         return LinesSettingAny(function).Where(each => each.Name == name).Select(each => each.Type)
-            .FirstOrDefault(type => type.Length > 0 && type is not ("var" or "let" or "const" or "val" or "final")) ?? "";
+                   .FirstOrDefault(type => type.Length > 0 && type is not ("var" or "let" or "const" or "val" or "final"))
+               ?? OwnLines(function).Select(line => dialect.DeclaredType(masked[line - 1], name)).FirstOrDefault(type => type is not null)
+               ?? "";
     }
 
     /// <summary>The lines that give the variable a value and hold nothing else: <c>member = findMember(members, 2);</c>.</summary>
@@ -1108,12 +1134,22 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
         return null;
     }
 
-    /// <summary>Each parameter as "name = value", in the program's language, for the copy to print as the function begins.</summary>
-    public string ParametersShown(BraceFunction function) =>
-        function.Parameters.Count == 0
+    /// <summary>
+    /// Each parameter as "name = value", in the program's language, for the copy to print as the function begins - each whose
+    /// type the copy can write, in its place among the parameters.
+    /// </summary>
+    public string ParametersShown(BraceFunction function)
+    {
+        var shown = function.Parameters
+            .Select((parameter, index) => (Parameter: parameter, Index: index))
+            .Where(each => dialect.Shows(each.Parameter.Type))
+            .Select(each => dialect.Quoted($"{each.Parameter.Name} = ") + dialect.Joining + dialect.Shown(each.Parameter.Type, dialect.ParameterValue(each.Index, each.Parameter.Name)))
+            .ToList();
+
+        return shown.Count == 0
             ? dialect.Quoted("")
-            : string.Join(dialect.Joining + dialect.Quoted(BraceMissingValue.Between) + dialect.Joining,
-                function.Parameters.Select((parameter, index) => dialect.Quoted($"{parameter.Name} = ") + dialect.Joining + dialect.Shown(parameter.Type, dialect.ParameterValue(index, parameter.Name))));
+            : string.Join(dialect.Joining + dialect.Quoted(BraceMissingValue.Between) + dialect.Joining, shown);
+    }
 
     /// <summary>
     /// What a name's declaration in the file says it is: its type, or what it is first given - or null. A TypeScript type

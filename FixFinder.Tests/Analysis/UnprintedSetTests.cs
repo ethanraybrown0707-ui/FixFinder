@@ -93,6 +93,13 @@ public class UnprintedSetTests
     [InlineData("fill.go", "func fill(best *Member, members []*Member) {\n\tif len(members) > 0 { *best = *members[0] }\n}\n", "best", false)]
     [InlineData("fill.go", "func fill(members []*Member) int {\n\tvar best, total *int = nil, nil\n\tif len(members) > 0 { total = count(members) }\n\treturn *total\n}\n", "total", true)]
     [InlineData("pick.pl", "sub oldest {\n    my $best = undef;\n    foreach my $member (@_) {\n        $best = $member if $member->{age} > 100;\n    }\n    return $best;\n}\n", "$best", true)]
+    [InlineData("names.c", "int main(void) {\n    char *comma = strchr(line, ',');\n    *comma = '\\0';\n    return 0;\n}\n", "comma", false)]
+    [InlineData("names.c", "int main(void) {\n    char *comma = strchr(line, ',');\n    if (comma != NULL) *comma = '\\0';\n    return 0;\n}\n", "comma", false)]
+    [InlineData("names.c", "int main(void) {\n    char *comma = strchr(line, ',');\n    if (comma == NULL) return 1;\n    else *comma = ' ';\n    return 0;\n}\n", "comma", false)]
+    [InlineData("names.c", "int main(void) {\n    int *first = NULL, *second = NULL;\n    return *second;\n}\n", "second", true)]
+    [InlineData("members.c", "int oldest(struct member *members, int count) {\n    struct member *found = NULL;\n    if (count > 0) found = &members[0];\n    return found->age;\n}\n", "found", true)]
+    [InlineData("members.c", "int oldest(FILE *file) {\n    struct member *found = NULL;\n    read_member(file, &found);\n    return found->age;\n}\n", "found", true)]
+    [InlineData("members.c", "int oldest(FILE *file) {\n    struct member *found = first(file);\n    scanf(\"%d\", &found->age);\n    return found->age;\n}\n", "found", false)]
     public void ALineGivingTheNameAValueThatTheCopyCannotPrintAfterIsFound(string file, string code, string name, bool found)
     {
         var dialect = DialectOf(file);

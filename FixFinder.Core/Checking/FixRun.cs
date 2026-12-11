@@ -98,8 +98,12 @@ public static class FixRun
     /// </summary>
     /// <param name="program">The file the program is run from, which may be another of its files than <paramref name="source"/>.</param>
     /// <param name="typed">What was typed into the program when it failed, so the copy reaches the same lines.</param>
+    /// <param name="withCrashReport">
+    /// Whether the copy is built with Axiom's crash report - for a C program, which Windows stops without a word - so its run
+    /// says where it stopped too. When it cannot be - gcc is not what builds it here - nothing is run, and null is given back.
+    /// </param>
     internal static async Task<TargetRunResult?> RunChangedAsync(
-        SourceFile source, IReadOnlyList<string> changed, string program, string? typed, CancellationToken cancellationToken)
+        SourceFile source, IReadOnlyList<string> changed, string program, string? typed, CancellationToken cancellationToken, bool withCrashReport = false)
     {
         var folder = Path.Combine(Root, Guid.NewGuid().ToString("N")[..12]);
         string? copy = null;
@@ -118,10 +122,17 @@ public static class FixRun
             var plan = TargetFactory.FromFile(copy);
             if (!plan.Ok || plan.Spec is null) return null;
 
-            var runner = new TargetRunner(new ParserRegistry());
-            if (plan.Compile is { } compile && (await runner.RunAsync(compile, cancellationToken)).Outcome != RunOutcome.ExitedClean) return null;
+            var (build, start) = (plan.Compile, plan.Spec);
+            if (withCrashReport)
+            {
+                if (CompiledLanguages.PrepareCrashReported(copy, plan.Spec) is not { } reported) return null;
+                (build, start) = (reported.Compile, reported.Run);
+            }
 
-            var run = await runner.RunAsync(string.IsNullOrEmpty(typed) ? plan.Spec : plan.Spec.WithInput(typed), cancellationToken);
+            var runner = new TargetRunner(new ParserRegistry());
+            if (build is not null && (await runner.RunAsync(build, cancellationToken)).Outcome != RunOutcome.ExitedClean) return null;
+
+            var run = await runner.RunAsync(string.IsNullOrEmpty(typed) ? start : start.WithInput(typed), cancellationToken);
             return run.Outcome is RunOutcome.LaunchFailed or RunOutcome.Cancelled ? null : run;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

@@ -13,7 +13,8 @@ namespace FixFinder.Tests;
 /// C and C++ programs that crash without a word, checked whole as on a computer with gcc and no MSVC - so with no
 /// AddressSanitizer build to run them again in. Each is built again with Axiom's crash report and run once more, and the
 /// crash is found at its line, named as AddressSanitizer names it, with the calls that led there and the fix the same
-/// crash gets from AddressSanitizer's report. Each row is what Axiom showed for the program here, with gcc 13.2; a
+/// crash gets from AddressSanitizer's report - or, for a NULL a C program read through, the way it was followed back and
+/// the check that skips it. Each row is what Axiom showed for the program here, with gcc 13.2; a
 /// computer without gcc, or that is not Windows, passes them over.
 /// </summary>
 [Collection(BuildsRunAlone.Name)]
@@ -41,7 +42,8 @@ public class NativeCrashReportLiveTests(ITestOutputHelper output) : IDisposable
     public static IEnumerable<object[]> Crashes =>
     [
         new object[] { "members.c", "#include <stdio.h>\n\nstruct member {\n    int id;\n    int age;\n};\n\nstruct member *find_member(struct member *members, int count, int id) {\n    for (int i = 0; i < count; i++) {\n        if (members[i].id == id) {\n            return &members[i];\n        }\n    }\n    return NULL;\n}\n\nint main(void) {\n    struct member members[] = {{1, 30}, {2, 40}};\n    struct member *found = find_member(members, 2, 3);\n    printf(\"Age: %d\\n\", found->age);\n    return 0;\n}\n",
-            20, "access-violation", "access violation (0xC0000005) reading address 0x4 (a null pointer)", "", "", "" },
+            20, "access-violation", "access violation (0xC0000005) reading address 0x4 (a null pointer)", "c-null-guard", "Fix verified",
+            "0 `main()`, line 19 - calls `find_member(members, 2, 3)`\n1 `find_member()`, line 14 - gives back NULL: `return NULL;`\n0 `main()`, line 19 - sets `found` to NULL\n0 `main()`, line 20 - stops: it reads age from `found`" },
         new object[] { "average.c", "#include <stdio.h>\n\nint average(const int *marks, int count) {\n    int total = 0;\n    for (int i = 0; i < count; i++) {\n        total += marks[i];\n    }\n    return total / count;\n}\n\nint main(void) {\n    int marks[] = {70, 80};\n    printf(\"Average: %d\\n\", average(marks, 2));\n    printf(\"Average: %d\\n\", average(marks, 0));\n    return 0;\n}\n",
             8, "int-divide-by-zero", "integer divide by zero (0xC0000094)", "c-division-guard", "Fix verified",
             "0 `main()`, line 14 - calls `average(marks, 0)`\n1 `average()`, line 8 - stops on `return total / count;`" },
@@ -89,7 +91,7 @@ public class NativeCrashReportLiveTests(ITestOutputHelper output) : IDisposable
 
         if (fixRule.Length > 0)
         {
-            Assert.Equal(fixRule, crash.RuleId);
+            Assert.Equal(fixRule, crash.Fix?.RuleId ?? crash.RuleId);
             Assert.Equal(verified, crash.Verified.Summary);
         }
 

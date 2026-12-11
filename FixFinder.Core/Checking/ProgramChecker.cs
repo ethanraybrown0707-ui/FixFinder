@@ -713,6 +713,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 "node" => await FollowUndefinedAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "csharp" => await FollowCSharpNullAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "go" => await FollowGoNilAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
+                "gcc" => await FollowCNullAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "php" => await FollowPhpNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "dart" => await FollowDartNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "lua" => await FollowLuaNilAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
@@ -791,7 +792,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Why the line a Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby or Perl program stopped on ran: the ifs,
+    /// Why the line a Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl or C program stopped on ran: the ifs,
     /// else ifs, elses and whiles around it and what their conditions read, from a copy of the program that prints them, put on
     /// the finding for where it stopped. A Python program's come from the run that records its variables.
     /// </summary>
@@ -807,11 +808,19 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         lock (_gate) stopped = StoppedAt(crashLine, file);
         if (stopped is null || stopped.Branches.Count > 0) return;
 
+        // A C copy is built with Axiom's crash report, which words a crash as Windows does, not as AddressSanitizer did when it
+        // found the program's: the same crash is the same exception, through NULL or not.
+        bool StoppedTheSameWay(ParsedError copy) =>
+            copy.LanguageId == error.LanguageId && copy.ShortExceptionType == error.ShortExceptionType &&
+            (dialect.BuildsTheCopyWithACrashReport
+                ? Analysis.Dynamic.CNullOrigin.ReadsThroughNull(copy) == Analysis.Dynamic.CNullOrigin.ReadsThroughNull(error)
+                : copy.Message == error.Message);
+
         IReadOnlyList<BranchTaken>? branches;
         try
         {
             branches = await Analysis.Dynamic.BraceBranches.TraceAsync(dialect, chosen, source, spec.StandardInput, crashLine,
-                copy => copy.LanguageId == error.LanguageId && copy.ShortExceptionType == error.ShortExceptionType && copy.Message == error.Message, cancellationToken);
+                StoppedTheSameWay, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -930,6 +939,30 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
 
         return new Followed(cause, source, Analysis.Dynamic.GoNilOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where a C program's NULL came from, and the change that skips it on the line it stopped on - for a crash on an address
+    /// in the first page of memory, which AddressSanitizer or Axiom's crash report names, in a .c file of the program. What
+    /// was NULL is the one pointer the line reads through that the program sets or is given.
+    /// </summary>
+    private static async Task<Followed?> FollowCNullAsync(ParsedError error, ErrorFrame frame,
+        string chosen, string? typed, int crashLine, CancellationToken cancellationToken)
+    {
+        if (!Analysis.Dynamic.CNullOrigin.ReadsThroughNull(error) || frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFullPath(file), Path.GetFullPath(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (!string.Equals(Path.GetExtension(file), ".c", StringComparison.OrdinalIgnoreCase)) return null;
+        if (SourceFile.Read(file) is not { } source || Analysis.Dynamic.CNullOrigin.Read(source, crashLine) is not var (_, doing)) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFullPath(callerFile), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.CNullOrigin.TraceAsync(chosen, file, typed, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        return new Followed(cause, source, Analysis.Dynamic.CNullOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
     }
 
     /// <summary>

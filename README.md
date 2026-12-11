@@ -1613,8 +1613,10 @@ given 2, `if n > 0:` was true with `n` as `2`, though the call given 0 reached t
 more than one line, and the else of a for, a while or a try, are left out with their chain, as what was decided there
 is not read here; and when the run does not record the call reaching one of the conditions, none is shown.
 
-Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby and Perl say it too, whatever the error, from a copy of
-the program that prints what each condition read. Their ifs, else ifs, elses and whiles are read from the blocks: a
+Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl and C say it too, whatever the error, from a copy
+of the program that prints what each condition read - C's on Windows with gcc, where the copy is built with Axiom's
+crash report, so the same crash is one of the same kind on the same line: through a null pointer when the program's
+was, or not. Their ifs, else ifs, elses and whiles are read from the blocks: a
 brace on the header's line or alone on the next, or, in Ruby and Lua, the block to its end, split where an elsif or else
 of its own starts - one inside a block of the branch is that block's. Go's while is a for with a condition alone,
 `for index <= len(prices) {`. An if chain's names are printed just before its if, which runs each time the chain is
@@ -1625,8 +1627,12 @@ an array is not one - and a while whose condition changes what it reads, `while 
 body sees its names after the change. The copy has to stop with the same error on the same line, in the call the
 function began last; as what a function that calls itself printed cannot be told apart from call to call, nothing is
 said of one in these languages. For `describe(21, readings)`, which passes over an if and an else if into the else,
-where a while reads one item past the end, each language said the if and the else if were false with `temperature` as
-21, that the else ran, and that the while was true with the index as 3 - 4 in Lua, which counts from 1.
+where a while reads one item past the end, each language but C said the if and the else if were false with
+`temperature` as 21, that the else ran, and that the while was true with the index as 3 - 4 in Lua, which counts from 1.
+Reading one item past an array's end is undefined in C, and need not stop the program, so C was measured on two programs
+of its own: `describe(nobody, 30)`, which reads through NULL inside `else if (age > 18)`, said `if (age > 65)` was false
+and the else if true with `age` as 30; and `average(marks, 0)`, which divides by zero inside `if (count >= 0)`, said
+that if was true with `count` as 0.
 
 A Java program that stops with a NullPointerException is followed the same way. Java's own message names what was null -
 Axiom builds Java with `-g`, so it gives the variable's name - and a copy of the program is run with a line printed
@@ -1723,17 +1729,35 @@ read as the start of text. The finding then says the line that gave the variable
 `pop`, `max` and `min`, which give back None when there is nothing to give. The copy does not read the calls a panic's
 backtrace names, so a parameter the call gave None is not followed.
 
+A C program that reads or writes through a NULL pointer is followed too, on Windows with gcc. Windows stops it without
+a word; AddressSanitizer, or Axiom's own crash report, says on which line, and that it was an access violation at an
+address in the first 4,096 bytes - a null pointer. Nothing names the pointer, so what was NULL is read from the line:
+the one pointer it reads through with `->`, a `*` or `[ ]` that the function sets or is given as a parameter. An array,
+which is never NULL, is not one, and when the line reads through more than one pointer nothing is said. The copy is
+built with gcc and Axiom's crash report, so it says where it stopped too. Axiom's functions that print are declared
+before the program's first line, with a `#line 1` after them so no line moves, and written after its last. As an
+address in the first page that is not NULL stops a program the same way, a cause is kept only when the copy printed
+NULL for the pointer. The finding then says the line that gave it NULL and why: a function whose `return NULL;` ran
+because the `if` above its other return was never true, with what it was called with - a number as a number, a
+`char *` as text, any other pointer as its address, and a struct, or a type the file names for itself, left out;
+`found = NULL;` that the only line setting it never reached; the C library calls the C standard says give back NULL -
+`fopen`, `malloc`, `calloc`, `realloc`, `strchr`, `strrchr`, `memchr`, `strstr`, `strpbrk`, `getenv`, `bsearch`,
+`strtok` and `fgets` - with when each does; and a parameter the call gave NULL, followed to the caller's line that set
+what it passed. The change offered runs the line only when the pointer is not NULL. A NULL given to a library
+function, as in `strlen(name)`, is not followed: the line reads nothing through it itself. C++ is not followed.
+
 When the function that gave the missing value gives back a variable - `return best;` - the copy also prints what each
 line of the function setting that variable gave it, so the finding goes on to say which line gave it the missing value
 in that call and which lines that would have changed it never ran - in Java, JavaScript, TypeScript, C#, Go, PHP, Dart,
-Lua, Ruby, Perl and Rust.
+Lua, Ruby, Perl, Rust and C.
 Each of the copy's prints goes before a comment its line ends with, where it would not run. A line that is the one
 statement of an if, else, for or while written without braces has its print put inside braces with it, so the print runs
 only when the line does. When another line of the function gives the variable a value that the copy cannot print after -
 an if and its statement on one line, an else with its statement, a Perl `if` after a statement, a parameter's default,
-an assignment inside a condition, C#'s `out` or `ref`, or Go's `&best` given to a call - which line gave it its value
-cannot be told from what the copy printed, so it is not said; nor is it for a caller's variable passed as a parameter
-when the caller sets it on such a line. `*best = ...` in Go writes where `best` points, and is not such a line.
+an assignment inside a condition, C#'s `out` or `ref`, or C's or Go's `&best` given to a call - which line gave it its
+value cannot be told from what the copy printed, so it is not said; nor is it for a caller's variable passed as a
+parameter when the caller sets it on such a line. `*best = ...` in C or Go writes where `best` points, and is not such a
+line.
 
 In Java, JavaScript, TypeScript and C#, a method called on an object - `shelf.longest()` - is followed into the method
 when the file declares the object as one of its own classes, as `Shelf shelf = new Shelf();` does, and the method is in
