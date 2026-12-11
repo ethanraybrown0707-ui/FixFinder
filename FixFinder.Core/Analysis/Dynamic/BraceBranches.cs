@@ -35,6 +35,7 @@ internal static partial class BraceBranches
         ".rb" => RubyNilOrigin.Dialect,
         ".pl" or ".pm" => PerlUndefOrigin.Dialect,
         ".c" => CNullOrigin.Dialect,
+        ".ps1" => PowerShellNullOrigin.Dialect,
         _ => null,
     };
 
@@ -55,6 +56,8 @@ internal static partial class BraceBranches
         if (source.Line(crashLine) is null) return null;
 
         var code = new BraceCode(dialect, source.Lines, dialect.Blanked(source.Lines));
+        if (!dialect.DecisionsReadAsWritten(code.Masked)) return null;
+
         var stoppedIn = code.FunctionAround(crashLine);
         if (stoppedIn is not null && code.CallsItself(stoppedIn)) return null;
 
@@ -92,7 +95,9 @@ internal static partial class BraceBranches
         if (dialect.BeforeTheFirstLine is { } first && Enumerable.Range(1, source.Lines.Count).FirstOrDefault(line => !source.Lines[line - 1].StartsWith("#!", StringComparison.Ordinal)) is > 0 and var firstLine)
             marks.AtTheStart(firstLine, first);
 
-        if (await FixRun.RunChangedAsync(source, marks.Lines, program, typed, cancellationToken, dialect.BuildsTheCopyWithACrashReport) is not { } run) return null;
+        // A language that prints an error and carries on has its copy made to stop at its first, as the program's copy for its root cause is.
+        IReadOnlyList<string> copied = dialect.AfterTheLastLine is { } last ? [.. marks.Lines, last] : marks.Lines;
+        if (await FixRun.RunChangedAsync(source, copied, program, typed, cancellationToken, dialect.BuildsTheCopyWithACrashReport) is not { } run) return null;
         if (run.Error is not { } error || !stoppedTheSameWay(error) || LocalFixContext.OwnFrame(error)?.Line != crashLine) return null;
 
         var events = run.Lines.Select(line => line.Text.TrimEnd('\r', '\n'))

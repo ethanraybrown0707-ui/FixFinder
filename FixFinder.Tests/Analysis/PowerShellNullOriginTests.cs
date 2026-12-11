@@ -62,6 +62,42 @@ public class PowerShellNullOriginTests
         Assert.Equal(blanked, CodeText.Mask(line, Syntax.PowerShell));
     }
 
+    /// <summary>
+    /// Where a line ends its statement, so an if on the next line starts one: not after a pipe, a comma, a backtick or an
+    /// operator, after which the statement goes on - nor after a command's switch, which reads as an operator.
+    /// </summary>
+    [Theory]
+    [InlineData("$limit = 50", true)]
+    [InlineData("$name = \"     \"", true)]
+    [InlineData("foreach ($score in $scores) {", true)]
+    [InlineData("}", true)]
+    [InlineData("$index++", true)]
+    [InlineData("\"@", true)]
+    [InlineData("$ready = $found -and", false)]
+    [InlineData("$team |", false)]
+    [InlineData("$marks = 70,", false)]
+    [InlineData("Write-Output `", false)]
+    [InlineData("Get-ChildItem -Recurse", false)]
+    public void ALineEndsItsStatementWhereNothingCarriesItOn(string masked, bool ends)
+    {
+        Assert.Equal(ends, PowerShellNullOrigin.Dialect.EndsAStatement(masked));
+    }
+
+    /// <summary>
+    /// The decisions are read only when if, elseif, else and while are all written in small letters - not where one is
+    /// If or ELSE, which PowerShell takes as the same word; a name that only holds one of them, $x.Else or Get-Else, is not one.
+    /// </summary>
+    [Theory]
+    [InlineData("if ($x) {|} elseif ($y) {|} else {|}|while ($z) {", true)]
+    [InlineData("$total = $x.Else|Get-Else", true)]
+    [InlineData("If ($x) {|}", false)]
+    [InlineData("if ($x) {|} Else {|}", false)]
+    [InlineData("WHILE ($z) {", false)]
+    public void DecisionsAreReadOnlyWhenTheirWordsAreInSmallLetters(string masked, bool read)
+    {
+        Assert.Equal(read, PowerShellNullOrigin.Dialect.DecisionsReadAsWritten(masked.Split('|')));
+    }
+
     /// <summary>A here-string, and a &lt;# #&gt; comment, run on over the lines until they close.</summary>
     [Fact]
     public void HereStringsAndBlockCommentsRunOnOverLines()

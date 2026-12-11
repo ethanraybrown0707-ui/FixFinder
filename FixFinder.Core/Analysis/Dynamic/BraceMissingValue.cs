@@ -98,6 +98,18 @@ internal abstract partial class BraceDialect
     /// <summary>A line that starts a loop that runs while its condition holds: <c>while (x)</c>, or Go's <c>for x {</c>.</summary>
     public virtual Regex WhileLine => WhileInBrackets();
 
+    /// <summary>
+    /// Whether the ifs, else ifs, elses and whiles can be read from the code as it is written - not where the language takes
+    /// a keyword written in another case, <c>If</c> or <c>ELSE</c>, as the same word, and the code writes one so.
+    /// </summary>
+    public virtual bool DecisionsReadAsWritten(IReadOnlyList<string> masked) => true;
+
+    /// <summary>
+    /// Whether the copy's error is of the kind the program's was: the same type of exception, as most languages name it.
+    /// PowerShell's is told by its id, as the trap that stops its copy at its first error changes the type it names.
+    /// </summary>
+    public virtual bool SameKind(ParsedError copy, ParsedError original) => copy.ShortExceptionType == original.ShortExceptionType;
+
     /// <summary>Whether a block ends with a word - Ruby's and Lua's end - rather than with a brace.</summary>
     public virtual bool BlocksEndWithAWord => false;
 

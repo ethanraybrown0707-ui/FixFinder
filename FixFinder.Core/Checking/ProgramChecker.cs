@@ -793,9 +793,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Why the line a Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl or C program stopped on ran: the ifs,
-    /// else ifs, elses and whiles around it and what their conditions read, from a copy of the program that prints them, put on
-    /// the finding for where it stopped. A Python program's come from the run that records its variables.
+    /// Why the line a Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl or C program stopped on ran, or
+    /// the line a PowerShell script printed its error on: the ifs, else ifs, elses and whiles around it and what their
+    /// conditions read, from a copy of the program that prints them, put on the finding for that line. A Python program's
+    /// come from the run that records its variables.
     /// </summary>
     private async Task ExplainWhyTheLineRanAsync(SessionOutcome outcome, LaunchPlan launch, CancellationToken cancellationToken)
     {
@@ -812,7 +813,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         // A C copy is built with Axiom's crash report, which words a crash as Windows does, not as AddressSanitizer did when it
         // found the program's: the same crash is the same exception, through NULL or not.
         bool StoppedTheSameWay(ParsedError copy) =>
-            copy.LanguageId == error.LanguageId && copy.ShortExceptionType == error.ShortExceptionType &&
+            copy.LanguageId == error.LanguageId && dialect.SameKind(copy, error) &&
             (dialect.BuildsTheCopyWithACrashReport
                 ? Analysis.Dynamic.CNullOrigin.ReadsThroughNull(copy) == Analysis.Dynamic.CNullOrigin.ReadsThroughNull(error)
                 : copy.Message == error.Message);

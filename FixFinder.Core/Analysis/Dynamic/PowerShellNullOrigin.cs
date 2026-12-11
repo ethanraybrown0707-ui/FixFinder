@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using FixFinder.Core.Checking;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.LocalFixes.Rules;
+using FixFinder.Core.Parsing;
 
 namespace FixFinder.Core.Analysis.Dynamic;
 
@@ -161,6 +162,19 @@ public static partial class PowerShellNullOrigin
         [GeneratedRegex(@"^\s*\}?\s*elseif\s*\(", RegexOptions.IgnoreCase)]
         private static partial Regex ElseIfInBrackets();
 
+        /// <summary>
+        /// Where a PowerShell line ends its statement: after a name, a number, text, a closing bracket, a block's opening, ++
+        /// or --, or a here-string's close - not after a pipe, a comma, a backtick or an operator such as -and, after which the
+        /// statement goes on. A command's switch, Get-ChildItem -Recurse, reads as such an operator, so the line after it is
+        /// not taken for a statement's start.
+        /// </summary>
+        [GeneratedRegex(@"^(?!.*\s-[A-Za-z]+$).*(?:[\w)\]}""'{]|[""']@|\+\+|--)$")]
+        private static partial Regex StatementEnd();
+
+        /// <summary>if, elseif, else or while as a word of the code, in whatever case it is written.</summary>
+        [GeneratedRegex(@"(?<![\w$.-])(?:if|elseif|else|while)(?![\w-])", RegexOptions.IgnoreCase)]
+        private static partial Regex DecisionWord();
+
         /// <summary>= { - a script block given to a variable, whose value says nothing of what it gives back.</summary>
         [GeneratedRegex(@"(?<![=!<>])=(?!=)\s*\{")]
         private static partial Regex ScriptBlockGiven();
@@ -193,9 +207,17 @@ public static partial class PowerShellNullOrigin
 
         public override bool StatementsEndInSemicolons => false;
 
+        public override bool EndsAStatement(string code) => StatementEnd().IsMatch(code);
+
         public override Regex NotAStatementToSkip => NotToSkip();
 
         public override Regex ElseIfLine => ElseIfInBrackets();
+
+        /// <summary>Only when every if, elseif, else and while is written in small letters, as the lines that read them look for.</summary>
+        public override bool DecisionsReadAsWritten(IReadOnlyList<string> masked) =>
+            masked.All(line => DecisionWord().Matches(line).All(word => word.Value == word.Value.ToLowerInvariant()));
+
+        public override bool SameKind(ParsedError copy, ParsedError original) => copy.ErrorCode == original.ErrorCode;
 
         public override Syntax Syntax => Syntax.PowerShell;
 
