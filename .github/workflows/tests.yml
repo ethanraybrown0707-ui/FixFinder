@@ -32,10 +32,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # 8 is what the projects target. 10 is what runs a lone Program.cs with `dotnet run`, which is
-      # how FixFinder launches a single C# file - without it the live C# construct cases return early
-      # and count as passes. With both installed, 10 does the building; it builds net8.0 as before.
-      - name: Set up .NET 8 and 10
+      # 10 is what the projects target, and what runs a lone Program.cs with `dotnet run`, which is
+      # how FixFinder launches a single C# file. 8 runs the programs the tests write that target
+      # net8.0, as a student's project might.
+      - name: Set up .NET 10 and 8
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
@@ -224,10 +224,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Set up Java ${{ matrix.java }}
         uses: actions/setup-java@v6
@@ -268,10 +268,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # Java 21, which the Scala tests were written and run against; FixFinder runs Scala CLI with the JDK whose javac is on PATH.
       - name: Set up Java 21
@@ -342,10 +342,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Set up OCaml 5
         uses: ocaml/setup-ocaml@v3

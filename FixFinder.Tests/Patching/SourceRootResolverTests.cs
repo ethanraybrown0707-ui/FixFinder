@@ -232,7 +232,7 @@ public class SourceRootResolverTests : IDisposable
         if (directory is null) return null;
 
         var assembly = Path.Combine(
-            directory.FullName, "TestTargets", "CrashDotNet", "bin", "Debug", "net8.0", "CrashDotNet.dll");
+            directory.FullName, "TestTargets", "CrashDotNet", "bin", "Debug", "net10.0", "CrashDotNet.dll");
 
         return File.Exists(assembly) ? assembly : null;
     }

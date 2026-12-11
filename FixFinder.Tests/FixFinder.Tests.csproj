@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Headless unit tests over FixFinder.Core. Plain net8.0 (no UseWindowsForms, unlike
+    Headless unit tests over FixFinder.Core. Plain net10.0 (no UseWindowsForms, unlike
     ShoppingCartAppUiTests, which needs it for FlaUI) because nothing here touches a UI or a
     real desktop session - the parsers, fingerprinter, diff engine, path mapper and ranker
     are all pure functions over text.
   -->
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>

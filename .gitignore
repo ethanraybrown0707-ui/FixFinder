@@ -1,6 +1,7 @@
 bin/
 obj/
 publish/
+publish-*/
 Logs/
 # HTTP response cache + credential store live under %LOCALAPPDATA%, but a local
 # Cache/ can appear when a test overrides the root - never commit either.

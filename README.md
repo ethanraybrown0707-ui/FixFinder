@@ -2940,20 +2940,23 @@ Axiom what the program should print adds a run for each change the search for a 
 
 ### On an older computer
 
-Axiom is built for 64-bit Windows with .NET 8 - `publish-exe.ps1` makes a `win-x64` exe - so it needs a 64-bit
-processor and a 64-bit Windows; it is not built for 32-bit Windows. Of the processor, .NET 8 asks only for what every
-64-bit Intel or AMD processor has, x86-64-v1 (`CMOV`, `CX8`, `SSE` and `SSE2`); it is .NET 11 that asks for more
+Axiom is built with .NET 10. `publish-exe.ps1` makes a `win-x64` exe, for a 64-bit processor and a 64-bit Windows, and,
+given `-Runtime win-x86`, a 32-bit exe for a 32-bit Windows, written to `publish-win-x86`. Of a 64-bit Intel or AMD
+processor, .NET 10 asks only for what every one has, x86-64-v1 (`CMOV`, `CX8`, `SSE` and `SSE2`); it is .NET 11 that
+asks for more
 ([Microsoft: minimum hardware requirements updated](https://learn.microsoft.com/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)).
-The versions of Windows .NET 8 supports are in its
-[list](https://github.com/dotnet/core/blob/main/release-notes/8.0/supported-os.md): Windows 11 24H2, 25H2 and 26H1;
-23H2 only in the editions it marks E; and Windows 10 21H2, 1809 and 1607 only in those it marks E or IoT. Windows 10
-22H2 is among the versions it lists as out of support, from 14 October 2025, and Windows 7 and 8.1 are not listed.
-Microsoft's support for .NET 8 itself ended on 10 November 2026
-([.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)).
+The versions of Windows .NET 10 supports are in its
+[list](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md), which gives x64, x86 and Arm64 for
+them all: Windows 11 26H1, 25H2 and 24H2; 23H2 only in the editions it marks E; and Windows 10 21H2 only in those it
+marks E or IoT, and 1809 and 1607 only in those it marks E. Windows 10 22H2 is not on it, nor are Windows 7 and 8.1.
+Microsoft supports .NET 10 until 14 November 2028, and its support for .NET 8, which Axiom was built with before, ended
+on 10 November 2026 ([.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)).
 
 What a check needs was measured on this computer only - an AMD Ryzen 9 270, with 16 logical processors and 31 GB of
 memory, on Windows 11 - with every processor, and with Windows letting the check use only 2 of them, which stands in
-for a computer with two cores but not for a slower one. Other programs were running at the same time.
+for a computer with two cores but not for a slower one. Other programs were running at the same time. The command line,
+the window and the runs below were measured with Axiom built with .NET 8, before it moved to .NET 10; the exe was
+measured with both.
 
 - **The command line**, `axiom`, held at most 98 MB to 182 MB (its peak working set) checking a file of 24 lines and
   Python programs of 5,413 and 10,213 lines, quick and standard, three times each, not counting the programs it ran. The
@@ -2966,9 +2969,9 @@ for a computer with two cores but not for a slower one. Other programs were runn
   compilers and runs it started held at most 283 MB together with 2 processors, taking 25.6 s, and 1,349 MB with all
   16, taking 6.2 s.
 - **The exe** that `publish-exe.ps1` makes is not compressed unless it is given `-Compress`. A compressed exe is less
-  than half the size, but the .NET code in it - Axiom's and .NET's own - is unpacked into memory as it starts, where from
-  an exe that is not compressed it is read from the disk a part at a time, as each part is needed. From starting the exe to its first page being there, the
-  middle of five tries with every processor and with 2:
+  than half the size, but the .NET code in it - Axiom's and .NET's own - is unpacked into memory as it starts, where
+  from an exe that is not compressed it is read from the disk a part at a time, as each part is needed. From starting
+  the exe to its first page being there, the middle of five tries with every processor and with 2, built with .NET 8:
 
   | The exe | Its size | Open in, every processor | Open in, 2 processors | Memory held, open |
   |---|---:|---:|---:|---:|
@@ -2980,13 +2983,23 @@ for a computer with two cores but not for a slower one. Other programs were runn
   Compressed as well, it opened no sooner, in a run of its own - 1.19 s against 1.20 s without it with every processor,
   1.15 s against 0.96 s with 2 - and held 336 MB against 242 MB.
 
+  Built with .NET 10, not compressed, each measured the same way later the same day, in turn with the .NET 8 exe not
+  compressed above, which opened later than it had that morning - so the computer's other work moved these more than the builds differ:
+
+  | The exe | Its size | Open in, every processor | Open in, 2 processors | Memory held, open |
+  |---|---:|---:|---:|---:|
+  | .NET 8, 64-bit | 163.8 MB | 0.88 s | 0.93 s | 130 MB |
+  | .NET 10, 64-bit | 151.5 MB | 0.86 s | 0.97 s | 129 MB |
+  | .NET 10, 32-bit (`-Runtime win-x86`) | 144.1 MB | 0.88 s | 0.93 s | 119 MB |
+
 How fast the computer is does not decide what the searches through each function find: their work is counted, not
 timed, as *How the two checks work* says, so a slower computer finds the same, later. What is still timed is each run
 of the program, the search for a fix and the program's own tests, as *What one check runs* says, and a run a slower
 computer cannot finish in its time is stopped there.
 
 Not measured: on an older or slower processor, with less memory than this computer has, from a hard disk rather than
-this computer's solid-state one, on Windows 10, or with an older graphics card.
+this computer's solid-state one, on Windows 10, with an older graphics card, or on a 32-bit Windows - the 32-bit exe
+was opened here, on this 64-bit Windows, which runs 32-bit programs too.
 
 ### The tests Axiom itself passes
 
@@ -3098,8 +3111,8 @@ format compilers use - so the findings land in the editor's own list of problems
 has to be installed into the editor.
 
 ```
-dotnet FixFinder.Cli/bin/Debug/net8.0/axiom.dll marks.py
-dotnet FixFinder.Cli/bin/Debug/net8.0/axiom.dll Grades.java --expect "Average: 68"
+dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll marks.py
+dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 68"
 ```
 
 | | |
@@ -3128,7 +3141,7 @@ problem. It exits with 0 when nothing is wrong, 1 when there is at least one err
 
 | Project | |
 |---|---|
-| `FixFinder.Core` | Everything but the windows. `net8.0`, so the tests run without a desktop. |
+| `FixFinder.Core` | Everything but the windows. `net10.0`, so the tests run without a desktop. |
 | `FixFinder.Gui` | Axiom's window: each page in `Pages`, and the window's own code split by what it does - `MainWindow.Navigation.cs` the menu, search and shortcuts, `MainWindow.Overview.cs` the overview and cloning, `MainWindow.Project.cs` a program's page, its actions and issues, and the exports. |
 | `FixFinder.Desktop` | The look of Axiom's windows: the styles, the light and dark themes - the title bar included, coloured as the menu down the window's left side - code shown in text, and fitting a window to its screen. |
 | `FixFinder.Cli` | `axiom`, the same check from a terminal or an editor. All of it is `Core/Engine/CommandLine.cs`; this only hands it the console. |
@@ -3170,7 +3183,7 @@ dotnet build FixFinder.Gui\FixFinder.Gui.csproj
 dotnet test  FixFinder.Tests\FixFinder.Tests.csproj
 ```
 
-Run the build with `run-fixfinder.cmd`, or `dotnet FixFinder.Gui\bin\Debug\net8.0-windows\FixFinder.Gui.dll`. Tests that
+Run the build with `run-fixfinder.cmd`, or `dotnet FixFinder.Gui\bin\Debug\net10.0-windows\FixFinder.Gui.dll`. Tests that
 need a compiler or runtime that is not installed skip themselves.
 
 To make a single executable with .NET included:
@@ -3179,10 +3192,11 @@ To make a single executable with .NET included:
 powershell -ExecutionPolicy Bypass -File publish-exe.ps1
 ```
 
-That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 8 desktop
+That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 10 desktop
 runtime installed, `-Compress` for one less than half the size, for sharing, that holds more memory as it opens, and
-`-ReadyToRun` for one that opens sooner from a larger exe - *On an older computer* has what each measured. Keep it
-somewhere writable, since Axiom writes its `Logs` folder beside itself.
+`-ReadyToRun` for one that opens sooner from a larger exe - *On an older computer* has what each measured. Add
+`-Runtime win-x86` for a 32-bit exe, for a 32-bit Windows, written to `publish-win-x86\Axiom.exe`. Keep it somewhere
+writable, since Axiom writes its `Logs` folder beside itself.
 
 On a machine with Windows Smart App Control, a newly built exe or DLL can be refused until Windows has seen it before,
 even when it is signed. `run-fixfinder.cmd` starts the DLL through `dotnet.exe`, which Windows already trusts, and is the

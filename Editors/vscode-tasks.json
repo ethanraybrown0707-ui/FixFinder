@@ -13,7 +13,7 @@
             "type": "process",
             "command": "dotnet",
             "args": [
-                "C:/path/to/FixFinder/FixFinder.Cli/bin/Debug/net8.0/axiom.dll",
+                "C:/path/to/FixFinder/FixFinder.Cli/bin/Debug/net10.0/axiom.dll",
                 "${file}"
             ],
             "problemMatcher": {
@@ -33,7 +33,7 @@
             "type": "process",
             "command": "dotnet",
             "args": [
-                "C:/path/to/FixFinder/FixFinder.Cli/bin/Debug/net8.0/axiom.dll",
+                "C:/path/to/FixFinder/FixFinder.Cli/bin/Debug/net10.0/axiom.dll",
                 "${file}",
                 "--expect",
                 "${input:expectedOutput}"

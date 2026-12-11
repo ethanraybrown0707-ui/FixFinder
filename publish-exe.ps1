@@ -12,17 +12,26 @@
   the .NET code in it - Axiom's and .NET's own - is unpacked into memory as it starts; from an exe
   that is not compressed it is read from the disk a part at a time, as each is needed, and Windows
   can drop those parts again when memory runs short. On an older computer the memory is what is
-  short. Measured here on 2026-12-11, from starting the exe to its first page being there, the
-  middle of five tries each: compressed, 73.1 MB, open in 0.92 s holding 242 MB; not compressed,
-  163.8 MB, open in 0.72 s holding 131 MB.
+  short. Measured here on 2026-12-11, built with .NET 8, from starting the exe to its first page
+  being there, the middle of five tries each: compressed, 73.1 MB, open in 0.92 s holding 242 MB;
+  not compressed, 163.8 MB, open in 0.72 s holding 131 MB.
 
   -ReadyToRun compiles Axiom's code to machine code as it is built, so less of it is compiled as
   it runs: not compressed, it opened in 0.59 s holding 145 MB, from an exe of 247.6 MB.
+
+  Built with .NET 10 and not compressed, measured later the same day in turn with that .NET 8
+  exe, which then opened in 0.88 s holding 130 MB: the 64-bit exe, 151.5 MB, opened in 0.86 s
+  holding 129 MB, and the 32-bit one, 144.1 MB, in 0.88 s holding 119 MB.
 
   The exe is Authenticode-signed with the same local certificate the Debug DLLs use. Read the
   warning printed at the end before assuming that makes them runnable everywhere: local trust
   satisfies an Application Control policy, and it does not satisfy Smart App Control, which
   judges by reputation rather than by signature.
+
+.PARAMETER Runtime
+  The Windows the exe is for: win-x64, the default, for 64-bit Windows, or win-x86 for 32-bit Windows,
+  which .NET 10 supports too. An exe for anything but win-x64 is written to publish-<runtime>, as
+  publish-win-x86\Axiom.exe, so the 64-bit exe stays in publish, where make-shortcut.ps1 looks for it.
 
 .PARAMETER CertificateSubject
   Which certificate to sign with, for example "CN=Your Name". Defaults to the
@@ -42,7 +51,7 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version,
 
-    # Skip the runtime bundle: much smaller, but requires the .NET 8 desktop runtime installed.
+    # Skip the runtime bundle: much smaller, but requires the .NET 10 desktop runtime installed.
     [switch]$FrameworkDependent,
 
     # Compress the bundle: less than half the size, for sharing, but it holds more memory and opens more slowly.
@@ -59,7 +68,7 @@ param(
 $ErrorActionPreference = "Stop"
 
 $root = $PSScriptRoot
-$output = Join-Path $root "publish"
+$output = if ($Runtime -eq "win-x64") { Join-Path $root "publish" } else { Join-Path $root "publish-$Runtime" }
 
 # The application: its project, the exe dotnet names after its assembly, and the name a person sees. FixFinder.Gui is
 # the assembly, but the thing a person double-clicks should just be Axiom.
