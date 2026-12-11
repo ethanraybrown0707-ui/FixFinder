@@ -720,6 +720,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 "ruby" => await FollowRubyNilAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "perl" => await FollowPerlUndefAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "rust" => await FollowRustNoneAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
+                "powershell" => await FollowPowerShellNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 _ => null,
             };
         }
@@ -1077,6 +1078,23 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// Where a PHP program's null came from, and the change that skips it on the line it stopped on. PHP's message names the
     /// method called on null, or the property set on it, so what held null is the variable the line uses it on.
     /// </summary>
+    /// <summary>
+    /// Where a PowerShell script's $null came from, and the change that skips it on the line it printed the error on - for a
+    /// line of the script that is run, which is the one the copy changes.
+    /// </summary>
+    private static async Task<Followed?> FollowPowerShellNullAsync(ParsedError error, ErrorFrame frame,
+        string chosen, string? typed, string message, int crashLine, CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named || !string.Equals(Path.GetFullPath(named), Path.GetFullPath(chosen), StringComparison.OrdinalIgnoreCase)) return null;
+        if (SourceFile.Read(chosen) is not { } source || source.Line(crashLine) is not { } line) return null;
+        if (Analysis.Dynamic.PowerShellNullOrigin.Read(error.ErrorCode, message, line, CodeText.MaskAll(source.Lines, Syntax.PowerShell)[crashLine - 1]) is not var (doing, _, _)) return null;
+
+        if (await Analysis.Dynamic.PowerShellNullOrigin.TraceAsync(chosen, typed, error.ErrorCode, message, crashLine, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        return new Followed(cause, source, Analysis.Dynamic.PowerShellNullOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
+    }
+
     private static async Task<Followed?> FollowPhpNullAsync(ParsedError error, ErrorFrame frame,
         string chosen, string? typed, string message, int crashLine, CancellationToken cancellationToken)
     {

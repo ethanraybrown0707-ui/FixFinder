@@ -7,7 +7,14 @@ using FixFinder.Core.Parsing;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>One function or method of a file: its name, the line its header is on and the line its body ends on, 1-based.</summary>
-internal sealed record BraceFunction(string Name, int Header, int End, IReadOnlyList<(string Type, string Name)> Parameters);
+internal sealed record BraceFunction(string Name, int Header, int End, IReadOnlyList<(string Type, string Name)> Parameters)
+{
+    /// <summary>
+    /// The line a block of parameters that has to come first in the body ends on - PowerShell's param(...), on a line of its
+    /// own - where what the copy puts at the body's start goes instead; or null.
+    /// </summary>
+    public int? ParametersEndOn { get; init; }
+}
 
 /// <summary>What a documented call says of the missing value it gave, and what to do about it.</summary>
 /// <param name="WhatToDo">With {check} where "check it is there before the line uses it" goes.</param>
@@ -125,6 +132,12 @@ internal abstract partial class BraceDialect
     public virtual int? BodyStartsAfter(string masked) => masked.LastIndexOf('{') is var brace and >= 0 ? brace + 1 : null;
 
     /// <summary>
+    /// Where the copy's first statement in a function goes on a line, blanked: where its body starts - or, in PowerShell, after
+    /// the param(...) the body has to begin with - or null when it goes on the next.
+    /// </summary>
+    public virtual int? FirstStatementGoesAfter(string masked) => BodyStartsAfter(masked);
+
+    /// <summary>
     /// What holds a parameter's value as the function begins: its name, or - in Perl, whose parameters are copied out of @_
     /// by the function's first line - the item of @_ it is copied from.
     /// </summary>
@@ -162,6 +175,27 @@ internal abstract partial class BraceDialect
     /// word, the line that opens the block.
     /// </summary>
     public virtual bool OpensAFunctionBody(string before) => false;
+
+    /// <summary>The words the first step begins with: "The program stopped on line 10" - or PowerShell's, which printed the error and carried on.</summary>
+    public virtual string StoppedOnLine(int line) => $"The program stopped on line {line}";
+
+    /// <summary>What the line did, in a step of the way the value went: "stops", or PowerShell's "prints an error".</summary>
+    public virtual string Stops => "stops";
+
+    /// <summary>How the copy was made to stop where the program did, said after what it prints: nothing - or PowerShell's trap.</summary>
+    public virtual string HowTheCopyStops => "";
+
+    /// <summary>A line the copy puts after the program's last, where it moves no line - PowerShell's trap - or null.</summary>
+    public virtual string? AfterTheLastLine => null;
+
+    /// <summary>
+    /// A call to the program's function <paramref name="name"/>: name( - and object.name( too, when <paramref name="onAnObject"/>
+    /// - or, for a language whose commands are written without brackets, the name as a command.
+    /// </summary>
+    public virtual Regex CallTo(string name, bool onAnObject) => new((onAnObject ? @"(?<![\w$])" : @"(?<![\w.$])") + Regex.Escape(name) + @"\s*\(");
+
+    /// <summary>The command a line's right side runs, written without brackets - PowerShell's Find-Member $team "Grace" - or null.</summary>
+    public virtual string? CommandRun(string right) => null;
 
     [GeneratedRegex(@"(?<![=!<>])=(?![=>])\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*(?::[^=]*)?(?:=>|->)|[A-Za-z_$][\w$]*\s*(?:=>|->))")]
     private static partial Regex FunctionAfterEquals();
@@ -228,7 +262,7 @@ internal static class BraceMissingValue
         var followed = code.Unique.Values.Where(each => !code.CallsItself(each)).ToList();
         foreach (var each in followed)
         {
-            marks.AfterOpening(each.Header, dialect.Print(dialect.Quoted($"{Marker} call {each.Name}{Between}") + dialect.Joining + code.ParametersShown(each)));
+            marks.AfterOpening(each.ParametersEndOn ?? each.Header, dialect.Print(dialect.Quoted($"{Marker} call {each.Name}{Between}") + dialect.Joining + code.ParametersShown(each)));
             foreach (var line in code.Returns(each)) marks.WrapReturn(line, dialect.Print(dialect.Quoted($"{Marker} return {each.Name} {line}")));
 
             // A function that gives back a variable - return best; - says what each line setting it gave it, so where the
@@ -256,7 +290,8 @@ internal static class BraceMissingValue
         if (dialect.BeforeTheFirstLine is { } first && Enumerable.Range(1, source.Lines.Count).FirstOrDefault(line => !source.Lines[line - 1].StartsWith("#!", StringComparison.Ordinal)) is > 0 and var firstLine)
             marks.AtTheStart(firstLine, first);
 
-        if (await Checking.FixRun.RunChangedAsync(source, marks.Lines, program, typed, cancellationToken, dialect.BuildsTheCopyWithACrashReport) is not { } run) return null;
+        IReadOnlyList<string> copied = dialect.AfterTheLastLine is { } last ? [.. marks.Lines, last] : marks.Lines;
+        if (await Checking.FixRun.RunChangedAsync(source, copied, program, typed, cancellationToken, dialect.BuildsTheCopyWithACrashReport) is not { } run) return null;
         if (run.Error is not { } error || !stoppedTheSameWay(error) || LocalFixContext.OwnFrame(error)?.Line != crashLine) return null;
 
         var events = run.Lines.Select(line => line.Text.TrimEnd('\r', '\n'))
@@ -452,7 +487,7 @@ internal static class BraceMissingValue
             for (var line = header; line <= Math.Min(header + 1, _lines.Length); line++)
             {
                 var text = _lines[line - 1];
-                if ((text == original[line - 1] ? dialect.BodyStartsAfter(masked[line - 1]) : dialect.BodyStartsAfter(text)) is not { } at) continue;
+                if ((text == original[line - 1] ? dialect.FirstStatementGoesAfter(masked[line - 1]) : dialect.FirstStatementGoesAfter(text)) is not { } at) continue;
                 _lines[line - 1] = text[..at] + " " + dialect.OpeningStatement(statement) + text[at..];
                 return;
             }
@@ -481,7 +516,7 @@ internal static class BraceMissingValue
         private string value = wordTheErrorSaid ?? "";
 
         private string CopyStopped =>
-            $"A copy of the program, printing a line wherever the {value} could come from, stopped on line {crashLine} with the same {dialect.ErrorName}.";
+            $"A copy of the program, printing a line wherever the {value} could come from{dialect.HowTheCopyStops}, stopped on line {crashLine} with the same {dialect.ErrorName}.";
 
         public RootCause? FromName(string name, string doing, BraceFunction? stoppedIn, int? calledFrom, string? passed, BraceFunction? caller)
         {
@@ -494,12 +529,12 @@ internal static class BraceMissingValue
                 value = printed;
             }
 
-            var steps = new List<string> { $"The program stopped on line {crashLine}: it {string.Format(doing, Code(name))}, but {Code(name)} is {value} there." };
+            var steps = new List<string> { $"{dialect.StoppedOnLine(crashLine)}: it {string.Format(doing, Code(name))}, but {Code(name)} is {value} there." };
             var evidence = new List<string> { CopyStopped, $"{Code(name)} was {value} when line {crashLine} ran." };
             var involved = new List<int>();
             var path = new List<PathStep>();
             var checkFirst = $"check {Code(name)} is not {value} before line {crashLine} uses it";
-            var stopped = $"stops: it {string.Format(doing, Code(name))}";
+            var stopped = $"{dialect.Stops}: it {string.Format(doing, Code(name))}";
 
             int introduced;
             string whatToDo;
@@ -518,7 +553,7 @@ internal static class BraceMissingValue
                 // What gave the call its value, when one of the program's functions on that line did, just before this one began.
                 var began = events.FindLastIndex(said => said.StartsWith($"call {stoppedIn.Name}{Between}", StringComparison.Ordinal));
                 var giver = code.Unique.Values.FirstOrDefault(other => other.Name != stoppedIn.Name && began > 0 &&
-                                                                        Regex.IsMatch(code.Text(from), $@"(?<![\w.$]){Regex.Escape(other.Name)}\s*\(") &&
+                                                                        dialect.CallTo(other.Name, onAnObject: false).IsMatch(code.Text(from)) &&
                                                                         CallBefore(began, other.Name) is not null);
                 var callerName = Named(caller);
                 if (giver is not null && CallBefore(began, giver.Name) is { } given)
@@ -645,14 +680,14 @@ internal static class BraceMissingValue
 
             var steps = new List<string>
             {
-                $"The program stopped on line {crashLine}: it {string.Format(doing, $"what {Code(functionName)} gave back")}, but {Code(functionName)} gave back {value}.",
+                $"{dialect.StoppedOnLine(crashLine)}: it {string.Format(doing, $"what {Code(functionName)} gave back")}, but {Code(functionName)} gave back {value}.",
             };
             var evidence = new List<string> { CopyStopped };
             var involved = new List<int> { crashLine };
             var where = Named(code.FunctionAround(crashLine));
             var path = new List<PathStep> { new(0, where, crashLine, $"calls {Code(code.CallText(crashLine, functionName))}") };
             var whatToChange = SayWhyItGaveIt(function, call, steps, evidence, involved, crashLine, path, depth: 1);
-            path.Add(new PathStep(0, where, crashLine, $"stops: it {string.Format(doing, $"what {Code(functionName)} gave back")}"));
+            path.Add(new PathStep(0, where, crashLine, $"{dialect.Stops}: it {string.Format(doing, $"what {Code(functionName)} gave back")}"));
 
             return new RootCause
             {
@@ -872,6 +907,7 @@ internal static class BraceMissingValue
         /// </summary>
         private string? CalledFunction(string right)
         {
+            if (dialect.CommandRun(right) is { } command) return code.Unique.ContainsKey(command) ? command : null;
             if (Regex.Match(right, @"^(?:await\s+)?(?:(?<receiver>[A-Za-z_$][\w$]*)\.)?(?<function>[A-Za-z_$][\w$]*)\s*\(.*\)$") is not { Success: true } call) return null;
 
             var masked = dialect.Blanked(right);
@@ -1089,8 +1125,8 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     {
         var place = function.Parameters.Select(each => each.Name).ToList().IndexOf(parameter);
         var text = masked[line - 1];
-        var call = Regex.Match(text, $@"(?<![\w$]){Regex.Escape(function.Name)}\s*\(");
-        if (place < 0 || !call.Success) return null;
+        var call = dialect.CallTo(function.Name, onAnObject: true).Match(text);
+        if (place < 0 || !call.Success || text[call.Index + call.Length - 1] != '(') return null;
 
         var open = call.Index + call.Length - 1;
         if (Brackets.ClosingParenthesis(text, open) is not { } close || close < 0) return null;
@@ -1115,14 +1151,30 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     public string CallText(int line, string function)
     {
         var text = masked[line - 1];
-        var call = Regex.Match(text, $@"(?<![\w$]){Regex.Escape(function)}\s*\(");
-        if (!call.Success || Brackets.ClosingParenthesis(text, call.Index + call.Length - 1) is not { } close || close < 0) return Text(line);
+        var call = dialect.CallTo(function, onAnObject: true).Match(text);
+        if (!call.Success) return Text(line);
+        if (text[call.Index + call.Length - 1] != '(') return lines[line - 1][call.Index..CommandEnd(text, call.Index)].TrimEnd();
+        if (Brackets.ClosingParenthesis(text, call.Index + call.Length - 1) is not { } close || close < 0) return Text(line);
         return lines[line - 1][call.Index..(close + 1)];
     }
 
     /// <summary>Whether the function calls itself, which would mix one call's lines up with another's.</summary>
     public bool CallsItself(BraceFunction function) =>
-        OwnLines(function).Any(line => Regex.IsMatch(masked[line - 1], $@"(?<![\w.$]){Regex.Escape(function.Name)}\s*\("));
+        dialect.CallTo(function.Name, onAnObject: false) is var callToItself && OwnLines(function).Any(line => callToItself.IsMatch(masked[line - 1]));
+
+    /// <summary>Where a command written without brackets ends, from where it starts: at a | or ; - or a ), ] or } it did not open - or the line's end.</summary>
+    private static int CommandEnd(string masked, int start)
+    {
+        var depth = 0;
+        for (var index = start; index < masked.Length; index++)
+        {
+            if (masked[index] is '(' or '[' or '{') depth++;
+            else if (masked[index] is ')' or ']' or '}' && depth-- == 0) return index;
+            else if (depth == 0 && masked[index] is '|' or ';') return index;
+        }
+
+        return masked.Length;
+    }
 
     /// <summary>
     /// The lines of a function with a return the copy prints at: a return that starts its line, in the function's own blocks -

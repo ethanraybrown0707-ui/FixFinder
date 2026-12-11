@@ -1746,6 +1746,23 @@ because the `if` above its other return was never true, with what it was called 
 what it passed. The change offered runs the line only when the pointer is not NULL. A NULL given to a library
 function, as in `strlen(name)`, is not followed: the line reads nothing through it itself. C++ is not followed.
 
+A PowerShell script that calls a method on $null - `You cannot call a method on a null-valued expression.` - or takes an
+item out of it - `Cannot index into a null array.` - is followed too. PowerShell prints the error and carries on, so the
+copy has `trap { break }` written after its last line, which stops it at its first error: the same error on the same
+line. Neither message names what was $null, so it is read from the line: the one variable a method is called on,
+`$found.ToUpper()`, or through one property, `$found.Name.ToUpper()`, or the one variable an item is taken out of,
+`$marks[0]` - only when the line calls one method, or takes one item, and has no `$( )` in it. Through a property, a
+cause is kept only when the copy printed $null for the variable itself. The finding then says the line that gave it
+$null and why: a function that gave back $null, with the `return $null` that ran, and what it was called with, when it
+gave it back with a return; `$best = $null` that the only line changing it never reached; a hashtable given a key it
+does not have, `$ages["Grace"]`; and a `Where-Object` that no item passed. A function's parameters are read from its
+header - `function Find-Member($members, $wanted)` - or from a `param(...)` written on one line. A script is not
+followed when anything in it can set a variable where the copy's prints would not see it - a scope such as `$script:`,
+`${...}`, `Set-Variable`, `-OutVariable`, `[ref]`, `Invoke-Expression` or a dot-sourced script - when the variable is a
+foreach's own, or when it writes the variable, or one of its functions' names, in more than one case, as PowerShell
+takes `$Found` for `$found`. The change offered runs the line only when the variable is not $null -
+`if ($null -ne $found) { ... }` - kept only when a copy with it runs without the error.
+
 When the function that gave the missing value gives back a variable - `return best;` - the copy also prints what each
 line of the function setting that variable gave it, so the finding goes on to say which line gave it the missing value
 in that call and which lines that would have changed it never ran - in Java, JavaScript, TypeScript, C#, Go, PHP, Dart,

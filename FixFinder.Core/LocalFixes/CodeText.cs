@@ -43,6 +43,13 @@ public enum Syntax
     /// whose backslashes are only backslashes. (*) is the multiplication operator, not the start of a comment.
     /// </summary>
     FSharp,
+
+    /// <summary>
+    /// PowerShell's: # to the end of a line and &lt;# #&gt; comments over as many lines as they need; text in single quotes, where
+    /// '' is a quote, and in double quotes, where a backtick escapes the next character and $( ) holds code with quotes of its
+    /// own; and here-strings, @" or @' ending a line, which run on until "@ or '@ starts one.
+    /// </summary>
+    PowerShell,
 }
 
 /// <summary>Small, exact readings of source lines, shared by every rule.</summary>
@@ -64,7 +71,19 @@ public static partial class CodeText
         {
             if (open is { } delimiter)
             {
-                var close = delimiter switch { "/*" => "*/", "(*" => "*)", _ => delimiter };
+                // A PowerShell here-string ends only where "@ or '@ starts a line.
+                if (delimiter is "@\"" or "@'")
+                {
+                    var hereStringEnds = i == 0 && line.StartsWith(delimiter[1] + "@", StringComparison.Ordinal);
+                    var hereStringStop = hereStringEnds ? 2 : chars.Length;
+                    for (var k = i; k < hereStringStop; k++) chars[k] = ' ';
+
+                    if (hereStringEnds) open = null;
+                    i = hereStringStop;
+                    continue;
+                }
+
+                var close = delimiter switch { "/*" => "*/", "(*" => "*)", "<#" => "#>", _ => delimiter };
                 var at = line.IndexOf(close, i, StringComparison.Ordinal);
                 var stop = at < 0 ? chars.Length : at + close.Length;
 
@@ -98,6 +117,22 @@ public static partial class CodeText
                     for (var k = i; k < chars.Length; k++) chars[k] = ' ';
                     break;
                 }
+            }
+
+            if (syntax == Syntax.PowerShell)
+            {
+                if (PowerShellCommentOrText(line, i) is not { } part)
+                {
+                    // A backtick outside text escapes the character after it, which is then code: `" is a quote, not text.
+                    i += c == '`' ? 2 : 1;
+                    continue;
+                }
+
+                for (var k = part.Start; k < Math.Min(part.End, chars.Length); k++) chars[k] = ' ';
+
+                open = part.OpensOver;
+                i = Math.Min(part.End + (part.Kind == PowerShellPart.Text ? 1 : 0), chars.Length);
+                continue;
             }
 
             // An Erlang character - $a, $%, $", $\n - is code, whatever character it is.
@@ -224,6 +259,77 @@ public static partial class CodeText
         syntax is Syntax.OCaml or Syntax.FSharp && line[at] == '(' && at + 1 < line.Length && line[at + 1] == '*' &&
         !(syntax == Syntax.FSharp && at + 2 < line.Length && line[at + 2] == ')');
 
+    private enum PowerShellPart
+    {
+        Comment,
+        Text,
+    }
+
+    /// <summary>
+    /// The PowerShell comment or text that starts at <paramref name="at"/>, as where it is blanked from and to - its quotes
+    /// left - and, for one that runs on to the next line, what opens it: &lt;# or a here-string's @" or @'. Null when neither
+    /// starts there.
+    /// </summary>
+    private static (PowerShellPart Kind, int Start, int End, string? OpensOver)? PowerShellCommentOrText(string line, int at)
+    {
+        var c = line[at];
+        var next = at + 1 < line.Length ? line[at + 1] : '\0';
+
+        if (c == '<' && next == '#')
+        {
+            var closing = line.IndexOf("#>", at + 2, StringComparison.Ordinal);
+            return closing < 0 ? (PowerShellPart.Comment, at, line.Length, "<#") : (PowerShellPart.Comment, at, closing + 2, null);
+        }
+
+        // A # starts a comment where a word cannot go on through it: Write-Output a#b prints a#b.
+        if (c == '#' && (at == 0 || char.IsWhiteSpace(line[at - 1]) || line[at - 1] is ';' or '{' or '}' or '(' or ')' or '|' or '=' or ','))
+            return (PowerShellPart.Comment, at, line.Length, null);
+
+        if (c == '@' && next is '"' or '\'' && line[(at + 2)..].Trim().Length == 0)
+            return (PowerShellPart.Text, at + 2, line.Length, "@" + next);
+
+        if (c == '\'')
+        {
+            var end = at + 1;
+            while (end < line.Length && !(line[end] == '\'' && (end + 1 >= line.Length || line[end + 1] != '\''))) end += line[end] == '\'' ? 2 : 1;
+            return (PowerShellPart.Text, at + 1, end, null);
+        }
+
+        if (c == '"')
+        {
+            var (end, depth) = (at + 1, 0);
+            while (end < line.Length)
+            {
+                var inside = line[end];
+                if (inside == '`')
+                {
+                    end += 2;
+                    continue;
+                }
+
+                if (depth == 0 && inside == '"')
+                {
+                    if (end + 1 < line.Length && line[end + 1] == '"')
+                    {
+                        end += 2;
+                        continue;
+                    }
+
+                    break;
+                }
+
+                if (inside == '$' && end + 1 < line.Length && line[end + 1] == '(') (depth, end) = (depth + 1, end + 1);
+                else if (depth > 0 && inside == '(') depth++;
+                else if (depth > 0 && inside == ')') depth--;
+                end++;
+            }
+
+            return (PowerShellPart.Text, at + 1, end, null);
+        }
+
+        return null;
+    }
+
     /// <summary>Whether the # at <paramref name="at"/> starts a Perl comment, rather than being the # of $#marks.</summary>
     private static bool IsPerlComment(string line, int at) => line[at] == '#' && (at == 0 || line[at - 1] != '$');
 
@@ -256,6 +362,19 @@ public static partial class CodeText
         for (var i = 0; i < line.Length; i++)
         {
             var c = line[i];
+
+            if (syntax == Syntax.PowerShell)
+            {
+                if (PowerShellCommentOrText(line, i) is not { } part)
+                {
+                    if (c == '`') i++;
+                    continue;
+                }
+
+                if (part.Kind == PowerShellPart.Comment) return i;
+                i = part.End;
+                continue;
+            }
 
             if (syntax is Syntax.OCaml or Syntax.FSharp && c == '\'')
             {
