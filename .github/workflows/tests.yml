@@ -280,6 +280,22 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      # The Scala CLI setup unpacks what it downloads with unzip, which the runner image of 2026-12-07 no longer has on PATH.
+      # Git for Windows has one: it alone, with the two DLLs it needs, goes in a folder of its own, so Git's other tools -
+      # its find, sort and bash - do not come before Windows' own for the steps after.
+      - name: Put an unzip on PATH
+        shell: pwsh
+        run: |
+          if (Get-Command unzip -ErrorAction SilentlyContinue) { return }
+          $gitTools = "C:\Program Files\Git\usr\bin"
+          $unzipFolder = Join-Path $env:RUNNER_TEMP "unzip"
+          New-Item -ItemType Directory -Force $unzipFolder | Out-Null
+          foreach ($needed in "unzip.exe", "msys-2.0.dll", "msys-bz2-1.dll") {
+            Copy-Item (Join-Path $gitTools $needed) $unzipFolder -ErrorAction Stop
+          }
+          & (Join-Path $unzipFolder "unzip.exe") -v | Select-Object -First 1
+          $unzipFolder | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
       - name: Set up Scala CLI 1.15.0
         uses: VirtusLab/scala-cli-setup@v1.17.1
         with:
