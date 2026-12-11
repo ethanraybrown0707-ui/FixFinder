@@ -40,6 +40,12 @@ internal abstract partial class BraceDialect
     /// <summary>What a line gives the name without saying so - <c>let best;</c> gives undefined - or null.</summary>
     public virtual string? SetsWithoutSaying(string masked, string name) => null;
 
+    /// <summary>
+    /// The name given to a call to fill in - C#'s <c>out best</c>, Go's <c>&amp;best</c> - which gives it a value no line
+    /// of the copy can print after; or null for a language that has none.
+    /// </summary>
+    public virtual Regex? FilledIn(string name) => null;
+
     /// <summary>A statement that prints <paramref name="expression"/> where the program's own output will not be mistaken for it.</summary>
     public abstract string Print(string expression);
 
@@ -188,9 +194,10 @@ internal static class BraceMissingValue
             marks.After(line, dialect.Print(dialect.Quoted($"{Marker} set {line} ") + dialect.Joining + dialect.MissingOrValue(name!)), dialect.StatementsEndInSemicolons);
 
         // A parameter given the caller's own variable: the lines of the caller setting that variable say what they gave it,
-        // so the line it got the missing value on can be told.
-        var passed = name is not null && stoppedIn is not null && calledFrom is { } callLine ? code.PassedFor(callLine, stoppedIn, name) : null;
+        // so the line it got the missing value on can be told - when every line giving it a value is one the copy prints after.
         var caller = calledFrom is { } callerLine ? code.FunctionAround(callerLine) : null;
+        var passed = name is not null && stoppedIn is not null && calledFrom is { } callLine ? code.PassedFor(callLine, stoppedIn, name) : null;
+        if (passed is not null && code.SetWhereNothingIsPrinted(passed, caller)) passed = null;
         foreach (var line in passed is null ? [] : code.LinesSetting(passed, caller).Where(line => line < calledFrom))
             marks.After(line, dialect.Print(dialect.Quoted($"{Marker} outer {line} ") + dialect.Joining + dialect.MissingOrValue(passed!)), dialect.StatementsEndInSemicolons);
 
@@ -227,7 +234,12 @@ internal static class BraceMissingValue
             .Select(text => text[(Marker.Length + 1)..])
             .ToList();
         var story = new Story(dialect, code, events, crashLine, value);
-        var cause = name is not null ? story.FromName(name, doing, stoppedIn, calledFrom, passed, caller) : story.FromCall(calledFunction!, doing, value!);
+
+        // Which line last gave the name its value, or that no line did, is told only from the lines the copy printed after - so
+        // nothing is said of it when another line gives it a value too.
+        var cause = name is null ? story.FromCall(calledFunction!, doing, value!)
+            : code.SetWhereNothingIsPrinted(name, stoppedIn) ? null
+            : story.FromName(name, doing, stoppedIn, calledFrom, passed, caller);
 
         return new BraceTraced(cause, Timeline(events, stoppedIn, calledFrom));
     }
@@ -356,11 +368,21 @@ internal static class BraceMissingValue
 
         public IReadOnlyList<string> Lines => _lines;
 
-        /// <summary>After the line's own statement; a semicolon first where the language lets a line end without one.</summary>
+        /// <summary>
+        /// After the line's own statement; a semicolon first where the language lets a line end without one. A line that is the
+        /// one statement of an if, else, for or while written without braces gets braces around it and what is put after it,
+        /// which would otherwise run whether the line did or not.
+        /// </summary>
         public void After(int line, string statement, bool endsInSemicolon)
         {
             var (code, comment) = Split(line);
-            _lines[line - 1] = code + (endsInSemicolon || code.EndsWith(';') ? " " : "; ") + statement + comment;
+            var withStatement = code + (endsInSemicolon || code.EndsWith(';') ? " " : "; ") + statement;
+
+            if (BraceCode.LoneStatementStart(dialect, masked, line) is { } start && start <= code.Length &&
+                code.StartsWith(original[line - 1][..start], StringComparison.Ordinal))
+                withStatement = code[..start] + "{ " + withStatement[start..] + " }";
+
+            _lines[line - 1] = withStatement + comment;
         }
 
         /// <summary>Puts the text before everything on the line, as it is.</summary>
@@ -756,12 +778,14 @@ internal static class BraceMissingValue
         /// <summary>
         /// For a return that gave back a variable of the function - return best; - the line that gave it the missing value in
         /// that call, from what the copy printed after each line setting it, and the lines setting it that never ran. Said only
-        /// when the last of those lines to run gave it the missing value; the call's events reach its return, so none are missing.
+        /// when the last of those lines to run gave it the missing value, and when no other line of the function gives it a
+        /// value; the call's events reach its return, so none are missing.
         /// </summary>
         private int? SayWhereTheReturnedVariableGotIt(BraceFunction function, int gaveBack, IReadOnlyList<string> during, List<string> steps,
             List<string> evidence, List<int> involved)
         {
             if (code.ReturnedName(gaveBack) is not { } returned || code.LinesSetting(returned, function).ToList() is not { Count: > 0 } setting) return null;
+            if (code.SetWhereNothingIsPrinted(returned, function)) return null;
 
             var ran = during.Select(said => said.Split(' ', 3))
                 .Where(said => said is ["inner", _, _] && int.TryParse(said[1], out var line) && setting.Contains(line))
@@ -827,6 +851,83 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
 
     [GeneratedRegex(@"^\s*return\s+(?<name>[A-Za-z_$][\w$]*)\s*;?\s*$")]
     private static partial Regex ReturnedVariable();
+
+    /// <summary>An else with its one statement after it on the same line - not an else if, or an else opening a block.</summary>
+    [GeneratedRegex(@"^(?<before>\s*(?:\}\s*)?else\s+)(?!if\b|\{)\S")]
+    private static partial Regex ElseWithItsStatement();
+
+    /// <summary>An else or a do with nothing after it: the statement on the next line is all it runs.</summary>
+    [GeneratedRegex(@"^\s*(?:\}\s*)?(?:else|do)\s*$")]
+    private static partial Regex ElseOrDoAlone();
+
+    /// <summary>What comes before the bracket an if, else if, for, foreach or while's condition is written in.</summary>
+    [GeneratedRegex(@"^\s*(?:\}\s*)?(?:(?:else\s+)?if|elseif|for|foreach|while)\s*$")]
+    private static partial Regex ControlBeforeItsBracket();
+
+    /// <summary>How many lines above a statement the condition of an if, for or while without braces is looked for.</summary>
+    private const int MostConditionLines = 20;
+
+    /// <summary>
+    /// Where the statement on the line starts when it is the one statement of an if, else, for or while written without
+    /// braces - <c>best = member;</c> under <c>if (member.age &gt; 100)</c>, or <c>else best = member;</c> - so a statement put
+    /// after it on the line would run whether it did or not; null when it is not one.
+    /// </summary>
+    public static int? LoneStatementStart(BraceDialect dialect, IReadOnlyList<string> masked, int line)
+    {
+        if (dialect.BlocksEndWithAWord) return null;
+
+        var text = masked[line - 1];
+        if (ElseWithItsStatement().Match(text) is { Success: true } elseLine) return elseLine.Groups["before"].Length;
+        if (text.TrimStart().StartsWith('{')) return null;
+        var statementStart = text.Length - text.TrimStart().Length;
+
+        var above = line - 2;
+        while (above >= 0 && masked[above].Trim().Length == 0) above--;
+        if (above < 0) return null;
+
+        var header = masked[above].TrimEnd();
+        if (ElseOrDoAlone().IsMatch(header)) return statementStart;
+        if (!header.EndsWith(')')) return null;
+
+        // Back from the ) that ends the line above to the ( it closes, over as many lines as the condition takes.
+        var depth = 0;
+        for (var conditionLine = above; conditionLine >= 0 && conditionLine > above - MostConditionLines; conditionLine--)
+        {
+            var conditionText = conditionLine == above ? header : masked[conditionLine];
+            for (var at = conditionText.Length - 1; at >= 0; at--)
+            {
+                if (conditionText[at] == ')') depth++;
+                else if (conditionText[at] == '(' && --depth == 0)
+                    return ControlBeforeItsBracket().IsMatch(conditionText[..at]) ? statementStart : null;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Whether a line of the function - its header, for a parameter given a default, and any function inside it - or of the
+    /// whole file, for its top level, gives the name a value without being one of the lines that set it and hold nothing else,
+    /// which the copy prints after: <c>if (found) best = member;</c>, <c>while ((line = reader.readLine()) != null)</c>, Perl's
+    /// <c>$best = $m if ...;</c>, or a call given it to fill in. Which line last gave it its value cannot then be told from what
+    /// the copy printed. A line writing where the name points - C's and Go's <c>*best = ...</c>, also after an if's condition
+    /// or an else - does not give the name itself a value; a declaration's <c>*best = NULL</c>, after a type or a comma, does.
+    /// </summary>
+    public bool SetWhereNothingIsPrinted(string name, BraceFunction? function)
+    {
+        var printed = LinesSetting(name, function).ToHashSet();
+        var assigned = new Regex($@"(?<![\w.$@%>:])(?<!(?:^|[;{{}}()=!&|?:]|\b(?:else|do))\s*\*+\s*){Regex.Escape(name)}\s*(?:[-+*/%.|&^:]|\|\||&&|\?\?|//|<<|>>|\*\*)?=(?![=>~])");
+        var filledIn = dialect.FilledIn(name);
+        var (first, last) = function is null ? (1, masked.Count) : (function.Header, function.End);
+
+        for (var line = first; line <= last; line++)
+        {
+            if (printed.Contains(line)) continue;
+            if (assigned.IsMatch(masked[line - 1]) || filledIn?.IsMatch(masked[line - 1]) == true) return true;
+        }
+
+        return false;
+    }
 
     public IReadOnlyList<string> Masked => masked;
 

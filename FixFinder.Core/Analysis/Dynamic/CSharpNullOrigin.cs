@@ -115,6 +115,10 @@ public static partial class CSharpNullOrigin
         public override Regex Sets(string name) =>
             new($@"^\s*(?:(?:var|[\w.]+(?:<[^;=]*>)?(?:\[\])*\??)\s+)?{Regex.Escape(name)}\s*=(?![=>])\s*(?<right>[^;]*[^;\s])\s*;\s*$");
 
+        /// <summary>out best, out var best, out Member best and ref best: a call that gives best its value.</summary>
+        public override Regex? FilledIn(string name) =>
+            new($@"\b(?:out|ref)\s+(?:[\w.<>\[\],?]+\s+)?{Regex.Escape(name)}\b");
+
         public override string Print(string expression) => $"System.Console.Error.WriteLine({expression});";
 
         public override string MissingOrValue(string name) => $"({name} is null ? \"null\" : \"value\")";

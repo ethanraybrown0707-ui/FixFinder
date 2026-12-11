@@ -192,6 +192,9 @@ public static partial class GoNilOrigin
         public override Regex Sets(string name) =>
             new($@"^\s*(?:var\s+{Regex.Escape(name)}(?:\s+[^=]*[^=\s])?\s*=|{Regex.Escape(name)}\s*(?:,\s*[A-Za-z_]\w*\s*)*:?=)(?!=)\s*(?<right>.*\S)\s*$");
 
+        /// <summary>&amp;best given to a call - json.Unmarshal(data, &amp;best) - which may set best through it; not &amp;best.Name or &amp;best[0].</summary>
+        public override Regex? FilledIn(string name) => new($@"(?<![\w&])&\s*{Regex.Escape(name)}\b(?!\s*[.\[])");
+
         /// <summary><c>var best *Score</c> gives best nil without saying so - as it does a map, a slice, a channel, a function or an interface.</summary>
         public override string? SetsWithoutSaying(string masked, string name) =>
             Regex.IsMatch(masked, $@"^\s*var\s+{Regex.Escape(name)}\s+(?:\*|map\[|\[\]|chan\b|func\b|error\b|interface\b|any\b)[^=]*$") ? "nil" : null;

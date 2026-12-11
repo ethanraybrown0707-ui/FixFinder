@@ -1725,7 +1725,13 @@ When the function that gave the missing value gives back a variable - `return be
 line of the function setting that variable gave it, so the finding goes on to say which line gave it the missing value
 in that call and which lines that would have changed it never ran - in Java, JavaScript, TypeScript, C#, Go, PHP, Dart,
 Lua, Ruby, Perl and Rust.
-Each of the copy's prints goes before a comment its line ends with, where it would not run.
+Each of the copy's prints goes before a comment its line ends with, where it would not run. A line that is the one
+statement of an if, else, for or while written without braces has its print put inside braces with it, so the print runs
+only when the line does. When another line of the function gives the variable a value that the copy cannot print after -
+an if and its statement on one line, an else with its statement, a Perl `if` after a statement, a parameter's default,
+an assignment inside a condition, C#'s `out` or `ref`, or Go's `&best` given to a call - which line gave it its value
+cannot be told from what the copy printed, so it is not said; nor is it for a caller's variable passed as a parameter
+when the caller sets it on such a line. `*best = ...` in Go writes where `best` points, and is not such a line.
 
 In Java, JavaScript, TypeScript and C#, a method called on an object - `shelf.longest()` - is followed into the method
 when the file declares the object as one of its own classes, as `Shelf shelf = new Shelf();` does, and the method is in
