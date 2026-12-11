@@ -123,13 +123,13 @@ internal sealed class PythonAstReader(string file)
             case "FunctionDef" or "AsyncFunctionDef":
                 var nested = Function(node, owner: null);
                 _functions.Add(nested);
-                yield return new Assign(span, new Name(span, nested.Name), Opaque.Of(span, "function"));
+                yield return new Assign(span, new Name(span, nested.Name), Defined(span, "function", DefaultsOf(nested)));
                 break;
 
             case "ClassDef":
-                var nestedClass = Class(node);
+                var (nestedClass, defaultsItsBodyWorksOut) = Class(node);
                 _classes.Add(nestedClass);
-                yield return new Assign(span, new Name(span, nestedClass.Name), Opaque.Of(span, "class"));
+                yield return new Assign(span, new Name(span, nestedClass.Name), Defined(span, "class", defaultsItsBodyWorksOut));
                 break;
 
             case "Import":
@@ -370,21 +370,40 @@ internal sealed class PythonAstReader(string file)
         _ => false,
     };
 
-    private IrClass Class(JsonElement node)
+    /// <summary>
+    /// The value a def or a class statement gives its name, which no analysis follows. The parameter defaults Python works
+    /// out as the statement runs are kept apart in it, so the calls in them count as the code the statement is written in
+    /// making them - each time that code runs the statement, not each time the function is called.
+    /// </summary>
+    private static Opaque Defined(SourceSpan span, string what, IEnumerable<Expr> defaults) => new(span, what, []) { Apart = [.. defaults] };
+
+    /// <summary>The defaults a function's parameters are given, in the order its parameters are written.</summary>
+    private static IEnumerable<Expr> DefaultsOf(IrFunction function) => function.Parameters.Select(parameter => parameter.Default).OfType<Expr>();
+
+    /// <summary>
+    /// A class, and the parameter defaults its body works out as the class statement runs: those of its methods, and of the
+    /// methods of each class written inside it.
+    /// </summary>
+    private (IrClass Class, IReadOnlyList<Expr> DefaultsItsBodyWorksOut) Class(JsonElement node)
     {
         var name = Text(node, "name");
         var methods = new List<IrFunction>();
         var fields = new List<IrField>();
+        var defaultsItsBodyWorksOut = new List<Expr>();
 
         foreach (var (member, writtenInTheBody) in ClassMembers(Items(node, "body"), writtenInTheBody: true))
         {
             switch (Kind(member))
             {
                 case "FunctionDef" or "AsyncFunctionDef":
-                    methods.Add(Function(member, name));
+                    var method = Function(member, name);
+                    methods.Add(method);
+                    defaultsItsBodyWorksOut.AddRange(DefaultsOf(method));
                     break;
                 case "ClassDef":
-                    _classes.Add(Class(member));
+                    var (inner, defaultsTheInnerBodyWorksOut) = Class(member);
+                    _classes.Add(inner);
+                    defaultsItsBodyWorksOut.AddRange(defaultsTheInnerBodyWorksOut);
                     break;
                 // A field is read where the class's body itself sets it: one set in each branch of an if is not two fields.
                 case "Assign" when writtenInTheBody:
@@ -408,7 +427,7 @@ internal sealed class PythonAstReader(string file)
         }
 
         var bases = Items(node, "bases").Select(DottedName).ToList();
-        return new IrClass(Span(node), name, bases, fields, methods);
+        return (new IrClass(Span(node), name, bases, fields, methods), defaultsItsBodyWorksOut);
     }
 
     private static IEnumerable<(SourceSpan Span, string Name)> AssignedMembers(IReadOnlyList<Stmt> body, string self)
@@ -574,14 +593,25 @@ internal sealed class PythonAstReader(string file)
 
             case "Lambda":
                 // Its value is a function no analysis follows. Its body is kept apart with its parameters, so the calls in it
-                // count as the function it is written in making them; its defaults, as a def's, are not looked in for calls.
+                // count as the function it is written in making them. So do its defaults, which Python works out where the
+                // lambda is written, before its parameters are bound: they are kept apart beside the body, not inside it.
                 var lambdaArguments = Field(node, "args")!.Value;
                 var lambdaParameters = Items(lambdaArguments, "posonlyargs").Concat(Items(lambdaArguments, "args")).Concat(Items(lambdaArguments, "kwonlyargs"))
                     .Concat(new[] { Field(lambdaArguments, "vararg"), Field(lambdaArguments, "kwarg") }.OfType<JsonElement>());
+                var lambdaDefaults = Items(lambdaArguments, "defaults").Concat(Items(lambdaArguments, "kw_defaults"))
+                    .Where(given => given.ValueKind != JsonValueKind.Null);
+                var lambdaBody = Field(node, "body")!.Value;
                 return new Opaque(span, "lambda", [])
                 {
-                    Apart = [Expression(Field(node, "body")!.Value)],
-                    BoundApart = [.. lambdaParameters.Select(parameter => Text(parameter, "arg"))],
+                    Apart =
+                    [
+                        .. lambdaDefaults.Select(Expression),
+                        new Opaque(Span(lambdaBody), "lambda body", [])
+                        {
+                            Apart = [Expression(lambdaBody)],
+                            BoundApart = [.. lambdaParameters.Select(parameter => Text(parameter, "arg"))],
+                        },
+                    ],
                 };
 
             case "Starred":

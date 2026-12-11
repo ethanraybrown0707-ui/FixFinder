@@ -80,10 +80,11 @@ public static class IrWalk
 
     /// <summary>
     /// Every expression inside an expression, as <see cref="Within"/> gives them, and also those in the code a construct
-    /// keeps apart from its value - a Python comprehension's element, conditions and later lists, a Python lambda's body -
-    /// in the order written, each with the names the constructs around it bind for themselves: a comprehension's own
-    /// variables and a lambda's parameters, which mean those and not anything of the function's when that code names
-    /// them. Elsewhere the set is empty.
+    /// keeps apart from its value - a Python comprehension's element, conditions and later lists, a Python lambda's body,
+    /// and the defaults Python works out as a def, a class or a lambda runs - in the order written, each with the names the
+    /// constructs around it bind for themselves: a comprehension's own variables and a lambda's parameters, which mean
+    /// those and not anything of the function's when that code names them. Elsewhere - a lambda's defaults among them, as
+    /// they are worked out before its parameters are bound - the set is empty.
     /// </summary>
     public static IEnumerable<(Expr Expression, IReadOnlySet<string> BoundAround)> WithinAndApart(Expr expression) => WithinAndApart(expression, NothingBound);
 

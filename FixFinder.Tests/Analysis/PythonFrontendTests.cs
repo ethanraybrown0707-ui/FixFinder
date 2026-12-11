@@ -78,7 +78,8 @@ public class PythonFrontendTests : IDisposable
 
     /// <summary>
     /// A lambda is still a function whose value no analysis follows, holding nothing; its body is kept apart with every
-    /// kind of parameter it takes - for the calls in it - where no analysis of the function around it walks.
+    /// kind of parameter it takes - for the calls in it - where no analysis of the function around it walks. Its defaults
+    /// are kept apart beside the body, not inside it, as Python works them out before the parameters are bound.
     /// </summary>
     [Fact]
     public async Task ALambdaKeepsItsBodyApartFromItsValue()
@@ -90,11 +91,36 @@ public class PythonFrontendTests : IDisposable
         var lambda = Assert.IsType<Opaque>(Assert.Single(sorting.Arguments, argument => argument.Name == "key").Value);
         Assert.Equal("lambda", lambda.What);
         Assert.Empty(lambda.Parts);
-        Assert.Equal(["mark(value) * scale"], lambda.Apart.Select(IrText.Of));
-        Assert.Equal(["value", "scale", "rest", "options"], lambda.BoundApart);
+        Assert.Equal(["2", "<lambda body>"], lambda.Apart.Select(IrText.Of));
+        Assert.Empty(lambda.BoundApart);
+
+        var body = Assert.IsType<Opaque>(lambda.Apart[^1]);
+        Assert.Equal(["mark(value) * scale"], body.Apart.Select(IrText.Of));
+        Assert.Equal(["value", "scale", "rest", "options"], body.BoundApart);
 
         // What the analyses walk is what it was: the call to sorted and its list, and nothing of the lambda's.
         Assert.Equal(["sorted", "values"], IrWalk.Statements(order.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
+    }
+
+    /// <summary>
+    /// A def's defaults, which Python works out as the def runs, are kept apart in the value the def gives its name - for
+    /// the calls in them - and the defaults of a class's methods in the value the class statement gives; no analysis of
+    /// the code around them walks them.
+    /// </summary>
+    [Fact]
+    public async Task ADefsDefaultsAreKeptApartWhereTheDefIsWritten()
+    {
+        if (await Read("def report(values, limit=limit_of()):\n    return values[:limit]\n\nclass Marks:\n    def top(self, count=count_of(), *, scale=2):\n        return count\n") is not { } program) return;
+
+        var module = program.Functions.Single(function => function.Name == IrFunction.ModuleBody);
+        var defined = module.Body.Select(statement => Assert.IsType<Opaque>(Assert.IsType<Assign>(statement).Value)).ToList();
+        Assert.Equal(["function", "class"], defined.Select(value => value.What));
+        Assert.All(defined, value => Assert.Empty(value.Parts));
+        Assert.Equal(["limit_of()"], defined[0].Apart.Select(IrText.Of));
+        Assert.Equal(["count_of()", "2"], defined[1].Apart.Select(IrText.Of));
+
+        // What the analyses walk is what it was: the names the def and the class give, and nothing of their defaults.
+        Assert.Equal(["report", "Marks"], IrWalk.Statements(module.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
     }
 
     [Fact]

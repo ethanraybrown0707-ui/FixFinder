@@ -355,6 +355,82 @@ public class CallGraphTests : IDisposable
                      CallGraph.Of(program).Calls.Select(call => (call.Caller.Name, call.Callee.Name, call.At.Line)));
     }
 
+    /// <summary>
+    /// Python works a def's defaults out once, as the def runs, so a call in one is made by the code the def is written in,
+    /// not by the function: limit_of, called only in report's default and in a method's, was found called from nowhere.
+    /// A method's default is worked out as its class's body runs, a nested def's as the function around it runs, and a
+    /// lambda's where the lambda is written - before its parameters are bound, so a default naming the function a
+    /// parameter is also named for, scale_of=scale_of(), calls that function.
+    /// </summary>
+    [Fact]
+    public async Task ACallInAPythonDefaultIsMadeWhereTheDefIsWritten()
+    {
+        var read = await ReadAsync("defaults.py", """
+            def limit_of():
+                return 10
+
+            def scale_of():
+                return 2
+
+            def report(values, limit=limit_of()):
+                def scaled(value, scale=scale_of()):
+                    return value * scale
+                return [scaled(value) for value in values[:limit]]
+
+            class Marks:
+                def top(self, count=limit_of()):
+                    return count
+
+            def sort(values):
+                return sorted(values, key=lambda value, scale_of=scale_of(): value * scale_of)
+
+            print(report([1, 2]), Marks().top(), sort([3, 1]))
+            """);
+        if (read is null) return;
+        var (program, _) = read.Value;
+        var graph = CallGraph.Of(program);
+
+        Assert.Equal([(IrFunction.ModuleBody, 7), (IrFunction.ModuleBody, 13)], graph.CallsInto(Named(program, "limit_of")).Select(call => (call.Caller.Name, call.At.Line)));
+        Assert.Equal([("report", 8), ("sort", 17)], graph.CallsInto(Named(program, "scale_of")).Select(call => (call.Caller.Name, call.At.Line)));
+    }
+
+    /// <summary>
+    /// JavaScript works a default out each time the function is called, so a call in one is the function's own - an arrow
+    /// function's too, as it is a function of its own. A default given to a parameter written as a pattern is each of its
+    /// names' default, and is still one call.
+    /// </summary>
+    [Fact]
+    public async Task ACallInAJavaScriptDefaultIsMadeByTheFunctionItself()
+    {
+        var read = await ReadAsync("defaults.js", """
+            function limitOf() {
+                return 10;
+            }
+
+            function settings() {
+                return { size: 2, colour: "red" };
+            }
+
+            function report(marks, limit = limitOf()) {
+                return marks.slice(0, limit);
+            }
+
+            function show({ size, colour } = settings()) {
+                return size + colour;
+            }
+
+            const pick = (choice = limitOf()) => choice;
+
+            console.log(report([1, 2]), show(), pick());
+            """);
+        if (read is null) return;
+        var (program, _) = read.Value;
+        var graph = CallGraph.Of(program);
+
+        Assert.Equal([("report", 9), ("arrow at line 17", 17)], graph.CallsInto(Named(program, "limitOf")).Select(call => (call.Caller.Name, call.At.Line)));
+        Assert.Equal([("show", 13)], graph.CallsInto(Named(program, "settings")).Select(call => (call.Caller.Name, call.At.Line)));
+    }
+
     /// <summary>A finding the check makes in a function is given what calls it, in the report and on the saved page.</summary>
     [Fact]
     public async Task AFindingInAFunctionSaysWhatCallsIt()

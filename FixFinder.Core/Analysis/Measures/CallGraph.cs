@@ -19,7 +19,9 @@ public sealed record CalledBy(IrFunction Caller, SourceSpan At, IrFunction? Thro
 /// code says; a function calling itself is left out, as that reaches nothing beyond it. A call inside a Python
 /// comprehension or lambda is one the function it is written in makes - [mark(v) for v in values] and key=lambda v:
 /// mark(v) are calls of mark - but not one through the comprehension's own variable or the lambda's parameter, f(v) for
-/// f in steps or lambda f: f(1).
+/// f in steps or lambda f: f(1). A call in a parameter's default is made where the language works the default out: in
+/// JavaScript, each time the function is called, so by the function itself; in Python, once, as the def, the class or
+/// the lambda is run, so by the code it is written in - which Python's reader keeps beside that code.
 /// </summary>
 public sealed class CallGraph
 {
@@ -48,7 +50,9 @@ public sealed class CallGraph
         foreach (var function in program.AllFunctions)
         {
             var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
-            var callsInIt = IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.WithinAndApart)
+            var inItsDefaults = DefaultsWorkedOutAtEachCall(program, function).SelectMany(IrWalk.WithinAndApart)
+                .DistinctBy(each => each.Expression, ReferenceEqualityComparer.Instance as IEqualityComparer<Expr>);
+            var callsInIt = inItsDefaults.Concat(IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.WithinAndApart))
                 .Where(each => each.Expression is Call);
 
             foreach (var (expression, boundAround) in callsInIt)
@@ -64,6 +68,15 @@ public sealed class CallGraph
 
         return new CallGraph(calls);
     }
+
+    /// <summary>
+    /// The defaults of a function's parameters that are worked out each time it is called, in the order written - every
+    /// one but in Python, which works a def's defaults out once, where the def is written; C#'s are constants, with no call
+    /// in them. One default given to a parameter written as a pattern, function show({ size, colour } = settings()), is
+    /// each of its names' default, and is the same call each time, so the calls found are taken once each.
+    /// </summary>
+    private static IEnumerable<Expr> DefaultsWorkedOutAtEachCall(IrProgram program, IrFunction function) =>
+        program.Language == SourceLanguage.Python ? [] : function.Parameters.Select(parameter => parameter.Default).OfType<Expr>();
 
     /// <summary>The name a callee starts from: total of total(), item of item.total() or item.parts.total(); null for anything else.</summary>
     private static string? NameItStartsFrom(Expr callee) => callee switch
