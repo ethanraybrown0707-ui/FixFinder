@@ -880,8 +880,10 @@ an `int` becomes `~/`, a map lookup stored where null cannot go gets `?? 0`, a n
 `=` in a condition becomes `==`, a `final` variable set again becomes `var`, a named parameter whose type does not allow
 the null it has when left out is made `required`, a variable given `null` whose type does not allow it gets a type that
 does - `String?` - and `print` given a printf code and its values - `print("Total: %d", total)`, which has too many
-positional arguments - puts the values into the text, `print("Total: $total")`; and while it runs, a whole number
-divided by zero gets an answer for when the divisor is zero. Each change is checked in a copy - with `dart analyze` -
+positional arguments - puts the values into the text, `print("Total: $total")`, and a bracket left open inside a
+value put into text - `"Average: ${average(marks}"` - is closed just before the `}` that ends the value, which the
+analyzer's "Expected to find ')'" points at; and while it runs, a whole number divided by zero gets an answer for
+when the divisor is zero. Each change is checked in a copy - with `dart analyze` -
 and run. Dart's code is read for logic mistakes by thirteen checks, twelve of them of mistakes the analyzer says nothing
 of: a loop to `<= marks.length`, two lists compared with `==`, a decimal worked out by arithmetic and then compared
 exactly, `^` written as a power, `'$marks.length'` in text, which puts in the value of `marks` alone and prints `[70,

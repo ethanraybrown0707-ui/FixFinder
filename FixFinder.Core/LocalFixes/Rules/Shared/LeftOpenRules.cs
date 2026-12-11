@@ -19,19 +19,32 @@ internal sealed class StringLeftOpen(string id, Func<LocalFixContext, bool> said
     }
 }
 
-/// <summary>A bracket left open on a line, for a language whose compiler says so in its own words: each closed where it was meant to end.</summary>
+/// <summary>
+/// A bracket left open on a line, for a language whose compiler says so in its own words: each closed where it was meant to
+/// end - and, for a language that puts values into text, a bracket left open inside one, closed before the } that ends it.
+/// </summary>
 internal sealed class BracketLeftOpen(string id, Func<LocalFixContext, bool> said, LeftOpen.Writing writing) : ILocalFixRule
 {
     public string Id => id;
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (!said(context) || LeftOpen.NearestRepaired(context, writing, LeftOpen.BracketsClosed) is not (var source, var number, var corrected)) return null;
+        if (!said(context)) return null;
+
+        if (LeftOpen.NearestRepaired(context, writing, LeftOpen.BracketsClosed) is var (source, number, corrected))
+        {
+            return LocalFix.ReplaceLine(Id, "Close the bracket left open",
+                $"Line {number} opens a bracket it never closes, so the compiler read on past where it was meant to end. Each bracket is " +
+                "closed where its part ends: before the bracket around it closes, or before the statement's own ending.",
+                source.Path, number, corrected);
+        }
+
+        if (LeftOpen.NearestRepaired(context, writing, LeftOpen.InterpolatedBracketsClosed) is not var (textSource, textNumber, textCorrected)) return null;
 
         return LocalFix.ReplaceLine(Id, "Close the bracket left open",
-            $"Line {number} opens a bracket it never closes, so the compiler read on past where it was meant to end. Each bracket is " +
-            "closed where its part ends: before the bracket around it closes, or before the statement's own ending.",
-            source.Path, number, corrected);
+            $"Line {textNumber} opens a bracket inside {writing.Interpolation}...}} - a value put into the text - and never closes it, so the " +
+            "compiler reached the } that ends the value with the bracket still open. The bracket is closed just before that }.",
+            textSource.Path, textNumber, textCorrected);
     }
 }
 
@@ -71,7 +84,7 @@ internal static partial class LeftOpenRulesByLanguage
     private static readonly LeftOpen.Writing Php = new(Files(".php"), Syntax.CLike, "\"'", "//", ";", ClosesAtLineEnd: false);
     private static readonly LeftOpen.Writing Elixir = new(Files(".exs", ".ex"), Syntax.Python, "\"", "#", "", ClosesAtLineEnd: true);
     private static readonly LeftOpen.Writing Erlang = new(Files(".erl"), Syntax.Erlang, "\"", "%", ".,;", ClosesAtLineEnd: false);
-    private static readonly LeftOpen.Writing Dart = new(Files(".dart"), Syntax.CLike, "'\"", "//", ";", ClosesAtLineEnd: false);
+    private static readonly LeftOpen.Writing Dart = new(Files(".dart"), Syntax.CLike, "'\"", "//", ";", ClosesAtLineEnd: false, Interpolation: "${");
     private static readonly LeftOpen.Writing FSharp = new(Files(".fsx", ".fs"), Syntax.FSharp, "\"", "//", "", ClosesAtLineEnd: true);
 
     private static IReadOnlySet<string> Files(params string[] extensions) => new HashSet<string>(extensions, StringComparer.OrdinalIgnoreCase);

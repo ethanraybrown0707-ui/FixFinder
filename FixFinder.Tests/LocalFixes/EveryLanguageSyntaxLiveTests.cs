@@ -40,6 +40,8 @@ public class EveryLanguageSyntaxLiveTests(ITestOutputHelper output) : IDisposabl
         { "Erlang", "marks.erl", "-module(marks).\n-export([main/0]).\n\nmain() ->\n    io:format(\"~p~n\", [(2 + 3]).\n", "erlang-unclosed-bracket", 5, 5, 1, "    io:format(\"~p~n\", [(2 + 3)]).", true },
         { "Dart", "pasted.dart", "void main() {\n  print('hello);\n}\n", "dart-unclosed-string", 2, 2, 1, "  print('hello');", true },
         { "Dart", "main.dart", "void main() {\n  print((2 + 3);\n}\n", "dart-unclosed-bracket", 2, 2, 1, "  print((2 + 3));", true },
+        { "Dart", "main.dart", "void main() {\n  final marks = [70, 80, 90];\n  print(\"First: ${marks[0}\");\n}\n", "dart-unclosed-bracket", 3, 3, 1, "  print(\"First: ${marks[0]}\");", true },
+        { "Dart", "main.dart", "int average(List<int> marks) => marks.reduce((a, b) => a + b) ~/ marks.length;\n\nvoid main() {\n  final marks = [70, 80, 90];\n  print(\"Average: ${average(marks}\");\n}\n", "dart-unclosed-bracket", 5, 5, 1, "  print(\"Average: ${average(marks)}\");", true },
         { "Dart", "pasted.dart", "void main() {\n  print('hi');\n", "dart-unclosed-block", 3, 3, 0, "}", true },
         { "F#", "pasted.fsx", "printfn \"hello\n", "fsharp-unclosed-string", 1, 1, 1, "printfn \"hello\"", true },
         { "Perl", "pasted.pl", "use strict;\nuse warnings;\n\nprint((2 + 3, \"\\n\";\n", "perl-unclosed-bracket", 4, 4, 1, "print((2 + 3, \"\\n\"));", true },
