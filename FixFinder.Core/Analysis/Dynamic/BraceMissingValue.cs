@@ -201,6 +201,23 @@ internal abstract partial class BraceDialect
     /// </summary>
     public virtual bool LastLineGivesBack(string maskedLine) => true;
 
+    /// <summary>
+    /// Whether a variable set inside a block - an if's, a loop's - is still set after the block ends. Not in Elixir, where
+    /// a name bound inside an if or a case is that block's own: a line setting it is read as setting it only for the lines
+    /// of its own block, and of the blocks inside that.
+    /// </summary>
+    public virtual bool SetsLeaveTheirBlock => true;
+
+    /// <summary>Whether the line starts another branch of the block it is in - Elixir's else, or a case's next clause - whose names are its own.</summary>
+    public virtual bool StartsAnotherBranch(string masked) => false;
+
+    /// <summary>
+    /// Whether what a library call on a last line given back gives is said, as it is for a line setting a variable - the
+    /// documentation's account of when Enum.find gives back nil. Elixir's functions give back their last line, and no
+    /// return is written, so the call is there.
+    /// </summary>
+    public virtual bool SaysWhatALastLinesLibraryCallGives => false;
+
     /// <summary>The words the first step begins with: "The program stopped on line 10" - or PowerShell's, which printed the error and carried on.</summary>
     public virtual string StoppedOnLine(int line) => $"The program stopped on line {line}";
 
@@ -273,15 +290,15 @@ internal static class BraceMissingValue
 
         // The lines that set the variable where it stopped, and each of the program's functions: any of them may be the one
         // the missing value came from.
-        foreach (var line in name is null ? [] : code.LinesSetting(name, stoppedIn))
+        foreach (var line in name is null ? [] : code.LinesSetting(name, stoppedIn, readOn: crashLine))
             marks.After(line, dialect.Print(dialect.Quoted($"{Marker} set {line} ") + dialect.Joining + dialect.MissingOrValue(name!)), dialect.StatementsEndInSemicolons);
 
         // A parameter given the caller's own variable: the lines of the caller setting that variable say what they gave it,
         // so the line it got the missing value on can be told - when every line giving it a value is one the copy prints after.
         var caller = calledFrom is { } callerLine ? code.FunctionAround(callerLine) : null;
         var passed = name is not null && stoppedIn is not null && calledFrom is { } callLine ? code.PassedFor(callLine, stoppedIn, name) : null;
-        if (passed is not null && code.SetWhereNothingIsPrinted(passed, caller)) passed = null;
-        foreach (var line in passed is null ? [] : code.LinesSetting(passed, caller).Where(line => line < calledFrom))
+        if (passed is not null && code.SetWhereNothingIsPrinted(passed, caller, readOn: calledFrom)) passed = null;
+        foreach (var line in passed is null ? [] : code.LinesSetting(passed, caller, readOn: calledFrom).Where(line => line < calledFrom))
             marks.After(line, dialect.Print(dialect.Quoted($"{Marker} outer {line} ") + dialect.Joining + dialect.MissingOrValue(passed!)), dialect.StatementsEndInSemicolons);
 
         var followed = code.Unique.Values.Where(each => !code.CallsItself(each)).ToList();
@@ -328,7 +345,7 @@ internal static class BraceMissingValue
         // Which line last gave the name its value, or that no line did, is told only from the lines the copy printed after - so
         // nothing is said of it when another line gives it a value too.
         var cause = name is null ? story.FromCall(calledFunction!, doing, value!)
-            : code.SetWhereNothingIsPrinted(name, stoppedIn) ? null
+            : code.SetWhereNothingIsPrinted(name, stoppedIn, readOn: crashLine) ? null
             : story.FromName(name, doing, stoppedIn, calledFrom, passed, caller);
 
         return new BraceTraced(cause, Timeline(events, stoppedIn, calledFrom));
@@ -633,7 +650,7 @@ internal static class BraceMissingValue
                     steps.Add($"{Code(name)} was set to {value} on line {made}, {Code(code.Text(made))}, and nothing changed it after that.");
                     path.Add(new PathStep(0, Named(stoppedIn), made, $"sets {Code(name)} to {value}"));
 
-                    var neverRan = code.LinesSetting(name, stoppedIn).Where(line => line != made && !events.Any(said => said.StartsWith($"set {line} ", StringComparison.Ordinal))).ToList();
+                    var neverRan = code.LinesSetting(name, stoppedIn, readOn: crashLine).Where(line => line != made && !events.Any(said => said.StartsWith($"set {line} ", StringComparison.Ordinal))).ToList();
                     foreach (var line in neverRan)
                     {
                         steps.Add(NeverRan(line, events, inThatCall: false));
@@ -796,6 +813,8 @@ internal static class BraceMissingValue
             {
                 if (!involved.Contains(returned)) involved.Add(returned);
                 steps.Add($"{Code(function.Name)} gave back {value} on line {returned}: {Code(code.Text(returned))}.");
+                if (dialect.SaysWhatALastLinesLibraryCallGives && code.LastLineGivenBack(function) == returned && dialect.Library(code.Text(returned).Trim(), code) is { } documented)
+                    steps.Add(documented.Said);
                 evidence.Add($"{Code(function.Name)}, called from line {calledFrom}, ended on line {returned}, and what it gave back was {value}.");
                 whatToChange = $"Decide what {Code(function.Name)} should give back on line {returned}, and whether its callers expect {value}.";
             }
@@ -892,8 +911,8 @@ internal static class BraceMissingValue
         private int? SayWhereTheReturnedVariableGotIt(BraceFunction function, int gaveBack, IReadOnlyList<string> during, List<string> steps,
             List<string> evidence, List<int> involved)
         {
-            if (code.ReturnedName(gaveBack) is not { } returned || code.LinesSetting(returned, function).ToList() is not { Count: > 0 } setting) return null;
-            if (code.SetWhereNothingIsPrinted(returned, function)) return null;
+            if (code.ReturnedName(gaveBack) is not { } returned || code.LinesSetting(returned, function, readOn: gaveBack).ToList() is not { Count: > 0 } setting) return null;
+            if (code.SetWhereNothingIsPrinted(returned, function, readOn: gaveBack)) return null;
 
             var ran = during.Select(said => said.Split(' ', 3))
                 .Where(said => said is ["inner", _, _] && int.TryParse(said[1], out var line) && setting.Contains(line))
@@ -1042,9 +1061,11 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     /// the copy printed. A line writing where the name points - C's and Go's <c>*best = ...</c>, also after an if's condition
     /// or an else - does not give the name itself a value; a declaration's <c>*best = NULL</c>, after a type or a comma, does.
     /// </summary>
-    public bool SetWhereNothingIsPrinted(string name, BraceFunction? function)
+    /// <param name="readOn">The line that reads the name, when a set reaches only the lines of its own block: a set in a block that does not reach it is passed over.</param>
+    public bool SetWhereNothingIsPrinted(string name, BraceFunction? function, int? readOn = null)
     {
-        var printed = LinesSetting(name, function).ToHashSet();
+        var printed = LinesSetting(name, function, readOn).ToHashSet();
+        var readIn = dialect.SetsLeaveTheirBlock ? null : readOn is { } read ? BlocksAround(read, function) : [];
         var assigned = new Regex($@"(?<![\w.$@%>:])(?<!(?:^|[;{{}}()=!&|?:]|\b(?:else|do))\s*\*+\s*){Regex.Escape(name)}\s*(?:[-+*/%.|&^:]|\|\||&&|\?\?|//|<<|>>|\*\*)?=(?![=>~])");
         var filledIn = dialect.FilledIn(name);
         var (first, last) = function is null ? (1, masked.Count) : (function.Header, function.End);
@@ -1052,6 +1073,7 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
         for (var line = first; line <= last; line++)
         {
             if (printed.Contains(line)) continue;
+            if (readIn is not null && line > (function?.Header ?? 0) && !Reaches(BlocksAround(line, function), readIn)) continue;
             if (assigned.IsMatch(masked[line - 1]) || filledIn?.IsMatch(masked[line - 1]) == true) return true;
         }
 
@@ -1127,18 +1149,44 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     }
 
     /// <summary>The lines that give the variable a value and hold nothing else: <c>member = findMember(members, 2);</c>.</summary>
-    public IEnumerable<int> LinesSetting(string name, BraceFunction? function)
+    /// <param name="readOn">The line that reads the name, when a set reaches only the lines of its own block: none means the function's own body.</param>
+    public IEnumerable<int> LinesSetting(string name, BraceFunction? function, int? readOn = null)
     {
         var sets = dialect.Sets(name);
+        var readIn = dialect.SetsLeaveTheirBlock ? null : readOn is { } read ? BlocksAround(read, function) : [];
 
         foreach (var line in OwnLines(function))
         {
+            if (readIn is not null && (dialect.BlocksOpened(masked[line - 1]) != 0 || !Reaches(BlocksAround(line, function), readIn))) continue;
             var text = masked[line - 1];
             if (!sets.IsMatch(text) && dialect.SetsWithoutSaying(text, name) is null) continue;
             if (text.Count(c => c == '(') != text.Count(c => c == ')') || text.Count(c => c == '{') != text.Count(c => c == '}')) continue;
             yield return line;
         }
     }
+
+    /// <summary>
+    /// The blocks a line of a function's body, or of the file's top level, is in, outermost first: each the line its block,
+    /// or its branch, began on - counted from the blocks each line above opens and ends, as the dialect counts them.
+    /// </summary>
+    private List<int> BlocksAround(int line, BraceFunction? function)
+    {
+        var open = new List<int>();
+
+        for (var above = function is null ? 1 : function.Header + 1; above < line; above++)
+        {
+            var opened = dialect.BlocksOpened(masked[above - 1]);
+            for (var closing = opened; closing < 0 && open.Count > 0; closing++) open.RemoveAt(open.Count - 1);
+            if (opened == 0 && open.Count > 0 && dialect.StartsAnotherBranch(masked[above - 1])) open[^1] = above;
+            for (var opening = 0; opening < opened; opening++) open.Add(above);
+        }
+
+        if (open.Count > 0 && dialect.StartsAnotherBranch(masked[line - 1])) open[^1] = line;
+        return open;
+    }
+
+    /// <summary>Whether a set in the blocks <paramref name="setIn"/> is seen in the blocks <paramref name="readIn"/>: its blocks are the outermost of them.</summary>
+    private static bool Reaches(List<int> setIn, List<int> readIn) => setIn.Count <= readIn.Count && setIn.SequenceEqual(readIn.Take(setIn.Count));
 
     /// <summary>The right side of the line that sets the variable, as written, or what it gives without saying so, or null.</summary>
     public string? AssignedFrom(int line, string name) =>
@@ -1220,8 +1268,13 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     /// </summary>
     public int? LastLineGivenBack(BraceFunction function)
     {
-        if (function.End <= function.Header || !dialect.GivesBackItsLastLine(masked[function.Header - 1]) || masked[function.End - 1].Trim() != "}") return null;
-        if (BodyOpening(function) is not var (bodyLine, _)) return null;
+        // A function whose blocks end with a word closes on that word alone - end - and its body opens on its header's line.
+        var closing = dialect.BlocksEndWithAWord ? "end" : "}";
+        if (function.End <= function.Header || !dialect.GivesBackItsLastLine(masked[function.Header - 1]) || masked[function.End - 1].Trim() != closing) return null;
+        int bodyLine;
+        if (dialect.BlocksEndWithAWord) bodyLine = function.Header;
+        else if (BodyOpening(function) is var (braceLine, _)) bodyLine = braceLine;
+        else return null;
 
         var last = Enumerable.Range(bodyLine + 1, Math.Max(0, function.End - bodyLine - 1)).LastOrDefault(line => masked[line - 1].Trim().Length > 0);
         if (last == 0) return null;

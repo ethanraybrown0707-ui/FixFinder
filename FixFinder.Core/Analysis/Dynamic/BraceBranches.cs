@@ -8,7 +8,7 @@ namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>
 /// Why the line a program stopped on ran, in the languages a copy of the program follows - Java, JavaScript, TypeScript, C#,
-/// Go, Rust, PHP, Dart, Lua, Ruby and Perl: the ifs, else ifs, elses and whiles around that line, and what the names their
+/// Go, Rust, PHP, Dart, Lua, Ruby, Perl and Elixir: the ifs, else ifs, elses and whiles around that line, and what the names their
 /// conditions read held, printed by a copy of the program as it ran.
 /// </summary>
 /// <remarks>
@@ -34,6 +34,7 @@ internal static partial class BraceBranches
         ".dart" => DartNullOrigin.Dialect,
         ".lua" => LuaNilOrigin.Dialect,
         ".rb" => RubyNilOrigin.Dialect,
+        ".ex" or ".exs" => ElixirNilOrigin.Dialect,
         ".pl" or ".pm" => PerlUndefOrigin.Dialect,
         ".c" => CNullOrigin.Dialect,
         ".ps1" => PowerShellNullOrigin.Dialect,

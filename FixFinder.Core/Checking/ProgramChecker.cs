@@ -727,6 +727,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 "dart" => await FollowDartNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "lua" => await FollowLuaNilAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "ruby" => await FollowRubyNilAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
+                "elixir" => await FollowElixirNilAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "perl" => await FollowPerlUndefAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "rust" => await FollowRustNoneAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "powershell" => await FollowPowerShellNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
@@ -802,7 +803,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Why the line a Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Perl or C program stopped on ran, or
+    /// Why the line a Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl or C program stopped on ran, or
     /// the line a PowerShell script printed its error on: the ifs, else ifs, elses and whiles around it and what their
     /// conditions read, from a copy of the program that prints them, put on the finding for that line. A Python program's
     /// come from the run that records its variables.
@@ -1034,6 +1035,29 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
 
         return new Followed(cause, source, Analysis.Dynamic.PerlUndefOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where an Elixir program's nil came from, and the change that skips it on the line it stopped on. Elixir's error says
+    /// what was done with nil - a map read, a sum, an argument - so what held it is the one name on the line that fits.
+    /// </summary>
+    private static async Task<Followed?> FollowElixirNilAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed, int crashLine,
+        CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source || source.Line(crashLine) is not { } line) return null;
+        if (Analysis.Dynamic.ElixirNilOrigin.Read(error.ExceptionType, error.Message, error.RawText, line) is not var (doing, _, _)) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.ElixirNilOrigin.TraceAsync(chosen, file, typed, error, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        return new Followed(cause, source, Analysis.Dynamic.ElixirNilOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
     }
 
     /// <summary>

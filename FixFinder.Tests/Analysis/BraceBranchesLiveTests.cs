@@ -12,8 +12,9 @@ namespace FixFinder.Tests;
 /// The same program in each language a copy of the program follows: describe(21, readings) passes over an if and an else if,
 /// both false as temperature is 21, into the else, where a while reads one item past the end. Why the line ran is each of
 /// those decisions with what its condition read - an if chain's names printed by a copy just before its if, a while's at the
-/// start of its body, in the call that stopped. Each row is what FixFinder showed for the program on this computer when these
-/// were written; a computer without the language passes it over.
+/// start of its body, in the call that stopped. Elixir, which has no else if and no while, has a program of its own: an if
+/// around the line that stopped. Each row is what FixFinder showed for the program on this computer when these were
+/// written; a computer without the language passes it over.
 /// </summary>
 public class BraceBranchesLiveTests(ITestOutputHelper output) : IDisposable
 {
@@ -48,6 +49,8 @@ public class BraceBranchesLiveTests(ITestOutputHelper output) : IDisposable
             "`if temperature < 0 then` on line 2 was false - `temperature` was `21`\n`elseif temperature < 15 then` on line 4 was false - `temperature` was `21`\n`else` on line 6 ran, as the conditions above it were false\n`while index <= #readings + 1 do` on line 9 was true - `index` was `4`, `readings` was `{3, 4, 5}`" },
         new object[] { "weather.rb", "def describe(temperature, readings)\n  if temperature < 0\n    readings[0]\n  elsif temperature < 15\n    readings[1]\n  else\n    index = 0\n    total = 0\n    while index <= readings.length\n      total += readings[index]\n      index += 1\n    end\n    total\n  end\nend\n\nputs describe(21, [3, 4, 5])\n", 10,
             "`if temperature < 0` on line 2 was false - `temperature` was `21`\n`elsif temperature < 15` on line 4 was false - `temperature` was `21`\n`else` on line 6 ran, as the conditions above it were false\n`while index <= readings.length` on line 9 was true - `index` was `3`, `readings` was `[3, 4, 5]`" },
+        new object[] { "inside_if.exs", "defmodule Marks do\n  def best(marks) do\n    Enum.max(marks, fn -> nil end)\n  end\nend\n\nmarks = []\nif length(marks) == 0 do\n  top = Marks.best(marks)\n  IO.puts(top + 5)\nend\n", 10,
+            "`if length(marks) == 0 do` on line 8 was true - `marks` was `[]`" },
         new object[] { "weather.pl", "use strict;\nuse warnings;\n\nsub describe {\n    my ($temperature, @readings) = @_;\n    if ($temperature < 0) {\n        return $readings[0];\n    } elsif ($temperature < 15) {\n        return $readings[1];\n    } else {\n        my $index = 0;\n        my $total = 0;\n        while ($index <= scalar(@readings)) {\n            $total += 100 / $readings[$index];\n            $index++;\n        }\n        return $total;\n    }\n}\n\nprint describe(21, 3, 4, 5), \"\\n\";\n", 14,
             "`if ($temperature < 0)` on line 6 was false - `$temperature` was `21`\n`elsif ($temperature < 15)` on line 8 was false - `$temperature` was `21`\n`else` on line 10 ran, as the conditions above it were false\n`while ($index <= scalar(@readings))` on line 13 was true - `$index` was `3`" },
         new object[] { "weather.ps1", "function Describe-Weather($temperature, $readings) {\n    if ($temperature -lt 0) {\n        return $readings[0]\n    } elseif ($temperature -lt 15) {\n        return $readings[1]\n    } else {\n        $index = 0\n        $total = 0\n        while ($index -le $readings.Count) {\n            $total += [int]$readings[$index].ToString()\n            $index += 1\n        }\n        return $total\n    }\n}\n\nDescribe-Weather 21 @(3, 4, 5)\n", 10,
