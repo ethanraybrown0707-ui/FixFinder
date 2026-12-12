@@ -2348,15 +2348,15 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         _launch = launch;
         _cancellation = cancellationToken;
         _codeOnly = true;
-        NotLookedFor(CoveragePart.Running, launch.OnlyRead
-            ? "Opening it in a browser: it was read as it was saved, not drawn on a screen, so a mistake only seeing the page drawn shows - how it looks - was not looked for."
-            : "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
+        if (!launch.OnlyRead)
+            NotLookedFor(CoveragePart.Running, "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
         NoteWhatANotebookIsCheckedAs();
         NoteFilesLeftOut(found, launch);
 
         try
         {
             await CodeFindingsAsync(launch, files, cancellationToken);
+            if (launch.OnlyRead) await DrawThePageAsync(launch, cancellationToken);
         }
         finally
         {
@@ -2381,7 +2381,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            return new CheckReport(Sorted(_findings), [.. _notes], launch.OnlyRead ? "Not opened in a browser - read as it was saved" : "Not compiled or run - read as it was saved", logicSummary, null)
+            var readAs = !launch.OnlyRead ? "Not compiled or run - read as it was saved"
+                : _pageDrawn ? "Drawn in a browser at four sizes - nothing fetched from the internet"
+                : "Not opened in a browser - read as it was saved";
+            return new CheckReport(Sorted(_findings), [.. _notes], readAs, logicSummary, null)
             {
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,

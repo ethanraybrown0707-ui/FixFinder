@@ -1458,9 +1458,10 @@ value thrown away, since Jupyter shows it under the cell. A notebook of another 
 and is not run. The script and the copies changes are tried in are made in the temp folder; the notebook itself is never
 changed.
 
-A **web page** (`.html`, `.htm`) or a **stylesheet** (`.css`) is read as it was saved, and never run or opened in a
-browser: nothing a page names is fetched, and none of its scripts runs. A page is checked with the stylesheets and pages
-it names that are on this computer, and a stylesheet with the pages beside it - and in the folder above - that load it.
+A **web page** (`.html`, `.htm`) or a **stylesheet** (`.css`) is read as it was saved. A page is checked with the
+stylesheets and pages it names that are on this computer, and a stylesheet with the pages beside it - and in the folder
+above - that load it. A whole page is then also drawn in a browser, as below; nothing else a page names is fetched, and
+reading it runs none of its scripts.
 What a browser does with each mistake is what the HTML standard and CSS Syntax Level 3 say it does: a declaration
 browsers skip, and why; an element never closed, and the tag that ends it instead; a `/` that closes nothing, as on
 `<div />`.
@@ -1533,10 +1534,40 @@ capitals; of a margin, padding or gap, and of a border radius, whose lengths are
 `text-shadow`. The `font` shorthand is not counted. These are counts; Axiom gives no consistency score, as any score
 would be a number it made up.
 
-None of this is measured in a browser: nothing is drawn, so what the page looks like at each screen size, and what a
-script changes once it runs, are not checked. A stylesheet's rules are not matched against a page's elements either -
-which rule wins for an element is said only for rules with the same selector - so a contrast or a width set by two
-different rules for one element is not seen. Each finding's **Search online** looks it up on MDN Web Docs.
+A whole page - one with `<html>`, `<head>` or `<body>` - is **drawn** too, when Microsoft Edge, Google Chrome or
+Chromium is installed; Windows 10 and 11 come with Edge, and Axiom downloads none. It is drawn with no window, through
+the browser's DevTools protocol, at the four sizes the Visual Analysis Engine names - desktop (1920×1080), laptop
+(1366×768), tablet (768×1024) and phone (390×844), the last two drawn as a phone or tablet draws, honouring the viewport
+meta tag - and loaded afresh at each size, so its scripts and media queries see that size. Its scripts run, as a
+program's do when it is run, but nothing is fetched from the internet: every http, https and WebSocket address is
+blocked, and the report names each one the page asked for, as the page may look different where those are used. Each
+alert, confirm or prompt dialog is closed with OK, and a page that has not finished loading and drawing in 20 seconds is
+given up on. The browser is held so that it ends with Axiom, and its profile is made for the drawing and removed after.
+
+In the drawn page, Axiom measures four things, five of each at most at a size: **a page wider than its screen**, said at
+the first element that reaches past the right of the screen while the element it is in fits; **a control out of reach**
+- a link, button or field left of or above the page, where no one can scroll to it - except one that comes back when it
+is focused, as a skip link does; **text cut off** - an element whose overflow is hidden, and whose own text reaches more
+than 4 pixels past its edge, or has a line more than half outside its top or bottom, with no ellipsis to show it; and
+**controls drawn over each other**, meeting over at least 4 by 4 pixels and a quarter of the smaller one, said with
+whichever the drawn page puts on top in the middle of where they meet. Transitions and animations are stopped while it
+is measured, so each element is measured where it comes to rest. Each is one finding for an element, with every size it
+shows at and what was measured there. It is given its start tag's line only when exactly one element of the file has its
+id, or - for one with no id - exactly one of the file and one of the drawn page have its name and classes; otherwise the
+finding is at the `<body>` line and says why - the file or the drawn page has several like it, or a script made it. Each
+is certain, as it was measured, unless the page asked for something on the internet, which makes it likely.
+
+The **first screen at each size** is kept in Axiom's data folder, under `snapshots`, one folder a page, named from its
+path; the next check of the page compares each with its own, pixel by pixel, and says how many pixels changed, the box
+they lie in, and the smallest element drawn over the whole box - or that it is the same, pixel for pixel. When the
+browser has changed since, the note says so, as part of the change may be the browser's own. These are notes, not
+findings: a change can be one that was meant. Drawn twice with nothing changed, a page gave the same pictures pixel for
+pixel at every size here. No score is given for how a page looks at each size, as any score would be a number made up.
+
+What a script changes after the page has loaded, or when it is clicked, is not drawn. A stylesheet's rules are not
+matched against a page's elements as they are read either - which rule wins for an element is said only for rules with
+the same selector - so a contrast or a width set by two different rules for one element is seen only as far as drawing
+shows it. Each finding's **Search online** looks it up on MDN Web Docs.
 
 ## The pages
 

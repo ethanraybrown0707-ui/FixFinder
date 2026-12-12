@@ -539,5 +539,67 @@ internal static class WebPatternGuides
               background-color: var(--primary);
             }
             """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.WiderThanScreen], "A page wider than its screen",
+            "A phone's screen is about 390 CSS pixels wide, and a tablet's 768. An element given a fixed width wider than that - " +
+            "width: 900px - or pushed right past the edge makes the whole page wider than the screen, so the browser lets it scroll " +
+            "sideways. Axiom drew the page at four sizes and found where it starts being too wide: the first element that reaches " +
+            "past the right of the screen while the element it is in fits.",
+            "Readers on a narrow screen have to scroll sideways to read each line, and can miss what is past the edge.",
+            "Let the element shrink with the screen: give it a max-width in place of a fixed width, or a width in % or vw; let long " +
+            "words and addresses wrap with overflow-wrap: anywhere; or change the layout below a width with a media query.",
+            """
+            .banner {
+              max-width: 900px;
+            }
+            """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.ControlOutOfReach], "A control no one can reach",
+            "A page can be scrolled right and down, but never left of its start or above its top. A link, button or field placed " +
+            "there - by a negative left, top or margin, or a transform - is drawn where no one can scroll to see or click it. A " +
+            "skip link kept off the page until it is focused is meant to be there, so Axiom focuses each control it finds there and " +
+            "leaves alone one that then comes into view.",
+            "What the control does cannot be done with a mouse or a finger, and a keyboard user can still tab to it with nothing " +
+            "on the screen showing where the focus went.",
+            "Place it inside the page by taking away the negative position or margin - or, if it is meant to be hidden, hide it with " +
+            "display: none or the hidden attribute, which also takes it out of the order Tab moves through.",
+            """
+            .menu-button {
+              position: relative;
+              left: 0;
+            }
+            """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.TextCutOff], "Text its box cuts off",
+            "An element with overflow: hidden draws nothing past its own edges. When its text is longer than it - a fixed width " +
+            "with white-space: nowrap, or a fixed height with more lines than fit - the rest of the text is simply not drawn, with " +
+            "nothing to show that anything is missing. Axiom measured where each line of the element's own text falls when drawn, " +
+            "and found text past its edge.",
+            "Readers see part of a name, a price or a sentence, and cannot tell that the rest is missing.",
+            "Let the box grow with its text by taking away the fixed width or height, or using min-height - or, if the cut is " +
+            "meant, show it with text-overflow: ellipsis, so that a … marks where the text stops.",
+            """
+            .product-name {
+              width: 120px;
+              white-space: nowrap;
+              overflow: hidden;
+              text-overflow: ellipsis;
+            }
+            """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.ControlsOverlap], "Controls drawn over each other",
+            "Two links, buttons or fields placed in the same spot - by position: absolute, negative margins or a transform - are " +
+            "drawn one over the other. Where they meet, the one on top takes every click and tap, so the one under it cannot be " +
+            "clicked there, and part of it is hidden. Axiom asked the drawn page which element is on top in the middle of where " +
+            "the two meet.",
+            "A click meant for one control does the other one's job, and the covered one may not be reachable at all.",
+            "Give each its own space: lay them out with flex or grid and a gap, or change their positions so that their boxes no " +
+            "longer meet.",
+            """
+            .actions {
+              display: flex;
+              gap: 8px;
+            }
+            """),
     ];
 }

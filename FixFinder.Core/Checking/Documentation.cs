@@ -130,6 +130,8 @@ public static class Documentation
         [("web-class-unused", "HTML")] = "class selectors", [("web-class-unused", "CSS")] = "class selectors",
         [("web-variable-not-defined", "HTML")] = "var()", [("web-variable-not-defined", "CSS")] = "var()",
         [("web-colour-near-a-variable", "HTML")] = "custom properties", [("web-colour-near-a-variable", "CSS")] = "custom properties",
+        [("web-wider-than-screen", "HTML")] = "responsive design", [("web-control-out-of-reach", "HTML")] = "position",
+        [("web-text-cut-off", "HTML")] = "text-overflow", [("web-controls-overlap", "HTML")] = "stacking context",
     };
 
     private static readonly HashSet<string> Prefixes = new(StringComparer.OrdinalIgnoreCase)

@@ -346,7 +346,7 @@ public class SiteCheckTests : IDisposable
 
         var launch = TargetFactory.FromFile(page);
         using var http = new FixFinderHttpClient();
-        var report = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Html }.CheckAsync(launch);
+        var report = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Html, DrawingBrowser = null }.CheckAsync(launch);
 
         Assert.Null(report.Run);
         Assert.Equal("Not opened in a browser - read as it was saved", report.SyntaxSummary);
