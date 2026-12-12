@@ -1777,6 +1777,26 @@ read as the start of text. The finding then says the line that gave the variable
 `pop`, `max` and `min`, which give back None when there is nothing to give. The copy does not read the calls a panic's
 backtrace names, so a parameter the call gave None is not followed.
 
+An F# script that stops on None is followed too: `Option.get` given None, which throws `ArgumentException` - *The option
+value was None* - and `.Value` read from None, which throws `NullReferenceException`, as None is null underneath. What
+held it is the one name `Option.get` is given, `Option.get found` or `age |> Option.get`, or `.Value` is read from - or
+the script's own function whose result `Option.get` is given straight away, `Option.get (largest [])`; a line that does
+either twice is not followed. An F# name keeps the value its `let` gives it, so the `let` above the line, in the block it
+is in, is where the None came from - or, for a `mutable` name, the last `<-` that ran, each one's value printed where it
+is given, so a `<-` inside an `if` that never ran is not taken for it. F# reads blocks by their indentation, so each line
+the copy prints is a line of its own, indented as the lines beside it, followed by a `#` line directive numbering the
+next line as the script does - and the line the copy stops on is the script's. The finding then says why the `let` gave
+None: a library call that found nothing - `List.tryFind`, `tryFindBack`, `tryPick`, `tryHead`, `tryLast` and `tryItem`,
+the same in `Array` and `Seq`, `Map.tryFind` and `Option.ofObj`, each seen giving None with the .NET 10.0.400 SDK's
+dotnet fsi; `let group = None` itself; or
+the line of the script's own function that gave None back, with what it was called with. An F# function gives back its
+last expression, so the copy marks every place it can: each one-line case of the `match` it ends with, each one-line
+branch of its `if`, or its one last line - *`findMember` gave back None on line 4: `| None -> None`* - and a None given
+back through the function's calls of itself is followed to the call that made it. When one of those runs over more than
+one line, the finding says only that the call gave None. A parameter given None is followed to the call that gave it.
+No change is offered: the line that stopped is most often a `let`, whose name the lines after it need, so the fix says
+to handle the None - a `match` with a case for Some and one for None, or `Option.defaultValue`.
+
 A C program that reads or writes through a NULL pointer is followed too, on Windows with gcc. Windows stops it without
 a word; AddressSanitizer, or Axiom's own crash report, says on which line, and that it was an access violation at an
 address in the first 4,096 bytes - a null pointer. Nothing names the pointer, so what was NULL is read from the line:

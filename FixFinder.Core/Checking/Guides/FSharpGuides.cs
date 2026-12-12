@@ -312,6 +312,18 @@ internal static class FSharpGuides
             printfn "%d" (List.item 2 marks)
             """),
 
+        Stopped("System.ArgumentException", @"^The option value was None",
+            "Option.get was given None - an option with no value in it - and stops the script when it is, as there is no value for it " +
+            "to give back. A function whose name starts with try, such as List.tryFind or Map.tryFind, gives None when it finds nothing.",
+            "Handle the None: match on the option with a case for Some and one for None, or give a value to use instead with " +
+            "Option.defaultValue.",
+            """
+            let ages = Map.ofList [("Ada", 36)]
+            match Map.tryFind "Alan" ages with
+            | Some age -> printfn "%d" age
+            | None -> printfn "no age for Alan"
+            """),
+
         Stopped("System.ArgumentException", @"^The input list was empty\.",
             "List.head - the first item - or another function that needs at least one item was given an empty list, which has none.",
             "Check that the list has items first, with List.isEmpty - or use List.tryHead, which gives None for an empty list.",
@@ -369,8 +381,10 @@ internal static class FSharpGuides
             """),
 
         Stopped("System.NullReferenceException", null,
-            "The script used something that is null - not there at all - as if it were: reading its Length, or calling one of its methods.",
-            "Check for null before using it, or give it a value where it is made.",
+            "The script used something that is null - not there at all - as if it were: reading its Length, or calling one of its methods. " +
+            "Reading .Value from an option that is None stops the same way, as None is null underneath.",
+            "Check for null before using it, or give it a value where it is made - and for an option, match on Some and None instead of " +
+            "reading .Value.",
             """
             let name : string = "Ada"
             printfn "%d" name.Length
