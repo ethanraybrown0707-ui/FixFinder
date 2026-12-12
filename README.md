@@ -1508,24 +1508,30 @@ stylesheet styles that no page has** is said for a stylesheet the pages read loa
 `onclick`-style attribute, or is a template, any of which could give an element the class; more than three in one
 stylesheet are said once, together.
 
-A site's **custom properties** - the `--name: value` it keeps its colours and sizes in - are read across every stylesheet,
-style element and style attribute read, for two mistakes. **A `var()` naming one nothing defines** - with the defined
-name that is all but the same, when there is one (`--primray` for `--primary`): browsers then use the `var()`'s fallback,
-or treat the property as `unset` when it has none - its parent's value, or CSS's starting value - and no other rule's value
-for it is used either. It is said only where everything that could define it was read: in a whole page, or a stylesheet
-one loads, when no page runs a script or has an `onclick`-style attribute. A stylesheet read without a page that loads it
-is left alone, as another stylesheet, a script or the program showing it - as an editor's extension is shown - can give it
-its custom properties: over VS Code's extensions' stylesheets, all 11 names that were merely all but another's, as
-`--numbers` beside `--number`, are named in the extensions' own scripts, which can set them. **A colour written out that all but matches
-one a custom property holds** - each of its red, green and blue within 2 of 255 of it, but not the same, as `#0067ff`
-beside `--primary: #0066ff` - which `var()` would have kept the same. It is said only in a stylesheet that uses `var()`
-of that very custom property somewhere, or defines it: a stylesheet that never does has colours of its own, which can fall
-near another's by chance - over VS Code's extensions, an editor's highlight colour fell within 2 of a theme colour the
-editor's stylesheet never used. A colour some custom property holds exactly is left alone. The report's notes also
-count how the stylesheets read give their colours: how many declarations of `color`, `background-color`, the border,
-outline, text-decoration, column-rule, caret and accent colours, `fill`, `stroke` and the SVG stop, flood and lighting
-colours set one, how many through `var()` and from how many custom properties, and how many write one colour out, in how
-many different colours. These are counts; Axiom gives no consistency score, as any score would be a number it made up.
+A site's **custom properties** - the `--name: value` it keeps its colours and sizes in - are read across every
+stylesheet, style element and style attribute read, for two mistakes. **A `var()` naming one nothing defines** - with
+the defined name that is all but the same, when there is one (`--primray` for `--primary`): browsers then use the
+`var()`'s fallback, or treat the property as `unset` when it has none - its parent's value, or CSS's starting value -
+and no other rule's value for it is used either. It is said only where everything that could define it was read: in a
+whole page, or a stylesheet one loads, when no page runs a script or has an `onclick`-style attribute. A stylesheet read
+without a page that loads it is left alone, as another stylesheet, a script or the program showing it - as an editor's
+extension is shown - can give it its custom properties: over VS Code's extensions' stylesheets, all 11 names that were
+merely all but another's, as `--numbers` beside `--number`, are named in the extensions' own scripts, which can set
+them. **A colour written out that all but matches one a custom property holds** - each of its red, green and blue within
+2 of 255 of it, but not the same, as `#0067ff` beside `--primary: #0066ff` - which `var()` would have kept the same. It
+is said only in a stylesheet that uses `var()` of that very custom property somewhere, or defines it: a stylesheet that
+never does has colours of its own, which can fall near another's by chance - over VS Code's extensions, an editor's
+highlight colour fell within 2 of a theme colour the editor's stylesheet never used. A colour some custom property holds
+exactly is left alone. The report's notes also count how the stylesheets read give their colours: how many declarations
+of `color`, `background-color`, the border, outline, text-decoration, column-rule, caret and accent colours, `fill`,
+`stroke` and the SVG stop, flood and lighting colours set one, how many through `var()` and from how many custom
+properties, and how many write out one colour with no transparency - as `#`, `rgb()` or a name - in how many different
+colours. Font sizes, font families, spacing, corner radii and shadows are counted the same way, each in a note of its
+own: the declarations of `font-size`; of `font-family`, whose lists of fonts are compared without their quotes and
+capitals; of a margin, padding or gap, and of a border radius, whose lengths are counted one by one, 0 left out (`8px
+16px` writes out two), or as one whole value when it is worked out, as `calc(1rem + 2px)` is; and of `box-shadow` or
+`text-shadow`. The `font` shorthand is not counted. These are counts; Axiom gives no consistency score, as any score
+would be a number it made up.
 
 None of this is measured in a browser: nothing is drawn, so what the page looks like at each screen size, and what a
 script changes once it runs, are not checked. A stylesheet's rules are not matched against a page's elements either -

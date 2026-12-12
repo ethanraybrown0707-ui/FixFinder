@@ -2412,6 +2412,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
 
         if (Web.SiteChecks.ColoursCounted(sourcesRead) is { } coloursCounted) Note(coloursCounted);
+        foreach (var designValuesCounted in Web.SiteChecks.DesignValuesCounted(sourcesRead)) Note(designValuesCounted);
 
         await ForEachAsync(patterns, async item =>
         {

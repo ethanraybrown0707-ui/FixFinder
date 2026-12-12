@@ -97,8 +97,8 @@ public static partial class SiteChecks
 
     /// <summary>
     /// How the stylesheets read give their colours, counted: the declarations of a colour property, how many give it through
-    /// var() and from how many custom properties, and how many write it out, in how many different colours - or null when no
-    /// stylesheet read sets a colour. Counts only; nothing is scored.
+    /// var() and from how many custom properties, and how many write out one colour with no transparency - as #, rgb() or a
+    /// name - in how many different colours; or null when no stylesheet read sets a colour. Counts only; nothing is scored.
     /// </summary>
     public static string? ColoursCounted(IReadOnlyList<SourceFile> read)
     {
@@ -108,22 +108,26 @@ public static partial class SiteChecks
             .ToList();
         if (colourDeclarations.Count == 0) return null;
 
+        // Split by a test rather than Except, which would count two declarations written alike - the same stylesheet in two
+        // pages, or a minified one with every rule on its first line - as one.
         var throughVariables = colourDeclarations.Where(declaration => AnyVariableUsed().IsMatch(declaration.Value)).ToList();
         var variablesUsed = throughVariables.SelectMany(declaration => VariableUsed().Matches(declaration.Value).Select(used => used.Groups["name"].Value))
             .Distinct(StringComparer.Ordinal).Count();
-        var writtenOut = colourDeclarations.Except(throughVariables).Select(declaration => Colours.Opaque(declaration.Value)).OfType<(int, int, int)>().ToList();
+        var writtenOut = colourDeclarations.Where(declaration => !AnyVariableUsed().IsMatch(declaration.Value))
+            .Select(declaration => Colours.Opaque(declaration.Value)).OfType<(int, int, int)>().ToList();
 
         static string Counted(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 
         var said = $"Colours in the stylesheets read: {Counted(colourDeclarations.Count, "declaration sets", "declarations set")} one - " +
                    $"{throughVariables.Count} through var(), from {Counted(variablesUsed, "custom property", "custom properties")}, and " +
                    $"{writtenOut.Count} written out as one colour, in {Counted(writtenOut.Distinct().Count(), "colour", "different colours")}.";
+        const string notCompared = "a keyword such as inherit or currentcolor, a see-through colour, a colour written other than as #, rgb() or a name, or more than one colour";
         var leftOver = colourDeclarations.Count - throughVariables.Count - writtenOut.Count;
         return leftOver switch
         {
             0 => said,
-            1 => said + " The other one gives a keyword, such as currentcolor, or more than one colour, and is counted as neither.",
-            _ => said + $" The other {leftOver} give a keyword, such as currentcolor, or more than one colour, and are counted as neither.",
+            1 => said + $" The other one gives {notCompared}, and is counted as neither.",
+            _ => said + $" The other {leftOver} give {notCompared}, and are counted as neither.",
         };
     }
 

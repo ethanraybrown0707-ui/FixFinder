@@ -254,9 +254,49 @@ public class SiteCheckTests : IDisposable
                                      ".b { color: #333; border-color: red; }\n.c { color: #333; fill: currentcolor; }");
 
         Assert.Equal("Colours in the stylesheets read: 6 declarations set one - 2 through var(), from 2 custom properties, and 3 written out as " +
-                     "one colour, in 2 different colours. The other one gives a keyword, such as currentcolor, or more than one colour, and is counted as neither.",
+                     "one colour, in 2 different colours. The other one gives a keyword such as inherit or currentcolor, a see-through colour, a colour " +
+                     "written other than as #, rgb() or a name, or more than one colour, and is counted as neither.",
             SiteChecks.ColoursCounted([SourceFile.Read(sheet)!]));
         Assert.Null(SiteChecks.ColoursCounted([SourceFile.Read(Save("plain.css", "p { margin: 0; }"))!]));
+    }
+
+    [Fact]
+    public void DeclarationsWrittenAlikeAreEachCounted()
+    {
+        var minified = Save("min.css", ".a{color:#333;padding:4px}.b{color:#333;padding:4px}");
+        var page = Save("index.html", "<p style=\"color: #333\">x</p>");
+        var samePage = Save("about.html", "<p style=\"color: #333\">x</p>");
+        var read = new[] { minified, page, samePage }.Select(file => SourceFile.Read(file)!).ToList();
+
+        Assert.StartsWith("Colours in the stylesheets read: 4 declarations set one - 0 through var(), from 0 custom properties, and 4 written out " +
+                          "as one colour, in 1 colour.", SiteChecks.ColoursCounted(read));
+        Assert.StartsWith("Spacing in the stylesheets read: 2 declarations of a margin, padding or gap - 0 through var(), from 0 custom properties, " +
+                          "and 2 written out, in 1 length.", Assert.Single(SiteChecks.DesignValuesCounted(read)));
+    }
+
+    [Fact]
+    public void FontsSpacingRadiiAndShadowsAreCountedTheWayColoursAre()
+    {
+        var sheet = Save("site.css",
+            ":root { --step: 8px; --body: Arial, sans-serif; }\n" +
+            "h1 { font-size: 2rem; font-family: \"Georgia\", serif; margin: 0 0 var(--step); }\n" +
+            "h2 { font-size: 1.5rem; font-family: georgia,serif; padding: 8px 16px; border-radius: 4px / 2px; }\n" +
+            "p { font-size: inherit; font-family: var(--body); margin: 0 auto; gap: calc(1rem + 2px); box-shadow: none; }\n" +
+            ".card { padding: 16px; border-radius: 0; box-shadow: 0 1px 2px rgba(0,0,0,.2); text-shadow: 0 1px  2px rgba(0,0,0,.2); }");
+
+        Assert.Equal([
+            "Font sizes in the stylesheets read: 3 declarations of font-size - 0 through var(), from 0 custom properties, and 2 written out, " +
+            "in 2 different sizes. The other one gives only a keyword such as inherit, and is counted as neither.",
+            "Font families in the stylesheets read: 3 declarations of font-family - 1 through var(), from 1 custom property, and 2 written out, " +
+            "in 1 list of fonts.",
+            "Spacing in the stylesheets read: 5 declarations of a margin, padding or gap - 1 through var(), from 1 custom property, and 3 written " +
+            "out, in 3 different lengths. The other one gives only 0, auto or a keyword, and is counted as neither.",
+            "Corner radii in the stylesheets read: 2 declarations of a border radius - 0 through var(), from 0 custom properties, and 1 written " +
+            "out, in 2 different lengths. The other one gives only 0 or a keyword, and is counted as neither.",
+            "Shadows in the stylesheets read: 3 declarations of box-shadow or text-shadow - 0 through var(), from 0 custom properties, and 2 " +
+            "written out, in 1 shadow. The other one gives none or a keyword, and is counted as neither.",
+        ], SiteChecks.DesignValuesCounted([SourceFile.Read(sheet)!]));
+        Assert.Empty(SiteChecks.DesignValuesCounted([SourceFile.Read(Save("plain.css", "p { color: red; }"))!]));
     }
 
     [Fact]
