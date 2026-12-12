@@ -997,7 +997,8 @@ rem(n, 2) do` - all described below with the other languages that write them. Th
 a list of numbers, `String.split` with `""`, and a map made with text keys read with an atom, all described below with
 the other languages' own library. The fifteenth is a `cond` clause that can never run, described below with the other
 code no run can reach. The sixteenth is an ExUnit test written as `def test_add`, described below with the other tests
-that never run or can never fail. Elixir is tested with Elixir 1.20.4 on Erlang/OTP 29.
+that never run or can never fail. Elixir is tested with Elixir 1.20.4 on Erlang/OTP 29, here and on GitHub's Windows
+computers.
 
 An **Erlang** program - an `.erl` file - is compiled by `erlc -Wall` into Axiom's own build folder, together with
 the modules beside it that it calls, so nothing is written into the program's; every error and warning erlc gives is a
@@ -1020,7 +1021,7 @@ number looked for with `N rem 2 == 1`, described below with the other languages 
 from position 0, described below with the other languages' own library. The ninth is an `if` clause that can never run,
 described below with the other code no run can reach. The tenth is an EUnit test named `test_add`, which erlc warns is
 unused - its warning and the check are one finding - described below with the other tests that never run or can never
-fail. Erlang is tested with Erlang/OTP 29.0.6.
+fail. Erlang is tested with Erlang/OTP 29.0.6, here and on GitHub's Windows computers.
 
 An **F#** script - an `.fsx` file - is checked by F# Interactive, `dotnet fsi --typecheck-only`, before it runs, which
 checks the script and the files it loads with `#load` and runs none of it. F# stops at its first error, so a check names
@@ -3272,7 +3273,10 @@ from `.github/workflows/tests.yml`. On commit 3fd5326 (run 46325290499) there we
 | Scala | 85 | the Scala tests, with Scala 3.8.4 and 2.13.18 |
 | OCaml | 94 | the OCaml tests, with OCaml 5 |
 
-That is 130,769 test cases a run. By folder of `FixFinder.Tests`, from the dotnet test job:
+That is 130,769 test cases a run. Since commit 52d8512 the dotnet test job also installs Erlang/OTP 29.0.6 and Elixir
+1.20.4, with erlef/setup-beam; before, the runner had neither, and the tests that run them passed over. On run
+49023249599, of commit b09cf7c, all 87 of the Erlang and Elixir live tests passed: 85 ran a program, most taking 8 to 14
+seconds, and the other 2 check that a program is not run. The job's 133,567 test cases all passed. By folder of `FixFinder.Tests`, from the dotnet test job:
 
 | Folder | Test cases | Classes | What they test |
 |---|---:|---:|---|
