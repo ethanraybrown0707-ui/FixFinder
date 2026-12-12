@@ -254,6 +254,21 @@ internal static class OCamlGuides
             """),
 
         Raised("Invalid_argument",
+            "Option.get takes the value out of Some - and None has no value in it, so the program stops. An option is often None " +
+            "because what made it found nothing: List.assoc_opt, List.find_opt and Hashtbl.find_opt give back None when what they " +
+            "look for is not there.",
+            "Handle the None: match on the option with a case for Some and one for None, or give a value to use instead with " +
+            "Option.value and its ~default.",
+            """
+            let ages = [("Ada", 36)]
+
+            let () =
+              let age = Option.value (List.assoc_opt "Bob" ages) ~default:0 in
+              print_int age
+            """,
+            message: @"^option is None$"),
+
+        Raised("Invalid_argument",
             "The items of an array or a string are numbered from 0, so one of 3 items has positions 0, 1 and 2. This line asks for a " +
             "position outside that - often because for i = 0 to Array.length a goes one too far: OCaml's for counts up to and " +
             "including its last number.",
