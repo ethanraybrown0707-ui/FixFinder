@@ -280,12 +280,32 @@ internal static class WebPatternGuides
 
         GuideFor(["html-closes-nothing"], "An end tag that closes nothing",
             "An end tag closes the open element of its name. One with no element of its name open - a </span> after the span was already " +
-            "closed, or one left behind when its start tag was deleted - closes nothing, and the browser ignores it.",
+            "closed, or one left behind when its start tag was deleted - closes nothing, and the browser ignores it. A </p> is the one " +
+            "exception: with no paragraph open, the browser puts an empty paragraph where it is.",
             "It is usually a sign that the tags around it do not pair up as was meant, so an element may end sooner or later than the " +
             "page's layout expects.",
             "Delete the end tag the finding names - or, if its start tag was deleted by mistake, put that back.",
             """
             <p>Opening hours: <span class="time">9 to 5</span></p>
+            """),
+
+        GuideFor(["html-block-inside-paragraph"], "A block inside a paragraph",
+            "A <p> holds a paragraph's text and what goes inside a line of text - links, bold words, images. It cannot hold a block: a " +
+            "<div>, a list, a table, a heading or another <p>. When a block's start tag comes inside a paragraph, the browser ends the " +
+            "paragraph there, so the block comes after it instead of inside it. The </p> written further on then finds no paragraph " +
+            "open, and the browser puts a second, empty paragraph there.",
+            "Styles meant for the paragraph do not reach the block, and the page has an empty paragraph in it that the HTML does not " +
+            "seem to have - so the layout is not what the HTML looks like it says.",
+            "Close the paragraph before the block starts, and start another after it if more text follows - or, if the block is meant " +
+            "to be part of something larger, use a <div> to hold both instead of the <p>.",
+            """
+            <div class="intro">
+              <p>Here is what we sell:</p>
+              <ul>
+                <li>Bread</li>
+                <li>Milk</li>
+              </ul>
+            </div>
             """),
 
         GuideFor(["html-slash-does-not-close"], "A / that does not close an element",
@@ -478,6 +498,45 @@ internal static class WebPatternGuides
             /* index.html has <div class="card"> - the same name as here */
             .card {
               padding: 10px;
+            }
+            """),
+
+        GuideFor([Web.SiteChecks.VariableNotDefined], "A custom property nothing defines",
+            "A custom property keeps a value in one place - --brand-colour: navy - so that var(--brand-colour) can use it anywhere. The " +
+            "name in var() must be exactly one that is defined, letter for letter and in the same capitals. When nothing defines the " +
+            "name var() gives - it is misspelled, or its definition was taken out - a browser uses the fallback written after a comma " +
+            "inside the var(), if there is one. If there is none, the property is treated as unset: it takes its parent's value, or " +
+            "CSS's starting value for a property that is not passed down - and it still wins over every other rule's value for that " +
+            "property, so they do not apply either.",
+            "The style quietly goes, with no error shown, and the page falls back to a colour or size from somewhere else.",
+            "Write the name in var() exactly as it is defined - when the finding names one defined that is all but the same, that is " +
+            "usually the one meant - or define it, or give the var() a fallback after a comma.",
+            """
+            :root {
+              --brand-colour: navy;
+            }
+
+            .title {
+              color: var(--brand-colour);
+            }
+            """),
+
+        GuideFor([Web.SiteChecks.ColourNearAVariable], "A colour all but the same as one the design keeps",
+            "A site often keeps its colours in custom properties - --primary: #0066ff - so that every part of it uses exactly the " +
+            "same ones. A colour written out by hand a step or two away from one of them - #0067ff - in a stylesheet that also uses " +
+            "var(--primary) can be that colour copied or typed slightly wrong: each of its red, green and blue is within 2 of 255 of " +
+            "the custom property's, too close for an eye to tell apart. It can also be a colour meant to differ, so check which was meant.",
+            "If it was meant to be the same, the two drift apart: changing the custom property later changes every place that uses " +
+            "var(), but not this one.",
+            "If it was meant to be the design's colour, use var() with the custom property's name instead of writing the colour out, " +
+            "so the two stay the same.",
+            """
+            :root {
+              --primary: #0066ff;
+            }
+
+            .button {
+              background-color: var(--primary);
             }
             """),
     ];

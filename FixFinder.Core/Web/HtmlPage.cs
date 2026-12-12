@@ -65,6 +65,15 @@ public sealed record NeverClosed(HtmlElement Element, string? EndedBy, int Ended
 public sealed record ClosesNothing(string Name, int Line);
 
 /// <summary>
+/// A paragraph a block ended before the paragraph's own end tag: a p cannot hold a div, a list, a table or another p, so a
+/// browser ends the paragraph where the block starts - and the &lt;/p&gt; written for it, finding no paragraph open, makes a
+/// second one, empty.
+/// </summary>
+/// <param name="Block">The block that ended the paragraph, as named in its start tag: div.</param>
+/// <param name="EndTagLine">The line of the &lt;/p&gt; that then found no paragraph open.</param>
+public sealed record ParagraphEndedByABlock(HtmlElement Paragraph, string Block, int BlockLine, int EndTagLine);
+
+/// <summary>
 /// A page read as a browser reads its tags - start and end tags, attributes, comments, the doctype, and the text of script and
 /// style elements left as it is - into the elements they make, with each end tag that is missing, and each that closes nothing.
 /// </summary>
@@ -135,6 +144,7 @@ public sealed class HtmlPage
     private readonly List<HtmlElement> _elements = [];
     private readonly List<NeverClosed> _neverClosed = [];
     private readonly List<ClosesNothing> _closesNothing = [];
+    private readonly List<ParagraphEndedByABlock> _paragraphsEndedByABlock = [];
     private readonly List<(HtmlElement Element, string Text, int Line, int Column)> _rawTexts = [];
 
     /// <summary>Every element, in the order the page writes them.</summary>
@@ -143,6 +153,8 @@ public sealed class HtmlPage
     public IReadOnlyList<NeverClosed> NeverClosedElements => _neverClosed;
 
     public IReadOnlyList<ClosesNothing> EndTagsClosingNothing => _closesNothing;
+
+    public IReadOnlyList<ParagraphEndedByABlock> ParagraphsEndedByABlock => _paragraphsEndedByABlock;
 
     /// <summary>The line of &lt;!DOCTYPE html&gt;, when the page starts with one before its first element.</summary>
     public int? DoctypeLine { get; private set; }
@@ -166,6 +178,12 @@ public sealed class HtmlPage
     {
         private readonly HtmlPage _page = new();
         private readonly List<HtmlElement> _open = [];
+
+        /// <summary>
+        /// The paragraphs blocks' start tags ended, most recent last, each with the block that ended it: a &lt;/p&gt; that finds
+        /// no paragraph open was written for the most recent of them whose parent is still open.
+        /// </summary>
+        private readonly List<(HtmlElement Paragraph, string Block, int Line)> _paragraphsEndedByBlocks = [];
         private int _at;
         private int _line = 1;
 
@@ -366,7 +384,13 @@ public sealed class HtmlPage
         /// </summary>
         private void EndWhatThisStartEnds(string name, int line)
         {
-            if (EndsAParagraph.Contains(name)) EndOpenInScope("p", name, line, ScopeEdges.Append("button"));
+            // A page with no doctype is drawn in quirks mode, where a table does not end the paragraph it is written in.
+            if (EndsAParagraph.Contains(name) && !(name == "table" && _page.DoctypeLine is null))
+            {
+                // Remembered, so that a </p> written for the paragraph further on is known to have been meant for it.
+                if (OpenInScope("p", ScopeEdges.Append("button")) is { } paragraph) _paragraphsEndedByBlocks.Add((paragraph, name, line));
+                EndOpenInScope("p", name, line, ScopeEdges.Append("button"));
+            }
 
             if (name == "li") EndOpenItem(["li"], name, line);
             if (name is "dt" or "dd") EndOpenItem(["dt", "dd"], name, line);
@@ -397,6 +421,19 @@ public sealed class HtmlPage
             var top = _open[^1];
             _open.RemoveAt(_open.Count - 1);
             if (!EndTagMayBeLeftOut.Contains(top.Name)) _page._neverClosed.Add(new NeverClosed(top, $"<{startedBy}>", line));
+        }
+
+        /// <summary>The nearest open element of that name a tag can reach, below the first of the edges - or null when none can be reached.</summary>
+        private HtmlElement? OpenInScope(string name, IEnumerable<string> edges)
+        {
+            var stops = edges.ToHashSet(StringComparer.Ordinal);
+            for (var index = _open.Count - 1; index >= 0; index--)
+            {
+                if (_open[index].Name == name) return _open[index];
+                if (stops.Contains(_open[index].Name)) return null;
+            }
+
+            return null;
         }
 
         /// <summary>Ends the nearest open element of that name the start tag can reach, and every element opened inside it.</summary>
@@ -484,8 +521,19 @@ public sealed class HtmlPage
                 }
             }
 
-            // A </p> with no p open makes an empty paragraph rather than closing nothing - not a stray end tag's silence.
-            if (name != "p") _page._closesNothing.Add(new ClosesNothing(name, tagLine));
+            // A </p> with no p open makes an empty paragraph. After a block ended one, it is the end tag written for that one -
+            // unless the element that paragraph was in has closed since, as then no </p> here could be meant for it.
+            while (name == "p" && _paragraphsEndedByBlocks.Count > 0)
+            {
+                var ended = _paragraphsEndedByBlocks[^1];
+                _paragraphsEndedByBlocks.RemoveAt(_paragraphsEndedByBlocks.Count - 1);
+                if (ended.Paragraph.Parent is { } around && !_open.Contains(around)) continue;
+
+                _page._paragraphsEndedByABlock.Add(new ParagraphEndedByABlock(ended.Paragraph, ended.Block, ended.Line, tagLine));
+                return;
+            }
+
+            _page._closesNothing.Add(new ClosesNothing(name, tagLine));
         }
 
         /// <summary>Ends every element open from <paramref name="index"/> up, each that needed an end tag of its own said to have had none.</summary>

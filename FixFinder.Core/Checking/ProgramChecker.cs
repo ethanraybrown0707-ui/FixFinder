@@ -2411,6 +2411,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Interlocked.Increment(ref found);
         }
 
+        if (Web.SiteChecks.ColoursCounted(sourcesRead) is { } coloursCounted) Note(coloursCounted);
+
         await ForEachAsync(patterns, async item =>
         {
             var (checkedBy, compiles, verified) = await CheckPatternFixAsync(item.Source, item.Finding.Fix, cancellationToken);

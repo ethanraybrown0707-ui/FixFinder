@@ -28,6 +28,7 @@ public static class HtmlLogicPatterns
     [
         Pattern("html-never-closed", NeverClosed, Severity.Error),
         Pattern("html-closes-nothing", ClosesNothing, Severity.Warning),
+        Pattern("html-block-inside-paragraph", BlockInsideParagraph, Severity.Warning),
         Pattern("html-slash-does-not-close", SlashDoesNotClose, Severity.Error),
         Pattern("html-attribute-twice", AttributeTwice, Severity.Error),
         Pattern("html-id-used-twice", IdUsedTwice, Severity.Error),
@@ -63,13 +64,33 @@ public static class HtmlLogicPatterns
         }
     }
 
-    /// <summary>An end tag with no element of its name open - which browsers ignore.</summary>
+    /// <summary>An end tag with no element of its name open - which browsers ignore, except a &lt;/p&gt;, for which they make an empty paragraph.</summary>
     private static IEnumerable<LogicFinding> ClosesNothing(string id, SourceFile source)
     {
         if (Page(source) is not { } page) yield break;
 
         foreach (var stray in page.EndTagsClosingNothing)
-            yield return new LogicFinding(id, stray.Line, $"`</{stray.Name}>` closes nothing - no `<{stray.Name}>` is open here - so browsers ignore it", null);
+        {
+            var whatBrowsersDo = stray.Name == "p" ? "so browsers put an empty paragraph here, as if `<p></p>` were written" : "so browsers ignore it";
+            yield return new LogicFinding(id, stray.Line, $"`</{stray.Name}>` closes nothing - no `<{stray.Name}>` is open here - {whatBrowsersDo}", null);
+        }
+    }
+
+    /// <summary>
+    /// A block written inside a paragraph - a div, a list, a table, another paragraph - which a p cannot hold: browsers end the
+    /// paragraph where the block starts, and the &lt;/p&gt; written for it, finding no paragraph open, makes a second, empty one.
+    /// </summary>
+    private static IEnumerable<LogicFinding> BlockInsideParagraph(string id, SourceFile source)
+    {
+        if (Page(source) is not { } page) yield break;
+
+        foreach (var ended in page.ParagraphsEndedByABlock)
+        {
+            var block = ended.Block == "p" ? "another paragraph" : $"a `<{ended.Block}>`";
+            yield return new LogicFinding(id, ended.BlockLine,
+                $"`<{ended.Block}>` here ends the `<p>` on line {ended.Paragraph.Line} - a paragraph cannot hold {block}, so browsers close the " +
+                $"paragraph before it, and the `</p>` on line {ended.EndTagLine} makes a second, empty paragraph", null);
+        }
     }
 
     /// <summary>

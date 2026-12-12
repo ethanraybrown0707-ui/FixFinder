@@ -52,6 +52,7 @@ public class WebPatternTests : IDisposable
     [InlineData("index.html", "html-id-used-twice", "<div id=\"main\"></div>\n<div id=\"main\"></div>\n", 2)]
     [InlineData("index.html", "html-heading-level-skipped", "<h1>Shop</h1>\n<h3>Today</h3>\n", 2)]
     [InlineData("index.html", "html-image-without-alt", "<p>Our logo:</p>\n<img src=\"logo.png\">\n", 2)]
+    [InlineData("index.html", "html-block-inside-paragraph", "<p>We sell:\n<ul>\n  <li>Bread</li>\n</ul>\n</p>\n", 2)]
     public void AMistakeWrittenOverSeveralLinesIsFoundOnItsOwnLine(string fileName, string checkId, string code, int line) =>
         Assert.Equal(line, Assert.Single(Found(checkId, fileName, code)).Line);
 
@@ -230,6 +231,21 @@ public class WebPatternTests : IDisposable
     [Fact]
     public void AnEndTagThatClosesNothingIsFound() =>
         AssertFound("html-closes-nothing", "index.html", "<p>a</p>\n</span>", 2, "`</span>` closes nothing - no `<span>` is open here - so browsers ignore it");
+
+    [Fact]
+    public void AStrayParagraphEndIsSaidToMakeAnEmptyParagraph() =>
+        AssertFound("html-closes-nothing", "index.html", "<p>a</p>\n</p>", 2,
+            "`</p>` closes nothing - no `<p>` is open here - so browsers put an empty paragraph here, as if `<p></p>` were written");
+
+    [Fact]
+    public void ABlockInsideAParagraphIsFoundWhereTheBlockStarts()
+    {
+        AssertFound("html-block-inside-paragraph", "index.html", "<p>We sell:\n<ul><li>Bread</li></ul>\n</p>", 2,
+            "`<ul>` here ends the `<p>` on line 1 - a paragraph cannot hold a `<ul>`, so browsers close the paragraph before it, and the `</p>` on line 3 makes a second, empty paragraph");
+        AssertFound("html-block-inside-paragraph", "index.html", "<p>One\n<p>Two</p>\n</p>", 2,
+            "`<p>` here ends the `<p>` on line 1 - a paragraph cannot hold another paragraph, so browsers close the paragraph before it, and the `</p>` on line 3 makes a second, empty paragraph");
+        AssertNotFound("html-block-inside-paragraph", "index.html", "<p>We sell:</p>\n<ul><li>Bread</li></ul>");
+    }
 
     [Fact]
     public void ASlashOnANonVoidElementIsFoundButNotOnAVoidOneOrInSvg()

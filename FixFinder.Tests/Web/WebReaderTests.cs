@@ -60,6 +60,50 @@ public class WebReaderTests
     }
 
     [Fact]
+    public void ABlockInsideAParagraphEndsItAndTheEndTagWrittenForItMakesAnEmptyOne()
+    {
+        var page = Page("<p>We sell:\n<ul><li>Bread</li></ul>\n</p>");
+
+        var ended = Assert.Single(page.ParagraphsEndedByABlock);
+        Assert.Equal(("ul", 2, 1, 3), (ended.Block, ended.BlockLine, ended.Paragraph.Line, ended.EndTagLine));
+        Assert.Empty(page.EndTagsClosingNothing);
+    }
+
+    [Fact]
+    public void AnEndTagWrittenForTheOuterOfTwoParagraphsIsKnownForItsOwn()
+    {
+        var page = Page("<p>Intro\n<div><p>inner</p></div>\n</p>");
+
+        var ended = Assert.Single(page.ParagraphsEndedByABlock);
+        Assert.Equal(("div", 2, 1, 3), (ended.Block, ended.BlockLine, ended.Paragraph.Line, ended.EndTagLine));
+    }
+
+    [Fact]
+    public void AParagraphWhoseParentHasClosedHasNoEndTagWrittenForItAfter()
+    {
+        var page = Page("<section><p>Intro\n<div>a</div></section>\n</p>");
+
+        Assert.Empty(page.ParagraphsEndedByABlock);
+        Assert.Equal(["p 3"], page.EndTagsClosingNothing.Select(stray => $"{stray.Name} {stray.Line}"));
+    }
+
+    [Fact]
+    public void AParagraphABlockEndsWithNoEndTagWrittenForItIsAsHtmlAllows()
+    {
+        Assert.Empty(Page("<p>Intro\n<div>a</div>").ParagraphsEndedByABlock);
+        Assert.Empty(Page("<p>One\n<p>Two</p>").ParagraphsEndedByABlock);
+    }
+
+    [Fact]
+    public void InQuirksModeATableStaysInsideTheParagraphItIsWrittenIn()
+    {
+        const string paragraphHoldingATable = "<p>Marks\n<table><tr><td>70</td></tr></table>\n</p>";
+
+        Assert.Empty(Page(paragraphHoldingATable).ParagraphsEndedByABlock);
+        Assert.Single(Page("<!DOCTYPE html>\n" + paragraphHoldingATable).ParagraphsEndedByABlock);
+    }
+
+    [Fact]
     public void ASlashClosesOnlyAVoidElementOrOneInsideSvg()
     {
         var page = Page("""

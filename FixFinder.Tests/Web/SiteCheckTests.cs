@@ -2,6 +2,7 @@ using FixFinder.Core;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Http;
+using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Sources;
 using FixFinder.Core.Web;
 
@@ -167,6 +168,95 @@ public class SiteCheckTests : IDisposable
         var page = Save("index.html", "<p>x</p>");
 
         Assert.Empty(Said(SiteChecks.Check([page, sheet]), SiteChecks.ClassUnused));
+    }
+
+    /// <summary>A whole page loading the stylesheets named, so that everything that could define a custom property is read.</summary>
+    private string PageLoading(params string[] stylesheets) =>
+        Save("index.html", "<html><head>\n" + string.Concat(stylesheets.Select(sheet => $"<link rel=\"stylesheet\" href=\"{sheet}\">\n")) + "</head><body><p class=\"a\">x</p></body></html>");
+
+    [Fact]
+    public void AVarNamingACustomPropertyNothingTheWholePageLoadsDefinesIsSaid()
+    {
+        var theme = Save("css/theme.css", ":root {\n  --primary: #0066ff;\n}");
+        var sheet = Save("css/site.css", ".title {\n  color: var(--primray);\n}\n.note {\n  color: var(--accent, black);\n}");
+        var page = PageLoading("css/theme.css", "css/site.css");
+
+        Assert.Equal([
+            "site.css:2 `--primray` is not defined in index.html or any stylesheet it loads - `--primary` is, on line 2 of theme.css - so browsers " +
+            "treat `color` here as unset: it takes its parent's value, or CSS's starting value for a property not passed down, and no other rule's " +
+            "`color` is used for the element instead",
+            "site.css:5 `--accent` is not defined in index.html or any stylesheet it loads, so browsers use the fallback written after its comma instead",
+        ], Said(SiteChecks.Check([page, theme, sheet]), SiteChecks.VariableNotDefined));
+    }
+
+    [Fact]
+    public void AStylesheetReadWithoutAPageThatLoadsItMayHaveItsCustomPropertiesFromElsewhere()
+    {
+        var sheet = Save("site.css", ":root { --primary: blue; }\n.a { color: var(--primray); }");
+
+        Assert.Empty(Said(SiteChecks.Check([sheet]), SiteChecks.VariableNotDefined));
+    }
+
+    [Fact]
+    public void ACustomPropertyAStyleAttributeDefinesIsDefined()
+    {
+        var sheet = Save("site.css", ":root { --primary: blue; }\n.a { color: var(--primery); }");
+        var page = Save("index.html", "<html><head><link rel=\"stylesheet\" href=\"site.css\"></head>\n<body><p class=\"a\" style=\"--primery: red\">x</p></body></html>");
+
+        Assert.Empty(Said(SiteChecks.Check([page, sheet]), SiteChecks.VariableNotDefined));
+    }
+
+    [Theory]
+    [InlineData("<script>document.body.style.setProperty('--primray', 'red');</script>")]
+    [InlineData("<button onclick=\"this.style.setProperty('--primray', 'red')\">x</button>")]
+    public void NoCustomPropertyIsSaidNotDefinedWhenAPageRunsCodeThatCouldDefineIt(string code)
+    {
+        var sheet = Save("site.css", ":root { --primary: blue; }\n.a { color: var(--primray); }");
+        var page = Save("index.html", "<html><head><link rel=\"stylesheet\" href=\"site.css\"></head>\n<body>" + code + "</body></html>");
+
+        Assert.Empty(Said(SiteChecks.Check([page, sheet]), SiteChecks.VariableNotDefined));
+    }
+
+    [Fact]
+    public void AColourAllButTheOneACustomPropertyHoldsIsSaid()
+    {
+        var sheet = Save("site.css", ":root {\n  --primary: #0066ff;\n}\n.button {\n  border: 1px solid #0067ff;\n  color: #0066ff;\n  background: #0070ff;\n}");
+
+        Assert.Equal(["site.css:5 `#0067ff` is within 2 of 255 in each of red, green and blue of `#0066ff`, the colour `--primary` holds on line 2, " +
+                      "but not the same - `var(--primary)` would keep the two the same"],
+            Said(SiteChecks.Check([sheet]), SiteChecks.ColourNearAVariable));
+    }
+
+    [Fact]
+    public void AColourIsSaidOnlyInAStylesheetThatUsesThatVeryCustomProperty()
+    {
+        var framework = Save("framework.css", ":root { --table-striped: #ecedee; --border: #dee2e6; }");
+        var own = Save("own.css", ".code { background-color: #eee; }");
+        var usesAnother = Save("another.css", ".box { border-color: var(--border); background-color: #eee; }");
+        var usesThatOne = Save("uses.css", ".row { color: var(--table-striped); background-color: #eee; }");
+
+        Assert.Equal(["uses.css:1"], SiteChecks.Check([framework, own, usesAnother, usesThatOne])
+            .Where(finding => finding.CheckId == SiteChecks.ColourNearAVariable).Select(finding => $"{Path.GetFileName(finding.Span.File)}:{finding.Span.Line}"));
+    }
+
+    [Fact]
+    public void AColourAllButTheSameAsTwoCustomPropertiesIsNotSaidToBeEither()
+    {
+        var sheet = Save("site.css", ":root { --primary: #0066ff; --link: #0068ff; }\n.button { color: #0067ff; }");
+
+        Assert.Empty(Said(SiteChecks.Check([sheet]), SiteChecks.ColourNearAVariable));
+    }
+
+    [Fact]
+    public void HowTheStylesheetsGiveTheirColoursIsCountedAndNotScored()
+    {
+        var sheet = Save("site.css", ":root { --primary: #0066ff; --text: #222; }\n.a { color: var(--text); background-color: var(--primary); }\n" +
+                                     ".b { color: #333; border-color: red; }\n.c { color: #333; fill: currentcolor; }");
+
+        Assert.Equal("Colours in the stylesheets read: 6 declarations set one - 2 through var(), from 2 custom properties, and 3 written out as " +
+                     "one colour, in 2 different colours. The other one gives a keyword, such as currentcolor, or more than one colour, and is counted as neither.",
+            SiteChecks.ColoursCounted([SourceFile.Read(sheet)!]));
+        Assert.Null(SiteChecks.ColoursCounted([SourceFile.Read(Save("plain.css", "p { margin: 0; }"))!]));
     }
 
     [Fact]

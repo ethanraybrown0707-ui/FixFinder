@@ -117,7 +117,7 @@ public static class Documentation
         [("css-fixed-height-clips", "CSS")] = "overflow", [("css-fixed-height-clips", "HTML")] = "overflow",
         [("css-low-contrast", "CSS")] = "color contrast", [("css-low-contrast", "HTML")] = "color contrast",
         [("html-never-closed", "HTML")] = "HTML elements reference", [("html-closes-nothing", "HTML")] = "HTML elements reference",
-        [("html-slash-does-not-close", "HTML")] = "void element", [("html-attribute-twice", "HTML")] = "HTML attribute",
+        [("html-slash-does-not-close", "HTML")] = "void element", [("html-block-inside-paragraph", "HTML")] = "p element", [("html-attribute-twice", "HTML")] = "HTML attribute",
         [("html-id-used-twice", "HTML")] = "id", [("html-label-for-nothing", "HTML")] = "label",
         [("html-control-inside-control", "HTML")] = "interactive content", [("html-list-item-outside-list", "HTML")] = "li",
         [("html-heading-level-skipped", "HTML")] = "heading elements", [("html-image-without-alt", "HTML")] = "img alt",
@@ -128,6 +128,8 @@ public static class Documentation
         [("web-missing-file", "HTML")] = "URL", [("web-missing-file", "CSS")] = "url()",
         [("web-capitals-differ", "HTML")] = "URL", [("web-capitals-differ", "CSS")] = "url()",
         [("web-class-unused", "HTML")] = "class selectors", [("web-class-unused", "CSS")] = "class selectors",
+        [("web-variable-not-defined", "HTML")] = "var()", [("web-variable-not-defined", "CSS")] = "var()",
+        [("web-colour-near-a-variable", "HTML")] = "custom properties", [("web-colour-near-a-variable", "CSS")] = "custom properties",
     };
 
     private static readonly HashSet<string> Prefixes = new(StringComparer.OrdinalIgnoreCase)

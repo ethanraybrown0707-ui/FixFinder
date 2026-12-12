@@ -8,7 +8,8 @@ namespace FixFinder.Core.Web;
 
 /// <summary>
 /// What a site's pages and stylesheets show only read together: an address that names a file that is not there, or that is
-/// there under other capitals; and a class a stylesheet styles that no page read uses.
+/// there under other capitals; a class a stylesheet styles that no page read uses; and, in SiteChecks.Variables, a custom
+/// property used that nothing defines, or a colour written out that all but matches one a custom property holds.
 /// </summary>
 public static partial class SiteChecks
 {
@@ -32,6 +33,8 @@ public static partial class SiteChecks
         var entriesOfFolders = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
         foreach (var source in sources) findings.AddRange(AddressesOf(source, entriesOfFolders));
         findings.AddRange(ClassesNoPageUses(sources));
+        findings.AddRange(VariablesNotDefined(sources));
+        findings.AddRange(ColoursNearAVariable(sources));
         return findings;
     }
 

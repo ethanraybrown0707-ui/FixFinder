@@ -1488,7 +1488,10 @@ The stylesheet - each `<style>` in a page and each `style="..."` attribute too -
   worked out with WCAG's own formula, and said to two decimal places, rounded down so that it is never said to pass
   when it does not. Text over a background image is left alone, as the image's colours are not read.
 
-A page is checked for seventeen: an element never closed; an end tag that closes nothing; a `/` that does not close an
+A page is checked for eighteen: an element never closed; an end tag that closes nothing - which browsers ignore, except
+a `</p>`, for which they put an empty paragraph in; a block - a `<div>`, a list, a table, another paragraph - inside a
+paragraph, which browsers end where the block starts, so that the `</p>` written for it makes a second, empty one (a
+table stays inside it in quirks mode, as browsers keep it there); a `/` that does not close an
 element; an attribute written twice, saying which one browsers keep; an id used twice; a label for an id no element
 has; a link or button inside another; a list item outside a list; a heading level skipped; an image with no alt text;
 a form control with no label - saying, when it has only a placeholder, that a placeholder goes as soon as something is
@@ -1504,6 +1507,25 @@ no file on this computer - another site's, a `data:` one, one with `{{ }}` in it
 stylesheet styles that no page has** is said for a stylesheet the pages read load, unless a page runs a script, has an
 `onclick`-style attribute, or is a template, any of which could give an element the class; more than three in one
 stylesheet are said once, together.
+
+A site's **custom properties** - the `--name: value` it keeps its colours and sizes in - are read across every stylesheet,
+style element and style attribute read, for two mistakes. **A `var()` naming one nothing defines** - with the defined
+name that is all but the same, when there is one (`--primray` for `--primary`): browsers then use the `var()`'s fallback,
+or treat the property as `unset` when it has none - its parent's value, or CSS's starting value - and no other rule's value
+for it is used either. It is said only where everything that could define it was read: in a whole page, or a stylesheet
+one loads, when no page runs a script or has an `onclick`-style attribute. A stylesheet read without a page that loads it
+is left alone, as another stylesheet, a script or the program showing it - as an editor's extension is shown - can give it
+its custom properties: over VS Code's extensions' stylesheets, all 11 names that were merely all but another's, as
+`--numbers` beside `--number`, are named in the extensions' own scripts, which can set them. **A colour written out that all but matches
+one a custom property holds** - each of its red, green and blue within 2 of 255 of it, but not the same, as `#0067ff`
+beside `--primary: #0066ff` - which `var()` would have kept the same. It is said only in a stylesheet that uses `var()`
+of that very custom property somewhere, or defines it: a stylesheet that never does has colours of its own, which can fall
+near another's by chance - over VS Code's extensions, an editor's highlight colour fell within 2 of a theme colour the
+editor's stylesheet never used. A colour some custom property holds exactly is left alone. The report's notes also
+count how the stylesheets read give their colours: how many declarations of `color`, `background-color`, the border,
+outline, text-decoration, column-rule, caret and accent colours, `fill`, `stroke` and the SVG stop, flood and lighting
+colours set one, how many through `var()` and from how many custom properties, and how many write one colour out, in how
+many different colours. These are counts; Axiom gives no consistency score, as any score would be a number it made up.
 
 None of this is measured in a browser: nothing is drawn, so what the page looks like at each screen size, and what a
 script changes once it runs, are not checked. A stylesheet's rules are not matched against a page's elements either -
