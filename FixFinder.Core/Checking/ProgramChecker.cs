@@ -729,6 +729,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 "ruby" => await FollowRubyNilAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "elixir" => await FollowElixirNilAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "fsharp" => await FollowFSharpNoneAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
+                "erlang" => await FollowErlangUndefinedAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "perl" => await FollowPerlUndefAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "rust" => await FollowRustNoneAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "powershell" => await FollowPowerShellNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
@@ -1080,6 +1081,28 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             : (int?)null;
 
         if (await Analysis.Dynamic.FSharpNoneOrigin.TraceAsync(chosen, file, typed, error, crashLine, calledFrom, cancellationToken) is not { Cause: { } cause } traced) return null;
+        return new Followed(cause, source, null, traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where an Erlang program's undefined came from - or the false, none or error Erlang/OTP's functions give back for nothing
+    /// found. Erlang names the value, not what held it, so the copy prints where each variable the line uses was given its
+    /// value, and the one that held it is followed. No change is worked out: Erlang has no one way to skip a value, and the line
+    /// that stopped is most often an =, whose variable the lines after it need.
+    /// </summary>
+    private static async Task<Followed?> FollowErlangUndefinedAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed, int crashLine,
+        CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.ErlangUndefinedOrigin.TraceAsync(chosen, file, typed, error, crashLine, frame.Symbol, calledFrom, cancellationToken) is not { Cause: { } cause } traced) return null;
         return new Followed(cause, source, null, traced.Timeline);
     }
 

@@ -256,6 +256,24 @@ internal static class ErlangGuides
                 io:format("~p~n", [average([])]).
             """),
 
+        Entry("badmatch", @"^no match of right hand side value false$",
+            "The right side of = gave false, and the left side wants a value of another shape - often a tuple. lists:keyfind gives back false " +
+            "when no tuple in the list has the key, and lists:search when no item passes its test, so taking what they give apart with = stops " +
+            "the program when nothing is found.",
+            Stops,
+            "Match what it gives in a case, with a clause for false, before taking it apart.",
+            """
+            -module(ages).
+            -export([main/0]).
+
+            main() ->
+                People = [{"Ada", 36}],
+                case lists:keyfind("Alan", 1, People) of
+                    {_, Age} -> io:format("~p~n", [Age]);
+                    false -> io:format("no age for Alan~n")
+                end.
+            """),
+
         Stopped("badmatch",
             "= in Erlang matches: the right side must have the shape of the left, and a variable that already has a value must be given the " +
             "same value again - a variable is given its value once. So Total = Total + Mark inside lists:foreach stops here, and so does " +

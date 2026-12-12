@@ -1532,7 +1532,7 @@ web page.
 | **Line** | The file and line it is on - for a notebook, the cell and the line in it. |
 | **Summary** | For a crash traced back to where it began, the line it stopped on and the line the root cause was introduced on: *Crash on line 10. Root cause introduced on line 9.* |
 | **Cause** | Why it happened in this program, before anything about the language: what the check that found it said of this code, or what the compiler or the run said of this line - *The program stopped on line 10 with TypeError: ...*; for an error the program printed and carried on past - a PHP or Perl warning, an error PowerShell printed as the script went on, an exception printed by a run that ended with success - *The program printed this on line 3, and carried on: ...* |
-| **How it got there** | For a program that stopped on a missing value - None in Python; null, undefined, nil or undef in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl and Rust; NULL in C; and $null in a PowerShell script that printed an error on it - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
+| **How it got there** | For a program that stopped on a missing value - None in Python and F#; null, undefined, nil or undef in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl and Rust; undefined, false, none or error in Erlang; NULL in C; and $null in a PowerShell script that printed an error on it - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
 | **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
 | **Most likely fix** | What to change. Where a run traced the value a program stopped on, and the only change worked out makes the line skip that value, this is what the trace says to decide instead. |
 | **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
@@ -1796,6 +1796,28 @@ back through the function's calls of itself is followed to the call that made it
 one line, the finding says only that the call gave None. A parameter given None is followed to the call that gave it.
 No change is offered: the line that stopped is most often a `let`, whose name the lines after it need, so the fix says
 to handle the None - a `match` with a case for Some and one for None, or `Option.defaultValue`.
+
+An Erlang program that stops on undefined is followed too - or on false, none or error, which Erlang/OTP's functions give
+back when they find nothing. Erlang names the value - `called as undefined + 100`, `no match of right hand side value
+false`, `bad map: undefined`, `called as length(undefined)` - when arithmetic, a match, a map, a built-in such as `length`
+or `string:uppercase`, `++`, a `case` or a function with no clause for it is given it; but not which variable held it, and
+the compiler can swap an operator's sides: `Base + Extra` stopped saying `undefined + 100`. So a copy of the program prints,
+for every variable the line uses, the value it was given where it was given it, and a cause is said only when exactly one of
+them held the value Erlang named - `First + Second`, both undefined, is not followed. Erlang does not read lines by their
+indentation, so each print is written into the line it is about - around the value an `=` gives a variable alone, or after
+the comma that ends a match into a pattern - and the functions that print are written after the program's last line, so no
+line moves. An Erlang variable keeps the first value it is given, so the `=` that gave it is where the value came from - or,
+when each branch of a `case` gives it one, the branch that ran. The finding then says why: a library call that found
+nothing - `proplists:get_value`, `get` and `application:get_env` (undefined), `proplists:lookup` and `gb_trees:lookup`
+(none), `lists:keyfind`, `lists:keysearch` and `lists:search` (false), `maps:find`, `dict:find` and `orddict:find` (error),
+and `maps:get` given undefined as its default, each seen so with Erlang/OTP 29; the atom written on the line itself; or the
+line of the program's own function that gave it back. Each value such a function gives back is marked - the last expression
+of each clause, or of each branch of the `case` or `if` it ends with - and one given back through its calls of itself is
+followed to the clause that made it. A parameter given the value is followed to the call that gave it, unless the function
+calls itself: Erlang keeps no frame for a tail call, so which call gave it cannot be told. A function of the program's own
+with no clause for the value stops at its first line, and the value is followed from the line that called it. A library
+call on the line that stopped - `{_, Age} = lists:keyfind(Name, 1, People)` - is where the value came from already, and its
+guide says to match what it gives in a `case`, with a clause for false. No change is offered.
 
 A C program that reads or writes through a NULL pointer is followed too, on Windows with gcc. Windows stops it without
 a word; AddressSanitizer, or Axiom's own crash report, says on which line, and that it was an access violation at an
