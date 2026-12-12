@@ -553,6 +553,7 @@ internal static class LogicGuides
         .. ElixirPatternGuides.All,
         .. FSharpPatternGuides.All,
         .. ErlangPatternGuides.All,
+        .. WebPatternGuides.All,
         .. EveryLanguagePatternGuides.All,
         .. AnalysisGuides.All,
         .. Shared,

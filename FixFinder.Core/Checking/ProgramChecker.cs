@@ -257,6 +257,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be run."], "Not checked", "Not checked", null);
 
+        // A web page or a stylesheet has nothing to run: it is read as it was saved, as the quick check reads any program.
+        if (launch.OnlyRead) return await CheckCodeAsync(launch, cancellationToken);
+
         using var programsJdk = UseTheProgramsJdk(launch);
         var found = launch.ChosenFile is { } chosen ? ProgramFiles.Read(chosen) : null;
         var files = found?.Files ?? [];
@@ -2345,7 +2348,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         _launch = launch;
         _cancellation = cancellationToken;
         _codeOnly = true;
-        NotLookedFor(CoveragePart.Running, "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
+        NotLookedFor(CoveragePart.Running, launch.OnlyRead
+            ? "Opening it in a browser: it was read as it was saved, not drawn on a screen, so a mistake only seeing the page drawn shows - how it looks - was not looked for."
+            : "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
         NoteWhatANotebookIsCheckedAs();
         NoteFilesLeftOut(found, launch);
 
@@ -2376,7 +2381,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            return new CheckReport(Sorted(_findings), [.. _notes], "Not compiled or run - read as it was saved", logicSummary, null)
+            return new CheckReport(Sorted(_findings), [.. _notes], launch.OnlyRead ? "Not opened in a browser - read as it was saved" : "Not compiled or run - read as it was saved", logicSummary, null)
             {
                 Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
@@ -2398,6 +2403,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         var analysed = AnalyseAsync(launch, files, cancellationToken);
         var importsInACircle = ImportsInACircleAsync(launch, files, cancellationToken);
+
+        // A site's pages and stylesheets read together: an address naming a file that is not there, a class no page uses.
+        foreach (var acrossFiles in Web.SiteChecks.Check(sourcesRead))
+        {
+            Add(FindingFactory.FromAnalysis(acrossFiles));
+            Interlocked.Increment(ref found);
+        }
 
         await ForEachAsync(patterns, async item =>
         {

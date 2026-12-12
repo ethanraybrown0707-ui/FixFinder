@@ -142,6 +142,8 @@ public static class LogicPatterns
         .. DeadCodePatterns.All,
         .. UnreachableHandlerPatterns.All,
         .. TestFrameworkPatterns.All,
+        .. HtmlLogicPatterns.All,
+        .. CssLogicPatterns.All,
     ];
 
     public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;

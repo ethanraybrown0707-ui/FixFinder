@@ -62,6 +62,8 @@ public static partial class ProgramFiles
             ".exs" or ".ex" => Follow(path, file => ElixirNeighbours(file, Path.GetDirectoryName(path)!)),
             ".fsx" => Follow(path, FSharpScript.Loaded),
             ".ts" or ".mts" or ".cts" => Follow(path, TypeScriptNeighbours),
+            ".html" or ".htm" => Follow(path, Web.WebSources.LinkedWebFiles),
+            ".css" => Follow(path, file => Web.WebSources.LinkedWebFiles(file).Concat(file == path ? PagesLoading(path) : [])),
             ".java" => JavaFiles(path),
             ".cs" => CSharpFiles(path),
             ".go" => (ProgramLayout.GoPackageOf(path).Files, true),
@@ -153,6 +155,18 @@ public static partial class ProgramFiles
     }
 
     /// <summary>The chosen file and those it imports, and so on, nearest first - and whether every one was reached.</summary>
+    /// <summary>The pages beside a stylesheet that load it - read with it, as what they use of it is part of what it is for.</summary>
+    private static IEnumerable<string> PagesLoading(string stylesheet)
+    {
+        var folder = Path.GetDirectoryName(stylesheet)!;
+        var parent = Path.GetDirectoryName(folder);
+        var near = Directory.EnumerateFiles(folder).Concat(parent is null ? [] : Directory.EnumerateFiles(parent));
+
+        foreach (var page in near.Where(Web.WebSources.IsHtml).Take(MostFilesLookedAt))
+            if (Web.WebSources.LinkedWebFiles(page).Contains(stylesheet, StringComparer.OrdinalIgnoreCase))
+                yield return page;
+    }
+
     private static (IReadOnlyList<string> Files, bool LookedAtAll) Follow(string chosen, Func<string, IEnumerable<string>> neighbours)
     {
         var found = new List<string> { chosen };

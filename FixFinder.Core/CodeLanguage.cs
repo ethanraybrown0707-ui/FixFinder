@@ -71,7 +71,19 @@ public sealed record CodeLanguage(
     /// </summary>
     public static CodeLanguage TypeScript { get; } = new("TypeScript", [".ts", ".mts", ".cts"], ["node"], ["js-", "ts-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript];
+    /// <summary>
+    /// HTML: a web page, read as saved and never opened in a browser - its tags, as the HTML standard says a browser reads them,
+    /// the CSS in it, and the files it names.
+    /// </summary>
+    public static CodeLanguage Html { get; } = new("HTML", [".html", ".htm"], ["html"], ["html-"]);
+
+    /// <summary>CSS: a stylesheet, read as saved and never opened in a browser - its rules, as CSS Syntax Level 3 says a browser reads them.</summary>
+    public static CodeLanguage Css { get; } = new("CSS", [".css"], ["css"], ["css-"]);
+
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css];
+
+    /// <summary>Whether a program in this language is only read - as a web page or a stylesheet is - and never built or run.</summary>
+    public bool IsOnlyRead => this == Html || this == Css;
 
     public bool IsAny => ParserIds.Count == 0;
 

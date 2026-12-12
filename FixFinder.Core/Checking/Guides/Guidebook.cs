@@ -93,6 +93,8 @@ public static class Guidebook
         ".erl" => "Erlang",
         ".fsx" => "F#",
         ".ts" or ".mts" or ".cts" => "TypeScript",
+        ".html" or ".htm" => "HTML",
+        ".css" => "CSS",
         _ => "the program",
     };
 }

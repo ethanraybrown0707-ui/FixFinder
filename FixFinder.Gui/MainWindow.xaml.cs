@@ -627,7 +627,7 @@ public partial class MainWindow : Window
         _logger.WriteSection("Check");
         _logger.Write($"language: {_language.Name}");
         if (launch.Compile is { } compile) _logger.Write($"build: {compile.DisplayCommandLine}");
-        _logger.Write($"run: {launch.Spec!.DisplayCommandLine}");
+        _logger.Write(launch.OnlyRead ? $"read: {launch.ChosenFile}" : $"run: {launch.Spec!.DisplayCommandLine}");
 
         _cancellation = new CancellationTokenSource();
 

@@ -172,6 +172,19 @@ public static partial class PastedCode
         (CodeLanguage.FSharp, [
             new(@"\bprintfn\s+[$@]?"""), new(@"^\s*let\s+mutable\s+\w+", RegexOptions.Multiline), new(@"\b(?:List|Seq|Array)\.(?:sum|average|max|min|sumBy)\b"),
             new(@"^\s*#load\s+""", RegexOptions.Multiline), new(@"^\s*open\s+System\b", RegexOptions.Multiline), new(@"\[<EntryPoint>\]")]),
+        // HTML: a doctype, and the tags only a page has. A <style> in a page holds CSS too, which these outnumber.
+        (CodeLanguage.Html, [
+            new(@"<!DOCTYPE\s+html", RegexOptions.IgnoreCase), new(@"<html[\s>]", RegexOptions.IgnoreCase), new(@"</(?:head|body)>", RegexOptions.IgnoreCase),
+            new(@"</(?:div|p|span|a|li|ul|ol|h[1-6]|button|form|table|section|nav|header|footer|main)>", RegexOptions.IgnoreCase),
+            new(@"<(?:meta|link)\s+[^>]*(?:charset|name|rel)\s*=", RegexOptions.IgnoreCase)]),
+        // CSS: a rule for a class, an id or an element of a page on a line ending in {, a declaration of a property every page
+        // uses on a line of its own, and the at-rules only CSS has. A line class Main { is Java's, so a selector is counted only
+        // when it starts with . or # or names an element; and TypeScript writes name: type; too, so a declaration only with a
+        // property's name.
+        (CodeLanguage.Css, [
+            new(@"^\s*(?:[.#][A-Za-z][\w-]*|(?:body|html|h[1-6]|p|a|ul|ol|li|div|span|img|table|nav|header|footer|main|section|button|input|form)\b)[^{};()=\n]*\{\s*$", RegexOptions.Multiline),
+            new(@"^\s*(?:color|background(?:-color)?|margin|padding|font-(?:size|family|weight)|display|border|text-align|line-height)\s*:\s*[^;{}\n]+;\s*$", RegexOptions.Multiline),
+            new(@"^\s*@(?:media|font-face|keyframes|import|supports)\b", RegexOptions.Multiline)]),
     ];
 
     /// <summary>

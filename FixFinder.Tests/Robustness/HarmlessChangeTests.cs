@@ -126,6 +126,9 @@ public class HarmlessChangeTests : IDisposable
         ".f90" or ".f95" or ".f03" or ".f08" => "! a comment added above the program",
         ".erl" => "% a comment added above the program",
         ".ml" => "(* a comment added above the program *)",
+        // A stylesheet's // is no comment: browsers read it as part of the selector after it, and skip that rule.
+        ".css" => "/* a comment added above the program */",
+        ".html" or ".htm" => "<!-- a comment added above the program -->",
         _ => "// a comment added above the program",
     };
 

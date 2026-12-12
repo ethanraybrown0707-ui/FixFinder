@@ -1458,6 +1458,58 @@ value thrown away, since Jupyter shows it under the cell. A notebook of another 
 and is not run. The script and the copies changes are tried in are made in the temp folder; the notebook itself is never
 changed.
 
+A **web page** (`.html`, `.htm`) or a **stylesheet** (`.css`) is read as it was saved, and never run or opened in a
+browser: nothing a page names is fetched, and none of its scripts runs. A page is checked with the stylesheets and pages
+it names that are on this computer, and a stylesheet with the pages beside it - and in the folder above - that load it.
+What a browser does with each mistake is what the HTML standard and CSS Syntax Level 3 say it does: a declaration
+browsers skip, and why; an element never closed, and the tag that ends it instead; a `/` that closes nothing, as on
+`<div />`.
+
+The stylesheet - each `<style>` in a page and each `style="..."` attribute too - is checked for sixteen mistakes:
+
+- a property CSS does not have (`colour`, `widht`), with the nearest one it has. The properties known are the W3C's
+  list of every CSS property, with those other W3C specifications define for CSS - SVG's `stroke-width`, Pointer
+  Events' `touch-action`, CSS Text's `word-wrap` - and custom (`--name`) and prefixed (`-webkit-`) ones left alone;
+- a declaration with no colon; a length with no unit (`padding: 10`), which a page with `<!DOCTYPE html>` skips;
+- a `#` colour of other than 3, 4, 6 or 8 digits from 0 to 9 and a to f; a word that is none of CSS's 148 colour
+  names nor another colour word (`currentcolor`, `transparent`, the system colours), with the nearest name;
+- a missing `;`, which joins two declarations into one that browsers skip; a `{` never closed, which takes in the rules
+  after it; a `}` that closes nothing, which spoils the rule after it;
+- a property set twice in one rule, saying which value wins - the later, unless the earlier is `!important` - and
+  leaving alone a later value written in a function, or in a word or unit CSS added after 2010, which is often a
+  fallback for older browsers; a value a later rule with the same selector, in the same place, replaces;
+- a width or `min-width` in pixels wider than a phone 390 CSS pixels across - the width of the iPhone 12, 13 and 14 -
+  with no `@media` rule changing it and, for a width, no `max-width`, which a `min-width` wins over;
+- a `z-index` on an element no rule positions, in a stylesheet with no flex or grid layout whose items it could be;
+  a `z-index` of 1000 or more, more than ten times every other one; an element moved 5,000 pixels or more off the screen, which a
+  screen reader still reads out; a fixed height with `overflow: hidden`, which cuts off anything that needs more room,
+  leaving alone the usual rule for text hidden from the eye but kept for screen readers;
+- text whose colour against its background, both written in the same rule, has a contrast below WCAG 2.2's 4.5 to 1 -
+  worked out with WCAG's own formula, and said to two decimal places, rounded down so that it is never said to pass
+  when it does not. Text over a background image is left alone, as the image's colours are not read.
+
+A page is checked for seventeen: an element never closed; an end tag that closes nothing; a `/` that does not close an
+element; an attribute written twice, saying which one browsers keep; an id used twice; a label for an id no element
+has; a link or button inside another; a list item outside a list; a heading level skipped; an image with no alt text;
+a form control with no label - saying, when it has only a placeholder, that a placeholder goes as soon as something is
+typed; a button or a link with no text a screen reader can say; and, for a whole page - one with an `<html>`, `<head>`
+or `<body>` tag, not a part of one - no doctype, no `lang`, no `<title>` and no viewport meta tag. A page that runs a
+script is said to be one whose script could change what a finding says - "unless a script gives it some".
+
+The pages and stylesheets are also read together, for **a file one names that is not there** - a stylesheet, script,
+image, page or font, with what goes without it - and **an address whose capitals differ from the file's name**, which
+works on Windows and breaks on a Linux web server. Of the files a browser chooses between - a font's files, `image-set()`'s
+images, a video's or a sound's `<source>`s - a missing one is said only when none of them is there. An address that names
+no file on this computer - another site's, a `data:` one, one with `{{ }}` in it - is not looked for. **A class a
+stylesheet styles that no page has** is said for a stylesheet the pages read load, unless a page runs a script, has an
+`onclick`-style attribute, or is a template, any of which could give an element the class; more than three in one
+stylesheet are said once, together.
+
+None of this is measured in a browser: nothing is drawn, so what the page looks like at each screen size, and what a
+script changes once it runs, are not checked. A stylesheet's rules are not matched against a page's elements either -
+which rule wins for an element is said only for rules with the same selector - so a contrast or a width set by two
+different rules for one element is not seen. Each finding's **Search online** looks it up on MDN Web Docs.
+
 ## The pages
 
 Axiom's window has a menu down its left side - **Overview**, **Projects**, **Actions**, **Issues** and **Reports**, with

@@ -57,7 +57,7 @@ public static class ProjectScan
     /// <summary>The kinds of file FixFinder can check.</summary>
     private static readonly HashSet<string> Source = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".py", ".ipynb", ".java", ".cs", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".js", ".mjs", ".cjs", ".go", ".scala", ".sc", ".ml", ".rs", ".rb", ".php", ".lua", ".pl", ".pm", ".dart", ".f90", ".f95", ".f03", ".f08", ".ps1", ".exs", ".ex", ".erl", ".fsx", ".ts", ".mts", ".cts",
+        ".py", ".ipynb", ".java", ".cs", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".js", ".mjs", ".cjs", ".go", ".scala", ".sc", ".ml", ".rs", ".rb", ".php", ".lua", ".pl", ".pm", ".dart", ".f90", ".f95", ".f03", ".f08", ".ps1", ".exs", ".ex", ".erl", ".fsx", ".ts", ".mts", ".cts", ".html", ".htm", ".css",
     };
 
     /// <summary>Whether a folder of this name holds what was fetched, built or cached rather than written: node_modules, bin, .venv.</summary>

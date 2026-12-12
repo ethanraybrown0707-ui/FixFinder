@@ -44,6 +44,10 @@ public static class Documentation
         [".go"] = new("the Go package documentation", "https://pkg.go.dev/search?q="),
 
         [".java"] = new("the Oracle Java documentation", "https://docs.oracle.com/search/?q="),
+
+        [".html"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
+        [".htm"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
+        [".css"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
     };
 
     /// <summary>Where to read more about this finding, or null when there is nowhere reliable to send anybody.</summary>
@@ -94,6 +98,36 @@ public static class Documentation
         [("analysis-sort-in-loop", "Python")] = "sorted",
         [("analysis-list-front-in-loop", "Java")] = "ArrayDeque",
         [("analysis-list-front-in-loop", "C#")] = "Queue",
+
+        // A page's and a stylesheet's checks, each looked up as what MDN calls the thing it is about.
+        [("css-unknown-property", "CSS")] = "CSS properties", [("css-unknown-property", "HTML")] = "CSS properties",
+        [("css-no-colon", "CSS")] = "CSS syntax", [("css-no-colon", "HTML")] = "CSS syntax",
+        [("css-length-without-unit", "CSS")] = "CSS length", [("css-length-without-unit", "HTML")] = "CSS length",
+        [("css-hex-colour-wrong-length", "CSS")] = "hex-color", [("css-hex-colour-wrong-length", "HTML")] = "hex-color",
+        [("css-unknown-colour", "CSS")] = "named-color", [("css-unknown-colour", "HTML")] = "named-color",
+        [("css-missing-semicolon", "CSS")] = "CSS syntax", [("css-missing-semicolon", "HTML")] = "CSS syntax",
+        [("css-block-never-closed", "CSS")] = "CSS syntax", [("css-block-never-closed", "HTML")] = "CSS syntax",
+        [("css-brace-closes-nothing", "CSS")] = "CSS syntax", [("css-brace-closes-nothing", "HTML")] = "CSS syntax",
+        [("css-property-set-twice", "CSS")] = "cascade", [("css-property-set-twice", "HTML")] = "cascade",
+        [("css-rule-overridden-later", "CSS")] = "cascade", [("css-rule-overridden-later", "HTML")] = "cascade",
+        [("css-wider-than-phone", "CSS")] = "media queries", [("css-wider-than-phone", "HTML")] = "media queries",
+        [("css-z-index-unpositioned", "CSS")] = "z-index", [("css-z-index-unpositioned", "HTML")] = "z-index",
+        [("css-z-index-far-above", "CSS")] = "stacking context", [("css-z-index-far-above", "HTML")] = "stacking context",
+        [("css-moved-off-screen", "CSS")] = "display", [("css-moved-off-screen", "HTML")] = "display",
+        [("css-fixed-height-clips", "CSS")] = "overflow", [("css-fixed-height-clips", "HTML")] = "overflow",
+        [("css-low-contrast", "CSS")] = "color contrast", [("css-low-contrast", "HTML")] = "color contrast",
+        [("html-never-closed", "HTML")] = "HTML elements reference", [("html-closes-nothing", "HTML")] = "HTML elements reference",
+        [("html-slash-does-not-close", "HTML")] = "void element", [("html-attribute-twice", "HTML")] = "HTML attribute",
+        [("html-id-used-twice", "HTML")] = "id", [("html-label-for-nothing", "HTML")] = "label",
+        [("html-control-inside-control", "HTML")] = "interactive content", [("html-list-item-outside-list", "HTML")] = "li",
+        [("html-heading-level-skipped", "HTML")] = "heading elements", [("html-image-without-alt", "HTML")] = "img alt",
+        [("html-control-without-label", "HTML")] = "label", [("html-button-without-text", "HTML")] = "button",
+        [("html-link-without-text", "HTML")] = "a element", [("html-no-doctype", "HTML")] = "quirks mode",
+        [("html-no-language", "HTML")] = "lang", [("html-no-title", "HTML")] = "title element",
+        [("html-no-viewport", "HTML")] = "viewport meta tag",
+        [("web-missing-file", "HTML")] = "URL", [("web-missing-file", "CSS")] = "url()",
+        [("web-capitals-differ", "HTML")] = "URL", [("web-capitals-differ", "CSS")] = "url()",
+        [("web-class-unused", "HTML")] = "class selectors", [("web-class-unused", "CSS")] = "class selectors",
     };
 
     private static readonly HashSet<string> Prefixes = new(StringComparer.OrdinalIgnoreCase)

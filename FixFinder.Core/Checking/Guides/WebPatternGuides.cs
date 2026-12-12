@@ -1,0 +1,484 @@
+using static FixFinder.Core.Checking.Guides.LogicGuides;
+
+namespace FixFinder.Core.Checking.Guides;
+
+/// <summary>
+/// Guides for the checks of web pages and stylesheets, each explained for someone new to them. What a browser does with each
+/// mistake is what the HTML standard and CSS Syntax Level 3 say it does; GuideExampleTests reads every example with every
+/// check of its kind of file, and fails on anything found.
+/// </summary>
+internal static class WebPatternGuides
+{
+    /// <summary>A whole page written as every page should start: a doctype, its language, its title and a viewport.</summary>
+    private const string WholePage = """
+        <!DOCTYPE html>
+        <html lang="en">
+        <head>
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <title>My first page</title>
+        </head>
+        <body>
+          <h1>Hello</h1>
+        </body>
+        </html>
+        """;
+
+    public static IReadOnlyList<GuideEntry> All { get; } =
+    [
+        GuideFor(["css-unknown-property"], "A property CSS does not have",
+            "Each line inside a CSS rule - a declaration - names a property, then a colon, then the value to give it: color: red. A browser " +
+            "knows only the properties CSS defines, spelled as CSS spells them - in American English, with hyphens between words. A property " +
+            "it does not know - colour, widht, font-colour - is skipped, with no error shown, as if the line were not there.",
+            "The style never appears, and nothing says why: the page looks as if the line was never written.",
+            "Spell the property as CSS does - the nearest property the finding names is usually the one meant.",
+            """
+            .banner {
+              color: darkred;
+              width: 300px;
+            }
+            """),
+
+        GuideFor(["css-no-colon"], "A declaration with no colon",
+            "A declaration is a property and its value with a colon between them: color: red. Without the colon - color red - the browser " +
+            "cannot tell where the property ends and the value begins, so it skips everything up to the next semicolon.",
+            "That style never applies, with no error shown.",
+            "Put a colon straight after the property's name, before its value.",
+            """
+            p {
+              color: navy;
+              font-size: 18px;
+            }
+            """),
+
+        GuideFor(["css-length-without-unit"], "A length with no unit",
+            "A length in CSS - a width, a margin, a font size - is a number and a unit together: 100px, 2em, 50%. A number on its own means " +
+            "nothing to the browser, except 0, which is zero in any unit. In a page that starts with <!DOCTYPE html>, as every page written " +
+            "today should, a length with no unit makes the browser skip the whole declaration. A page with no doctype is drawn in quirks " +
+            "mode, which reads some bare numbers as pixels - one reason the same line can seem to work in one page and not in another.",
+            "The size is never applied, so the element keeps the size it had, with no error shown.",
+            "Write the unit straight after the number, with no space between them: px for pixels, or em, rem or % for sizes that grow " +
+            "with the text or the space around them.",
+            """
+            .card {
+              width: 300px;
+              padding: 10px;
+              margin: 0;
+            }
+            """),
+
+        GuideFor(["css-hex-colour-wrong-length"], "A # colour with the wrong number of digits",
+            "A colour written with # is a hexadecimal number - digits 0 to 9 and letters a to f - giving how much red, green and blue there " +
+            "is. CSS reads 3, 4, 6 or 8 of them: #f00 and #ff0000, and with a fourth or an eighth digit for how see-through it is. Anything " +
+            "else - #12345, with five digits, or #ggg, with letters past f - is no colour at all, so the browser skips the declaration.",
+            "The colour never appears, with no error shown, so the element keeps the colour it had.",
+            "Write the colour with 3 or 6 digits from 0 to 9 and a to f - copying it again from the colour picker it came from is the surest way.",
+            """
+            .note {
+              color: #1e3a8a;
+              background-color: #fef3c7;
+            }
+            """),
+
+        GuideFor(["css-unknown-colour"], "A word that is not a colour",
+            "CSS knows 148 colours by name - red, navy, lightgreen, rebeccapurple - each written as one word in American English. A word " +
+            "that is not one of them - grren, lightgrene - is not a colour, so the browser skips the declaration. Both gray and grey are " +
+            "names, in every shade that has one.",
+            "The colour never appears, with no error shown.",
+            "Use one of CSS's colour names, spelled as it spells them - the nearest one the finding names is usually the one meant - or " +
+            "write the colour as a # value.",
+            """
+            .success {
+              color: darkgreen;
+              border-left-color: green;
+            }
+            """),
+
+        GuideFor(["css-missing-semicolon"], "A missing semicolon between two declarations",
+            "Each declaration ends with a semicolon, and it is the semicolon - not the end of the line - that tells the browser where one " +
+            "declaration stops and the next begins. With one missing, the browser reads on to the next semicolon, so two lines become one " +
+            "declaration: color: red background: blue. No property takes a value like that, so both are skipped.",
+            "Two styles disappear at once - the one missing its semicolon and the one after it - with no error shown.",
+            "Put a semicolon at the end of the line the finding names. Ending every declaration with one, even the last in a rule, stops " +
+            "this happening when a line is added after it.",
+            """
+            .box {
+              color: white;
+              background-color: navy;
+            }
+            """),
+
+        GuideFor(["css-block-never-closed"], "A { that is never closed",
+            "A rule's declarations go between { and }. When the } is missing, the browser does not stop at the end of the rule: it reads " +
+            "on, and takes every rule after it as written inside it. After a style rule, those rules then apply only to elements inside " +
+            "the ones it picks - or older browsers skip them; after an @media rule, they apply only when its condition holds.",
+            "Rules far below the mistake stop working, so the cause is hard to find from where the page looks wrong.",
+            "Add the missing } at the end of the rule the finding names. Writing the } as soon as you write the {, then filling in " +
+            "between them, stops it happening.",
+            """
+            @media (max-width: 600px) {
+              .menu {
+                display: none;
+              }
+            }
+
+            .footer {
+              color: dimgray;
+            }
+            """),
+
+        GuideFor(["css-brace-closes-nothing"], "A } that closes nothing",
+            "Every } closes the { before it. One too many - often left behind when a rule was deleted or moved - closes nothing, and the " +
+            "browser reads it as the start of the next rule's selector. A selector with a } in it is not one the browser understands, so " +
+            "it skips that whole next rule.",
+            "The rule after the stray } never applies, though nothing is wrong with it, so the mistake looks as if it is somewhere else.",
+            "Delete the } the finding names - or, if a rule above it has lost its {, put that back instead.",
+            """
+            .header {
+              color: navy;
+            }
+
+            .content {
+              color: black;
+            }
+            """),
+
+        GuideFor(["css-property-set-twice"], "A property set twice in one rule",
+            "When one rule gives the same property two values, only one of them can apply: the later one, unless the earlier is marked " +
+            "!important. The other has no effect at all - often a value changed by adding a line instead of editing the old one, or two " +
+            "lines copied in from different places.",
+            "Changing the line that has no effect does nothing to the page, which is confusing, and nobody reading the rule can tell which " +
+            "value was meant.",
+            "Keep the one value you want and delete the other. Writing a property twice on purpose, so that older browsers that do not " +
+            "know a newer value fall back on the first, is the one exception - and Axiom does not report a later value written in a " +
+            "function or in a word or unit CSS added after 2010.",
+            """
+            .title {
+              color: navy;
+              font-size: 24px;
+            }
+            """),
+
+        GuideFor(["css-rule-overridden-later"], "A style replaced by a later rule",
+            "When two rules have exactly the same selector, in the same place - not one inside an @media rule and the other outside it - " +
+            "and both set a property, the browser uses the value from the one written later. The earlier value never applies. Splitting " +
+            "one element's styles across two rules with the same selector makes this easy to miss.",
+            "Changing the earlier value does nothing to the page, and it is easy to spend time changing the wrong rule.",
+            "Put the styles for that selector into one rule, keeping the value you want, and delete the other.",
+            """
+            .button {
+              color: white;
+              background-color: darkblue;
+              padding: 8px;
+            }
+            """),
+
+        GuideFor(["css-wider-than-phone"], "A width wider than a phone",
+            "A width in pixels stays that width on every screen. Many phones are 390 CSS pixels across or narrower, so in a page made for " +
+            "phones - one with a viewport meta tag - an element set wider than that, such as width: 600px, does not fit on them: the page " +
+            "has to be scrolled sideways, or part of the element is cut off at the edge of the screen.",
+            "Anyone visiting on a phone has to scroll sideways to see all of it, or cannot see all of it at all.",
+            "Give the element max-width: 100% as well, so it shrinks to fit a narrower screen - or use a width that grows and shrinks " +
+            "with the screen, such as a percentage, or set a narrower width in an @media rule for small screens.",
+            """
+            .panel {
+              width: 600px;
+              max-width: 100%;
+            }
+            """),
+
+        GuideFor(["css-z-index-unpositioned"], "A z-index that may do nothing",
+            "z-index says which elements are drawn on top of which, but it only works on an element that is positioned - given position: " +
+            "relative, absolute, fixed or sticky - or that is a flex or grid item, an element directly inside one laid out with display: " +
+            "flex or display: grid. On any other element the browser ignores it, so raising the number changes nothing.",
+            "The element stays behind, or in front of, whatever it was, however high the number goes.",
+            "Add position: relative to the same rule - on its own it does not move the element - so that the z-index takes effect.",
+            """
+            .popup {
+              position: relative;
+              z-index: 10;
+            }
+            """),
+
+        GuideFor(["css-z-index-far-above"], "A z-index far above the rest",
+            "A huge z-index - 9999, 99999 - is usually written to force an element on top after a smaller one did not work. But z-index " +
+            "only compares elements in the same stacking context: an element inside a parent that makes a stacking context of its own - " +
+            "one positioned with a z-index, or given an opacity below 1 or a transform - is never drawn above what is outside that parent, " +
+            "however large its number.",
+            "The number does not fix the real cause, and the next element that has to go on top needs a larger number still.",
+            "Find the parent whose stacking context holds the element back, and fix the order there - and keep the stylesheet's z-index " +
+            "values few and small, such as 1, 2 and 3, so the order between them is clear.",
+            """
+            .menu {
+              position: relative;
+              z-index: 2;
+            }
+
+            .dialog {
+              position: fixed;
+              z-index: 3;
+            }
+            """),
+
+        GuideFor(["css-moved-off-screen"], "An element moved off the screen",
+            "Moving an element thousands of pixels past the edge - left: -9999px, text-indent: -9999px - hides it from the eye, but it is " +
+            "still part of the page: a screen reader still reads it out, and the keyboard still moves to any link or button in it. " +
+            "Sometimes that is what is meant, as for a link that skips to the main content; often the element was meant to be hidden from everyone.",
+            "Text hidden from sight but not from a screen reader is read out to some visitors and never seen by others, and a keyboard " +
+            "user can land on a link they cannot see.",
+            "To hide it from everyone, use display: none, or the hidden attribute on the element. To hide it from sight but keep it for " +
+            "screen readers, keep it as it is, or use the usual visually-hidden rule: position: absolute, a width and a height of 1px, " +
+            "overflow: hidden and clip-path: inset(50%).",
+            """
+            .closed {
+              display: none;
+            }
+            """),
+
+        GuideFor(["css-fixed-height-clips"], "A fixed height that cuts content off",
+            "An element given a fixed height and overflow: hidden shows only what fits in that height. Anything more - a longer text, a " +
+            "larger font, a translation, or a narrow screen that wraps the text onto more lines - is cut off, with no scroll bar to reach it.",
+            "Visitors whose text needs more room - because they chose a larger font, or read on a narrow screen - lose the end of it " +
+            "without knowing it is there.",
+            "Use min-height instead of height, so the element grows to fit what is in it, or overflow: auto, which adds a scroll bar only " +
+            "when one is needed.",
+            """
+            .summary {
+              min-height: 120px;
+              overflow: auto;
+            }
+            """),
+
+        GuideFor(["css-low-contrast"], "Text too faint against its background",
+            "WCAG - the guidelines for making web pages usable by everyone - measures how much a text colour stands out from its " +
+            "background as a contrast ratio, from 1 to 1 for the same colour up to 21 to 1 for black on white. Ordinary text needs at " +
+            "least 4.5 to 1, and large text - 24 pixels, or 18.66 pixels in bold - at least 3 to 1. The ratio here is worked out from the " +
+            "two colours in the rule, with WCAG's own formula.",
+            "Faint text is hard to read for many people - anyone with weaker sight, or reading a phone outside in sunlight - and some " +
+            "cannot read it at all.",
+            "Make the text darker or the background lighter, or the other way round, until the ratio reaches 4.5 to 1 - a contrast " +
+            "checker shows the ratio as a colour is changed.",
+            """
+            .notice {
+              color: #333333;
+              background-color: #ffffff;
+            }
+            """),
+
+        GuideFor(["html-never-closed"], "An element that is never closed",
+            "Most HTML elements have a start tag and an end tag - <div> and </div> - and everything between them is inside the element. " +
+            "When the end tag is missing, the browser decides where the element ends: when an element around it is closed, or at the end " +
+            "of the file. So it can take in far more of the page than was meant, and give all of it its styles.",
+            "The styles and layout of the unclosed element spread over what comes after it, so the page looks wrong far from the mistake.",
+            "Add the end tag where the element should end. Indenting what is inside each element makes a missing end tag easy to see.",
+            """
+            <div class="card">
+              <h2>Contact</h2>
+              <p>Write to us any time.</p>
+            </div>
+            """),
+
+        GuideFor(["html-closes-nothing"], "An end tag that closes nothing",
+            "An end tag closes the open element of its name. One with no element of its name open - a </span> after the span was already " +
+            "closed, or one left behind when its start tag was deleted - closes nothing, and the browser ignores it.",
+            "It is usually a sign that the tags around it do not pair up as was meant, so an element may end sooner or later than the " +
+            "page's layout expects.",
+            "Delete the end tag the finding names - or, if its start tag was deleted by mistake, put that back.",
+            """
+            <p>Opening hours: <span class="time">9 to 5</span></p>
+            """),
+
+        GuideFor(["html-slash-does-not-close"], "A / that does not close an element",
+            "In HTML a / at the end of a start tag - <div /> - closes nothing. Only elements that never hold anything, such as <br>, <img> " +
+            "and <input>, have no end tag, and for them the / is allowed but changes nothing. On any other element the browser ignores the " +
+            "/, so the element stays open and takes in what comes after it. XML and JSX close an element this way; HTML does not, except " +
+            "inside SVG and MathML.",
+            "Everything after the tag ends up inside the element, with its styles, which can break the layout of the rest of the page.",
+            "Write the end tag: <div></div>. An element with nothing in it still needs one.",
+            """
+            <div class="spacer"></div>
+            <p>Next section</p>
+            """),
+
+        GuideFor(["html-attribute-twice"], "An attribute written twice",
+            "An attribute can be given only once on a tag. When it is written twice - two class attributes, or two style attributes - the " +
+            "browser keeps the first and ignores the second, so what the second says never applies.",
+            "The second value has no effect, with no error shown - often a class put in a second attribute instead of the first.",
+            "Put the values together in one attribute: classes separated by spaces in one class attribute, and declarations separated " +
+            "by semicolons in one style attribute.",
+            """
+            <p class="note important">Read this first.</p>
+            """),
+
+        GuideFor(["html-id-used-twice"], "An id used twice",
+            "An id names one element, and no two elements in a page may share it. When two do, everything that finds an element by its " +
+            "id - a link to #name, a label's for, getElementById in a script, an aria attribute - finds only the first, and never the second.",
+            "A link, label or script meant for the second element works on the first instead.",
+            "Give each element an id of its own - or, if the name is meant to mark several elements for styling, use a class instead.",
+            """
+            <section id="about">About us</section>
+            <section id="contact">Contact us</section>
+            """),
+
+        GuideFor(["html-label-for-nothing"], "A label for an element that is not there",
+            "A label's for attribute joins it to the form control whose id is the same: clicking the label then moves to the control, and " +
+            "a screen reader says the label's words when the control is reached. When no element has that id - often a misspelling, or an " +
+            "id changed in one place but not the other - the label is joined to nothing.",
+            "Clicking the label does nothing, and a screen reader cannot say what the control is for.",
+            "Make the label's for and the control's id exactly the same, letter for letter - or put the control inside the label, which " +
+            "joins them without either.",
+            """
+            <label for="email">Email</label>
+            <input type="email" id="email">
+            """),
+
+        GuideFor(["html-control-inside-control"], "A link or button inside another",
+            "A link or a button is something to click, and HTML does not allow one inside another, where a click on the inner one could " +
+            "mean either. For a link inside a link, or a button inside a button, the browser ends the outer one where the inner one " +
+            "starts. A link and a button one inside the other are not allowed either, and what a click on them means is not clear.",
+            "A click may not do what it was meant to, and the outer link or button may cover less of the page than was meant.",
+            "Close the first link or button before the next one starts, so they sit side by side.",
+            """
+            <p><a href="news.html">News</a> and <a href="events.html">events</a></p>
+            """),
+
+        GuideFor(["html-list-item-outside-list"], "A list item outside a list",
+            "<li> is an item of a list, and belongs directly inside a <ul> - a list with bullets - an <ol> - a numbered list - or a " +
+            "<menu>. Outside one, the browser still draws a bullet beside it, but it is part of no list: screen readers do not say it is " +
+            "an item, or how many items there are.",
+            "Visitors using screen readers are not told it is a list, and styles written for the list do not reach it.",
+            "Put the <li> elements inside a <ul> or an <ol>.",
+            """
+            <ul>
+              <li>Bread</li>
+              <li>Milk</li>
+            </ul>
+            """),
+
+        GuideFor(["html-heading-level-skipped"], "A heading level skipped",
+            "The headings <h1> to <h6> make an outline of the page: <h1> for its title, <h2> for its sections, <h3> for parts of a " +
+            "section, and so on. Going from <h1> straight to <h3> leaves a gap in that outline. Many screen reader users move around a " +
+            "page by its headings, and a skipped level makes it look as if a section is missing.",
+            "The outline is harder to follow for anyone moving by headings - and a heading chosen for its size rather than its level is " +
+            "better made that size with CSS.",
+            "Use the next level down - an <h2> after an <h1> - and change its size with CSS if it looks too big.",
+            """
+            <h1>Recipes</h1>
+            <h2>Breakfast</h2>
+            <h3>Porridge</h3>
+            """),
+
+        GuideFor(["html-image-without-alt"], "An image with no alt text",
+            "The alt attribute holds the words that stand for an image: a screen reader reads them out, and the browser shows them when " +
+            "the image cannot be loaded. With no alt at all, a screen reader can only guess - many read out the image's file name instead.",
+            "Visitors who cannot see the image are told nothing useful about it, or hear a file name such as IMG_2041.jpg.",
+            "Add an alt attribute saying what the image shows, as you would to someone on the phone. For an image that is only " +
+            "decoration, write alt=\"\", which tells screen readers to pass over it.",
+            """
+            <img src="team.jpg" alt="Our team of five at the summer fair">
+            """),
+
+        GuideFor(["html-control-without-label"], "A form control with no label",
+            "Every text box, checkbox, drop-down list and other form control needs a label saying what it is for. The usual way is a " +
+            "<label> joined to it: its for the same as the control's id, or the control inside it. Words written beside a control are not " +
+            "joined to it, and a placeholder - the grey words in an empty box - disappears as soon as something is typed.",
+            "A screen reader reaching the control cannot say what to type there, and once a placeholder has gone nobody can see what the " +
+            "box was for.",
+            "Add a <label> for the control - its for the same as the control's id - or put the control inside the <label>.",
+            """
+            <label for="name">Your name</label>
+            <input type="text" id="name">
+            """),
+
+        GuideFor(["html-button-without-text"], "A button with no text",
+            "A screen reader says a button's words so that whoever uses it knows what it does. A button with only an icon in it - an " +
+            "image with no alt text, or an icon drawn with CSS - has no words to say, so all a screen reader can say is that it is a button.",
+            "Visitors who cannot see the icon cannot tell what the button does - close, delete, search - without trying it.",
+            "Give it words: text inside the button, alt text on its image, or an aria-label attribute saying what it does.",
+            """
+            <button type="submit">Search</button>
+            """),
+
+        GuideFor(["html-link-without-text"], "A link with no text",
+            "A screen reader says a link's words so that whoever uses it knows where it goes, and a list of a page's links shows only " +
+            "those words. A link with nothing in it - or only an image with no alt text - has nothing to say.",
+            "Visitors using a screen reader cannot tell where the link goes, yet the keyboard still stops at it.",
+            "Put words inside the link saying where it goes, give its image alt text saying the same, or add an aria-label attribute.",
+            """
+            <a href="contact.html">Contact us</a>
+            """),
+
+        GuideFor(["html-no-doctype"], "A page with no doctype",
+            "<!DOCTYPE html> on the first line of a page tells the browser it is a page written today. Without it, browsers draw the " +
+            "page in quirks mode, which copies the mistakes of browsers from the late 1990s so that pages made for them still look the " +
+            "same: some lengths, colours, line heights and tables work differently from what CSS says.",
+            "CSS written as CSS says can look wrong in quirks mode, and the same CSS looks different in a page that has the doctype.",
+            "Put <!DOCTYPE html> on the very first line of the page, before <html>.",
+            WholePage),
+
+        GuideFor(["html-no-language"], "A page that does not say its language",
+            "The lang attribute on <html> says which language the page is written in: lang=\"en\" for English, lang=\"fr\" for French. A " +
+            "screen reader uses it to choose the voice and pronunciation to read the page with; without it, it reads the page in " +
+            "whatever language it was set to, which may not be the page's. Browsers use it too, to offer a translation and to " +
+            "hyphenate words.",
+            "Read with another language's pronunciation, the page can be very hard to understand.",
+            "Add lang to the <html> tag, with the code of the page's language: <html lang=\"en\">.",
+            WholePage),
+
+        GuideFor(["html-no-title"], "A page with no title",
+            "The <title> in a page's <head> is its name: it is shown on the browser's tab, used as the name of a bookmark and in search " +
+            "results, and it is the first thing a screen reader says when the page opens.",
+            "With none, the tab shows the page's address, so it is hard to find among others, and a screen reader user is not told " +
+            "which page they are on.",
+            "Add a <title> inside the <head>, saying what the page is.",
+            WholePage),
+
+        GuideFor(["html-no-viewport"], "A page with no viewport meta tag",
+            "Phone browsers came after most pages were written, so unless a page says otherwise they lay it out as if the screen were 980 " +
+            "pixels wide, as a computer's is, and shrink the whole page to fit. <meta name=\"viewport\" content=\"width=device-width, " +
+            "initial-scale=1\"> in the <head> says the page is made for the screen's own width.",
+            "Without it, text on a phone comes out too small to read without zooming in, and @media rules for narrow screens never take " +
+            "effect, as the page is always laid out 980 pixels wide.",
+            "Add <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"> inside the <head>.",
+            WholePage),
+
+        GuideFor([Web.SiteChecks.MissingFile], "A file that is not there",
+            "A page names other files by their addresses - a stylesheet in <link href>, a script in <script src>, an image in <img src>, " +
+            "another page in <a href> - and a stylesheet names images and fonts in url(). An address that is not a whole web address is " +
+            "read from the folder of the file it is written in: css/style.css means the file style.css in the folder css beside the page. " +
+            "When no file is there, the browser loads nothing for it.",
+            "A missing stylesheet leaves the page unstyled, a missing script leaves it doing nothing, a missing image leaves a gap or a " +
+            "broken-image mark, and a missing page leads to an error - with nothing on the page saying why.",
+            "Check the address letter for letter against the file's name and the folders it is in - ../ goes up one folder - or move the " +
+            "file to where the address says it is.",
+            """
+            <!-- index.html, beside a folder named css that holds style.css -->
+            <link rel="stylesheet" href="css/style.css">
+            """),
+
+        GuideFor([Web.SiteChecks.CapitalsDiffer], "An address whose capitals differ from the file's name",
+            "Windows treats Style.css and style.css as the same file name, so an address written with other capitals works on a Windows " +
+            "computer. Many web servers run Linux, whose file names tell capitals apart, and there the address names a file that is not there.",
+            "The page works when it is tried on your own computer, and breaks once it is put online.",
+            "Write the address with exactly the capitals the file's name has - the finding gives the name as it is on disk - or rename " +
+            "the file to match. Keeping every file name in lower case avoids it altogether.",
+            """
+            <!-- the file on disk is named logo.png, all in lower case -->
+            <img src="images/logo.png" alt="Our logo">
+            """),
+
+        GuideFor([Web.SiteChecks.ClassUnused], "A class no page uses",
+            "A rule whose selector needs a class - .card - styles only elements that have that class. When no element in the pages read " +
+            "has it, the rule styles nothing: often the class was renamed in the HTML but not in the CSS, or the other way round, or the " +
+            "element was taken out.",
+            "A style that seems to do nothing is often this, and rules for classes nothing uses make a stylesheet harder to read.",
+            "Check the spelling of the class in both the HTML and the CSS, or delete the rule if nothing needs it any more. A class added " +
+            "by a script, or used by a page Axiom did not read, would make this finding wrong.",
+            """
+            /* index.html has <div class="card"> - the same name as here */
+            .card {
+              padding: 10px;
+            }
+            """),
+    ];
+}

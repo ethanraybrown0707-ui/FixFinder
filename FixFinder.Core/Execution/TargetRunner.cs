@@ -28,6 +28,13 @@ public sealed class TargetRunner
 
     public async Task<TargetRunResult> RunAsync(TargetSpec spec, CancellationToken cancellationToken)
     {
+        // A web page or a stylesheet is only ever read: whatever asks for one to be run, it is not started.
+        if (Web.WebSources.IsWeb(spec.ExecutablePath))
+        {
+            const string onlyRead = "A web page or a stylesheet is read as it was saved, never run.";
+            return new TargetRunResult { Outcome = RunOutcome.LaunchFailed, Lines = [], Duration = TimeSpan.Zero, LaunchError = onlyRead, Explanation = onlyRead };
+        }
+
         // What go run and dotnet run would build inside the run's time is built first, on its own: what it prints is not the
         // program's, so it is not passed on, and a build that fails is left for the run to report as it always has.
         if (spec.BuildFirst is { } build)
