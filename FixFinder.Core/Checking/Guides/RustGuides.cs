@@ -183,7 +183,7 @@ internal static class RustGuides
 
         Compile(["E0381"],
             "Rust will not let a variable be read before it has been given a value, on every way through the code to this line.",
-            "Give the variable its value where it is made - let total = 0; - or on every way to this line.",
+            "Give the variable its value where it is made, in the let - or on every way to this line.",
             """
             fn main() {
                 let total: i32 = 0;
@@ -218,7 +218,7 @@ internal static class RustGuides
         CompileWords(@"^cannot (?:add|subtract|multiply|divide|calculate the remainder)",
             "Rust never mixes types in arithmetic by itself - not even a whole number and a decimal. Both sides of +, -, * and / have " +
             "to be the same type.",
-            "Turn one side into the other's type yourself, with as - count as f64 - or write the number as a decimal: 3.0.",
+            "Turn one side into the other's type yourself, with as and the type after it - or write the number as a decimal: 3.0.",
             """
             fn main() {
                 let count = 3;
@@ -262,7 +262,7 @@ internal static class RustGuides
         CompileWords(@"^format argument must be a string literal",
             "println! and format! take text in quotes first, saying how to show what follows - \"{}\" shows one value - and then the " +
             "values. A value on its own in that first place is not that text.",
-            "Put \"{}\", before the value, as rustc suggests: println!(\"{}\", age);",
+            "Put \"{}\", before the value, as rustc suggests.",
             """
             fn main() {
                 let age = 5;
@@ -312,7 +312,7 @@ internal static class RustGuides
             "line throws it away. String's to_uppercase, trim and replace never change the text they are called on; they give back a " +
             "new String.",
             "Whatever the call was for never happens: the line changes nothing, or an error it reports goes unseen.",
-            "Keep what the call gives back - let upper = name.to_uppercase(); - or, for a Result, deal with the error it may hold.",
+            "Keep what the call gives back, with let - or, for a Result, deal with the error it may hold.",
             """
             fn main() {
                 let name = String::from("ada");
@@ -338,7 +338,7 @@ internal static class RustGuides
             "This function calls itself on every way through it, so it can never stop calling itself: there is no case where it " +
             "gives back an answer without another call.",
             "When it runs, the calls pile up until the program runs out of room for them and stops with a stack overflow.",
-            "Add a case where it gives back an answer without calling itself - if n == 0 { return 0; } - and make every call move towards it.",
+            "Add a case where it gives back an answer without calling itself, and make every call move towards it.",
             """
             fn count_down(n: u64) -> u64 {
                 if n == 0 {
@@ -380,7 +380,8 @@ internal static class RustGuides
         Panicked(@"^index out of bounds",
             "This asks for a position the Vec or array does not have. Positions start at 0, so a Vec of 3 items has positions 0, 1 and " +
             "2 - the message gives its length and the position asked for.",
-            "Ask only for positions below the length: loop with for item in &marks, or 0..marks.len() - or use .get(i), which gives None instead of stopping.",
+            "Ask only for positions below the length: loop over a & of the list, or over 0.. its len() - or use .get(), which gives None " +
+            "instead of stopping.",
             """
             fn main() {
                 let marks = vec![70, 80, 90];
@@ -393,7 +394,8 @@ internal static class RustGuides
         Panicked(@"Option::unwrap\(\)` on a `None` value",
             "An Option holds a value - Some(value) - or nothing - None. unwrap takes the value out, and stops the program when there is " +
             "none. A search that finds nothing, first() of an empty Vec, and get with a key that is not there all give None.",
-            "Say what to do when there is none: if let Some(x) = ... { }, a match on Some and None, or .unwrap_or(a value to use instead).",
+            "Say what to do when there is none: if let Some(...) = ... { }, a match on Some and None, or .unwrap_or(a value to use " +
+            "instead).",
             """
             fn main() {
                 let marks: Vec<i32> = Vec::new();
@@ -407,7 +409,8 @@ internal static class RustGuides
         Panicked(@"Result::unwrap\(\)` on an `Err` value|: Parse(?:Int|Float)Error",
             "A Result holds a value - Ok(value) - or an error - Err(error). unwrap, or expect, takes the value out, and stops the program " +
             "when it holds an error. parse gives an error for text that is not a number, which is what ParseIntError says.",
-            "Handle the error: match on Ok and Err, or if let Ok(x) = ... - and for typed-in numbers, say what was wrong instead of stopping.",
+            "Handle the error: match on Ok and Err, or if let Ok(...) = ... - and for typed-in numbers, say what was wrong instead of " +
+            "stopping.",
             """
             fn main() {
                 let typed = "twelve";
@@ -434,7 +437,8 @@ internal static class RustGuides
 
         Panicked(@"^no entry found for key",
             "map[&key] looks a key up and stops the program when the key is not in the map.",
-            "Use .get(&key), which gives None for a key that is not there, and say what to do then - or check with contains_key first.",
+            "Use .get with a & of the key, which gives None for a key that is not there, and say what to do then - or check with " +
+            "contains_key first.",
             """
             use std::collections::HashMap;
 
@@ -451,7 +455,7 @@ internal static class RustGuides
         Panicked(@"^removal index \(is \d+\) should be < len|^insertion index \(is \d+\) should be <= len|^swap_remove index",
             "remove takes out the item at a position, and stops the program when the Vec has no item there - the message gives the " +
             "position asked for and the length.",
-            "Only remove at a position below the length - check i < marks.len() first.",
+            "Only remove at a position below the length - check the position against len() first.",
             """
             fn main() {
                 let mut marks = vec![1, 2, 3];

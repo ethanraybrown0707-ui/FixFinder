@@ -62,7 +62,7 @@ internal static class ElixirGuides
         Refused(ElixirParser.CompileError, @"^undefined function [a-z_]\w*[?!]?/\d+ \(there is no such import\)",
             "There is no function by this name that this line can call on its own. Most functions belong to a module and are called with " +
             "its name first - Enum.sum, String.upcase - and the module's name is missing, or the name is spelt differently.",
-            "Put the module's name before the function - Enum.sum(marks) - or check the spelling.",
+            "Put the module's name before the function - Enum., String. or the program's own module - or check the spelling.",
             """
             marks = [70, 80]
             IO.puts(Enum.sum(marks))
@@ -141,7 +141,7 @@ internal static class ElixirGuides
         Stopped("ArithmeticError", @"^bad argument in arithmetic expression: (?:"".*"" \+ .+|.+ \+ "".*"")$",
             "+ adds numbers, and one side is text. Elixir joins text with <>, and turns a number into text with to_string - or puts it " +
             "inside the text with #{...}.",
-            "Join text with <>, turning a number into text first: \"Total: \" <> to_string(total).",
+            "Join text with <>, turning the number into text first with to_string.",
             """
             total = 10
             IO.puts("Total: " <> to_string(total))
@@ -270,7 +270,7 @@ internal static class ElixirGuides
 
         Stopped("ArgumentError", @"^the Access module does not support accessing lists by index",
             "[ ] reads a map by its key, and a list has no keys: marks[0] does not read a list's first item in Elixir.",
-            "Read a list by position with Enum.at(marks, 0), counting from 0.",
+            "Read a list by position with Enum.at, counting from 0.",
             """
             marks = [70, 80]
             IO.puts(Enum.at(marks, 0))
@@ -305,8 +305,8 @@ internal static class ElixirGuides
         Warned(@"^variable ""\w+"" is unused \(there is a variable with the same name in the context",
             "Elixir's variables never change. = inside fn, for or if makes a new variable of the same name, which lasts only until the " +
             "block ends - so the variable outside keeps the value it had, and the new one is never used.",
-            "Give the block's result to the variable instead: Enum.reduce for a total built up item by item, for with reduce:, or " +
-            "variable = if condition, do: new_value, else: variable.",
+            "Give the block's result to the variable instead: Enum.reduce for a total built up item by item, for with reduce:, or the " +
+            "variable given the value of the whole if, with an else that gives back its old value.",
             """
             marks = [70, 80, 90]
             total = Enum.reduce(marks, 0, fn mark, total -> total + mark end)
@@ -349,7 +349,7 @@ internal static class ElixirGuides
 
         Warned(@"^using single-quoted strings to represent charlists is deprecated",
             "Text in single quotes is not text in Elixir but a charlist - a list of character codes. Text is written in double quotes.",
-            "Write text in double quotes: \"Ada\".",
+            "Write text in double quotes.",
             """
             name = "Ada"
             IO.puts(name)

@@ -63,7 +63,8 @@ internal static class GoGuides
         Entry(@"cannot use .* as .* value|mismatched types|cannot convert",
             "Go checks that each value goes where its kind belongs, and never converts one kind to another by itself - not " +
             "even an int to a float64. Here one kind is used where another is needed, so you have to convert it yourself.",
-            "Convert explicitly - float64(n), strconv.Itoa(n), strconv.Atoi(s) - or change the declared type.",
+            "Convert explicitly - float64(...), strconv.Itoa for a number into text, strconv.Atoi for text into a number - or change the " +
+            "declared type.",
             """
             count := 3
             average := float64(total) / float64(count)

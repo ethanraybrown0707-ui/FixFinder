@@ -60,7 +60,7 @@ internal static class FSharpGuides
             "In F# = compares two values; it never changes one. count = count + 1 works out whether count equals count + 1 - false - " +
             "and F# throws that answer away, so count keeps its old value. A mutable value is given a new one with <-.",
             Runs,
-            "Write <- in place of = to give the value its new one: count <- count + 1.",
+            "Write <- in place of = to give a mutable value its new one.",
             """
             let countUp () =
                 let mutable count = 0
@@ -136,7 +136,7 @@ internal static class FSharpGuides
         Refused("FS0001", @"Consider using 'not expr' here\.",
             "F# writes \"not\" as the word not. ! in front of a value reads what a ref cell holds - a box with a value in it - so F# " +
             "expected a ref cell there, and found a true-or-false value.",
-            "Write not in place of !: if not finished then.",
+            "Write not in place of ! before the value it turns round.",
             """
             let finished = false
             if not finished then printfn "keep going"
@@ -176,7 +176,7 @@ internal static class FSharpGuides
         Refused("FS0001", @"^The type '(?:int|int64|float|decimal|bool|char)' does not match the type 'string'$",
             "+ joins two pieces of text, or adds two numbers - and in F# both sides have to be the same type. F# turns nothing into " +
             "text by itself, so text + a number does not fit together.",
-            "Turn the number into text first with string: \"Mark: \" + string mark.",
+            "Turn the number into text first with string.",
             """
             let mark = 70
             printfn "%s" ("Mark: " + string mark)
@@ -185,7 +185,7 @@ internal static class FSharpGuides
         Refused("FS0001", @"^The type '(?:float|int)' does not match the type '(?:int|float)'$",
             "F# never mixes whole numbers and decimal numbers on its own: 7 / 2.5 is a whole number divided by a decimal, and F# will " +
             "not work it out. Both sides of +, -, * and / have to be the same type.",
-            "Turn the whole number into a decimal with float - float total / 2.5 - or the decimal into a whole number with int.",
+            "Turn the whole number into a decimal with float before it - or the decimal into a whole number with int.",
             """
             let total = 10
             let average = float total / 2.5
@@ -196,8 +196,8 @@ internal static class FSharpGuides
             "An F# function defined as let area width height takes its arguments one after another, separated by spaces: area 3 4. " +
             "Brackets and commas join values into a tuple - one value made of several - so area(3, 4) gives area a single argument, " +
             "the pair (3, 4), where it needs a number.",
-            "Give the arguments with spaces between them, and no commas: area 3 4. An argument that is more than a name or a number " +
-            "goes in brackets of its own: area (width + 1) 4.",
+            "Give the arguments with spaces between them, and no commas. An argument that is more than a name or a number goes in " +
+            "brackets of its own.",
             """
             let area (width: int) (height: int) = width * height
             let result = area 3 4
@@ -265,7 +265,7 @@ internal static class FSharpGuides
         Warned("FS0020", null,
             "A value worked out on a line of its own is thrown away. F#'s lists never change, so List.sort marks or List.map ... marks " +
             "makes a new list - and on a line of its own, the new list is lost and marks is as it was.",
-            "Keep the value with let - let sortedMarks = List.sort marks - and use that, or end the function with it.",
+            "Keep the value with let and use that, or end the function with it.",
             """
             let raise marks =
                 List.map (fun mark -> mark + 5) marks
@@ -295,7 +295,7 @@ internal static class FSharpGuides
         Stopped("System.IndexOutOfRangeException", null,
             "The script read a position an array - or a piece of text - does not have. An array's positions run from 0 to its Length - 1, " +
             "so a loop to marks.Length reads one past the end on its last pass.",
-            "Stop the loop at the last position - for index in 0 .. marks.Length - 1 do - or go over the items themselves: for mark in marks do.",
+            "Stop the loop at the last position - 0 .. the Length less 1 - or go over the items themselves with for ... in ... do.",
             """
             let marks = [|70; 80; 90|]
             let mutable total = 0
@@ -306,7 +306,7 @@ internal static class FSharpGuides
 
         Stopped("System.ArgumentException", @"^The index was outside the range of elements in the list\.",
             "List.item - or list.[i] - was asked for a position the list does not have. A list's positions run from 0 to its length - 1.",
-            "Ask only for positions below List.length - or go over the items themselves with for mark in marks do.",
+            "Ask only for positions below List.length - or go over the items themselves with for ... in ... do.",
             """
             let marks = [70; 80; 90]
             printfn "%d" (List.item 2 marks)
@@ -314,7 +314,7 @@ internal static class FSharpGuides
 
         Stopped("System.ArgumentException", @"^The input list was empty\.",
             "List.head - the first item - or another function that needs at least one item was given an empty list, which has none.",
-            "Check that the list has items first - if List.isEmpty marks then ... - or use List.tryHead, which gives None for an empty list.",
+            "Check that the list has items first, with List.isEmpty - or use List.tryHead, which gives None for an empty list.",
             """
             let marks : int list = []
             match List.tryHead marks with
@@ -346,7 +346,7 @@ internal static class FSharpGuides
         Stopped("System.ArgumentNullException", null,
             "A value that was not there - null - was given where one is needed. stdin.ReadLine() gives null when there is nothing more " +
             "to read, and int null stops the script.",
-            "Check for null before using the line: match line with | null -> ... | typed -> ....",
+            "Check for null before using the line - a match with a | null -> case first.",
             """
             let line = stdin.ReadLine()
             match line with

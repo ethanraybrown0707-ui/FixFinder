@@ -46,7 +46,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-type-mismatch"], "Combining values of the wrong types",
             "Some values just do not go together: you cannot add a number to a piece of text, or ask a number how long it is. Axiom followed the values through the code and found that at this line they are certainly of kinds that cannot be combined this way.",
             "Python stops with a TypeError as soon as the line runs.",
-            "Convert one side first: str(number) to join it to text, or int(text) to calculate with it.",
+            "Convert one side first: str() to join a number to text, or int() to calculate with text.",
             """
             print("Age: " + str(age))
             """),
@@ -216,7 +216,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
             "A loop ends when its variables move far enough - lo and hi meeting, say. Here there is a situation where going round once leaves them exactly where they were, so the next time round is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item list in a binary search.",
-            "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
+            "Make every way through the loop move its variables closer to the end - one past the middle, rather than onto it.",
             """
             while lo < hi:
                 mid = (lo + hi) // 2
@@ -304,7 +304,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-changed-while-looping"], "A collection changed while a loop walks over it",
             "A for loop walks through a list one position at a time. Taking an item out moves everything after it back one place, so the loop steps over the item that moved into the gap - and here the change is made under another name for the same list, or inside a function the loop calls, where it is easy to miss.",
             "Items are missed without any error, or the loop stops with RuntimeError part-way through.",
-            "Loop over a copy - for item in list(items): - or collect what to change and change it after the loop.",
+            "Loop over a copy, made with list(), or collect what to change and change it after the loop.",
             """
             for mark in list(marks):
                 if mark < 50:
@@ -342,7 +342,10 @@ internal static class AnalysisGuides
         GuideFor(["analysis-list-front-in-loop"], "Taking from or adding to the front of a list in a loop",
             "A list keeps its items one after another from the very start, with no gaps. Taking out the first item leaves a gap at the front, so every other item moves along one place to fill it; putting an item in front means every item moves along one place to make room. Inside a loop that happens on every pass, so a list of ten thousand items means ten thousand moves each time round.",
             "It gives the right answer either way, and is quick while the list is short. A queue that grows to thousands of items - a breadth-first search of a big graph, say - makes it the slowest line in the program.",
-            "Use a collections.deque for a list taken from at the front: popleft() takes the first item and appendleft(x) puts one in front, without moving the rest. A deque has no slices and prints as deque([...]), so check what else the program does with the list first. If the loop only ever adds to the front and nothing reads the list until the loop is done, add to the end instead and reverse the list once afterwards.",
+            "Use a collections.deque for a list taken from at the front: popleft() takes the first item and appendleft puts one in " +
+            "front, without moving the rest. A deque has no slices and prints as deque([...]), so check what else the program does with " +
+            "the list first. If the loop only ever adds to the front and nothing reads the list until the loop is done, add to the end " +
+            "instead and reverse the list once afterwards.",
             """
             from collections import deque
 
@@ -378,7 +381,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-connection-not-closed"], "A connection that is never closed",
             "A database connection or a socket holds on to something outside the program - the database file, or a connection over the network - until it is closed. On this way out of the function nothing closes it. with sqlite3.connect(...) does not either: its with block commits, and leaves the connection open.",
             "It stays open until Python gets round to tidying it up - CPython does when the last name for it goes, other Pythons may not - and until then it keeps hold of the file or the connection.",
-            "Close it in a finally, or open it with contextlib.closing(sqlite3.connect(...)), which closes it however the function ends; make a socket with with socket.socket() as s:.",
+            "Close it in a finally, or open it with contextlib.closing(sqlite3.connect(...)), which closes it however the function ends; " +
+            "make a socket in a with statement, which closes it at the statement's end.",
             """
             import contextlib
             import sqlite3
@@ -392,7 +396,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-used-before-connect"], "Sending on a socket before connecting it",
             "socket.socket() makes a socket that is not connected to anything. It has to be connected - s.connect((host, port)) - before anything can be sent on it or received from it.",
             "Sending or receiving on a socket that is not connected stops the program with OSError.",
-            "Connect it first, or make it connected with socket.create_connection((host, port)).",
+            "Connect it first, or make it connected with socket.create_connection, given the host and port.",
             """
             import socket
 
@@ -403,7 +407,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A function that never stops calling itself",
             "A function that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a function that calls it back, so each call makes another.",
             "The calls never end: Python stops the program with RecursionError: maximum recursion depth exceeded, once a thousand calls are waiting.",
-            "Give it a stopping point before the call - if n <= 0: return 0 - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             def countdown(n):
                 if n <= 0:
@@ -436,7 +441,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             found = False
             for mark in marks:
@@ -486,7 +491,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
             "Positions in a slice start at 0, so a slice of three things has positions 0, 1 and 2. Axiom knows how long this slice is here, and the position asked for is past its last one.",
             "Positions run from 0 to len(x)-1, so this panics with `index out of range`.",
-            "Use a position inside the slice, such as len(x)-1 for the last item.",
+            "Use a position inside the slice - its length less one for the last item.",
             """
             if len(points) > 0 {
                 last := points[len(points)-1]
@@ -518,7 +523,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A function that never stops calling itself",
             "A function that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a function that calls it back, so each call makes another.",
             "The calls never end: Go stops the program with fatal error: stack overflow.",
-            "Give it a stopping point before the call - if n <= 0 { return 0 } - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             func countdown(n int) int {
             	if n <= 0 {
@@ -532,7 +538,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int32",
             "An int32 holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on int32s is worked out as an int32, so a result past those limits does not fit: Go wraps it round, starting again from the other end, and gives no error.",
             "The number is wrong, and nothing says so: days * 24 * 60 * 60 * 1000, with days an int32 of 365, gave 1471228928, not 31536000000 - and neither go vet nor go build said anything.",
-            "Work it out as an int64 from its first number - int64(days) * 24 * 60 * 60 * 1000 - or make days an int, which is 64 bits on a 64-bit computer.",
+            "Work it out as an int64 from its first number, turning that number into an int64 before multiplying - or make it an int, " +
+            "which is 64 bits on a 64-bit computer.",
             """
             package main
 
@@ -572,7 +579,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             found := false
             for _, mark := range marks {
@@ -658,7 +665,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A function that never stops calling itself",
             "A function that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a function that calls it back, so each call makes another.",
             "The calls never end: Node.js stops the program with RangeError: Maximum call stack size exceeded.",
-            "Give it a stopping point before the call - if (n <= 0) return 0; - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             function countdown(n) {
               if (n <= 0) {
@@ -696,7 +704,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             let found = false;
             for (const mark of marks) {
@@ -812,7 +820,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int",
             "An int holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on ints is worked out as an int, so a result past those limits does not fit. Storing it in a long long afterwards does not help, as it was worked out as an int first.",
             "C and C++ leave what happens then undefined, and nothing says so: days * 24 * 60 * 60 * 1000, with days 365, gave 1471228928 built with gcc, not 31536000000, with no warning.",
-            "Make the arithmetic a long long from its first number - (long long) days * 24 * 60 * 60 * 1000, or 365LL * 24 * ... - so every step after it is worked out as a long long. A long is not enough on Windows, where it is 32 bits, like an int: (long) days gave 1471228928 too.",
+            "Make the arithmetic a long long from its first number - (long long) before it, or LL after a number written out - so every " +
+            "step after it is worked out as a long long. A long is not enough on Windows, where it is 32 bits, like an int.",
             """
             int days = 365;
             long long millis = (long long) days * 24 * 60 * 60 * 1000;
@@ -846,7 +855,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             int found = 0;
             for (int index = 0; index < count; index++) {
@@ -1061,7 +1070,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
             "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item array in a binary search.",
-            "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
+            "Make every way through the loop move its variables closer to the end - one past the middle, rather than onto it.",
             """
             while (lo < hi) {
                 int mid = (lo + hi) / 2;
@@ -1136,7 +1145,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-changed-while-looping"], "A collection changed while a loop walks over it",
             "A for-each loop walks through a collection with a hidden helper that remembers where it is. Here the collection is changed while the loop is going - under another name for the same collection, or in a method the loop calls - so Java stops the loop.",
             "The loop can stop with a ConcurrentModificationException, often only for some data.",
-            "Loop over a copy, or remove through the iterator with it.remove(), or collect what to remove and call removeAll after the loop.",
+            "Loop over a copy, or remove through the iterator with its remove(), or collect what to remove and call removeAll after the " +
+            "loop.",
             """
             for (String item : new ArrayList<>(items)) {
                 discard(item);
@@ -1209,7 +1219,9 @@ internal static class AnalysisGuides
         GuideFor(["analysis-list-front-in-loop"], "Taking from or adding to the front of a list in a loop",
             "An ArrayList keeps its items one after another in a block of memory, with no gaps. remove(0) takes out the first item and then moves every other item along one place to fill the gap; add(0, x) moves every item along one place to make room. Inside a loop that happens on every pass, so a list of ten thousand items means ten thousand moves each time round.",
             "It gives the right answer either way, and is quick while the list is short. A queue that grows to thousands of items - a breadth-first search of a big graph, say - makes it the slowest line in the program.",
-            "Use an ArrayDeque for a list taken from at the front: poll() takes the first item and addFirst(x) puts one in front, without moving the rest, and add(x) still adds to the end. An ArrayDeque cannot hold null and cannot be read by position with get(i), so check what else the program does with the list first.",
+            "Use an ArrayDeque for a list taken from at the front: poll() takes the first item and addFirst puts one in front, without " +
+            "moving the rest, and add still adds to the end. An ArrayDeque cannot hold null and cannot be read by position with get, so " +
+            "check what else the program does with the list first.",
             """
             Deque<Integer> queue = new ArrayDeque<>();
             queue.add(start);
@@ -1258,7 +1270,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-used-before-connect"], "Using a socket before connecting it",
             "new Socket() makes a socket that is not connected to anything. It has to be connected - socket.connect(new InetSocketAddress(host, port)) - before its streams can be used.",
             "getOutputStream() or getInputStream() on a socket that is not connected throws a SocketException: Socket is not connected.",
-            "Connect it first, or make it connected: new Socket(host, port).",
+            "Connect it first, or make it connected by giving new Socket the host and port.",
             """
             import java.io.IOException;
             import java.net.InetSocketAddress;
@@ -1277,7 +1289,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A method that never stops calling itself",
             "A method that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a method that calls it back, so each call makes another.",
             "The calls never end: Java stops the program with a StackOverflowError.",
-            "Give it a stopping point before the call - if (n <= 0) return 0; - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             public class Countdown {
                 static int countdown(int n) {
@@ -1293,7 +1306,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int",
             "An int holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on ints is worked out as an int, so a result past those limits does not fit: it wraps round, starting again from the other end. Storing it in a long afterwards does not help, as it has wrapped already.",
             "The number is wrong, with no error: days * 24 * 60 * 60 * 1000, with days 365, gave 1471228928, not 31536000000.",
-            "Make the arithmetic a long from its first number - (long) days * 24 * 60 * 60 * 1000, or 365L * 24 * ... - so every step after it is worked out as a long.",
+            "Make the arithmetic a long from its first number - (long) before it, or an L after a number written out - so every step " +
+            "after it is worked out as a long.",
             """
             public class Year {
                 public static void main(String[] args) {
@@ -1332,7 +1346,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             boolean found = false;
             for (int mark : marks) {
@@ -1523,7 +1537,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
             "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item array in a binary search.",
-            "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
+            "Make every way through the loop move its variables closer to the end - one past the middle, rather than onto it.",
             """
             while (lo < hi)
             {
@@ -1649,7 +1663,9 @@ internal static class AnalysisGuides
         GuideFor(["analysis-list-front-in-loop"], "Taking from or adding to the front of a list in a loop",
             "A List keeps its items one after another in a block of memory, with no gaps. RemoveAt(0) takes out the first item and then moves every other item along one place to fill the gap; Insert(0, x) moves every item along one place to make room. Inside a loop that happens on every pass, so a list of ten thousand items means ten thousand moves each time round.",
             "It gives the right answer either way, and is quick while the list is short. A queue that grows to thousands of items - a breadth-first search of a big graph, say - makes it the slowest line in the program.",
-            "Use a Queue<T> for a list taken from at the front: Dequeue() takes the first item without moving the rest, and Enqueue(x) adds to the end. To put items in front, a LinkedList<T> does it with AddFirst(x). Neither can be read by position with [i], so check what else the program does with the list first.",
+            "Use a Queue<T> for a list taken from at the front: Dequeue() takes the first item without moving the rest, and Enqueue adds " +
+            "one to the end. To put items in front, a LinkedList<T> does it with AddFirst. Neither can be read by position with [ ], so " +
+            "check what else the program does with the list first.",
             """
             var queue = new Queue<int>();
             queue.Enqueue(start);
@@ -1690,7 +1706,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-used-before-connect"], "Using a socket before connecting it",
             "new TcpClient() and new Socket(...) make a socket that is not connected to anything. It has to be connected - client.Connect(host, port) - before anything can be sent or received on it.",
             "GetStream() on a TcpClient that is not connected throws an InvalidOperationException, and Send or Receive on a Socket that is not, a SocketException.",
-            "Connect it first, or make it connected: new TcpClient(host, port).",
+            "Connect it first, or make it connected by giving new TcpClient the host and port.",
             """
             using System.Net.Sockets;
             using System.Text;
@@ -1703,7 +1719,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A method that never stops calling itself",
             "A method that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a method that calls it back, so each call makes another.",
             "The calls never end: .NET ends the whole program with Stack overflow. - a try and catch around the call does not catch it.",
-            "Give it a stopping point before the call - if (n <= 0) return 0; - and make each call get closer to it: Countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             static int Countdown(int n)
             {
@@ -1719,7 +1736,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int",
             "An int holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on ints is worked out as an int, so a result past those limits does not fit: it wraps round, starting again from the other end. Storing it in a long afterwards does not help, as it has wrapped already.",
             "The number is wrong, with no error: days * 24 * 60 * 60 * 1000, with days 365, gave 1471228928, not 31536000000.",
-            "Make the arithmetic a long from its first number - (long)days * 24 * 60 * 60 * 1000 - so every step after it is worked out as a long. Or put it in a checked block, which throws an OverflowException instead of wrapping.",
+            "Make the arithmetic a long from its first number - (long) before it, or an L after a number written out - so every step " +
+            "after it is worked out as a long. Or put it in a checked block, which throws an OverflowException instead of wrapping.",
             """
             int days = 365;
             long millis = (long)days * 24 * 60 * 60 * 1000;
@@ -1758,7 +1776,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             bool found = false;
             foreach (var mark in marks)

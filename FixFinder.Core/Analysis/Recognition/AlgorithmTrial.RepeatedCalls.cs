@@ -5,6 +5,7 @@ using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Checking.Guides;
 using FixFinder.Core.Execution;
+using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Analysis.Recognition;
 
@@ -280,7 +281,7 @@ public static partial class AlgorithmTrial
             Explanation = $"`{name}` calls itself more than once, and those calls call it again with the same numbers. {guide.Explanation}",
             Found = found + ".",
             WhyItMatters = guide.WhyItMatters,
-            SuggestedFix = guide.SuggestedFix,
+            SuggestedFix = FindingFactory.LineThenFix(function.Span.Line, SourceFile.Read(function.Span.File)?.Line(function.Span.Line), guide.SuggestedFix),
             CorrectedExample = guide.Example,
             RuleId = RepeatedCallsRule,
             Family = RepeatedCallsRule,

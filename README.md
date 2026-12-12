@@ -39,8 +39,11 @@ project's libraries writes, when you turn that on.
    as its data grows - none of them is a mistake. Every finding is explained for someone new to programming, in plain
    words, and always in the same order, this program first: the **summary**; the **cause**, in the program's own names
    and lines; the **most likely fix**, with its **fix confidence** - how sure Axiom is of the change, which is not
-   how sure it is of the finding; the exact code to change; **why Axiom thinks this**, as a list of what it saw, each
-   marked - with, for a Python program that stopped, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua,
+   how sure it is of the finding - said in the program's own names too: when no change was worked out for the code
+   and the fix is general advice for the kind of mistake, it follows the line it is for, as written - *Line 2 is
+   `print(grades[2])`.* - and the advice itself names nothing the program may not have (a test checks that no guide's
+   fix writes, as code, a name its example made up); the exact code to change; **why Axiom thinks this**, as a list
+   of what it saw, each marked - with, for a Python program that stopped, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua,
    Ruby, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null,
    a **variable timeline** of what each variable held, line by line; and then
    **Learn more** - what this kind of mistake is, why it matters, and **step by step**: the file and line to go to, with

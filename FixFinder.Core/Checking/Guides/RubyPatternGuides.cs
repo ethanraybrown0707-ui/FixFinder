@@ -15,7 +15,7 @@ internal static class RubyPatternGuides
             ".to_f after the division comes too late - it turns the 1 into 1.0, as the fraction is already gone. Making the first " +
             "number a decimal first makes the division a decimal one.",
             "Averages and percentages come out rounded down to a whole number, with no error to say so.",
-            "Make the first number a decimal before dividing: total.to_f / count.",
+            "Make the first number a decimal before dividing, with .to_f.",
             """
             total = 3
             count = 2
@@ -27,7 +27,7 @@ internal static class RubyPatternGuides
             "written as 0.333... in decimal. Arithmetic on them leaves a tiny error, so 0.1 + 0.2 is 0.30000000000000004, and " +
             "0.1 + 0.2 == 0.3 is false.",
             "An exact comparison fails even when the numbers are equal for every practical purpose, so the code it guards never runs.",
-            "Check that the difference is smaller than a tiny tolerance: (total - 0.3).abs < 1e-9.",
+            "Check that the difference is smaller than a tiny tolerance: its .abs below 1e-9.",
             """
             total = 0.1 + 0.2
             puts "equal" if (total - 0.3).abs < 1e-9
@@ -38,7 +38,7 @@ internal static class RubyPatternGuides
             "copy. A line that calls one and keeps nothing changes nothing: the value is just as it was on the next line. Each has a " +
             "form ending in ! - upcase!, sort! - that changes the value itself.",
             "The change never happens, so the lines after it go on using the value as it was.",
-            "Keep the copy - name = name.upcase - or use the ! form, which changes the value itself.",
+            "Keep the copy, giving it back to the variable - or use the ! form, which changes the value itself.",
             """
             name = "ada"
             name = name.upcase
@@ -51,7 +51,7 @@ internal static class RubyPatternGuides
             "three dots, 0...marks.length, stops before its end.",
             "On the last pass marks[i] is nil - Ruby gives no error for a position past the end - so the loop works with a value " +
             "that is not there.",
-            "Use three dots - 0...marks.length - or go over the items themselves with marks.each.",
+            "Use three dots, ..., which leave the end out - or go over the items themselves with each.",
             """
             marks = [70, 80, 90]
             (0...marks.length).each do |i|
@@ -63,7 +63,7 @@ internal static class RubyPatternGuides
             "In maths side^2 means side squared, but in Ruby ^ is exclusive or: it compares two whole numbers bit by bit " +
             "and keeps the bits that differ. 5 is 101 in binary and 2 is 010, so 5 ^ 2 is 111 - which is 7, not 25.",
             "The program runs and works out a number - just the wrong one - and ruby -w says nothing of it.",
-            "Use Ruby's power, **: side ** 2.",
+            "Use Ruby's power, **: ** 2 for a square.",
             """
             side = 5
             puts side ** 2
@@ -74,7 +74,7 @@ internal static class RubyPatternGuides
             "side ** 1/2 is side ** 1 - side itself - divided by 2. With 16 it is 8, not 4. Putting 1 / 3 in brackets is not enough " +
             "either: two whole numbers divide to a whole number in Ruby, so 1 / 3 is 0, and 27 ** (1 / 3) is 1.",
             "The program works out half of the number - or a third, for 1/3 - instead of its root, and ruby -w says nothing of it.",
-            "Raise it to a decimal fraction: side ** 0.5, or side ** (1.0 / 3) for a cube root.",
+            "Raise it to a decimal fraction: ** 0.5, or ** (1.0 / 3) for a cube root.",
             """
             side = 16
             puts side ** 0.5
@@ -86,7 +86,7 @@ internal static class RubyPatternGuides
             "makes fixed nil whenever name was already as strip! would leave it.",
             "The name holds nil for some values and not others - often for input that was typed neatly - so puts prints an empty " +
             "line, and a method called on it stops the program with NoMethodError. ruby -w says nothing of it.",
-            "Use the method without the !, which gives back a changed copy every time: fixed = name.strip.",
+            "Use the method without the !, which gives back a changed copy every time.",
             """
             name = "Ada"
             fixed = name.strip
@@ -97,7 +97,7 @@ internal static class RubyPatternGuides
             "gets gives back the line that was typed with the newline from pressing Enter still on the end: typing yes gives \"yes\\n\". " +
             "Compared with \"yes\", it is not equal.",
             "The comparison is false whatever was typed, so the program takes the other branch every time.",
-            "Take the newline off as the line is read: answer = gets.chomp.",
+            "Take the newline off as the line is read: gets.chomp.",
             """
             answer = "yes\n".chomp
             puts answer == "yes"
@@ -107,7 +107,7 @@ internal static class RubyPatternGuides
             "each runs its block for every item, and then gives back the list it went over, as it was - not what the block worked out. " +
             "map gives back a new list of what the block worked out for each item.",
             "The name is given the same list again, with no error, so it holds the old values.",
-            "Use map when the block works out a new value for each item: doubled = marks.map { |mark| mark * 2 }.",
+            "Use map when the block works out a new value for each item, and keep the array it gives back.",
             """
             marks = [70, 80]
             doubled = marks.map { |mark| mark * 2 }
@@ -146,7 +146,7 @@ internal static class RubyPatternGuides
             "NaN is not equal to anything, not even itself, so value == Float::NAN is false even when value is NaN. " +
             "ruby -w says nothing.",
             "A comparison with == is always false, and with != always true, so a value that is NaN is never noticed.",
-            "Test with value.nan?.",
+            "Test with .nan?.",
             """
             value = Float::NAN
             puts "not a number" if value.nan?
@@ -157,8 +157,7 @@ internal static class RubyPatternGuides
             "either name - marks << 100 - is a change to the one array, so backup shows it too. ruby -w says nothing.",
             "The second name does not keep the values the array had: after marks << 100, p backup prints [70, 80, 90, " +
             "100].",
-            "Make a copy: backup = marks.dup. The copy is a new array with the same items, and a change to one no " +
-            "longer shows in the other.",
+            "Make a copy with .dup. The copy is a new array with the same items, and a change to one no longer shows in the other.",
             """
             marks = [70, 80, 90]
             backup = marks.dup
@@ -184,7 +183,7 @@ internal static class RubyPatternGuides
             "given and fill nothing in - puts writes each thing on a line of its own - so puts \"Total: %d\", total prints Total: %d, " +
             "and then 150 on the line below it.",
             "The output shows the code as it is, with the value on a line of its own, and ruby -w says nothing of it.",
-            "Fill the text in with format - puts format(\"Total: %d\", total) - or put the value into the text: puts \"Total: #{total}\".",
+            "Fill the text in with format, given the text and then the value - or put the value into the text with #{}.",
             """
             total = 150
             puts format("Total: %d", total)
@@ -194,7 +193,7 @@ internal static class RubyPatternGuides
             "In Ruby, / of two whole numbers gives a whole number - the part below 1 is thrown away. In score / total * 100 the " +
             "division comes first, so for 45 out of 60 it is 0, and 0 * 100 is 0.",
             "Every score below the total comes out as 0%, and ruby -w says nothing of it.",
-            "Multiply first - score * 100 / total - so only the last division drops a fraction: 45 * 100 / 60 is 75.",
+            "Multiply by 100 first, then divide, so only the last division drops a fraction: 45 * 100 / 60 is 75.",
             """
             score = 45
             total = 60
@@ -205,7 +204,7 @@ internal static class RubyPatternGuides
             "each_with_index gives its block two values: each item first, and its position second. A block written |index, mark| " +
             "gives index the item and mark the position - the names say the opposite of what they hold.",
             "The program uses positions as items and items as positions - 70: 0 instead of 0: 70 - and ruby -w says nothing of it.",
-            "Name the item first: each_with_index do |mark, index|.",
+            "Name the item first and its position second, between the | |.",
             """
             marks = [70, 80]
             marks.each_with_index do |mark, index|
@@ -218,7 +217,7 @@ internal static class RubyPatternGuides
             "total becomes mark itself, and what it held is lost. += adds to what is already there - and =- the same way gives total " +
             "-mark, where -= takes away.",
             "A running total ends as the last value given - 10, not 15, for 5 and 10 - and ruby -w says nothing.",
-            "Write += to add, or -= to take away: total += mark.",
+            "Write += to add, or -= to take away - the sign before the =.",
             """
             total = 0
             [5, 10].each do |mark|
@@ -241,7 +240,7 @@ internal static class RubyPatternGuides
             "In Ruby only nil and false are false - every number is true, 0 too. So if n % 2 is true whatever is left over, and " +
             "if items.length is true even when there are no items.",
             "The if always runs and its else never does, with no error: 4 is called odd, and an empty list has items.",
-            "Compare the number with 0: if n % 2 != 0, or if items.length > 0. Ruby's own n.odd? and items.any? say the same.",
+            "Compare the number with 0 - != 0, or > 0 for a length. Ruby's own odd? and any? say the same.",
             """
             n = 4
             if n % 2 != 0
@@ -255,7 +254,7 @@ internal static class RubyPatternGuides
             "Hash.new([]) makes one array, and gives that same array back for every key that is missing - without storing it. So " +
             "groups[:red] << \"Ada\" adds to the one default array, and the hash itself stays empty; every other key then shows \"Ada\" too.",
             "The hash looks empty - {} - while every missing key shares the values added, with no error.",
-            "Give each key its own, stored as it is made: Hash.new { |hash, key| hash[key] = [] }.",
+            "Give each key its own, stored as it is made: Hash.new with a block that stores a new [] under the key it is given.",
             """
             groups = Hash.new { |hash, key| hash[key] = [] }
             groups[:red] << "Ada"
@@ -267,7 +266,7 @@ internal static class RubyPatternGuides
             "An if - elsif chain takes the first branch whose test passes. If an earlier test lets through every value a later one does - " +
             "score >= 50 before score >= 70 - the later branch never gets a value.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and ruby -w says nothing.",
-            "Put the strictest test first: score >= 70, then score >= 50.",
+            "Put the strictest test first - for a ladder of >=, the highest first.",
             """
             score = 75
             if score >= 70
@@ -309,7 +308,7 @@ internal static class RubyPatternGuides
             "add_test is never run, however many assertions it holds.",
             "Whatever it checks is never checked, so the tests pass while the code is wrong - 1 runs, where there were 2 tests - with nothing " +
             "from ruby -w.",
-            "Start its name with test_: test_add.",
+            "Start its name with test_.",
             """
             require "minitest/autorun"
 
@@ -328,7 +327,7 @@ internal static class RubyPatternGuides
             "assert checks one value: that it is not nil or false. Its second argument is only the message shown when it fails - so " +
             "assert add(5, 2), 7 never compares with 7, and passes for any answer at all but nil and false.",
             "The test passes when the code gives the wrong answer - it passed with add giving 3 - and ruby -w says nothing.",
-            "Compare the two with assert_equal, the value expected first: assert_equal 7, add(5, 2).",
+            "Compare the two with assert_equal, the value expected first.",
             """
             require "minitest/autorun"
 
@@ -361,7 +360,7 @@ internal static class RubyPatternGuides
             "def gives a name its method when it runs, so a second def with the same name replaces the first. When nothing calls the first " +
             "in between, it is never called at all. Ruby warns of it only when the program is run with -w.",
             "The first method never runs, so it cannot be tested - area(3) used the second.",
-            "Give the two methods different names: area for one side, rectangle_area for two.",
+            "Give the two methods different names, each saying what it works out.",
             """
             def area(side)
               side * side

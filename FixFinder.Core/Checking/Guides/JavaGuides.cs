@@ -84,7 +84,8 @@ internal static class JavaGuides
             "Java checks that every value goes into a place made for its kind: text into a String, whole numbers into an int. " +
             "This line puts one kind of value where another kind is expected, and Java will not convert between them on its " +
             "own - text is never turned into a number by itself.",
-            "Convert the value - Integer.parseInt(text), String.valueOf(number) - or change the declared type to match.",
+            "Convert the value - Integer.parseInt for text into a number, String.valueOf for a number into text - or change the declared " +
+            "type to match.",
             """
             String text = "42";
             int number = Integer.parseInt(text);
@@ -233,7 +234,7 @@ internal static class JavaGuides
         Compile(@"cannot be dereferenced",
             "Values like int, double, char and boolean are simple values, not objects, so there is nothing to call with a " +
             "dot. Their wrapper classes - Integer, Character and the rest - have static methods that do the same jobs.",
-            "Use the wrapper class's static method - Integer.toString(n), Character.isDigit(c) - or compare with == directly.",
+            "Use the wrapper class's static method - Integer.toString, Character.isDigit - or compare with == directly.",
             """
             char c = text.charAt(0);
             if (Character.isDigit(c)) {
@@ -312,7 +313,7 @@ internal static class JavaGuides
             "A list in Java should say what it holds: List<String> holds text. Without the <...> part, Java cannot check what " +
             "you put in, so a wrong kind of value can get in and only cause a crash much later.",
             "The compiler cannot check what goes in, so a wrong value slips in and fails later with a ClassCastException.",
-            "Give the type in angle brackets: List<String>.",
+            "Give the type of its items in angle brackets.",
             """
             List<String> names = new ArrayList<>();
             """),
@@ -321,7 +322,7 @@ internal static class JavaGuides
             "Java normally checks that only the right kind of value goes into a list. Here it cannot - usually because a list " +
             "was made without saying what it holds - so it warns that a wrong value could get in unseen.",
             "A value of the wrong type can get in unnoticed and crash the program somewhere far from here.",
-            "Declare the collection with its type, List<String>, so every use is checked.",
+            "Declare the collection with the type of its items in angle brackets, so every use is checked.",
             """
             List<String> names = new ArrayList<>();
             names.add("Ada");
@@ -395,7 +396,7 @@ internal static class JavaGuides
             "An array's items are numbered from 0, so an array of five items has items 0 to 4. Asking for item 5, or for any " +
             "number below 0, goes outside it. A loop written with <= length goes one step too far on its last pass.",
             "The program crashes as soon as the index goes out of range - usually on the last pass of a loop.",
-            "Use < array.length in the loop condition, or loop with for-each.",
+            "Stop the loop below the array's length, or loop with for-each.",
             """
             for (int i = 0; i < scores.length; i++) {
                 System.out.println(scores[i]);
@@ -406,7 +407,7 @@ internal static class JavaGuides
             "The letters of a String are numbered from 0, so the last one is at length() - 1. This asks for a position " +
             "outside the text - past the end, before the start, or anywhere at all in an empty string.",
             "The program crashes as soon as the index goes out of range.",
-            "Check the index against text.length() before using it, and remember the last character is at length() - 1.",
+            "Check the index against the text's length() before using it, and remember the last character is at length() - 1.",
             """
             if (!text.isEmpty()) {
                 char last = text.charAt(text.length() - 1);
@@ -417,7 +418,7 @@ internal static class JavaGuides
             "The items in a list are numbered from 0 to size() - 1. This asks for a position outside that range - and an " +
             "empty list has no positions at all, so even get(0) fails.",
             "The program crashes as soon as the index goes out of range.",
-            "Use < list.size() in the loop condition, or check the list is not empty before reading from it.",
+            "Stop the loop below the list's size(), or check the list is not empty before reading from it.",
             """
             for (int i = 0; i < names.size(); i++) {
                 System.out.println(names.get(i));

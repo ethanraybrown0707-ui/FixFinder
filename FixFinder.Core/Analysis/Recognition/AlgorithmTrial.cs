@@ -7,6 +7,7 @@ using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Checking.Guides;
 using FixFinder.Core.Execution;
+using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Analysis.Recognition;
 
@@ -854,7 +855,7 @@ public static partial class AlgorithmTrial
             Explanation = $"`{recognition.Function}` looks like {recognition.Algorithm}. {broken}. {guide.Explanation}",
             Found = broken + ".",
             WhyItMatters = guide.WhyItMatters,
-            SuggestedFix = guide.SuggestedFix,
+            SuggestedFix = FindingFactory.LineThenFix(recognition.Line, SourceFile.Read(recognition.File)?.Line(recognition.Line), guide.SuggestedFix),
             CorrectedExample = guide.Example,
             RuleId = rule,
             Family = rule,

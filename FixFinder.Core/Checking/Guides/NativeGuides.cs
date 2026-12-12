@@ -341,7 +341,7 @@ internal static class NativeGuides
         Gcc(@"comparison with string literal",
             "In C, text is stored as characters somewhere in memory, and a string variable holds where they are. == compares " +
             "those places, not the letters, so two copies of \"yes\" kept in different places do not count as equal.",
-            "Compare C strings with strcmp(a, b) == 0; compare std::string with ==.",
+            "Compare C strings with strcmp, and what it gives with 0; compare std::string with ==.",
             """
             if (strcmp(answer, "yes") == 0) {
                 printf("ok\n");
@@ -372,7 +372,7 @@ internal static class NativeGuides
         Gcc(@"array subscript .* (?:is )?(?:above|outside) array bounds",
             "An array of n items has places 0 to n - 1. This index goes past the end, so the program reads or writes memory " +
             "that belongs to something else - and C does nothing to stop it.",
-            "Use < n in the loop condition.",
+            "Stop the loop below the size: < rather than <=.",
             """
             for (int i = 0; i < 10; i++) values[i] = 0;
             """,
@@ -381,7 +381,7 @@ internal static class NativeGuides
         Msvc(["C4996"],
             "Functions like scanf and strcpy write as many characters as they are given, without checking they fit. " +
             "Microsoft's compiler warns about them, because a long input can overflow the space and overwrite other memory.",
-            "Give the size limit - scanf(\"%99s\", name) - or use the checked version it names.",
+            "Give the size limit, one less than the array's size, in the %s - or use the checked version it names.",
             """
             char name[100];
             scanf("%99s", name);

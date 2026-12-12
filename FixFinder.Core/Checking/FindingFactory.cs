@@ -35,16 +35,19 @@ public static partial class FindingFactory
         if (line is null && fix?.LocalFix is { } change && string.Equals(Path.GetFullPath(change.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             line = change.StartLine;
 
+        var written = line is { } numbered ? SourceFile.Read(file)?.Line(numbered) : null;
+
         // An error the program raised itself, on purpose - the line it stopped at is its own raise or throw - is explained as
         // that: a check refusing a value. The guide for the error's name says what goes wrong when the language raises it -
         // ValueError's is int("forty-two") - which a raise ValueError("count must not be 0") in a check is not.
-        if (!isWarning && kind == FindingKind.Runtime && fix?.LocalFix is null && line is { } stopped && RaisedHere(file, stopped) is { } raises)
+        if (!isWarning && kind == FindingKind.Runtime && fix?.LocalFix is null && RaisedOn(written) is { } raises)
             guide = GeneralGuides.RaisedOnPurpose(Guidebook.LanguageName(file), raises);
 
-        // A guide's fix is written for any program. Where the line it stopped on shows which of the program's own names the
-        // error was about, the fix says what to do in those names.
-        if (!isWarning && kind == FindingKind.Runtime && fix is null && line is { } crashed && FixInTheLinesNames(file, crashed, error) is { } inItsNames)
-            guide = guide with { SuggestedFix = inItsNames };
+        // A guide's fix is written for any program, and names nothing of this one's. With no change worked out for this code,
+        // the fix is said in the names of the line it stopped on, where those show what the error was about - or after the
+        // line itself, so the program's own code is in it.
+        if (fix is null && line is { } shown && written is not null)
+            guide = guide with { SuggestedFix = FixInTheLinesNames(file, shown, written, error) ?? LineThenFix(shown, written, guide.SuggestedFix) };
 
         return Build(kind, severity, confidence, file, line, TitleOf(error), guide.Explanation, guide, fix) with
         {
@@ -58,14 +61,30 @@ public static partial class FindingFactory
     private static partial Regex RaiseOrThrow();
 
     /// <summary>"raise" or "throw" when the line is one in the program's own code - raise ValueError(...), throw new ... - or null.</summary>
-    private static string? RaisedHere(string file, int line) =>
-        SourceFile.Read(file)?.Line(line) is { } written && RaiseOrThrow().Match(written) is { Success: true } said ? said.Groups["raises"].Value : null;
+    private static string? RaisedOn(string? written) =>
+        written is not null && RaiseOrThrow().Match(written) is { Success: true } said ? said.Groups["raises"].Value : null;
 
     /// <summary>What to do, in the names of the line it stopped on - for an Elixir map given nil - or null when the guide's words stand.</summary>
-    private static string? FixInTheLinesNames(string file, int line, ParsedError error) =>
-        Path.GetExtension(file).ToLowerInvariant() is ".ex" or ".exs" && SourceFile.Read(file)?.Line(line) is { } written
+    private static string? FixInTheLinesNames(string file, int line, string written, ParsedError error) =>
+        Path.GetExtension(file).ToLowerInvariant() is ".ex" or ".exs"
             ? ElixirNilOrigin.FixInTheLinesNames(error.ExceptionType, error.Message, error.RawText, written, line)
             : null;
+
+    /// <summary>The longest line quoted before a guide's fix: a longer one is left to the finding's own line number.</summary>
+    private const int LongestQuotedLine = 120;
+
+    /// <summary>
+    /// A guide's fix after the line it is for, as written - "Line 12 is `longest = length + 1`. Keep the better of the two..." -
+    /// so the program's own names are in it. The fix alone for a line with nothing to read in it - a closing brace - one too
+    /// long to quote, or one with a ` of its own, which would end the quote.
+    /// </summary>
+    internal static string LineThenFix(int line, string? written, string fix)
+    {
+        var code = written?.Trim() ?? "";
+        return code.Length is 0 or > LongestQuotedLine || !code.Any(char.IsLetterOrDigit) || code.Contains('`')
+            ? fix
+            : $"Line {line} is `{code}`. {fix}";
+    }
 
     [GeneratedRegex(@"^pop from (?:an )?empty (?:list|deque)$")]
     private static partial Regex PoppedFromEmpty();
@@ -181,7 +200,7 @@ public static partial class FindingFactory
         var guide = Guidebook.For(source.Path, finding.Kind, finding.PatternId);
         var fix = fixCompiles ? finding.Fix : null;
 
-        var suggested = fix is not null ? TitleThen(fix.Title, fix.Explanation) : guide.SuggestedFix;
+        var suggested = fix is not null ? TitleThen(fix.Title, fix.Explanation) : LineThenFix(finding.Line, source.Line(finding.Line), guide.SuggestedFix);
         var example = fix is not null ? CorrectedCode.From(fix, source) : guide.Example;
 
         return new Finding
@@ -229,7 +248,9 @@ public static partial class FindingFactory
             Explanation = FoundThenExplained(Sentence(finding.Message), guide),
             Found = Sentence(finding.Message),
             WhyItMatters = guide.WhyItMatters,
-            SuggestedFix = fix is not null ? TitleThen(fix.Title, fix.Explanation) : guide.SuggestedFix,
+            SuggestedFix = fix is not null
+                ? TitleThen(fix.Title, fix.Explanation)
+                : LineThenFix(finding.Span.Line, (source ?? SourceFile.Read(finding.Span.File))?.Line(finding.Span.Line), guide.SuggestedFix),
             CorrectedExample = fix is not null ? CorrectedCode.From(fix, source!) : guide.Example,
             ExampleIsFromYourCode = fix is not null,
             FixCheckedBy = fix is not null ? fixCheckedBy : null,

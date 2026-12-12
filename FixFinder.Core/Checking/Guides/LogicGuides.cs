@@ -83,9 +83,9 @@ internal static class LogicGuides
             "A total given back for an average, an average whose fraction whole-number division dropped, or one whose total "
             + "went past what an int holds and wrapped round below zero, is a number that looks right and is wrong, and "
             + "everything worked out from it is wrong with it.",
-            "Divide the total by how many items there are - len(items) in Python, items.length in JavaScript and Java - and "
-            + "divide as numbers with a fraction: / and not // in Python, and in Java a double on one side, (double) total / "
-            + "items.length. In Java, keep the total in a long, which holds what two ints added up come to.",
+            "Divide the total by how many items there are - len() in Python, length in JavaScript and Java - and divide as numbers with " +
+            "a fraction: / and not // in Python, and in Java a double on one side, with (double) before the total. In Java, keep the " +
+            "total in a long, which holds what two ints added up come to.",
             ""),
 
         GuideFor(["algorithm-parity-wrong"], "A test of whether a number is even or odd that gives a wrong answer",
@@ -127,8 +127,9 @@ internal static class LogicGuides
             "A factorial usually goes wrong at its ends: a loop that stops one short leaves out the number itself, so 5 gives "
             + "24; a product that starts at 0 stays 0 whatever it is multiplied by; and a call of itself that stops only at 1 "
             + "never stops when given 0, whose factorial is 1.",
-            "Start the product at 1 and multiply it by every number from 1 up to and including n - in Python, range(1, n + 1). "
-            + "Written as a function calling itself, give back 1 when n is 0 or 1, and n times the factorial of n - 1 otherwise.",
+            "Start the product at 1 and multiply it by every number from 1 up to and including the number - in Python, a range's end one " +
+            "past it. Written as a function calling itself, give back 1 for 0 or 1, and the number times the factorial of the number " +
+            "less one otherwise.",
             ""),
 
         GuideFor(["algorithm-reversal-wrong"], "A reversal that does not reverse every list",
@@ -139,9 +140,8 @@ internal static class LogicGuides
             "A reversal in place goes wrong at its middle: a loop that runs all the way along swaps each pair twice, and puts "
             + "the list back as it was; one that stops a step too soon leaves the middle pair of an even-length list as it was. "
             + "One that builds a new list from the end goes wrong at position 0, when its loop stops before it.",
-            "Swap while the left position is before the right one - or for i in the first half only, len(items) // 2 times - "
-            + "and move both in after each swap. Going back from the end, run down to position 0 itself: in Python, "
-            + "range(len(items) - 1, -1, -1).",
+            "Swap while the left position is before the right one - or for the first half only, len(...) // 2 times - and move both in " +
+            "after each swap. Going back from the end, run down to position 0 itself: in Python, range(len(...) - 1, -1, -1).",
             ""),
 
         GuideFor(["algorithm-gcd-wrong"], "A greatest common divisor that gives a wrong answer",
@@ -162,8 +162,9 @@ internal static class LogicGuides
             "The two numbers have to be moved on together. Written one after the other - a = b, then b = a + b - the second line "
             + "reads the a just changed, so b is added to itself and the numbers double: 1, 2, 4, 8. Starting from the wrong pair, "
             + "or adding the wrong two, gives numbers that grow, but are not these.",
-            "Move both on at once, a, b = b, a + b - or keep the sum first: next = a + b, then a = b, then b = next. Calling "
-            + "itself, give back fib(n - 1) + fib(n - 2), with the first two numbers given back as they are.",
+            "Move both on at once - the second becomes the first, and their sum the second - or keep the sum first, then move each on. " +
+            "Calling itself, give back the sum of the answers for the two numbers before, with the first two numbers given back as they " +
+            "are.",
             ""),
 
         GuideFor(["algorithm-merge-wrong"], "A merge that loses or misplaces items",
@@ -173,8 +174,8 @@ internal static class LogicGuides
             "The loop runs while both lists have items left, so it stops as soon as one runs out - and whatever is left of the "
             + "other has not been taken. Without a step after the loop to take it, those items are lost: [1, 3] and [2] give "
             + "[1, 2], with no error to say so. Taking the larger item, or moving on in the wrong list, puts items out of order.",
-            "After the loop, add what is left of each list - in Python, result.extend(first[i:]) and result.extend(second[j:]) - "
-            + "and in the loop take the smaller item and move on in the list it came from.",
+            "After the loop, add what is left of each list - in Python, extend the result with each list from where the loop stopped in " +
+            "it - and in the loop take the smaller item and move on in the list it came from.",
             ""),
 
         GuideFor(["algorithm-in-order-wrong"], "A test of order that gives a wrong answer",
@@ -184,8 +185,8 @@ internal static class LogicGuides
             "A test of order goes wrong at its ends: a loop that stops a step too soon never looks at the last pair, so a list "
             + "out of order only there - [1, 2, 4, 3] - is said to be in order; and a yes given inside the loop, at the first "
             + "pair in order, says so before the rest have been looked at.",
-            "Run the loop over every pair - in Python, for i in range(len(items) - 1) - say no at the first pair out of order, "
-            + "and say yes only after the loop.",
+            "Run the loop over every pair of neighbours - in Python, range(len(...) - 1) - say no at the first pair out of order, and " +
+            "say yes only after the loop.",
             ""),
 
         GuideFor(["algorithm-palindrome-wrong"], "A palindrome test that gives a wrong answer",
@@ -196,8 +197,8 @@ internal static class LogicGuides
             + "the letter at length is past the end; a loop that stops a pair short never compares the pair next to the "
             + "middle, so abca is said to be a palindrome; and a yes given inside the loop, at the first pair that matches, "
             + "says so before the rest have been compared.",
-            "Compare word[i] with word[len(word) - 1 - i] for every i up to the middle - in Python, for i in "
-            + "range(len(word) // 2) - say no at the first pair that differ, and say yes only after the loop.",
+            "Compare each letter with the one as far from the other end, for every position up to the middle - in Python, range(len(...) " +
+            "// 2) - say no at the first pair that differ, and say yes only after the loop.",
             ""),
 
         GuideFor(["algorithm-round-trip-wrong"], "A pair of functions that do not undo each other",
@@ -208,8 +209,8 @@ internal static class LogicGuides
             + "cannot be read again. A cipher goes wrong at the end of the alphabet: a letter shifted past z has to wrap "
             + "round to a, and back; and in Java and JavaScript the remainder of a number below zero is below zero, so "
             + "(c - 'a' - shift) % 26 can be -3 where Python's is 23.",
-            "Make the second do each step of the first backwards, in the opposite order, and wrap a remainder below zero "
-            + "round - in Java or JavaScript, ((c - 'a' - shift) % 26 + 26) % 26.",
+            "Make the second do each step of the first backwards, in the opposite order, and wrap a remainder below zero round - in Java " +
+            "or JavaScript, add 26 before taking the remainder again.",
             ""),
 
         GuideFor(["algorithm-search-wrong"], "A search that does not find every value",
@@ -218,9 +219,9 @@ internal static class LogicGuides
             + "it was, there when it was not, or the position of another item - or the call stopped with an error.",
             "A search that misses the first item, the last item or the only item of a list gives a wrong answer without "
             + "any error, and the program goes on as if the value were missing.",
-            "Follow the list and the value shown through the loop by hand: check the loop's condition lets it look at every "
-            + "item it should - for a binary search, low <= high, with low = mid + 1 and high = mid - 1 - and that it gives up "
-            + "only after the loop has looked everywhere.",
+            "Follow the list and the value shown through the loop by hand: check the loop's condition lets it look at every item it " +
+            "should - for a binary search, the low end up to and including the high end, with each end moved one past the middle - and " +
+            "that it gives up only after the loop has looked everywhere.",
             ""),
 
         GuideFor(["efficiency-repeated-calls"], "Working out the same answer again and again",
@@ -311,7 +312,7 @@ internal static class LogicGuides
             "Some methods, like upper() or strip() on text, do not change the original - they give back a new, changed copy. " +
             "The line calls one of them but does not keep the copy, so nothing actually changes.",
             "The line does nothing, so the change you wanted never happens.",
-            "Store the result: name = name.upper().",
+            "Store the result, giving it back to the variable.",
             """
             name = name.strip().title()
             """),
@@ -460,7 +461,7 @@ internal static class LogicGuides
             "In C a string variable holds the address of where its letters are stored, and == compares addresses, not letters. " +
             "Two copies of the same word are usually at different addresses, so == says they are different.",
             "The comparison fails even when the words match.",
-            "Use strcmp(a, b) == 0.",
+            "Use strcmp, and compare what it gives with 0.",
             """
             if (strcmp(answer, "yes") == 0) {
             }
@@ -505,7 +506,7 @@ internal static class LogicGuides
             "sort() with nothing in its brackets sorts everything as text, character by character - and as text \"10\" comes " +
             "before \"9\", because \"1\" comes before \"9\". Giving sort a way to compare numbers fixes it.",
             "Numbers come out in the wrong order.",
-            "Give sort a comparison: (a, b) => a - b.",
+            "Give sort a comparison function that takes the second number away from the first.",
             """
             scores.sort((a, b) => a - b);
             """),
@@ -514,7 +515,7 @@ internal static class LogicGuides
             "map calls the function you give it with each item and also the item's position in the list. parseInt takes a " +
             "second value as the number base - base 1, base 2 and so on - so most items come out as NaN, 'not a number'.",
             "Most values come out as NaN.",
-            "Use Number, or wrap parseInt: map(s => parseInt(s, 10)).",
+            "Use Number, or wrap parseInt in a function that gives it only the text and 10.",
             """
             const numbers = texts.map(Number);
             """),
@@ -524,7 +525,7 @@ internal static class LogicGuides
             "the way 1/3 can only be written as 0.333... in decimal. Arithmetic on them leaves a tiny error, so 0.1 + 0.2 is " +
             "0.30000000000000004, and 0.1 + 0.2 === 0.3 is false.",
             "An exact comparison fails even when the numbers are equal for every practical purpose, so the code it guards never runs.",
-            "Check that the difference is smaller than a tiny tolerance: Math.abs(total - 0.3) < 1e-9.",
+            "Check that the difference is smaller than a tiny tolerance: Math.abs of the difference below 1e-9.",
             """
             const total = 0.1 + 0.2;
             if (Math.abs(total - 0.3) < 1e-9) {

@@ -14,7 +14,7 @@ internal static class BracePatternGuides
             "same name as a field, and the plain name means the parameter - so the field is never set. this.name says 'the " +
             "object's own name'.",
             "The field the constructor was meant to set keeps its default - null, 0 or false - and later code uses that.",
-            "Name the field with this. (this-> in C++): this.name = name;",
+            "Name the field with this. (this-> in C++) in front of it.",
             """
             public Person(String name) {
                 this.name = name;
@@ -25,7 +25,7 @@ internal static class BracePatternGuides
             "count++ adds one to count, but the expression count++ itself has the old value. count = count++ adds one and then " +
             "puts the old value straight back, so count never changes.",
             "The counter never changes, so loops and totals that depend on it go wrong.",
-            "Write count++; on its own.",
+            "Write the ++ as a line of its own, without giving what it gives back to the variable.",
             """
             count++;
             """),
@@ -34,7 +34,7 @@ internal static class BracePatternGuides
             "Positions start at 0, so a list or array of five items has positions 0 to 4. A loop that keeps going while i <= 5 " +
             "makes one extra pass, and that pass asks for position 5, which does not exist.",
             "The last pass crashes in Java and C#, reads undefined in JavaScript, and reads other memory in C and C++.",
-            "Loop while i < size.",
+            "Stop the loop below the size: < rather than <=.",
             """
             for (int i = 0; i < scores.length; i++) {
                 total += scores[i];
@@ -46,7 +46,7 @@ internal static class BracePatternGuides
             "second is just a value, and in C, C++ and JavaScript any value that is not zero counts as true - so the whole " +
             "condition is always true.",
             "The if always runs its block, whatever the value is.",
-            "Compare with each value: c == 'y' || c == 'Y'.",
+            "Compare with each value, each comparison whole on its own side of the ||.",
             """
             if (c == 'y' || c == 'Y') {
                 confirm();
@@ -244,7 +244,8 @@ internal static class BracePatternGuides
             "JavaScript does not stop the program: it gives the parameter that got nothing the value undefined, and the function " +
             "carries on with it - 1 + undefined is NaN.",
             "The function works with undefined where a value was meant, and the program prints NaN or a wrong answer, with no error.",
-            "Give the function every value it takes - or, if a value may be left out, give its parameter a default: function add(a, b = 0).",
+            "Give the function every value it takes - or, if a value may be left out, give its parameter a default, with = after its " +
+            "name in the function's parameters.",
             """
             function add(a, b) {
                 return a + b;
@@ -280,7 +281,7 @@ internal static class BracePatternGuides
             "NaN is not equal to anything, not even itself, so value == NAN is false even when value is NaN. gcc says " +
             "nothing.",
             "A comparison with == is always false, and with != always true, so a value that is NaN is never noticed.",
-            "Test with isnan(value), from math.h.",
+            "Test with isnan(), from math.h.",
             """
             #include <math.h>
             #include <stdio.h>
@@ -299,7 +300,7 @@ internal static class BracePatternGuides
             "NaN is not equal to anything, not even itself, so value == NAN is false even when value is NaN. g++ says " +
             "nothing.",
             "A comparison with == is always false, and with != always true, so a value that is NaN is never noticed.",
-            "Test with std::isnan(value), from cmath.",
+            "Test with std::isnan(), from cmath.",
             """
             #include <cmath>
             #include <iostream>
@@ -317,7 +318,7 @@ internal static class BracePatternGuides
             "of its first item, and cout writes that address, such as 0x1a535ffcf8. g++ says nothing.",
             "The output shows an address instead of the items - a different one from run to run - which looks broken to anyone using " +
             "the program.",
-            "Write each item in a loop: for (int mark : marks) std::cout << mark << \" \";",
+            "Write each item in a loop, with std::cout << for each.",
             """
             #include <iostream>
 
@@ -334,7 +335,7 @@ internal static class BracePatternGuides
             "a whole number too, is whole-number division, which cuts the fraction off again: the result is 12. C, C++, Java and C# " +
             "all do the same, and none of their compilers says anything.",
             "The places the rounding was meant to keep are lost: 12.345 rounded to two places comes out as 12.",
-            "Divide by 100.0 - a double - so the division keeps its fraction: (int)(price * 100 + 0.5) / 100.0 is 12.35.",
+            "Divide by 100.0 - a double - so the division keeps its fraction.",
             """
             #include <stdio.h>
 
@@ -363,7 +364,7 @@ internal static class BracePatternGuides
             "Each char is stored as a number - 'A' is 65 and 'B' is 66 - so adding two chars adds the numbers, giving 131. " +
             "Putting a String first makes + join text instead.",
             "The program prints 131 instead of AB.",
-            "Start with a string so + joins text: \"\" + first + second.",
+            "Start with a string, \"\" +, so + joins text.",
             """
             System.out.println("" + first + second);
             """),
@@ -373,7 +374,7 @@ internal static class BracePatternGuides
             "condition, 0 is false and -1 is true - so if (marks.indexOf(70)) is false when 70 is the first mark, and " +
             "if (marks.indexOf(99)) is true when 99 is not there. Node says nothing.",
             "The condition is wrong both ways: a match at the start counts as none, and no match counts as one.",
-            "Ask whether it is there: marks.includes(70) is true wherever 70 is, the start too, and false only when it is not there.",
+            "Ask whether it is there with includes, which is true wherever it is, the start too, and false only when it is not there.",
             """
             const marks = [70, 80];
             if (marks.includes(70)) {
@@ -397,8 +398,8 @@ internal static class BracePatternGuides
             "In maths side^2 means side squared, but in C, C++, Java, C# and JavaScript ^ is exclusive or: it compares two whole numbers bit by bit " +
             "and keeps the bits that differ. 5 is 101 in binary and 2 is 010, so 5 ^ 2 is 111 - which is 7, not 25.",
             "The program runs and works out a number - just the wrong one - with no error or warning.",
-            "Multiply the number by itself: side * side, or side * side * side for a cube. Java and C# also have Math.pow and " +
-            "Math.Pow, and JavaScript has **: side ** 2.",
+            "Multiply the number by itself, or by itself twice for a cube. Java and C# also have Math.pow and Math.Pow, and JavaScript " +
+            "has **: ** 2.",
             """
             int area = side * side;
             """),
@@ -407,8 +408,8 @@ internal static class BracePatternGuides
             "In maths the square root of side can be written as side to the power 1/2. In JavaScript ** is worked out before /, so " +
             "side ** 1/2 is side ** 1 - side itself - divided by 2. With 16 it is 8, not 4.",
             "The program works out half of the number - or a third, for 1/3 - instead of its root, and node --check says nothing of it.",
-            "Raise it to the fraction itself: side ** 0.5, or side ** (1 / 3) for a cube root, with the fraction in brackets - or use " +
-            "Math.sqrt(side) and Math.cbrt(side).",
+            "Raise it to the fraction itself: ** 0.5, or ** (1 / 3) for a cube root, with the fraction in brackets - or use Math.sqrt " +
+            "and Math.cbrt.",
             """
             const side = 16;
             console.log(side ** 0.5);
@@ -418,7 +419,8 @@ internal static class BracePatternGuides
             "fgets keeps the newline from pressing Enter at the end of the text it reads: typing yes leaves \"yes\\n\" in the buffer. " +
             "strcmp compares every character, the newline too, so it never finds the buffer equal to \"yes\".",
             "The comparison is false whatever was typed, so the program takes the other branch every time.",
-            "Cut the text at its newline after reading it: answer[strcspn(answer, \"\\n\")] = '\\0'; - strcspn, from <string.h>, finds where it is.",
+            "Cut the text at its newline after reading it, putting '\\0' at the place strcspn(..., \"\\n\") gives - strcspn, from " +
+            "<string.h>, finds where it is.",
             """
             fgets(answer, sizeof answer, stdin);
             answer[strcspn(answer, "\n")] = '\0';
@@ -432,7 +434,8 @@ internal static class BracePatternGuides
             "after it reads up to the next newline - and that is the one already waiting, so it reads the rest of the number's line: " +
             "nothing. g++ says nothing.",
             "The line read is always empty: with 21 and then Ada typed, name is empty and Ada is never read.",
-            "Skip the newline first: std::getline(std::cin >> std::ws, name) reads past the newline - and any spaces - before the line.",
+            "Skip the newline first: give std::getline std::cin >> std::ws, which reads past the newline - and any spaces - before the " +
+            "line.",
             """
             #include <iostream>
             #include <string>
@@ -452,7 +455,7 @@ internal static class BracePatternGuides
             "the newline alone. gcc says nothing.",
             "The line read holds nothing that was typed: with 21 and then Ada typed, name is empty and Ada is never read.",
             "Read the rest of the number's line before fgets, up to and with its newline - stopping at the end of the input too, so it " +
-            "never waits: for (int rest = getchar(); rest != '\\n' && rest != EOF; rest = getchar()) { }",
+            "never waits: a loop of getchar() until '\\n' or EOF.",
             """
             #include <stdio.h>
             #include <string.h>
@@ -485,8 +488,7 @@ internal static class BracePatternGuides
             "to first, which makes more text, and that text is then joined to second: with first 70 and second 80 it is Total: 7080. " +
             "Java, C# and JavaScript all do the same, and none of them warns.",
             "The two numbers are written side by side rather than added - and \"Next: \" + count + 1 writes 31 for a count of 3.",
-            "Put the numbers that are to be added in brackets - \"Total: \" + (first + second) - so they are added before their sum " +
-            "joins the text.",
+            "Put the numbers that are to be added in brackets, so they are added before their sum joins the text.",
             """
             public class Main {
                 public static void main(String[] args) {
@@ -502,7 +504,7 @@ internal static class BracePatternGuides
             "keeps nothing the function works out. map gives back a new array of what the function worked out for each item.",
             "The name is given undefined instead of an array, with no error, so printing it shows undefined, and using it as an array " +
             "stops the program with a TypeError.",
-            "Use map when the function works out a new value for each item: const doubled = marks.map((mark) => mark * 2);.",
+            "Use map when the function works out a new value for each item, and keep the array it gives back.",
             """
             const marks = [70, 80];
             const doubled = marks.map((mark) => mark * 2);
@@ -513,8 +515,7 @@ internal static class BracePatternGuides
             "In Java, C#, C and C++, / of two whole numbers gives a whole number, so 1/2 is 0. Math.pow(side, 1/2) is therefore " +
             "side to the power 0, which is 1 whatever side is - not its square root.",
             "The program works out 1 instead of the root, with no error or warning.",
-            "Write the top of the fraction as a decimal, so the division keeps its fraction: Math.pow(side, 1.0 / 2) - or use " +
-            "Math.sqrt(side).",
+            "Write the top of the fraction as a decimal, so the division keeps its fraction: 1.0 / 2 - or use Math.sqrt.",
             """
             double root = Math.sqrt(side);
             """),
@@ -538,7 +539,7 @@ internal static class BracePatternGuides
             "hold the same items. Two arrays made separately are never the same array, so they are never equal, even with the " +
             "same items in the same order.",
             "The comparison is false for arrays that hold the same items, with no error or warning.",
-            "Compare the items with Arrays.equals(first, second), from java.util.Arrays.",
+            "Compare the items with Arrays.equals, from java.util.Arrays.",
             """
             import java.util.Arrays;
 
@@ -566,7 +567,7 @@ internal static class BracePatternGuides
             "true or false, which a condition can use - so if (done = true) gives done the value true, and the condition is that " +
             "value: always true.",
             "The if always runs - or never, with = false - and the variable is changed as a side effect, with no error or warning.",
-            "Ask for the boolean itself: if (done), or if (!done) for false.",
+            "Ask for the boolean itself in the if, or with ! in front of it for false.",
             """
             public class Main {
                 public static void main(String[] args) {
@@ -582,7 +583,7 @@ internal static class BracePatternGuides
             "In C, C++, Java and C#, / of two whole numbers gives a whole number - the part below 1 is thrown away. In " +
             "score / total * 100 the division comes first, so for 45 out of 60 it is 0, and 0 * 100 is 0.",
             "Every score below the total comes out as 0%, with no error or warning.",
-            "Multiply first - score * 100 / total - so only the last division drops a fraction: 45 * 100 / 60 is 75.",
+            "Multiply by 100 first, then divide, so only the last division drops a fraction: 45 * 100 / 60 is 75.",
             """
             int percent = score * 100 / total;
             """),
@@ -592,7 +593,7 @@ internal static class BracePatternGuides
             "its text, and the text of [70, 85, 90] is 70,85,90, which is no number: the answer is NaN. Node says nothing - and an " +
             "array of one item happens to work, which hides the mistake until there are more.",
             "The highest or lowest mark comes out as NaN, and every sum or comparison made with it is NaN or false too.",
-            "Spread the array into its items with ...: Math.max(...marks) is 90.",
+            "Spread the array into its items with ... inside Math.max( ).",
             """
             const marks = [70, 85, 90];
             console.log(Math.max(...marks));
@@ -614,8 +615,8 @@ internal static class BracePatternGuides
             "const backup = marks does not copy the array: it gives the same array a second name. A change made through either name " +
             "- marks.push(100) - is a change to the one array, so backup shows it too. Node says nothing.",
             "The second name does not keep the values the array had: after marks.push(100), backup prints [ 70, 80, 90, 100 ].",
-            "Make a copy: const backup = [...marks]. The copy is a new array with the same items, and a change to one no longer " +
-            "shows in the other.",
+            "Make a copy: [...] with the array spread inside it. The copy is a new array with the same items, and a change to one no " +
+            "longer shows in the other.",
             """
             const marks = [70, 80, 90];
             const backup = [...marks];
@@ -629,8 +630,8 @@ internal static class BracePatternGuides
             "for every number, whole or not. A comparison with any other word, such as \"array\", \"integer\" or \"String\", can " +
             "never be true, and Node says nothing.",
             "The condition is always false - or always true with !== - so the same branch runs whatever the value is.",
-            "Ask what was meant: Array.isArray(marks) for an array, Number.isInteger(count) for a whole number, value === null for " +
-            "null, and typeof's own words, all in small letters, for the rest.",
+            "Ask what was meant: Array.isArray for an array, Number.isInteger for a whole number, === null for null, and typeof's own " +
+            "words, all in small letters, for the rest.",
             """
             const marks = [70, 80];
             if (Array.isArray(marks)) {
@@ -644,8 +645,7 @@ internal static class BracePatternGuides
             "the loop that gives the items.",
             "The loop works with positions where it means items, with no error - and as the positions are text, + joins them: " +
             "adding up 70, 80 and 90 with total += mark comes out as 0012.",
-            "Go over the items with for...of: for (const mark of marks). A loop that uses the position to read the item at it - " +
-            "marks[mark] - works, and Axiom leaves it alone.",
+            "Go over the items with for...of. A loop that uses the position to read the item at it works, and Axiom leaves it alone.",
             """
             const marks = [70, 80, 90];
             let total = 0;
@@ -659,7 +659,7 @@ internal static class BracePatternGuides
             "for (let mark of marks) gives each item of marks to mark, a variable of the loop's own. Giving mark a new value changes that " +
             "variable, not the item in the array - so after the loop, marks is just as it was.",
             "The array is unchanged, with no error, so whatever reads it next works with the old values.",
-            "Go over the positions and change the item at each: marks[index] += 5 - or make a new array with map.",
+            "Go over the positions and change the item at each - or make a new array with map.",
             """
             for (let index = 0; index < marks.length; index++) {
               marks[index] += 5;
@@ -672,7 +672,7 @@ internal static class BracePatternGuides
             "same way gives total -mark, where -= takes away.",
             "A running total ends as the last value given - 10, not 15, for 5 and 10 - and neither the compiler nor the program says " +
             "anything.",
-            "Write += to add, or -= to take away: total += mark;",
+            "Write += to add, or -= to take away - the sign before the =.",
             """
             int total = 0;
             for (int mark : new int[] {5, 10}) {
@@ -685,7 +685,7 @@ internal static class BracePatternGuides
             "% gives what is left over after dividing, and it keeps the sign of the number divided: 7 % 2 is 1, but -7 % 2 is -1. So " +
             "n % 2 == 1 is true only for odd numbers above 0 - a negative odd number leaves -1, and is taken for even.",
             "The program is right until it meets a negative odd number, which it treats as even, with no error.",
-            "Ask whether anything is left over: n % 2 != 0 is true for every odd number, negative or not.",
+            "Ask whether anything is left over: % 2 != 0 is true for every odd number, negative or not.",
             """
             int n = -3;
             if (n % 2 != 0) {
@@ -698,8 +698,8 @@ internal static class BracePatternGuides
             "it makes a new global variable with that name (in strict mode, and in a module, it stops with a ReferenceError instead). " +
             "So totl = total + mark, with total misspelt, makes a variable called totl, and total never changes.",
             "The variable that was meant keeps its old value - a total stays 0 - with nothing said.",
-            "Give the value to the name that was meant: total = total + mark. Declaring every name with let or const, and starting the " +
-            "file with \"use strict\";, makes a misspelt name stop the program with an error that names it.",
+            "Give the value to the name that was meant - the one the lines before and after use. Declaring every name with let or const, " +
+            "and starting the file with \"use strict\";, makes a misspelt name stop the program with an error that names it.",
             """
             let total = 0;
             for (const mark of [5, 10, 20]) {
@@ -712,7 +712,7 @@ internal static class BracePatternGuides
             "new Array(3) makes an array of length 3 with nothing in it - three holes, not three undefineds. map, forEach, filter and the " +
             "rest skip holes, so their function never runs: new Array(3).map((_, i) => i) is still three holes.",
             "The array that was meant to be filled stays empty, with no error.",
-            "Make an array with items: Array.from({ length: 3 }, (_, i) => i), or new Array(3).fill(0) before map.",
+            "Make an array with items: Array.from with { length: } and a function for each item, or fill(0) the new Array before map.",
             """
             const squares = Array.from({ length: 3 }, (_, index) => index * index);
             console.log(squares);
@@ -722,7 +722,7 @@ internal static class BracePatternGuides
             "Given text to look for, replace changes only the first place it is found: \"a-b-c\".replace(\"-\", \"\") is \"ab-c\". (Python's " +
             "and Java's replace change every one, which is why this catches people out.)",
             "Only the first separator is taken out, and the rest are left, with no error.",
-            "Use replaceAll to change every one: \"a-b-c\".replaceAll(\"-\", \"\").",
+            "Use replaceAll to change every one.",
             """
             const phone = "555-123-4567";
             console.log(phone.replaceAll("-", ""));
@@ -733,8 +733,8 @@ internal static class BracePatternGuides
             "Promise, not the value - so it prints as Promise { 3 }, and in text as [object Promise]. map with an async function gives a " +
             "list of Promises the same way.",
             "The program uses the Promise where it meant the value, with no error.",
-            "Wait for the value with await - await count(), or await Promise.all(list.map(...)) for a list - inside an async function, or at " +
-            "the top of a module.",
+            "Wait for the value with await before the call - or await Promise.all for a list - inside an async function, or at the top " +
+            "of a module.",
             """
             async function count() {
                 return 3;
@@ -752,8 +752,8 @@ internal static class BracePatternGuides
             "setTimeout(greet(), 1000) calls greet straight away - the brackets call it - and gives setTimeout whatever greet gives back, " +
             "usually undefined. setTimeout needs the function itself, to call when the time comes.",
             "The work happens at once instead of later, and Node stops with ERR_INVALID_ARG_TYPE.",
-            "Give the function without calling it - setTimeout(greet, 1000) - or wrap a call with values in an arrow function: " +
-            "setTimeout(() => greet(\"Ada\"), 1000).",
+            "Give setTimeout the function's name without calling it - no brackets after it - or wrap a call with values in an arrow " +
+            "function, () => before the call.",
             """
             function greet() {
                 console.log("hello");
@@ -785,7 +785,7 @@ internal static class BracePatternGuides
             "\"hello\" has room for the five letters and none for the '\\0' - C allows it, and leaves it out - so those functions read on " +
             "past the array into whatever comes next.",
             "Text prints with stray characters after it, and lengths come out wrong: a char[5] holding hello printed helloabc.",
-            "Give the array one more char than the letters - char word[6] - or leave the size out and let C count: char word[] = \"hello\".",
+            "Give the array one more char than the letters, for the closing '\\0' - or leave the size out and let C count.",
             """
             #include <stdio.h>
 
@@ -800,7 +800,7 @@ internal static class BracePatternGuides
             "getchar gives back an int, so that it can give every byte, 0 to 255, and also EOF, a number apart from all of them. Kept in a " +
             "char, two of those become one: the byte 255 and EOF look the same.",
             "Reading stops early at a byte 255, as if the input had ended - \"ab\", 255, \"cd\" counted 2 characters.",
-            "Keep it in an int: int c; while ((c = getchar()) != EOF).",
+            "Keep what getchar gives in an int, not a char, so EOF can be told from every character.",
             """
             #include <stdio.h>
 
@@ -819,7 +819,7 @@ internal static class BracePatternGuides
             "malloc counts in bytes. An int takes 4 of them here, so malloc(count) gives room for count bytes - a quarter of count ints - " +
             "and writing the rest goes past the end of what was given.",
             "The program writes over memory it was not given, which may crash it or change other values, often far from the mistake.",
-            "Multiply by the size of one item: malloc(count * sizeof *marks).",
+            "Multiply by the size of one item, with sizeof.",
             """
             #include <stdio.h>
             #include <stdlib.h>
@@ -839,7 +839,7 @@ internal static class BracePatternGuides
             "Text in quotes is not a std::string: it is the address of its first character. Adding a number to it moves the address along - " +
             "\"Total: \" + 3 is the text from the fourth character on, \"al: \" - and past its end it reads whatever memory comes next.",
             "The text printed is cut short or full of stray characters, and the number is not in it, with nothing from the compiler.",
-            "Turn the number into text first: \"Total: \" + std::to_string(count).",
+            "Turn the number into text first, with std::to_string.",
             """
             #include <iostream>
             #include <string>
@@ -856,7 +856,7 @@ internal static class BracePatternGuides
             "of the vector - nothing is added, and its size stays 0.",
             "What the write does, C++ leaves undefined: built by gcc 13.2 the program ran on, with size() still 0, and by gcc 15.2 it " +
             "was stopped.",
-            "Use resize to make the items - marks.resize(3) - or add each with push_back.",
+            "Use resize to make the items, or add each with push_back.",
             """
             #include <iostream>
             #include <vector>
@@ -874,8 +874,7 @@ internal static class BracePatternGuides
             "does - score >= 50 before score >= 70 - the later branch never gets a value: every score of 70 or more has already gone " +
             "into the score >= 50 branch.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and the compiler says nothing.",
-            "Put the strictest test first: score >= 70, then score >= 50 - for a ladder of >=, the highest first; for a ladder of <, the " +
-            "lowest first.",
+            "Put the strictest test first - for a ladder of >=, the highest first; for a ladder of <, the lowest first.",
             """
             int score = 75;
             if (score >= 70) {
@@ -927,7 +926,7 @@ internal static class BracePatternGuides
             "JavaScript sets up every function declared with function before the code runs - and when two have the same name, the last " +
             "one is the one kept. Every call, even one written before the second, gets the second.",
             "The first function never runs, so it cannot be tested - area(3) used the second, and gave NaN - and Node says nothing.",
-            "Give the two functions different names: area for one side, rectangleArea for two.",
+            "Give the two functions different names, each saying what it works out.",
             """
             function area(side) {
                 return side * side;
@@ -945,7 +944,7 @@ internal static class BracePatternGuides
             "std::runtime_error too - it derives from std::exception - so a catch for it after that one is never reached. g++ warns " +
             "that it \"will be caught by earlier handler\".",
             "The specific handler never runs, so it cannot be tested - the general message was printed.",
-            "Put the specific catch first: catch (std::runtime_error& e), then catch (std::exception& e).",
+            "Put the catch for the more specific exception first, and the one for std::exception after it.",
             """
             #include <iostream>
             #include <stdexcept>

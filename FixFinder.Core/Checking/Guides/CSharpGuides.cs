@@ -66,7 +66,8 @@ internal static class CSharpGuides
             "C# checks that every value goes into a place made for its kind: text into a string, whole numbers into an int. " +
             "This line puts one kind of value where another is expected, and C# will not convert it by itself - you have to " +
             "say how, with int.Parse for text, for example.",
-            "Convert it - int.Parse(text), value.ToString(), (int)Math.Round(d) - or change the declared type to match.",
+            "Convert it - int.Parse for text, ToString() for a number, (int)Math.Round for a double - or change the declared type to " +
+            "match.",
             """
             string text = Console.ReadLine() ?? "";
             int age = int.Parse(text);
@@ -274,7 +275,8 @@ internal static class CSharpGuides
         Code(["CS1717", "CS1718"],
             "The line stores a variable's value back into the same variable, or compares it with itself, which changes or " +
             "checks nothing. Usually another variable with a similar name was meant - as with this.name = name in a constructor.",
-            "Use the other variable you meant - often a parameter with a similar name, as in this.name = name.",
+            "Use the other variable you meant - often a parameter with a similar name, given to the field with this. in front of the " +
+            "field's name.",
             """
             public Person(string name)
             {
@@ -393,7 +395,7 @@ internal static class CSharpGuides
             "An array's items are numbered from 0, so an array of five items has items 0 to 4. Asking for item 5, or for any " +
             "number below 0, goes outside it. A loop written with <= Length goes one step too far on its last pass.",
             "The program crashes as soon as the index goes out of range - usually on the last pass of a loop.",
-            "Use < array.Length in the loop condition, or loop with foreach.",
+            "Stop the loop below the array's Length, or loop with foreach.",
             """
             for (var i = 0; i < scores.Length; i++)
             {

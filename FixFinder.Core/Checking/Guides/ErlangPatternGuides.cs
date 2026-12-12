@@ -15,7 +15,7 @@ internal static class ErlangPatternGuides
             "values, and it puts every number before every list, so text compared with a number gives the same answer whatever was typed: " +
             "\"7\\n\" > 17 is true.",
             "The comparison gives the same answer for every input, with no error.",
-            "Read the line as a number as it is read: list_to_integer(string:trim(io:get_line(\"Age? \"))).",
+            "Read the line as a number as it is read: list_to_integer(string:trim(io:get_line(...))).",
             """
             -module(ages).
             -export([main/0]).
@@ -32,7 +32,7 @@ internal static class ErlangPatternGuides
             "io:get_line gives back the line that was typed with the newline from pressing Enter still on the end: typing y gives \"y\\n\". " +
             "Compared with \"y\", it is not equal.",
             "The comparison is false whatever was typed, so the program takes the other branch every time.",
-            "Trim the line as it is read: string:trim(io:get_line(\"Continue? \")).",
+            "Trim the line as it is read: string:trim(io:get_line(...)).",
             """
             -module(answers).
             -export([main/0]).
@@ -48,7 +48,7 @@ internal static class ErlangPatternGuides
         GuideFor(["logic-erlang-float-equality"], "Decimal numbers compared exactly",
             "Decimals are stored in binary, which holds most of them only nearly: 0.1 + 0.2 is held as 0.30000000000000004, not 0.3.",
             "== asks for an exact match, so a total worked out by arithmetic can fail to equal the decimal it should.",
-            "Compare within a tiny tolerance: abs(Total - 0.3) < 1.0e-9 - Erlang writes the tolerance with a point before the e.",
+            "Compare within a tiny tolerance: abs of the difference below 1.0e-9 - Erlang writes the tolerance with a point before the e.",
             """
             -module(totals).
             -export([main/0]).
@@ -77,7 +77,7 @@ internal static class ErlangPatternGuides
             "++ joins two lists, and text is a list - but a number is not, so \"Total: \" ++ Total is not text, and io:format given it stops " +
             "the program with bad argument.",
             "The program stops at the line that prints.",
-            "Let io:format put the number in the text: io:format(\"Total: ~p~n\", [Total]).",
+            "Let io:format put the number in the text, with ~p where it goes and the number in the list after.",
             """
             -module(marks).
             -export([main/0]).
@@ -91,7 +91,7 @@ internal static class ErlangPatternGuides
             "Erlang's values never change. lists:sort, lists:reverse, string:uppercase and their like give back a new, changed copy and leave " +
             "the value they were given as it was - so a line that calls one and keeps nothing changes nothing.",
             "The change never happens, so the lines after it go on using the value as it was.",
-            "Give the copy a name of its own - a name is given its value once - and use that name after: Sorted = lists:sort(Marks).",
+            "Give the copy a name of its own - a name is given its value once - and use that name after.",
             """
             -module(marks).
             -export([main/0]).
@@ -122,7 +122,7 @@ internal static class ErlangPatternGuides
             "lists:nth counts positions from 1: lists:nth(1, List) is the first item. There is no position 0, so lists:nth(0, ...) - or " +
             "positions taken from lists:seq(0, ...) - stops the program with function_clause.",
             "The program stops at the first lookup, with the error in lists itself.",
-            "Count the positions from 1 to the length: lists:seq(1, length(Marks)).",
+            "Count the positions from 1 to the length, with lists:seq starting at 1.",
             """
             -module(positions).
             -export([main/0]).
@@ -136,7 +136,7 @@ internal static class ErlangPatternGuides
             "if takes the first clause whose guard is true. If an earlier guard lets through every value a later one does - Score >= 50 " +
             "before Score >= 70 - the later clause never gets a value.",
             "That clause never runs, so no input can test it - a score of 75 got C, not B - and erlc says nothing.",
-            "Put the strictest guard first: Score >= 70, then Score >= 50.",
+            "Put the strictest guard first - for a ladder of >=, the highest first.",
             """
             -module(grades).
             -export([main/0]).
@@ -156,7 +156,7 @@ internal static class ErlangPatternGuides
             "EUnit runs the functions of no arguments whose names end in _test - add_test - and those ending in _test_ that give back " +
             "tests. A function named test_add starts with test_ instead: EUnit does not run it, and erlc says only that it is unused.",
             "What it asserts is never checked, so the tests pass while the code is wrong.",
-            "Name it with _test at the end: add_test().",
+            "Name it with _test at the end.",
             """
             -module(adder).
             -include_lib("eunit/include/eunit.hrl").

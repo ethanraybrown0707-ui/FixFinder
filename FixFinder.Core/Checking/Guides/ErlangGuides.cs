@@ -102,7 +102,7 @@ internal static class ErlangGuides
         Refused(@"^variable '\w+' unsafe in",
             "The variable is given its value in only some branches of a case or an if, and read after it - so whether it has a value " +
             "depends on which branch ran.",
-            "Give the case's own result to the variable: Grade = case ... end.",
+            "Give the whole case's result to the variable, with = before case.",
             """
             -module(grades).
             -export([main/0]).
@@ -191,7 +191,7 @@ internal static class ErlangGuides
         Warned(@"^no clause will ever match",
             "The two sides of the = can never match. Most often a name starts with a small letter, which makes it an atom - a fixed value, " +
             "like a word - rather than a variable: total = 10 asks whether the atom total is 10, which it never is.",
-            "Start a variable's name with a capital letter: Total = 10.",
+            "Start a variable's name with a capital letter.",
             """
             -module(marks).
             -export([main/0]).
@@ -227,7 +227,7 @@ internal static class ErlangGuides
         Warned(@"^this clause cannot match because its guard evaluates to 'false'",
             "erlc worked out, from the values written into the code, that this guard is never true. With decimals it is often an exact " +
             "comparison that arithmetic makes false: 0.1 + 0.2 is 0.30000000000000004, not 0.3.",
-            "Compare decimals within a tiny tolerance: abs(Total - 0.3) < 1.0e-9.",
+            "Compare decimals within a tiny tolerance: abs of their difference below a small number such as 1.0e-9.",
             """
             -module(totals).
             -export([main/0]).

@@ -222,7 +222,7 @@ internal static class ScalaGuides
 
         Thrown("NoSuchElementException",
             "Looking a key up in a Map with map(key) needs the key to be there, and this one is not - the message names it - so the program stops.",
-            "Use getOrElse(key, value) with the value to have when the key is not there, or check map.contains(key) first.",
+            "Use getOrElse with the value to have when the key is not there, or check with contains first.",
             """
             val age = ages.getOrElse("Bob", 0)
             """,
@@ -257,7 +257,7 @@ internal static class ScalaGuides
         Thrown("ArrayIndexOutOfBoundsException",
             "The items of an Array are numbered from 0, so an Array of 3 items has positions 0, 1 and 2. This line asks for a position " +
             "outside that - often because a loop runs 0 to xs.length, which goes one past the end, where 0 until xs.length stops in time.",
-            "Loop over xs.indices, or with until, or over the items themselves.",
+            "Loop over the collection's indices, or with until, or over the items themselves.",
             """
             for (i <- grades.indices) println(grades(i))
             """),
@@ -302,7 +302,7 @@ internal static class ScalaGuides
         Thrown("ClassCastException",
             "asInstanceOf tells Scala to treat a value as another type without checking that it is one. When the program runs, the " +
             "value is not that type - the message says what it really is - so the program stops.",
-            "Use a match with a typed case - case n: Int => - which checks the type before using the value, instead of asInstanceOf.",
+            "Use a match with a typed case - case ...: Int => - which checks the type before using the value, instead of asInstanceOf.",
             """
             value match {
               case n: Int => println(n + 1)

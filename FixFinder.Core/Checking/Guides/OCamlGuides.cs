@@ -74,7 +74,7 @@ internal static class OCamlGuides
         Compile(@"^Unbound constructor",
             "A word with a capital letter on its own - Some, None, Red - is a constructor: one of the forms a type's values take, " +
             "declared with type. OCaml knows no constructor of this name here.",
-            "Check the spelling against the type that declares it, or declare it: type colour = Red | Green.",
+            "Check the spelling against the type that declares it, or declare it in a type.",
             """
             type colour = Red | Green
 
@@ -257,7 +257,7 @@ internal static class OCamlGuides
             "The items of an array or a string are numbered from 0, so one of 3 items has positions 0, 1 and 2. This line asks for a " +
             "position outside that - often because for i = 0 to Array.length a goes one too far: OCaml's for counts up to and " +
             "including its last number.",
-            "Loop to Array.length a - 1, or go through the items with Array.iter.",
+            "Loop to Array.length of the array, less 1, or go through the items with Array.iter.",
             """
             let marks = [| 70; 80; 90 |]
 
@@ -270,7 +270,7 @@ internal static class OCamlGuides
 
         Raised("Failure",
             "List.hd takes the first item of a list and List.tl the rest - and an empty list has neither, so the program stops.",
-            "Match on the list instead: | [] -> for the empty list, and | first :: rest -> for one with items.",
+            "Match on the list instead: | [] -> for the empty list, and a case with :: for one with items, its first item and the rest.",
             """
             let first_or_zero marks =
               match marks with
@@ -345,7 +345,8 @@ internal static class OCamlGuides
 
         Raised("Failure",
             "The program called failwith - itself, or inside a function it used - which stops it with the message given.",
-            "Read the message and what led to it, and handle that case before failwith is reached - or catch it with try ... with Failure message ->.",
+            "Read the message and what led to it, and handle that case before failwith is reached - or catch it with try ... with " +
+            "Failure.",
             """
             let checked mark = if mark < 0 then failwith "a mark cannot be negative" else mark
 

@@ -44,7 +44,7 @@ internal static class EveryLanguagePatternGuides
             "with the stop giving back 0, makes every answer 0.",
             "A function that never stops calls itself until the language runs out of room for the calls - RecursionError in Python, " +
             "StackOverflowError in Java, a crash in C. One that stops with 0 gives back 0 for every n, with no error to say so.",
-            "Make each call move n towards the stop, stop at the number or past it, and give back 1 where a product stops.",
+            "Make each call move the number towards the stop, stop at the number or past it, and give back 1 where a product stops.",
             example);
 
     private static GuideEntry NewNodeLost(string id, string example) =>
@@ -54,7 +54,7 @@ internal static class EveryLanguagePatternGuides
             "cannot be changed from inside the call it was given to. Written as insert(node.left, value) on its own, the new node is " +
             "made and lost.",
             "Nothing below the first node is ever added: a tree of 50, 30, 70, 20 and 40 prints only 50, with no error to say so.",
-            "Give the field what the call gives back: node.left = insert(node.left, value).",
+            "Give the field what the call gives back, with the field on the left of =.",
             example);
 
     private static GuideEntry VisitedNeverAdded(string id, string example) =>
@@ -78,9 +78,9 @@ internal static class EveryLanguagePatternGuides
             "The calls never stop: the program runs until it has no room left for them and stops with an error, or runs on " +
             "without an answer. Halving any list that is not empty comes down to one item, so the function never finishes for any " +
             "of them.",
-            "Stop at one item as well as none - a list of one item is in order already - or, for a range, at one place: lo >= hi " +
-            "when both ends are in it, hi - lo <= 1 when hi is one past its end. Where a function is written as clauses, add one " +
-            "for a list of one item.",
+            "Stop at one item as well as none - a list of one item is in order already - or, for a range, at one place: when the low end " +
+            "reaches the high end, if both ends are in the range, or comes within one of it, if the high end is one past the range. " +
+            "Where a function is written as clauses, add one for a list of one item.",
             example);
 
     private static GuideEntry PartitionDropsEqual(string id, string example) =>
@@ -91,9 +91,8 @@ internal static class EveryLanguagePatternGuides
             "pivot itself is put back, so any other item equal to it never is.",
             "A list that holds a value more than once does not come back sorted: the copies of a repeated value go missing - or, " +
             "where the sort writes its answer over the list, what was there before is left in their places.",
-            "Keep the items equal to the pivot in one of the parts - x >= pivot for the items above it - when the parts are drawn " +
-            "from the items other than the pivot, so the pivot is not among them; or give them a part of their own, put back " +
-            "beside the pivot.",
+            "Keep the items equal to the pivot in one of the parts - >= the pivot for the items above it - when the parts are drawn from " +
+            "the items other than the pivot, so the pivot is not among them; or give them a part of their own, put back beside the pivot.",
             example);
 
     private static GuideEntry PathFromWrongEnd(string id, string example) =>
@@ -104,7 +103,8 @@ internal static class EveryLanguagePatternGuides
             "what is kept for the next place itself - dist[next] + length - not to the length to the place the edge comes from.",
             "The length of a way through the place the search is at is never worked out, so the lengths found are wrong: a place " +
             "can keep the length it started with, or the length of one edge alone, however the graph is joined.",
-            "Start the sum from the place the edge comes from: dist[node] + length, or the length the search took with that place.",
+            "Start the sum from the place the edge comes from: its distance plus the edge's length, or the length the search took with " +
+            "that place.",
             example);
 
     private static GuideEntry PathPartsDontMeet(string id, string example) =>
@@ -115,7 +115,7 @@ internal static class EveryLanguagePatternGuides
             "from i to j.",
             "On a graph whose every edge goes both ways at the same length the two are the same, and the answer happens to be " +
             "right; on any graph whose edges go one way, the lengths found are wrong - a place can be left unreached.",
-            "Write the second part from k to j: dist[i][k] + dist[k][j].",
+            "Write the second part from the place in between to the end, so the two parts meet there.",
             example);
 
     private static GuideEntry PathLengthNotKept(string id, string example) =>
@@ -126,7 +126,7 @@ internal static class EveryLanguagePatternGuides
             "edge - edge[2], weight_by_edge[u, v] - where its length was, not in dist[v].",
             "dist never changes, so every place but the start keeps the length it started with - infinity, or the " +
             "big number standing for it - and each pass only writes over the edges' own lengths; the search ends having found no way to anywhere.",
-            "Keep the smaller length as the place's own: dist[v] = min(dist[u] + length, dist[v]).",
+            "Keep the smaller length as the place's own: the smaller of the length it has and the one through the edge, with min.",
             example);
 
     private static GuideEntry MatchMovesOne(string id, string example) =>
@@ -138,7 +138,7 @@ internal static class EveryLanguagePatternGuides
             "sequence's item, already matched, is still there to be matched again.",
             "One item can be counted in more than one match, so the length found can be too long; for a common substring, whose " +
             "matches must follow one another, it can come out too short.",
-            "Move past both items on a match: table[i - 1][j - 1] + 1, or lcs(a[1:], b[1:]).",
+            "Move past both items on a match: one more than the answer for both shorter lists.",
             example);
 
     private static GuideEntry MatchCharged(string id, string example) =>
@@ -148,7 +148,7 @@ internal static class EveryLanguagePatternGuides
             "1][j], table[i][j - 1], table[i - 1][j - 1]). Where they are equal they need no edit, and the distance goes on from " +
             "past both as it is: table[i - 1][j - 1]. Here the match adds 1 as well, as if equal items had to be replaced.",
             "Every match costs as much as an edit, so the distance can come out too large: kitten to sitting gives 7 where 3 is right.",
-            "Charge nothing for a match: table[i - 1][j - 1], or levenshtein(source[1:], target[1:]).",
+            "Charge nothing for a match: take the answer for the two shorter texts as it is, adding nothing.",
             example);
 
     private static GuideEntry TwoStepsOneAsked(string id, string example) =>
@@ -159,7 +159,7 @@ internal static class EveryLanguagePatternGuides
             "all. Here it asks only about the next node: if hare.successor is None.",
             "On a list that does not loop - one of four nodes is enough - the hare lands on nothing, and asking for its next node " +
             "fails: Python's AttributeError, Java's NullPointerException, Go's nil pointer dereference.",
-            "Ask about the hare itself first: if hare is None or hare.successor is None.",
+            "Ask whether the one that moves two steps is there itself before asking for the node after it.",
             example);
 
     private static GuideEntry PlaceNotTakenAway(string id, string example) =>
@@ -174,7 +174,7 @@ internal static class EveryLanguagePatternGuides
             "reading its first item fails - Python's IndexError, Java's IndexOutOfBoundsException, Rust's index out of bounds - " +
             "or, where a missing item reads as nothing, it calls itself until the stack runs out - JavaScript's RangeError - or " +
             "past the time it was given, as Lua's and PowerShell's did.",
-            "Take away the items up to the pivot: kth(above, k - num_lessoreq).",
+            "Take away the items up to the pivot from the position asked for, when looking among the items above it.",
             example);
 
     private static GuideEntry SumNeverStartedAgain(string id, string example) =>
@@ -186,7 +186,7 @@ internal static class EveryLanguagePatternGuides
             "item so far.",
             "It gives the largest sum of the list's first items, not of any run of them: 4 for 4, -5, 2, 1, -1, 3, where the " +
             "run 2, 1, -1, 3 makes 5, and 2 for -2, 1, -3, 4, -1, 2, 1, -5, 4, where 4, -1, 2, 1 makes 6.",
-            "Start the run again when its sum falls below nothing: max_ending_here = max(0, max_ending_here + x).",
+            "Start the run again when its sum falls below nothing: the larger of 0 and the run's sum with the item added.",
             example);
 
     private static GuideEntry AnyInsteadOfAll(string id, string example) =>
@@ -196,7 +196,7 @@ internal static class EveryLanguagePatternGuides
             "whatever the others do. Here the test asks any: any(n % p > 0 for p in primes).",
             "With no primes found yet, any of none is false, so the first prime, 2, is never kept, nor anything after it: the " +
             "search finds no primes at all. Started with 2, it kept every number from 3 to 10 - 4 because 3 does not divide it.",
-            "Ask that every one leaves a remainder: all(n % p > 0 for p in primes).",
+            "Ask that every one leaves a remainder, not just one of them.",
             example);
 
     private static GuideEntry XorInsteadOfAnd(string id, string example) =>
@@ -207,7 +207,7 @@ internal static class EveryLanguagePatternGuides
             "bit below it.",
             "n ^ (n - 1) is never 0 once n is above 0 - 6 becomes 3, then 1, and 1 ^ 0 is 1 again - so a loop waiting for n to " +
             "reach 0 never ends, and the count is never printed.",
-            "Clear the lowest set bit with and: n &= n - 1.",
+            "Clear the lowest set bit with and: the number and the number less 1.",
             example);
 
     private static GuideEntry EuclidPairNotMoved(string id, string example) =>
@@ -218,7 +218,7 @@ internal static class EveryLanguagePatternGuides
             "The search stops when the second number is 0, and it is given back as it was, so it never is: a % b is below b, " +
             "and taking the remainder by b again changes nothing - gcd(35, 21) goes on as gcd(14, 21) for ever. A call runs " +
             "until the stack runs out - Python's RecursionError, Java's StackOverflowError - and a loop never ends.",
-            "Go on with the number divided by and the remainder: gcd(b, a % b).",
+            "Go on with the number divided by and the remainder, in that order.",
             example);
 
     private static GuideEntry BracketsLeftOpen(string id, string example) =>
@@ -228,7 +228,7 @@ internal static class EveryLanguagePatternGuides
             "At the end every bracket opened must have been closed - the count must be 0. Here the end says yes whatever the " +
             "count is.",
             "Brackets opened and never closed are said to be valid: ((, ((() and ( all come out valid, though )( is caught.",
-            "Ask at the end that nothing is left open: return depth == 0.",
+            "Ask at the end that nothing is left open: give back whether the count of open brackets is 0.",
             example);
 
     private static GuideEntry DigitsWrittenBackwards(string id, string example) =>
@@ -240,7 +240,7 @@ internal static class EveryLanguagePatternGuides
             "The digits come out backwards: 31 in base 16 as F1 where 1F is right, 41 in base 2 as 100101 where 101001 is, and " +
             "3005 in base 16 as DBB where BBD is. A number whose digits read the same both ways comes out right - 8227 in base " +
             "18 is 1771 either way - which can hide it.",
-            "Put each digit in front: result = alphabet[i] + result.",
+            "Put each digit in front of what is written so far, not after it.",
             example);
 
     private static GuideEntry OperandsTakenBackwards(string id, string example) =>
@@ -250,7 +250,7 @@ internal static class EveryLanguagePatternGuides
             "left-hand one - 10 2 - is 10 - 2. Here the value taken first is used on the left.",
             "Adding and multiplying come out right whichever way round they go; subtracting and dividing come out turned round: " +
             "10 2 - 3 - gives 11 where 5 is right, and 2 3 4 * - gives 10 where -10 is.",
-            "Use the value taken first on the right: op(token, b, a) - or name it so, taking b off first and then a.",
+            "Use the value taken off first as the right-hand one - or name them so, in the order they are taken off.",
             example);
 
     private static GuideEntry LoopOneShort(string id, string example) =>
@@ -262,7 +262,7 @@ internal static class EveryLanguagePatternGuides
             "Each row comes out one number short, and the next row, built from it, reads past its end: Python's IndexError, " +
             "Java's IndexOutOfBoundsException, C++'s out_of_range. Where a missing number reads as 0 or nothing, the rows print " +
             "one short - 1|1|1 1|1 2 1|1 3 3 1 where 1|1 1|1 2 1|1 3 3 1|1 4 6 4 1 is right - or, in JavaScript, as NaN.",
-            "Go up to r as well: range(0, r + 1).",
+            "Go up to the last number as well: a range's end is not in it, so give it one past.",
             example);
 
     private static GuideEntry LastFactorDropped(string id, string example) =>
@@ -272,7 +272,7 @@ internal static class EveryLanguagePatternGuides
             "a prime: it is its own last factor. Here, when no factor is found, nothing is given back.",
             "Every number loses its last prime - 12 comes out as 2 2 where 2 2 3 is right, 60 as 2 2 3, 100 as 2 2 5 - and a " +
             "prime such as 13 or 97 has no factors at all.",
-            "Give back the number itself when no factor is found: return [n].",
+            "Give back the number itself, in a list of its own, when no factor is found.",
             example);
 
     private static GuideEntry EmptyChoiceMissing(string id, string example) =>
@@ -294,7 +294,7 @@ internal static class EveryLanguagePatternGuides
             "Python's flatten is a generator, and calling it only makes a generator object: five came out where 1 2 3 4 5 is " +
             "right. Where the function goes through what it is given, the item - or a list holding just it - goes back in for " +
             "ever, until the stack runs out: Java's StackOverflowError, Ruby's stack level too deep.",
-            "Give back the item itself: yield x.",
+            "Give back the item itself, with yield.",
             example);
 
     private static GuideEntry SubsetsWithoutFirstDropped(string id, string example) =>
@@ -304,7 +304,7 @@ internal static class EveryLanguagePatternGuides
             "item put in front. Here only the second half is given back: the rest's own subsets are left out.",
             "Each call gives back as many subsets as the call below it, and the one at the bottom gives back one, the empty set " +
             "- so the subsets of 1 2 3 come out as [1 2 3] alone, where there are 8.",
-            "Give back the rest's subsets too: return rest_subsets + [[first] + subset for subset in rest_subsets].",
+            "Give back the rest's subsets too: those without the first item, and each of them with the first item put in front.",
             example);
 
     private static GuideEntry RootGuessNotSquared(string id, string example) =>
@@ -314,7 +314,7 @@ internal static class EveryLanguagePatternGuides
             "of the number. Here the guess itself is tested against the number, abs(x - guess), not its square.",
             "The guess heads for the square root, which is not near the number unless the number is near 1 - for 2, the root " +
             "1.414 stays 0.586 away - so the test is never passed and the loop never ends.",
-            "Test the guess's square: abs(x - guess * guess) > epsilon.",
+            "Test the guess's square against the number, not the guess itself.",
             example);
 
     private static GuideEntry PreviousNeverMoved(string id, string example) =>
@@ -325,7 +325,7 @@ internal static class EveryLanguagePatternGuides
             "moved on, so it stays nothing.",
             "Every node is pointed back at nothing, and the reversed list given back is empty: reversing 1, 2, 3 gives nothing at " +
             "all.",
-            "Move the one before on, before going to the next node: prevnode = node.",
+            "Move the one before on to the node, before going to the next node.",
             example);
 
     private static GuideEntry TakenFromEmpty(string id, string example) =>
@@ -337,8 +337,7 @@ internal static class EveryLanguagePatternGuides
             "Searching for something that cannot be reached, the next take finds the queue empty and fails - Python's pop from an " +
             "empty deque, Java's NoSuchElementException, Go's index out of range - or, where a missing item reads as nothing, the " +
             "loop goes round for ever.",
-            "Make the loop ask: while queue:, while (!queue.isEmpty()) - and give back what the search finds when it ends with " +
-            "nothing, return false, after it.",
+            "Make the loop ask whether anything is left to take - and give back what the search finds when it ends with nothing after it.",
             example);
 
     private static GuideEntry BestOverwritten(string id, string example) =>
@@ -350,7 +349,7 @@ internal static class EveryLanguagePatternGuides
             "longest.",
             "The best can go down as well as up, so the answer is whatever was written last under that test - for lis on 4, 1, 5, " +
             "3, 7, 6, 2, 2 where 3 is right.",
-            "Keep the better of the two: longest = max(longest, length + 1).",
+            "Keep the better of the two: the larger - or the smaller - of the best so far and the new value, with max or min.",
             example);
 
     private static GuideEntry ComparisonsOfOneNumber(string id, string example) =>
@@ -361,8 +360,8 @@ internal static class EveryLanguagePatternGuides
             "adds nothing, as every score of 50 or more is over 40 - often a range with one side facing the wrong way.",
             "The test does not decide what it looks as if it decides: code meant to run sometimes runs never or always, and a " +
             "range meant to be checked is not.",
-            "Write a range with each side facing in - mark >= 0 and mark <= 100 - ask for neither of two values with and - " +
-            "answer != 1 and answer != 2 - and take out a half that adds nothing.",
+            "Write a range with each side facing in - >= the low end and <= the high end - ask for neither of two values with two != " +
+            "joined by and, and take out a half that adds nothing.",
             example);
 
     private static GuideEntry FilledNeverRead(string id, string example) =>
@@ -372,8 +371,7 @@ internal static class EveryLanguagePatternGuides
             "it was given, where the one it built was meant.",
             "All the work of filling it is thrown away, and whoever called the function gets something else - often what it " +
             "passed in, unchanged.",
-            "Give back or use the one that was filled - return result where return marks was written - or, if it is not " +
-            "needed, take it out.",
+            "Give back or use the one that was filled, in place of the one that was not - or, if it is not needed, take it out.",
             example);
 
     private static GuideEntry StopsAfterTheFirstItem(string id, string example) =>
@@ -397,7 +395,7 @@ internal static class EveryLanguagePatternGuides
         GuideFor([id], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             example);
 
     private static GuideEntry CountOutOfStep(string id, string example) =>
@@ -425,7 +423,8 @@ internal static class EveryLanguagePatternGuides
         GuideFor([id], "A not-found answer used as a position",
             "The function answers -1 when it finds nothing, a promise every caller has to keep in mind. Here a caller reads a list at its answer with nothing checking for -1 first.",
             "When the item is not there, -1 is used as a position: depending on the language it reads the last item as if it had been found, gives nothing, or stops the program.",
-            "Check the answer before using it - if place >= 0 - or have the function answer with nothing, such as None or null, that a caller cannot use as a position by mistake.",
+            "Check the answer before using it - that it is 0 or more - or have the function answer with nothing, such as None or null, " +
+            "that a caller cannot use as a position by mistake.",
             example);
 
     private static GuideEntry Overwritten(string id, string example) =>
@@ -448,7 +447,7 @@ internal static class EveryLanguagePatternGuides
             "The call given an empty list reads a first item that is not there: Python's unpacking or index fails, Java's index " +
             "is out of bounds, Ruby's and Lua's arithmetic meets nil - and where a missing item reads as nothing, as in Perl and " +
             "PowerShell, the calls go on and on: Perl warns of deep recursion.",
-            "Stop when no items are left, before the first item is read: if total < 0 or not coins: return 0.",
+            "Stop when no items are left, before the first item is read, giving back the answer for none.",
             example);
 
     private static GuideEntry ExactFitLeftOut(string id, string example) =>
@@ -459,7 +458,7 @@ internal static class EveryLanguagePatternGuides
             "out: whatever fills the room exactly is never taken.",
             "A best answer that fills some room exactly is missed, so the answer can come out wrong - too small for a knapsack; " +
             "for the fewest coins making an amount, no way at all, since every way ends with a coin equal to what is left.",
-            "Let in what fits exactly: w <= j.",
+            "Let in what fits exactly: <= rather than <.",
             example);
 
     private static GuideEntry MemoNeverKept(string id, string example) =>
@@ -490,8 +489,9 @@ internal static class EveryLanguagePatternGuides
             "and a loop that runs while the ends are equal then reads the list there. Where whole numbers stop at 2147483647, adding " +
             "the two ends before halving them can go past that for a very long list.",
             "For an item that is not in the list the program hangs, runs out of stack, or reads past the end of the list.",
-            "Move past the middle - low = mid + 1, high = mid - 1 - and keep where the high end starts, how it moves and the loop's " +
-            "condition in step: hi = length with hi = mid and lo < hi, or hi = length - 1 with hi = mid - 1 and lo <= hi.",
+            "Move past the middle - one beyond it at the low end, one before it at the high end - and keep where the high end starts, " +
+            "how it moves and the loop's condition in step: a high end starting at the length moves onto the middle, and the loop runs " +
+            "while low < high; one starting at the length less one moves to one before the middle, and the loop runs while low <= high.",
             example);
 
     private static GuideEntry WrongValueUsed(string id, string example) =>
@@ -536,7 +536,7 @@ internal static class EveryLanguagePatternGuides
             "matching i from the other end is length - 1 - i, the last one when i is 0. length - i is one further: on the first pass " +
             "it asks for position 5 of \"level\", which is not there, and every pass after it compares the wrong two letters.",
             "A palindrome check says \"level\" is not one, or the program stops with an index error, depending on the language.",
-            "Count from the other end with length - 1 - i.",
+            "Count from the other end: the length, less 1, less the position.",
             example);
 
     private static GuideEntry MirrorIndexFromOne(string id, string example) =>
@@ -546,7 +546,7 @@ internal static class EveryLanguagePatternGuides
             "it is position 4 of \"level\", the one before the last, and once i reaches the length it is 0, before the first.",
             "A palindrome check says \"level\" is not one, and a list or text turned round leaves out its first item. Lua finds " +
             "nothing at position 0 and carries on; a Fortran array stops the program there.",
-            "Count from the other end with length - i + 1.",
+            "Count from the other end: the length, less the position, plus 1.",
             example);
 
     public static IReadOnlyList<GuideEntry> All { get; } =

@@ -306,7 +306,7 @@ internal static class PythonGuides
             "A for loop goes through the items of a collection - a list, a string, a range. This value has no items to go " +
             "through: it may be a single number, or None. To repeat something n times, loop over range(n).",
             "The line crashes every time it runs.",
-            "Loop over a list, a string or range(n) - for a count, range(count) - and check the value is not None.",
+            "Loop over a list, a string or a range - range() of a count - and check the value is not None.",
             """
             for i in range(count):
                 print(i)
@@ -351,7 +351,7 @@ internal static class PythonGuides
             "pop() takes an item off a list - or off a deque, with pop() or popleft() - and there has to be an item there to take. " +
             "Here the list was empty when pop() ran: every item had been taken already, or none was ever added.",
             "The program stops at this line with IndexError: pop from empty list.",
-            "Check that it has items first - if items: - or loop while it has them: while items: item = items.pop().",
+            "Check that it has items first, with if and the list's name - or loop while it has them, with while.",
             """
             stack = [3, 5, 8]
             while stack:
@@ -363,7 +363,7 @@ internal static class PythonGuides
             "The items in a list are numbered from 0, not 1. A list of three items has items 0, 1 and 2, so asking for item 3 " +
             "goes past the end. A loop that counts one step too far does this on its last pass.",
             "The program crashes as soon as the index goes out of range - often on the last pass of a loop.",
-            "Loop over the items directly, use range(len(items)), or check the index is less than len(items) first.",
+            "Loop over the items directly, use range(len(...)), or check the index is less than the list's len() first.",
             """
             for i in range(len(items)):
                 print(items[i])
@@ -373,7 +373,7 @@ internal static class PythonGuides
             "A dictionary finds each value by its key, like a word in a glossary. This key is not in the dictionary: it may be " +
             "spelt differently, in different capitals, of a different kind - the text \"1\" is not the number 1 - or not added yet.",
             "The line crashes whenever the key is missing.",
-            "Use dictionary.get(key, default), check with `if key in dictionary`, or add the key first.",
+            "Use get with a default, check with in first, or add the key first.",
             """
             price = prices.get("apple", 0)
             """),
@@ -449,7 +449,7 @@ internal static class PythonGuides
             "A for loop keeps track of where it is in a dictionary or set. Adding or removing items while the loop is going " +
             "muddles that up, so Python stops. Loop over a copy instead.",
             "Python stops the loop with an error, because it can no longer tell which items it has seen.",
-            "Loop over a copy - list(d.keys()) - or build a new collection instead of changing the one being looped over.",
+            "Loop over a copy - list() of its keys - or build a new collection instead of changing the one being looped over.",
             """
             for key in list(stock.keys()):
                 if stock[key] == 0:
@@ -479,7 +479,7 @@ internal static class PythonGuides
             "next() takes the next item from something that hands out items one at a time. There were no items left, so " +
             "there was nothing to take. A for loop handles this for you by simply stopping.",
             "The program crashes, or inside a generator the loop ends early without saying why.",
-            "Pass a default to next(iterator, None), or loop with for instead.",
+            "Pass next a default, such as None, after the iterator - or loop with for instead.",
             """
             first = next(iter(items), None)
             """),

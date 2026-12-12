@@ -175,7 +175,7 @@ internal static class PerlGuides
         Stopped(@"^Can't call method ""\w+"" on an undefined value",
             "A method was called on a variable that holds undef - nothing - because it was never given an object, or was given what a " +
             "search returned when it found nothing.",
-            "Check the variable holds an object before calling a method on it: if (defined $student) { ... }.",
+            "Check the variable holds an object before calling a method on it, with defined.",
             """
             use strict;
             use warnings;
@@ -191,7 +191,7 @@ internal static class PerlGuides
         Stopped(@"^Can't call method ""\w+"" on unblessed reference",
             "A method was called on a plain hash or array reference, not an object made from a class - so it has no methods. Its values " +
             "are reached with -> and brackets instead.",
-            "Read the value with $student->{name}, or make the object from its class with new.",
+            "Read the value with -> and the key in braces, or make the object from its class with new.",
             """
             use strict;
             use warnings;
@@ -202,7 +202,7 @@ internal static class PerlGuides
 
         Stopped(@"^Can't use an undefined value as an? (?:ARRAY|HASH|SCALAR|CODE) reference",
             "A variable that holds undef - nothing - was used as a reference to a list or a hash, so there was nothing to look in.",
-            "Give the variable a reference first - my $marks = []; for a list, or {} for a hash.",
+            "Give the variable a reference first - [] for a list, or {} for a hash.",
             """
             use strict;
             use warnings;
@@ -213,7 +213,7 @@ internal static class PerlGuides
 
         Stopped(@"^Not an? (?:ARRAY|HASH|CODE|SCALAR) reference",
             "A reference to one kind of thing was used as another - a hash reference as a list, say - so Perl could not follow it.",
-            "Use the reference as what it is: @$list for a list reference, %$hash or $hash->{key} for a hash reference.",
+            "Use the reference as what it is: @$ before its name for a list reference, %$ or -> and a key in braces for a hash reference.",
             """
             use strict;
             use warnings;
@@ -225,7 +225,7 @@ internal static class PerlGuides
         Warned(@"^Use of uninitialized value",
             "A variable holding undef - nothing - was used as a value: one never given one, a key a hash does not have, or a position past " +
             "the end of a list. Perl uses it as 0, or as empty text.",
-            "Give the variable a value before this line, or check it is defined first: defined $age.",
+            "Give the variable a value before this line, or check it is defined first, with defined.",
             """
             use strict;
             use warnings;
@@ -304,7 +304,7 @@ internal static class PerlGuides
 
         Warned(@"^Odd number of elements in hash assignment",
             "A hash is filled from pairs - a key, then its value - and this list has one too few or one too many, so a key has no value.",
-            "Give every key a value, and write the pairs with => to see them: (Ada => 36, Bob => 41).",
+            "Give every key a value, and write the pairs with => to see them.",
             """
             use strict;
             use warnings;
@@ -344,7 +344,7 @@ internal static class PerlGuides
 
         Warned(@"^Scalar value @\w+\[.*\] better written as",
             "One item of a list is written with $, not @: $marks[0]. @marks[0] asks for a slice - a list of items - that has one item in it.",
-            "Write one item as $marks[0].",
+            "Write one item with $ in front, not @: $, the array's name, then its position in [ ].",
             """
             use strict;
             use warnings;
@@ -356,7 +356,7 @@ internal static class PerlGuides
         Warned(@"^length\(\) used on @",
             "length counts the characters of text, so given an array it counts the digits of the array's count - 2 for an array of " +
             "12 items. Perl's own suggestion, scalar(@marks), is the count.",
-            "Count an array's items with scalar(@marks).",
+            "Count an array's items with scalar( ) round it.",
             """
             use strict;
             use warnings;

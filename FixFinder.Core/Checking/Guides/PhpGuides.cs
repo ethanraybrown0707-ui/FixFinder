@@ -98,7 +98,7 @@ internal static class PhpGuides
         Thrown("TypeError", @"^Unsupported operand types",
             "Arithmetic needs numbers on both sides, and one side is text that is not a number - or an array, or null - which PHP 8 " +
             "will not use as one.",
-            "Turn the text into a number yourself, and check that it is one: is_numeric($typed) says whether it is.",
+            "Turn the text into a number yourself, and check that it is one: is_numeric says whether it is.",
             """
             <?php
             $typed = "5";
@@ -131,7 +131,7 @@ internal static class PhpGuides
         Thrown("Warning", @"^Undefined array key",
             "This asks an array for a key it does not have - a name that was never put in, or a position past the end, as positions " +
             "start at 0. PHP warns, and uses null in its place.",
-            "Check the key is there first - isset($ages[\"Bob\"]) or array_key_exists - or give a value to use instead: $ages[\"Bob\"] ?? 0.",
+            "Check the key is there first - isset or array_key_exists - or give a value to use instead with ??.",
             """
             <?php
             $ages = ["Ada" => 36];
@@ -151,7 +151,7 @@ internal static class PhpGuides
         Thrown("Warning", @"^foreach\(\) argument must be of type array",
             "foreach goes through the items of an array, and the value given to it is not an array - often null, from a variable or a " +
             "function that gave nothing back.",
-            "Check what the value is before the loop, or give it an empty array to start from: $marks = [];.",
+            "Check what the value is before the loop, or give it an empty array, [], to start from.",
             """
             <?php
             $marks = [70, 80];
@@ -173,7 +173,7 @@ internal static class PhpGuides
         Thrown("Error", @"^Undefined constant",
             "PHP read a name with no $ and no brackets as a constant, and there is no constant by that name. Often it is a variable " +
             "missing its $, or an object's property written with . - PHP reaches a property with ->, and . joins text.",
-            "Put the $ before a variable's name, or reach a property with ->: $student->name.",
+            "Put the $ before a variable's name, or reach a property with ->.",
             """
             <?php
             class Student {
@@ -186,7 +186,7 @@ internal static class PhpGuides
         Thrown("Warning", @"^Array to string conversion",
             "An array was joined to text, or echoed, and an array cannot become text: PHP writes the word Array in its place, and " +
             "carries on.",
-            "Join its items into text first - implode(\", \", $marks) - or print it whole with print_r($marks).",
+            "Join its items into text first with implode - or print it whole with print_r.",
             """
             <?php
             $marks = [70, 80];
@@ -200,7 +200,7 @@ internal static class PhpGuides
                 "Every PHP variable's name starts with $. Without it, PHP reads the name as a constant - a name for a value that never " +
                 "changes - and a constant cannot be given a value with =.",
                 NothingRuns,
-                "Put the $ before the variable's name: $total = ....",
+                "Put the $ before the variable's name.",
                 """
                 <?php
                 $marks = [70, 80];
@@ -235,7 +235,7 @@ internal static class PhpGuides
                 "Inside a method, $count is a variable of the method's own, made fresh each time it runs - not the object's property " +
                 "called $count. A method reaches its object's property as $this->count.",
                 CarriesOn,
-                "Write $this->count wherever the method means the object's property.",
+                "Write $this-> before the property's name wherever the method means the object's property.",
                 """
                 <?php
                 class Counter {
