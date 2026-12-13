@@ -3490,7 +3490,9 @@ from `.github/workflows/tests.yml`. On commit 3fd5326 (run 46325290499) there we
 That is 130,769 test cases a run. Since commit 52d8512 the dotnet test job also installs Erlang/OTP 29.0.6 and Elixir
 1.20.4, with erlef/setup-beam; before, the runner had neither, and the tests that run them passed over. On run
 49023249599, of commit b09cf7c, all 87 of the Erlang and Elixir live tests passed: 85 ran a program, most taking 8 to 14
-seconds, and the other 2 check that a program is not run. The job's 133,567 test cases all passed. By folder of `FixFinder.Tests`, from the dotnet test job:
+seconds, and the other 2 check that a program is not run. The job's 133,567 test cases all passed. On run 49159785857,
+of commit 32f7148, its 135,852 test cases all passed, in a job of 53 minutes 15 seconds. By folder of
+`FixFinder.Tests`, from the dotnet test job of commit 3fd5326:
 
 | Folder | Test cases | Classes | What they test |
 |---|---:|---:|---|
