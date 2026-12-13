@@ -211,6 +211,69 @@ public sealed class PageDrawingTests : IDisposable
     }
 
     [Fact]
+    public void ElementsWrittenAlikeMeasuredTheSameAtOneSizeSayThatSizeOnce()
+    {
+        var source = Written();
+        var faint = Element("b", text: "Contents", alike: 3);
+        var measured = new LowContrast(faint, 4.26, 4.5, "#527bbd", "#ffffff");
+        var drawn = new DrawnPage(source.Path, "Edge", [
+            At(Desktop) with { LowContrast = [measured, measured, measured] },
+            At(Phone) with { LowContrast = [measured, measured] },
+        ], 0, []);
+
+        var finding = Assert.Single(DrawnPageChecks.Check(drawn, source));
+
+        Assert.Contains("at desktop (1920×1080) and phone (390×844) #527bbd on #ffffff, 4.26 to 1 - WCAG 2.2", finding.Message);
+    }
+
+    [Fact]
+    public async Task AtATabletsAndAPhonesSizeTheFadingScrollbarIsNotInThePicture()
+    {
+        if (Browsers.Find() is not { } browser) return;
+        var page = Save("index.html", """
+            <!doctype html>
+            <html lang="en">
+            <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Long</title></head>
+            <body style="margin: 0; background: #ffffff"><p style="max-width: 200px">Top</p><div style="height: 5000px"></div></body>
+            </html>
+            """);
+
+        var drawn = await PageDrawing.DrawAsync(browser, page, new Dictionary<ScreenSize, byte[]>(), CancellationToken.None);
+
+        foreach (var size in drawn.Sizes.Where(size => size.Size.IsMobile))
+        {
+            var picture = PngPixels.Read(size.FirstScreen!)!;
+            for (var row = 0; row < picture.Height; row++)
+            {
+                for (var column = picture.Width - 8; column < picture.Width; column++)
+                {
+                    var at = (row * picture.Width + column) * 4;
+                    Assert.Equal([255, 255, 255], picture.Rgba.AsSpan(at, 3).ToArray());
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task LinksWrappedOntoTwoLinesAreNotSaidToBeDrawnOverEachOther()
+    {
+        if (Browsers.Find() is not { } browser) return;
+        var links = string.Join(",\n", Enumerable.Range(1, 40).Select(number => $"<a href=\"page{number}.html\">git-command-number-{number}(1)</a>"));
+        var page = Save("index.html", $"""
+            <!doctype html>
+            <html lang="en">
+            <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Commands</title></head>
+            <body><p style="max-width: 300px">See {links}.</p></body>
+            </html>
+            """);
+
+        var drawn = await PageDrawing.DrawAsync(browser, page, new Dictionary<ScreenSize, byte[]>(), CancellationToken.None);
+
+        Assert.All(drawn.Sizes, size => Assert.Null(size.Problem));
+        Assert.DoesNotContain(DrawnPageChecks.Check(drawn, SourceFile.Read(page)!), finding => finding.CheckId == DrawnPageChecks.ControlsOverlap);
+    }
+
+    [Fact]
     public void TheNotesSayHowItWasDrawnAndWhereThePicturesAreKept()
     {
         var source = Written();

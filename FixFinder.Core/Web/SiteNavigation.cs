@@ -5,15 +5,16 @@ using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Web;
 
-/// <summary>What reading a site's navigation found: the findings, how many pages were read, and the page clicks were counted from.</summary>
-public sealed record NavigationRead(IReadOnlyList<AnalysisFinding> Findings, int PagesRead, string StartPage, bool PagesLeftOut);
+/// <summary>What reading a site's navigation found: the findings, how many pages were read, the page clicks were counted from, and the site's folder.</summary>
+public sealed record NavigationRead(IReadOnlyList<AnalysisFinding> Findings, int PagesRead, string StartPage, bool PagesLeftOut, string SiteFolder);
 
 /// <summary>
 /// How someone moves through a site, read from its pages' links without a browser: pages no page links to, or that no
 /// series of links reaches from the start page; pages many clicks deep; links to a part of a page that has no such part,
 /// links that go nowhere, and forms sent to a page that is not there; the same page named differently in the site's
-/// navigation; and pages with no link out. The site is the folder of the page checked, and the folders in it; its start
-/// page is the folder's index.html, or the page checked when there is none.
+/// navigation; and pages with no link out. The site is the folder of the page checked, and the folders in it - or, when its
+/// pages link to pages in a folder above it, up to <see cref="FoldersUpReached"/> folders up, the folder holding them all;
+/// its start page is that folder's index.html, or the page checked when there is none.
 /// </summary>
 /// <remarks>
 /// Only links written in the pages are read. A script can move to a page, or make a link, that this reading does not see -
@@ -45,6 +46,12 @@ public static class SiteNavigation
     /// <summary>The most pages read, and how many folders down from the site's own.</summary>
     public const int MostPages = 300, DeepestFolder = 4;
 
+    /// <summary>
+    /// How many folders above the page checked the site reaches when its pages link to pages there - as a page in
+    /// docs/commands linking to ../configuring-npm/folders.html makes docs the site's folder.
+    /// </summary>
+    public const int FoldersUpReached = 2;
+
     private static readonly HashSet<string> FoldersPassedOver = new(StringComparer.OrdinalIgnoreCase) { "node_modules", "bin", "obj", "packages", "vendor" };
 
     /// <summary>One page of the site: its file, what it holds, and the links in it.</summary>
@@ -61,14 +68,22 @@ public static class SiteNavigation
     /// <summary>Reads the site the page checked is in, and gives back what its navigation shows - nothing for a page that is not HTML.</summary>
     public static NavigationRead Check(string checkedPage)
     {
-        if (!WebSources.IsHtml(checkedPage)) return new NavigationRead([], 0, checkedPage, false);
+        if (!WebSources.IsHtml(checkedPage)) return new NavigationRead([], 0, checkedPage, false, System.IO.Path.GetDirectoryName(checkedPage) ?? "");
 
-        var folder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(checkedPage))!;
-        var files = PagesIn(folder, out var leftOut);
-        if (!files.Contains(System.IO.Path.GetFullPath(checkedPage), StringComparer.OrdinalIgnoreCase)) files.Insert(0, System.IO.Path.GetFullPath(checkedPage));
+        var pageFolder = System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(checkedPage))!;
+        var folder = pageFolder;
+        var read = new Dictionary<string, SitePage?>(StringComparer.OrdinalIgnoreCase);
+        List<SitePage> pages;
+        bool leftOut;
+        while (true)
+        {
+            var files = PagesIn(folder, out leftOut);
+            if (!files.Contains(System.IO.Path.GetFullPath(checkedPage), StringComparer.OrdinalIgnoreCase)) files.Insert(0, System.IO.Path.GetFullPath(checkedPage));
+            pages = [.. files.Select(file => read.TryGetValue(file, out var known) ? known : read[file] = ReadPage(file)).OfType<SitePage>()];
+            if (FolderHoldingLinkedPages(pages, folder, pageFolder) is not { } higher) break;
+            folder = higher;
+        }
 
-        var pages = files.Select(SourceFile.Read).OfType<SourceFile>()
-            .Select(source => WebSources.PageOf(source) is { } page ? new SitePage(source, page) : null).OfType<SitePage>().ToList();
         bool InTheSitesFolder(SitePage page) => string.Equals(System.IO.Path.GetDirectoryName(page.Path), folder, StringComparison.OrdinalIgnoreCase);
         var start = pages.FirstOrDefault(page => InTheSitesFolder(page) && page.Name.Equals("index.html", StringComparison.OrdinalIgnoreCase))
                     ?? pages.FirstOrDefault(page => InTheSitesFolder(page) && page.Name.Equals("index.htm", StringComparison.OrdinalIgnoreCase))
@@ -87,7 +102,44 @@ public static class SiteNavigation
             findings.AddRange(NamedDifferentlyInNavigation(pages, links, start));
         }
 
-        return new NavigationRead(findings, pages.Count, start.Path, leftOut);
+        return new NavigationRead(findings, pages.Count, start.Path, leftOut, folder);
+    }
+
+    /// <summary>A page of the site read from its file - null when it cannot be read as HTML.</summary>
+    private static SitePage? ReadPage(string file) =>
+        SourceFile.Read(file) is { } source && WebSources.PageOf(source) is { } page ? new SitePage(source, page) : null;
+
+    /// <summary>
+    /// The folder above the site's that holds every page its pages link to above it - no more than
+    /// <see cref="FoldersUpReached"/> folders above the page checked, and never a drive's own folder - or null when its pages
+    /// link to none above it.
+    /// </summary>
+    private static string? FolderHoldingLinkedPages(IReadOnlyList<SitePage> pages, string folder, string pageFolder)
+    {
+        var highest = (string?)null;
+        foreach (var file in pages.SelectMany(LinksOf).Select(link => link.File).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase))
+        {
+            if (!WebSources.IsHtml(file) || Within(file, folder) || !File.Exists(file)) continue;
+            var holding = System.IO.Path.GetDirectoryName(file);
+            while (holding is not null && !Within(folder, holding)) holding = System.IO.Path.GetDirectoryName(holding);
+            if (holding is null || System.IO.Path.GetPathRoot(holding) == holding || FoldersBetween(holding, pageFolder) > FoldersUpReached) continue;
+            if (highest is null || holding.Length < highest.Length) highest = holding;
+        }
+
+        return highest;
+    }
+
+    /// <summary>Whether a path is a folder's own or inside it.</summary>
+    private static bool Within(string path, string folder) =>
+        string.Equals(path.TrimEnd('\\', '/'), folder.TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase)
+        || path.StartsWith(folder.TrimEnd('\\', '/') + System.IO.Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>How many folders up from a folder inside it another is.</summary>
+    private static int FoldersBetween(string above, string below)
+    {
+        var count = 0;
+        for (var folder = below; folder is not null && !string.Equals(folder, above, StringComparison.OrdinalIgnoreCase); folder = System.IO.Path.GetDirectoryName(folder)) count++;
+        return count;
     }
 
     /// <summary>The site's pages: the HTML files in its folder and those in it, a few folders down, leaving out hidden folders and those of packages and builds.</summary>
@@ -155,7 +207,10 @@ public static class SiteNavigation
             {
                 // # alone and #top go to the top of a page, as the HTML standard says; #:~: is a text fragment, not an id.
                 if (link.Part is not { Length: > 0 } part || part.Equals("top", StringComparison.OrdinalIgnoreCase) || part.StartsWith(":~:", StringComparison.Ordinal)) continue;
-                var target = link.File is null ? page : byPath.GetValueOrDefault(link.File);
+                // A part of this page only when the address is the part alone; an address on the internet, or of a file not in
+                // the site, names a part of a page that is not read.
+                var ofThisPage = link.Address.TrimStart().StartsWith('#');
+                var target = ofThisPage ? page : link.File is null ? null : byPath.GetValueOrDefault(link.File);
                 if (target is null) continue;
                 if (target.Page.Elements.Any(element => element.Attribute("id") == part || (element.Name == "a" && element.Attribute("name") == part))) continue;
 

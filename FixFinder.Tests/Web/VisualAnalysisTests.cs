@@ -389,6 +389,23 @@ public sealed class VisualAnalysisTests : IDisposable
     }
 
     [Fact]
+    public void PagesLinkingToAFolderBesideTheirsMakeTheFolderAboveTheSite()
+    {
+        var checkedPage = Save("docs/commands/npm.html", "<title>npm</title>\n<a href=\"../configuring/folders.html\">Folders</a>\n");
+        Save("docs/commands/npm-access.html", "<title>access</title>\n<a href=\"npm.html\">npm</a>\n");
+        Save("docs/configuring/folders.html", "<title>Folders</title>\n<a href=\"../using/scripts.html\">Scripts</a>\n");
+        Save("docs/using/scripts.html", "<title>Scripts</title>\n<a href=\"../commands/npm-access.html\">access</a>\n");
+        Save("elsewhere/far.html", "<title>Far</title>\n");
+
+        var read = SiteNavigation.Check(checkedPage);
+
+        Assert.Equal(Path.Combine(_temp.Path, "docs"), read.SiteFolder);
+        Assert.Equal(4, read.PagesRead);
+        Assert.Empty(Said(read, SiteNavigation.Orphaned));
+        Assert.Empty(Said(read, SiteNavigation.Unreachable));
+    }
+
+    [Fact]
     public void LinksToAMissingPartLinksThatGoNowhereAndFormsSentToNoPageAreSaidOnTheirLines()
     {
         var start = Save("index.html", """
@@ -399,6 +416,8 @@ public sealed class VisualAnalysisTests : IDisposable
             <a href="#top">Top</a>
             <form action="thanks.html"><button>Send</button></form>
             <section id="price">Prices</section>
+            <a href="https://example.org/guide.html#install">Install</a>
+            <a href="notes.txt#line-4">Notes</a>
             """);
         Save("about.html", "<title>About</title>\n<h2 id=\"staff\">Staff</h2>\n<a href=\"index.html\">Home</a>\n");
 

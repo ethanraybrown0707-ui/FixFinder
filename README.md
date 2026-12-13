@@ -1522,8 +1522,9 @@ stylesheet styles that no page has** is said for a stylesheet the pages read loa
 stylesheet are said once, together.
 
 For a page, **how the site is moved through** is read from the links of every page in its folder and the folders in it,
-up to four down and 300 pages, leaving out hidden folders and those of packages and builds - starting from the folder's
-`index.html`, or the page checked when there is none: **a page no page links to**; **a page the first page does not lead
+up to four down and 300 pages, leaving out hidden folders and those of packages and builds - or, when its pages link to
+pages in a folder beside or above it, from the folder holding them all, up to two folders above the page - starting
+from that folder's `index.html`, or the page checked when there is none: **a page no page links to**; **a page the first page does not lead
 to** by any series of links; **a page 4 clicks deep or more**, by the fewest clicks any series of links takes, said with
 that series and that a link from the first page would make it 1 - four is Axiom's own choice, not a measured cost, as
 the "three-click rule" often quoted is a rule of thumb, not a finding of research; **a link to a part of a page** - `#name`
@@ -1562,7 +1563,8 @@ A whole page - one with `<html>`, `<head>` or `<body>` - is **drawn** too, when 
 Chromium is installed; Windows 10 and 11 come with Edge, and Axiom downloads none. It is drawn with no window, through
 the browser's DevTools protocol, at the four sizes the Visual Analysis Engine names - desktop (1920×1080), laptop
 (1366×768), tablet (768×1024) and phone (390×844), the last two drawn as a phone or tablet draws, honouring the viewport
-meta tag - and loaded afresh at each size, so its scripts and media queries see that size. Its scripts run, as a
+meta tag, with their scrollbars - drawn over the page there, and fading by themselves - hidden - and loaded afresh at
+each size, so its scripts and media queries see that size. Its scripts run, as a
 program's do when it is run, but nothing is fetched from the internet: every http, https and WebSocket address is
 blocked, and the report names each one the page asked for, as the page may look different where those are used. Each
 alert, confirm or prompt dialog is closed with OK, and a page that has not finished loading and drawing in 20 seconds is

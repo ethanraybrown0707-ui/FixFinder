@@ -139,7 +139,7 @@ public static partial class DrawnPageChecks
             var (line, why) = Where(nameless.Element, page);
             findings.Add(Finding(NoAccessibleName, source.Path, line, confidence,
                 $"{nameless.Element.Said}{why} has the role {nameless.Role} and no name a screen reader can say - no text, alt, label, aria-label, " +
-                "aria-labelledby or title gives it one, so it is read out only as \"{nameless.Role}\""));
+                $"aria-labelledby or title gives it one, so it is read out only as \"{nameless.Role}\""));
         }
 
         return findings;
@@ -241,11 +241,18 @@ public static partial class DrawnPageChecks
     /// What was measured at each size, each detail said once with the sizes it was measured at - "at all four sizes 151 px of
     /// a line past its edge", or "at tablet (768×1024) to 908 px of 768, at phone (390×844) to 908 px of 390".
     /// </summary>
+    /// <summary>
+    /// What was measured at each size, each detail once with the sizes it was measured at - several elements written alike
+    /// can each give the same detail at one size, and the size is said once.
+    /// </summary>
     private static string AtSizes(IEnumerable<(ScreenSize Size, string Detail)> measured) =>
         string.Join(", ", measured.GroupBy(each => each.Detail).Select(group =>
-            group.Count() == ScreenSize.FourSizes.Count
+        {
+            var sizes = group.Select(each => each.Size).Distinct().ToList();
+            return sizes.Count == ScreenSize.FourSizes.Count
                 ? $"at all four sizes {group.Key}"
-                : $"at {Listed(group.Select(each => each.Size.Said).ToList())} {group.Key}"));
+                : $"at {Listed(sizes.Select(size => size.Said).ToList())} {group.Key}";
+        }));
 
     private static string Count(int count, string one, string many) => $"{count} {(count == 1 ? one : many)}";
 

@@ -323,6 +323,7 @@ public static class PageDrawing
             {
                 ["width"] = size.Width, ["height"] = size.Height, ["deviceScaleFactor"] = 1, ["mobile"] = size.IsMobile,
             }, session, limit.Token);
+            await HideFadingScrollbarsAsync(drawing, session, size, limit.Token);
 
             if (await LoadAndPictureAsync(drawing, session, address, limit.Token) is { Problem: { } problem }) return DrawnAtSize.NotDrawn(size, problem);
             var firstScreen = (await LoadAndPictureAgainAsync(drawing, session, limit.Token))!;
@@ -361,6 +362,23 @@ public static class PageDrawing
         catch (DevToolsException ex)
         {
             return DrawnAtSize.NotDrawn(size, $"the browser stopped drawing it ({ex.Message})");
+        }
+    }
+
+    /// <summary>
+    /// Hides the scrollbars at a tablet's and a phone's size, where they are drawn over the page, take no room in it and fade
+    /// out by themselves a moment after it loads - so two pictures of an unchanged page would differ by how far one had faded.
+    /// At a desktop's and a laptop's size they take room beside the page and do not fade, and are drawn as they are.
+    /// </summary>
+    private static async Task HideFadingScrollbarsAsync(DevToolsBrowser drawing, string session, ScreenSize size, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await drawing.SendAsync("Emulation.setScrollbarsHidden", new JsonObject { ["hidden"] = size.IsMobile }, session, cancellationToken);
+        }
+        catch (DevToolsException)
+        {
+            // A browser without the command draws its scrollbars as before, and a picture taken as one fades can differ.
         }
     }
 
@@ -724,21 +742,35 @@ public static class PageDrawing
             cutOff.push({ element: describe(element), across: hiddenAcross > 4 ? hiddenAcross : 0, lines: linesHidden });
           }
 
+          // Each control's boxes as drawn - one for each line a link wrapped onto, as its one box around them all would take in
+          // the text of the lines between.
           const covered = [];
-          const sizable = controls.filter(element => { const box = element.getBoundingClientRect(); return box.width >= 4 && box.height >= 4; }).slice(0, 300);
+          const boxesOf = element => {
+            const boxes = [...element.getClientRects()].filter(box => box.width >= 1 && box.height >= 1);
+            return boxes.length > 0 ? boxes : [element.getBoundingClientRect()];
+          };
+          const areaOf = boxes => boxes.reduce((sum, box) => sum + box.width * box.height, 0);
+          const sizable = controls.filter(element => { const box = element.getBoundingClientRect(); return box.width >= 4 && box.height >= 4; }).slice(0, 300)
+            .map(element => ({ element, boxes: boxesOf(element) }));
           for (let firstIndex = 0; firstIndex < sizable.length && covered.length < 5; firstIndex++) {
             for (let secondIndex = firstIndex + 1; secondIndex < sizable.length && covered.length < 5; secondIndex++) {
-              const first = sizable[firstIndex], second = sizable[secondIndex];
+              const { element: first, boxes: firstBoxes } = sizable[firstIndex], { element: second, boxes: secondBoxes } = sizable[secondIndex];
               if (first.contains(second) || second.contains(first)) continue;
-              const firstBox = first.getBoundingClientRect(), secondBox = second.getBoundingClientRect();
-              const width = Math.min(firstBox.right, secondBox.right) - Math.max(firstBox.left, secondBox.left);
-              const height = Math.min(firstBox.bottom, secondBox.bottom) - Math.max(firstBox.top, secondBox.top);
+              let width = 0, height = 0, meetLeft = 0, meetTop = 0;
+              for (const firstBox of firstBoxes) {
+                for (const secondBox of secondBoxes) {
+                  const across = Math.min(firstBox.right, secondBox.right) - Math.max(firstBox.left, secondBox.left);
+                  const down = Math.min(firstBox.bottom, secondBox.bottom) - Math.max(firstBox.top, secondBox.top);
+                  if (across < 4 || down < 4 || across * down <= width * height) continue;
+                  [width, height, meetLeft, meetTop] = [across, down, Math.max(firstBox.left, secondBox.left), Math.max(firstBox.top, secondBox.top)];
+                }
+              }
               if (width < 4 || height < 4) continue;
-              const smaller = Math.min(firstBox.width * firstBox.height, secondBox.width * secondBox.height);
+              const smaller = Math.min(areaOf(firstBoxes), areaOf(secondBoxes));
               if (width * height < smaller / 4) continue;
               // Whichever is drawn on top where they meet covers the other there.
-              const pageX = Math.max(firstBox.left, secondBox.left) + width / 2 + window.scrollX;
-              const pageY = Math.max(firstBox.top, secondBox.top) + height / 2 + window.scrollY;
+              const pageX = meetLeft + width / 2 + window.scrollX;
+              const pageY = meetTop + height / 2 + window.scrollY;
               window.scrollTo(Math.max(0, pageX - innerWidth / 2), Math.max(0, pageY - innerHeight / 2));
               const hit = document.elementFromPoint(pageX - window.scrollX, pageY - window.scrollY);
               window.scrollTo(0, 0);

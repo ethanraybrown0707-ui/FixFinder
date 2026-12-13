@@ -2437,7 +2437,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Interlocked.Increment(ref found);
             }
 
-            LookedFor(CoveragePart.LogicChecks, $"How the site is moved through: the links of {navigation.PagesRead} {(navigation.PagesRead == 1 ? "page" : "pages")} in its folder " +
+            var siteFolder = string.Equals(navigation.SiteFolder, Path.GetDirectoryName(Path.GetFullPath(chosenPage)), StringComparison.OrdinalIgnoreCase)
+                ? "its folder"
+                : $"`{Path.GetFileName(navigation.SiteFolder)}`, the folder holding the pages it links to,";
+            LookedFor(CoveragePart.LogicChecks, $"How the site is moved through: the links of {navigation.PagesRead} {(navigation.PagesRead == 1 ? "page" : "pages")} in {siteFolder} " +
                                                 $"read, from `{Path.GetFileName(navigation.StartPage)}` - pages no link reaches, pages {Web.SiteNavigation.DeepFrom} clicks deep or more, " +
                                                 "links to a missing part, links and forms that go nowhere, pages named differently in its navigation, and pages with no link out." +
                                                 (navigation.PagesLeftOut ? $" Only the first {Web.SiteNavigation.MostPages} pages were read." : ""));
