@@ -10,9 +10,9 @@ namespace FixFinder.Core.Engine;
 /// in Axiom's messages reached a file as bytes that Windows-1252 readers cannot make sense of. A stream that is
 /// redirected to a file or a pipe is therefore written as UTF-8 bytes, whatever the console's code page is.
 /// <para>
-/// A stream attached to a console window is left as the console has it. Setting the console's code page to UTF-8 was not
-/// used: while the check ran, a command started from the same window still saw the old code page, so the change could not
-/// be relied on, and it would have to be undone afterwards.
+/// A stream attached to a console window is written as Unicode through WriteConsoleW, so the window shows × and →
+/// whatever its code page is, and the code page is not changed. Setting the code page to UTF-8 was not used: while the
+/// check ran, a command started from the same window still saw the old code page, so the change could not be relied on.
 /// </para>
 /// </remarks>
 public static class CommandLineOutput
@@ -22,11 +22,17 @@ public static class CommandLineOutput
 
     /// <summary>
     /// The writers for this process's standard output and standard error: UTF-8 for a stream redirected to a file or a
-    /// pipe, and the console's own writers for a stream attached to a console window.
+    /// pipe, and Unicode for a stream attached to a console window.
     /// </summary>
     public static (TextWriter Output, TextWriter Error) ForProcess() => (
-        Console.IsOutputRedirected ? Utf8Writer(Console.OpenStandardOutput()) : Console.Out,
-        Console.IsErrorRedirected ? Utf8Writer(Console.OpenStandardError()) : Console.Error);
+        Console.IsOutputRedirected ? Utf8Writer(Console.OpenStandardOutput()) : ForConsole(NativeConsole.StandardOutput(), Console.Out),
+        Console.IsErrorRedirected ? Utf8Writer(Console.OpenStandardError()) : ForConsole(NativeConsole.StandardError(), Console.Error));
+
+    /// <summary>A Unicode writer for a console handle where Windows has one, and the console's own writer where it does not.</summary>
+    private static TextWriter ForConsole(IntPtr consoleHandle, TextWriter fallback) =>
+        OperatingSystem.IsWindows() && consoleHandle != IntPtr.Zero && consoleHandle != new IntPtr(-1)
+            ? new ConsoleUnicodeWriter(consoleHandle, fallback)
+            : fallback;
 
     /// <summary>
     /// A writer that puts UTF-8 bytes on a stream. It flushes after every write, and leaves the stream open, so nothing

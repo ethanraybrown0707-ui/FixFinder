@@ -3607,7 +3607,8 @@ problem. It exits with 0 when nothing is wrong, 1 when there is at least one err
 
 Output sent to a file or a pipe is UTF-8, so the symbols in its messages - the × in a size such as `1920×1080`, the → in a
 health gain such as `84 → 100` - reach the file intact: `axiom page.html > findings.txt 2> notes.txt`, then read the files
-as UTF-8. Output shown in a console window is drawn in that window's own code page, as before, and axiom does not change it.
+as UTF-8. In a console window the text is written as Unicode, so the same symbols show as they should whatever the window's
+code page is, and axiom does not change that code page.
 
 **VS Code:** copy `Editors/vscode-tasks.json` into your project's `.vscode/tasks.json` and change the path to
 `axiom.dll`. *Terminal → Run Task → Axiom: check this file* checks whatever file is open.

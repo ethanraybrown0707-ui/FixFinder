@@ -365,4 +365,22 @@ public class CommandLineTests : IDisposable
 
         Assert.Equal(before, Console.OutputEncoding.CodePage);
     }
+
+    /// <summary>
+    /// A console that refuses the text - here, a handle that is not a console - hands it to the writer it falls back to,
+    /// unchanged, and everything after the refusal goes there too.
+    /// </summary>
+    [Fact]
+    public void TextTheConsoleRefusesGoesToTheFallbackWriterIntact()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var fallback = new StringWriter();
+        var writer = new ConsoleUnicodeWriter(IntPtr.Zero, fallback);
+
+        writer.WriteLine("desktop (1920×1080)");
+        writer.Write("Accessibility 84 → 100");
+
+        Assert.Equal("desktop (1920×1080)" + Environment.NewLine + "Accessibility 84 → 100", fallback.ToString());
+    }
 }

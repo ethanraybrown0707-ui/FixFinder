@@ -12,8 +12,7 @@ Console.CancelKeyPress += (_, e) =>
     stopping.Cancel();
 };
 
-// Output to a file or a pipe is UTF-8, so × and → in Axiom's messages arrive intact.
-// A console window keeps its own code page: the check does not change it.
+// Output to a file or a pipe is UTF-8, and a console window gets the text as Unicode, so × and → arrive intact either way.
 var (output, error) = CommandLineOutput.ForProcess();
 
 try
