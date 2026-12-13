@@ -8,7 +8,11 @@ public enum EvidenceKind
     /// <summary>One of Axiom's own rules, or the language's own suggestion in its error.</summary>
     Axiom,
 
-    /// <summary>The documentation the makers of the language publish: docs.python.org, Microsoft Learn, docs.oracle.com, go.dev.</summary>
+    /// <summary>
+    /// The documentation the makers of the language publish: docs.python.org, Microsoft Learn, docs.oracle.com, go.dev - and for
+    /// the web, the standards themselves and those who write them: the W3C (HTML, CSS, WCAG, ARIA), the WHATWG's HTML standard,
+    /// the CSS Working Group's drafts, react.dev, sass-lang.com, nodejs.org and typescriptlang.org.
+    /// </summary>
     OfficialDocumentation,
 
     /// <summary>A reference others publish about the language: MDN Web Docs, cppreference.</summary>
@@ -32,6 +36,8 @@ public static class ActionEvidence
     private static readonly HashSet<string> OfficialHosts = new(StringComparer.OrdinalIgnoreCase)
     {
         "docs.python.org", "learn.microsoft.com", "docs.oracle.com", "pkg.go.dev", "go.dev",
+        "www.w3.org", "w3.org", "html.spec.whatwg.org", "whatwg.org", "drafts.csswg.org", "react.dev", "sass-lang.com", "nodejs.org",
+        "www.typescriptlang.org", "typescriptlang.org",
     };
 
     /// <summary>

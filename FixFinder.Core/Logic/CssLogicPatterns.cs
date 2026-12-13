@@ -50,6 +50,7 @@ public static partial class CssLogicPatterns
         Pattern("css-moved-off-screen", MovedOffScreen, Severity.Suggestion),
         Pattern("css-fixed-height-clips", FixedHeightClips, Severity.Suggestion, Confidence.Likely),
         Pattern("css-low-contrast", LowContrast, Severity.Warning),
+        Pattern("css-focus-outline-removed", FocusOutlineRemoved, Severity.Warning, Confidence.Likely),
     ];
 
     private static IEnumerable<(CssRule Rule, CssDeclaration Declaration)> Declarations(SourceFile source) =>
@@ -572,6 +573,61 @@ public static partial class CssLogicPatterns
 
         return rows[from.Length, to.Length];
     }
+
+    /// <summary>The properties that draw how a focused element looks, other than its outline: a rule setting one draws a focus indicator of its own.</summary>
+    private static bool DrawsAnIndicator(CssDeclaration declaration) =>
+        declaration.Property is "box-shadow" or "color" or "transform" or "filter" or "text-decoration" or "text-decoration-line" or "text-underline-offset"
+        || declaration.Property.StartsWith("border", StringComparison.Ordinal) || declaration.Property.StartsWith("background", StringComparison.Ordinal)
+        || (declaration.Property == "outline" && !IsNoOutline(declaration))
+        || (declaration.Property is "outline-style" or "outline-width" && !IsNoOutline(declaration));
+
+    /// <summary>Whether a declaration takes the outline away: outline or outline-style none, or an outline or outline-width of 0.</summary>
+    private static bool IsNoOutline(CssDeclaration declaration)
+    {
+        var value = declaration.Value.Replace("!important", "", StringComparison.OrdinalIgnoreCase).Trim().ToLowerInvariant();
+        return declaration.Property switch
+        {
+            "outline" => value is "none" or "0" or "0px" || value.Split(' ', StringSplitOptions.RemoveEmptyEntries).Contains("none"),
+            "outline-style" => value == "none",
+            "outline-width" => value is "0" or "0px",
+            _ => false,
+        };
+    }
+
+    /// <summary>
+    /// An outline taken away from a focused element - a:focus { outline: none } - with nothing else in the stylesheet drawing a
+    /// focus indicator for it: the ring a browser draws round the control the keyboard is on goes, so someone using the
+    /// keyboard cannot see where they are. :focus:not(:focus-visible), which takes it away only for a mouse, is left alone.
+    /// </summary>
+    private static IEnumerable<LogicFinding> FocusOutlineRemoved(string id, SourceFile source)
+    {
+        foreach (var sheet in WebSources.StyleSheetsOf(source))
+        {
+            var focusRules = sheet.Rules.Where(rule => rule.Kind == CssRuleKind.Style).Select(rule => (Rule: rule, Parts: FocusParts(rule.Selector))).Where(each => each.Parts.Count > 0).ToList();
+            var drawnElsewhere = focusRules.Where(each => each.Rule.Declarations.Any(DrawsAnIndicator)).SelectMany(each => each.Parts.Select(BaseOf)).ToHashSet(StringComparer.Ordinal);
+
+            foreach (var (rule, parts) in focusRules)
+            {
+                if (rule.Declarations.LastOrDefault(declaration => declaration.Property is "outline" or "outline-style" or "outline-width") is not { } removed || !IsNoOutline(removed)) continue;
+                if (rule.Declarations.Any(DrawsAnIndicator)) continue;
+                var bare = parts.Where(part => !drawnElsewhere.Contains(BaseOf(part))).ToList();
+                if (bare.Count == 0) continue;
+
+                yield return new LogicFinding(id, removed.Line,
+                    $"{Quoted(removed)} takes away the ring browsers draw round a focused control, on `{string.Join(", ", bare)}`, and nothing in this " +
+                    "stylesheet draws another for it - so someone using the keyboard cannot see which control they are on; draw one instead, with a " +
+                    "box-shadow or a border in `:focus-visible`, or keep the outline", null);
+            }
+        }
+    }
+
+    /// <summary>The parts of a selector, between its commas, that style a focused element - :focus or :focus-visible, not :focus-within, and not :focus:not(:focus-visible).</summary>
+    private static List<string> FocusParts(string selector) =>
+        [.. selector.Split(',').Select(part => part.Trim())
+            .Where(part => Regex.IsMatch(part, @":focus(?:-visible)?(?![-\w])") && !part.Contains(":not(:focus-visible)", StringComparison.Ordinal))];
+
+    /// <summary>A focus selector with its focus taken off - a:focus as a - so that rules for the same element can be matched.</summary>
+    private static string BaseOf(string part) => Regex.Replace(part, @":focus(?:-visible)?(?![-\w])", "").Trim();
 }
 
 /// <summary>Colours read from CSS and the contrast between two, as WCAG 2.2 works it out.</summary>
@@ -635,4 +691,6 @@ internal sealed class WebPattern(
 
     public IEnumerable<LogicFinding> Find(SourceFile source) =>
         find(id, source).Select(finding => finding with { Severity = severity, Confidence = confidence }).ToList();
+
+
 }

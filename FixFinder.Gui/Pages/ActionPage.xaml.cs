@@ -113,6 +113,8 @@ public partial class ActionPage : UserControl
                 ? $"Health {healthNow} → {healthNow + action.HealthGain} (+{action.HealthGain}), by Axiom's health score, if nothing else changes"
                 : "Health unchanged: its findings are efficiency findings, which take nothing off the score",
         };
+        if (action.AreaGains.Count > 0)
+            said.Add($"By part of the page's health: {string.Join("; ", action.AreaGains.Select(gain => gain.Said))}");
 
         if (action.FixesShownToWork > 0)
             said.Add($"{action.FixesShownToWork} of its fixes shown to work, each run in a copy of the program");

@@ -139,6 +139,7 @@ public static class CommandLine
         foreach (var file in report.CriticalityMap) await errors.WriteLineAsync($"critical map: {file.Said}");
         foreach (var suspicious in report.Suspicion) await errors.WriteLineAsync($"suspicion: {suspicious}");
         foreach (var escalated in report.Escalation) await errors.WriteLineAsync($"escalation: {escalated}");
+        foreach (var changed in report.VisualChanges) await errors.WriteLineAsync($"visual change: {changed}");
         foreach (var prioritised in report.Priority) await errors.WriteLineAsync($"priority: {prioritised}");
         if (report.PriorityOutOf is { } priorityOutOf) await errors.WriteLineAsync($"priority: {priorityOutOf}");
         if (report.HistoricalRisk is { } historicalRisk) await errors.WriteLineAsync($"historical risk: {historicalRisk}");
@@ -153,7 +154,7 @@ public static class CommandLine
         }
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
         await errors.WriteLineAsync($"logic:  {report.LogicSummary}");
-        await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings).Said}");
+        await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings, asked.File).Said}");
 
         if (asked.HtmlReport is { } html && !await SaveReportAsync(html, asked, launch, report, errors)) return CouldNotCheck;
 
@@ -198,10 +199,11 @@ public static class CommandLine
             CriticalityMap = report.CriticalityMap,
             Suspicion = report.Suspicion,
             Escalation = report.Escalation,
+            VisualChanges = report.VisualChanges,
             Priority = report.Priority,
             PriorityOutOf = report.PriorityOutOf,
             HistoricalRisk = report.HistoricalRisk,
-            Health = Reporting.HealthScore.Of(report.Findings).Said,
+            Health = Reporting.HealthScore.Of(report.Findings, asked.File).Said,
             Findings = report.Findings,
             Output = report.Run?.Run is { } run ? [.. run.Lines.Select(line => line.DisplayLine)] : [],
         };

@@ -77,6 +77,9 @@ public sealed partial record ReportPage
     /// <summary>The V8 plan's escalation level of each function at the enhanced level or above, or lowered by verification, the highest first.</summary>
     public IReadOnlyList<string> Escalation { get; init; } = [];
 
+    /// <summary>How each page drawn changed since its last drawing, and what changed the same way on more than one page.</summary>
+    public IReadOnlyList<string> VisualChanges { get; init; } = [];
+
     /// <summary>Which functions of the file checked to look at first, the highest priority first, with each part and its weight.</summary>
     public IReadOnlyList<string> Priority { get; init; } = [];
 
@@ -278,6 +281,17 @@ public sealed partial record ReportPage
                 .Append("showed puts a function at the proof level whatever its score, and a run or a trial that showed it safe can lower it. ")
                 .Append("Every failing input worked out in a function at the proof level before any run is run first, past the check's limit.</p>\n<ul>\n");
             foreach (var escalated in Escalation) page.Append("<li>").Append(Prose(escalated)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (VisualChanges.Count > 0)
+        {
+            page.Append("<section class=\"visual-changes\">\n<h2>How the pages look since the last check</h2>\n")
+                .Append("<p class=\"intro\">Each page drawn is compared with its drawing at the last check, pixel by pixel and element by element. ")
+                .Append("A difference is expected when the browser or Windows changed since, which draw text and edges their own way; confirmed ")
+                .Append("when a file of the page changed; possible when nothing of its own changed. Smoothing at edges, colours changed too faintly ")
+                .Append("to see, and pixels that change between two drawings of the page now are left out as noise.</p>\n<ul>\n");
+            foreach (var changed in VisualChanges) page.Append("<li>").Append(Prose(changed)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }
 

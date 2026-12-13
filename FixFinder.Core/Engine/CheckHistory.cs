@@ -57,8 +57,8 @@ public sealed record CheckRecord(DateTimeOffset When, string File, int Errors, i
             Fingerprints = [.. counted.Select(Fingerprint)],
             Ran = ran,
             Concepts = [.. counted.Select(finding => Teaching.ConceptMap.Of(finding).Code)],
-            Health = HealthScore.Of(counted).Score,
-            Actions = RecommendedActions.Of(counted).Count,
+            Health = HealthScore.Of(counted, file).Score,
+            Actions = RecommendedActions.Of(counted, file).Count,
             Size = size,
             Depth = depth,
         };

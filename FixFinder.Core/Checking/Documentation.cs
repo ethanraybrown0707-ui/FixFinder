@@ -151,6 +151,17 @@ public static class Documentation
         [("web-colour-near-a-variable", "HTML")] = "custom properties", [("web-colour-near-a-variable", "CSS")] = "custom properties",
         [("web-wider-than-screen", "HTML")] = "responsive design", [("web-control-out-of-reach", "HTML")] = "position",
         [("web-text-cut-off", "HTML")] = "text-overflow", [("web-controls-overlap", "HTML")] = "stacking context",
+        [("web-contrast-too-low", "HTML")] = "color contrast", [("web-image-not-drawn", "HTML")] = "img element",
+        [("web-focus-not-visible", "HTML")] = ":focus-visible", [("web-keyboard-trap", "HTML")] = "keyboard accessible",
+        [("web-no-accessible-name", "HTML")] = "accessible name",
+        [("html-aria-role-unknown", "HTML")] = "ARIA roles", [("html-aria-attribute-unknown", "HTML")] = "ARIA attributes",
+        [("html-aria-points-to-nothing", "HTML")] = "aria-labelledby", [("html-aria-hidden-focusable", "HTML")] = "aria-hidden",
+        [("html-tabindex-positive", "HTML")] = "tabindex", [("html-click-without-keyboard", "HTML")] = "keyboard accessible",
+        [("css-focus-outline-removed", "CSS")] = ":focus-visible", [("css-focus-outline-removed", "HTML")] = ":focus-visible",
+        [("web-page-orphaned", "HTML")] = "a element", [("web-page-unreachable", "HTML")] = "a element", [("web-page-deep", "HTML")] = "nav element",
+        [("web-link-to-missing-part", "HTML")] = "URL fragment", [("web-link-goes-nowhere", "HTML")] = "a element",
+        [("web-form-goes-nowhere", "HTML")] = "form action", [("web-nav-named-differently", "HTML")] = "nav element",
+        [("web-page-dead-end", "HTML")] = "a element",
     };
 
     private static readonly HashSet<string> Prefixes = new(StringComparer.OrdinalIgnoreCase)

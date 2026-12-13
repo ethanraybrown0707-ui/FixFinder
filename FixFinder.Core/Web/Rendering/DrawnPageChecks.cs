@@ -9,9 +9,12 @@ namespace FixFinder.Core.Web.Rendering;
 
 /// <summary>
 /// The mistakes a page shows only when it is drawn, read from what was measured at each size: a page wider than its screen,
-/// a control out of reach, text its box cuts off, and controls drawn over each other - each said once for an element, with
-/// every size it shows at. An element is given the line of its start tag only when exactly one element of the file and one
-/// of the drawn page are written like it; otherwise the finding is at the body's line and says why no line is given.
+/// a control out of reach, text its box cuts off, and controls drawn over each other; text in too little contrast, by WCAG
+/// 2.2's contrast ratio; an image of its own the browser could not draw; and, from pressing Tab through it and reading the
+/// browser's accessibility tree, a control whose focus draws nothing, a control the Tab key cannot leave, and an element
+/// with a role and no name to say - each said once for an element, with every size it shows at. An element is given the
+/// line of its start tag only when exactly one element of the file and one of the drawn page are written like it;
+/// otherwise the finding is at the body's line and says why no line is given.
 /// </summary>
 public static partial class DrawnPageChecks
 {
@@ -19,8 +22,20 @@ public static partial class DrawnPageChecks
     public const string ControlOutOfReach = "web-control-out-of-reach";
     public const string TextCutOff = "web-text-cut-off";
     public const string ControlsOverlap = "web-controls-overlap";
+    public const string ContrastTooLow = "web-contrast-too-low";
+    public const string ImageNotDrawn = "web-image-not-drawn";
+    public const string FocusNotVisible = "web-focus-not-visible";
+    public const string KeyboardTrap = "web-keyboard-trap";
+    public const string NoAccessibleName = "web-no-accessible-name";
 
-    public static readonly IReadOnlyList<string> All = [WiderThanScreen, ControlOutOfReach, TextCutOff, ControlsOverlap];
+    public static readonly IReadOnlyList<string> All =
+        [WiderThanScreen, ControlOutOfReach, TextCutOff, ControlsOverlap, ContrastTooLow, ImageNotDrawn, FocusNotVisible, KeyboardTrap, NoAccessibleName];
+
+    /// <summary>The static checks of a page that say what <see cref="NoAccessibleName"/> says, of the same element, from its HTML.</summary>
+    public static readonly IReadOnlySet<string> NamedFromTheHtml = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "html-image-without-alt", "html-control-without-label", "html-button-without-text", "html-link-without-text",
+    };
 
     private const string FoundBy = "the page drawn and measured in a browser";
 
@@ -80,8 +95,58 @@ public static partial class DrawnPageChecks
                 $"{pair.Key.Over.Said} is drawn over {pair.Key.Under.Said}{why}, covering {covering} - a click there reaches {pair.Key.Over.Said}, not the one under it"));
         }
 
+        foreach (var element in drawnSizes.SelectMany(size => size.LowContrast.Select(each => (size, each))).GroupBy(pair => pair.each.Element, ByKey))
+        {
+            var (line, why) = Where(element.Key, page);
+            var first = element.First().each;
+            var measured = AtSizes(element.Select(pair => (pair.size.Size, $"{pair.each.Text} on {pair.each.Background}, {Ratio(pair.each.Ratio)}")));
+            findings.Add(Finding(ContrastTooLow, source.Path, line, confidence,
+                $"{element.Key.Said}{why} is text drawn in too little contrast with what is behind it: {measured} - WCAG 2.2 asks at least " +
+                $"{Ratio(first.Needed)} of text its size, so people who see less sharply or less colour, or read in bright light, may not read it"));
+        }
+
+        foreach (var image in drawnSizes.SelectMany(size => size.BrokenImages.Select(each => (size, each))).GroupBy(pair => pair.each.Element, ByKey))
+        {
+            // A file that is not there is said by the site's checks; this is an image whose file is there and still does not draw.
+            var address = image.First().each.Address;
+            if (!Uri.TryCreate(address, UriKind.Absolute, out var named) || !named.IsFile || !File.Exists(named.LocalPath)) continue;
+            var (line, why) = Where(image.Key, page);
+            findings.Add(Finding(ImageNotDrawn, source.Path, line, confidence,
+                $"{image.Key.Said}{why} names `{Path.GetFileName(named.LocalPath)}`, which is there, but the browser could not draw it at " +
+                $"{Listed(image.Select(pair => pair.size.Size.Name).Distinct().ToList())} - the file is not a picture it can read, or it is damaged"));
+        }
+
+        foreach (var control in drawn.FocusNotShown.DistinctBy(each => each.Element.Key))
+        {
+            var (line, why) = Where(control.Element, page);
+            findings.Add(Finding(FocusNotVisible, source.Path, line, confidence,
+                $"{control.Element.Said}{why}: the Tab key reaches it, and being focused changes nothing drawn around it - none of its styles that " +
+                "draw a focus indicator, and no pixel - so someone using the keyboard cannot see where they are"));
+        }
+
+        if (drawn.KeyboardTrap is { } trapped)
+        {
+            var (line, why) = Where(trapped, page);
+            findings.Add(Finding(KeyboardTrap, source.Path, line, confidence,
+                $"{trapped.Said}{why}: pressing Tab leaves focus on it, so someone using the keyboard cannot reach the rest of the page from it") with
+            {
+                Severity = Severity.Error,
+            });
+        }
+
+        foreach (var nameless in drawn.Unnamed.DistinctBy(each => each.Element.Key))
+        {
+            var (line, why) = Where(nameless.Element, page);
+            findings.Add(Finding(NoAccessibleName, source.Path, line, confidence,
+                $"{nameless.Element.Said}{why} has the role {nameless.Role} and no name a screen reader can say - no text, alt, label, aria-label, " +
+                "aria-labelledby or title gives it one, so it is read out only as \"{nameless.Role}\""));
+        }
+
         return findings;
     }
+
+    /// <summary>A contrast ratio as the CSS check says one: 2.85 to 1, cut, not rounded, to two places - 4.499 is not 4.5.</summary>
+    private static string Ratio(double ratio) => $"{(Math.Floor(ratio * 100) / 100).ToString("0.00", CultureInfo.InvariantCulture)} to 1";
 
     /// <summary>What the report notes about the drawing: where and how it was drawn, what could not be, the dialogs closed, how the first screens changed and where they are kept.</summary>
     public static IReadOnlyList<string> Notes(DrawnPage drawn, SourceFile source, SnapshotTaken? last, string? keptIn)
@@ -101,22 +166,23 @@ public static partial class DrawnPageChecks
             notes.Add($"The page opened {Count(drawn.DialogsClosed, "alert, confirm or prompt dialog", "alert, confirm or prompt dialogs")} over its " +
                       $"{Count(drawn.Sizes.Count(size => size.FirstScreen is not null), "load", "loads")} - it is loaded afresh at each size - and each was closed with OK.");
 
-        if (last is not null)
+        foreach (var size in drawn.Sizes.Where(size => size.LowContrastCount > size.LowContrast.Count))
+            notes.Add($"At {size.Size.Said}, {Count(size.LowContrastCount, "piece of text was", "pieces of text were")} drawn in too little contrast; the " +
+                      $"{size.LowContrast.Count} with the least are said.");
+        var notMeasured = drawn.Sizes.Max(size => size.ContrastNotMeasured);
+        if (notMeasured > 0)
+            notes.Add($"The contrast of up to {Count(notMeasured, "piece of text", "pieces of text")} a size was not measured: it is over a picture or a gradient, " +
+                      "in an element see-through as a whole, blended or filtered, has a shadow, or is in a colour CSS writes another way than rgb().");
+        if (drawn.AccessibilityNotLooked is { } notLooked)
+            notes.Add($"The keyboard and the accessibility tree were not looked at: {notLooked}.");
+        else if (drawn.Sizes.Any(size => size.Problem is null))
         {
-            var when = last.Taken.ToLocalTime().ToString("d MMM yyyy HH:mm", CultureInfo.InvariantCulture);
-            var browserChanged = last.Browser != drawn.Browser ? $" That one was drawn in {last.Browser}, so part of the change may be the browser's own." : "";
-            foreach (var size in drawn.Sizes.Where(size => size.Change is not null))
-            {
-                var change = size.Change!;
-                notes.Add($"At {size.Size.Said} the first screen is not the same as the last check's, taken {when}: " +
-                          $"{change.PixelsChanged.ToString("N0", CultureInfo.InvariantCulture)} of {change.PixelsInAll.ToString("N0", CultureInfo.InvariantCulture)} " +
-                          $"pixels changed, from ({change.Left}, {change.Top}) to ({change.Right}, {change.Bottom})" +
-                          (change.DrawnThere is { } there ? $", all within {there.Said}" : "") + "." + browserChanged);
-            }
-
-            var same = drawn.Sizes.Where(size => size.FirstScreen is not null && size.Change is null).Select(size => size.Size.Said).ToList();
-            if (same.Count > 0)
-                notes.Add($"At {Listed(same)} the first screen is the same as the last check's, taken {when}, pixel for pixel.");
+            var reached = drawn.ControlsTabbed == 0
+                ? "no control - the page has none the keyboard reaches"
+                : $"{Count(drawn.ControlsTabbed, "control", "controls")} one after another" +
+                  (drawn.ControlsTabbed >= PageDrawing.MostTabbed ? $", the most Axiom presses Tab ({PageDrawing.MostTabbed})" : "");
+            notes.Add($"Pressing Tab at {drawn.Sizes.First(size => size.Problem is null).Size.Said} reached {reached}, and the browser's accessibility tree was read " +
+                      "for elements with a role and no name.");
         }
 
         if (keptIn is not null)

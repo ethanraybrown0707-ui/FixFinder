@@ -196,6 +196,7 @@ public partial class MainWindow
         _criticality = ([], null, []);
         SuspicionExpander.Visibility = Visibility.Collapsed;
         EscalationExpander.Visibility = Visibility.Collapsed;
+        VisualChangesExpander.Visibility = Visibility.Collapsed;
         PriorityExpander.Visibility = Visibility.Collapsed;
         CopyReportButton.IsEnabled = false;
         SaveReportButton.IsEnabled = false;
@@ -207,11 +208,11 @@ public partial class MainWindow
     }
 
     /// <summary>The health score as a report says it: with what a Quick analysis leaves out, and none for code read again after a save.</summary>
-    private static string? HealthSaid(IReadOnlyList<Finding> findings, AnalysisKind kind) => kind switch
+    private static string? HealthSaid(IReadOnlyList<Finding> findings, AnalysisKind kind, string? file) => kind switch
     {
         AnalysisKind.ReadAgainOnSave => null,
-        AnalysisKind.Quick => $"{HealthScore.Of(findings).Said} {QuickHealthLeavesOut}",
-        _ => HealthScore.Of(findings).Said,
+        AnalysisKind.Quick => $"{HealthScore.Of(findings, file).Said} {QuickHealthLeavesOut}",
+        _ => HealthScore.Of(findings, file).Said,
     };
 
     /// <summary>
@@ -239,13 +240,14 @@ public partial class MainWindow
         ShowCriticality(report.Criticality, report.CriticalityOutOf, report.CriticalityByFile, report.CriticalityMap);
         ShowSuspicion(report.Suspicion);
         ShowEscalation(report.Escalation);
+        ShowVisualChanges(report.VisualChanges);
         ShowPriority(report.Priority, report.PriorityOutOf);
         ShowHistoricalRisk(report.HistoricalRisk);
         ShowCoverage(report.Coverage);
         ShowEvidence(EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried));
 
         // Code read again after a save is not given a health that leaves out what building and running it would find.
-        if (HealthSaid(report.Findings, held.Kind) is { } health)
+        if (HealthSaid(report.Findings, held.Kind, held.Record.File) is { } health)
         {
             HealthText.Text = $"Health {health}";
             HealthPanel.Visibility = Visibility.Visible;
@@ -582,7 +584,7 @@ public partial class MainWindow
         var findings = _checkedThisSession.TryGetValue(row.ProjectFile, out var held) ? held.Findings : row.Action.Issues;
         var searched = row.Action.Issues.Any(issue => _foundOnline.ContainsKey(FoundOnlineKey(row.ProjectFile, issue)));
 
-        ActionPageView.Show(row, HealthScore.Of(findings).Score, searched);
+        ActionPageView.Show(row, HealthScore.Of(findings, row.ProjectFile).Score, searched);
         ShowPage(AppPage.Action);
     }
 
@@ -693,7 +695,7 @@ public partial class MainWindow
 
     /// <summary>One program's actions, in the order Axiom recommends them.</summary>
     private List<ActionRow> ActionRowsOf(string file, HeldCheck held) =>
-        [.. RecommendedActions.Of(held.Findings).Select((action, index) => NewActionRow(action, file, index + 1))];
+        [.. RecommendedActions.Of(held.Findings, file).Select((action, index) => NewActionRow(action, file, index + 1))];
 
     /// <summary>
     /// The actions of every program held for this session, by the health each gives back, then by impact, then by how many
@@ -702,7 +704,7 @@ public partial class MainWindow
     private IReadOnlyList<ActionRow> ActionRowsOfThisSession()
     {
         var ordered = _checkedThisSession
-            .SelectMany(held => RecommendedActions.Of(held.Value.Findings).Select(action => (File: held.Key, Action: action)))
+            .SelectMany(held => RecommendedActions.Of(held.Value.Findings, held.Key).Select(action => (File: held.Key, Action: action)))
             .OrderByDescending(found => found.Action.HealthGain)
             .ThenBy(found => found.Action.Impact)
             .ThenByDescending(found => found.Action.Issues.Count)
@@ -792,10 +794,11 @@ public partial class MainWindow
             CriticalityMap = report.CriticalityMap,
             Suspicion = report.Suspicion,
             Escalation = report.Escalation,
+            VisualChanges = report.VisualChanges,
             Priority = report.Priority,
             PriorityOutOf = report.PriorityOutOf,
             HistoricalRisk = report.HistoricalRisk,
-            Health = HealthSaid(report.Findings, _shownKind),
+            Health = HealthSaid(report.Findings, _shownKind, _launch?.ShownFile ?? _chosenPath),
             Findings = [.. _findings.Select(row => row.Finding)],
             SinceLastCheck = _comparison,
             Recurring = _recurring,

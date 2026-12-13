@@ -799,6 +799,13 @@ public partial class MainWindow : Window
         EscalationExpander.Visibility = escalation.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
+    /// <summary>Lists how each page drawn changed since its last drawing, closed until opened; hidden when none was drawn before.</summary>
+    private void ShowVisualChanges(IReadOnlyList<string> visualChanges)
+    {
+        VisualChangesList.ItemsSource = visualChanges;
+        VisualChangesExpander.Visibility = visualChanges.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     /// <summary>Lists how often the program's own files have changed, closed until opened; hidden when it is in no git repository.</summary>
     private void ShowOftenChanged(IReadOnlyList<string> oftenChanged)
     {

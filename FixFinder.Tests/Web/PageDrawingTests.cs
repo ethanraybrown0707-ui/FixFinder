@@ -5,6 +5,7 @@ using FixFinder.Core.Checking;
 using FixFinder.Core.Http;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Sources;
+using FixFinder.Core.Web;
 using FixFinder.Core.Web.Rendering;
 
 namespace FixFinder.Tests.Web;
@@ -210,7 +211,7 @@ public sealed class PageDrawingTests : IDisposable
     }
 
     [Fact]
-    public void TheNotesSayHowItWasDrawnWhatChangedAndWhereThePicturesAreKept()
+    public void TheNotesSayHowItWasDrawnAndWhereThePicturesAreKept()
     {
         var source = Written();
         var buy = Element("button", id: "buy", text: "Buy");
@@ -227,9 +228,7 @@ public sealed class PageDrawingTests : IDisposable
             "with nothing fetched from the internet, and measured there. It asked for 2 addresses on the internet, which were blocked, so the page may look " +
             "different where they are used: https://example.com/a.css, https://example.com/b.js.",
             "The page opened 4 alert, confirm or prompt dialogs over its 4 loads - it is loaded afresh at each size - and each was closed with OK.",
-            "At phone (390×844) the first screen is not the same as the last check's, taken 11 Dec 2026 09:05: 324 of 329,160 pixels changed, from (10, 40) " +
-            "to (200, 80), all within `button#buy` \"Buy\". That one was drawn in Microsoft Edge 158, so part of the change may be the browser's own.",
-            "At desktop (1920×1080), laptop (1366×768) and tablet (768×1024) the first screen is the same as the last check's, taken 11 Dec 2026 09:05, pixel for pixel.",
+            "Pressing Tab at desktop (1920×1080) reached no control - the page has none the keyboard reaches, and the browser's accessibility tree was read for elements with a role and no name.",
             @"The first screen at each size is kept in C:\kept, for the next check of the page to compare with.",
         ], notes);
     }
@@ -374,6 +373,118 @@ public sealed class PageDrawingTests : IDisposable
         Assert.Contains(report.Notes, note => note.StartsWith("index.html was drawn in ", StringComparison.Ordinal));
         Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith("Drawing it: drawn in ", StringComparison.Ordinal));
         Assert.Equal(4, Directory.GetFiles(Snapshots.FolderOf(page, snapshots), "*.png").Length);
+    }
+
+    private const string PageWithAccessibilityMistakes = """
+        <!doctype html>
+        <html lang="en">
+        <head>
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Shop</title>
+        <style>
+          .faint { color: #aaaaaa; }
+          #plain:focus { outline: none; }
+          .icon { display: inline-block; width: 40px; height: 40px; }
+        </style>
+        </head>
+        <body>
+        <p class="faint">Hard to read</p>
+        <button id="plain">Plain</button>
+        <div class="icon" role="button" tabindex="0"></div>
+        <img src="broken.png" alt="Broken" width="40" height="40">
+        <p>Easy to read</p>
+        </body>
+        </html>
+        """;
+
+    [Fact]
+    public async Task TextInTooLittleContrastAFocusNotShownAControlWithNoNameAndAnImageThatCannotDrawAreFound()
+    {
+        if (Browsers.Find() is not { } browser) return;
+        var page = Save("index.html", PageWithAccessibilityMistakes);
+        Save("broken.png", "this is not a picture");
+
+        var drawn = await PageDrawing.DrawAsync(browser, page, new Dictionary<ScreenSize, byte[]>(), CancellationToken.None);
+        var findings = DrawnPageChecks.Check(drawn, SourceFile.Read(page)!);
+
+        Assert.Null(drawn.AccessibilityNotLooked);
+        Assert.Equal([
+            $"{DrawnPageChecks.ContrastTooLow}:13", $"{DrawnPageChecks.ImageNotDrawn}:16", $"{DrawnPageChecks.FocusNotVisible}:14", $"{DrawnPageChecks.NoAccessibleName}:15",
+        ], findings.Select(finding => $"{finding.CheckId}:{finding.Span.Line}"));
+        Assert.Contains("#aaaaaa", findings[0].Message.Replace("rgb(170, 170, 170)", "#aaaaaa"));
+        Assert.Contains("2.32 to 1", findings[0].Message);
+        Assert.Equal(2, drawn.ControlsTabbed);
+    }
+
+    [Fact]
+    public async Task AControlTheTabKeyCannotLeaveIsFound()
+    {
+        if (Browsers.Find() is not { } browser) return;
+        var page = Save("index.html", """
+            <!doctype html>
+            <html lang="en">
+            <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Form</title></head>
+            <body>
+            <button>First</button>
+            <input id="trap" aria-label="Name">
+            <button>Last</button>
+            <script>
+              document.getElementById('trap').addEventListener('keydown', pressed => { if (pressed.key === 'Tab') pressed.preventDefault(); });
+            </script>
+            </body>
+            </html>
+            """);
+
+        var drawn = await PageDrawing.DrawAsync(browser, page, new Dictionary<ScreenSize, byte[]>(), CancellationToken.None);
+        var trapped = Assert.Single(DrawnPageChecks.Check(drawn, SourceFile.Read(page)!), finding => finding.CheckId == DrawnPageChecks.KeyboardTrap);
+
+        Assert.Equal(6, trapped.Span.Line);
+        Assert.Equal(Severity.Error, trapped.Severity);
+    }
+
+    [Fact]
+    public async Task AColourChangedInAStylesheetIsFollowedToTheDeclarationThatChangedIt()
+    {
+        if (Browsers.Find() is not { } browser) return;
+        var snapshots = Path.Combine(_folder, "snapshots");
+        var page = Save("index.html", """
+            <!doctype html>
+            <html lang="en">
+            <head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Shop</title><link rel="stylesheet" href="theme.css"></head>
+            <body><button class="buy">Buy now</button></body>
+            </html>
+            """);
+        var theme = Save("theme.css", ":root {\n  --brand: #0066ff;\n}\n.buy {\n  background-color: var(--brand);\n  color: #ffffff;\n  padding: 12px 24px;\n}\n");
+
+        var first = await PageDrawing.DrawAsync(browser, page, Snapshots.LastDrawing(page, snapshots), CancellationToken.None);
+        Snapshots.Keep(first, DateTimeOffset.Now, snapshots);
+        File.WriteAllText(theme, File.ReadAllText(theme).Replace("#0066ff", "#0067ff"));
+        var again = await PageDrawing.DrawAsync(browser, page, Snapshots.LastDrawing(page, snapshots), CancellationToken.None);
+
+        var (kind, confidence, _) = VisualChanges.Judge(again);
+        var said = VisualChanges.Said(again);
+        Assert.Equal((DifferenceKind.Confirmed, DifferenceConfidence.VeryHigh), (kind, confidence));
+        Assert.Contains(said, line => line.StartsWith("Colour: `button.buy` \"Buy now\" - `background-color` went from `rgb(0, 102, 255) (#0066ff)` to `rgb(0, 103, 255) (#0067ff)`", StringComparison.Ordinal)
+                                      && line.Contains("`theme.css` line 5", StringComparison.Ordinal)
+                                      && line.Contains("and `--brand` there was `#0066ff` at the last check: that is the change.", StringComparison.Ordinal));
+        Assert.All(again.Sizes, size => Assert.True(size.Comparison is { Changed: true }));
+    }
+
+    [Fact]
+    public async Task ACheckOfAPageDrawsThePagesItLinksToAndReadsHowTheSiteIsMovedThrough()
+    {
+        if (Browsers.Find() is null) return;
+        var page = Save("index.html", PageWithNoMistake.Replace("<button>Buy</button>", "<a href=\"about.html\">About</a><button>Buy</button>"));
+        Save("about.html", PageWithNoMistake.Replace("<h1>Shop</h1>", "<h1>About</h1>").Replace("<button>Buy</button>", "<p class=\"faint\" style=\"color: #bbbbbb\">Pale</p>"));
+        using var http = new FixFinderHttpClient();
+
+        var report = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Html, SnapshotFolder = Path.Combine(_folder, "snapshots") }
+            .CheckAsync(Core.Execution.TargetFactory.FromFile(page));
+
+        Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith("Drawing `about.html`, which it links to: drawn in ", StringComparison.Ordinal));
+        Assert.Contains(report.Findings, finding => finding.RuleId == DrawnPageChecks.ContrastTooLow && Path.GetFileName(finding.File) == "about.html");
+        Assert.Contains(report.Findings, finding => finding.RuleId == SiteNavigation.DeadEnd && Path.GetFileName(finding.File) == "about.html");
+        Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith("How the site is moved through: the links of 2 pages in its folder read, from `index.html`", StringComparison.Ordinal));
     }
 
     [Fact]

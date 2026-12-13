@@ -19,6 +19,9 @@ public sealed record RecommendedAction(string Key, string Title, Severity Impact
     /// </summary>
     public int HealthGain { get; init; }
 
+    /// <summary>For a web page, each part of its health fixing all of its findings would raise, from what it is to what it would be.</summary>
+    public IReadOnlyList<AreaGain> AreaGains { get; init; } = [];
+
     /// <summary>
     /// The lines the fixes of its findings change, counted from each fix's change - a line replaced is one line - over the
     /// findings whose fix is written as a change; null when none is.
@@ -115,7 +118,8 @@ public static class RecommendedActions
     /// another found put with that one's action. Ordered by the health they give back, then by how severe they are, then
     /// by how many findings they fix, then by where the first of them is.
     /// </summary>
-    public static IReadOnlyList<RecommendedAction> Of(IReadOnlyList<Finding> findings)
+    /// <param name="chosenFile">The file checked, which says which parts of health a check measures - see <see cref="HealthScore.AreasMeasured"/>.</param>
+    public static IReadOnlyList<RecommendedAction> Of(IReadOnlyList<Finding> findings, string? chosenFile = null)
     {
         if (findings.Count == 0) return [];
 
@@ -130,7 +134,7 @@ public static class RecommendedActions
             return cause;
         }
 
-        var healthNow = HealthScore.Of(findings).Score;
+        var healthNow = HealthScore.Of(findings, chosenFile);
 
         return findings
             .GroupBy(finding => KeyOf(FixedWith(finding)), StringComparer.Ordinal)
@@ -152,7 +156,8 @@ public static class RecommendedActions
                     issues.Max(issue => issue.Confidence),
                     issues)
                 {
-                    HealthGain = HealthScore.Of(others).Score - healthNow,
+                    HealthGain = HealthScore.Of(others, chosenFile).Score - healthNow.Score,
+                    AreaGains = GainsOf(healthNow, HealthScore.Of(others, chosenFile)),
                     LinesToChange = changes.Count == 0 ? null : changes.Sum(change => Math.Max(change.RemovedCount, change.AddedCount)),
                     ChangesCounted = changes.Count,
                     FollowingFromAnother = issues.Count(issue => !ReferenceEquals(FixedWith(issue), issue)),
@@ -165,6 +170,11 @@ public static class RecommendedActions
             .ThenBy(action => action.Issues[0].Line ?? 0)
             .ToList();
     }
+
+    /// <summary>The parts of a page's health that would rise from one health to another.</summary>
+    private static IReadOnlyList<AreaGain> GainsOf(HealthScore.Health now, HealthScore.Health after) =>
+        [.. now.Areas.Join(after.Areas, area => area.Area, area => area.Area, (before, then) => new AreaGain(before.Area, before.Health.Score, then.Health.Score))
+            .Where(gain => gain.After > gain.Now)];
 
     /// <summary>What a finding's action is known by: its rule, or its title when no rule made it.</summary>
     private static string KeyOf(Finding finding) => finding.RuleId is { Length: > 0 } rule ? rule : finding.Title;

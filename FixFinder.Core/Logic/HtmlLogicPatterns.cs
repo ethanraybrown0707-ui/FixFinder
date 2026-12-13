@@ -44,7 +44,64 @@ public static class HtmlLogicPatterns
         Pattern("html-no-language", NoLanguage, Severity.Warning),
         Pattern("html-no-title", NoTitle, Severity.Warning),
         Pattern("html-no-viewport", NoViewport, Severity.Warning),
+        Pattern("html-aria-role-unknown", AriaRoleUnknown, Severity.Warning),
+        Pattern("html-aria-attribute-unknown", AriaAttributeUnknown, Severity.Warning),
+        Pattern("html-aria-points-to-nothing", AriaPointsToNothing, Severity.Warning),
+        Pattern("html-aria-hidden-focusable", AriaHiddenFocusable, Severity.Warning),
+        Pattern("html-tabindex-positive", TabindexPositive, Severity.Suggestion),
+        Pattern("html-click-without-keyboard", ClickWithoutKeyboard, Severity.Warning),
     ];
+
+    /// <summary>
+    /// The roles WAI-ARIA 1.2 defines that a page may use, with those WAI-ARIA 1.3's draft adds that browsers already know,
+    /// the Digital Publishing roles (doc-) and the Graphics roles (graphics-).
+    /// </summary>
+    private static readonly HashSet<string> AriaRoles = new(StringComparer.Ordinal)
+    {
+        "alert", "alertdialog", "application", "article", "banner", "blockquote", "button", "caption", "cell", "checkbox", "code",
+        "columnheader", "combobox", "complementary", "contentinfo", "definition", "deletion", "dialog", "directory", "document",
+        "emphasis", "feed", "figure", "form", "generic", "grid", "gridcell", "group", "heading", "img", "insertion", "link", "list",
+        "listbox", "listitem", "log", "main", "marquee", "math", "menu", "menubar", "menuitem", "menuitemcheckbox", "menuitemradio",
+        "meter", "navigation", "none", "note", "option", "paragraph", "presentation", "progressbar", "radio", "radiogroup", "region",
+        "row", "rowgroup", "rowheader", "scrollbar", "search", "searchbox", "separator", "slider", "spinbutton", "status", "strong",
+        "subscript", "superscript", "switch", "tab", "table", "tablist", "tabpanel", "term", "textbox", "time", "timer", "toolbar",
+        "tooltip", "tree", "treegrid", "treeitem",
+        "image", "comment", "mark", "suggestion", "sectionheader", "sectionfooter",
+        "graphics-document", "graphics-object", "graphics-symbol",
+    };
+
+    /// <summary>The abstract roles WAI-ARIA 1.2 defines only to describe others, which it says pages must not use.</summary>
+    private static readonly HashSet<string> AbstractRoles = new(StringComparer.Ordinal)
+    {
+        "command", "composite", "input", "landmark", "range", "roletype", "section", "sectionhead", "select", "structure", "widget", "window",
+    };
+
+    /// <summary>The Digital Publishing WAI-ARIA 1.1 roles.</summary>
+    private static readonly HashSet<string> PublishingRoles = new(StringComparer.Ordinal)
+    {
+        "doc-abstract", "doc-acknowledgments", "doc-afterword", "doc-appendix", "doc-backlink", "doc-biblioentry", "doc-bibliography",
+        "doc-biblioref", "doc-chapter", "doc-colophon", "doc-conclusion", "doc-cover", "doc-credit", "doc-credits", "doc-dedication",
+        "doc-endnote", "doc-endnotes", "doc-epigraph", "doc-epilogue", "doc-errata", "doc-example", "doc-footnote", "doc-foreword",
+        "doc-glossary", "doc-glossref", "doc-index", "doc-introduction", "doc-noteref", "doc-notice", "doc-pagebreak", "doc-pagefooter",
+        "doc-pageheader", "doc-pagelist", "doc-part", "doc-preface", "doc-prologue", "doc-pullquote", "doc-qna", "doc-subtitle", "doc-tip", "doc-toc",
+    };
+
+    /// <summary>The states and properties WAI-ARIA 1.2 defines, with the braille and index-text ones WAI-ARIA 1.3's draft adds.</summary>
+    private static readonly HashSet<string> AriaAttributes = new(StringComparer.Ordinal)
+    {
+        "aria-activedescendant", "aria-atomic", "aria-autocomplete", "aria-busy", "aria-checked", "aria-colcount", "aria-colindex",
+        "aria-colspan", "aria-controls", "aria-current", "aria-describedby", "aria-description", "aria-details", "aria-disabled",
+        "aria-dropeffect", "aria-errormessage", "aria-expanded", "aria-flowto", "aria-grabbed", "aria-haspopup", "aria-hidden",
+        "aria-invalid", "aria-keyshortcuts", "aria-label", "aria-labelledby", "aria-level", "aria-live", "aria-modal", "aria-multiline",
+        "aria-multiselectable", "aria-orientation", "aria-owns", "aria-placeholder", "aria-posinset", "aria-pressed", "aria-readonly",
+        "aria-relevant", "aria-required", "aria-roledescription", "aria-rowcount", "aria-rowindex", "aria-rowspan", "aria-selected",
+        "aria-setsize", "aria-sort", "aria-valuemax", "aria-valuemin", "aria-valuenow", "aria-valuetext",
+        "aria-braillelabel", "aria-brailleroledescription", "aria-colindextext", "aria-rowindextext",
+    };
+
+    /// <summary>The ARIA attributes whose value is the ids of other elements of the page.</summary>
+    private static readonly string[] AriaPointing =
+        ["aria-labelledby", "aria-describedby", "aria-controls", "aria-owns", "aria-flowto", "aria-details", "aria-errormessage", "aria-activedescendant"];
 
     private static HtmlPage? Page(SourceFile source) => WebSources.PageOf(source);
 
@@ -371,5 +428,167 @@ public static class HtmlLogicPatterns
 
         yield return new LogicFinding(id, PageLine(page),
             "the page has no <meta name=\"viewport\">, so phone browsers lay it out 980 pixels wide and shrink it to fit the screen, and its text comes out small", null);
+    }
+
+
+    /// <summary>
+    /// A role attribute naming no role a page may use - a misspelling, a made-up role, or one of the abstract roles ARIA keeps
+    /// to describe others. Browsers take the first role they know of those written, and none here, so the element keeps the
+    /// role its own name gives it.
+    /// </summary>
+    private static IEnumerable<LogicFinding> AriaRoleUnknown(string id, SourceFile source)
+    {
+        if (Page(source) is not { } page) yield break;
+
+        foreach (var element in page.Elements)
+        {
+            if (element.Attribute("role") is not { } written) continue;
+            var roles = written.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(role => role.ToLowerInvariant()).ToList();
+            if (roles.Count == 0 || roles.Any(role => AriaRoles.Contains(role) || PublishingRoles.Contains(role))) continue;
+
+            var first = roles[0];
+            var why = AbstractRoles.Contains(first)
+                ? $"`{first}` is one of the abstract roles WAI-ARIA keeps to describe other roles, which pages must not use"
+                : Nearest(first, AriaRoles) is { } nearest
+                    ? $"`{first}` is not a role WAI-ARIA defines - `{nearest}` is the nearest that is"
+                    : $"`{first}` is not a role WAI-ARIA defines";
+            yield return new LogicFinding(id, element.Line,
+                $"{why}, so browsers ignore `role=\"{written.Trim()}\"` and a screen reader says this `<{element.Name}>` as it would without it", null);
+        }
+    }
+
+    /// <summary>An aria- attribute WAI-ARIA does not define - aria-labeledby for aria-labelledby - which browsers ignore.</summary>
+    private static IEnumerable<LogicFinding> AriaAttributeUnknown(string id, SourceFile source)
+    {
+        if (Page(source) is not { } page) yield break;
+
+        foreach (var element in page.Elements)
+        {
+            foreach (var attribute in element.Attributes.Where(attribute => attribute.Name.StartsWith("aria-", StringComparison.Ordinal)))
+            {
+                if (AriaAttributes.Contains(attribute.Name)) continue;
+                var nearest = Nearest(attribute.Name, AriaAttributes);
+                yield return new LogicFinding(id, attribute.Line,
+                    $"`{attribute.Name}` is not an attribute WAI-ARIA defines, so browsers ignore it and a screen reader never hears it" +
+                    (nearest is null ? "" : $" - `{nearest}` is the nearest that is"), null);
+            }
+        }
+    }
+
+    /// <summary>
+    /// An ARIA attribute naming, by id, an element the page does not have - aria-labelledby="name-label" with no element of
+    /// that id - so it names nothing, and the label or description it was for is not said.
+    /// </summary>
+    private static IEnumerable<LogicFinding> AriaPointsToNothing(string id, SourceFile source)
+    {
+        if (Page(source) is not { IsWholePage: true } page) yield break;
+
+        var ids = page.Elements.Select(element => element.Attribute("id")).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        foreach (var element in page.Elements)
+        {
+            foreach (var attribute in element.Attributes.Where(attribute => AriaPointing.Contains(attribute.Name) && attribute.Value is not null))
+            {
+                foreach (var named in attribute.Value!.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Where(named => !ids.Contains(named)))
+                {
+                    yield return new LogicFinding(id, attribute.Line,
+                        $"`{attribute.Name}` names `{named}`, and no element in the page has the id `{named}` - so it names nothing" + UnlessAScript(page, "adds one"), null);
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// aria-hidden="true" on an element the Tab key can reach, or around one: a screen reader is told it is not there, yet the
+    /// keyboard still lands on it - on something that is said to be nothing.
+    /// </summary>
+    private static IEnumerable<LogicFinding> AriaHiddenFocusable(string id, SourceFile source)
+    {
+        if (Page(source) is not { } page) yield break;
+
+        foreach (var hidden in page.Elements.Where(element => element.Attribute("aria-hidden")?.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) == true))
+        {
+            var reached = Focusable(hidden) ? hidden : hidden.Descendants().FirstOrDefault(Focusable);
+            if (reached is null) continue;
+
+            var what = ReferenceEquals(reached, hidden) ? $"this `<{hidden.Name}>`" : $"the `<{reached.Name}>` on line {reached.Line} inside it";
+            yield return new LogicFinding(id, hidden.Line,
+                $"`aria-hidden=\"true\"` hides this from screen readers, but the Tab key still reaches {what} - so someone using one lands on something " +
+                "they are told is not there; take it out of the Tab order with `tabindex=\"-1\"`, or leave aria-hidden off", null);
+        }
+    }
+
+    /// <summary>Whether the Tab key reaches an element as written: a link, a field, a button or a summary not disabled, or anything with a tabindex of 0 or more.</summary>
+    private static bool Focusable(HtmlElement element)
+    {
+        if (element.Attribute("tabindex") is { } index)
+            return int.TryParse(index.Trim(), out var order) && order >= 0;
+        if (element.Has("disabled")) return false;
+        return element.Name switch
+        {
+            "a" or "area" => element.Has("href"),
+            "button" or "select" or "textarea" or "summary" or "iframe" => true,
+            "input" => element.Attribute("type")?.Trim().ToLowerInvariant() != "hidden",
+            _ => element.Attribute("contenteditable") is { } editable && !editable.Trim().Equals("false", StringComparison.OrdinalIgnoreCase),
+        };
+    }
+
+    /// <summary>A tabindex above 0, which puts the element before every other in the order the Tab key goes in, whatever comes first on the page.</summary>
+    private static IEnumerable<LogicFinding> TabindexPositive(string id, SourceFile source)
+    {
+        if (Page(source) is not { } page) yield break;
+
+        foreach (var element in page.Elements)
+        {
+            if (element.Attributes.FirstOrDefault(attribute => attribute.Name == "tabindex") is not { Value: { } written } attribute) continue;
+            if (!int.TryParse(written.Trim(), out var order) || order <= 0) continue;
+
+            yield return new LogicFinding(id, attribute.Line,
+                $"`tabindex=\"{written.Trim()}\"` puts this `<{element.Name}>` ahead of every element with 0 or none in the order the Tab key goes in, " +
+                "whatever comes first on the page - so the keyboard jumps about it; `tabindex=\"0\"` keeps it where it is written", null);
+        }
+    }
+
+    /// <summary>
+    /// An onclick on an element the keyboard cannot reach or press - a div, a span, an image - with no tabindex: a mouse can
+    /// click it, but the Tab key never lands on it and Enter never presses it. A role alone does not change that - role="button"
+    /// tells a screen reader it is a button, and the Tab key still passes it by.
+    /// </summary>
+    private static IEnumerable<LogicFinding> ClickWithoutKeyboard(string id, SourceFile source)
+    {
+        if (Page(source) is not { } page) yield break;
+
+        foreach (var element in page.Elements)
+        {
+            if (element.Attributes.FirstOrDefault(attribute => attribute.Name == "onclick") is not { } clicked) continue;
+            if (element.Name is "a" or "area" or "button" or "input" or "select" or "textarea" or "summary" or "details" or "label" or "option" or "body" or "html") continue;
+            if (element.Has("tabindex") || Focusable(element)) continue;
+
+            yield return new LogicFinding(id, clicked.Line,
+                $"this `<{element.Name}>` does something when clicked, but the Tab key never reaches it and Enter never presses it - someone using the " +
+                $"keyboard cannot use it; a `<button>` can be clicked, reached and pressed, with nothing more written", null);
+        }
+    }
+
+    /// <summary>The nearest name of a set to one written - by edits, one letter at a time - when it is within three edits.</summary>
+    private static string? Nearest(string written, IEnumerable<string> names)
+    {
+        static int Edits(string from, string to)
+        {
+            var previous = Enumerable.Range(0, to.Length + 1).ToArray();
+            for (var fromLength = 1; fromLength <= from.Length; fromLength++)
+            {
+                var current = new int[to.Length + 1];
+                current[0] = fromLength;
+                for (var toLength = 1; toLength <= to.Length; toLength++)
+                    current[toLength] = Math.Min(Math.Min(current[toLength - 1] + 1, previous[toLength] + 1),
+                        previous[toLength - 1] + (from[fromLength - 1] == to[toLength - 1] ? 0 : 1));
+                previous = current;
+            }
+
+            return previous[to.Length];
+        }
+
+        return names.Select(name => (Name: name, Edits: Edits(written, name))).Where(each => each.Edits <= 3)
+            .OrderBy(each => each.Edits).ThenBy(each => each.Name, StringComparer.Ordinal).Select(each => each.Name).FirstOrDefault();
     }
 }

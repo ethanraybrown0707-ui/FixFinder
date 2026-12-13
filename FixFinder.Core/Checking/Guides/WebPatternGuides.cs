@@ -602,6 +602,271 @@ internal static class WebPatternGuides
             }
             """),
 
+        GuideFor([Web.Rendering.DrawnPageChecks.ContrastTooLow], "Text too faint against what is drawn behind it",
+            "WCAG - the guidelines for making web pages usable by everyone - measures how much text stands out from what is behind it " +
+            "as a contrast ratio, from 1 to 1 for the same colour up to 21 to 1 for black on white. Ordinary text needs at least 4.5 " +
+            "to 1, and large text - 24 pixels, or 18.66 pixels in bold - at least 3 to 1. Axiom drew the page and measured each piece " +
+            "of text in the colour it is drawn in, against the colour drawn behind it: its own background, or the background of the " +
+            "elements it sits in, seen through any see-through colours above it.",
+            "Faint text is hard to read for many people - anyone with weaker sight, or reading a phone outside in sunlight - and some " +
+            "cannot read it at all.",
+            "Make the text darker or the background lighter, or the other way round, until the ratio reaches what WCAG asks - a " +
+            "contrast checker shows the ratio as a colour is changed.",
+            """
+            .caption {
+              color: #595959;
+              background-color: #ffffff;
+            }
+            """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.ImageNotDrawn], "An image the browser cannot draw",
+            "An <img> names a picture file, and the browser reads the file to draw it. When the file is there but the browser " +
+            "cannot read it as a picture - it was saved in a kind browsers do not draw, such as TIFF or HEIC, renamed to .png " +
+            "without being converted, or cut short while it was copied - nothing is drawn but the browser's broken-image mark " +
+            "and the image's alt text.",
+            "Readers see an empty box or a broken-image mark where the picture should be.",
+            "Open the file in a picture editor and save it again as PNG, JPEG, WebP, GIF or SVG, which every browser draws - then " +
+            "name it with the extension of the kind it was saved as.",
+            """
+            <img src="team-photo.jpg" alt="The team at the open day">
+            """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.FocusNotVisible], "A control that does not show it has the focus",
+            "Someone using the keyboard moves from control to control with the Tab key, and the control they are on - the one " +
+            "with the focus - is the one Enter presses. Browsers draw a ring round it, the focus outline, unless the page's CSS " +
+            "takes it away. Axiom pressed Tab through the drawn page and compared each control before and after it had the focus: " +
+            "its outline, border, shadow and colours, and the pixels round it. Here nothing changed.",
+            "Someone using the keyboard cannot see which control they are on, so they cannot tell what Enter will do.",
+            "Draw a focus indicator in a :focus-visible rule - an outline, or a box-shadow - in a colour that stands out from the " +
+            "page, or take away the CSS that removes the browser's own.",
+            """
+            .menu-link:focus-visible {
+              outline: 2px solid #0050b3;
+              outline-offset: 2px;
+            }
+            """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.KeyboardTrap], "A control the keyboard cannot leave",
+            "The Tab key moves the focus to the next control, and Shift+Tab to the one before. A script that answers the Tab key " +
+            "by putting the focus back - with focus() when the control loses it, or by stopping the key with preventDefault() - " +
+            "keeps it there. Axiom pressed Tab and the focus stayed on the same control. WCAG asks that the keyboard can always " +
+            "move away from anything it can reach.",
+            "Someone using the keyboard is stuck: nothing after this control on the page can be reached, and nothing can be done " +
+            "but reload the page.",
+            "Let the Tab key move on. A dialog may keep the focus inside itself while it is open, but it needs a way out with the " +
+            "keyboard - a close button it can tab to, and Escape.",
+            """
+            <div role="dialog" aria-modal="true" aria-labelledby="dialog-title">
+              <p id="dialog-title">Settings</p>
+              <button type="button" onclick="closeDialog()">Close</button>
+            </div>
+            """),
+
+        GuideFor([Web.Rendering.DrawnPageChecks.NoAccessibleName], "A control with nothing a screen reader can say",
+            "A screen reader reads out each control by its role - button, link, text box - and its name, which the browser works " +
+            "out from its text, its alt text, its label, or its aria-label, aria-labelledby or title. Axiom read the browser's own " +
+            "accessibility tree of the drawn page - what a screen reader is given - and found an element with a role that needs a " +
+            "name and no name at all.",
+            "A screen reader says only \"button\" or \"link\", so someone who cannot see the page cannot tell what it does or where " +
+            "it goes.",
+            "Give it a name: text inside it, alt text on an image inside it, a <label> for a field, or aria-label when it shows " +
+            "only an icon.",
+            """
+            <button type="button" aria-label="Close">
+              <img src="close-icon.svg" alt="">
+            </button>
+            """),
+
+        GuideFor(["html-aria-role-unknown"], "A role WAI-ARIA does not have",
+            "The role attribute tells a screen reader what an element is when its tag does not say: role=\"alert\" makes a message " +
+            "read out as soon as it appears. WAI-ARIA - the standard that defines roles - has a fixed list, spelled as it spells " +
+            "them, and a few abstract roles, such as widget or landmark, that only describe the others and are not for pages. A " +
+            "browser ignores a role that is not on the list.",
+            "The element is read out as what its tag says, not as the role written - so a div meant as a button is read as plain " +
+            "text.",
+            "Spell the role as WAI-ARIA does - the nearest the finding names is usually the one meant - or use the HTML element " +
+            "that already has the role: <button>, <nav>, <main>.",
+            """
+            <div role="alert">Your changes were saved.</div>
+            """),
+
+        GuideFor(["html-aria-attribute-unknown"], "An ARIA attribute WAI-ARIA does not have",
+            "Attributes starting aria- tell a screen reader about an element: aria-label gives it a name, aria-expanded says " +
+            "whether what it opens is open. WAI-ARIA defines each one and how it is spelled - aria-labelledby with two Ls, as in " +
+            "British English. A browser ignores an aria- attribute that is not one of them, with no error shown.",
+            "What the attribute was meant to tell a screen reader is never said.",
+            "Spell the attribute as WAI-ARIA does - the nearest the finding names is usually the one meant.",
+            """
+            <span id="email-label">Email</span>
+            <input type="email" aria-labelledby="email-label">
+            """),
+
+        GuideFor(["html-aria-points-to-nothing"], "An ARIA attribute naming an id no element has",
+            "Some ARIA attributes name other elements by their id: aria-labelledby=\"price-label\" gives an element the name of " +
+            "the text in the element whose id is price-label, and aria-describedby adds a description the same way. When no " +
+            "element has that id, the attribute names nothing.",
+            "The label or description it was for is never read out, and the element may be left with no name at all.",
+            "Give the element meant the id the attribute names, or name the id it already has - spelled the same, as ids are " +
+            "case-sensitive.",
+            """
+            <p id="password-hint">Use at least 8 characters.</p>
+            <label for="password">Password</label>
+            <input type="password" id="password" aria-describedby="password-hint">
+            """),
+
+        GuideFor(["html-aria-hidden-focusable"], "Something hidden from screen readers that the keyboard still reaches",
+            "aria-hidden=\"true\" tells a screen reader that an element and everything in it is not there - for a decoration, an " +
+            "icon beside its own words. But it does not take the element out of the order the Tab key moves through, so a link, " +
+            "button or field inside it can still get the focus.",
+            "Someone using a screen reader tabs onto a control it is told is not there, and hears nothing, or only its role.",
+            "Put aria-hidden only round what cannot be focused - the icon itself, not the button holding it - or take the control " +
+            "out of the Tab order with tabindex=\"-1\" when it really is a copy of another.",
+            """
+            <button type="button">
+              <span aria-hidden="true">★</span> Add to favourites
+            </button>
+            """),
+
+        GuideFor(["html-tabindex-positive"], "A tabindex above 0",
+            "The Tab key moves through a page's controls in the order they are written. tabindex=\"0\" adds an element to that " +
+            "order, where it is written, and tabindex=\"-1\" takes it out. A tabindex above 0 does something else: every element " +
+            "with one comes first, in the order of their numbers, before everything else on the page.",
+            "The keyboard jumps to that element first, whatever comes before it on the page, then back - an order no one looking " +
+            "at the page would expect, which grows harder to keep right as the page changes.",
+            "Use tabindex=\"0\", and put the element where it should come in the order by where it is written in the page.",
+            """
+            <div tabindex="0" role="region" aria-label="Exam results">
+              <p>Scroll to see every result.</p>
+            </div>
+            """),
+
+        GuideFor(["html-click-without-keyboard"], "Something only a mouse can use",
+            "onclick runs when an element is clicked. On a <button> or a link, the keyboard can reach it with Tab and press it " +
+            "with Enter, and that runs onclick too. A <div>, <span> or <img> is not a control: Tab never stops on it and Enter " +
+            "never presses it, so its onclick runs only for a mouse or a finger.",
+            "Someone using the keyboard - or a screen reader, or a switch - cannot do what it does at all.",
+            "Use a <button type=\"button\"> for it, which the keyboard can reach and press with nothing more written, and style " +
+            "it to look as it did.",
+            """
+            <button type="button" onclick="showMore()">Show more</button>
+            """),
+
+        GuideFor(["css-focus-outline-removed"], "A focus outline taken away with nothing in its place",
+            "Browsers draw a ring - the focus outline - round the control the keyboard is on, so someone using Tab can see where " +
+            "they are. outline: none in a :focus rule takes the ring away. That is often done because the ring also shows when a " +
+            "control is clicked with a mouse; :focus-visible is for that - it applies only when the browser would show the focus, " +
+            "as when the keyboard moved it.",
+            "Someone using the keyboard cannot see which control they are on, so they cannot tell what Enter will do.",
+            "Draw another indicator in the same rule - a box-shadow, a border or a background - or move the rule to " +
+            ":focus:not(:focus-visible), so the outline goes only for a mouse.",
+            """
+            .menu-link:focus {
+              outline: none;
+              box-shadow: 0 0 0 3px #0050b3;
+            }
+            """),
+
+        GuideFor([Web.SiteNavigation.Orphaned], "A page no page links to",
+            "A site's pages are found by following links from one to another, starting from its first page - index.html. Axiom " +
+            "read every page in the folder of the page checked, and the folders inside it, and found a page no other page links " +
+            "to.",
+            "No one finds the page unless they are given its address - so it is either forgotten, an old copy, or missing a link.",
+            "Link to it from a page that leads to it - its own section's page, or the site's navigation - or take it out of the " +
+            "site's folder if it is no longer meant to be there.",
+            """
+            <nav>
+              <a href="index.html">Home</a>
+              <a href="gallery.html">Gallery</a>
+            </nav>
+            """),
+
+        GuideFor([Web.SiteNavigation.Unreachable], "A page the first page does not lead to",
+            "Starting from the site's first page - index.html - and following its links, then their links, and so on, reaches " +
+            "every page someone can find by clicking. Axiom did that and found a page other pages link to, but only pages that " +
+            "are not reached from the first page either.",
+            "Someone who starts at the site's first page can never click their way to it.",
+            "Link to it, or to a page that links to it, from the first page or a page it leads to.",
+            """
+            <nav>
+              <a href="index.html">Home</a>
+              <a href="projects.html">Projects</a>
+            </nav>
+            """),
+
+        GuideFor([Web.SiteNavigation.Deep], "A page many clicks from the first page",
+            "Axiom counted the fewest clicks that reach each page from the site's first page, following its links. A page four " +
+            "clicks deep or more is said - four is Axiom's own choice, not a measured cost; the \"three-click rule\" often quoted " +
+            "for it is a rule of thumb, not a finding of research.",
+            "Someone looking for the page has to guess right at every step, and the more steps there are the more give up.",
+            "Link to it from a page nearer the first one - its section's page, or the site's navigation - if people need to find it.",
+            """
+            <nav>
+              <a href="index.html">Home</a>
+              <a href="timetable.html">Timetable</a>
+            </nav>
+            """),
+
+        GuideFor([Web.SiteNavigation.MissingPart], "A link to a part of a page that is not there",
+            "An address ending in # and a name - contact.html#opening-hours - goes to the element of that page whose id is the " +
+            "name, and the browser scrolls to it. When the page has no element with that id, the browser opens the page at its " +
+            "top instead.",
+            "Readers land at the top of the page, not the part the link promised, and have to look for it.",
+            "Give the element meant the id the link names, or change the link to name the id it has - spelled the same, as ids " +
+            "are case-sensitive.",
+            """
+            <a href="#opening-hours">Opening hours</a>
+            <section id="opening-hours">
+              <p>Monday to Friday, 9 to 5.</p>
+            </section>
+            """),
+
+        GuideFor([Web.SiteNavigation.GoesNowhere], "A link that goes nowhere",
+            "href=\"#\" and href=\"javascript:void(0)\" are addresses that go nowhere, written for links whose click a script " +
+            "handles. In a page that runs no script, nothing handles it: clicking it moves to the top of the page, or does nothing.",
+            "Readers click and nothing happens - or they lose their place on the page.",
+            "Give the link the address it should go to. If it is meant to do something on the page, not go somewhere, it is a " +
+            "button: use a <button type=\"button\"> with the script that does it.",
+            """
+            <a href="timetable.html">Timetable</a>
+            """),
+
+        GuideFor([Web.SiteNavigation.FormGoesNowhere], "A form sent to a page that is not there",
+            "A form's action names the page its answers are sent to when it is submitted, and a button's formaction does the same " +
+            "for that button. When the action names a page of this site that is not there, submitting it ends on an error page.",
+            "Whoever fills in the form loses what they typed and sees a page saying the file was not found.",
+            "Name the page that is there - check the address letter for letter against the file's name and its folder - or make " +
+            "the page the form is meant to go to.",
+            """
+            <form action="thanks.html" method="get">
+              <label for="visitor-name">Name</label>
+              <input type="text" id="visitor-name" name="visitor-name">
+              <button type="submit">Send</button>
+            </form>
+            """),
+
+        GuideFor([Web.SiteNavigation.NamedDifferently], "A page named differently in the site's navigation",
+            "A site's navigation - its links inside <nav> - is how people learn its pages' names. Axiom read the navigation of " +
+            "every page and found one page linked to with different words on different pages - Contact on one, Get in touch on " +
+            "another - or the same words leading to different pages.",
+            "Readers cannot tell whether two names are the same page, or why the same name took them somewhere else.",
+            "Use one name for each page in every page's navigation - the same words, in the same order.",
+            """
+            <nav>
+              <a href="index.html">Home</a>
+              <a href="contact.html">Contact</a>
+            </nav>
+            """),
+
+        GuideFor([Web.SiteNavigation.DeadEnd], "A page with no link out",
+            "Most pages link back to the site's first page, or to the rest of the site, in their navigation. Axiom found a page, " +
+            "other than the first, with no link out of it at all.",
+            "Readers who arrive there - from a search, or a link someone sent - can only leave with the browser's Back button, " +
+            "and cannot find the rest of the site.",
+            "Add the site's navigation to the page, or at least a link to its first page.",
+            """
+            <p><a href="index.html">Back to the home page</a></p>
+            """),
+
         GuideFor(["scss-variable-not-defined"], "A Sass variable used where none is seen",
             "A Sass variable - a name with a $ before it - holds a value to use again: $brand: #0066ff; and then color: $brand;. " +
             "Sass puts the value in place of each use as it compiles, so it has to see the variable where it is used: defined " +

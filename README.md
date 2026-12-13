@@ -1501,6 +1501,17 @@ typed; a button or a link with no text a screen reader can say; and, for a whole
 or `<body>` tag, not a part of one - no doctype, no `lang`, no `<title>` and no viewport meta tag. A page that runs a
 script is said to be one whose script could change what a finding says - "unless a script gives it some".
 
+Six more are of **ARIA and the keyboard**: a `role` that is none of the roles WAI-ARIA 1.2 defines - nor those its 1.3
+draft adds that browsers know, the Digital Publishing (`doc-`) roles or the Graphics (`graphics-`) ones - or one of its
+abstract roles, kept to describe others, with the nearest role; an `aria-` attribute WAI-ARIA does not define, with the
+nearest (`aria-labeledby` for `aria-labelledby`); in a whole page, an ARIA attribute naming by id an element the page
+does not have; `aria-hidden="true"` on, or round, a control the Tab key still reaches; a `tabindex` above 0, which puts
+the element ahead of every other in the order Tab goes in; and an `onclick` on an element the keyboard can neither reach
+nor press - a `<div>`, a `<span>`, an `<img>` - with no `tabindex` and no `role`. A stylesheet is checked for one more: a
+`:focus` or `:focus-visible` rule taking the **focus outline** away, with nothing else in the rule - a shadow, a border,
+a background, a colour - nor another rule for the same element's focus drawing one instead, said as likely, as a script
+or another stylesheet could; `:focus:not(:focus-visible)`, which takes it away only for a mouse, is left alone.
+
 The pages and stylesheets are also read together, for **a file one names that is not there** - a stylesheet, script,
 image, page or font, with what goes without it - and **an address whose capitals differ from the file's name**, which
 works on Windows and breaks on a Linux web server. Of the files a browser chooses between - a font's files, `image-set()`'s
@@ -1509,6 +1520,18 @@ no file on this computer - another site's, a `data:` one, one with `{{ }}` in it
 stylesheet styles that no page has** is said for a stylesheet the pages read load, unless a page runs a script, has an
 `onclick`-style attribute, or is a template, any of which could give an element the class; more than three in one
 stylesheet are said once, together.
+
+For a page, **how the site is moved through** is read from the links of every page in its folder and the folders in it,
+up to four down and 300 pages, leaving out hidden folders and those of packages and builds - starting from the folder's
+`index.html`, or the page checked when there is none: **a page no page links to**; **a page the first page does not lead
+to** by any series of links; **a page 4 clicks deep or more**, by the fewest clicks any series of links takes, said with
+that series and that a link from the first page would make it 1 - four is Axiom's own choice, not a measured cost, as
+the "three-click rule" often quoted is a rule of thumb, not a finding of research; **a link to a part of a page** - `#name`
+- **that the page has no element for**, `#top` and `#` left alone, as they go to the top; **a link that goes nowhere** -
+`href="#"` or `javascript:void(0)` - in a page that runs no script to handle it; **a form sent to a page of the site that
+is not there**; **one page named in different words**, or one name given to different pages, in the `<nav>`s of the
+site's pages; and **a page with no link out**. Only links written in the pages are read: a page that runs a script
+makes a page no link reaches likely, not certain, as a script can link to it.
 
 A site's **custom properties** - the `--name: value` it keeps its colours and sizes in - are read across every
 stylesheet, style element and style attribute read, for two mistakes. **A `var()` naming one nothing defines** - with
@@ -1558,12 +1581,69 @@ id, or - for one with no id - exactly one of the file and one of the drawn page 
 finding is at the `<body>` line and says why - the file or the drawn page has several like it, or a script made it. Each
 is certain, as it was measured, unless the page asked for something on the internet, which makes it likely.
 
+Then it looks at the page as someone using it without the mouse, or without seeing it, would. **Text in too little
+contrast**: each element's own text, in the colour it is drawn in, against the colour drawn behind it - its own
+background, or that of the elements it sits in, see-through colours laid over the ones under them and the page's white
+at the bottom - by WCAG 2.2's contrast ratio, needing 4.5 to 1, or 3 to 1 for text 24 pixels or more, or 18.66 in bold;
+the ten with the least contrast at a size are said, and the note counts the rest. Text over a picture or a gradient, in
+an element see-through as a whole, blended, filtered or with a shadow, or in a colour CSS writes other than as `rgb()`,
+is not measured, and the note counts it. **An image that does not draw**: an `<img>` whose file is there but which the
+browser could not draw - a file that is not there is the site's check, below. **A control that does not show it has
+the focus**: Tab is pressed through the page at the first size, up to 40 times, and each control is compared before and
+after it has the focus - its outline, border, shadow, colours and the pixels round it; one where nothing changed is
+said. **A control the keyboard cannot leave**: Tab pressed and the focus still on the same control, as WCAG's *No
+Keyboard Trap* asks it never is - an error. **An element with no name**: the browser's own accessibility tree - what a
+screen reader is given - is read for an element with a role that needs a name, as a button, link or text box does, and
+none; one the page's HTML is already found to give no name, on the same line, is said once, by the check of the HTML,
+which gives the fix.
+
+The page checked is drawn with **the pages it links to** - whole pages on this computer, nearest first, up to 8 - in
+the same browser, each with every check above, until 90 seconds have gone; the coverage names any not drawn.
+
 The **first screen at each size** is kept in Axiom's data folder, under `snapshots`, one folder a page, named from its
-path; the next check of the page compares each with its own, pixel by pixel, and says how many pixels changed, the box
-they lie in, and the smallest element drawn over the whole box - or that it is the same, pixel for pixel. When the
-browser has changed since, the note says so, as part of the change may be the browser's own. These are notes, not
-findings: a change can be one that was meant. Drawn twice with nothing changed, a page gave the same pictures pixel for
-pixel at every size here. No score is given for how a page looks at each size, as any score would be a number made up.
+path - with every element drawn there, up to 1,500: its place, size and 35 of its computed styles, its colours,
+borders, fonts and spacing among them - with a copy of the page and of each stylesheet it loaded, up to 50 of 1 MB each, and a
+SHA-256 of each file it loaded. The next check of the page compares each size with its own, in the report's **How the
+pages look since the last check**:
+
+- **Pixel by pixel**, as pixelmatch compares two pictures, written for Axiom from the two papers it follows: each pair
+  of pixels by how differently they look - their distance in the YIQ colour space, as Kotsarenko and Ramos weighted it
+  for how people see colour (2010) - past a threshold of 0.1; and a pixel past it left out when it is the smoothing of
+  an edge or of text, by Vyšniauskas's anti-aliasing test (2009). Two choices are Axiom's own. A change too faint to see
+  is noise when it is scattered, but kept when 50 pixels or more together changed from one exact colour to one other -
+  `#0066ff` written as `#0067ff`. And the page is drawn a second time when anything changed: a pixel that differs
+  between the two drawings now is the page changing itself - a clock, an animation, a random picture - and is left out.
+  What is left is put in areas - pixels 4 or fewer apart in one - and the 20 largest are said, with the colours that
+  changed most in each, and the noise counted.
+- **Element by element**: each element matched with the one written the same way - its name, id and classes - at the
+  same place among those written so; one gone, new, moved, changed in size, or drawn with another style is said, a
+  change of style grouped by its property - its four sides as one - and its value before and now, so a colour that
+  changed in seventeen elements at four sizes is one line, its values given in hexadecimal too. Elements that moved the
+  same way are one line, with what pushed them - an element new or gone above them, or one that grew or shrank - and an
+  element that changed size only around what changed in it, as the page's body does, is named once as holding it. The
+  same thing seen at several sizes is said once, with every size it was seen at.
+- **Followed to its cause**: a change of style is followed, through the browser's DevTools, to the declaration that
+  gives the element that value - the rule that wins, by `!important`, specificity and order, or its style attribute -
+  then through each `var()` to the custom property it names, up to five steps, and each step's value at the last
+  check is read from the copies kept then: *`theme.css` line 2, `:root` - `--primary-blue: #0067ff` - and
+  `--primary-blue` there was `#0066ff` at the last check: that is the change.* Rules in `@layer`s are not followed, as
+  which one wins is not worked out. An area of pixels that no element accounts for - none that went, came, moved or
+  changed size is, or was, there, and the element around it kept its style - is in what an element draws itself -
+  text, a picture, a canvas - and is said with the smallest element around it, and whether it lies on
+  that element's border or in a picture or icon; one colour change found in three such areas or more at one size is said
+  once, as a colour the page uses throughout.
+
+Each page's difference is put in one of three kinds, by a rule, never by a score: **expected**, with low confidence
+that the page's own files made it, when the page was drawn then in another browser, or version of one, or on another
+version of Windows, which draw text, edges and fonts their own way; otherwise **confirmed** when a file of the page's
+own - the page, or a stylesheet, script or picture it loaded - changed since, with high confidence, or very high when a
+declaration whose value changed was followed from a style that changed; otherwise **possible**, with medium
+confidence: none of its own files changed, so something else did - a script drawing by the date, a font installed or
+taken away. Its severity is high when an element drawn then is drawn nowhere now, or an image stopped drawing; medium
+when elements moved, changed size or were added; low when only colours, text, borders or spacing changed in place. A
+declaration that changed the same way on several pages, or a colour that changed to the same other colour on several,
+is said once across them. These are not findings - a change can be one that was meant - and take nothing off the
+health. Drawn twice with nothing changed, a page gave the same pictures pixel for pixel at every size here.
 
 What a script changes after the page has loaded, or when it is clicked, is not drawn. A stylesheet's rules are not
 matched against a page's elements as they are read either - which rule wins for an element is said only for rules with
@@ -1736,9 +1816,13 @@ web page.
   its fixes have. Its page says why it matters, what fixing it would improve - and what its fixes bring, each made in a
   copy and read again, with the code that calls what they change - its evidence - the rules of Axiom's that
   found its findings and wrote their fixes, the documentation each finding points to, and the pages **Search online for
-  its error** found - the files it touches and the steps to take. **Mark as done** marks it until Axiom closes; analysing the program again says whether it really is
+  its error** found - the files it touches and the steps to take. For a web page it also gives each part of the page's
+  health the action would raise, from what it is to what it would be - *Accessibility 84 → 100 (+16)*. Among the
+  sources, the W3C's pages (HTML, CSS, WCAG, WAI-ARIA), the WHATWG's HTML standard, the CSS Working Group's drafts,
+  react.dev, sass-lang.com, nodejs.org and typescriptlang.org are counted as official documentation, and MDN as a
+  reference. **Mark as done** marks it until Axiom closes; analysing the program again says whether it really is
   done. Reliability, maintenance cost and future risk are not given, as Axiom has nothing to measure them by, and Axiom
-  does not estimate time.
+  does not estimate time; nor is a confidence given as a percentage, as Axiom has nothing to work one out from.
 - **Issues** lists every finding of the programs analysed since Axiom was opened, with its severity, where it is, how
   sure Axiom is of it, and where it stands against the program's analysis before: **New**, **Still there**, **Fixed**, or
   **Found** on a first analysis - filtered by program, severity and status.

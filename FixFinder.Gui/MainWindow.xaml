@@ -1688,6 +1688,21 @@
                                         </ItemsControl>
                                     </Expander>
 
+                                    <!-- How each page drawn changed since the last check: closed until opened. -->
+                                    <Expander x:Name="VisualChangesExpander" AutomationProperties.AutomationId="VisualChangesExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="How the pages look since the last check"
+                                              ToolTip="Each page drawn compared with its drawing at the last check, pixel by pixel and element by element: expected when the browser or Windows changed since, confirmed when a file of the page changed, possible when nothing of its own changed. Smoothing at edges, colours changed too faintly to see, and pixels that change on their own are left out as noise.">
+                                        <ItemsControl x:Name="VisualChangesList" AutomationProperties.AutomationId="VisualChangesList" Focusable="False" Margin="0,6,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
+                                                               Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+
                                     <!-- Which functions to look at first, the V8 plan's priority: closed until opened. -->
                                     <Expander x:Name="PriorityExpander" AutomationProperties.AutomationId="PriorityExpander" IsExpanded="False" Visibility="Collapsed"
                                               Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"

@@ -123,6 +123,14 @@ public sealed record CheckReport(
     /// </summary>
     public IReadOnlyList<string> Escalation { get; init; } = [];
 
+    /// <summary>
+    /// How each page drawn changed since its last drawing - what kind of difference it is and how sure Axiom is its files made
+    /// it, the changes of style grouped and followed to the declarations that set them, the elements that went, came or
+    /// moved, and the pixels no element's change accounts for - then what changed the same way on more than one page;
+    /// nothing when no page was drawn before, or none was drawn.
+    /// </summary>
+    public IReadOnlyList<string> VisualChanges { get; init; } = [];
+
     /// <summary>How big the program is - its files, lines, classes and functions - as the check read it; null when it read none of it.</summary>
     public ProgramSize? Size { get; init; }
 
@@ -2394,6 +2402,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
                 Escalation = EscalationNow(launch.ChosenFile), Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
+                VisualChanges = _visualChanges,
             };
         }
     }
@@ -2416,6 +2425,23 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             Add(FindingFactory.FromAnalysis(acrossFiles));
             Interlocked.Increment(ref found);
+        }
+
+        // How someone moves through the site the page checked is in, from its pages' links.
+        if (launch.ChosenFile is { } chosenPage && Web.WebSources.IsHtml(chosenPage))
+        {
+            var navigation = Web.SiteNavigation.Check(chosenPage);
+            foreach (var navigationFinding in navigation.Findings)
+            {
+                Add(FindingFactory.FromAnalysis(navigationFinding));
+                Interlocked.Increment(ref found);
+            }
+
+            LookedFor(CoveragePart.LogicChecks, $"How the site is moved through: the links of {navigation.PagesRead} {(navigation.PagesRead == 1 ? "page" : "pages")} in its folder " +
+                                                $"read, from `{Path.GetFileName(navigation.StartPage)}` - pages no link reaches, pages {Web.SiteNavigation.DeepFrom} clicks deep or more, " +
+                                                "links to a missing part, links and forms that go nowhere, pages named differently in its navigation, and pages with no link out." +
+                                                (navigation.PagesLeftOut ? $" Only the first {Web.SiteNavigation.MostPages} pages were read." : ""));
+            NotLookedFor(CoveragePart.LogicChecks, "Links a script makes, or pages a script moves to: only links written in the pages were read.");
         }
 
         if (Web.SiteChecks.ColoursCounted(sourcesRead) is { } coloursCounted) Note(coloursCounted);
