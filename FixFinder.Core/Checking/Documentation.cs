@@ -48,12 +48,21 @@ public static class Documentation
         [".html"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
         [".htm"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
         [".css"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
+        [".scss"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
     };
+
+    /// <summary>
+    /// The kinds of file whose site documents only some of their findings - MDN documents a Sass stylesheet's CSS properties,
+    /// and not Sass, whose own site has no search to send anybody to - so a finding there gets a link only when what it is
+    /// about is looked up below.
+    /// </summary>
+    private static readonly HashSet<string> OnlyWhatIsLookedUp = new(StringComparer.OrdinalIgnoreCase) { ".scss" };
 
     /// <summary>Where to read more about this finding, or null when there is nowhere reliable to send anybody.</summary>
     public static FurtherReading? For(Finding finding)
     {
         if (!ByExtension.TryGetValue(Path.GetExtension(finding.File), out var site)) return null;
+        if (OnlyWhatIsLookedUp.Contains(Path.GetExtension(finding.File)) && !LookedUpAs.ContainsKey((finding.RuleId, Guides.Guidebook.LanguageName(finding.File)))) return null;
         if (Subject(finding) is not { Length: > 0 } term) return null;
 
         return new FurtherReading(site.Name, term, site.Before + Uri.EscapeDataString(term) + site.After);
@@ -101,6 +110,7 @@ public static class Documentation
 
         // A page's and a stylesheet's checks, each looked up as what MDN calls the thing it is about.
         [("css-unknown-property", "CSS")] = "CSS properties", [("css-unknown-property", "HTML")] = "CSS properties",
+        [("scss-unknown-property", "SCSS")] = "CSS properties",
         [("css-no-colon", "CSS")] = "CSS syntax", [("css-no-colon", "HTML")] = "CSS syntax",
         [("css-length-without-unit", "CSS")] = "CSS length", [("css-length-without-unit", "HTML")] = "CSS length",
         [("css-hex-colour-wrong-length", "CSS")] = "hex-color", [("css-hex-colour-wrong-length", "HTML")] = "hex-color",

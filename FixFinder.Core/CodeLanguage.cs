@@ -80,10 +80,16 @@ public sealed record CodeLanguage(
     /// <summary>CSS: a stylesheet, read as saved and never opened in a browser - its rules, as CSS Syntax Level 3 says a browser reads them.</summary>
     public static CodeLanguage Css { get; } = new("CSS", [".css"], ["css"], ["css-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css];
+    /// <summary>
+    /// SCSS: a Sass stylesheet, read as saved and never compiled - its variables, mixins, @extends and the stylesheets it loads,
+    /// as Dart Sass reads them, and its properties.
+    /// </summary>
+    public static CodeLanguage Scss { get; } = new("SCSS", [".scss"], ["scss"], ["scss-"]);
 
-    /// <summary>Whether a program in this language is only read - as a web page or a stylesheet is - and never built or run.</summary>
-    public bool IsOnlyRead => this == Html || this == Css;
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss];
+
+    /// <summary>Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run.</summary>
+    public bool IsOnlyRead => this == Html || this == Css || this == Scss;
 
     public bool IsAny => ParserIds.Count == 0;
 

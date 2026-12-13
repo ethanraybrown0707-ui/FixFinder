@@ -64,6 +64,7 @@ public static partial class ProgramFiles
             ".ts" or ".mts" or ".cts" => Follow(path, TypeScriptNeighbours),
             ".html" or ".htm" => Follow(path, Web.WebSources.LinkedWebFiles),
             ".css" => Follow(path, file => Web.WebSources.LinkedWebFiles(file).Concat(file == path ? PagesLoading(path) : [])),
+            ".scss" => Follow(path, Logic.SassLogicPatterns.LoadedFiles),
             ".java" => JavaFiles(path),
             ".cs" => CSharpFiles(path),
             ".go" => (ProgramLayout.GoPackageOf(path).Files, true),

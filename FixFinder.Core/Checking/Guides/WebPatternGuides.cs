@@ -601,5 +601,129 @@ internal static class WebPatternGuides
               gap: 8px;
             }
             """),
+
+        GuideFor(["scss-variable-not-defined"], "A Sass variable used where none is seen",
+            "A Sass variable - a name with a $ before it - holds a value to use again: $brand: #0066ff; and then color: $brand;. " +
+            "Sass puts the value in place of each use as it compiles, so it has to see the variable where it is used: defined " +
+            "above that line in the same stylesheet, as Sass reads from the top; in a block around it; or in a module the " +
+            "stylesheet loads, reached through that module's namespace, as colors.$brand. A variable defined inside a block - a " +
+            "rule's { } - is seen only inside that block. A name spelled other than as it was defined is another name, though a - " +
+            "and an _ count as the same. In a mixin or a function, Sass looks for the name only when the line runs.",
+            "Sass stops with \"Undefined variable.\" and makes no CSS from the stylesheet, so none of its styles reach the page.",
+            "Spell the name as it is defined - the finding names the nearest one Sass sees there - define the variable above its " +
+            "first use, or move it out of the block it is in to the top of the stylesheet, where every rule below sees it.",
+            """
+            $brand: #0066ff;
+            $gap: 16px;
+
+            .card {
+              color: $brand;
+              padding: $gap;
+            }
+            """),
+
+        GuideFor(["scss-mixin-not-defined"], "A mixin included where none is seen",
+            "A mixin is a set of declarations written once with @mixin and copied into a rule with @include. Sass copies it as it " +
+            "compiles, so it must know the mixin when it reaches the @include: defined above it in the same stylesheet, or in a " +
+            "module the stylesheet loads, reached through that module's namespace, as layout.center. A mixin defined below the " +
+            "@include, or spelled other than as its @mixin spells it, is not one Sass knows there.",
+            "Sass stops with \"Undefined mixin.\" and makes no CSS from the stylesheet.",
+            "Spell the name in the @include as its @mixin does, and define the mixin above the first rule that includes it - or " +
+            "load the stylesheet that defines it with @use, and include it through its namespace.",
+            """
+            @mixin rounded {
+              border-radius: 8px;
+            }
+
+            .card {
+              @include rounded;
+            }
+            """),
+
+        GuideFor(["scss-extend-not-found"], "An @extend of a selector that is not there",
+            "@extend asks Sass to give the rule it is in every style another selector has, by adding the rule's own selector " +
+            "wherever that one is written. Sass looks for that selector in the stylesheet and in every stylesheet it loads; when " +
+            "none has it - the name misspelled, or written only in a stylesheet that is not loaded - there is nothing to extend.",
+            "Sass stops with \"The target selector was not found.\" and makes no CSS from the stylesheet.",
+            "Write the selector as the rule it means writes it - the finding names the nearest one there is - or load the " +
+            "stylesheet that has it. If the rule may really be missing, put !optional after the selector, and Sass lets the " +
+            "@extend do nothing.",
+            """
+            %button-base {
+              padding: 8px 16px;
+              border-radius: 4px;
+            }
+
+            .save {
+              @extend %button-base;
+            }
+            """),
+
+        GuideFor(["scss-load-not-found"], "A stylesheet loaded that is not there",
+            "@use, @forward and @import load another stylesheet by an address. Sass looks for it beside the stylesheet loading " +
+            "it, under every name the address can mean: the name with .scss after it; the same with a _ before it - a partial, " +
+            "which Sass compiles only through a stylesheet that loads it; the same with .sass and .css; and then the folder of " +
+            "that name's _index.scss. Only when none is there does it look in the load paths its compiler is given, such as a " +
+            "project's node_modules. An address misspelled, or pointing into the wrong folder, names no stylesheet.",
+            "Sass stops with \"Can't find stylesheet to import.\" and makes no CSS from the stylesheet.",
+            "Write the address as the file's path from the stylesheet loading it, without the _ and the extension - the finding " +
+            "names a stylesheet whose name is near the one written, when there is one.",
+            """
+            @use "sass:math";
+
+            .column {
+              width: math.div(100%, 3);
+            }
+            """),
+
+        GuideFor(["scss-load-ambiguous"], "Two stylesheets answering to one load",
+            "Sass finds the stylesheet a @use loads by trying the address with .scss after it, and with a _ before it as well, " +
+            "and with .sass in place of .scss. When two of those files are there - often a partial and a copy of it saved " +
+            "without the _ - Sass cannot tell which one is meant, and does not guess.",
+            "Sass stops with \"It's not clear which file to import.\" and makes no CSS from the stylesheet.",
+            "Keep one of the two files - usually the partial, the one whose name starts with _ - and delete or rename the other; " +
+            "or write the _ in the address, which only one of them answers to.",
+            """
+            @use "sass:color";
+
+            .save {
+              background: color.adjust(#0066ff, $lightness: -10%);
+            }
+            """),
+
+        GuideFor(["scss-configured-not-default"], "A @use with (...) setting what it cannot",
+            "A @use can give some of the module's variables values of the loading stylesheet's own: @use \"theme\" with ($brand: " +
+            "red);. Sass lets it set only variables the module defines at its top with !default, which means: use this value " +
+            "unless one has been given. A variable the module defines without !default, or does not define at all - a name " +
+            "misspelled - cannot be set this way.",
+            "Sass stops with \"This variable was not declared with !default in the @used module.\" and makes no CSS from the " +
+            "stylesheet.",
+            "Set only the variables the module defines with !default, spelled as it spells them. If the module is your own and " +
+            "the variable is meant to be set from outside, put !default after its value in the module, as below.",
+            """
+            $brand: #0066ff !default;
+            $radius: 4px !default;
+
+            .button {
+              background: $brand;
+              border-radius: $radius;
+            }
+            """),
+
+        GuideFor(["scss-unknown-property"], "A property CSS does not have, in a Sass stylesheet",
+            "Sass does not check the names of properties: it writes each declaration into the CSS it makes as it was written - a " +
+            "nested property, font: { family: serif; }, written out with its parts joined, as font-family. A browser then skips " +
+            "a property CSS does not have - colour, widht - with no error shown, as if the line were not there.",
+            "The style never appears, and neither Sass nor the browser says why.",
+            "Spell the property as CSS does - the nearest property the finding names is usually the one meant.",
+            """
+            .banner {
+              color: darkred;
+              font: {
+                family: Georgia, serif;
+                weight: bold;
+              }
+            }
+            """),
     ];
 }

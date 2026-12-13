@@ -1570,6 +1570,46 @@ matched against a page's elements as they are read either - which rule wins for 
 the same selector - so a contrast or a width set by two different rules for one element is seen only as far as drawing
 shows it. Each finding's **Search online** looks it up on MDN Web Docs.
 
+A **Sass stylesheet** written in SCSS (`.scss`) is read as it was saved too, and never compiled - nor opened in a
+browser, which cannot use one until it is compiled. It is checked with the stylesheets it loads that are on this
+computer, found as Sass finds them: beside it, as the address with `.scss`, `.sass` or `.css` after it, with and without
+a `_` before the name, and then as that folder's `_index`. Seven mistakes are looked for - six of them ones at which
+Sass stops and compiles nothing, each said with the message Dart Sass gives:
+
+- a variable used where none is seen: misspelled, with the nearest name that is seen; used above the line that defines
+  it; defined only inside another block, or as another mixin's parameter or a loop's variable; or written with a
+  namespace no `@use` gives, or one whose module does not have it. `$x-$y` is said to be read as `$x-` and then `$y`, as
+  Sass reads it;
+- a mixin included where none is seen, in the same ways;
+- an `@extend` of a class or placeholder that no selector in the stylesheet, or in any it loads, has - those `&` builds,
+  as `&-title` does in `.card`, counted - unless it is `!optional`;
+- a `@use`, `@forward` or `@import` of a stylesheet that is not there under any name Sass tries, with the nearest
+  stylesheet's name - said as likely, as Sass also looks in the load paths its compiler is given, and left alone where a
+  `node_modules` folder is beside the stylesheet or above it, unless the address starts with `./` or `../`;
+- a load two stylesheets answer to, such as `x.scss` and `_x.scss`, which Sass cannot choose between;
+- a `@use ... with (...)` setting a variable the module does not define at its top with `!default`, with where it is
+  defined without it, or the nearest one it lets be set;
+- and a property CSS does not have, which Sass writes into the CSS as it is and a browser skips - a nested property's
+  parts with its name before them, as `font: { sizee: 2px }` makes `font-sizee`.
+
+A variable or a mixin in a mixin or a function is looked for only when the line runs, so one none sees there is said to
+stop Sass whenever that line runs. A name is said not to be there only when every stylesheet it could come from was
+read: one loaded from a package, or not found, could hold anything. A stylesheet another near it brings in with
+`@import` sees that one's variables and mixins as well, so its names are not checked; nor are a partial's - a file named
+with a `_` first, which Sass compiles only through one that loads it - unless one near it loads it with `@use` or
+`@forward`, and none with `@import`. Near is in its folder, or up to two folders above it but not above one with a
+`package.json`, a `.git` or a `.sln`, and in the folders inside, four deep.
+
+Each check was compared with Dart Sass 1.109.0 compiling each stylesheet on its own, over 361 stylesheets: 55 written
+for the checks, and the Sass of Bootstrap 5.3.9, Bulma 1.0.4 and Foundation 6.9.0. Of the 25 stylesheets in which a
+finding says Sass stops, Sass refused 24, each at the finding's line and with its message. The other is Bulma's
+`utilities/functions.scss`, where `@return $background;` on line 155 uses a variable the function it is in never sees:
+Sass compiled the stylesheet, as nothing called the function, and called so that it reached the line, Sass stopped there
+with "Undefined variable.". Sass refused 123 more, at a variable or a mixin, that Axiom said nothing of: 121 are ones
+another brings in with `@import`, and two are Bootstrap partials nothing in it loads, `mixins/_alert.scss` and
+`mixins/_list-group.scss`. **Search online** is offered only for a property CSS does not have, on MDN Web Docs: Sass's
+own site has no search to send anybody to.
+
 ## The pages
 
 Axiom's window has a menu down its left side - **Overview**, **Projects**, **Actions**, **Issues** and **Reports**, with

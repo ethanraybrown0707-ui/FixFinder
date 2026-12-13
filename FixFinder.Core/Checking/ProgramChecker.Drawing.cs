@@ -28,6 +28,12 @@ public sealed partial class ProgramChecker
     private async Task DrawThePageAsync(LaunchPlan launch, CancellationToken cancellationToken)
     {
         const string notDrawn = "so a mistake only seeing the page drawn shows - how it looks - was not looked for.";
+        if (launch.ChosenFile is { } sass && SassModules.IsScss(sass))
+        {
+            NotLookedFor(CoveragePart.Running, $"Opening it in a browser: a Sass stylesheet is compiled to CSS before a browser can use it, and Axiom compiles none - it was read as it was saved, {notDrawn}");
+            return;
+        }
+
         if (launch.ChosenFile is not { } page || !WebSources.IsHtml(page))
         {
             NotLookedFor(CoveragePart.Running, $"Opening it in a browser: a stylesheet is drawn only through a page that loads it, and it was read as it was saved, {notDrawn}");

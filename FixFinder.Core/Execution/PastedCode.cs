@@ -185,12 +185,18 @@ public static partial class PastedCode
             new(@"^\s*(?:[.#][A-Za-z][\w-]*|(?:body|html|h[1-6]|p|a|ul|ol|li|div|span|img|table|nav|header|footer|main|section|button|input|form)\b)[^{};()=\n]*\{\s*$", RegexOptions.Multiline),
             new(@"^\s*(?:color|background(?:-color)?|margin|padding|font-(?:size|family|weight)|display|border|text-align|line-height)\s*:\s*[^;{}\n]+;\s*$", RegexOptions.Multiline),
             new(@"^\s*@(?:media|font-face|keyframes|import|supports)\b", RegexOptions.Multiline)]),
+        // SCSS: a variable defined on a line of its own, and the at-rules only Sass has - CSS has none of them, and all CSS is
+        // SCSS too. CSS nests rules with & now, so & is no mark of Sass's.
+        (CodeLanguage.Scss, [
+            new(@"^\s*\$[A-Za-z_][\w-]*\s*:[^;{}\n]+;", RegexOptions.Multiline), new(@"^\s*@(?:mixin|include|extend)\s+[%.\w-]", RegexOptions.Multiline),
+            new(@"^\s*@(?:use|forward)\s+[""']", RegexOptions.Multiline), new(@"^\s*@(?:each|function|return)\s", RegexOptions.Multiline)]),
     ];
 
     /// <summary>
     /// The language code looks to be written in, from marks only one language writes - or null when it has none, or as many
     /// of another's: then the person says which, rather than FixFinder guessing. C++ is taken over C when it has a mark of
-    /// its own, since most C is C++ too - and TypeScript over JavaScript, since all JavaScript is TypeScript.
+    /// its own, since most C is C++ too - TypeScript over JavaScript, since all JavaScript is TypeScript - and SCSS over CSS,
+    /// since all CSS is SCSS.
     /// </summary>
     public static CodeLanguage? LanguageOf(string code)
     {
@@ -201,6 +207,7 @@ public static partial class PastedCode
 
         if (counted.Any(entry => entry.Language == CodeLanguage.Cpp)) counted.RemoveAll(entry => entry.Language == CodeLanguage.C);
         if (counted.Any(entry => entry.Language == CodeLanguage.TypeScript)) counted.RemoveAll(entry => entry.Language == CodeLanguage.JavaScript);
+        if (counted.Any(entry => entry.Language == CodeLanguage.Scss)) counted.RemoveAll(entry => entry.Language == CodeLanguage.Css);
         if (counted.Count == 0) return null;
 
         var most = counted.Max(entry => entry.Count);

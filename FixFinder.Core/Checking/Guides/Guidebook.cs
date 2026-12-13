@@ -95,6 +95,7 @@ public static class Guidebook
         ".ts" or ".mts" or ".cts" => "TypeScript",
         ".html" or ".htm" => "HTML",
         ".css" => "CSS",
+        ".scss" => "SCSS",
         _ => "the program",
     };
 }

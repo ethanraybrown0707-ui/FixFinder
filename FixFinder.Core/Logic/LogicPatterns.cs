@@ -144,6 +144,7 @@ public static class LogicPatterns
         .. TestFrameworkPatterns.All,
         .. HtmlLogicPatterns.All,
         .. CssLogicPatterns.All,
+        .. SassLogicPatterns.All,
     ];
 
     public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;
