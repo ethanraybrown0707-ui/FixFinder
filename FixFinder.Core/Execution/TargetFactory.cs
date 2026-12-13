@@ -121,7 +121,7 @@ public static class TargetFactory
         get
         {
             var all = ByExtension.Keys
-                .Concat([".c", ".cpp", ".cc", ".cxx", ".java", ".ipynb", ".scala", ".sc", ".ml", ".rs", ".f90", ".f95", ".f03", ".f08", ".erl", ".html", ".htm", ".css", ".scss"])
+                .Concat([".c", ".cpp", ".cc", ".cxx", ".java", ".ipynb", ".scala", ".sc", ".ml", ".rs", ".f90", ".f95", ".f03", ".f08", ".erl", ".html", ".htm", ".css", ".scss", ".jsx", ".tsx"])
                 .OrderBy(e => e, StringComparer.Ordinal);
 
             var extensions = string.Join(";", all.Select(e => "*" + e));
@@ -146,11 +146,12 @@ public static class TargetFactory
         var extension = Path.GetExtension(full);
 
         // A web page or a stylesheet is read as it was saved: nothing runs it, and it is never opened in a browser. A Sass
-        // stylesheet is read as it was saved too, and never compiled.
-        if (Web.WebSources.IsWeb(full) || Web.SassModules.IsScss(full))
+        // stylesheet is read as it was saved too, and never compiled; and so is a JSX file, never built or run.
+        if (Web.WebSources.IsWeb(full) || Web.SassModules.IsScss(full) || Analysis.Frontends.JsxReader.IsJsx(full))
         {
             var readAs = Web.WebSources.IsHtml(full) ? "a web page is read, never run or opened in a browser"
                 : Web.SassModules.IsScss(full) ? "a Sass stylesheet is read, never compiled or opened in a browser"
+                : Analysis.Frontends.JsxReader.IsJsx(full) ? "a JSX file is read, never built or run - a build tool turns its JSX into JavaScript before anything can run it"
                 : "a stylesheet is read, never run or opened in a browser";
             return new LaunchPlan(
                 Build(full, "", workingDirectory, launchViaDotnet: false, timeout),

@@ -86,10 +86,19 @@ public sealed record CodeLanguage(
     /// </summary>
     public static CodeLanguage Scss { get; } = new("SCSS", [".scss"], ["scss"], ["scss-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss];
+    /// <summary>
+    /// JSX: JavaScript - or, in a .tsx file, TypeScript - with JSX's elements in it, read as saved and never built or run: its
+    /// JSX, as TypeScript's compiler reads it, and the JavaScript it is written as, by JavaScript's checks or TypeScript's.
+    /// </summary>
+    public static CodeLanguage Jsx { get; } = new("JSX", [".jsx", ".tsx"], ["node"], ["js-", "ts-", "jsx-"]);
 
-    /// <summary>Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run.</summary>
-    public bool IsOnlyRead => this == Html || this == Css || this == Scss;
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx];
+
+    /// <summary>
+    /// Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run: a
+    /// JSX file too, which a build tool turns into JavaScript before anything runs it.
+    /// </summary>
+    public bool IsOnlyRead => this == Html || this == Css || this == Scss || this == Jsx;
 
     public bool IsAny => ParserIds.Count == 0;
 

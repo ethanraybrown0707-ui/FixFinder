@@ -31,6 +31,7 @@ public static class Documentation
         [".js"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
         [".mjs"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
         [".cjs"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
+        [".jsx"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
 
         [".cs"] = new("Microsoft Learn", "https://learn.microsoft.com/en-us/search/?terms="),
 
@@ -58,11 +59,18 @@ public static class Documentation
     /// </summary>
     private static readonly HashSet<string> OnlyWhatIsLookedUp = new(StringComparer.OrdinalIgnoreCase) { ".scss" };
 
+    /// <summary>
+    /// JSX's own checks get no link: MDN documents the JavaScript a .jsx file's other findings are about, and React's site,
+    /// which documents JSX, has no search to send anybody to - react.dev/search?q= is not there.
+    /// </summary>
+    private static bool IsJsxsOwn(Finding finding) => finding.RuleId.StartsWith("jsx-", StringComparison.Ordinal);
+
     /// <summary>Where to read more about this finding, or null when there is nowhere reliable to send anybody.</summary>
     public static FurtherReading? For(Finding finding)
     {
         if (!ByExtension.TryGetValue(Path.GetExtension(finding.File), out var site)) return null;
         if (OnlyWhatIsLookedUp.Contains(Path.GetExtension(finding.File)) && !LookedUpAs.ContainsKey((finding.RuleId, Guides.Guidebook.LanguageName(finding.File)))) return null;
+        if (IsJsxsOwn(finding)) return null;
         if (Subject(finding) is not { Length: > 0 } term) return null;
 
         return new FurtherReading(site.Name, term, site.Before + Uri.EscapeDataString(term) + site.After);

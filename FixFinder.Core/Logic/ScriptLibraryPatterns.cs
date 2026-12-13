@@ -38,9 +38,10 @@ public static partial class ScriptLibraryPatterns
         {
             foreach (Match mapped in HolesMapped().Matches(masked[index]))
             {
-                // A length - a number, a name, a count - not one value in quotes, which makes an array holding it.
+                // A length - a number, a name, a count - not one value in quotes, which makes an array holding it, nor a list
+                // spread into it, Array(...items), which makes an array of the items.
                 var length = mapped.Groups["length"].Value.Trim();
-                if (length.StartsWith('"') || length.StartsWith('\'') || length.StartsWith('`')) continue;
+                if (length.StartsWith('"') || length.StartsWith('\'') || length.StartsWith('`') || length.StartsWith("...", StringComparison.Ordinal)) continue;
 
                 var line = source.Lines[index];
                 var made = mapped.Groups["made"];

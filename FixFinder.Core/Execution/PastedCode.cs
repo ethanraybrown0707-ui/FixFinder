@@ -190,13 +190,20 @@ public static partial class PastedCode
         (CodeLanguage.Scss, [
             new(@"^\s*\$[A-Za-z_][\w-]*\s*:[^;{}\n]+;", RegexOptions.Multiline), new(@"^\s*@(?:mixin|include|extend)\s+[%.\w-]", RegexOptions.Multiline),
             new(@"^\s*@(?:use|forward)\s+[""']", RegexOptions.Multiline), new(@"^\s*@(?:each|function|return)\s", RegexOptions.Multiline)]),
+        // JSX: a function giving back an element, className where a page writes class, an event given code - onClick={...} -
+        // a component's tag closing itself, and React's hooks. JSX is JavaScript with a page's elements in it, so it is taken
+        // over JavaScript and over HTML.
+        (CodeLanguage.Jsx, [
+            new(@"\breturn\s*\(?\s*<[A-Za-z>]"), new(@"=>\s*\(?\s*<[A-Za-z>]"), new(@"\bclassName\s*=\s*[{""']"), new(@"\bon[A-Z]\w*\s*=\s*\{"),
+            new(@"<[A-Z]\w*(?:\.\w+)*(?:\s+[\w-]+(?:=(?:""[^""\n]*""|\{[^{}\n]*\}))?)*\s*/>"),
+            new(@"\buse(?:State|Effect|Ref|Context|Memo|Callback|Reducer)\s*\(")]),
     ];
 
     /// <summary>
     /// The language code looks to be written in, from marks only one language writes - or null when it has none, or as many
     /// of another's: then the person says which, rather than FixFinder guessing. C++ is taken over C when it has a mark of
-    /// its own, since most C is C++ too - TypeScript over JavaScript, since all JavaScript is TypeScript - and SCSS over CSS,
-    /// since all CSS is SCSS.
+    /// its own, since most C is C++ too - TypeScript over JavaScript, since all JavaScript is TypeScript - SCSS over CSS,
+    /// since all CSS is SCSS - and JSX over JavaScript and HTML, as it is JavaScript with a page's elements in it.
     /// </summary>
     public static CodeLanguage? LanguageOf(string code)
     {
@@ -208,6 +215,7 @@ public static partial class PastedCode
         if (counted.Any(entry => entry.Language == CodeLanguage.Cpp)) counted.RemoveAll(entry => entry.Language == CodeLanguage.C);
         if (counted.Any(entry => entry.Language == CodeLanguage.TypeScript)) counted.RemoveAll(entry => entry.Language == CodeLanguage.JavaScript);
         if (counted.Any(entry => entry.Language == CodeLanguage.Scss)) counted.RemoveAll(entry => entry.Language == CodeLanguage.Css);
+        if (counted.Any(entry => entry.Language == CodeLanguage.Jsx)) counted.RemoveAll(entry => entry.Language == CodeLanguage.JavaScript || entry.Language == CodeLanguage.Html);
         if (counted.Count == 0) return null;
 
         var most = counted.Max(entry => entry.Count);

@@ -62,6 +62,7 @@ public static partial class ProgramFiles
             ".exs" or ".ex" => Follow(path, file => ElixirNeighbours(file, Path.GetDirectoryName(path)!)),
             ".fsx" => Follow(path, FSharpScript.Loaded),
             ".ts" or ".mts" or ".cts" => Follow(path, TypeScriptNeighbours),
+            ".jsx" or ".tsx" => Follow(path, JsxNeighbours),
             ".html" or ".htm" => Follow(path, Web.WebSources.LinkedWebFiles),
             ".css" => Follow(path, file => Web.WebSources.LinkedWebFiles(file).Concat(file == path ? PagesLoading(path) : [])),
             ".scss" => Follow(path, Logic.SassLogicPatterns.LoadedFiles),
@@ -101,6 +102,7 @@ public static partial class ProgramFiles
                 ".py" or ".pyw" or ".ipynb" => (PythonCodeOf(file), Syntax.Python, text => PythonImportsOf(file, text)),
                 ".js" or ".mjs" or ".cjs" => (TextOf(file), Syntax.CLike, text => JavaScriptImportsOf(file, text)),
                 ".ts" or ".mts" or ".cts" => (TextOf(file), Syntax.CLike, text => TypeScriptImportsOf(file, text)),
+                ".jsx" or ".tsx" => (TextOf(file), Syntax.CLike, text => JsxImportsOf(file, text)),
                 _ => (null, Syntax.CLike, null),
             };
             if (read is not { Text: { } code, Imports: { } importsOf }) continue;
@@ -383,6 +385,35 @@ public static partial class ProgramFiles
         {
             var target = Path.GetFullPath(Path.Combine(folder, import.Groups["path"].Value.Replace('/', Path.DirectorySeparatorChar)));
             if (File.Exists(target) && Path.GetExtension(target).ToLowerInvariant() is ".ts" or ".mts" or ".cts" or ".js" or ".mjs" or ".cjs") yield return (import, target);
+        }
+    }
+
+    private static IEnumerable<string> JsxNeighbours(string file) =>
+        TextOf(file) is { } text ? JsxImportsOf(file, text).Select(imported => imported.File) : [];
+
+    /// <summary>
+    /// The endings a build tool tries after an import's address, in Vite's order - its resolve.extensions as it comes - and
+    /// then, for a folder, its index file with each: import Button from "./Button" finds Button.jsx.
+    /// </summary>
+    private static readonly string[] BuildToolEndings = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx"];
+
+    /// <summary>
+    /// Each import or require in a JSX file that names a file of code that is there, with that file - as a build tool, which
+    /// turns the JSX into JavaScript, finds it: by its whole name, or with one of the endings it tries.
+    /// </summary>
+    private static IEnumerable<(Match Import, string File)> JsxImportsOf(string file, string text)
+    {
+        var folder = Path.GetDirectoryName(file)!;
+
+        foreach (Match import in JavaScriptImport().Matches(text))
+        {
+            var target = Path.GetFullPath(Path.Combine(folder, import.Groups["path"].Value.Replace('/', Path.DirectorySeparatorChar)));
+            var candidates = new[] { target }
+                .Concat(BuildToolEndings.Select(ending => target + ending))
+                .Concat(BuildToolEndings.Select(ending => Path.Combine(target, "index" + ending)));
+
+            if (candidates.FirstOrDefault(candidate => File.Exists(candidate) && BuildToolEndings.Contains(Path.GetExtension(candidate).ToLowerInvariant())) is { } found)
+                yield return (import, found);
         }
     }
 

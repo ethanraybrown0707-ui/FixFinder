@@ -28,10 +28,13 @@ public sealed class TargetRunner
 
     public async Task<TargetRunResult> RunAsync(TargetSpec spec, CancellationToken cancellationToken)
     {
-        // A web page or a stylesheet - a Sass one too - is only ever read: whatever asks for one to be run, it is not started.
-        if (Web.WebSources.IsWeb(spec.ExecutablePath) || Web.SassModules.IsScss(spec.ExecutablePath))
+        // A web page or a stylesheet - a Sass one too - is only ever read, and so is a JSX file: whatever asks for one to be run, it
+        // is not started.
+        if (Web.WebSources.IsWeb(spec.ExecutablePath) || Web.SassModules.IsScss(spec.ExecutablePath) || Analysis.Frontends.JsxReader.IsJsx(spec.ExecutablePath))
         {
-            const string onlyRead = "A web page or a stylesheet is read as it was saved, never run.";
+            var onlyRead = Analysis.Frontends.JsxReader.IsJsx(spec.ExecutablePath)
+                ? "A JSX file is read as it was saved, never run."
+                : "A web page or a stylesheet is read as it was saved, never run.";
             return new TargetRunResult { Outcome = RunOutcome.LaunchFailed, Lines = [], Duration = TimeSpan.Zero, LaunchError = onlyRead, Explanation = onlyRead };
         }
 

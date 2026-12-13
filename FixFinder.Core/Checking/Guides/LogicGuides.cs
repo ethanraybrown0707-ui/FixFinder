@@ -554,6 +554,7 @@ internal static class LogicGuides
         .. FSharpPatternGuides.All,
         .. ErlangPatternGuides.All,
         .. WebPatternGuides.All,
+        .. JsxPatternGuides.All,
         .. EveryLanguagePatternGuides.All,
         .. AnalysisGuides.All,
         .. Shared,

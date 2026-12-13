@@ -1610,6 +1610,41 @@ another brings in with `@import`, and two are Bootstrap partials nothing in it l
 `mixins/_list-group.scss`. **Search online** is offered only for a property CSS does not have, on MDN Web Docs: Sass's
 own site has no search to send anybody to.
 
+A **JSX file** - JavaScript with a page's elements written in it, `.jsx`, or TypeScript with them, `.tsx`, as React's
+components are written - is read as it was saved too, and never built or run: a build tool turns its JSX into
+JavaScript before anything can run it, and Axiom builds none. Its JSX is read as TypeScript's compiler reads it - JSX
+starts only where a value can, so `a <b` is a comparison, and in a `.tsx` file `<T,>(` is a function's type, not an
+element - for four mistakes that stop it being turned into JavaScript, each said with the error number and message
+TypeScript gives, the element's tag and the line it opened on:
+
+- a closing tag that closes something else - `<h2>` closed by `</h3>`, or a fragment, `<>`, by anything but `</>`;
+- an element never closed - with, for one HTML closes by itself, such as `<img>` or `<br>`, that JSX needs its `/>`;
+- two elements side by side where JSX takes one, which a fragment, `<>...</>`, can hold;
+- and a `>` or `}` written in an element's text.
+
+Only the first problem in a piece of JSX is said: what follows one is read by the compiler as the first left it, and
+TypeScript's further errors there follow from it. TypeScript lists its errors by where they are, so a `<p>` left open
+inside a `<div>` inside a `<section>` gives five, the first about the `<section>`; Axiom gives one, where the compiler's
+parser first went wrong - `</section>` taken for the `<p>`'s closing tag.
+
+When the JSX has none of them, **JavaScript's logic checks read the file** - TypeScript's, a `.tsx` one - in the
+JavaScript its JSX is written as: each element made a list of the code in it, `{...}`, and the components it names, at
+the line and column it was, so every finding is at the line as written. A change is offered only for a line with no JSX
+on it; a finding on a line with JSX is said without one. Nothing React itself does as the page runs - its hooks, the keys
+a list's items need - is looked for, and the page is never drawn.
+
+Each check was compared with TypeScript 7.0.2's compiler, `tsc --noEmit --allowJs --jsx preserve`, on JSX written for
+them: each problem Axiom finds is the first the compiler's parser meets in that piece of JSX, at the line and column of
+an error `tsc` lists, with its number - except a fragment never closed, which the compiler puts in the space before its
+`<>`, and Axiom on the `<>`. It was also run over the JSX of two projects that build: Mastodon's `app/javascript` (69
+`.jsx` and 459 `.tsx` files) and the React documentation's `src` (110 `.tsx` files). All 638 were read, 2,870 pieces of
+JSX, and no problem was found in any. JavaScript's checks found 13 things in them at first, 12 of them false alarms:
+text in backticks - a template string - read as code, so a `"${name}"` in one was taken for a template string written in
+quotes and a `catch (err) { }` in one for code, and `Array(...items)` taken for an array of empty places. Each was put
+right for `.js` and `.ts` files too, and the one left is in the React documentation's error page: a `==` comparing with a
+string, said as a suggestion. **Search online** is offered for a `.jsx` file's JavaScript findings, on MDN Web Docs, and
+for none of JSX's own: React's site, which documents JSX, has no search to send anybody to.
+
 ## The pages
 
 Axiom's window has a menu down its left side - **Overview**, **Projects**, **Actions**, **Issues** and **Reports**, with

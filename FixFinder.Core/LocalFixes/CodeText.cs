@@ -339,6 +339,103 @@ public static partial class CodeText
         return Mask(line, syntax, ref open);
     }
 
+    /// <param name="templateStrings">
+    /// Whether the lines are JavaScript's or TypeScript's, whose text between backticks - a template string, over as many lines
+    /// as it needs - is text too, but for the code in each ${...} in it.
+    /// </param>
+    public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax, bool templateStrings) =>
+        MaskAll(templateStrings && syntax == Syntax.CLike && lines.Any(line => line.Contains('`')) ? WithTemplateTextBlanked(lines) : lines, syntax);
+
+    /// <summary>
+    /// The lines with the text of every JavaScript template string replaced by spaces - its backticks and the ${ and } around the
+    /// code in it kept, and the code itself - so a quote or a word written in a template is not read as code. A backtick in a
+    /// comment or between quotes starts nothing.
+    /// </summary>
+    private static IReadOnlyList<string> WithTemplateTextBlanked(IReadOnlyList<string> lines)
+    {
+        const int InTemplateText = -1;
+        // One entry for each template open: InTemplateText, or how many braces deep the code of its ${...} is.
+        var openTemplates = new Stack<int>();
+        var inBlockComment = false;
+        var blanked = new string[lines.Count];
+
+        for (var lineIndex = 0; lineIndex < lines.Count; lineIndex++)
+        {
+            var line = lines[lineIndex];
+            var characters = line.ToCharArray();
+            var at = 0;
+
+            while (at < line.Length)
+            {
+                var character = line[at];
+                var next = at + 1 < line.Length ? line[at + 1] : '\0';
+
+                if (inBlockComment)
+                {
+                    var commentEnd = line.IndexOf("*/", at, StringComparison.Ordinal);
+                    if (commentEnd < 0) break;
+                    inBlockComment = false;
+                    at = commentEnd + 2;
+                    continue;
+                }
+
+                if (openTemplates.TryPeek(out var innermost) && innermost == InTemplateText)
+                {
+                    if (character == '`')
+                    {
+                        openTemplates.Pop();
+                        at++;
+                    }
+                    else if (character == '$' && next == '{')
+                    {
+                        openTemplates.Pop();
+                        openTemplates.Push(0);
+                        at += 2;
+                    }
+                    else
+                    {
+                        // A backslash escapes what follows it - \` is a backtick in the text - and both are text.
+                        var textLength = character == '\\' && at + 1 < line.Length ? 2 : 1;
+                        for (var blank = at; blank < at + textLength; blank++) characters[blank] = ' ';
+                        at += textLength;
+                    }
+
+                    continue;
+                }
+
+                if (character == '/' && next == '/') break;
+                if (character == '/' && next == '*')
+                {
+                    inBlockComment = true;
+                    at += 2;
+                    continue;
+                }
+
+                if (character is '"' or '\'')
+                {
+                    var closing = at + 1;
+                    while (closing < line.Length && line[closing] != character) closing += line[closing] == '\\' ? 2 : 1;
+                    at = closing + 1;
+                    continue;
+                }
+
+                if (character == '`') openTemplates.Push(InTemplateText);
+                else if (character == '{' && openTemplates.Count > 0) openTemplates.Push(openTemplates.Pop() + 1);
+                else if (character == '}' && openTemplates.Count > 0)
+                {
+                    var depth = openTemplates.Pop();
+                    openTemplates.Push(depth == 0 ? InTemplateText : depth - 1);
+                }
+
+                at++;
+            }
+
+            blanked[lineIndex] = new string(characters);
+        }
+
+        return blanked;
+    }
+
     public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax)
     {
         string? open = null;

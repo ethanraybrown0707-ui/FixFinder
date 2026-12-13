@@ -145,6 +145,7 @@ public static class LogicPatterns
         .. HtmlLogicPatterns.All,
         .. CssLogicPatterns.All,
         .. SassLogicPatterns.All,
+        .. JsxLogicPatterns.All,
     ];
 
     public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;
@@ -158,17 +159,28 @@ public static class LogicPatterns
         var findings = new List<LogicFinding>();
         var gaveUp = new List<string>();
 
-        foreach (var pattern in checksOfTheLanguage)
+        void Run(ILogicPattern pattern, SourceFile read, Func<LogicFinding, LogicFinding?> asSaid)
         {
             try
             {
-                findings.AddRange(pattern.Find(source));
+                findings.AddRange(pattern.Find(read).Select(asSaid).OfType<LogicFinding>());
             }
             catch (Exception ex)
             {
                 log?.Invoke($"{pattern.Id}: gave up reading the code - {ex.Message}");
                 gaveUp.Add(pattern.Id);
             }
+        }
+
+        foreach (var pattern in checksOfTheLanguage) Run(pattern, source, finding => finding);
+
+        // A .jsx file is read by JavaScript's checks - a .tsx by TypeScript's - in the JavaScript its JSX is written as, every
+        // line and column where it was; when its JSX cannot be read, only the JSX checks above read it.
+        if (Analysis.Frontends.JsxReader.IsJsx(source.Path) && JsxLogicPatterns.AsJavaScript(source) is { } javaScript)
+        {
+            var javaScriptChecks = All.Where(pattern => pattern.Extensions.Contains(".js")).ToList();
+            foreach (var pattern in javaScriptChecks) Run(pattern, javaScript, finding => JsxLogicPatterns.AsWritten(finding, source));
+            checksOfTheLanguage.AddRange(javaScriptChecks);
         }
 
         return new LogicScan(findings.OrderBy(f => f.Line).ThenBy(f => f.PatternId, StringComparer.Ordinal).ToList(), checksOfTheLanguage.Count, gaveUp);

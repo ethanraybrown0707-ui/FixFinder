@@ -19,7 +19,7 @@ internal sealed class CodePattern(
     public IReadOnlySet<string> Extensions => extensions;
 
     public IEnumerable<LogicFinding> Find(SourceFile source) =>
-        (LogicLines.Of(source) is { } lines ? find(id, source, CodeText.MaskAll(lines, syntax)) : [])
+        (LogicLines.Of(source) is { } lines ? find(id, source, CodeText.MaskAll(lines, syntax, LogicLines.HasTemplateStrings(source))) : [])
             .Select(finding => finding with
             {
                 Severity = finding.Severity == Severity.Warning ? severity : finding.Severity,
@@ -41,6 +41,10 @@ internal static class LogicLines
     /// </summary>
     public static IReadOnlyList<string>? Of(SourceFile source) =>
         TypeScriptCheck.IsTypeScript(source.Path) ? TypeScriptCheck.StrippedLines(source.Lines) : source.Lines;
+
+    /// <summary>Whether the file is JavaScript or TypeScript, whose text between backticks is a template string.</summary>
+    public static bool HasTemplateStrings(SourceFile source) =>
+        TypeScriptCheck.IsTypeScript(source.Path) || Path.GetExtension(source.Path).ToLowerInvariant() is ".js" or ".mjs" or ".cjs";
 }
 
 /// <summary>Reading Python's indented blocks from masked lines.</summary>
