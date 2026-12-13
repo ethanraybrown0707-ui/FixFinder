@@ -3603,6 +3603,10 @@ findings go to standard output; what it says about the run goes to standard erro
 problem. It exits with 0 when nothing is wrong, 1 when there is at least one error - so a build step can stop on it - and
 2 when the program could not be checked at all.
 
+Output sent to a file or a pipe is UTF-8, so the symbols in its messages - the × in a size such as `1920×1080`, the → in a
+health gain such as `84 → 100` - reach the file intact: `axiom page.html > findings.txt 2> notes.txt`, then read the files
+as UTF-8. Output shown in a console window is drawn in that window's own code page, as before, and axiom does not change it.
+
 **VS Code:** copy `Editors/vscode-tasks.json` into your project's `.vscode/tasks.json` and change the path to
 `axiom.dll`. *Terminal → Run Task → Axiom: check this file* checks whatever file is open.
 

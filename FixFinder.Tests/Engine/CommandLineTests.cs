@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Checking;
@@ -330,5 +331,38 @@ public class CommandLineTests : IDisposable
 
         Assert.Equal(CommandLine.NothingWrong, code);
         Assert.Equal("", output.ToString().Trim());
+    }
+
+    /// <summary>
+    /// Axiom's messages hold × and → (a size such as 1920×1080, a health gain such as 84 → 100), and they reach a file as
+    /// UTF-8 bytes. The messages here are the ones printed for a value the command line does not take.
+    /// </summary>
+    [Theory]
+    [InlineData("--time-limit", "×")]
+    [InlineData("--restore", "→")]
+    public async Task AMessageHoldingSymbolsReachesTheOutputAsUtf8Bytes(string option, string value)
+    {
+        using var outputBytes = new MemoryStream();
+        using var errorBytes = new MemoryStream();
+
+        var code = await CommandLine.RunAsync(
+            [Path.Combine(_temp.Path, "marks.py"), option, value],
+            CommandLineOutput.Utf8Writer(outputBytes), CommandLineOutput.Utf8Writer(errorBytes));
+
+        Assert.Equal(CommandLine.CouldNotCheck, code);
+        var written = errorBytes.ToArray();
+        Assert.True(written.AsSpan().IndexOf(Encoding.UTF8.GetBytes(value)) >= 0, $"the UTF-8 bytes of '{value}' are not in the output");
+        Assert.Contains($"'{value}' is not", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
+    }
+
+    /// <summary>Choosing the command line's output leaves the console's code page as it was, for the commands after it.</summary>
+    [Fact]
+    public void ChoosingTheOutputDoesNotChangeTheConsoleCodePage()
+    {
+        var before = Console.OutputEncoding.CodePage;
+
+        _ = CommandLineOutput.ForProcess();
+
+        Assert.Equal(before, Console.OutputEncoding.CodePage);
     }
 }
