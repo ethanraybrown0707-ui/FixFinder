@@ -79,6 +79,7 @@ public sealed partial class ProgramChecker
                 _logicScans.Add((source.Path, scan));
                 foreach (var check in scan.GaveUp)
                     NotLookedFor(CoveragePart.LogicChecks, $"The logic check {check} gave up reading {Path.GetFileName(source.Path)}, so it looked for nothing there.");
+                if (scan.NotRead is { } notRead) NotLookedFor(CoveragePart.LogicChecks, notRead);
             }
         }
     }
@@ -88,7 +89,8 @@ public sealed partial class ProgramChecker
     /// are taken out.
     /// </summary>
     private static string LogicChecksLanguageOf(string file) =>
-        TypeScriptCheck.IsTypeScript(file) ? "JavaScript" : CodeLanguage.Of(file)?.Name ?? Path.GetExtension(file);
+        Analysis.Frontends.JsxReader.HoldsJsx(file) ? CodeLanguage.Jsx.Name
+        : TypeScriptCheck.IsTypeScript(file) ? "JavaScript" : CodeLanguage.Of(file)?.Name ?? Path.GetExtension(file);
 
     /// <summary>
     /// Why the values could not be followed through these files: the languages they can be followed in, or the program
@@ -102,6 +104,9 @@ public sealed partial class ProgramChecker
         if (AllAre(".py", ".pyw")) return "Following every value through the code: no Python was found on this computer to read it with.";
         if (AllAre(".java")) return "Following every value through the code: no JDK was found on this computer to read it with.";
         if (AllAre(".go")) return "Following every value through the code: no Go was found on this computer to read it with.";
+
+        if (files.FirstOrDefault(file => !Analysis.Frontends.JsxReader.IsJsx(file) && Analysis.Frontends.JsxReader.HoldsJsx(file)) is { } withJsx)
+            return $"Following every value through the code: Axiom follows them in Python, Java, C#, Go, JavaScript, C and C++, not JSX, which {Path.GetFileName(withJsx)} has written in it.";
 
         var languages = files.Select(file => CodeLanguage.Of(file)?.Name ?? Path.GetExtension(file)).Distinct().ToList();
         return languages.Count > 1

@@ -52,7 +52,8 @@ public static partial class ProgramFiles
         var (files, lookedAtAll) = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".py" or ".pyw" or ".ipynb" => Follow(path, PythonNeighbours),
-            ".js" or ".mjs" or ".cjs" => Follow(path, JavaScriptNeighbours),
+            // JavaScript with JSX in it is put together by a build tool, which finds an import as it does a JSX file's.
+            ".js" or ".mjs" or ".cjs" => Follow(path, Analysis.Frontends.JsxReader.HoldsJsx(path) ? JsxNeighbours : JavaScriptNeighbours),
             ".rb" => Follow(path, RubyNeighbours),
             ".php" => Follow(path, PhpNeighbours),
             ".lua" => Follow(path, file => LuaNeighbours(file, Path.GetDirectoryName(path)!)),

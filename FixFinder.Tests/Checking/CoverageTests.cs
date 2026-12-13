@@ -118,6 +118,35 @@ public class CoverageTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith("The ", StringComparison.Ordinal) && said.Contains(" logic checks for Ruby read grades.rb: ", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// JavaScript with JSX in it - a Create React App component - is read by JSX's checks, React's and JavaScript's, and its
+    /// values are not followed: JSX is no JavaScript until a build tool has turned it into some.
+    /// </summary>
+    [Fact]
+    public async Task AJavaScriptComponentIsSaidToBeReadAsJsx()
+    {
+        var report = await CheckAsync("App.js", "export default function App() {\n  return <div className=\"App\"><p>Hi</p></div>;\n}\n", codeOnly: true);
+        if (report.Coverage.IsEmpty) return;
+
+        var checks = LogicPatterns.All.Count(check => check.Extensions.Contains(".jsx") || check.Extensions.Contains(".js"));
+        Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith($"The {checks} logic checks for JSX read App.js: ", StringComparison.Ordinal));
+        Assert.Contains("Following every value through the code: Axiom follows them in Python, Java, C#, Go, JavaScript, C and C++, not JSX, which App.js has written in it.",
+                        report.Coverage.NotLookedFor);
+    }
+
+    /// <summary>A stylesheet's mistakes and a JSX file's are counted as the mistakes found in the code, as the logic checks' are.</summary>
+    [Theory]
+    [InlineData("style.css", "p { colr: red; }\n")]
+    [InlineData("Title.jsx", "export function Title() {\n  return <h1>Hi</h2>;\n}\n")]
+    public async Task AStylesheetsOrAJsxFilesMistakeIsCountedInTheCode(string name, string code)
+    {
+        var report = await CheckAsync(name, code, codeOnly: true);
+        if (report.Coverage.IsEmpty) return;
+
+        Assert.Single(report.Findings);
+        Assert.Equal("1 possible mistake in the code", report.LogicSummary);
+    }
+
     /// <summary>The saved page and the command line give the same lines the report holds, under their own headings.</summary>
     [Fact]
     public void TheSavedPageSaysWhatWasLookedForAndWhatWasNot()

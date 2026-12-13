@@ -28,7 +28,7 @@ public sealed partial class ProgramChecker
     private async Task DrawThePageAsync(LaunchPlan launch, CancellationToken cancellationToken)
     {
         const string notDrawn = "so a mistake only seeing the page drawn shows - how it looks - was not looked for.";
-        if (launch.ChosenFile is { } jsx && Analysis.Frontends.JsxReader.IsJsx(jsx))
+        if (launch.ChosenFile is { } jsx && Analysis.Frontends.JsxReader.HoldsJsx(jsx))
         {
             NotLookedFor(CoveragePart.Running, $"Opening it in a browser: JSX is turned into JavaScript by a build tool before a browser can run it, and Axiom builds none - it was read as it was saved, {notDrawn}");
             return;

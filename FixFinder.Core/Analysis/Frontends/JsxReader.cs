@@ -17,6 +17,12 @@ public sealed class JsxElement
     public required int Start { get; init; }
     public int End { get; internal set; }
     public bool IsSelfClosing { get; internal set; }
+
+    /// <summary>Whether its opening tag was written to its end, the &gt; or /&gt;.</summary>
+    public bool OpeningTagEnded { get; internal set; }
+
+    /// <summary>Whether its &lt; was written in another element's text, where JSX reads every &lt; as a tag's.</summary>
+    public bool WrittenInText { get; init; }
     public JsxElement? Parent { get; init; }
     public List<JsxAttribute> Attributes { get; } = [];
     public List<JsxElement> Children { get; } = [];
@@ -45,6 +51,24 @@ public sealed record JsxProblem(string Code, string Message, int Line, int Colum
 
     /// <summary>For a sign written in text, the sign: &gt; or }.</summary>
     public char? Sign { get; init; }
+
+    /// <summary>What was written where JSX takes something else - none when the file ends there.</summary>
+    public char? Found { get; init; }
+
+    /// <summary>For a mistake in an attribute's value, the attribute's name.</summary>
+    public string? Attribute { get; init; }
+
+    /// <summary>The offset of the &lt; that started the tag the problem is in.</summary>
+    public int? LessThanAt { get; init; }
+
+    /// <summary>Whether that &lt; was written straight after a lone =, as =&lt; - less than or equal written the wrong way round.</summary>
+    public bool LessThanAfterEquals { get; init; }
+
+    /// <summary>Whether no name follows the &lt;, written in the element's text, where a tag's name must come.</summary>
+    public bool NoName { get; init; }
+
+    /// <summary>A tag's name written ending in a dot, menu. - none for any other problem.</summary>
+    public string? NameEndingInDot { get; init; }
 }
 
 /// <summary>What was read of a file's JSX: each JSX expression, the first problem in each, and the file as JavaScript.</summary>
@@ -52,6 +76,12 @@ public sealed class JsxRead
 {
     /// <summary>Each JSX expression's outermost element, in the order written - those inside another's {} included.</summary>
     public required IReadOnlyList<JsxElement> Expressions { get; init; }
+
+    /// <summary>
+    /// Whether a tag was written in it to its end - &lt;p&gt;, &lt;Card /&gt;, &lt;&gt; - which a &lt; JavaScript cannot read, as in
+    /// count =&lt;limit, never is.
+    /// </summary>
+    public bool HasATagWritten => Expressions.Any(element => element.OpeningTagEnded);
 
     /// <summary>The first problem in each JSX expression written outside any other - what follows one is its knock-on.</summary>
     public required IReadOnlyList<JsxProblem> Problems { get; init; }
@@ -132,6 +162,33 @@ public sealed class JsxReader
     /// <summary>Whether a file is one whose JSX is read: .jsx, or .tsx.</summary>
     public static bool IsJsx(string path) => Path.GetExtension(path).ToLowerInvariant() is ".jsx" or ".tsx";
 
+    /// <summary>Whether a JavaScript file's text has JSX written in it: a tag written to its end.</summary>
+    public static bool HasJsx(string text) => text.Contains('<') && Read(text, typeScript: false).HasATagWritten;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string Path, DateTime Written, long Length), bool> HeldBefore = new();
+
+    /// <summary>
+    /// Whether the file is JSX: a .jsx or .tsx file, or a JavaScript one with JSX written in it - as Create React App writes a
+    /// component, in a .js file - which Node.js cannot run, and a build tool turns into JavaScript first. Read once for each
+    /// version of a file.
+    /// </summary>
+    public static bool HoldsJsx(string path)
+    {
+        if (IsJsx(path)) return true;
+        if (Path.GetExtension(path).ToLowerInvariant() is not (".js" or ".mjs" or ".cjs")) return false;
+
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists) return false;
+            return HeldBefore.GetOrAdd((file.FullName, file.LastWriteTimeUtc, file.Length), _ => HasJsx(File.ReadAllText(file.FullName)));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     /// <summary>Whether a file is TypeScript with JSX in it, .tsx.</summary>
     public static bool IsTsx(string path) => Path.GetExtension(path).Equals(".tsx", StringComparison.OrdinalIgnoreCase);
 
@@ -166,6 +223,7 @@ public sealed class JsxReader
 
         var braces = 0;
         var before = Before.Nothing;
+        var braceOpened = at - 1;
         try
         {
             while (at < _text.Length && !_gaveUp)
@@ -219,6 +277,14 @@ public sealed class JsxReader
                     continue;
                 }
 
+                if (character == '<' && before != Before.Value && At(at + 1) == '/')
+                {
+                    // </ where a value goes starts no JavaScript and no element - TypeScript's compiler says a value was looked for,
+                    // in words that depend on where - so what is wrong is not said, and nothing after it is read.
+                    GiveUp(at);
+                    return _text.Length;
+                }
+
                 if (character == '<' && before != Before.Value && StartsJsx(at))
                 {
                     if (ReadExpression(at) is { } afterExpression)
@@ -267,6 +333,8 @@ public sealed class JsxReader
                 at++;
             }
 
+            // A { in JSX never closed: what is wrong in the JavaScript inside it is not read, so nothing is said of the element.
+            if (stopAtClosingBrace) GiveUp(braceOpened);
             return _text.Length;
         }
         finally
@@ -390,7 +458,14 @@ public sealed class JsxReader
             return null;
         }
 
-        if (element is null) return after;
+        if (element is null)
+        {
+            // Nothing could be read as an element - a name ending in a dot - though what is wrong there is kept.
+            if (outside && _problemInThisExpression is { } withoutElement) _problems.Add(withoutElement);
+            if (outside) _problemInThisExpression = null;
+            return after;
+        }
+
         _expressions.Insert(expressionsBefore, element);
         Write(at, '[');
         if (after - 1 > at) Write(after - 1, ']');
@@ -479,7 +554,14 @@ public sealed class JsxReader
     }
 
     /// <summary>Only the first problem of an expression is kept: what follows it is read as the compiler would, and is its knock-on.</summary>
-    private void Report(JsxProblem problem) => _problemInThisExpression ??= problem;
+    private void Report(JsxProblem problem) => _problemInThisExpression ??= problem with { LessThanAfterEquals = IsAfterEquals(problem.LessThanAt) };
+
+    /// <summary>What is written at an offset; none past the file's end.</summary>
+    private char? FoundAt(int offset) => offset < _text.Length ? _text[offset] : null;
+
+    /// <summary>Whether the &lt; at an offset is written straight after a lone =, as in count =&lt;limit.</summary>
+    private bool IsAfterEquals(int? lessThan) =>
+        lessThan is { } at && At(at - 1) == '=' && At(at - 2) is not ('=' or '!' or '<' or '>');
 
     private void Write(int offset, char replacement)
     {
@@ -506,10 +588,17 @@ public sealed class JsxReader
     /// </summary>
     private (JsxElement? Element, int After, int? ParentsClosingTag) ReadElement(int at, JsxElement? parent, bool isAttributeValue = false)
     {
-        var nameStart = at + 1;
+        // In an element's text, a < starts a tag even with space after it, as TypeScript's compiler reads it.
+        var writtenInText = parent is not null && !isAttributeValue;
+        var nameStart = writtenInText ? SkipSpaceAndComments(at + 1) : at + 1;
         if (!IsNameStart(At(nameStart)) && At(nameStart) != '>')
         {
-            // < with a space or a sign after it: not read, and nothing said of it.
+            if (writtenInText)
+            {
+                var (line, column) = PlaceOf(nameStart);
+                Report(new JsxProblem("TS1003", "Identifier expected.", line, column, parent) { Found = FoundAt(nameStart), LessThanAt = at, NoName = true });
+            }
+
             GiveUp(at);
             return (null, _text.Length, null);
         }
@@ -526,13 +615,26 @@ public sealed class JsxReader
             var nameEnd = At(nameStart) == '>' ? nameStart : ReadName(nameStart);
             var (line, column) = PlaceOf(at);
             var (nameLine, nameColumn) = PlaceOf(nameStart);
+            if (nameEnd > nameStart && _text[nameEnd - 1] == '.')
+            {
+                // A name ending in a dot: TypeScript's compiler looks for the name after it.
+                var (afterLine, afterColumn) = PlaceOf(nameEnd);
+                Report(new JsxProblem("TS1003", "Identifier expected.", afterLine, afterColumn, parent)
+                {
+                    Found = FoundAt(nameEnd), LessThanAt = at, NameEndingInDot = _text[nameStart..nameEnd],
+                });
+                GiveUp(nameEnd);
+                return (null, _text.Length, null);
+            }
+
             var element = new JsxElement
             {
                 Name = _text[nameStart..nameEnd], Line = line, Column = column, NameLine = nameLine, NameColumn = nameColumn, Start = at, Parent = parent,
+                WrittenInText = writtenInText,
             };
             if (!isAttributeValue) parent?.Children.Add(element);
 
-            Write(at, ' ');
+            Blank(at, nameStart);
             if (!element.IsComponent) Blank(nameStart, nameEnd);
             var afterTypes = AfterTypeArguments(nameEnd);
             Blank(nameEnd, afterTypes);
@@ -541,8 +643,10 @@ public sealed class JsxReader
             if (_gaveUp) return (element, _text.Length, null);
             if (tagEnd >= _text.Length)
             {
-                Report(new JsxProblem("TS17008", $"JSX element '{element.Name}' has no corresponding closing tag.", nameLine, nameColumn, element));
-                element.End = _text.Length - 1;
+                // The file ends inside the opening tag: TypeScript's compiler looks for its / there.
+                var (endLine, endColumn) = PlaceOf(_text.Length);
+                Report(new JsxProblem("TS1005", "'/' expected.", endLine, endColumn, element) { LessThanAt = at });
+                GiveUp(_text.Length);
                 return (element, _text.Length, null);
             }
 
@@ -551,6 +655,8 @@ public sealed class JsxReader
                 var close = SkipSpaceAndComments(tagEnd + 1);
                 if (At(close) != '>')
                 {
+                    var (closeLine, closeColumn) = PlaceOf(close);
+                    Report(new JsxProblem("TS1005", "'>' expected.", closeLine, closeColumn, element) { Found = FoundAt(close), LessThanAt = at });
                     GiveUp(close);
                     return (element, _text.Length, null);
                 }
@@ -558,10 +664,12 @@ public sealed class JsxReader
                 Blank(tagEnd, close + 1);
                 CommaAfterComponent(element, nameEnd, close);
                 element.IsSelfClosing = true;
+                element.OpeningTagEnded = true;
                 element.End = close;
                 return (element, close + 1, null);
             }
 
+            element.OpeningTagEnded = true;
             Blank(tagEnd, tagEnd + 1);
             CommaAfterComponent(element, nameEnd, tagEnd);
             return ReadChildren(element, tagEnd + 1);
@@ -611,7 +719,8 @@ public sealed class JsxReader
 
             if (!IsNameStart(_text[at]))
             {
-                // Not an attribute: the file is not read as JSX from here.
+                // Neither an attribute nor the tag's end: TypeScript's compiler looks for an attribute's name there.
+                Report(new JsxProblem("TS1003", "Identifier expected.", line, column, element) { Found = _text[at], LessThanAt = element.Start });
                 GiveUp(at);
                 return _text.Length;
             }
@@ -636,6 +745,11 @@ public sealed class JsxReader
                     var end = _text.IndexOf(_text[value], value + 1);
                     if (end < 0)
                     {
+                        var (endLine, endColumn) = PlaceOf(_text.Length);
+                        Report(new JsxProblem("TS1002", "Unterminated string literal.", endLine, endColumn, element)
+                        {
+                            Found = _text[value], Attribute = name, LessThanAt = element.Start,
+                        });
                         GiveUp(value);
                         return _text.Length;
                     }
@@ -651,12 +765,18 @@ public sealed class JsxReader
                     element.Attributes.Add(new JsxAttribute(name, line, column, null, IsSpread: false, HasExpression: true));
                     at = closing + 1;
                     break;
-                case '<':
+                case '<' when IsNameStart(At(value + 1)) || At(value + 1) == '>':
                     var (_, afterElement, _) = ReadElement(value, element, isAttributeValue: true);
                     element.Attributes.Add(new JsxAttribute(name, line, column, null, IsSpread: false, HasExpression: true));
                     at = afterElement;
                     break;
                 default:
+                    // Neither quotes, braces nor an element: TypeScript's compiler takes no other value.
+                    var (valueLine, valueColumn) = PlaceOf(value);
+                    Report(new JsxProblem("TS1145", "'{' or JSX element expected.", valueLine, valueColumn, element)
+                    {
+                        Found = FoundAt(value), Attribute = name, LessThanAt = element.Start,
+                    });
                     GiveUp(value);
                     return _text.Length;
             }
@@ -751,6 +871,8 @@ public sealed class JsxReader
 
         if (At(end) != '>')
         {
+            var (endLine, endColumn) = PlaceOf(end);
+            Report(new JsxProblem("TS1005", "'>' expected.", endLine, endColumn, element) { Found = FoundAt(end), Closing = $"</{name}", ClosingLine = nameLine });
             GiveUp(end);
             return (element, _text.Length, null);
         }

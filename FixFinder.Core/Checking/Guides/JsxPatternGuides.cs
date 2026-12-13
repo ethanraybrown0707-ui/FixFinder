@@ -72,6 +72,20 @@ internal static class JsxPatternGuides
             }
             """),
 
+        GuideFor(["jsx-tag-not-finished"], "A tag JSX cannot finish reading",
+            "A JSX tag is written <name, then its attributes - each a name, given a value in quotes or in braces, or none - then > " +
+            "or />. Anything else inside the tag stops JSX reading it: a bracket, a sign, a value with neither quotes nor braces, a " +
+            "quote never closed, or the file ending first. In JSX a < starts a tag wherever a value can go and everywhere in an " +
+            "element's text, so a sign meant as less than often starts one: =< written for <=, or a < in a sentence on the page.",
+            NotBuilt,
+            "Finish the tag with its > or />, and give each attribute its value in quotes or braces; where the < was meant as less " +
+            "than, write <= for less than or equal, or {'<'} or &lt; to show the sign in text.",
+            """
+            function Score({ points }) {
+              return <p className="score">Under {'<'} 10: {points < 10 ? "yes" : "no"}</p>;
+            }
+            """),
+
         GuideFor(["react-hook-not-called-every-time"], "A hook called only sometimes",
             "A hook - useState, useEffect, and every function whose name starts with use - is how a component keeps something from " +
             "one draw to the next. React does not know hooks by their names: it matches each one to what it holds by the order " +

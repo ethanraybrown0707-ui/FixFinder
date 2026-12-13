@@ -1614,27 +1614,49 @@ A **JSX file** - JavaScript with a page's elements written in it, `.jsx`, or Typ
 components are written - is read as it was saved too, and never built or run: a build tool turns its JSX into
 JavaScript before anything can run it, and Axiom builds none. Its JSX is read as TypeScript's compiler reads it - JSX
 starts only where a value can, so `a <b` is a comparison, and in a `.tsx` file `<T,>(` is a function's type, not an
-element - for four mistakes that stop it being turned into JavaScript, each said with the error number and message
+element - for five mistakes that stop it being turned into JavaScript, each said with the error number and message
 TypeScript gives, the element's tag and the line it opened on:
 
 - a closing tag that closes something else - `<h2>` closed by `</h3>`, or a fragment, `<>`, by anything but `</>`;
 - an element never closed - with, for one HTML closes by itself, such as `<img>` or `<br>`, that JSX needs its `/>`;
 - two elements side by side where JSX takes one, which a fragment, `<>...</>`, can hold;
-- and a `>` or `}` written in an element's text.
+- a `>` or `}` written in an element's text;
+- and a tag JSX cannot finish reading: something in it that is neither an attribute nor its end, a value in neither
+  quotes nor braces, a quote never closed, a `/` or `</name` with no `>` after it, or the file ending inside it. A `<`
+  meant as less than often starts one - `count =<limit` written for `<=`, which is said, or `Score < 10` in an
+  element's text, where JSX reads every `<` as a tag's and the sign is written `{'<'}` or `&lt;`.
 
 Only the first problem in a piece of JSX is said: what follows one is read by the compiler as the first left it, and
 TypeScript's further errors there follow from it. TypeScript lists its errors by where they are, so a `<p>` left open
 inside a `<div>` inside a `<section>` gives five, the first about the `<section>`; Axiom gives one, where the compiler's
-parser first went wrong - `</section>` taken for the `<p>`'s closing tag.
+parser first went wrong - `</section>` taken for the `<p>`'s closing tag. Where Axiom's reader cannot read the JSX - a
+`{` with a closing tag where its value goes, `{</div>`, whose JavaScript TypeScript's compiler finds the mistake in, and
+Axiom does not read - nothing is said of it but that: the report says the JSX was not read from that line, and
+JavaScript's checks read none of the file.
 
 When the JSX has none of them, **JavaScript's logic checks read the file** - TypeScript's, a `.tsx` one - in the
 JavaScript its JSX is written as: each element made a list of the code in it, `{...}`, and the components it names, at
 the line and column it was, so every finding is at the line as written. A change is offered only for a line with no JSX
-on it; a finding on a line with JSX is said without one. Nothing React itself does as the page runs - its hooks, the keys
-a list's items need - is looked for, and the page is never drawn.
+on it; a finding on a line with JSX is said without one. When the JSX has a mistake, the report says JavaScript's checks
+read none of the file until it is mended. The page is never drawn, and a mistake in the JavaScript inside `{...}` that
+stops it being built - a bracket never closed - is not looked for: TypeScript's compiler reports one.
+
+**A component written in a `.js` file** - as Create React App writes them, `src/App.js` - is read as a JSX file is,
+never run: Node.js stops at its first `<`. A `.js` file is taken for one when a tag is written in it to its end - `<p>`,
+`<Card />`, `<>` - so a `<` JavaScript cannot read, as in `count =<limit`, leaves it plain JavaScript, run and said as
+Node.js says it. That was compared with ESLint's own parser, espree 10.4.0, which reads a file as plain JavaScript or
+only with JSX: over 3,084 `.js`, `.mjs` and `.cjs` files - 270 in Create React App's repository, 88 in the two projects
+below, 2,694 in the npm packages React, ESLint and their parsers come with, and Axiom's own 32 - it took the 105 espree read only with JSX for JSX
+and the 2,936 it read as plain JavaScript for plain JavaScript; of the 43 espree read neither way, Flow-typed files, the
+15 with tags written in them were taken for JSX. Reading all 47 MB took 0.8 seconds, and each file is read once for each
+time it is saved. In Create React App's repository - 115 `.js` files with JSX and 7 `.jsx` or `.tsx` - one problem was
+found, a `<span>` never closed in a test fixture written to be broken for its error-message test, where `tsc` reports
+the same error; in the React documentation's 5 `.js` components, JavaScript's checks found a `==` comparing with a
+string, said as a suggestion.
 
 Each check was compared with TypeScript 7.0.2's compiler, `tsc --noEmit --allowJs --jsx preserve`, on JSX written for
-them: each problem Axiom finds is the first the compiler's parser meets in that piece of JSX, at the line and column of
+them - 34 pieces for the places a tag cannot be finished or read alone, of which Axiom finds 32 as `tsc` does and says
+nothing of the 2 whose mistake is in the JavaScript inside `{...}`: each problem Axiom finds is the first the compiler's parser meets in that piece of JSX, at the line and column of
 an error `tsc` lists, with its number - except a fragment never closed, which the compiler puts in the space before its
 `<>`, and Axiom on the `<>`. It was also run over the JSX of two projects that build: Mastodon's `app/javascript` (69
 `.jsx` and 459 `.tsx` files) and the React documentation's `src` (110 `.tsx` files). All 638 were read, 2,870 pieces of
@@ -1664,7 +1686,9 @@ were built by TypeScript 7.0.2 and drawn by React 19.3.1's `renderToString`; eac
 reported, or where React stopped or warned, and React's rules and React said nothing of the components said to have
 none. Over Mastodon's and the React documentation's 638 files, the hooks check found the 10 hooks React's rule reports
 there, at the same lines, and nothing else - all in Mastodon's Storybook files, in a `render` function that is neither
-a component nor a hook - and the other two checks found nothing. What a component shows when it is drawn is not looked at.
+a component nor a hook - and the other two checks found nothing. Over the 122 components in Create React App's repository
+and the documentation's 5 `.js` ones, React's rules reported nothing and nor did Axiom; 16 of them, Flow-typed or broken
+on purpose, React's rules could not read. What a component shows when it is drawn is not looked at.
 
 ## The pages
 
@@ -2201,7 +2225,7 @@ it stops with:
 | Java | `javac -Xlint:cast,divzero,empty,fallthrough,finally,overrides,rawtypes,static,unchecked,deprecation` |
 | C# | `dotnet build`, with the compiler's and analysers' warnings |
 | C, C++ | gcc, clang or MSVC, with `-Wall -Wextra` or `/W3` |
-| JavaScript | `node --check` on every file |
+| JavaScript | `node --check` on every file, told whether it is a module or CommonJS (below) |
 | Go | `go build`, then `go vet` |
 | Scala | Scala CLI's `compile`, offline, with `-deprecation`, and `-Wunused:imports,privates,locals` from Scala 2.13 on |
 | OCaml | `ocamlc -g`, with OCaml's default warnings |
@@ -2217,6 +2241,14 @@ it stops with:
 | Erlang | `erlc -Wall`, with the modules the program calls |
 | F# | `dotnet fsi --typecheck-only`, with the files the script loads |
 | TypeScript | Node.js itself on every file: its types taken out, and the rest compiled - and its types by `tsc`, when this computer has it |
+
+**JavaScript is told which kind of code it is.** Node.js takes a `.js` file for an ES module by reading it - when no
+`package.json` above it says `"type"`, and an `import` or `export` is written in it - but `node --check` does not:
+Node.js 24.19 exits 0 for `import fs from "fs";` followed by `const total = (;`. So each file's code is given to
+`node --check` on its input, with `--input-type=module` or `--input-type=commonjs` as Node.js takes the file: a `.mjs`
+file is a module and a `.cjs` file CommonJS, and a `.js` file is what its `package.json` says, or else a module when it
+has an `import` or `export`. The same goes for the copy a change is tried in, which has no `package.json` above it. A
+change in JavaScript with JSX in it is not compiled at all: JSX is no JavaScript until a build tool turns it into some.
 
 What a program prints is its own output, not a crash. A run is reported as failing only when the language's runtime says
 it failed - a traceback, an uncaught exception, a panic, the java launcher unable to start it - or when it ends with a code

@@ -17,7 +17,8 @@ public sealed record LogicFinding(string PatternId, int Line, string Message, Lo
 /// What the logic checks of a file's language found in it, how many of them read it, and the ids of those that gave up
 /// reading it - which looked for nothing there.
 /// </summary>
-public sealed record LogicScan(IReadOnlyList<LogicFinding> Findings, int ChecksRun, IReadOnlyList<string> GaveUp);
+/// <param name="NotRead">Why some of the language's checks read none of the file - a JSX file whose JSX could not be turned into JavaScript.</param>
+public sealed record LogicScan(IReadOnlyList<LogicFinding> Findings, int ChecksRun, IReadOnlyList<string> GaveUp, string? NotRead = null);
 
 /// <summary>A shape of code that is a logic mistake wherever it appears, whatever the program was for.</summary>
 public interface ILogicPattern
@@ -156,6 +157,8 @@ public static class LogicPatterns
     {
         // TypeScript is read by JavaScript's checks, in the JavaScript Node.js runs once it has taken the types out.
         var extension = TypeScriptCheck.IsTypeScript(source.Path) ? ".js" : Path.GetExtension(source.Path).ToLowerInvariant();
+        // JavaScript with JSX in it - as Create React App writes a component - is read as a .jsx file is.
+        if (extension is ".js" or ".mjs" or ".cjs" && JsxLogicPatterns.HoldsJsx(source)) extension = ".jsx";
         var checksOfTheLanguage = All.Where(p => p.Extensions.Contains(extension)).ToList();
         var findings = new List<LogicFinding>();
         var gaveUp = new List<string>();
@@ -177,14 +180,16 @@ public static class LogicPatterns
 
         // A .jsx file is read by JavaScript's checks - a .tsx by TypeScript's - in the JavaScript its JSX is written as, every
         // line and column where it was; when its JSX cannot be read, only the JSX checks above read it.
-        if (Analysis.Frontends.JsxReader.IsJsx(source.Path) && JsxLogicPatterns.AsJavaScript(source) is { } javaScript)
+        if (extension is ".jsx" or ".tsx" && JsxLogicPatterns.AsJavaScript(source) is { } javaScript)
         {
             var javaScriptChecks = All.Where(pattern => pattern.Extensions.Contains(".js")).ToList();
             foreach (var pattern in javaScriptChecks) Run(pattern, javaScript, finding => JsxLogicPatterns.AsWritten(finding, source));
             checksOfTheLanguage.AddRange(javaScriptChecks);
         }
 
-        return new LogicScan(findings.OrderBy(f => f.Line).ThenBy(f => f.PatternId, StringComparer.Ordinal).ToList(), checksOfTheLanguage.Count, gaveUp);
+        var notRead = extension is ".jsx" or ".tsx" ? JsxLogicPatterns.WhyJavaScriptNotRead(source) : null;
+        return new LogicScan(findings.OrderBy(finding => finding.Line).ThenBy(finding => finding.PatternId, StringComparer.Ordinal).ToList(),
+            checksOfTheLanguage.Count, gaveUp, notRead);
     }
 
     public static ParsedError ToError(LogicFinding finding, SourceFile source) => new()

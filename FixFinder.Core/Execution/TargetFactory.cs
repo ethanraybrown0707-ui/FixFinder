@@ -147,11 +147,12 @@ public static class TargetFactory
 
         // A web page or a stylesheet is read as it was saved: nothing runs it, and it is never opened in a browser. A Sass
         // stylesheet is read as it was saved too, and never compiled; and so is a JSX file, never built or run.
-        if (Web.WebSources.IsWeb(full) || Web.SassModules.IsScss(full) || Analysis.Frontends.JsxReader.IsJsx(full))
+        if (Web.WebSources.IsWeb(full) || Web.SassModules.IsScss(full) || Analysis.Frontends.JsxReader.HoldsJsx(full))
         {
             var readAs = Web.WebSources.IsHtml(full) ? "a web page is read, never run or opened in a browser"
                 : Web.SassModules.IsScss(full) ? "a Sass stylesheet is read, never compiled or opened in a browser"
                 : Analysis.Frontends.JsxReader.IsJsx(full) ? "a JSX file is read, never built or run - a build tool turns its JSX into JavaScript before anything can run it"
+                : Analysis.Frontends.JsxReader.HoldsJsx(full) ? "JavaScript with JSX written in it, as Create React App writes a component, is read, never built or run - a build tool turns its JSX into JavaScript before anything can run it"
                 : "a stylesheet is read, never run or opened in a browser";
             return new LaunchPlan(
                 Build(full, "", workingDirectory, launchViaDotnet: false, timeout),

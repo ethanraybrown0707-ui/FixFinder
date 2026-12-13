@@ -366,9 +366,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// How many of the findings reported are mistakes in the code: found by its patterns and its analyses, or by calling a
     /// sort or a search it was recognised to be.
     /// </summary>
-    private int FoundInTheCode() =>
-        _findings.Count(f => f.RuleId.StartsWith("logic-", StringComparison.Ordinal) || f.RuleId.StartsWith("analysis-", StringComparison.Ordinal) ||
-                             f.RuleId.StartsWith("algorithm-", StringComparison.Ordinal));
+    private int FoundInTheCode() => _findings.Count(finding => FoundInTheCodePrefixes.Any(prefix => finding.RuleId.StartsWith(prefix, StringComparison.Ordinal)));
+
+    /// <summary>
+    /// The checks whose findings are found in the code itself: the logic checks and the analyses, and the checks of a page, a
+    /// stylesheet - a Sass one too - JSX and React's components, which are read as they were saved.
+    /// </summary>
+    private static readonly string[] FoundInTheCodePrefixes = ["logic-", "analysis-", "algorithm-", "html-", "css-", "web-", "scss-", "jsx-", "react-"];
 
     /// <summary>
     /// A line the program printed, as it is shown: for a notebook's code, with each place in the script its cells were run
@@ -2758,7 +2762,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (AllEndIn(".go"))
             return GoFrontend.FindGo(launch.ChosenFile ?? files[0]) is { } go ? GoFrontend.ReadAsync(files, go, cancellationToken) : null;
 
-        if (AllEndIn(".js", ".mjs", ".cjs")) return JavaScriptFrontend.ReadAsync(files, cancellationToken);
+        // JavaScript with JSX in it is not read - JSX is no JavaScript until a build tool has turned it into some.
+        if (AllEndIn(".js", ".mjs", ".cjs"))
+            return files.Any(Analysis.Frontends.JsxReader.HoldsJsx) ? null : JavaScriptFrontend.ReadAsync(files, cancellationToken);
 
         if (AllEndIn(".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh")) return CFrontend.ReadAsync(files, cancellationToken);
 
@@ -2781,7 +2787,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (!CompileCheck.CanCheck(source.Path))
         {
             return (null, true, Verification.NotTested.With(
-                VerificationStage.Compiled, StageResult.Skipped, "This language is not compiled before it runs."));
+                VerificationStage.Compiled, StageResult.Skipped, Analysis.Frontends.JsxReader.HoldsJsx(source.Path)
+                    ? "JSX is turned into JavaScript by a build tool before it runs, and Axiom builds none, so the change was not compiled."
+                    : "This language is not compiled before it runs."));
         }
 
         var after = await CompileCheck.RunAsync(source, changed, null, cancellationToken);

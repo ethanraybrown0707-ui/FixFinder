@@ -54,6 +54,21 @@ public class JsxTests : IDisposable
     [InlineData("main.tsx", "const first = <T,>(items: T[]): T => items[0];\nconst pick = <T extends object>(item: T) => item;\nfunction Card({ title }: { title: string }) {\n  return <h1 className={title as string}>{first<string>([title])}</h1>;\n}\n", null, 0, 0)]
     [InlineData("main.tsx", "type Props<T> = { items: T[] };\nconst List = <T,>({ items }: Props<T>) => <ul>{items.map((item, index) => <li key={index}>{String(item)}</li>)}</ul>;\nfunction Page() {\n  return (\n    <section>\n      <List<number> items={[1, 2]} />\n      <List<Map<string, number>>\n        items={[]}\n      />\n    </section>\n  );\n}\n", null, 0, 0)]
     [InlineData("main.tsx", "type Base = { id: number };\nconst withDefault = <Item = Base,>(item: Item) => item;\nconst withConst = <const T,>(value: T) => value;\nconst both = <T extends Base = Base>(value: T) => value;\nfunction Page() {\n  return <section extends=\"x\">{withDefault({ id: 1 }).id}</section>;\n}\n", null, 0, 0)]
+    [InlineData("main.jsx", "const a = <div className=\"a\" )>x</div>;\n", "TS1003", 1, 30)]
+    [InlineData("main.jsx", "const a = (\n  <div\n    )\n);\n", "TS1003", 3, 5)]
+    [InlineData("main.jsx", "if (count =<limit) { go(); }\n", "TS1003", 1, 18)]
+    [InlineData("main.jsx", "const a = <div className=a>x</div>;\n", "TS1145", 1, 26)]
+    [InlineData("main.jsx", "const a = <div className=</div>;\n", "TS1145", 1, 26)]
+    [InlineData("main.jsx", "const a = <div className=\"a>x</div>;\n", "TS1002", 2, 1)]
+    [InlineData("main.jsx", "const a = <br / x>;\n", "TS1005", 1, 17)]
+    [InlineData("main.jsx", "const a = <div>x</div;\n", "TS1005", 1, 22)]
+    [InlineData("main.jsx", "let row = <tr\n", "TS1005", 2, 1)]
+    [InlineData("main.jsx", "const a = <div><span className=\"a\"\n", "TS1005", 2, 1)]
+    [InlineData("main.jsx", "const a = <Item.>x</Item.>;\n", "TS1003", 1, 17)]
+    [InlineData("main.jsx", "const a = <div>a < b</div>;\n", "TS1003", 1, 21)]
+    [InlineData("main.jsx", "const a = <div>a <</div>;\n", "TS1003", 1, 19)]
+    [InlineData("main.jsx", "function Score({ points }) {\n  return <p>Score < 10</p>;\n}\n", "TS1003", 2, 21)]
+    [InlineData("main.jsx", "const a = <div>x</ div>;\n", null, 0, 0)]
     public void EachPieceOfJsxHasTheErrorTypeScriptReportedFirstOrNone(string fileName, string code, string? error, int line, int column)
     {
         var read = JsxReader.Read(code, JsxReader.IsTsx(fileName));
@@ -227,6 +242,128 @@ public class JsxTests : IDisposable
         var plan = TargetFactory.FromFile(file);
         Assert.True(plan.OnlyRead);
         Assert.Contains("a JSX file is read, never built or run", plan.Explanation, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A closing tag where JSX's braces need a value: what is wrong is in the JavaScript inside them, which TypeScript's compiler
+    /// reports - TS1109 at the &lt;/, and TS1135 inside a call's brackets - and Axiom does not read; nothing is said of the element,
+    /// which tsc says nothing of either, and the report says where reading stopped.
+    /// </summary>
+    [Theory]
+    [InlineData("export function Panel() {\n  return <div>{items.map(</div>;\n}\n")]
+    [InlineData("export function Panel() {\n  return <div>{(</div>;\n}\n")]
+    public void AClosingTagWhereAValueGoesStopsTheReadingWithNothingSaid(string code)
+    {
+        var file = Save("Panel.jsx", code);
+        var scan = LogicPatterns.ScanCounted(SourceFile.Read(file)!);
+
+        Assert.DoesNotContain(scan.Findings, finding => finding.PatternId.StartsWith("jsx-", StringComparison.Ordinal));
+        Assert.StartsWith("The JSX in Panel.jsx from line 2: ", scan.NotRead, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void BracesHoldingAClosingTagStopTheReadingWithNothingSaidOfTheElement()
+    {
+        var read = JsxReader.Read("const a = <div>{</div>;\n", typeScript: false);
+
+        Assert.Empty(read.Problems);
+        Assert.Null(read.AsJavaScript);
+        Assert.Equal(1, read.NotReadFrom);
+
+        var file = Save("Panel.jsx", "export function Panel() {\n  return <div>{</div>;\n}\n");
+        var scan = LogicPatterns.ScanCounted(SourceFile.Read(file)!);
+        Assert.DoesNotContain(scan.Findings, finding => finding.PatternId.StartsWith("jsx-", StringComparison.Ordinal));
+        Assert.Equal("The JSX in Panel.jsx from line 2: Axiom's reader could not read it there, so what is wrong from there was not looked for, " +
+                     "and JavaScript's checks read none of the file - TypeScript's compiler, tsc, reports a mistake there.", scan.NotRead);
+    }
+
+    [Fact]
+    public void AMistakeInTheJsxIsSaidToKeepJavaScriptsChecksOut()
+    {
+        var file = Save("Title.jsx", "export function Title() {\n  return <h1>Hi</h2>;\n}\n");
+
+        var scan = LogicPatterns.ScanCounted(SourceFile.Read(file)!);
+
+        Assert.Contains(scan.Findings, finding => finding.PatternId == "jsx-closing-tag-mismatch" && finding.Line == 2);
+        Assert.Equal("JavaScript's checks, in Title.jsx: its JSX has a mistake on line 2 that stops it being turned into JavaScript, so they " +
+                     "read none of it - they do once that is mended.", scan.NotRead);
+    }
+
+    [Fact]
+    public void ATagNotFinishedIsSaidWithWhatTheLessThanMayHaveBeenMeantAs()
+    {
+        var reversed = Assert.Single(Scanned("check.jsx", "function check(count, limit) {\n  if (count =<limit) { return true; }\n}\n"));
+        Assert.Equal("jsx-tag-not-finished", reversed.PatternId);
+        Assert.Equal(
+            "`<limit` on line 2 starts a JSX element - a `<` straight before a name, where a value can be, starts one, and `)` on line 2 is " +
+            "neither one of its attributes nor the `>` or `/>` that ends its tag - if less than or equal was meant, it is written `<=` - so " +
+            "the file cannot be turned into JavaScript as written: TypeScript's compiler reports error TS1003 at it, \"Identifier expected.\".",
+            reversed.Message);
+
+        var inText = Assert.Single(Scanned("score.jsx", "function Score() {\n  return <p>Score < 10</p>;\n}\n"));
+        Assert.Equal(
+            "A `<` on line 2, in the text of `<p>`, from line 2, starts a tag - JSX reads every `<` in an element's text as one - and `1` " +
+            "follows it where the tag's name must come - to show the sign itself, write `{'<'}` or `&lt;` - so the file cannot be turned " +
+            "into JavaScript as written: TypeScript's compiler reports error TS1003 at it, \"Identifier expected.\".",
+            inText.Message);
+
+        var fileEnds = Assert.Single(Scanned("row.jsx", "function Row() {\n  return <tr className=\"row\"\n"));
+        Assert.Equal(2, fileEnds.Line);
+        Assert.Equal(
+            "`<tr` on line 2 starts a JSX element - a `<` straight before a name, where a value can be, starts one, and the file ends inside " +
+            "its opening tag, before the `>` or `/>` that ends it - so the file cannot be turned into JavaScript as written: TypeScript's " +
+            "compiler reports error TS1005 at the file's end, \"'/' expected.\".",
+            fileEnds.Message);
+    }
+
+    /// <summary>
+    /// JavaScript with JSX in it, as Create React App writes a component in a .js file: a tag written to its end makes it JSX -
+    /// checked against ESLint's parser, espree 10.4.0, over 3,084 files - and a less than JavaScript cannot read does not.
+    /// </summary>
+    [Theory]
+    [InlineData("export default function App() {\n  return <div className=\"App\"><p>Hi</p></div>;\n}\n", true)]
+    [InlineData("const list = items.map(item => <li key={item}>{item}</li>);\n", true)]
+    [InlineData("const empty = <></>;\n", true)]
+    [InlineData("const line = <br />;\n", true)]
+    [InlineData("function Title() {\n  return <h2>Title</h3>;\n}\n", true)]
+    [InlineData("if (count =<limit) { go(); }\n", false)]
+    [InlineData("print(<value);\n", false)]
+    [InlineData("const smaller = a<b;\nif (x <y) { go(); }\n", false)]
+    [InlineData("let html = \"<p>\" + text + '</p>';\nconst tag = `<b>${text}</b>`;\nconst pattern = /<p>/;\n", false)]
+    [InlineData("let y = < 3;\n", false)]
+    public void JavaScriptIsJsxWhenATagIsWrittenInItToItsEnd(string code, bool hasJsx)
+    {
+        Assert.Equal(hasJsx, JsxReader.HasJsx(code));
+        Assert.Equal(hasJsx, JsxReader.HoldsJsx(Save("main.js", code)));
+    }
+
+    [Fact]
+    public void AJavaScriptComponentIsReadAsJsx()
+    {
+        var app = Save("App.js", "import Button from \"./Button\";\n\nexport default function App() {\n  return <h1>Hi</h2>;\n}\n");
+        var button = Save("Button.js", "export default function Button() {\n  return <button />;\n}\n");
+        Save("Button.jsx", "export default function Button() {\n  return <button />;\n}\n");
+
+        var plan = TargetFactory.FromFile(app);
+        Assert.True(plan.OnlyRead);
+        Assert.Contains("JavaScript with JSX written in it, as Create React App writes a component, is read, never built or run", plan.Explanation, StringComparison.Ordinal);
+
+        var found = Assert.Single(Scanned("App.js", File.ReadAllText(app)));
+        Assert.Equal(("jsx-closing-tag-mismatch", 4), (found.PatternId, found.Line));
+
+        // A build tool tries .js before .jsx, as Vite does.
+        Assert.Equal([app, button], ProgramFiles.Of(app));
+    }
+
+    [Fact]
+    public async Task ThePlaceThatRunsProgramsRefusesAJavaScriptComponent()
+    {
+        var file = Save("App.js", "export default function App() {\n  return <h1>Hello</h1>;\n}\n");
+
+        var run = await new TargetRunner().RunAsync(new TargetSpec { ExecutablePath = file, WorkingDirectory = _temp.Path }, CancellationToken.None);
+
+        Assert.Equal(RunOutcome.LaunchFailed, run.Outcome);
+        Assert.Equal("JavaScript with JSX written in it is read as it was saved, never run.", run.LaunchError);
     }
 
     [Fact]

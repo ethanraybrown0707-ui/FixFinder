@@ -367,13 +367,11 @@ public static partial class CompilerDiagnostics
 
         await Parallel.ForEachAsync(Enumerable.Range(0, files.Count), atOnce, async (index, stopping) =>
         {
-            runs[index] = await RunAsync(new TargetSpec
-            {
-                ExecutablePath = node,
-                Arguments = $"--check \"{files[index]}\"",
-                WorkingDirectory = Path.GetDirectoryName(files[index])!,
-                Timeout = Timeout,
-            }, log, stopping);
+            // Told which kind of code it is: node --check passes a .js file it takes for a module by reading it, whatever is in it.
+            var file = files[index];
+            var spec = NodeSyntaxCheck.SpecFor(node, file, await File.ReadAllTextAsync(file, stopping), Path.GetDirectoryName(file)!, Timeout);
+            var run = await RunAsync(spec, log, stopping);
+            runs[index] = run with { Lines = NodeSyntaxCheck.AsSaidOf(run.Lines, file) };
         });
 
         foreach (var run in runs)
