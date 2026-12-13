@@ -146,6 +146,7 @@ public static class LogicPatterns
         .. CssLogicPatterns.All,
         .. SassLogicPatterns.All,
         .. JsxLogicPatterns.All,
+        .. ReactLogicPatterns.All,
     ];
 
     public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;

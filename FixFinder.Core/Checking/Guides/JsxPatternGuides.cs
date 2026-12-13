@@ -3,9 +3,9 @@ using static FixFinder.Core.Checking.Guides.LogicGuides;
 namespace FixFinder.Core.Checking.Guides;
 
 /// <summary>
-/// Guides for the checks of JSX, each explained for someone new to it. What each mistake does is what the JSX grammar -
-/// facebook.github.io/jsx - says, and what TypeScript's compiler was seen reporting; GuideExampleTests reads every example
-/// with every check of its kind of file, and fails on anything found.
+/// Guides for the checks of JSX and of React's components, each explained for someone new to them. What each mistake does is
+/// what TypeScript's compiler was seen reporting, and, for React's, what React 19.3.1 was seen doing and its own messages say;
+/// GuideExampleTests reads every example with every check of its kind of file, and fails on anything found.
 /// </summary>
 internal static class JsxPatternGuides
 {
@@ -69,6 +69,70 @@ internal static class JsxPatternGuides
             """
             function Next() {
               return <button className="next">Next {'>'}</button>;
+            }
+            """),
+
+        GuideFor(["react-hook-not-called-every-time"], "A hook called only sometimes",
+            "A hook - useState, useEffect, and every function whose name starts with use - is how a component keeps something from " +
+            "one draw to the next. React does not know hooks by their names: it matches each one to what it holds by the order " +
+            "they are called in, the first useState to the first state, and so on. So each hook has to be called on every draw, " +
+            "in the same order - at the top of the component or of a hook of your own, never inside an if, a loop or a function " +
+            "passed to another, and never after a return that can come first.",
+            "When a draw calls a hook fewer or a hook more, every hook after it is matched with another's state: React stops with " +
+            "\"Rendered fewer hooks than expected.\" or \"Rendered more hooks than during the previous render.\", or the component " +
+            "shows values that belong to another hook.",
+            "Call the hook at the top of the component, above any if and any return, and put the if inside it instead - in the " +
+            "function you give useEffect, or where its value is used. A hook needed in a function of its own makes that function " +
+            "a hook, named with use, or a component, named with a capital.",
+            """
+            import { useState, useEffect } from "react";
+
+            function Clock({ running }) {
+              const [seconds, setSeconds] = useState(0);
+              useEffect(() => {
+                if (!running) return;
+                const timer = setInterval(() => setSeconds(value => value + 1), 1000);
+                return () => clearInterval(timer);
+              }, [running]);
+              return <p>{seconds} seconds</p>;
+            }
+            """),
+
+        GuideFor(["react-state-set-while-drawing"], "State set while the component is drawn",
+            "A component's function is how React draws it, and React calls it again whenever its state changes. Setting state - " +
+            "calling the function useState gives back - in the component's own code, or in an attribute written as a call, such " +
+            "as onClick={...(...)}, which calls it while drawing rather than on a click, changes the state on every draw, so each " +
+            "draw asks for another.",
+            "React stops with \"Too many re-renders. React limits the number of renders to prevent an infinite loop.\" and draws " +
+            "nothing.",
+            "Give the event a function that sets the state when the event happens, onClick={() => ...}, or set it in an effect. A " +
+            "value that comes from the props or the state is worked out while drawing, into a variable of its own, rather than " +
+            "kept in state.",
+            """
+            import { useState } from "react";
+
+            function Counter() {
+              const [count, setCount] = useState(0);
+              return <button onClick={() => setCount(count + 1)}>Clicked {count} times</button>;
+            }
+            """),
+
+        GuideFor(["react-list-item-without-key"], "A list's items with no key",
+            "When a component draws a list with map, React tells the items apart from one draw to the next - which was added, " +
+            "which taken away, which moved - by each one's key: key={...} on what map gives back, a value that is different " +
+            "for every item and stays with it, such as its id.",
+            "React warns \"Each child in a list should have a unique \"key\" prop.\" and, with no keys, tells the items apart by " +
+            "their places in the list: when one is added or taken away at the top, what each item holds - text typed into it, " +
+            "a box ticked - stays where it was and ends up with another item.",
+            "Give what map gives back a key that comes from the item itself, such as its id. Its place in the list - the number " +
+            "map passes as its second value - changes when items are added, taken away or moved, so it does not stay with its item.",
+            """
+            function StudentList({ students }) {
+              return (
+                <ul>
+                  {students.map(student => <li key={student.id}>{student.name}</li>)}
+                </ul>
+              );
             }
             """),
     ];

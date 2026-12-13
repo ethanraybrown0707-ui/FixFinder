@@ -60,10 +60,11 @@ public static class Documentation
     private static readonly HashSet<string> OnlyWhatIsLookedUp = new(StringComparer.OrdinalIgnoreCase) { ".scss" };
 
     /// <summary>
-    /// JSX's own checks get no link: MDN documents the JavaScript a .jsx file's other findings are about, and React's site,
-    /// which documents JSX, has no search to send anybody to - react.dev/search?q= is not there.
+    /// JSX's own checks and React's get no link: MDN documents the JavaScript a .jsx file's other findings are about, and React's
+    /// site, which documents JSX and React, has no search to send anybody to - react.dev/search?q= is not there.
     /// </summary>
-    private static bool IsJsxsOwn(Finding finding) => finding.RuleId.StartsWith("jsx-", StringComparison.Ordinal);
+    private static bool IsJsxsOwn(Finding finding) =>
+        finding.RuleId.StartsWith("jsx-", StringComparison.Ordinal) || finding.RuleId.StartsWith("react-", StringComparison.Ordinal);
 
     /// <summary>Where to read more about this finding, or null when there is nowhere reliable to send anybody.</summary>
     public static FurtherReading? For(Finding finding)

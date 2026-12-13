@@ -1645,6 +1645,27 @@ right for `.js` and `.ts` files too, and the one left is in the React documentat
 string, said as a suggestion. **Search online** is offered for a `.jsx` file's JavaScript findings, on MDN Web Docs, and
 for none of JSX's own: React's site, which documents JSX, has no search to send anybody to.
 
+**Three of React's own rules** are checked in a component's JavaScript as well, each said with what React does and what
+React's own lint rules, `eslint-plugin-react-hooks`, report:
+
+- a hook - `useState`, `useEffect`, any function named with `use` and a capital - called where it is not called on every
+  draw: inside an `if`, a loop, a `?` or an `&&`, after a `return` that can come first, in a function passed to another
+  inside a component, in a function that is neither a component nor a hook, or outside any - as React matches each hook
+  to what it holds by the order hooks are called in;
+- state set while the component is drawn - its set function called in the component's own code, outside any `if`, or
+  written as an attribute's value, `onClick={setCount(count + 1)}`, which is given the fix `onClick={() => setCount(count
+  + 1)}` - which React stops with "Too many re-renders";
+- and an element a `map` gives back with no `key`, which React warns of.
+
+A hook or a set function whose line the code's author has switched React's rule off for, with an `eslint-disable`
+comment naming it, is left alone. Each was compared with React itself: 23 components written for the checks were given
+to `eslint-plugin-react-hooks` 7.1.1's `rules-of-hooks` and `set-state-in-render`, and those that set state or draw a list
+were built by TypeScript 7.0.2 and drawn by React 19.3.1's `renderToString`; each finding is at the line the rule
+reported, or where React stopped or warned, and React's rules and React said nothing of the components said to have
+none. Over Mastodon's and the React documentation's 638 files, the hooks check found the 10 hooks React's rule reports
+there, at the same lines, and nothing else - all in Mastodon's Storybook files, in a `render` function that is neither
+a component nor a hook - and the other two checks found nothing. What a component shows when it is drawn is not looked at.
+
 ## The pages
 
 Axiom's window has a menu down its left side - **Overview**, **Projects**, **Actions**, **Issues** and **Reports**, with
