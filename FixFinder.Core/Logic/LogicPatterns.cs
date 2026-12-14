@@ -148,6 +148,9 @@ public static class LogicPatterns
         .. SassLogicPatterns.All,
         .. JsxLogicPatterns.All,
         .. ReactLogicPatterns.All,
+        .. TailwindLogicPatterns.All,
+        .. VueLogicPatterns.All,
+        .. AngularLogicPatterns.All,
     ];
 
     public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;
@@ -160,6 +163,9 @@ public static class LogicPatterns
         // JavaScript with JSX in it - as Create React App writes a component - is read as a .jsx file is.
         if (extension is ".js" or ".mjs" or ".cjs" && JsxLogicPatterns.HoldsJsx(source)) extension = ".jsx";
         var checksOfTheLanguage = All.Where(p => p.Extensions.Contains(extension)).ToList();
+        // TypeScript's own checks - Angular's of a component's decorator - read the file as TypeScript.
+        if (TypeScriptCheck.IsTypeScript(source.Path))
+            checksOfTheLanguage.AddRange(All.Where(pattern => pattern.Extensions.Contains(".ts") && !pattern.Extensions.Contains(".js")));
         var findings = new List<LogicFinding>();
         var gaveUp = new List<string>();
 
@@ -187,9 +193,29 @@ public static class LogicPatterns
             checksOfTheLanguage.AddRange(javaScriptChecks);
         }
 
+        // A Vue component is read block by block, each by the checks of its language, every line where it was: its template by
+        // the HTML checks that read one element and what is in it, its scripts by JavaScript's or TypeScript's, its styles by
+        // CSS's or Sass's.
+        if (extension == ".vue")
+        {
+            void RunBlock(IEnumerable<ILogicPattern> patterns, SourceFile block)
+            {
+                var running = patterns.ToList();
+                foreach (var pattern in running) Run(pattern, block, finding => Web.VueFile.AsWritten(finding, source, block));
+                checksOfTheLanguage.AddRange(running);
+            }
+
+            if (Web.VueFile.TemplateOf(source) is { } template)
+                RunBlock(All.Where(pattern => VueLogicPatterns.TemplateChecks.Contains(pattern.Id)), template);
+            foreach (var (_, script) in Web.VueFile.ScriptsOf(source))
+                RunBlock(All.Where(pattern => pattern.Extensions.Contains(".js")), script);
+            foreach (var (_, style) in Web.VueFile.StylesOf(source))
+                RunBlock(All.Where(pattern => pattern.Extensions.Contains(Path.GetExtension(style.Path))), style);
+        }
+
         var notRead = extension is ".jsx" or ".tsx" ? JsxLogicPatterns.WhyJavaScriptNotRead(source) : null;
         return new LogicScan(findings.OrderBy(finding => finding.Line).ThenBy(finding => finding.PatternId, StringComparer.Ordinal).ToList(),
-            checksOfTheLanguage.Count, gaveUp, notRead);
+            checksOfTheLanguage.Select(pattern => pattern.Id).Distinct().Count(), gaveUp, notRead);
     }
 
     public static ParsedError ToError(LogicFinding finding, SourceFile source) => new()

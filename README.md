@@ -1771,6 +1771,56 @@ there, at the same lines, and nothing else - all in Mastodon's Storybook files, 
 a component nor a hook - and the other two checks found nothing. Over the 122 components in Create React App's repository
 and the documentation's 5 `.js` ones, React's rules reported nothing and nor did Axiom; 16 of them, Flow-typed or broken
 on purpose, React's rules could not read. What a component shows when it is drawn is not looked at.
+**What a component declares and never uses, and what draws it again for nothing**, is checked too:
+
+- a component nothing in its file draws and the file does not export;
+- a prop a component takes by name and never reads - left alone when the component passes the rest on with `...`;
+- state whose value is never read, only set - each set draws the component again for nothing - and state never set;
+- a context's `Provider` given an object, an array or a function made on every draw, which draws every component reading
+  the context again each time, as React's documentation on `useContext` describes;
+- an object, an array or a function made in the component listed as a dependency of `useEffect`, `useLayoutEffect`,
+  `useMemo` or `useCallback`, which then runs on every draw, as `eslint-plugin-react-hooks`' `exhaustive-deps` rule says;
+- an effect with no list of dependencies that sets state to a value that is not a constant on every run, which React warns
+  of with "Maximum update depth exceeded";
+- and a component over 300 lines - Axiom's own line, not React's, which sets none - said as a suggestion.
+
+Read across the files of an app, **two React components written the same but for their own names** are said on the later
+one; **files that import each other in a circle** - React's, Vue's or Angular's, by `import ... from` and `export ... from`,
+not `import type` or `import()` - are said once for each circle, with every import on the way round, as
+`eslint-plugin-import`'s `import/no-cycle` says them; and **two Angular components given one selector** are said on the later.
+
+### Vue, Angular and Tailwind
+
+A **Vue component**, a `.vue` file, is read as it was saved and never compiled or run: its template is read as a page's
+elements are - by the checks of images with no `alt`, controls with no label, buttons and links with nothing to say,
+ARIA, `tabindex` and clicks with no keyboard - its scripts by JavaScript's or TypeScript's checks and its styles by CSS's or
+Sass's, every finding at its line in the component. Vue's own checks say:
+
+- an element in the template never closed, or a closing tag that closes nothing, which stops Vue's compiler;
+- a `v-for` with no `:key`;
+- a `v-if` on the element of a `v-for` that reads the loop's variable, which Vue 3 works out before the loop starts;
+- a prop changed by the component given it - `props.name = ...`, `this.name = ...` of a prop, or `v-model` on one;
+- `data` written as an object, which Vue 3 does not take;
+- and a component registered or imported and never drawn.
+
+A template's attributes bound by Vue or Angular - `:alt`, `[attr.alt]`, `v-bind:aria-label` - count as written for the
+page checks, a click written `@click` or `(click)` counts as one, and a component's tag may close itself, so neither a
+Vue nor an Angular template is said to be missing what it binds.
+
+An **Angular** component's `@Component` is read for a template or a stylesheet it names that is not there; its template -
+a `.component.html`, or a page with Angular's syntax in it - for two directives with a `*` on one element, an `@for` with
+no `track`, `*ngFor` written with `in` and a name the template uses that its component's class does not have, when the
+class extends no other.
+
+**Tailwind** classes are read in pages, JSX and Vue templates, in a project that uses Tailwind - a `tailwind.config`
+file, a stylesheet importing it or a `package.json` naming it, or a page loading it - for two classes that set the same
+thing for the same screen sizes and states, where Tailwind's stylesheet decides which wins, not the order written; a
+space inside a class's `[...]`, which splits it in two; and a class put together from parts, `` `bg-${colour}-500` ``,
+which Tailwind never finds written and makes no style for - not said when the project's config may make classes not
+written in its files, with a `safelist` or `@source inline(...)`.
+
+**Search online** is offered for none of a framework's own checks: Vue's, Angular's and Tailwind's sites search in the page
+and have no address to send anybody to.
 
 ## The pages
 

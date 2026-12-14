@@ -37,7 +37,9 @@ public static partial class DrawnPageChecks
         "html-image-without-alt", "html-control-without-label", "html-button-without-text", "html-link-without-text",
     };
 
-    private const string FoundBy = "the page drawn and measured in a browser";
+    public const string FoundByDrawing = "the page drawn and measured in a browser";
+
+    private const string FoundBy = FoundByDrawing;
 
     /// <summary>The findings of a drawn page, read against the file it was drawn from.</summary>
     public static IReadOnlyList<AnalysisFinding> Check(DrawnPage drawn, SourceFile source)

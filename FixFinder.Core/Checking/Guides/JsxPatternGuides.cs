@@ -22,7 +22,7 @@ internal static class JsxPatternGuides
             NotBuilt,
             "Give the closing tag the name of the element it closes, or rename the opening tag to match it.",
             """
-            function Title({ text }) {
+            export function Title({ text }) {
               return <h1 className="title">{text}</h1>;
             }
             """),
@@ -34,7 +34,7 @@ internal static class JsxPatternGuides
             NotBuilt,
             "Add the closing tag where the element should end, or end its tag with /> when there is nothing inside it.",
             """
-            function Avatar({ photo, name }) {
+            export function Avatar({ photo, name }) {
               return (
                 <figure>
                   <img src={photo} alt={name} />
@@ -51,7 +51,7 @@ internal static class JsxPatternGuides
             NotBuilt,
             "Put them inside one element: a <div>, or a fragment, <>...</>, which groups them without adding anything to the page.",
             """
-            function Intro() {
+            export function Intro() {
               return (
                 <>
                   <h1>Welcome</h1>
@@ -67,7 +67,7 @@ internal static class JsxPatternGuides
             NotBuilt,
             "Write the sign as code holding a string, {'>'} or {'}'}, or the way HTML writes it, &gt; or &rbrace;.",
             """
-            function Next() {
+            export function Next() {
               return <button className="next">Next {'>'}</button>;
             }
             """),
@@ -81,7 +81,7 @@ internal static class JsxPatternGuides
             "Finish the tag with its > or />, and give each attribute its value in quotes or braces; where the < was meant as less " +
             "than, write <= for less than or equal, or {'<'} or &lt; to show the sign in text.",
             """
-            function Score({ points }) {
+            export function Score({ points }) {
               return <p className="score">Under {'<'} 10: {points < 10 ? "yes" : "no"}</p>;
             }
             """),
@@ -101,7 +101,7 @@ internal static class JsxPatternGuides
             """
             import { useState, useEffect } from "react";
 
-            function Clock({ running }) {
+            export function Clock({ running }) {
               const [seconds, setSeconds] = useState(0);
               useEffect(() => {
                 if (!running) return;
@@ -125,7 +125,7 @@ internal static class JsxPatternGuides
             """
             import { useState } from "react";
 
-            function Counter() {
+            export function Counter() {
               const [count, setCount] = useState(0);
               return <button onClick={() => setCount(count + 1)}>Clicked {count} times</button>;
             }
@@ -141,7 +141,7 @@ internal static class JsxPatternGuides
             "Give what map gives back a key that comes from the item itself, such as its id. Its place in the list - the number " +
             "map passes as its second value - changes when items are added, taken away or moved, so it does not stay with its item.",
             """
-            function StudentList({ students }) {
+            export function StudentList({ students }) {
               return (
                 <ul>
                   {students.map(student => <li key={student.id}>{student.name}</li>)}

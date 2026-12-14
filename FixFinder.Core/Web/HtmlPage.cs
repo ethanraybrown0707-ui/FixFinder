@@ -3,7 +3,53 @@ using System.Text;
 namespace FixFinder.Core.Web;
 
 /// <summary>An attribute as it is written in a tag: its name in lower case, its value - null when it is written with none - and its line.</summary>
-public sealed record HtmlAttribute(string Name, string? Value, int Line);
+public sealed record HtmlAttribute(string Name, string? Value, int Line)
+{
+    /// <summary>
+    /// The attribute a framework's binding sets, when this is one - alt for Vue's :alt and v-bind:alt, and for Angular's [alt],
+    /// [attr.alt] and bind-alt; for for Angular's [htmlFor] - whose value is worked out while the page runs, so is not known
+    /// here. Null for an attribute written as itself.
+    /// </summary>
+    public string? Bound
+    {
+        get
+        {
+            var bound = Name switch
+            {
+                _ when Name.StartsWith("v-bind:", StringComparison.Ordinal) => VueModifiersOff(Name["v-bind:".Length..]),
+                _ when Name.StartsWith(':') => VueModifiersOff(Name[1..]),
+                _ when Name.StartsWith("[attr.", StringComparison.Ordinal) && Name.EndsWith(']') => Name["[attr.".Length..^1],
+                _ when Name.StartsWith('[') && !Name.StartsWith("[(", StringComparison.Ordinal) && Name.EndsWith(']') => Name[1..^1],
+                _ when Name.StartsWith("bind-attr.", StringComparison.Ordinal) => Name["bind-attr.".Length..],
+                _ when Name.StartsWith("bind-", StringComparison.Ordinal) => Name["bind-".Length..],
+                _ => null,
+            };
+            return bound == "htmlfor" ? "for" : bound is { Length: > 0 } ? bound : null;
+        }
+    }
+
+    /// <summary>The event a framework's listener waits for, when this is one: click for Vue's @click and v-on:click, and Angular's (click) and on-click.</summary>
+    public string? Listens =>
+        Name.StartsWith('@') ? VueModifiersOff(Name[1..])
+        : Name.StartsWith("v-on:", StringComparison.Ordinal) ? VueModifiersOff(Name["v-on:".Length..])
+        : Name.StartsWith('(') && Name.EndsWith(')') && !Name.Contains('[') ? Name[1..^1]
+        : Name.StartsWith("on-", StringComparison.Ordinal) ? Name["on-".Length..]
+        : null;
+
+    /// <summary>A Vue name with its modifiers taken off: click for click.prevent, value for value.prop.</summary>
+    private static string VueModifiersOff(string name) => name.Split('.')[0];
+}
+
+/// <summary>
+/// Whose template a page's text is: a page's own HTML, as a browser reads it; an Angular component's template, where a custom
+/// element - one with a - in its name - may close itself with /&gt;; or a Vue component's, where any element may.
+/// </summary>
+public enum TemplateSyntax
+{
+    Html,
+    Angular,
+    Vue,
+}
 
 /// <summary>
 /// An element of a page, as its tags are written: its name in lower case, its attributes, the line its start tag is on, the
@@ -35,6 +81,12 @@ public sealed class HtmlElement
     internal void AddText(string text) => _text.Append(text);
 
     public bool Has(string attribute) => Attributes.Any(each => each.Name == attribute);
+
+    /// <summary>Whether a framework's binding sets the attribute - :alt, [alt], [attr.alt] - to a value only known as the page runs.</summary>
+    public bool Binds(string attribute) => Attributes.Any(each => each.Bound == attribute);
+
+    /// <summary>Whether the attribute is there, written as itself or set by a framework's binding.</summary>
+    public bool HasOrBinds(string attribute) => Has(attribute) || Binds(attribute);
 
     /// <summary>The value of the first attribute of that name - the one browsers keep - or null when it has none or is not there.</summary>
     public string? Attribute(string attribute) => Attributes.FirstOrDefault(each => each.Name == attribute)?.Value;
@@ -156,6 +208,12 @@ public sealed class HtmlPage
 
     public IReadOnlyList<ParagraphEndedByABlock> ParagraphsEndedByABlock => _paragraphsEndedByABlock;
 
+    /// <summary>Whose template the page was read as: a page's own HTML, or an Angular or a Vue component's.</summary>
+    public TemplateSyntax Syntax { get; private set; }
+
+    /// <summary>Whether the page's syntax lets this element close itself with /&gt;: any in a Vue template, a custom element in an Angular one.</summary>
+    public bool LetsCloseItself(string name) => Syntax == TemplateSyntax.Vue || (Syntax == TemplateSyntax.Angular && name.Contains('-'));
+
     /// <summary>The line of &lt;!DOCTYPE html&gt;, when the page starts with one before its first element.</summary>
     public int? DoctypeLine { get; private set; }
 
@@ -171,10 +229,13 @@ public sealed class HtmlPage
 
     public IEnumerable<HtmlElement> ElementsNamed(string name) => _elements.Where(element => element.Name == name);
 
-    public static HtmlPage Read(IReadOnlyList<string> lines) => new Reader(string.Join("\n", lines)).Read();
+    public static HtmlPage Read(IReadOnlyList<string> lines) => Read(lines, TemplateSyntax.Html);
+
+    /// <summary>A page read as the template it is: Angular's and Vue's let a tag close itself with /&gt;, as HTML's does not.</summary>
+    public static HtmlPage Read(IReadOnlyList<string> lines, TemplateSyntax syntax) => new Reader(string.Join("\n", lines), syntax).Read();
 
     /// <summary>Reads the page's text one tag at a time, keeping the elements open as a browser does.</summary>
-    private sealed class Reader(string text)
+    private sealed class Reader(string text, TemplateSyntax syntax)
     {
         private readonly HtmlPage _page = new();
         private readonly List<HtmlElement> _open = [];
@@ -189,6 +250,7 @@ public sealed class HtmlPage
 
         public HtmlPage Read()
         {
+            _page.Syntax = syntax;
             var textStart = 0;
 
             while (_at < text.Length)
@@ -342,13 +404,16 @@ public sealed class HtmlPage
             element.Parent?.Children.Add(element);
             _page._elements.Add(element);
 
-            // In SVG and MathML a / at the end of a tag closes it; in HTML it is ignored, so a div written <div/> is left open.
-            if (VoidElements.Contains(name) || selfClosing && (insideForeign || name is "svg" or "math")) return;
+            // In SVG and MathML a / at the end of a tag closes it; in HTML it is ignored, so a div written <div/> is left open. A
+            // Vue template closes any element written so, and an Angular one a custom element - a component.
+            if (VoidElements.Contains(name) || selfClosing && (insideForeign || name is "svg" or "math" || ClosesItself(name))) return;
 
             _open.Add(element);
 
             if (RawText.Contains(name)) ReadRawText(element);
         }
+
+        private bool ClosesItself(string name) => _page.LetsCloseItself(name);
 
         /// <summary>The text of a script, style, textarea or title, up to its own end tag, which closes it.</summary>
         private void ReadRawText(HtmlElement element)

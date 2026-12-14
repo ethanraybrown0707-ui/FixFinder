@@ -30,9 +30,11 @@ public sealed class TargetRunner
     {
         // A web page or a stylesheet - a Sass one too - is only ever read, and so is a JSX file, or JavaScript with JSX in it:
         // whatever asks for one to be run, it is not started.
-        if (Web.WebSources.IsWeb(spec.ExecutablePath) || Web.SassModules.IsScss(spec.ExecutablePath) || Analysis.Frontends.JsxReader.HoldsJsx(spec.ExecutablePath))
+        if (Web.WebSources.IsWeb(spec.ExecutablePath) || Web.SassModules.IsScss(spec.ExecutablePath) || Analysis.Frontends.JsxReader.HoldsJsx(spec.ExecutablePath) ||
+            Web.VueFile.IsVue(spec.ExecutablePath))
         {
             var onlyRead = Analysis.Frontends.JsxReader.IsJsx(spec.ExecutablePath) ? "A JSX file is read as it was saved, never run."
+                : Web.VueFile.IsVue(spec.ExecutablePath) ? "A Vue component is read as it was saved, never compiled or run."
                 : Analysis.Frontends.JsxReader.HoldsJsx(spec.ExecutablePath) ? "JavaScript with JSX written in it is read as it was saved, never run."
                 : "A web page or a stylesheet is read as it was saved, never run.";
             return new TargetRunResult { Outcome = RunOutcome.LaunchFailed, Lines = [], Duration = TimeSpan.Zero, LaunchError = onlyRead, Explanation = onlyRead };

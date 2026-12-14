@@ -92,13 +92,19 @@ public sealed record CodeLanguage(
     /// </summary>
     public static CodeLanguage Jsx { get; } = new("JSX", [".jsx", ".tsx"], ["node"], ["js-", "ts-", "jsx-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx];
+    /// <summary>
+    /// Vue: a single-file component, read as saved and never compiled - its template as HTML, its scripts as JavaScript or
+    /// TypeScript and its styles as CSS or SCSS, each by the checks of its language, and the component by Vue's own.
+    /// </summary>
+    public static CodeLanguage Vue { get; } = new("Vue", [".vue"], ["node"], ["js-", "ts-", "vue-"]);
+
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
 
     /// <summary>
     /// Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run: a
-    /// JSX file too, which a build tool turns into JavaScript before anything runs it.
+    /// JSX file too, which a build tool turns into JavaScript before anything runs it, and a Vue component, which Vue's compiler does.
     /// </summary>
-    public bool IsOnlyRead => this == Html || this == Css || this == Scss || this == Jsx;
+    public bool IsOnlyRead => this == Html || this == Css || this == Scss || this == Jsx || this == Vue;
 
     public bool IsAny => ParserIds.Count == 0;
 

@@ -96,6 +96,7 @@ public static class Guidebook
         ".html" or ".htm" => "HTML",
         ".css" => "CSS",
         ".scss" => "SCSS",
+        ".vue" => "Vue",
         _ => "the program",
     };
 }

@@ -19,8 +19,14 @@ public static partial class WebSources
 
     public static bool IsWeb(string path) => IsHtml(path) || IsCss(path);
 
-    /// <summary>The page a file holds, or null for a file that is not HTML.</summary>
-    public static HtmlPage? PageOf(SourceFile source) => IsHtml(source.Path) ? Pages.GetValue(source, read => HtmlPage.Read(read.Lines)) : null;
+    /// <summary>
+    /// The page a file holds, or null for a file that is not HTML: read as a Vue component's template when it is one, as an
+    /// Angular component's when it is one, and otherwise as a browser reads a page.
+    /// </summary>
+    public static HtmlPage? PageOf(SourceFile source) => IsHtml(source.Path) ? Pages.GetValue(source, read => HtmlPage.Read(read.Lines, SyntaxOf(read))) : null;
+
+    private static TemplateSyntax SyntaxOf(SourceFile page) =>
+        VueFile.IsTemplateOfAComponent(page.Path) ? TemplateSyntax.Vue : AngularComponents.IsTemplate(page) ? TemplateSyntax.Angular : TemplateSyntax.Html;
 
     /// <summary>
     /// Every stylesheet in the file: the whole of a .css file; for a page, each style element's CSS and each style attribute,

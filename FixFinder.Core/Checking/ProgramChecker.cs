@@ -2427,6 +2427,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Interlocked.Increment(ref found);
         }
 
+        // An app's components read together: React components written twice, files importing each other in a circle, and
+        // Angular components given one selector.
+        foreach (var acrossComponents in Web.ComponentChecks.Check(sourcesRead))
+        {
+            Add(FindingFactory.FromAnalysis(acrossComponents));
+            Interlocked.Increment(ref found);
+        }
+
         // How someone moves through the site the page checked is in, from its pages' links.
         if (launch.ChosenFile is { } chosenPage && Web.WebSources.IsHtml(chosenPage))
         {

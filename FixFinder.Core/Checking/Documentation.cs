@@ -50,6 +50,7 @@ public static class Documentation
         [".htm"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
         [".css"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
         [".scss"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
+        [".vue"] = new("MDN Web Docs", "https://developer.mozilla.org/en-US/search?q="),
     };
 
     /// <summary>
@@ -60,11 +61,15 @@ public static class Documentation
     private static readonly HashSet<string> OnlyWhatIsLookedUp = new(StringComparer.OrdinalIgnoreCase) { ".scss" };
 
     /// <summary>
-    /// JSX's own checks and React's get no link: MDN documents the JavaScript a .jsx file's other findings are about, and React's
-    /// site, which documents JSX and React, has no search to send anybody to - react.dev/search?q= is not there.
+    /// A framework's own checks - JSX's, React's, Vue's, Angular's and Tailwind's, and those reading an app's components
+    /// together - get no link: MDN documents the HTML, CSS and JavaScript the other findings in their files are about, and the
+    /// frameworks' own sites have no search address to send anybody to - react.dev/search?q= is not there, and vuejs.org,
+    /// angular.dev and tailwindcss.com search in the page.
     /// </summary>
+    private static readonly string[] FrameworkPrefixes = ["jsx-", "react-", "vue-", "angular-", "tailwind-", "frontend-"];
+
     private static bool IsJsxsOwn(Finding finding) =>
-        finding.RuleId.StartsWith("jsx-", StringComparison.Ordinal) || finding.RuleId.StartsWith("react-", StringComparison.Ordinal);
+        FrameworkPrefixes.Any(prefix => finding.RuleId.StartsWith(prefix, StringComparison.Ordinal));
 
     /// <summary>Where to read more about this finding, or null when there is nowhere reliable to send anybody.</summary>
     public static FurtherReading? For(Finding finding)

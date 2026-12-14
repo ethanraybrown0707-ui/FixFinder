@@ -64,6 +64,8 @@ public static partial class ProgramFiles
             ".fsx" => Follow(path, FSharpScript.Loaded),
             ".ts" or ".mts" or ".cts" => Follow(path, TypeScriptNeighbours),
             ".jsx" or ".tsx" => Follow(path, JsxNeighbours),
+            // A Vue component's scripts import as a JSX file's do: a build tool finds each, a .vue component among them.
+            ".vue" => Follow(path, JsxNeighbours),
             ".html" or ".htm" => Follow(path, Web.WebSources.LinkedWebFiles),
             ".css" => Follow(path, file => Web.WebSources.LinkedWebFiles(file).Concat(file == path ? PagesLoading(path) : [])),
             ".scss" => Follow(path, Logic.SassLogicPatterns.LoadedFiles),
@@ -103,7 +105,7 @@ public static partial class ProgramFiles
                 ".py" or ".pyw" or ".ipynb" => (PythonCodeOf(file), Syntax.Python, text => PythonImportsOf(file, text)),
                 ".js" or ".mjs" or ".cjs" => (TextOf(file), Syntax.CLike, text => JavaScriptImportsOf(file, text)),
                 ".ts" or ".mts" or ".cts" => (TextOf(file), Syntax.CLike, text => TypeScriptImportsOf(file, text)),
-                ".jsx" or ".tsx" => (TextOf(file), Syntax.CLike, text => JsxImportsOf(file, text)),
+                ".jsx" or ".tsx" or ".vue" => (TextOf(file), Syntax.CLike, text => JsxImportsOf(file, text)),
                 _ => (null, Syntax.CLike, null),
             };
             if (read is not { Text: { } code, Imports: { } importsOf }) continue;
@@ -394,9 +396,10 @@ public static partial class ProgramFiles
 
     /// <summary>
     /// The endings a build tool tries after an import's address, in Vite's order - its resolve.extensions as it comes - and
-    /// then, for a folder, its index file with each: import Button from "./Button" finds Button.jsx.
+    /// then, for a folder, its index file with each: import Button from "./Button" finds Button.jsx. A Vue component is found
+    /// by its whole name, import Card from "./Card.vue".
     /// </summary>
-    private static readonly string[] BuildToolEndings = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx"];
+    private static readonly string[] BuildToolEndings = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx", ".vue"];
 
     /// <summary>
     /// Each import or require in a JSX file that names a file of code that is there, with that file - as a build tool, which

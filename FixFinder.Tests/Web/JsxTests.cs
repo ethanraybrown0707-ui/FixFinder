@@ -205,7 +205,7 @@ public class JsxTests : IDisposable
     {
         if (TargetFactory.FindOnPath("node") is not { } node || !TypeScriptCheck.NodeRunsTypeScript(node)) return;
 
-        var found = Scanned("main.tsx", "function Badge({ count }: { count: string }) {\n  if (count == \"0\") {\n    return null;\n  }\n  return <span>{count}</span>;\n}\n");
+        var found = Scanned("main.tsx", "export function Badge({ count }: { count: string }) {\n  if (count == \"0\") {\n    return null;\n  }\n  return <span>{count}</span>;\n}\n");
 
         Assert.Equal((2, "logic-js-loose-equality"), (found.Single().Line, found.Single().PatternId));
     }

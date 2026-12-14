@@ -1,4 +1,5 @@
 using FixFinder.Core.Checking;
+using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
 using FixFinder.Core.Web;
 using FixFinder.Core.Web.Rendering;
@@ -122,6 +123,7 @@ public static class HealthScore
         ["css-rule-overridden-later"] = HealthArea.Visual, ["css-property-set-twice"] = HealthArea.Visual, ["css-z-index-unpositioned"] = HealthArea.Visual,
         ["css-z-index-far-above"] = HealthArea.Visual, ["css-unknown-colour"] = HealthArea.Visual, ["css-hex-colour-wrong-length"] = HealthArea.Visual,
         [DrawnPageChecks.ImageNotDrawn] = HealthArea.Visual,
+        ["tailwind-classes-clash"] = HealthArea.Visual, ["tailwind-space-in-value"] = HealthArea.Visual, ["tailwind-class-built-from-parts"] = HealthArea.Visual,
 
         ["html-image-without-alt"] = HealthArea.Accessibility, ["html-control-without-label"] = HealthArea.Accessibility,
         ["html-button-without-text"] = HealthArea.Accessibility, ["html-link-without-text"] = HealthArea.Accessibility,
@@ -149,14 +151,27 @@ public static class HealthScore
 
     /// <summary>
     /// The parts of health a check of a file measures: all five for a page, as its links are read and it is drawn; four for a
-    /// stylesheet, which has no links to follow; and Code alone for anything else, whose score is the one score there was before.
+    /// stylesheet, which has no links to follow; for a Vue component, Code and - as its template is read by the checks of a
+    /// page's elements - Accessibility, with Visual and Responsiveness too when it has a style block for CSS's checks to read;
+    /// and Code alone for anything else, whose score is the one score there was before.
     /// </summary>
     public static IReadOnlyList<HealthArea> AreasMeasured(string? chosenFile) =>
         chosenFile is null ? [HealthArea.Code]
         : WebSources.IsHtml(chosenFile) ? [HealthArea.Code, HealthArea.Visual, HealthArea.Accessibility, HealthArea.Responsiveness, HealthArea.UX]
         : WebSources.IsCss(chosenFile) || chosenFile.EndsWith(".scss", StringComparison.OrdinalIgnoreCase)
             ? [HealthArea.Code, HealthArea.Visual, HealthArea.Accessibility, HealthArea.Responsiveness]
+        : VueFile.IsVue(chosenFile) ? AreasOfComponent(chosenFile)
             : [HealthArea.Code];
+
+    private static IReadOnlyList<HealthArea> AreasOfComponent(string componentFile)
+    {
+        if (SourceFile.Read(componentFile) is not { } component) return [HealthArea.Code];
+        var blocks = VueFile.BlocksOf(component);
+        var areas = new List<HealthArea> { HealthArea.Code };
+        if (blocks.Any(block => block.Kind == "template" && !block.LoadsAnotherFile)) areas.Add(HealthArea.Accessibility);
+        if (VueFile.StylesOf(component).Any()) areas.AddRange([HealthArea.Visual, HealthArea.Responsiveness]);
+        return areas.Order().ToList();
+    }
 
     /// <summary>
     /// The health of a check of a file: for a page or a stylesheet, each part scored as <see cref="Of(IEnumerable{Finding})"/>

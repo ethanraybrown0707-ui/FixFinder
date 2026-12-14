@@ -9,8 +9,9 @@ namespace FixFinder.Core.Logic;
 /// <summary>
 /// Mistakes in a React component that React itself reports: a hook called where it is not called on every draw - the rules of
 /// hooks, as React's own lint rule says them - state set while the component is drawn, which React stops with "Too many
-/// re-renders", and the items of a list made with map given no key, which React warns of. Read in the JavaScript a JSX file's
-/// JSX is written as, with each line and column where it was.
+/// re-renders", and the items of a list made with map given no key, which React warns of; and, in ReactLogicPatterns.Components,
+/// what a component declares and never uses, and what has it drawn again for nothing. Read in the JavaScript a JSX file's JSX is
+/// written as, with each line and column where it was.
 /// </summary>
 public static partial class ReactLogicPatterns
 {
@@ -21,6 +22,14 @@ public static partial class ReactLogicPatterns
         new WebPattern("react-hook-not-called-every-time", JsxFiles, HooksNotCalledEveryTime, Severity.Error, Confidence.Certain),
         new WebPattern("react-state-set-while-drawing", JsxFiles, StateSetWhileDrawing, Severity.Error, Confidence.Certain),
         new WebPattern("react-list-item-without-key", JsxFiles, ListItemsWithoutKeys, Severity.Warning, Confidence.Certain),
+        new WebPattern("react-component-never-used", JsxFiles, ComponentsNeverUsed, Severity.Warning, Confidence.Certain),
+        new WebPattern("react-prop-never-used", JsxFiles, PropsNeverUsed, Severity.Warning, Confidence.Certain),
+        new WebPattern("react-state-never-read", JsxFiles, (id, source) => StateNeverReadOrSet(id, source, read: true), Severity.Warning, Confidence.Certain),
+        new WebPattern("react-state-never-set", JsxFiles, (id, source) => StateNeverReadOrSet(id, source, read: false), Severity.Suggestion, Confidence.Certain),
+        new WebPattern("react-context-value-made-each-draw", JsxFiles, ContextValuesMadeOnEveryDraw, Severity.Warning, Confidence.Certain),
+        new WebPattern("react-dependency-made-each-draw", JsxFiles, DependenciesMadeOnEveryDraw, Severity.Warning, Confidence.Certain),
+        new WebPattern("react-effect-sets-state-every-draw", JsxFiles, EffectsSettingStateEveryDraw, Severity.Error, Confidence.Likely),
+        new WebPattern("react-component-too-large", JsxFiles, ComponentsTooLarge, Severity.Suggestion, Confidence.Certain),
     ];
 
     private const string RulesOfHooks = "React's own lint rule for hooks, react-hooks/rules-of-hooks, reports it";

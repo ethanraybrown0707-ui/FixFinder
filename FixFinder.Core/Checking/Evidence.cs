@@ -72,6 +72,10 @@ public static class Evidence
             parts.Add("the program's imports were played out from the file that is run, in the order " +
                       (Path.GetExtension(finding.File).ToLowerInvariant() is ".py" or ".pyw" ? "Python" : "Node") + " runs them");
         }
+        else if (finding.FoundBy is { } readTogether && ReadTogether.Contains(readTogether))
+        {
+            parts.Add($"{readTogether} showed it");
+        }
         else if (finding.FoundBy is { Length: > 0 } technique)
         {
             parts.Add($"following the values through the code - {technique} - showed it");
@@ -118,8 +122,19 @@ public static class Evidence
         { RuleId: "analysis-class-too-big" } => "methods counted",
         { RuleId: Analysis.Recognition.AlgorithmTrial.RepeatedCallsRule } => "calls counted",
         { RuleId: "analysis-same-answer-always" } => "every return read",
+        { FoundBy: Web.Rendering.DrawnPageChecks.FoundByDrawing } => "page drawn and measured",
+        { FoundBy: { } readTogether } when ReadTogether.Contains(readTogether) => "files read together",
         { FoundBy.Length: > 0 } => "values followed through the code",
         _ => "pattern only",
+    };
+
+    /// <summary>
+    /// What finds a mistake by reading files together, or a page drawn in a browser, rather than by following values through
+    /// the code: a site's pages and stylesheets, its links, an app's components, and a page drawn and measured.
+    /// </summary>
+    private static readonly HashSet<string> ReadTogether = new(StringComparer.Ordinal)
+    {
+        Web.SiteChecks.FoundBy, Web.SiteNavigation.FoundBy, Web.ComponentChecks.FoundBy, Web.Rendering.DrawnPageChecks.FoundByDrawing,
     };
 
     /// <summary>The confidence word with where it comes from: "Certain (seen when it ran)".</summary>

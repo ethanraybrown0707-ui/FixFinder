@@ -82,6 +82,12 @@ public sealed partial class ProgramChecker
             return;
         }
 
+        if (launch.ChosenFile is { } component && Web.VueFile.IsVue(component))
+        {
+            NotLookedFor(CoveragePart.Running, $"Opening it in a browser: a Vue component is compiled to JavaScript by Vue's compiler before a browser can draw it, and Axiom compiles none - it was read as it was saved, {notDrawn}");
+            return;
+        }
+
         if (launch.ChosenFile is { } sass && SassModules.IsScss(sass))
         {
             NotLookedFor(CoveragePart.Running, $"Opening it in a browser: a Sass stylesheet is compiled to CSS before a browser can use it, and Axiom compiles none - it was read as it was saved, {notDrawn}");

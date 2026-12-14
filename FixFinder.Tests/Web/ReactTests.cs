@@ -23,11 +23,14 @@ public class ReactTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>The three checks of React's rules these programs were given to React's lint rules and React for; ReactComponentTests has the others'.</summary>
+    private static readonly HashSet<string> ReactsRules = ["react-hook-not-called-every-time", "react-state-set-while-drawing", "react-list-item-without-key"];
+
     private IReadOnlyList<LogicFinding> Found(string fileName, string code)
     {
         var path = Path.Combine(_temp.Path, fileName);
         File.WriteAllText(path, code.ReplaceLineEndings("\n"));
-        return LogicPatterns.Scan(SourceFile.Read(path)!).Where(finding => finding.PatternId.StartsWith("react-", StringComparison.Ordinal)).ToList();
+        return LogicPatterns.Scan(SourceFile.Read(path)!).Where(finding => ReactsRules.Contains(finding.PatternId)).ToList();
     }
 
     [Theory]
