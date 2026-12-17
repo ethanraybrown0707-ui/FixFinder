@@ -203,8 +203,8 @@ public sealed partial record ReportPage
 
         if (WhatIf.Count > 0)
         {
-            page.Append("<section class=\"what-if\">\n<h2>What if a function gave back None</h2>\n")
-                .Append("<p class=\"intro\">Each of the program's functions whose own code can give back None, run with the first value one of its calls gave back made None, in a copy of the program run as it was.</p>\n<ul>\n");
+            page.Append("<section class=\"what-if\">\n<h2>What if a function gave back nothing</h2>\n")
+                .Append("<p class=\"intro\">Each of the program's functions whose own code can give back nothing - None, null, undefined or nil, as its language calls it - run with the first value one of its calls gave back made that, in a copy of the program run as it was.</p>\n<ul>\n");
             foreach (var tried in WhatIf) page.Append("<li>").Append(Prose(tried)).Append("</li>\n");
             page.Append("</ul>\n</section>\n");
         }

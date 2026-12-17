@@ -17,7 +17,7 @@ public sealed partial class GoIndexLoop : ILocalFixRule
         if (GoCode.RuntimeMessage(context.Error, Message()) is not { } message || GoCode.Locate(context) is not { } at) return null;
         if (message.Groups["index"].Value != message.Groups["length"].Value) return null;
 
-        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike, Backticks.RawStrings);
         var loop = new Regex(@"\bfor\s+(?<var>\w+)\s*:=\s*0\s*;\s*\k<var>\s*(?<op><=)\s*len\((?<slice>[^)]+)\)\s*;");
 
         for (var k = at.Number - 1; k >= Math.Max(0, at.Number - 16); k--)
@@ -52,7 +52,7 @@ public sealed partial class GoNilMap : ILocalFixRule
         if (GoCode.RuntimeMessage(context.Error, Message()) is null || GoCode.Locate(context) is not { } at) return null;
 
         var source = at.Source;
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
         if (Regex.Matches(masked[at.Number - 1], @"(?<![\w.])(?<map>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)\s*\[").ToList() is not [var use]) return null;
 
         var map = use.Groups["map"].Value;
@@ -111,7 +111,7 @@ public sealed partial class GoChannelDeadlock : ILocalFixRule
         if (GoCode.RuntimeMessage(context.Error, Message()) is null || GoCode.Locate(context) is not { } at) return null;
 
         var source = at.Source;
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
         var raw = context.Error.RawText;
         var line = masked[at.Number - 1];
 
@@ -204,7 +204,7 @@ public sealed partial class GoWaitGroupByValue : ILocalFixRule
         foreach (var source in sources)
         {
             var lines = source.Lines;
-            var masked = CodeText.MaskAll(lines, Syntax.CLike);
+            var masked = CodeText.MaskAll(lines, Syntax.CLike, Backticks.RawStrings);
             var definitions = Enumerable.Range(0, masked.Count)
                 .Select(i => (Index: i, Match: Regex.Match(masked[i], @"^func\s+(?<function>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)")))
                 .Where(x => x.Match.Success && Regex.IsMatch(x.Match.Groups["parameters"].Value, @"\b\w+\s+sync\.WaitGroup\b"))
@@ -284,7 +284,7 @@ public sealed partial class GoCloseChannel : ILocalFixRule
 
         var source = at.Source;
         var lines = source.Lines;
-        var masked = CodeText.MaskAll(lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(lines, Syntax.CLike, Backticks.RawStrings);
 
         if (Regex.Match(masked[at.Number - 1], @"\bfor\s+(?:[\w\s,]*:?=\s*)?range\s+(?<channel>[A-Za-z_]\w*)\s*\{") is not { Success: true } loop) return null;
         if (GoCode.EnclosingFunction(masked, at.Number - 1) is not { } function) return null;

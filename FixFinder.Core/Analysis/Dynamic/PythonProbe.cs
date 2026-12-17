@@ -58,8 +58,8 @@ public sealed record Trace(IReadOnlyList<int> Lines, bool Cut, string? Error, st
     public ForcedNone? Forced { get; init; }
 }
 
-/// <summary>A top-level function of the file whose own returns give back a value and also None.</summary>
-/// <param name="Function">The function's name.</param>
+/// <summary>A top-level function of the file, or a method of a class there, whose own returns give back a value and also None.</summary>
+/// <param name="Function">The function's name, or the class's and the method's: Team.find.</param>
 /// <param name="Lines">The lines of its returns that give back None - return None, or a return alone.</param>
 public sealed record GivesNone(string Function, IReadOnlyList<int> Lines);
 
@@ -261,8 +261,9 @@ public static class PythonProbe
                 finally:
                     sys.settrace(None)
             elif mode == "givesnone":
-                # Each function at the file's top level whose own returns give back a value and also None - return None, or
-                # a return alone - not counting those of a function, lambda or class written inside it.
+                # Each function at the file's top level, and each method of a class there, whose own returns give back a value
+                # and also None - return None, or a return alone - not counting those of a function, lambda or class written
+                # inside it, and not a generator, which gives its values with yield.
                 with open(target, encoding="utf-8") as source:
                     tree = ast.parse(source.read(), target)
                 def own_returns(node):
@@ -272,14 +273,19 @@ public static class PythonProbe
                         if isinstance(child, ast.Return):
                             yield child
                         yield from own_returns(child)
+                def yields(node):
+                    return any(isinstance(child, (ast.Yield, ast.YieldFrom)) or
+                               not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)) and yields(child)
+                               for child in ast.iter_child_nodes(node))
                 givers = []
-                for node in tree.body:
-                    if not isinstance(node, ast.FunctionDef):
+                for owner, node in ((owner, node) for top in tree.body for owner, node in
+                                    ([(top.name + ".", each) for each in top.body] if isinstance(top, ast.ClassDef) else [("", top)])):
+                    if not isinstance(node, ast.FunctionDef) or yields(node):
                         continue
                     returns = list(own_returns(node))
                     none_lines = sorted(each.lineno for each in returns if each.value is None or isinstance(each.value, ast.Constant) and each.value.value is None)
                     if none_lines and len(none_lines) < len(returns):
-                        givers.append({"function": node.name, "lines": none_lines})
+                        givers.append({"function": owner + node.name, "lines": none_lines})
                 result["givesnone"] = givers
             elif mode == "whatif":
                 # The program run as itself, with the function named wrapped as soon as it is defined: the first of its calls to
@@ -301,6 +307,12 @@ public static class PythonProbe
                 body = []
                 for node in tree.body:
                     body.append(node)
+                    # A method is wrapped where it is written, under @staticmethod, @property and the like, which then take
+                    # the wrapped one as they would have taken the method.
+                    if isinstance(node, ast.ClassDef):
+                        for method in node.body:
+                            if isinstance(method, ast.FunctionDef) and node.name + "." + method.name == name:
+                                method.decorator_list.append(ast.copy_location(ast.Name(id="__fixfinder_what_if__", ctx=ast.Load()), method))
                     if isinstance(node, ast.FunctionDef) and node.name == name:
                         wrapping = ast.Assign(targets=[ast.Name(id=name, ctx=ast.Store())],
                                               value=ast.Call(func=ast.Name(id="__fixfinder_what_if__", ctx=ast.Load()), args=[ast.Name(id=name, ctx=ast.Load())], keywords=[]))
@@ -369,8 +381,8 @@ public static class PythonProbe
         });
 
     /// <summary>
-    /// The file's top-level functions whose own returns give back a value and also None - return None, or a return alone - each
-    /// with the lines of those that give back None. Reads the file; runs none of it.
+    /// The file's top-level functions, and the methods of its top-level classes, whose own returns give back a value and also
+    /// None - return None, or a return alone - each with the lines of those that give back None. Reads the file; runs none of it.
     /// </summary>
     public static async Task<IReadOnlyList<GivesNone>?> GiversOfNoneAsync(string interpreter, string file, TimeSpan timeout, CancellationToken cancellationToken) =>
         (await TraceAsync(interpreter, file, ["givesnone"], "", timeout, cancellationToken))?.GiversOfNone;

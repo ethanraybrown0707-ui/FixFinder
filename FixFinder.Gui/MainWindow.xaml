@@ -1823,7 +1823,7 @@
                                     </Expander>
                                     <Expander x:Name="WhatIfExpander" AutomationProperties.AutomationId="WhatIfExpander" IsExpanded="False" Visibility="Collapsed"
                                               Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
-                                              Header="What if a function gave back None">
+                                              Header="What if a function gave back nothing">
                                         <ItemsControl x:Name="WhatIfList" AutomationProperties.AutomationId="WhatIfList" Margin="0,6,0,0" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>

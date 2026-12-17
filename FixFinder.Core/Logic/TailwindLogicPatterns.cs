@@ -231,7 +231,7 @@ public static partial class TailwindLogicPatterns
                 foreach (var attribute in template.Elements.SelectMany(element => element.Attributes)
                              .Where(attribute => attribute is { Bound: "class", Value: { Length: > 0 } }))
                 {
-                    var masked = CodeText.MaskAll([attribute.Value!], Syntax.CLike, templateStrings: true)[0];
+                    var masked = CodeText.MaskAll([attribute.Value!], Syntax.CLike, Backticks.TemplateStrings)[0];
                     yield return (attribute.Line, ("class " + attribute.Value!, "      " + masked));
                 }
             }
@@ -244,7 +244,7 @@ public static partial class TailwindLogicPatterns
 
         static IEnumerable<(int, (string, string))> Lines(SourceFile code)
         {
-            var masked = CodeText.MaskAll(code.Lines, Syntax.CLike, templateStrings: true);
+            var masked = CodeText.MaskAll(code.Lines, Syntax.CLike, Backticks.TemplateStrings);
             for (var index = 0; index < code.Lines.Count; index++)
                 if (ClassesWritten().IsMatch(code.Lines[index])) yield return (index + 1, (code.Lines[index], masked[index]));
         }

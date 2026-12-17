@@ -56,9 +56,10 @@ public sealed record CheckReport(
     public IReadOnlyList<string> RanAgain { get; init; } = [];
 
     /// <summary>
-    /// For each of the program's functions whose own code can give back None, what the program did when the first of its
-    /// calls to give back something else gave back None instead - measured by running it so - for a Python program run on its
-    /// own, with no arguments, that ends without an error as it is; nothing otherwise. See <see cref="Analysis.Dynamic.WhatIfNone"/>.
+    /// For each of the program's functions whose own code can give back nothing - None, null, undefined or nil - what the
+    /// program did when the first of its calls to give back something else gave back that instead, measured by running it so,
+    /// for a program run on its own, with no arguments, that ends without an error as it is; nothing otherwise. See
+    /// <see cref="Analysis.Dynamic.WhatIfNone"/>, for Python, and <see cref="Analysis.Dynamic.WhatIfMissing"/>.
     /// </summary>
     public IReadOnlyList<string> WhatIf { get; init; } = [];
 
@@ -162,7 +163,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// The copies saying why the line a run stopped on ran, each of which builds and runs the program again: run beside the
     /// copies that try the fixes, rather than after them, and waited for before the report is finished.
     /// </summary>
-    private readonly List<Task> _explainingWhyTheLineRan = [];
+    private readonly List<Task> _runningInCopies = [];
 
     /// <summary>Each fix's file read again with the fix made, by the fix it is.</summary>
     private readonly Dictionary<string, FixStepRun<FollowedFix>> _following = [];
@@ -309,7 +310,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         // about a fix is what was actually established, not what had been established so far.
         await SettleFixStepsAsync();
         Task[] finishing;
-        lock (_gate) finishing = [.. _explainingWhyTheLineRan];
+        lock (_gate) finishing = [.. _runningInCopies];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();
@@ -516,7 +517,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             await MeasureTestsAsync(outcome, launch, cancellationToken);
             await RepairAssertAsync(outcome, launch, cancellationToken);
             await TraceMissingValueAsync(outcome, launch, cancellationToken);
-            lock (_gate) _explainingWhyTheLineRan.Add(Task.Run(() => ExplainWhyTheLineRanAsync(outcome, launch, cancellationToken), CancellationToken.None));
+            lock (_gate)
+            {
+                _runningInCopies.Add(Task.Run(() => ExplainWhyTheLineRanAsync(outcome, launch, cancellationToken), CancellationToken.None));
+                if (windowNote is null) _runningInCopies.Add(Task.Run(() => AskWhatIfAsync(outcome, launch, cancellationToken), CancellationToken.None));
+            }
+
             return outcome;
         }
         finally
@@ -870,6 +876,28 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
 
         FindingsChanged?.Invoke(snapshot);
+    }
+
+    /// <summary>
+    /// What a program in a language other than Python does when a function of its own that can give back nothing - null,
+    /// undefined, nil, None - does so: asked of one that ran to its end without an error, on its own and with no arguments. A
+    /// Python program is asked while the values are followed through its code, which its interpreter is found for.
+    /// </summary>
+    private async Task AskWhatIfAsync(SessionOutcome outcome, LaunchPlan launch, CancellationToken cancellationToken)
+    {
+        if (outcome.Run is not { Outcome: RunOutcome.ExitedClean, Error: null } run || outcome.Error is not null) return;
+        if (launch.ChosenFile is not { } chosen || launch.Spec is not { ProgramArguments.Length: 0 } spec || !Analysis.Dynamic.WhatIfMissing.CanAsk(chosen)) return;
+        if (NotebookScript.Of(chosen) is not null || RunsUntilStoppedOf(chosen) is not null || TestReport.ResultsIn(run.Lines.Select(line => line.Text)).Count > 0) return;
+
+        try
+        {
+            var said = await Analysis.Dynamic.WhatIfMissing.TryAsync(chosen, spec.StandardInput, cancellationToken);
+            lock (_gate) _whatIf = said;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log?.Invoke($"Running the program with nothing in place of what its functions gave back stopped early: {ex.Message}");
+        }
     }
 
     /// <summary>The finding the run that stopped on that line of that file made, before another the run confirmed on the same line.</summary>
@@ -2377,7 +2405,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         await SettleFixStepsAsync();
         Task[] finishing;
-        lock (_gate) finishing = [.. _explainingWhyTheLineRan];
+        lock (_gate) finishing = [.. _runningInCopies];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
         LinkWhatCallsEachFinding();

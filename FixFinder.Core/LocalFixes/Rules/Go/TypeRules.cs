@@ -129,7 +129,7 @@ public sealed partial class GoMissingReturnType : ILocalFixRule
         if (GoCode.CompileMessage(context.Error, Message()) is null || GoCode.Locate(context) is not { } at) return null;
         if (Types().Match(context.Error.RawText) is not { Success: true } types) return null;
 
-        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike, Backticks.RawStrings);
         if (GoCode.EnclosingFunction(masked, at.Number - 1) is not { } function) return null;
 
         var header = Regex.Match(masked[function.Header], @"^func\s+(?:\([^)]*\)\s*)?\w+\s*\([^)]*(?<close>\))\s*\{\s*$");
@@ -265,7 +265,7 @@ public sealed partial class GoUnmarshalPointer : ILocalFixRule
         if (GoCode.Locate(context) is not { } at) return null;
 
         var source = at.Source;
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
         if (GoCode.EnclosingFunction(masked, at.Number - 1) is not { } function) return null;
 
         var found = Enumerable.Range(function.Header, at.Number - function.Header)

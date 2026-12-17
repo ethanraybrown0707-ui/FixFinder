@@ -65,7 +65,7 @@ public static partial class AngularComponents
     private static IReadOnlyList<AngularComponent> Reading(SourceFile source)
     {
         var original = string.Join("\n", source.Lines);
-        var masked = string.Join("\n", CodeText.MaskAll(source.Lines, Syntax.CLike, templateStrings: true));
+        var masked = string.Join("\n", CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.TemplateStrings));
         var components = new List<AngularComponent>();
 
         foreach (Match decorator in ComponentDecorator().Matches(masked))

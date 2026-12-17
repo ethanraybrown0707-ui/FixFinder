@@ -46,7 +46,7 @@ public sealed partial class GoDivisionGuard : ILocalFixRule
         if (Guards.OneDivision(at.Line, Syntax.CLike) is not { } division) return null;
         var (_, _, dividend, divisor) = division;
 
-        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike, Backticks.RawStrings);
         var lineIndex = at.Number - 1;
         if (GoCode.EnclosingFunction(masked, lineIndex) is not { } function) return null;
         var header = function.Header;

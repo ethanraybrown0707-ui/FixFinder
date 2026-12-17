@@ -9,8 +9,9 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// </summary>
 /// <remarks>
 /// Tried only for a Python program that, run the same way as it is, ends without an error: what a copy does is then said
-/// against a program that runs to its end. A function of the file's top level is tried, not a method, and at most
-/// <see cref="MostFunctions"/> of them, in the order they are written.
+/// against a program that runs to its end. A function of the file's top level is tried, and a method of a class there, and at
+/// most <see cref="MostFunctions"/> of them, in the order they are written. Other languages' programs are asked by
+/// <see cref="WhatIfMissing"/>.
 /// </remarks>
 public static class WhatIfNone
 {
@@ -47,7 +48,7 @@ public static class WhatIfNone
     /// <param name="exitsAsItIs">Whether the program as it is ends by calling exit.</param>
     public static string Said(GivesNone giver, Trace? run, IReadOnlyList<string> lines, bool exitsAsItIs)
     {
-        var gives = $"{Code(giver.Function)} gives back None {WhereItGivesNone(giver.Lines, lines)}.";
+        var gives = $"{Code(giver.Function)} gives back None {WhereItGivesIt(giver.Lines, line => line <= lines.Count ? lines[line - 1].Trim() : null)}.";
 
         if (run is null)
         {
@@ -77,10 +78,10 @@ public static class WhatIfNone
     }
 
     /// <summary>on line 9, `return None` - or on lines 9 and 14.</summary>
-    private static string WhereItGivesNone(IReadOnlyList<int> returns, IReadOnlyList<string> lines)
+    /// <param name="text">A line's code as written, or null when the file has no such line.</param>
+    internal static string WhereItGivesIt(IReadOnlyList<int> returns, Func<int, string?> text)
     {
-        if (returns.Count == 1)
-            return returns[0] <= lines.Count ? $"on line {returns[0]}, {Code(lines[returns[0] - 1].Trim())}" : $"on line {returns[0]}";
+        if (returns.Count == 1) return text(returns[0]) is { } code ? $"on line {returns[0]}, {Code(code)}" : $"on line {returns[0]}";
 
         return $"on lines {string.Join(", ", returns.Take(returns.Count - 1))} and {returns[^1]}";
     }

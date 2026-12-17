@@ -85,7 +85,7 @@ public static partial class ComponentChecks
         foreach (var script in scripts)
         {
             var written = string.Join("\n", script.Lines);
-            var masked = string.Join("\n", CodeText.MaskAll(script.Lines, Syntax.CLike, templateStrings: true));
+            var masked = string.Join("\n", CodeText.MaskAll(script.Lines, Syntax.CLike, Backticks.TemplateStrings));
             if (written.Length != masked.Length) continue;
 
             foreach (Match import in StaticImport().Matches(written))

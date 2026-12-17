@@ -988,8 +988,8 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     [GeneratedRegex(@"^\s*return\s+(?<name>[A-Za-z_$][\w$]*)\s*;?\s*$")]
     private static partial Regex ReturnedVariable();
 
-    /// <summary>The word return, wherever it is on a line.</summary>
-    [GeneratedRegex(@"(?<![\w$])return\b")]
+    /// <summary>The word return, wherever it is on a line - not a variable of that name, $return or Perl's %return.</summary>
+    [GeneratedRegex(@"(?<![\w$@%])return\b")]
     private static partial Regex ReturnWord();
 
     /// <summary>A statement whose block runs as part of the function it is in: an if, else, loop, switch, try, catch, finally and the like.</summary>

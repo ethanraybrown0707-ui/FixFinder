@@ -86,7 +86,7 @@ public sealed partial class GoNearestName : ILocalFixRule
         if (target is null || wrong is null || GoCode.LocateError(context, target) is not { } at) return null;
         if (GoCode.StandardPackages.ContainsKey(wrong) || GoCode.Keywords.Contains(wrong)) return null;
 
-        var candidates = CodeText.Identifiers(CodeText.MaskAll(at.Source.Lines, Syntax.CLike))
+        var candidates = CodeText.Identifiers(CodeText.MaskAll(at.Source.Lines, Syntax.CLike, Backticks.RawStrings))
             .Where(word => !GoCode.Keywords.Contains(word) && word != wrong)
             .Concat(GoCode.Builtins);
 
@@ -280,7 +280,7 @@ public sealed partial class GoMethodCase : ILocalFixRule
         if (!want.Equals(wrong, StringComparison.OrdinalIgnoreCase) || want == wrong) return null;
 
         var source = at.Source;
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
         var type = Regex.Escape(message.Groups["type"].Value);
 
         var declaration = new Regex($@"^func\s*\(\s*\w+\s+\*?{type}\s*\)\s*(?<name>{Regex.Escape(wrong)})\s*\(");

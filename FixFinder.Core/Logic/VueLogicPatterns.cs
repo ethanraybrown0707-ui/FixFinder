@@ -187,7 +187,7 @@ public static partial class VueLogicPatterns
     /// <summary>A component's scripts, each as JavaScript with its strings and comments blanked, every line where it was.</summary>
     private static IEnumerable<(VueBlock Block, string Masked, string Original)> Scripts(SourceFile source) =>
         VueFile.ScriptsOf(source).Select(script => (script.Block,
-            string.Join("\n", CodeText.MaskAll(script.Script.Lines, Syntax.CLike, templateStrings: true)), string.Join("\n", script.Script.Lines)));
+            string.Join("\n", CodeText.MaskAll(script.Script.Lines, Syntax.CLike, Backticks.TemplateStrings)), string.Join("\n", script.Script.Lines)));
 
     [GeneratedRegex(@"\b(?:const|let|var)\s+(?<name>[A-Za-z_$][\w$]*)\s*=\s*(?:withDefaults\s*\(\s*)?defineProps\b")]
     private static partial Regex PropsNamed();

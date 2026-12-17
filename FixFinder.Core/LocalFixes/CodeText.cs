@@ -52,6 +52,19 @@ public enum Syntax
     PowerShell,
 }
 
+/// <summary>What the text between two backticks is in a language written as C is.</summary>
+public enum Backticks
+{
+    /// <summary>Nothing of its own: most languages write nothing between backticks.</summary>
+    NotText,
+
+    /// <summary>JavaScript's and TypeScript's template string, over as many lines as it needs, with code in each ${...}.</summary>
+    TemplateStrings,
+
+    /// <summary>Go's raw string, over as many lines as it needs, in which a backslash is a backslash.</summary>
+    RawStrings,
+}
+
 /// <summary>Small, exact readings of source lines, shared by every rule.</summary>
 public static partial class CodeText
 {
@@ -339,12 +352,65 @@ public static partial class CodeText
         return Mask(line, syntax, ref open);
     }
 
-    /// <param name="templateStrings">
-    /// Whether the lines are JavaScript's or TypeScript's, whose text between backticks - a template string, over as many lines
-    /// as it needs - is text too, but for the code in each ${...} in it - and so is a regular expression's, between its slashes.
+    /// <param name="backticks">
+    /// What text between backticks is in the lines' language. In JavaScript and TypeScript a template string is text, but for the
+    /// code in each ${...} in it - and so is a regular expression, between its slashes; in Go a raw string is, all of it.
     /// </param>
-    public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax, bool templateStrings) =>
-        MaskAll(templateStrings && syntax == Syntax.CLike && lines.Any(line => line.Contains('`') || line.Contains('/')) ? WithTemplatesAndPatternsBlanked(lines) : lines, syntax);
+    public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax, Backticks backticks) => MaskAll(backticks switch
+    {
+        Backticks.TemplateStrings when syntax == Syntax.CLike && lines.Any(line => line.Contains('`') || line.Contains('/')) => WithTemplatesAndPatternsBlanked(lines),
+        Backticks.RawStrings when lines.Any(line => line.Contains('`')) => WithRawStringsBlanked(lines),
+        _ => lines,
+    }, syntax);
+
+    /// <summary>
+    /// The lines with the text of every raw string of Go's replaced by spaces, its backticks kept, so a quote or the start of a
+    /// comment written in one - the /* of a pattern such as `^/[/*]` - is not read as code. A backtick in a comment, or between
+    /// quotes, starts nothing.
+    /// </summary>
+    private static IReadOnlyList<string> WithRawStringsBlanked(IReadOnlyList<string> lines)
+    {
+        var (inRawString, inBlockComment) = (false, false);
+        var blanked = new string[lines.Count];
+
+        for (var lineIndex = 0; lineIndex < lines.Count; lineIndex++)
+        {
+            var line = lines[lineIndex];
+            var characters = line.ToCharArray();
+
+            for (var at = 0; at < line.Length; at++)
+            {
+                if (inRawString)
+                {
+                    if (line[at] == '`') inRawString = false;
+                    else characters[at] = ' ';
+                }
+                else if (inBlockComment)
+                {
+                    if (string.CompareOrdinal(line, at, "*/", 0, 2) != 0) continue;
+                    inBlockComment = false;
+                    at++;
+                }
+                else if (string.CompareOrdinal(line, at, "//", 0, 2) == 0) break;
+                else if (string.CompareOrdinal(line, at, "/*", 0, 2) == 0)
+                {
+                    inBlockComment = true;
+                    at++;
+                }
+                else if (line[at] is '"' or '\'')
+                {
+                    var quote = line[at];
+                    for (at++; at < line.Length && line[at] != quote; at++)
+                        if (line[at] == '\\') at++;
+                }
+                else inRawString = line[at] == '`';
+            }
+
+            blanked[lineIndex] = new string(characters);
+        }
+
+        return blanked;
+    }
 
     /// <summary>What JavaScript writes before a value: after one of these words a / starts a regular expression, and after any other it divides.</summary>
     [GeneratedRegex(@"(?<![\w$.])(?:return|typeof|case|in|of|do|else|void|delete|throw|new|instanceof|yield|await)$")]

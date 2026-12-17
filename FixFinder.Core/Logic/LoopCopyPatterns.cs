@@ -320,28 +320,48 @@ public static partial class LoopCopyPatterns
     [GeneratedRegex(@"^(?<indent>\s*)for\s+(?<variable>[a-z_]\w*)\s*:=\s*range\s+(?<slice>[a-zA-Z_]\w*)\s*\{\s*$")]
     private static partial Regex GoRangeOneVariable();
 
+    /// <summary>What a position is called - i, j, idx, index - and an item is not.</summary>
+    [GeneratedRegex(@"^(?:[ijk]|idx|ind|index|pos|position)$|(?:Index|Idx|Pos)$")]
+    private static partial Regex NameOfAPosition();
+
+    /// <summary>The first line of a Go function, or of any other declaration of the file's: one that starts at its edge.</summary>
+    [GeneratedRegex(@"^(?:func|var|const|type)\b")]
+    private static partial Regex GoDeclaration();
+
+    /// <summary>
+    /// What the loop on a line can name: its function's lines down to it, with the file's own variables - not those of another
+    /// function, which may call a slice what this one calls a map.
+    /// </summary>
+    private static string GoInScopeOf(IReadOnlyList<string> masked, int loop)
+    {
+        var function = Enumerable.Range(0, loop + 1).LastOrDefault(line => GoDeclaration().IsMatch(masked[line]));
+        return string.Join("\n", masked.Where(line => line.StartsWith("var ", StringComparison.Ordinal)).Concat(masked.Skip(function).Take(loop - function)));
+    }
+
     /// <summary>
     /// range with one variable over a slice, whose variable is used as an item - added up, printed - rather than as a position
     /// in the slice: range gives each position, 0, 1, 2. The change takes the item as range's second variable. A loop that
-    /// also uses the variable as a position - fmt.Println(i, marks[i]), which printed 0 70, 1 80 and 2 90 - knows it is one,
-    /// and is left alone: taking the item there made marks[i] marks[70], and Go stopped with index out of range [70].
+    /// also uses the variable as a position - fmt.Println(i, marks[i]), which printed 0 70, 1 80 and 2 90, or
+    /// marks[len(marks)-i-1] - knows it is one, and is left alone: taking the item there made marks[i] marks[70], and Go stopped
+    /// with index out of range [70]. So is one whose variable is called what a position is, i or index.
     /// </summary>
     private static IEnumerable<LogicFinding> GoRangeIndex(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var code = string.Join("\n", masked);
-
         for (var index = 0; index < masked.Count; index++)
         {
             if (GoRangeOneVariable().Match(masked[index]) is not { Success: true } loop || BraceBlocks.Body(masked, index) is not { } body) continue;
 
             var variable = loop.Groups["variable"].Value;
             var slice = loop.Groups["slice"].Value;
+            if (NameOfAPosition().IsMatch(variable)) continue;
 
             // A slice - made with []T{...} or declared []T - not a map, whose range gives its keys.
-            if (!Regex.IsMatch(code, $@"\b{Regex.Escape(slice)}\s*:?=\s*\[\]|\b{Regex.Escape(slice)}\s+\[\]")) continue;
+            if (!Regex.IsMatch(GoInScopeOf(masked, index), $@"\b{Regex.Escape(slice)}\s*:?=\s*\[\]|\b{Regex.Escape(slice)}\s+\[\]")) continue;
 
-            // Used as a position: marks[i], a slice from or to it, marks[i:], or given to a call with the slice itself, kth(items, k).
-            var asPosition = new Regex($@"\[\s*{Regex.Escape(variable)}\s*[\]:]|:\s*{Regex.Escape(variable)}\s*\]");
+            // Used as a position: marks[at], a slice from or to it, marks[at:], one worked out from it, marks[len(marks)-at-1], or
+            // given to a call with the slice itself, kth(items, k).
+            var asPosition = new Regex($@"\[\s*{Regex.Escape(variable)}\s*[\]:]|:\s*{Regex.Escape(variable)}\s*\]|" +
+                                       $@"(?<![\w.]){Regex.Escape(slice)}\s*\[[^\[\]]*(?<![\w.]){Regex.Escape(variable)}\b[^\[\]]*\]");
             var used = new Regex($@"(?<![\w.]){Regex.Escape(variable)}\b");
             var lines = Enumerable.Range(body.First, body.End - body.First).Select(line => masked[line]).ToList();
             if (lines.Any(asPosition.IsMatch) || lines.Any(line => GivenWithTheSlice(line, slice, variable)) ||

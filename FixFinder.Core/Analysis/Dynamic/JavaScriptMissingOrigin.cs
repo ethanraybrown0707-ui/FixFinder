@@ -152,6 +152,8 @@ public static partial class JavaScriptMissingOrigin
 
         public override string ErrorName => "TypeError";
 
+        public override IReadOnlyList<string> Blanked(IReadOnlyList<string> lines) => CodeText.MaskAll(lines, Syntax, Backticks.TemplateStrings);
+
         public override Regex SetsAnyName => SetsAny();
 
         [GeneratedRegex(@"^(?!\s*(?:if|else|for|while|do|return|case|switch|try|catch|throw|export|yield)\b)\s*(?:(?:const|let|var)\s+)?(?<name>[A-Za-z_$][\w$]*)\s*(?::[^=]+)?[-+*/%]?=(?![=>])[^;]*;?\s*$|^\s*(?<name>[A-Za-z_$][\w$]*)\s*(?:\+\+|--)\s*;?\s*$|^\s*(?:let|var)\s+(?<name>[A-Za-z_$][\w$]*)\s*(?::[^=;]+)?;?\s*$")]

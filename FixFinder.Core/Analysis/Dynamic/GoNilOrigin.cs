@@ -58,7 +58,7 @@ public static partial class GoNilOrigin
     {
         if (source.Line(crashLine) is null) return null;
 
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
         var code = new BraceCode(Go, source.Lines, masked);
         var around = code.FunctionAround(crashLine);
 
@@ -111,6 +111,8 @@ public static partial class GoNilOrigin
         private static partial Regex PackageClause();
 
         public override string ErrorName => "nil pointer dereference";
+
+        public override IReadOnlyList<string> Blanked(IReadOnlyList<string> lines) => CodeText.MaskAll(lines, Syntax, Backticks.RawStrings);
 
         public override Regex SetsAnyName => SetsAny();
 

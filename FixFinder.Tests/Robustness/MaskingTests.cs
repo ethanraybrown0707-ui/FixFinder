@@ -108,15 +108,30 @@ public class MaskingTests
     [InlineData("const spaced = `${name.replace(/`/g, '')} ok`;", "const spaced = `${name.replace(/ / , '')}   `;")]
     [InlineData("const each = names.filter((name) => /a/.test(name));", "const each = names.filter((name) => / /.test(name));")]
     public void ARegularExpressionsTextIsBlankedAndADivisionIsLeft(string line, string masked) =>
-        Assert.Equal(masked, Assert.Single(CodeText.MaskAll([line], Syntax.CLike, templateStrings: true)));
+        Assert.Equal(masked, Assert.Single(CodeText.MaskAll([line], Syntax.CLike, Backticks.TemplateStrings)));
 
     /// <summary>A / starting a line comes after what ends the line above: a value, which it divides, or a ( or a comma, after which it starts a regular expression.</summary>
     [Fact]
     public void ASlashStartingALineIsReadByTheLineAboveIt()
     {
         Assert.Equal(["const clean = name.replace(", "  /    / ,", "  '',", ");"],
-            CodeText.MaskAll(["const clean = name.replace(", "  /['\"]/g,", "  '',", ");"], Syntax.CLike, templateStrings: true));
+            CodeText.MaskAll(["const clean = name.replace(", "  /['\"]/g,", "  '',", ");"], Syntax.CLike, Backticks.TemplateStrings));
         Assert.Equal(["const rate = total // the marks".Replace("// the marks", "            "), "  / count / 2;"],
-            CodeText.MaskAll(["const rate = total // the marks", "  / count / 2;"], Syntax.CLike, templateStrings: true));
+            CodeText.MaskAll(["const rate = total // the marks", "  / count / 2;"], Syntax.CLike, Backticks.TemplateStrings));
     }
+
+    /// <summary>Go's raw string is text between its backticks, however many lines it is on, with no escape and no code in it.</summary>
+    [Theory]
+    [InlineData("rx := regexp.MustCompile(`^/[/*]`) // a comment", "rx := regexp.MustCompile(`      `)             ")]
+    [InlineData("text := `it's \"${name}\" \\` + name", "text := `                ` + name")]
+    [InlineData("quote := \"`\" + name + \"`\"", "quote := \" \" + name + \" \"")]
+    [InlineData("tick := '`'; next := `a`", "tick := ' '; next := ` `")]
+    [InlineData("/* a ` in a comment */ name := `x // y`", "                       name := `      `")]
+    public void AGoRawStringIsBlankedAsText(string line, string masked) =>
+        Assert.Equal(masked, Assert.Single(CodeText.MaskAll([line], Syntax.CLike, Backticks.RawStrings)));
+
+    [Fact]
+    public void AGoRawStringGoesOnOverLinesToItsClosingBacktick() =>
+        Assert.Equal(["usage := `", "         ", "             `", "count := 1"],
+            CodeText.MaskAll(["usage := `", "  /* it's", "  return nil `", "count := 1"], Syntax.CLike, Backticks.RawStrings));
 }

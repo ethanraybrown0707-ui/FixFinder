@@ -9,7 +9,7 @@ using FixFinder.Core.Sources;
 namespace FixFinder.Tests;
 
 /// <summary>
-/// What a Python program does when a function of its own that can give back None does so: which functions can, read from
+/// What a Python program does when a function or method of its own that can give back None does so: which can, read from
 /// their own returns; a copy of the program run with the first value one of its calls gave back made None; and what came of
 /// it in words. The rows are what the runs gave on this computer when these were written; one without Python passes them over.
 /// </summary>
@@ -29,6 +29,7 @@ public class WhatIfNoneTests : IDisposable
         new object[] { "members.py", "def find_member(team, name):\n    for member in team:\n        if member[\"name\"] == name:\n            return member\n    return None\n\n\ndef describe(team, name):\n    member = find_member(team, name)\n    return member[\"name\"].upper() + \" is \" + str(member[\"age\"])\n\n\nteam = [{\"name\": \"Ada\", \"age\": 36}, {\"name\": \"Alan\", \"age\": 41}]\nprint(describe(team, \"Ada\"))\n", "`find_member` gives back None on line 5, `return None`. In a copy of the program in which its call on line 9, which gave back `{'name': 'Ada', 'age': 36}`, gave back None instead, the program stopped on line 10 with TypeError: 'NoneType' object is not subscriptable - as it is, it runs to its end." },
         new object[] { "checked.py", "def first_even(numbers):\n    for number in numbers:\n        if number % 2 == 0:\n            return number\n    return None\n\n\nfound = first_even([3, 4, 5])\nif found is None:\n    print(\"no even number\")\nelse:\n    print(\"first even:\", found)\n", "`first_even` gives back None on line 5, `return None`. In a copy of the program in which its call on line 8, which gave back `4`, gave back None instead, the program still ran to its end without an error." },
         new object[] { "never.py", "def first_even(numbers):\n    for number in numbers:\n        if number % 2 == 0:\n            return number\n    return\n\n\nprint(first_even([1, 3, 5]))\n", "`first_even` gives back None on line 5, `return`. None of its calls gave back anything else when the program ran, so None in place of a value was not tried." },
+        new object[] { "teams.py", "class Team:\n    def __init__(self, names):\n        self.names = names\n\n    def find(self, wanted):\n        for name in self.names:\n            if name == wanted:\n                return name\n        return None\n\n\nteam = Team([\"Ada\", \"Alan\"])\nprint(team.find(\"Ada\").upper())\n", "`Team.find` gives back None on line 9, `return None`. In a copy of the program in which its call on line 13, which gave back `'Ada'`, gave back None instead, the program stopped on line 13 with AttributeError: 'NoneType' object has no attribute 'upper' - as it is, it runs to its end." },
     ];
 
     [Theory]
@@ -82,8 +83,8 @@ public class WhatIfNoneTests : IDisposable
     }
 
     /// <summary>
-    /// Only a function of the file's top level whose own returns give back a value and also None: not one that only ever gives
-    /// back None, not a method, and not counting the returns of a function written inside it.
+    /// Only a function of the file's top level, or a method of a class there, whose own returns give back a value and also
+    /// None: not one that only ever gives back None, not a generator, and not counting the returns of a function written inside it.
     /// </summary>
     [Fact]
     public async Task OnlyAFunctionWhoseOwnReturnsGiveBackAValueAndNoneCanGiveBackNone()
@@ -115,12 +116,18 @@ public class WhatIfNoneTests : IDisposable
             "        if x:",
             "            return x",
             "        return None",
+            "",
+            "def each(x):",
+            "    if not x:",
+            "        return None",
+            "    yield x",
+            "    return x",
             "");
 
         var givers = await PythonProbe.GiversOfNoneAsync(python, Written("kinds.py", code), TimeSpan.FromSeconds(30), CancellationToken.None);
 
         Assert.NotNull(givers);
-        Assert.Equal([("both", new[] { 4 }), ("bare", new[] { 17 })], givers!.Select(giver => (giver.Function, giver.Lines.ToArray())));
+        Assert.Equal([("both", new[] { 4 }), ("bare", new[] { 17 }), ("Team.find", new[] { 24 })], givers!.Select(giver => (giver.Function, giver.Lines.ToArray())));
     }
 
     /// <summary>What is said for each way a copy can end, from what its run recorded.</summary>

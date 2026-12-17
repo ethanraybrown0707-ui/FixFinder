@@ -259,7 +259,7 @@ internal sealed partial class ReactCode
         var read = JsxLogicPatterns.ReadOf(source);
         if (read.Expressions.Count == 0 || JsxLogicPatterns.AsJavaScript(source) is not { } javaScript || LogicLines.Of(javaScript) is not { } lines) return null;
 
-        var text = string.Join("\n", CodeText.MaskAll(lines, Syntax.CLike, templateStrings: true));
+        var text = string.Join("\n", CodeText.MaskAll(lines, Syntax.CLike, Backticks.TemplateStrings));
         var code = new ReactCode { Read = read, Text = text, Written = string.Join("\n", lines), Ranges = RangesOf(text) };
         for (var at = 0; at < text.Length; at++)
             if (text[at] == '\n') code._lineStarts.Add(at + 1);
