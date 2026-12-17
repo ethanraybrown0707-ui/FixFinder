@@ -206,14 +206,15 @@ public static partial class AngularComponents
         return null;
     }
 
-    /// <summary>What only an Angular template writes: *ngIf and its kind, [(ngModel)], [ngClass], routerLink, or a block such as @if (...) {.</summary>
-    [GeneratedRegex(@"\*ng[A-Z]\w*\s*=|\[\(ngModel\)\]|\[ng(?:Class|Style)\]|\brouterLink\b|(?:^|\s)@(?:if|for|switch|defer)\s*\(|<ng-(?:container|template|content)\b")]
+    /// <summary>What only an Angular template writes: *ngIf and its kind, [value]="...", (click)="...", [(ngModel)], routerLink, or a block such as @if (...) {.</summary>
+    [GeneratedRegex(@"(?:^|\s)(?:\[\(?[\w.-]+\)?\]|\([\w.@-]+\))\s*=\s*[""']|\*ng[A-Z]\w*\s*=|\[\(ngModel\)\]|\[ng(?:Class|Style)\]|\brouterLink\b|(?:^|\s)@(?:if|for|switch|defer)\s*\(|<ng-(?:container|template|content)\b")]
     private static partial Regex AngularSyntax();
 
     /// <summary>
-    /// Whether a page is an Angular component's template: its name ends .component.html, as Angular's tools name one, or it
-    /// writes what only an Angular template does.
+    /// Whether a page is an Angular component's template: its name ends .component.html, as Angular's tools name one, it
+    /// writes what only an Angular template does, or the component beside it in a file of the same name has it as its template.
     /// </summary>
     public static bool IsTemplate(SourceFile page) =>
-        page.Path.EndsWith(".component.html", StringComparison.OrdinalIgnoreCase) || page.Lines.Any(line => AngularSyntax().IsMatch(line));
+        page.Path.EndsWith(".component.html", StringComparison.OrdinalIgnoreCase) || page.Lines.Any(line => AngularSyntax().IsMatch(line)) ||
+        File.Exists(Path.ChangeExtension(page.Path, ".ts")) && UsingTemplate(page.Path) is not null;
 }

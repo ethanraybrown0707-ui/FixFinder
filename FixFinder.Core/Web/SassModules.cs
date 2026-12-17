@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace FixFinder.Core.Web;
 
 /// <summary>What an address a stylesheet loads turned out to be.</summary>
@@ -387,6 +389,33 @@ public sealed class SassModules
                 folders.Enqueue((each, depth + 1));
             }
         }
+    }
+
+    /// <summary>
+    /// Whether an address names a package, or a folder a build tool gives a short name, rather than a stylesheet by its place:
+    /// one starting with @ or ~, or with the name of a package that a package.json above asks for - not yet installed here.
+    /// </summary>
+    public static bool NamesAPackage(string url, string file)
+    {
+        if (url.StartsWith('@') || url.StartsWith('~')) return true;
+
+        var package = url.Split('/')[0];
+        for (var folder = Path.GetDirectoryName(Path.GetFullPath(file)); folder is not null; folder = Path.GetDirectoryName(folder))
+        {
+            var manifest = Path.Combine(folder, "package.json");
+            if (!File.Exists(manifest)) continue;
+
+            try
+            {
+                if (Regex.IsMatch(File.ReadAllText(manifest), $@"""{Regex.Escape(package)}""\s*:\s*""")) return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // One that cannot be read says nothing about the package; one above it may.
+            }
+        }
+
+        return false;
     }
 
     /// <summary>Whether a node_modules folder is beside the stylesheet or above it - where a package's stylesheets, loaded through a load path, would be.</summary>

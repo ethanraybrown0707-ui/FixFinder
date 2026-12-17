@@ -47,10 +47,10 @@ public static partial class ReactLogicPatterns
         return -1;
     }
 
-    /// <summary>Each place a name is used as itself - not after a dot, and not where it is declared: const, let, var, function or class before it.</summary>
+    /// <summary>Each place a name is used as itself - not after a dot, though after the three of ...name - and not where it is declared: const, let, var, function or class before it.</summary>
     private static IEnumerable<int> UsesOf(string text, string name, int from = 0, int to = int.MaxValue)
     {
-        foreach (Match use in Regex.Matches(text, $@"(?<![\w$.]){Regex.Escape(name)}(?![\w$])"))
+        foreach (Match use in Regex.Matches(text, $@"(?<![\w$]|(?<!\.\.)\.){Regex.Escape(name)}(?![\w$])"))
         {
             if (use.Index < from || use.Index >= Math.Min(to, text.Length)) continue;
             if (Regex.IsMatch(text[Math.Max(0, use.Index - 12)..use.Index], @"\b(?:const|let|var|function|class)\s+$")) continue;
@@ -76,7 +76,7 @@ public static partial class ReactLogicPatterns
     {
         if (ReactCode.Of(source) is not { } code) yield break;
 
-        var declared = ComponentsOf(code).Where(component => component.Name is not null)
+        var declared = ComponentsOf(code).Where(component => component.Name is not null && IsDeclared(code.Text, component))
             .Select(component => (Name: component.Name!, component.Begins, component.End, Assigned: IsAssigned(code.Text, component)))
             .ToList();
         foreach (Match classComponent in ClassComponent().Matches(code.Text))
@@ -98,6 +98,19 @@ public static partial class ReactLogicPatterns
                 $"file can draw it - ESLint's no-unused-vars rule reports it, \"'{name}' is {(assigned ? "assigned a value" : "defined")} but never used.\" Draw it " +
                 "where it is meant to be shown, export it for another file to, or take it out", null);
         }
+    }
+
+    /// <summary>
+    /// Whether the component's name is one the file can use: declared as a function, or with const, let or var - not the name
+    /// of a function written as a value, memo(function Card() { ... }), or of a method in an object, which no other line can.
+    /// </summary>
+    private static bool IsDeclared(string text, CodeRange component)
+    {
+        if (Regex.IsMatch(text, $@"\b(?:const|let|var)\s+{Regex.Escape(component.Name!)}(?![\w$])")) return true;
+
+        return Regex.Matches(text, $@"\b(?:async\s+)?function\s*\*?\s*{Regex.Escape(component.Name!)}(?![\w$])")
+            .Any(function => Regex.IsMatch(text[Math.Max(0, function.Index - 200)..function.Index], @"(?:^|[;{}\n]|\bexport(?:\s+default)?)\s*$") &&
+                             !Regex.IsMatch(text[Math.Max(0, function.Index - 200)..function.Index], @"[(,:=?&|!\[]\s*$"));
     }
 
     /// <summary>Whether a component's function is given to a name - const Card = ... - rather than declared as one, function Card.</summary>
@@ -219,17 +232,21 @@ public static partial class ReactLogicPatterns
     /// What a name the component declares directly holds when it is made new on every draw - an object, an array or a function
     /// written there - or null when it is anything else, such as what useMemo or useCallback gives back.
     /// </summary>
-    private static (string Kind, int Line)? MadeOnEveryDraw(ReactCode code, CodeRange component, string name)
+    private static (string Kind, int Line, bool IsDeclaration)? MadeOnEveryDraw(ReactCode code, CodeRange component, string name)
     {
         foreach (Match declared in Regex.Matches(code.Text, $@"\b(?:const|let|var)\s+{Regex.Escape(name)}\s*=\s*|\bfunction\s+{Regex.Escape(name)}\s*\("))
         {
             if (declared.Index < component.Start || declared.Index >= component.End || code.FunctionAround(declared.Index) != component) continue;
-            if (declared.Value.StartsWith("function", StringComparison.Ordinal)) return ("function", code.LineOf(declared.Index));
-            if (WrittenKind(code.Text, declared.Index + declared.Length) is { } kind) return (kind, code.LineOf(declared.Index));
+            if (declared.Value.StartsWith("function", StringComparison.Ordinal)) return ("function", code.LineOf(declared.Index), true);
+            if (WrittenKind(code.Text, declared.Index + declared.Length) is { } kind) return (kind, code.LineOf(declared.Index), false);
         }
 
         return null;
     }
+
+    /// <summary>What eslint-plugin-react's rule calls a value made new on every draw: an object, an array, a function expression or declaration.</summary>
+    private static string LintKind(string kind, bool isDeclaration) =>
+        kind != "function" ? kind : isDeclaration ? "function declaration" : "function expression";
 
     /// <summary>What the value written at <paramref name="at"/> makes: an object, an array or a function - null for anything else.</summary>
     private static string? WrittenKind(string text, int at)
@@ -263,25 +280,37 @@ public static partial class ReactLogicPatterns
             var context = element.Name.EndsWith(".Provider", StringComparison.Ordinal) ? element.Name[..^".Provider".Length]
                 : contexts.Contains(element.Name) ? element.Name : null;
             if (context is null || element.Attributes.FirstOrDefault(attribute => attribute is { Name: "value", HasExpression: true }) is not { } value) continue;
-            if (code.FunctionAround(element.Start) is not { IsComponentOrHook: true } component) continue;
+            if (code.DrawnBy(element.Start) is not { } component) continue;
 
             var at = ValueStart(code, source, value);
             if (at < 0) continue;
             string? kind;
             var written = $"`value` given to `<{element.Name}>` on line {value.Line}";
-            if (WrittenKind(code.Text, at) is { } literal) kind = literal;
+            var line = value.Line;
+            string lintSays;
+            if (WrittenKind(code.Text, at) is { } literal)
+            {
+                kind = literal;
+                lintSays = $"The {LintKind(kind, false)} passed as the value prop to the Context provider (at line {value.Line}) changes every render.";
+            }
             else if (Regex.Match(code.Text[at..], @"^([A-Za-z_$][\w$]*)\s*[,}\]]") is { Success: true } named && MadeOnEveryDraw(code, component, named.Groups[1].Value) is { } made)
             {
+                // Said where it is made, as eslint-plugin-react says it: that is the line to change.
                 kind = made.Kind;
-                written = $"`{named.Groups[1].Value}`, the `value` given to `<{element.Name}>` on line {value.Line},";
+                line = made.Line;
+                written = $"`{named.Groups[1].Value}`, made on line {made.Line} and given as the `value` of `<{element.Name}>` on line {value.Line},";
+                lintSays = $"The '{named.Groups[1].Value}' {LintKind(kind, made.IsDeclaration)} (at line {made.Line}) passed as the value prop to the Context provider (at line {value.Line}) changes every render.";
             }
             else continue;
+            if (IsSwitchedOff(source, line, "react/jsx-no-constructed-context-values")) continue;
 
             var owner = component.Name is { } ownerName ? $"`{ownerName}`" : "the component";
-            yield return new LogicFinding(id, value.Line,
+            var keptWith = kind == "function" ? "useCallback" : "useMemo";
+            yield return new LogicFinding(id, line,
                 $"The {written} is {Article(kind)} written in {owner}, so each time {owner} is drawn it is a new {kind}, and React draws again every " +
-                $"component that reads `{context}` with useContext - even when nothing in it has changed. React's documentation for useContext, under " +
-                $"optimizing re-renders when passing objects and functions, says to keep it the same from draw to draw with useMemo{(kind == "function" ? " or useCallback" : "")}", null);
+                $"component that reads `{context}` with useContext - even when nothing in it has changed. eslint-plugin-react's " +
+                $"react/jsx-no-constructed-context-values rule reports it, \"{lintSays}\" Keep it the same from draw to draw with {keptWith}, as React's " +
+                "documentation for useContext says under optimizing re-renders when passing objects and functions", null);
         }
     }
 
@@ -332,20 +361,23 @@ public static partial class ReactLogicPatterns
 
             var hook = call.Groups["hook"].Value;
             var hookLine = code.LineOf(call.Index);
+            var listLine = code.LineOf(listOpen);
             if (IsSwitchedOff(source, hookLine, "react-hooks/exhaustive-deps")) continue;
             foreach (var (written, _) in Entries(code.Text, listOpen + 1, listClose))
             {
                 var name = written.Trim();
                 if (!Regex.IsMatch(name, @"^[A-Za-z_$][\w$]*$") || MadeOnEveryDraw(code, component, name) is not { } made) continue;
+                if (IsSwitchedOff(source, made.Line, "react-hooks/exhaustive-deps")) continue;
 
+                // Said where it is made, as React's rule says it: that is the line to change.
                 var owner = component.Name is { } ownerName ? $"`{ownerName}`" : "the component";
                 var effect = hook is "useMemo" or "useCallback";
-                yield return new LogicFinding(id, hookLine,
-                    $"`{name}`, in the list of what `{hook}` on line {hookLine} depends on, is {Article(made.Kind)} {owner} writes on line {made.Line} - a new " +
+                yield return new LogicFinding(id, made.Line,
+                    $"`{name}`, {Article(made.Kind)} {owner} makes on line {made.Line}, is in the list of what `{hook}` on line {hookLine} depends on - a new " +
                     $"one each time {owner} is drawn - so the list differs on every draw, and " +
                     (effect ? $"`{hook}` works its value out again every time, keeping nothing. " : "the effect runs after every draw, not only when what it depends on changes. ") +
-                    $"React's own lint rule for hooks, react-hooks/exhaustive-deps, reports that the '{name}' {made.Kind} makes the dependencies of {hook} change on " +
-                    $"every render. Write `{name}` inside the {(effect ? hook : "effect")}'s own function, or keep it the same with " +
+                    $"React's own lint rule for hooks, react-hooks/exhaustive-deps, reports it: \"The '{name}' {made.Kind} makes the dependencies of {hook} Hook " +
+                    $"(at line {listLine}) change on every render.\" Write `{name}` inside the {(effect ? hook : "effect")}'s own function, or keep it the same with " +
                     $"{(made.Kind == "function" ? "useCallback" : "useMemo")}", null);
             }
         }
@@ -392,11 +424,15 @@ public static partial class ReactLogicPatterns
                 if (IsSwitchedOff(source, effectLine, "react-hooks/exhaustive-deps")) continue;
                 var owner = component.Name is { } ownerName ? $"`{ownerName}`" : "the component";
                 var setter = set.Groups["name"].Value;
-                yield return new LogicFinding(id, line,
-                    $"`{setter}(...)` on line {line} sets state each time the `{call.Groups["hook"].Value}` on line {effectLine} runs, and that effect is given no " +
+                var hook = call.Groups["hook"].Value;
+                // Said at the effect, as React's rule says it: its missing list is what to change.
+                yield return new LogicFinding(id, effectLine,
+                    $"`{setter}(...)` on line {line} sets state each time the `{hook}` on line {effectLine} runs, and that effect is given no " +
                     $"list of what it depends on, so it runs after every draw of {owner} - setting the state draws {owner} again, which runs the effect " +
-                    $"again, without end, until React stops it with \"Maximum update depth exceeded\". Give the effect the list of values it depends on - `[]` " +
-                    "to run it once - or work the value out while drawing, with no state for it", null);
+                    $"again, without end: React keeps drawing it and warns \"Maximum update depth exceeded.\" React's own lint rule for hooks, " +
+                    $"react-hooks/exhaustive-deps, reports it: \"React Hook {hook} contains a call to '{setter}'. Without a list of dependencies, this can lead " +
+                    "to an infinite chain of updates.\" Give the effect the list of values it depends on - `[]` to run it once - or work the value out while " +
+                    "drawing, with no state for it", null);
                 break;
             }
         }
@@ -405,7 +441,7 @@ public static partial class ReactLogicPatterns
     // ---- copies ----
 
     /// <summary>The fewest lines, and the fewest characters of code not counting spaces, a component needs to be compared for a copy.</summary>
-    private const int FewestLinesCompared = 3;
+    private const int FewestLinesCompared = 5;
 
     private const int FewestCharactersCompared = 60;
 
@@ -419,8 +455,9 @@ public static partial class ReactLogicPatterns
     /// Each component a file declares at its top level, with its name, its first line, how many lines it runs to, and its code
     /// as written - its strings and its JSX's text kept - with every space run made one and its own names set aside in the
     /// order it first uses them: its name, its parameters', and those it declares. Two components with the same are written
-    /// the same, but for their own names. One too small to say anything by being alike - under three lines, or sixty
-    /// characters - is left out.
+    /// the same, but for their own names. A name that is also what something else goes by - a JSX attribute's, an object's
+    /// key - or a word of its text is kept as written: those are not its own to change. One too small to say anything by being
+    /// alike - under five lines, or sixty characters - is left out.
     /// </summary>
     internal static IEnumerable<(string Name, int Line, int Lines, string Shape)> ComponentShapes(SourceFile source)
     {
@@ -439,8 +476,8 @@ public static partial class ReactLogicPatterns
             var masked = code.Text[component.Begins..component.End];
             var own = new HashSet<string>(StringComparer.Ordinal) { name };
             var parametersOpen = masked.IndexOf('(');
-            if (parametersOpen >= 0 && Matching(masked, parametersOpen) is var parametersClose and > 0)
-                own.UnionWith(Regex.Matches(masked[parametersOpen..parametersClose], @"[A-Za-z_$][\w$]*").Select(word => word.Value));
+            var parametersClose = parametersOpen < 0 ? -1 : Matching(masked, parametersOpen);
+            if (parametersClose > 0) own.UnionWith(Regex.Matches(masked[parametersOpen..parametersClose], @"[A-Za-z_$][\w$]*").Select(word => word.Value));
             foreach (Match declared in OwnNameDeclared().Matches(masked))
                 own.UnionWith(Regex.Matches(declared.Groups["pattern"].Value, @"[A-Za-z_$][\w$]*").Select(word => word.Value));
 
@@ -449,7 +486,7 @@ public static partial class ReactLogicPatterns
             foreach (Match token in Token().Matches(text))
             {
                 if (char.IsWhiteSpace(token.Value[0])) shape.Append(' ');
-                else if (own.Contains(token.Value) && (token.Index == 0 || text[token.Index - 1] != '.'))
+                else if (own.Contains(token.Value) && masked[token.Index] == token.Value[0] && (token.Index <= parametersClose || IsItsOwnToName(masked, token)))
                 {
                     if (!placeholders.TryGetValue(token.Value, out var number)) placeholders[token.Value] = number = placeholders.Count;
                     shape.Append('\u0001').Append(number).Append('\u0001');
@@ -459,6 +496,27 @@ public static partial class ReactLogicPatterns
 
             yield return (name, first, last - first + 1, shape.ToString());
         }
+    }
+
+    /// <summary>
+    /// Whether a component could call what a word stands for anything else and stay the same: not after a dot, nor a JSX
+    /// attribute's name, nor an object's key - a: 1, or the a of { a, b }, which is one as well.
+    /// </summary>
+    private static bool IsItsOwnToName(string text, Match word)
+    {
+        var after = text[(word.Index + word.Length)..Math.Min(text.Length, word.Index + word.Length + 40)];
+        if (word.Index > 0 && text[word.Index - 1] == '.' && !text[..word.Index].EndsWith("...", StringComparison.Ordinal)) return false;
+        if (Regex.IsMatch(after, @"^(?:\s*:|=\s*[{""'])")) return false;
+
+        var depth = 0;
+        for (var before = word.Index - 1; before >= 0; before--)
+        {
+            if (text[before] is '}' or ')' or ']') depth++;
+            else if (text[before] is '{' or '(' or '[' && --depth < 0)
+                return text[before] != '{' || !Regex.IsMatch(after, @"^\s*[,}]") || !Regex.IsMatch(text[..before], @"(?:[(,:\[?]|\s=|\b(?:const|let|var|return))\s*$");
+        }
+
+        return true;
     }
 
     // ---- size ----

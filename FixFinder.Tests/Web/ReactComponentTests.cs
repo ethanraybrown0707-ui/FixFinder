@@ -53,15 +53,23 @@ public class ReactComponentTests : IDisposable
     [InlineData("import { useState } from \"react\";\n\nexport function Greeting() {\n  const [name, setName] = useState(\"Ada\");\n  return <p>{name}</p>;\n}\n", "react-state-never-set", 4)]
     [InlineData("import { useState } from \"react\";\n\nexport function Toggle() {\n  const [open, setOpen] = useState(false);\n  return <button onClick={() => setOpen(!open)}>{open ? \"Hide\" : \"Show\"}</button>;\n}\n", null, 0)]
     [InlineData("import { createContext, useState } from \"react\";\n\nexport const Theme = createContext(null);\n\nexport function ThemeProvider({ children }) {\n  const [dark, setDark] = useState(false);\n  return <Theme.Provider value={{ dark, setDark }}>{children}</Theme.Provider>;\n}\n", "react-context-value-made-each-draw", 7)]
-    [InlineData("import { createContext, useState } from \"react\";\n\nexport const Theme = createContext(null);\n\nexport function ThemeProvider({ children }) {\n  const [dark, setDark] = useState(false);\n  const theme = { dark, setDark };\n  return <Theme.Provider value={theme}>{children}</Theme.Provider>;\n}\n", "react-context-value-made-each-draw", 8)]
+    [InlineData("import { createContext, useState } from \"react\";\n\nexport const Theme = createContext(null);\n\nexport function ThemeProvider({ children }) {\n  const [dark, setDark] = useState(false);\n  const theme = { dark, setDark };\n  return <Theme.Provider value={theme}>{children}</Theme.Provider>;\n}\n", "react-context-value-made-each-draw", 7)]
     [InlineData("import { createContext, useMemo, useState } from \"react\";\n\nexport const Theme = createContext(null);\n\nexport function ThemeProvider({ children }) {\n  const [dark, setDark] = useState(false);\n  const theme = useMemo(() => ({ dark, setDark }), [dark]);\n  return <Theme.Provider value={theme}>{children}</Theme.Provider>;\n}\n", null, 0)]
-    [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Results({ query }) {\n  const [rows, setRows] = useState([]);\n  const options = { method: \"GET\" };\n  useEffect(() => {\n    fetch(\"/api?q=\" + query, options).then(response => response.json()).then(setRows);\n  }, [query, options]);\n  return <p>{rows.length}</p>;\n}\n", "react-dependency-made-each-draw", 6)]
-    [InlineData("import { useCallback } from \"react\";\n\nexport function Search({ query }) {\n  const load = () => fetch(query);\n  const run = useCallback(() => load(), [load]);\n  return <button onClick={run}>Search</button>;\n}\n", "react-dependency-made-each-draw", 5)]
+    [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Results({ query }) {\n  const [rows, setRows] = useState([]);\n  const options = { method: \"GET\" };\n  useEffect(() => {\n    fetch(\"/api?q=\" + query, options).then(response => response.json()).then(setRows);\n  }, [query, options]);\n  return <p>{rows.length}</p>;\n}\n", "react-dependency-made-each-draw", 5)]
+    [InlineData("import { useCallback } from \"react\";\n\nexport function Search({ query }) {\n  const load = () => fetch(query);\n  const run = useCallback(() => load(), [load]);\n  return <button onClick={run}>Search</button>;\n}\n", "react-dependency-made-each-draw", 4)]
     [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Results({ query }) {\n  const [rows, setRows] = useState([]);\n  useEffect(() => {\n    const options = { method: \"GET\" };\n    fetch(\"/api?q=\" + query, options).then(response => response.json()).then(setRows);\n  }, [query]);\n  return <p>{rows.length}</p>;\n}\n", null, 0)]
-    [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Ticker() {\n  const [count, setCount] = useState(0);\n  useEffect(() => {\n    setCount(count + 1);\n  });\n  return <p>{count}</p>;\n}\n", "react-effect-sets-state-every-draw", 6)]
+    [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Ticker() {\n  const [count, setCount] = useState(0);\n  useEffect(() => {\n    setCount(count + 1);\n  });\n  return <p>{count}</p>;\n}\n", "react-effect-sets-state-every-draw", 5)]
     [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Ticker() {\n  const [count, setCount] = useState(0);\n  useEffect(() => {\n    setCount(count + 1);\n  }, []);\n  return <p>{count}</p>;\n}\n", null, 0)]
     [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Ticker() {\n  const [count, setCount] = useState(0);\n  useEffect(() => {\n    setCount(0);\n  });\n  return <p>{count}</p>;\n}\n", null, 0)]
     [InlineData("import { useEffect, useState } from \"react\";\n\nexport function Ticker({ limit }) {\n  const [count, setCount] = useState(0);\n  useEffect(() => {\n    if (count < limit) setCount(count + 1);\n  });\n  return <p>{count}</p>;\n}\n", null, 0)]
+    [InlineData("export function Bar({ width, style }) {\n  return <div style={{ width, ...style }}></div>;\n}\n", null, 0)]
+    [InlineData("export default function App({ Component, pageProps }) {\n  return <Component {...pageProps} />;\n}\n", null, 0)]
+    [InlineData("export function Cluster({ items, own }) {\n  const all = [...own, ...items];\n  return <p>{all.length}</p>;\n}\n", null, 0)]
+    [InlineData("import { memo } from \"react\";\n\nexport default memo(function CodeBlock({ children }) {\n  return <pre>{children}</pre>;\n});\n", null, 0)]
+    [InlineData("export const parts = {\n  MaxWidth({ children }) {\n    return <div>{children}</div>;\n  },\n  Wide: function Wide({ children }) {\n    return <div>{children}</div>;\n  },\n};\n", null, 0)]
+    [InlineData("export const Default = {\n  render: function Render() {\n    return <p>Hi</p>;\n  },\n};\n", null, 0)]
+    [InlineData("import { createContext } from \"react\";\n\nexport const Item = createContext(null);\n\nexport function List({ rows, draw }) {\n  return rows.map(row => (\n    <Item.Provider key={row.id} value={{ id: row.id }}>{draw(row)}</Item.Provider>\n  ));\n}\n", "react-context-value-made-each-draw", 7)]
+    [InlineData("import { createContext, useMemo } from \"react\";\n\nexport const Item = createContext(null);\n\nexport function Page({ id, children }) {\n  const drawn = useMemo(() => <Item.Provider value={{ id }}>{children}</Item.Provider>, [id, children]);\n  return <main>{drawn}</main>;\n}\n", null, 0)]
     public void EachComponentHasTheMistakeTheCheckFindsOrNone(string code, string? checkId, int line)
     {
         var found = Found(code);
@@ -132,6 +140,21 @@ public class ReactComponentTests : IDisposable
         Assert.Empty(ComponentChecks.Check([first, second]));
     }
 
+    [Theory]
+    [InlineData("export function ErrorCard({ error }) {\n  return (\n    <article className=\"card\">\n      <h2>Read the error</h2>\n      <p title={error}>{error}</p>\n    </article>\n  );\n}\n", "export function WarningCard({ warning }) {\n  return (\n    <article className=\"card\">\n      <h2>Read the warning</h2>\n      <p title={warning}>{warning}</p>\n    </article>\n  );\n}\n")]
+    [InlineData("export function IdCard({ id }) {\n  return (\n    <article className=\"card\">\n      <h2>Read it</h2>\n      <p id={id}>{id}</p>\n    </article>\n  );\n}\n", "export function LangCard({ lang }) {\n  return (\n    <article className=\"card\">\n      <h2>Read it</h2>\n      <p lang={lang}>{lang}</p>\n    </article>\n  );\n}\n")]
+    [InlineData("export function First({ send }) {\n  const error = send.error;\n  return (\n    <button onClick={() => send({ error })}>\n      Send the report now\n    </button>\n  );\n}\n", "export function Second({ send }) {\n  const total = send.error;\n  return (\n    <button onClick={() => send({ total })}>\n      Send the report now\n    </button>\n  );\n}\n")]
+    public void ComponentsWhoseTextAttributesOrKeysDifferAreNotCopies(string first, string second) =>
+        Assert.Empty(ComponentChecks.Check([Saved("cards/First.jsx", first), Saved("cards/Second.jsx", second)]));
+
+    [Fact]
+    public void ComponentsOfThreeLinesAreTooSmallToBeCopies()
+    {
+        var both = Saved("cards/Boxes.jsx", "export function Hint({ children }) {\n  return <div className=\"box box-wide box-tall\">{children}</div>;\n}\n\nexport function Answer({ children }) {\n  return <div className=\"box box-wide box-tall\">{children}</div>;\n}\n");
+
+        Assert.Empty(ComponentChecks.Check([both]));
+    }
+
     [Fact]
     public void FilesImportingEachOtherInACircleAreSaidOnceWithEveryImport()
     {
@@ -154,6 +177,32 @@ public class ReactComponentTests : IDisposable
         Assert.Empty(ComponentChecks.Check([app, header]));
     }
 
+    [Theory]
+    [InlineData("import { Contents } from \"./Challenges\";")]
+    [InlineData("import { type Contents } from \"./Challenges\";")]
+    public void AnImportOfAnInterfaceIsTakenOutByTypeScriptSoItMakesNoCircle(string import)
+    {
+        var challenge = Saved("src/Challenge.tsx", $"{import}\n\nexport function Challenge(props: Contents) {{\n  return <p>{{props.title}}</p>;\n}}\n");
+        var challenges = Saved("src/Challenges.tsx", "import { Challenge } from \"./Challenge\";\n\nexport interface Contents {\n  title: string;\n}\n\nexport function Challenges() {\n  return <Challenge title=\"One\" />;\n}\n");
+
+        Assert.Empty(ComponentChecks.Check([challenge, challenges]));
+    }
+
+    [Fact]
+    public void CirclesThatShareAFileAreOneTangleSaidByItsShortestWithTheRestNamed()
+    {
+        var index = Saved("routes/index.js", "import { pages } from \"./pages\";\nexport const go = () => pages;\n");
+        var pages = Saved("routes/pages.js", "import { Home } from \"./Home\";\nimport { Team } from \"./Team\";\nexport const pages = [Home, Team];\n");
+        var home = Saved("routes/Home.jsx", "import { go } from \"./index\";\nexport function Home() {\n  return <button onClick={go}>Home</button>;\n}\n");
+        var team = Saved("routes/Team.jsx", "import { go } from \"./index\";\nexport function Team() {\n  return <button onClick={go}>Team</button>;\n}\n");
+
+        var found = Assert.Single(ComponentChecks.Check([index, pages, home, team]));
+
+        Assert.Equal((ComponentChecks.ImportsInACircle, index.Path, 1), (found.CheckId, found.Span.File, found.Span.Line));
+        Assert.StartsWith("`routes/index.js` imports `pages.js` on line 1, `pages.js` imports `Home.jsx` on line 1, and `Home.jsx` imports `routes/index.js` on line 1", found.Message);
+        Assert.Contains("and 1 more file is in a circle with them: `Team.jsx`", found.Message);
+    }
+
     [Fact]
     public void ImportsInACircleInANodeProgramWithNoComponentsAreLeftToItsOwnCheck()
     {
@@ -174,5 +223,14 @@ public class ReactComponentTests : IDisposable
         Assert.Equal((ComponentChecks.SelectorUsedTwice, second.Path, 4), (found.CheckId, found.Span.File, found.Span.Line));
         Assert.Contains("`BannerComponent`", found.Message);
         Assert.Contains("`HeaderComponent` in `header.component.ts` is given on line 4", found.Message);
+    }
+
+    [Fact]
+    public void AComponentATestFileWritesForItselfSharesNoSelectorWithTheApps()
+    {
+        var icon = Saved("app/icon.component.ts", "import { Component } from '@angular/core';\n\n@Component({\n  selector: 'app-icon',\n  template: '<i></i>',\n})\nexport class IconComponent {}\n");
+        var test = Saved("app/menu.component.spec.ts", "import { Component } from '@angular/core';\n\n@Component({\n  selector: 'app-icon',\n  template: '<b></b>',\n})\nclass FakeIcon {}\n");
+
+        Assert.Empty(ComponentChecks.Check([icon, test]));
     }
 }

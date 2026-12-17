@@ -78,7 +78,7 @@ public static partial class OddTestPatterns
     /// <summary>
     /// Whether <paramref name="name"/> cannot be negative here: declared unsigned - unsigned, size_t, uint, ulong, usize, u32 -
     /// or a loop counter that starts at 0 or more and counts up: for (int i = 0; ...; i++), for i := 0, for i in 0..n, for
-    /// i in 1 to n, do i = 1, n, foreach ($i in 1..10), lists:seq(1, N), or the position a Go range gives.
+    /// i in 1 to n, do i = 1, n, foreach ($i in 1..10), lists:seq(1, N), the position a Go range gives, or the one JavaScript's map and forEach do.
     /// </summary>
     private static bool NeverNegative(string name, IReadOnlyList<string> masked)
     {
@@ -94,7 +94,11 @@ public static partial class OddTestPatterns
             $@"|<-\s*lists:seq\(\s*\d+\s*,|\b{word}\s*<-\s*\d+\.\." +
             $@"|\bfor\s+{word}\s*=\s*\d+\s+to\b|\bfor\s+{word}\s+in\s+\d+\s*\.\.",
             RegexOptions.IgnoreCase);
-        return masked.Any(line => unsigned.IsMatch(line) || countsUp.IsMatch(line));
+        // JavaScript's items.map((item, index) => ...): the second value each of these gives is the item's place in the list.
+        var placeGiven = new Regex(
+            $@"\.\s*(?:map|flatMap|forEach|filter|some|every|find|findIndex|findLast|findLastIndex)\s*\(\s*(?:async\s+)?(?:function\s*\w*\s*)?\([^()]*?,\s*{word}\s*[,):]" +
+            $@"|\(\s*_\w*\s*,\s*{word}\s*\)\s*=>");
+        return masked.Any(line => unsigned.IsMatch(line) || countsUp.IsMatch(line) || placeGiven.IsMatch(line));
     }
 
     private static IEnumerable<LogicFinding> OddTest(string id, SourceFile source, IReadOnlyList<string> masked, Regex remainder, Func<string, string> change, string operation)

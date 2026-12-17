@@ -210,10 +210,30 @@ public static partial class VueLogicPatterns
             props.UnionWith(NamesIn(masked, original, listOpen));
         }
 
-        foreach (Match option in PropsOption().Matches(masked))
+        // The component's own props option: one written directly in its options, not in an object somewhere inside them.
+        foreach (Match option in PropsOption().Matches(masked).Where(option => OptionsOpen(masked) is var open and >= 0 && DepthBetween(masked, open, option.Index) == 1))
             props.UnionWith(NamesIn(masked, original, option.Index + option.Length));
 
         return props;
+    }
+
+    [GeneratedRegex(@"\bexport\s+default\s*(?:(?:[A-Za-z_$][\w$.]*\s*)?\(\s*)?(?=\{)")]
+    private static partial Regex OptionsExported();
+
+    /// <summary>Where the object of a component's options opens - export default { or export default defineComponent({ - or -1 when there is none.</summary>
+    private static int OptionsOpen(string masked) => OptionsExported().Match(masked) is { Success: true } exported ? exported.Index + exported.Length : -1;
+
+    /// <summary>How many brackets opened from <paramref name="from"/> on are still open at <paramref name="to"/>: 0 when it is before them.</summary>
+    private static int DepthBetween(string masked, int from, int to)
+    {
+        var depth = 0;
+        for (var at = from; at < to; at++)
+        {
+            if (masked[at] is '{' or '(' or '[') depth++;
+            else if (masked[at] is '}' or ')' or ']') depth--;
+        }
+
+        return depth;
     }
 
     /// <summary>The names a props list at <paramref name="open"/> gives: each string of ['title', 'count'], or each key of { title: String } or of a type's { title: string }.</summary>
@@ -289,10 +309,14 @@ public static partial class VueLogicPatterns
 
                     var line = AngularComponents.LineAt(masked, changed.Index);
                     yield return new LogicFinding(id, line,
-                        $"`{holder}.{prop}` is given a new value on line {line}, and `{prop}` is a prop - a value the parent component passes in, which " +
-                        $"Vue keeps read-only: it warns and leaves `{prop}` as it was{(holder == "this" ? "" : " - the props defineProps gives back are read-only")}. " +
-                        $"Ask the parent to change it - emit an event, such as `update:{prop}`, that it listens for - or copy it into state of the component's own " +
-                        $"with ref({holder}.{prop}) and change that", null);
+                        $"`{holder}.{prop}` is given a new value on line {line}, and `{prop}` is a prop - a value the parent component passes in, and " +
+                        (holder == "this"
+                            ? $"Vue refuses it: it warns \"Attempting to mutate prop \"{prop}\". Props are readonly.\" and the assignment stops with " +
+                              $"\"TypeError: 'set' on proxy: trap returned falsish for property '{prop}'\" - in the built app too. "
+                            : $"the props defineProps gives back are read-only while you develop: Vue warns \"Set operation on key \"{prop}\" failed: target is " +
+                              $"readonly.\" and leaves it as it was, while the built app changes it in this component alone, until the parent's value changes. ") +
+                        $"eslint-plugin-vue's vue/no-mutating-props rule reports it, \"Unexpected mutation of \"{prop}\" prop.\" Ask the parent to change it - " +
+                        $"emit an event, such as `update:{prop}`, that it listens for - or copy it into state of the component's own with ref({holder}.{prop}) and change that", null);
                 }
             }
         }
@@ -343,8 +367,9 @@ public static partial class VueLogicPatterns
             var line = AngularComponents.LineAt(masked, valueStart);
             yield return new LogicFinding(id, line,
                 "`data` is written as an object, and Vue takes it only as a function that gives back a new object for each copy of the component - Vue 3 " +
-                "warns \"The data option must be a function. Plain object usage is no longer supported.\" and the component has none of that data. Write " +
-                "it `data() { return { ... }; }`", null);
+                "warns \"The data option must be a function. Plain object usage is no longer supported.\" and stops with \"TypeError: dataOptions.call is not " +
+                "a function\", so the component is not drawn. eslint-plugin-vue's vue/no-shared-component-data rule reports it, \"`data` property in component " +
+                "must be a function.\" Write it `data() { return { ... }; }`", null);
         }
     }
 
@@ -390,7 +415,7 @@ public static partial class VueLogicPatterns
                 var line = AngularComponents.LineAt(original, imported.Index);
                 yield return new LogicFinding(id, line,
                     $"`{name}` is imported from a .vue file on line {line} and never drawn: the template has no `<{name}>`, nor its kebab-case form, " +
-                    "and nothing else in the script uses it", null);
+                    $"and nothing else in the script uses it - ESLint's no-unused-vars rule reports it, \"'{name}' is defined but never used.\"", null);
             }
         }
     }

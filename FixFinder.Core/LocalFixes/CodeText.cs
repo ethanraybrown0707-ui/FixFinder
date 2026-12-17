@@ -341,18 +341,55 @@ public static partial class CodeText
 
     /// <param name="templateStrings">
     /// Whether the lines are JavaScript's or TypeScript's, whose text between backticks - a template string, over as many lines
-    /// as it needs - is text too, but for the code in each ${...} in it.
+    /// as it needs - is text too, but for the code in each ${...} in it - and so is a regular expression's, between its slashes.
     /// </param>
     public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax, bool templateStrings) =>
-        MaskAll(templateStrings && syntax == Syntax.CLike && lines.Any(line => line.Contains('`')) ? WithTemplateTextBlanked(lines) : lines, syntax);
+        MaskAll(templateStrings && syntax == Syntax.CLike && lines.Any(line => line.Contains('`') || line.Contains('/')) ? WithTemplatesAndPatternsBlanked(lines) : lines, syntax);
+
+    /// <summary>What JavaScript writes before a value: after one of these words a / starts a regular expression, and after any other it divides.</summary>
+    [GeneratedRegex(@"(?<![\w$.])(?:return|typeof|case|in|of|do|else|void|delete|throw|new|instanceof|yield|await)$")]
+    private static partial Regex WordBeforeAValue();
+
+    /// <summary>
+    /// Where the regular expression starting at a / ends - past its closing / and its flags - or null when the / divides: the code
+    /// before it, which ends at <paramref name="codeEnd"/> in a line, ends with a value, or no / closes it on its line.
+    /// </summary>
+    private static int? PatternEnd(string line, int start, string lineBefore, int codeEnd)
+    {
+        // The longest of the words, instanceof, and the character before it: all that is read of a line that may be a whole program.
+        const int ReadBefore = 12;
+        var before = lineBefore.AsSpan(Math.Max(0, codeEnd - ReadBefore), Math.Min(codeEnd, ReadBefore));
+        var valueIsDue = before.Length == 0 || before.EndsWith("=>") || WordBeforeAValue().IsMatch(before) ||
+                         before[^1] is '(' or ',' or '=' or ':' or '[' or '!' or '&' or '|' or '?' or '{' or ';' or '~' or '%' or '^' or '*' ||
+                         before[^1] is '+' or '-' && !(before.Length > 1 && before[^2] == before[^1]);
+        if (!valueIsDue) return null;
+
+        var inBrackets = false;
+        for (var at = start + 1; at < line.Length; at++)
+        {
+            if (line[at] == '\\') at++;
+            else if (line[at] == '[') inBrackets = true;
+            else if (line[at] == ']') inBrackets = false;
+            else if (line[at] == '/' && !inBrackets)
+            {
+                at++;
+                while (at < line.Length && char.IsAsciiLetter(line[at])) at++;
+                return at;
+            }
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// The lines with the text of every JavaScript template string replaced by spaces - its backticks and the ${ and } around the
-    /// code in it kept, and the code itself - so a quote or a word written in a template is not read as code. A backtick in a
-    /// comment or between quotes starts nothing.
+    /// code in it kept, and the code itself - and that of every regular expression, its slashes kept, so a quote, a // or a word
+    /// written in either is not read as code. A backtick in a comment or between quotes starts nothing.
     /// </summary>
-    private static IReadOnlyList<string> WithTemplateTextBlanked(IReadOnlyList<string> lines)
+    private static IReadOnlyList<string> WithTemplatesAndPatternsBlanked(IReadOnlyList<string> lines)
     {
+        // The last line before this one with code on it, up to where its code ends: what a / starting a line comes after.
+        var (lineAbove, codeAboveEnd) = ("", 0);
         const int InTemplateText = -1;
         // One entry for each template open: InTemplateText, or how many braces deep the code of its ${...} is.
         var openTemplates = new Stack<int>();
@@ -364,6 +401,7 @@ public static partial class CodeText
             var line = lines[lineIndex];
             var characters = line.ToCharArray();
             var at = 0;
+            var codeEnd = 0;
 
             while (at < line.Length)
             {
@@ -384,13 +422,13 @@ public static partial class CodeText
                     if (character == '`')
                     {
                         openTemplates.Pop();
-                        at++;
+                        codeEnd = ++at;
                     }
                     else if (character == '$' && next == '{')
                     {
                         openTemplates.Pop();
                         openTemplates.Push(0);
-                        at += 2;
+                        codeEnd = at += 2;
                     }
                     else
                     {
@@ -416,6 +454,16 @@ public static partial class CodeText
                     var closing = at + 1;
                     while (closing < line.Length && line[closing] != character) closing += line[closing] == '\\' ? 2 : 1;
                     at = closing + 1;
+                    codeEnd = Math.Min(at, line.Length);
+                    continue;
+                }
+
+                if (character == '/' && (codeEnd > 0 ? PatternEnd(line, at, line, codeEnd) : PatternEnd(line, at, lineAbove, codeAboveEnd)) is { } patternEnd)
+                {
+                    var closingSlash = line.LastIndexOf('/', patternEnd - 1);
+                    for (var blank = at + 1; blank < patternEnd; blank++)
+                        if (blank != closingSlash) characters[blank] = ' ';
+                    codeEnd = at = patternEnd;
                     continue;
                 }
 
@@ -428,8 +476,10 @@ public static partial class CodeText
                 }
 
                 at++;
+                if (!char.IsWhiteSpace(character)) codeEnd = at;
             }
 
+            if (codeEnd > 0) (lineAbove, codeAboveEnd) = (line, codeEnd);
             blanked[lineIndex] = new string(characters);
         }
 

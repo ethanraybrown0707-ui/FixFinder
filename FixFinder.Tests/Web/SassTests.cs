@@ -388,6 +388,15 @@ public class SassTests : IDisposable
     }
 
     [Fact]
+    public void AStylesheetFromAPackageTheProjectAsksForIsLeftAloneBeforeItIsInstalled()
+    {
+        Save("package.json", "{ \"dependencies\": { \"bootstrap\": \"^5.3.0\" } }\n");
+
+        FoundNothing(Save("styles/main.scss", "@use \"bootstrap/scss/functions\";\n@use \"@angular/material\";\n"));
+        Assert.Single(Found(Save("styles/other.scss", "@use \"buttons/round\";\n")));
+    }
+
+    [Fact]
     public void ALoadTwoStylesheetsAnswerToIsFound()
     {
         Save("lib/_twice.scss", "$t: 1px;\n");

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace FixFinder.Core.Execution;
 
@@ -68,14 +69,24 @@ public static class TypeScriptCheck
         return file;
     }
 
+    /// <summary>
+    /// Takes the types out of one file after another, each asked for and answered on a line of its own, in JSON - with null for
+    /// one it cannot read - until there is nothing more to read.
+    /// </summary>
     private const string StripSource = """
         const { stripTypeScriptTypes } = require("node:module");
+        const { createInterface } = require("node:readline");
 
-        let code = "";
-        process.stdin.setEncoding("utf8");
-        process.stdin.on("data", (chunk) => (code += chunk));
-        process.stdin.on("end", () => process.stdout.write(stripTypeScriptTypes(code)));
+        createInterface({ input: process.stdin }).on("line", (asked) => {
+          let stripped = null;
+          try {
+            stripped = stripTypeScriptTypes(JSON.parse(asked));
+          } catch {}
+          process.stdout.write(JSON.stringify(stripped) + "\n");
+        });
         """;
+
+    private static readonly AnsweringProgram TypeStripper = new();
 
     private static readonly ConcurrentDictionary<string, IReadOnlyList<string>?> Stripped = new(StringComparer.Ordinal);
 
@@ -98,30 +109,14 @@ public static class TypeScriptCheck
 
         try
         {
-            using var process = Process.Start(new ProcessStartInfo(node, $"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"")
-            {
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                CreateNoWindow = true,
-                StandardInputEncoding = new UTF8Encoding(false),
-                StandardOutputEncoding = Encoding.UTF8,
-            });
-
-            if (process is null) return null;
-
-            process.StandardInput.Write(text);
-            process.StandardInput.Close();
-            var stripped = process.StandardOutput.ReadToEnd();
-            process.StandardError.ReadToEnd();
-            if (!process.WaitForExit(30_000) || process.ExitCode != 0) return null;
-
-            var strippedLines = stripped.Split('\n');
-            return strippedLines.Length == lineCount ? strippedLines : null;
+            var answer = TypeStripper.Ask(node, $"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"", JsonSerializer.Serialize(text));
+            var strippedLines = answer is null ? null : JsonSerializer.Deserialize<string>(answer)?.Split('\n');
+            if (strippedLines is null) TypeStripper.Stop();
+            return strippedLines?.Length == lineCount ? strippedLines : null;
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or JsonException)
         {
+            TypeStripper.Stop();
             return null;
         }
     }

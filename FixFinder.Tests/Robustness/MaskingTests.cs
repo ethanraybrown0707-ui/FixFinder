@@ -93,4 +93,30 @@ public class MaskingTests
     [MemberData(nameof(RandomSeeds))]
     public void MaskingLinesMadeAtRandomKeepsTheirLinesAndLengthsAndChangesNothingButToSpaces(int seed) =>
         AssertMaskingKeepsTheCode(RandomLines(seed));
+
+    /// <summary>
+    /// JavaScript's regular expressions are text: a //, a quote or a backtick in one starts nothing. A / where a value has just
+    /// ended divides, and so does one after a ) - as it does in all but the rarest code.
+    /// </summary>
+    [Theory]
+    [InlineData("const path = name.replace(/^\\//, ''); go(path);", "const path = name.replace(/   /, ''); go(path);")]
+    [InlineData("const ticks = /`/g; go(`a ${ticks} b`);", "const ticks = / / ; go(`  ${ticks}  `);")]
+    [InlineData("const ends = /[/'\"]/i.test(name);", "const ends = /     / .test(name);")]
+    [InlineData("return /\"/.test(name) ? a / b : c / d;", "return / /.test(name) ? a / b : c / d;")]
+    [InlineData("const half = (a + b) / 2, third = list[0] / 3; // half", "const half = (a + b) / 2, third = list[0] / 3;        ")]
+    [InlineData("const next = count++ / total / 2;", "const next = count++ / total / 2;")]
+    [InlineData("const spaced = `${name.replace(/`/g, '')} ok`;", "const spaced = `${name.replace(/ / , '')}   `;")]
+    [InlineData("const each = names.filter((name) => /a/.test(name));", "const each = names.filter((name) => / /.test(name));")]
+    public void ARegularExpressionsTextIsBlankedAndADivisionIsLeft(string line, string masked) =>
+        Assert.Equal(masked, Assert.Single(CodeText.MaskAll([line], Syntax.CLike, templateStrings: true)));
+
+    /// <summary>A / starting a line comes after what ends the line above: a value, which it divides, or a ( or a comma, after which it starts a regular expression.</summary>
+    [Fact]
+    public void ASlashStartingALineIsReadByTheLineAboveIt()
+    {
+        Assert.Equal(["const clean = name.replace(", "  /    / ,", "  '',", ");"],
+            CodeText.MaskAll(["const clean = name.replace(", "  /['\"]/g,", "  '',", ");"], Syntax.CLike, templateStrings: true));
+        Assert.Equal(["const rate = total // the marks".Replace("// the marks", "            "), "  / count / 2;"],
+            CodeText.MaskAll(["const rate = total // the marks", "  / count / 2;"], Syntax.CLike, templateStrings: true));
+    }
 }

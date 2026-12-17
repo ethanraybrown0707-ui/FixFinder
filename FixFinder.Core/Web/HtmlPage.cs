@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace FixFinder.Core.Web;
 
@@ -41,8 +42,8 @@ public sealed record HtmlAttribute(string Name, string? Value, int Line)
 }
 
 /// <summary>
-/// Whose template a page's text is: a page's own HTML, as a browser reads it; an Angular component's template, where a custom
-/// element - one with a - in its name - may close itself with /&gt;; or a Vue component's, where any element may.
+/// Whose template a page's text is: a page's own HTML, as a browser reads it; an Angular component's template, where an
+/// element whose name HTML does not have - a component - may close itself with /&gt;; or a Vue component's, where any may.
 /// </summary>
 public enum TemplateSyntax
 {
@@ -52,8 +53,9 @@ public enum TemplateSyntax
 }
 
 /// <summary>
-/// An element of a page, as its tags are written: its name in lower case, its attributes, the line its start tag is on, the
-/// element it is written inside, and the text written inside it.
+/// An element of a page, as its tags are written: its name in lower case - but as written for a Vue template's component,
+/// whose name starts with a capital: Button is not HTML's button - its attributes, the line its start tag is on, the element
+/// it is written inside, and the text written inside it.
 /// </summary>
 public sealed class HtmlElement
 {
@@ -68,6 +70,12 @@ public sealed class HtmlElement
     public HtmlElement? Parent { get; init; }
 
     public List<HtmlElement> Children { get; } = [];
+
+    /// <summary>
+    /// The blocks of an Angular template it is written inside that may not be drawn - @if (...) { }, @else { }, @case (...) { } -
+    /// each by where in the template it starts.
+    /// </summary>
+    public IReadOnlyList<int> BlocksOnACondition { get; init; } = [];
 
     /// <summary>Whether its start tag ended with /&gt;.</summary>
     public bool WrittenSelfClosing { get; init; }
@@ -136,12 +144,31 @@ public sealed record ParagraphEndedByABlock(HtmlElement Paragraph, string Block,
 /// element it closes. What it does not follow is how a browser then moves elements about to make a table or a link whole; so
 /// the elements are as the page writes them, which is what a mistake in them is said in.
 /// </remarks>
-public sealed class HtmlPage
+public sealed partial class HtmlPage
 {
     /// <summary>Elements with no end tag at all.</summary>
     public static readonly IReadOnlySet<string> VoidElements = new HashSet<string>(StringComparer.Ordinal)
     {
         "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr", "param", "keygen",
+    };
+
+    /// <summary>
+    /// The elements of the HTML standard's index of elements, with those it lists as obsolete that browsers still read - every
+    /// name a page's own element can have; any other is a component or a custom element.
+    /// </summary>
+    public static readonly IReadOnlySet<string> HtmlElementNames = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base", "bdi", "bdo", "blockquote", "body", "br", "button",
+        "canvas", "caption", "cite", "code", "col", "colgroup", "data", "datalist", "dd", "del", "details", "dfn", "dialog", "div", "dl",
+        "dt", "em", "embed", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header",
+        "hgroup", "hr", "html", "i", "iframe", "img", "input", "ins", "kbd", "label", "legend", "li", "link", "main", "map", "mark",
+        "menu", "meta", "meter", "nav", "noscript", "object", "ol", "optgroup", "option", "output", "p", "picture", "pre", "progress",
+        "q", "rp", "rt", "ruby", "s", "samp", "script", "search", "section", "select", "selectedcontent", "slot", "small", "source", "span",
+        "strong", "style", "sub", "summary", "sup", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "time",
+        "title", "tr", "track", "u", "ul", "var", "video", "wbr",
+        "acronym", "applet", "basefont", "bgsound", "big", "blink", "center", "dir", "font", "frame", "frameset", "image", "isindex",
+        "keygen", "listing", "marquee", "menuitem", "multicol", "nextid", "nobr", "noembed", "noframes", "param", "plaintext", "rb",
+        "rtc", "spacer", "strike", "tt", "xmp",
     };
 
     /// <summary>Elements whose end tag HTML lets a page leave out, which browsers supply without saying anything.</summary>
@@ -211,8 +238,16 @@ public sealed class HtmlPage
     /// <summary>Whose template the page was read as: a page's own HTML, or an Angular or a Vue component's.</summary>
     public TemplateSyntax Syntax { get; private set; }
 
-    /// <summary>Whether the page's syntax lets this element close itself with /&gt;: any in a Vue template, a custom element in an Angular one.</summary>
-    public bool LetsCloseItself(string name) => Syntax == TemplateSyntax.Vue || (Syntax == TemplateSyntax.Angular && name.Contains('-'));
+    /// <summary>Whether the page's syntax lets this element close itself with /&gt;: any in a Vue template, one HTML does not have in an Angular one.</summary>
+    public bool LetsCloseItself(string name) =>
+        Syntax == TemplateSyntax.Vue || (Syntax == TemplateSyntax.Angular && (!HtmlElementNames.Contains(name) || NotKnownToAngular.Contains(name)));
+
+    /// <summary>The obsolete elements Angular's compiler has no name for, so lets close themselves as it does a component.</summary>
+    private static readonly IReadOnlySet<string> NotKnownToAngular = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "acronym", "applet", "basefont", "bgsound", "big", "blink", "center", "image", "isindex", "multicol", "nextid", "nobr", "noembed",
+        "noframes", "plaintext", "spacer", "strike", "tt", "xmp",
+    };
 
     /// <summary>The line of &lt;!DOCTYPE html&gt;, when the page starts with one before its first element.</summary>
     public int? DoctypeLine { get; private set; }
@@ -234,11 +269,18 @@ public sealed class HtmlPage
     /// <summary>A page read as the template it is: Angular's and Vue's let a tag close itself with /&gt;, as HTML's does not.</summary>
     public static HtmlPage Read(IReadOnlyList<string> lines, TemplateSyntax syntax) => new Reader(string.Join("\n", lines), syntax).Read();
 
+    /// <summary>The start of a block of an Angular template: @if (tasks.length) {, @else {, @for (task of tasks; track task.id) {.</summary>
+    [GeneratedRegex(@"\G@(?<kind>if|else|switch|case|default|for|empty|defer|placeholder|loading|error)\b(?:[^(){}<@]|\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*\{")]
+    private static partial Regex AngularBlock();
+
     /// <summary>Reads the page's text one tag at a time, keeping the elements open as a browser does.</summary>
     private sealed class Reader(string text, TemplateSyntax syntax)
     {
         private readonly HtmlPage _page = new();
         private readonly List<HtmlElement> _open = [];
+
+        /// <summary>The blocks of an Angular template open here: where each starts, and whether it is one that may not be drawn.</summary>
+        private readonly List<(int Start, bool MayNotBeDrawn)> _blocks = [];
 
         /// <summary>
         /// The paragraphs blocks' start tags ended, most recent last, each with the block that ended it: a &lt;/p&gt; that finds
@@ -257,6 +299,7 @@ public sealed class HtmlPage
             {
                 if (text[_at] != '<')
                 {
+                    if (syntax == TemplateSyntax.Angular && ReadsAngularsOwn()) continue;
                     Advance(1);
                     continue;
                 }
@@ -280,6 +323,29 @@ public sealed class HtmlPage
                 if (!EndTagMayBeLeftOut.Contains(element.Name)) _page._neverClosed.Add(new NeverClosed(element, null, _line));
 
             return _page;
+        }
+
+        /// <summary>Reads past what only an Angular template has in its text: {{ a value }}, and the start or the end of a block.</summary>
+        private bool ReadsAngularsOwn()
+        {
+            if (StartsWith("{{"))
+            {
+                SkipPast("}}", 2);
+                return true;
+            }
+
+            if (text[_at] == '@' && AngularBlock().Match(text, _at) is { Success: true } block)
+            {
+                _blocks.Add((_at, block.Groups["kind"].Value is not ("for" or "switch")));
+                Advance(block.Length);
+                return true;
+            }
+
+            if (text[_at] != '}' || _blocks.Count == 0) return false;
+
+            _blocks.RemoveAt(_blocks.Count - 1);
+            Advance(1);
+            return true;
         }
 
         private void AddText(string written)
@@ -318,7 +384,8 @@ public sealed class HtmlPage
         {
             var start = _at;
             while (_at < text.Length && !char.IsWhiteSpace(text[_at]) && text[_at] is not ('/' or '>')) Advance(1);
-            return text[start.._at].ToLowerInvariant();
+            var written = text[start.._at];
+            return syntax == TemplateSyntax.Vue && char.IsAsciiLetterUpper(written[0]) ? written : written.ToLowerInvariant();
         }
 
         private void SkipSpaces()
@@ -400,12 +467,16 @@ public sealed class HtmlPage
 
             if (!insideForeign) EndWhatThisStartEnds(name, line);
 
-            var element = new HtmlElement { Name = name, Attributes = attributes, Line = line, Parent = _open.LastOrDefault(), WrittenSelfClosing = selfClosing };
+            var element = new HtmlElement
+            {
+                Name = name, Attributes = attributes, Line = line, Parent = _open.LastOrDefault(), WrittenSelfClosing = selfClosing,
+                BlocksOnACondition = _blocks.Where(block => block.MayNotBeDrawn).Select(block => block.Start).ToList(),
+            };
             element.Parent?.Children.Add(element);
             _page._elements.Add(element);
 
             // In SVG and MathML a / at the end of a tag closes it; in HTML it is ignored, so a div written <div/> is left open. A
-            // Vue template closes any element written so, and an Angular one a custom element - a component.
+            // Vue template closes any element written so, and an Angular one an element HTML does not have - a component.
             if (VoidElements.Contains(name) || selfClosing && (insideForeign || name is "svg" or "math" || ClosesItself(name))) return;
 
             _open.Add(element);

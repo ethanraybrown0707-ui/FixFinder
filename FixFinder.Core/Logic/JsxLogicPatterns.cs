@@ -2,6 +2,7 @@ using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Checking;
+using FixFinder.Core.Execution;
 using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Logic;
@@ -47,9 +48,12 @@ public static partial class JsxLogicPatterns
     public static JsxRead ReadOf(SourceFile source) =>
         ReadBefore.GetValue(source, file => JsxReader.Read(string.Join("\n", file.Lines), JsxReader.IsTsx(file.Path)));
 
-    /// <summary>Whether the file has JSX in it - a .jsx or .tsx file, or JavaScript with a tag written in it to its end.</summary>
+    /// <summary>
+    /// Whether the file has JSX in it - a .jsx or .tsx file, or JavaScript with a tag written in it to its end. TypeScript takes
+    /// JSX only in a .tsx file: in a .ts one, the &lt;T&gt; of a generic function is no tag.
+    /// </summary>
     public static bool HoldsJsx(SourceFile source) =>
-        JsxReader.IsJsx(source.Path) || (source.Lines.Any(line => line.Contains('<')) && ReadOf(source).HasATagWritten);
+        JsxReader.IsJsx(source.Path) || (!TypeScriptCheck.IsTypeScript(source.Path) && source.Lines.Any(line => line.Contains('<')) && ReadOf(source).HasATagWritten);
 
     private static IEnumerable<LogicFinding> Said(string id, SourceFile source, Func<JsxProblem, bool> isItsOwn) =>
         ReadOf(source).Problems.Where(isItsOwn).Select(problem => new LogicFinding(id, LineOf(problem, source), MessageOf(problem), null));

@@ -37,12 +37,36 @@ public static partial class AngularLogicPatterns
             {
                 if (AngularComponents.FileNamed(resource, source.Path) is not { } file || File.Exists(file)) continue;
 
+                // Where a build of the project's own makes the .css from the .scss beside it, the .css is not there until it has run.
+                var beside = resource.IsTemplate ? null : StyleSourceBeside(file);
+                if (beside is not null && !IsBuiltByAngularCli(source.Path)) continue;
+
                 var kind = resource.IsTemplate ? "template" : "stylesheet";
                 yield return new LogicFinding(id, resource.Line,
                     $"`{resource.Address}`, the {kind} `{component.ClassName}` names on line {resource.Line}, is not there - Angular finds it from the folder " +
-                    $"of `{Path.GetFileName(source.Path)}`, and its compiler stops, unable to find the {kind} file, so the app is not built", null);
+                    $"of `{Path.GetFileName(source.Path)}`, and its compiler stops with error NG2008, \"Could not find {kind} file '{resource.Address}'.\", so the " +
+                    $"app is not built{(beside is null ? "" : $". `{Path.GetFileName(beside)}` is there beside it: name that one, as Angular's own build compiles it")}", null);
             }
         }
+    }
+
+    private static readonly string[] StyleSourceEndings = [".scss", ".sass", ".less"];
+
+    /// <summary>The stylesheet of the same name, beside a .css that is not there, that a .css can be made from - or null when there is none.</summary>
+    private static string? StyleSourceBeside(string missing) =>
+        !missing.EndsWith(".css", StringComparison.OrdinalIgnoreCase) ? null
+            : StyleSourceEndings.Select(ending => Path.ChangeExtension(missing, ending)).FirstOrDefault(File.Exists);
+
+    /// <summary>Whether a folder above the file, up to the project's .git, holds an angular.json - the Angular CLI's, which reads each stylesheet a component names as it is.</summary>
+    private static bool IsBuiltByAngularCli(string path)
+    {
+        for (var folder = new FileInfo(path).Directory; folder is not null; folder = folder.Parent)
+        {
+            if (File.Exists(Path.Combine(folder.FullName, "angular.json"))) return true;
+            if (Directory.Exists(Path.Combine(folder.FullName, ".git"))) return false;
+        }
+
+        return false;
     }
 
     /// <summary>Two attributes written with * on one element: Angular makes a template of the element for one, and allows only one.</summary>
@@ -111,7 +135,9 @@ public static partial class AngularLogicPatterns
 
             yield return new LogicFinding(id, ngFor.Line,
                 $"`*ngFor=\"{loop.Trim()}\"` uses `in`, and Angular's *ngFor goes through a list with `of`: `let {written.Groups["item"].Value} of ...` - with `in` it " +
-                $"looks for an input named ngForIn, and its compiler reports \"Can't bind to 'ngForIn' since it isn't a known property of '{element.Name}'\"", null);
+                "gives an input named ngForIn, which NgFor does not have, so no directive takes the element's template and the list is not drawn at all. In a " +
+                "standalone component Angular's compiler warns, NG8116, \"A structural directive `ngForIn` was used in the template without a corresponding " +
+                "import in the component.\"; in a component an NgModule declares, it says nothing", null);
         }
     }
 

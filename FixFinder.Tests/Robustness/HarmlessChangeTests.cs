@@ -128,7 +128,7 @@ public class HarmlessChangeTests : IDisposable
         ".ml" => "(* a comment added above the program *)",
         // A stylesheet's // is no comment: browsers read it as part of the selector after it, and skip that rule.
         ".css" => "/* a comment added above the program */",
-        ".html" or ".htm" => "<!-- a comment added above the program -->",
+        ".html" or ".htm" or ".vue" => "<!-- a comment added above the program -->",
         _ => "// a comment added above the program",
     };
 

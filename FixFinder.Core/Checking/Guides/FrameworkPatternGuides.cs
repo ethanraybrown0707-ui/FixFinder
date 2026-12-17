@@ -245,9 +245,10 @@ internal static class FrameworkPatternGuides
         GuideFor(["vue-prop-changed"], "A prop changed by the component given it",
             "A component's props are given to it by the component that draws it, and flow only one way, down: the component " +
             "given them reads them and never changes them. Vue's documentation calls this one-way data flow.",
-            "While you develop, Vue warns, and in script setup the props are read-only, so the change is not made. In the built " +
-            "app the change is made, but only in this component - the parent still has its own value, and the next time it " +
-            "changes it, the component's change is lost.",
+            "Through this, in the Options API, Vue refuses the change - it warns, and the assignment stops with a TypeError, in " +
+            "the built app too. In script setup the props are read-only while you develop, so Vue warns and leaves the prop as " +
+            "it was; the built app makes the change, but only in this component - the parent still has its own value, and the " +
+            "next time it changes it, the component's change is lost.",
             "Ask the parent to change it, by emitting an event it listens for - or, when the component only needs its own copy " +
             "to change, copy the prop into state of its own, with ref, and change that.",
             """
@@ -351,9 +352,10 @@ internal static class FrameworkPatternGuides
 
         GuideFor(["angular-ngfor-in"], "*ngFor written with in",
             "*ngFor goes through a list with of, as JavaScript's for...of does: let task of tasks. Written with in, Angular reads " +
-            "it as an input of its own named ngForIn, which no element has.",
-            "Angular's compiler stops with \"Can't bind to 'ngForIn' since it isn't a known property of\" the element, and the " +
-            "app is not built.",
+            "it as an input named ngForIn, which NgFor does not have, so NgFor does not take the element at all.",
+            "Nothing is drawn for the list - not one item. In a standalone component Angular's compiler warns, NG8116, that a " +
+            "structural directive ngForIn was used without a corresponding import; in a component an NgModule declares, it " +
+            "says nothing, and the list is simply missing.",
             "Write of in place of in.",
             """
             <ul>
@@ -373,8 +375,8 @@ internal static class FrameworkPatternGuides
         GuideFor(["angular-selector-used-twice"], "Two components given one selector",
             "A component's selector is the tag that draws it - app-header draws the component whose selector it is. Two " +
             "components are given the same one, so a tag of that name matches both.",
-            "Where both are available to one template, Angular finds two components for one element and stops with error " +
-            "NG0300, that multiple components match it.",
+            "Where both are available to one template, Angular finds two components for one element, and its compiler stops with " +
+            "error NG8023, \"Multiple components match node with tagname\" and the selector, so the app is not built.",
             "Give each component a selector of its own, and use the new one where that component is meant to be drawn.",
             ""),
 
@@ -385,7 +387,7 @@ internal static class FrameworkPatternGuides
             "the same thing, for the same screen sizes and states, clash: the order they are written in the class attribute " +
             "does not decide which wins, the order of Tailwind's own stylesheet does.",
             "Only one of them has any effect, and which one is not the one written last - changing the order in the attribute " +
-            "changes nothing. Tailwind CSS IntelliSense reports it as a CSS conflict.",
+            "changes nothing. Tailwind CSS IntelliSense's cssConflict check, on unless it is switched off, reports it.",
             "Keep the one you mean and take out the other. For a different value at another size or state, write the prefix " +
             "on it - md:, hover: - so they no longer clash.",
             """

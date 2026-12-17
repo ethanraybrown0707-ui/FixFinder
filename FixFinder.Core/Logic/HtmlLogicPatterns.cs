@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FixFinder.Core.Checking;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Web;
@@ -17,7 +18,7 @@ namespace FixFinder.Core.Logic;
 /// The checks of a whole page are made only of a file with an html, head or body tag - not of a part of a page, kept to be
 /// put into another.
 /// </remarks>
-public static class HtmlLogicPatterns
+public static partial class HtmlLogicPatterns
 {
     private static readonly IReadOnlySet<string> PageFiles = CodePattern.Files(".html", ".htm");
 
@@ -198,12 +199,37 @@ public static class HtmlLogicPatterns
         {
             if (element.Attribute("id") is not { Length: > 0 } name) continue;
             if (first.TryAdd(name, element)) continue;
+            if (DrawnOneOrTheOther(page, first[name], element)) continue;
 
             yield return new LogicFinding(id, element.Line,
                 $"the id `{name}` is already used on line {first[name].Line} - an id must belong to one element only, and getElementById, " +
                 $"a <label for=\"{name}\"> and a link to #{name} find only the first", null);
         }
     }
+
+    /// <summary>
+    /// Whether a template may draw one of two elements without the other: each is in a part of its own with a condition on it -
+    /// v-if, v-else, *ngIf, @if (...) { }, @else { } - that the other is not in.
+    /// </summary>
+    private static bool DrawnOneOrTheOther(HtmlPage page, HtmlElement one, HtmlElement other)
+    {
+        if (page.Syntax == TemplateSyntax.Html) return false;
+
+        static bool HasACondition(HtmlElement element) => element.Attributes.Any(attribute => attribute.Name is "v-if" or "v-else-if" or "v-else" or "*ngif");
+        static List<object> ConditionsOn(HtmlElement element) =>
+            [.. element.Ancestors().Prepend(element).Where(HasACondition), .. element.BlocksOnACondition.Cast<object>()];
+        var (onOne, onOther) = (ConditionsOn(one), ConditionsOn(other));
+        return onOne.Except(onOther).Any() && onOther.Except(onOne).Any();
+    }
+
+    /// <summary>
+    /// Whether an element may be given attributes not written on it: by Vue's v-bind="..." with a whole object of them, or, as
+    /// the one element a Vue component's template holds, by the component's parent, whose attributes Vue passes on to it.
+    /// </summary>
+    private static bool MayBeGivenMore(HtmlPage page, HtmlElement element) =>
+        page.Syntax == TemplateSyntax.Vue &&
+        (element.Has("v-bind") || element.Parent is null && (element.Attributes.Any(attribute => attribute.Name is "v-if" or "v-else-if" or "v-else") ||
+                                                              page.Elements.Count(each => each.Parent is null) == 1));
 
     /// <summary>
     /// A label whose for names an id no element in the page has, so it is joined to nothing. Only of a whole page: a part of
@@ -264,8 +290,8 @@ public static class HtmlLogicPatterns
 
             if (parent?.Name is "ul" or "ol" or "menu" or "template") continue;
             if (parent is null && !page.IsWholePage) continue;
-            // A custom element - a component's, or one with a shadow root - may put what is written in it inside a list of its own.
-            if (parent is not null && parent.Name.Contains('-', StringComparison.Ordinal)) continue;
+            // A component, or a custom element with a shadow root, may put what is written in it inside a list of its own.
+            if (parent is not null && IsComponent(parent)) continue;
 
             yield return new LogicFinding(id, item.Line,
                 $"this list item is inside {(parent is null ? "no element at all" : $"a `<{parent.Name}>`")}, not a `<ul>` or an `<ol>`, " +
@@ -297,7 +323,7 @@ public static class HtmlLogicPatterns
         foreach (var element in page.Elements)
         {
             var isImage = element.Name == "img" || element.Name == "input" && element.Attribute("type")?.Trim().Equals("image", StringComparison.OrdinalIgnoreCase) == true;
-            if (!isImage || element.HasOrBinds("alt") || NamedOtherwise(element)) continue;
+            if (!isImage || element.HasOrBinds("alt") || NamedOtherwise(element) || MayBeGivenMore(page, element)) continue;
 
             yield return new LogicFinding(id, element.Line,
                 $"this {(element.Name == "img" ? "image" : "image button")} has no alt text, so a screen reader cannot say what it shows" + UnlessAScript(page, "gives it some"), null);
@@ -306,11 +332,16 @@ public static class HtmlLogicPatterns
 
     /// <summary>
     /// Whether an element is given a name another way: aria-label, aria-labelledby or title, not empty - or one of them set by a
-    /// framework's binding, :aria-label or [attr.aria-label], to what the page works out as it runs.
+    /// framework's binding, :aria-label or [attr.aria-label], to what the page works out as it runs. A tooltip a directive puts on
+    /// the element - Vue's v-tooltip, Angular Material's matTooltip - may be read out for it, and is taken to be.
     /// </summary>
     private static bool NamedOtherwise(HtmlElement element) =>
         element.Attribute("aria-label")?.Trim().Length > 0 || element.Attribute("aria-labelledby")?.Trim().Length > 0 || element.Attribute("title")?.Trim().Length > 0 ||
-        element.Binds("aria-label") || element.Binds("aria-labelledby") || element.Binds("title");
+        element.Binds("aria-label") || element.Binds("aria-labelledby") || element.Binds("title") ||
+        element.Attributes.Any(attribute => TooltipDirective().IsMatch(attribute.Name));
+
+    [GeneratedRegex(@"^(?:v-(?:\w+-)?tooltip\b|\[?(?:mat|ngb|nz|p)-?tooltip\]?$)")]
+    private static partial Regex TooltipDirective();
 
     /// <summary>
     /// A form control - a text box, a checkbox, a list, a text area - with no label: none around it, none for its id, and no
@@ -328,16 +359,24 @@ public static class HtmlLogicPatterns
         foreach (var control in page.Elements)
         {
             if (Kind(control) is not { } kind || control.Binds("type")) continue;
-            if (NamedOtherwise(control) || control.Ancestors().Any(above => above.Name == "label")) continue;
+            if (NamedOtherwise(control) || MayBeGivenMore(page, control) || control.Ancestors().Any(above => above.Name == "label" || LabelsWhatItHolds(above))) continue;
             if (control.Attribute("id") is { Length: > 0 } controlId && labelled.Contains(controlId)) continue;
             if (control.Binds("id") && labelled.Count > 0 || labelsBound && control.HasOrBinds("id")) continue;
 
             yield return new LogicFinding(id, control.Line,
-                (control.Attribute("placeholder")?.Trim().Length > 0
+                (control.Attribute("placeholder")?.Trim().Length > 0 || control.Binds("placeholder")
                     ? $"this {kind} has no label, only a placeholder - which goes from the screen as soon as something is typed, leaving nothing there to say what it is for"
                     : $"this {kind} has no label, so a screen reader cannot say what it is for") + UnlessAScript(page, "gives it one"), null);
         }
     }
+
+    /// <summary>
+    /// Whether a component labels the control written inside it: Angular Material's mat-form-field with a mat-label in it, or
+    /// one that is given a label, or is named for one.
+    /// </summary>
+    private static bool LabelsWhatItHolds(HtmlElement element) =>
+        IsComponent(element) && (element.HasOrBinds("label") || element.Name.Contains("label", StringComparison.OrdinalIgnoreCase) ||
+                                 element.Name == "mat-form-field" && element.Descendants().Any(inside => inside.Name == "mat-label"));
 
     /// <summary>What a control is, said for someone new to it - or null for an element that is not a control a label is for.</summary>
     private static string? Kind(HtmlElement element) => element.Name switch
@@ -361,8 +400,9 @@ public static class HtmlLogicPatterns
 
     /// <summary>
     /// Whether an element has something a screen reader can say for it: text, an image with alt text, an SVG with a title, or a
-    /// name given another way. Text a framework puts in as the page runs - v-html, [innerHTML] - and a component or a custom
-    /// element inside it, which draws what is not written here, may give it one, and are taken to.
+    /// name given another way. Text a framework puts in as the page runs - v-html, [innerHTML] - a slot, filled by whoever uses
+    /// the component, and a component or a custom element inside it, which draws what is not written here, may give it one, and
+    /// are taken to.
     /// </summary>
     private static bool HasName(HtmlElement element)
     {
@@ -374,7 +414,7 @@ public static class HtmlLogicPatterns
             inside.Name == "img" && (inside.Attribute("alt")?.Trim().Length > 0 || inside.Binds("alt")) ||
             inside.Name == "svg" && (NamedOtherwise(inside) || inside.Children.Any(child => child.Name == "title" && child.Text.Trim().Length > 0)) ||
             inside.Name != "img" && NamedOtherwise(inside) ||
-            FilledAsThePageRuns(inside) || IsComponent(inside));
+            FilledAsThePageRuns(inside) || inside.Name == "slot" || IsComponent(inside));
     }
 
     /// <summary>Whether a framework fills the element's text as the page runs: Vue's v-html and v-text, Angular's [innerHTML], [innerText] and [textContent].</summary>
@@ -386,26 +426,7 @@ public static class HtmlLogicPatterns
     /// content is drawn from elsewhere, not written here.
     /// </summary>
     private static bool IsComponent(HtmlElement element) =>
-        !HtmlElementNames.Contains(element.Name) && !element.Ancestors().Any(above => above.Name is "svg" or "math") && element.Name is not ("svg" or "math");
-
-    /// <summary>
-    /// The elements of the HTML standard's index of elements, with those it lists as obsolete that browsers still read - every
-    /// name a page's own element can have; any other is a component or a custom element.
-    /// </summary>
-    private static readonly HashSet<string> HtmlElementNames = new(StringComparer.Ordinal)
-    {
-        "a", "abbr", "address", "area", "article", "aside", "audio", "b", "base", "bdi", "bdo", "blockquote", "body", "br", "button",
-        "canvas", "caption", "cite", "code", "col", "colgroup", "data", "datalist", "dd", "del", "details", "dfn", "dialog", "div", "dl",
-        "dt", "em", "embed", "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header",
-        "hgroup", "hr", "html", "i", "iframe", "img", "input", "ins", "kbd", "label", "legend", "li", "link", "main", "map", "mark",
-        "menu", "meta", "meter", "nav", "noscript", "object", "ol", "optgroup", "option", "output", "p", "picture", "pre", "progress",
-        "q", "rp", "rt", "ruby", "s", "samp", "script", "search", "section", "select", "selectedcontent", "slot", "small", "source", "span",
-        "strong", "style", "sub", "summary", "sup", "table", "tbody", "td", "template", "textarea", "tfoot", "th", "thead", "time",
-        "title", "tr", "track", "u", "ul", "var", "video", "wbr",
-        "acronym", "applet", "basefont", "bgsound", "big", "blink", "center", "dir", "font", "frame", "frameset", "image", "isindex",
-        "keygen", "listing", "marquee", "menuitem", "multicol", "nextid", "nobr", "noembed", "noframes", "param", "plaintext", "rb",
-        "rtc", "spacer", "strike", "tt", "xmp",
-    };
+        !HtmlPage.HtmlElementNames.Contains(element.Name) && !element.Ancestors().Any(above => above.Name is "svg" or "math") && element.Name is not ("svg" or "math");
 
     /// <summary>A button with nothing a screen reader can say for it - an icon button with no label - so all it can say is that it is a button.</summary>
     private static IEnumerable<LogicFinding> ButtonWithoutText(string id, SourceFile source)
@@ -417,7 +438,7 @@ public static class HtmlLogicPatterns
             var isButton = element.Name == "button" ||
                            element.Name == "input" && element.Attribute("type")?.Trim().Equals("button", StringComparison.OrdinalIgnoreCase) == true &&
                            !(element.Attribute("value")?.Trim().Length > 0 || element.Binds("value"));
-            if (!isButton || HasName(element)) continue;
+            if (!isButton || HasName(element) || MayBeGivenMore(page, element)) continue;
 
             yield return new LogicFinding(id, element.Line,
                 "this button has no text, so a screen reader can say only that it is a button, not what it does" + UnlessAScript(page, "gives it some"), null);
@@ -431,7 +452,7 @@ public static class HtmlLogicPatterns
 
         foreach (var link in page.Elements.Where(IsLink))
         {
-            if (HasName(link)) continue;
+            if (HasName(link) || MayBeGivenMore(page, link)) continue;
             yield return new LogicFinding(id, link.Line, "this link has no text, so a screen reader cannot say where it goes" + UnlessAScript(page, "gives it some"), null);
         }
     }
@@ -611,15 +632,25 @@ public static class HtmlLogicPatterns
 
         foreach (var element in page.Elements)
         {
-            if (element.Attributes.FirstOrDefault(attribute => attribute.Name == "onclick" || attribute.Listens == "click") is not { } clicked) continue;
+            if (element.Attributes.FirstOrDefault(attribute => (attribute.Name == "onclick" || attribute.Listens == "click") && !OnlyStopsTheClick(attribute)) is not { } clicked) continue;
             if (element.Name is "a" or "area" or "button" or "input" or "select" or "textarea" or "summary" or "details" or "label" or "option" or "body" or "html") continue;
             if (element.HasOrBinds("tabindex") || Focusable(element) || IsComponent(element)) continue;
+            // One whose template listens for keys too may be given its tabindex by a directive on it, written elsewhere.
+            if (element.Attributes.Any(attribute => attribute.Listens?.StartsWith("key", StringComparison.Ordinal) == true)) continue;
 
             yield return new LogicFinding(id, clicked.Line,
                 $"this `<{element.Name}>` does something when clicked, but the Tab key never reaches it and Enter never presses it - someone using the " +
                 $"keyboard cannot use it; a `<button>` can be clicked, reached and pressed, with nothing more written", null);
         }
     }
+
+    /// <summary>Whether a click is listened for only to keep it from the elements around: Vue's @click.stop with nothing to do or a noop, or stopPropagation() alone.</summary>
+    private static bool OnlyStopsTheClick(HtmlAttribute click) =>
+        click.Listens is not null && string.IsNullOrWhiteSpace(click.Value) ||
+        click.Value is { } action && StopsOnly().IsMatch(action);
+
+    [GeneratedRegex(@"^\s*(?:noop|\$?event\s*\.\s*(?:stopPropagation|preventDefault)\s*\(\s*\))\s*;?\s*$")]
+    private static partial Regex StopsOnly();
 
     /// <summary>The nearest name of a set to one written - by edits, one letter at a time - when it is within three edits.</summary>
     private static string? Nearest(string written, IEnumerable<string> names)

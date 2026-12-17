@@ -104,12 +104,14 @@ public static partial class TailwindLogicPatterns
             foreach (var clash in known.GroupBy(each => (each.Variants, each.Properties)).Where(group => group.Count() > 1))
             {
                 var classes = clash.Select(each => $"`{each.Written}`").ToList();
+                var others = clash.Skip(1).Select(each => $"'{each.Written}'").ToList();
                 var under = clash.Key.Variants.Length == 0 ? "" : $", under the same `{clash.Key.Variants.TrimEnd('!')}`{(clash.Key.Variants.EndsWith('!') ? " and !" : "")},";
                 var properties = clash.Key.Properties!.Split(' ');
                 yield return new LogicFinding(id, list.Line,
                     $"{Listed(classes)} are all on this `<{list.Element}>`{under} and each sets {Listed(properties)} - so only one of them applies, and " +
                     "which one is decided by where Tailwind writes each in its stylesheet, not by their order here: moving one to the end of the class " +
-                    "changes nothing. Tailwind CSS IntelliSense's cssConflict check reports such a pair. Keep the one that is meant", null);
+                    "changes nothing. Tailwind CSS IntelliSense's cssConflict check reports it: " +
+                    $"\"'{clash.First().Written}' applies the same CSS properties as {Listed(others)}.\" Keep the one that is meant", null);
             }
         }
     }

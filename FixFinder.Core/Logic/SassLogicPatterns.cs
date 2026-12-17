@@ -311,7 +311,7 @@ public static class SassLogicPatterns
         {
             var url = loaded.Load.Url;
             var relative = url.StartsWith("./", StringComparison.Ordinal) || url.StartsWith("../", StringComparison.Ordinal);
-            if (!relative && SassModules.PackagesNear(read.File)) continue;
+            if (!relative && (SassModules.PackagesNear(read.File) || SassModules.NamesAPackage(url, read.File))) continue;
 
             var candidates = SassModules.Candidates(url, read.File);
             if (candidates.Count == 0) continue;

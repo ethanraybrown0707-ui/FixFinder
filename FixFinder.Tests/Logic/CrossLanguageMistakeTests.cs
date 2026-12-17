@@ -98,6 +98,7 @@ public class CrossLanguageMistakeTests : IDisposable
     [InlineData("Main.java", "logic-odd-test-negative", "class Main {\n    void run(int[] xs) {\n        for (int i = 0; i < xs.length; i++) {\n            if (i % 2 == 1) { }\n        }\n    }\n}\n")]
     [InlineData("app.js", "logic-odd-test-negative", "const xs = [1];\nconsole.log(xs.length % 2 === 1);\n")]
     [InlineData("main.c", "logic-odd-test-negative", "unsigned int n = 5;\nint odd(void) { return n % 2 == 1; }\n")]
+    [InlineData("app.js", "logic-odd-test-negative", "const parts = 'a|b|c'.split('|');\nconst shown = parts.map((part, index) => {\n    if (index % 2 === 1) return part.toUpperCase();\n    return part;\n});\nconsole.log(shown);\n")]
     [InlineData("main.rs", "logic-rust-odd-test-negative", "fn odd(n: usize) -> bool {\n    n % 2 == 1\n}\n")]
     [InlineData("main.go", "logic-go-odd-test-negative", "package main\n\nfunc f(xs []int) {\n\tfor i := range xs {\n\t\tif i%2 == 1 {\n\t\t\txs[i] = 0\n\t\t}\n\t}\n}\n")]
     [InlineData("Main.java", "logic-odd-test-negative", "class Main {\n    boolean odd(int n) { return n % 2 != 0; }\n}\n")]

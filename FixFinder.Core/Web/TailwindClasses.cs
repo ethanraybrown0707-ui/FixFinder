@@ -183,7 +183,7 @@ public static partial class TailwindClasses
     [GeneratedRegex(@"""(?:tailwindcss|@tailwindcss/[\w-]+)""\s*:")]
     private static partial Regex TailwindInPackage();
 
-    [GeneratedRegex(@"@import\s+(?:url\()?\s*[""']tailwindcss[""']|@tailwind\s+(?:base|components|utilities)\b")]
+    [GeneratedRegex(@"@import\s+(?:url\()?\s*[""']tailwindcss(?:/[\w./-]+)?[""']|@tailwind\s+(?:base|components|utilities)\b")]
     private static partial Regex TailwindInStylesheet();
 
     /// <summary>

@@ -241,6 +241,10 @@ internal sealed partial class ReactCode
 {
     public required JsxRead Read { get; init; }
     public required string Text { get; init; }
+
+    /// <summary>The same JavaScript with its strings, comments and template text left in, each character where <see cref="Text"/> has it.</summary>
+    public required string Written { get; init; }
+
     public required IReadOnlyList<CodeRange> Ranges { get; init; }
     private readonly List<int> _lineStarts = [0];
 
@@ -256,7 +260,7 @@ internal sealed partial class ReactCode
         if (read.Expressions.Count == 0 || JsxLogicPatterns.AsJavaScript(source) is not { } javaScript || LogicLines.Of(javaScript) is not { } lines) return null;
 
         var text = string.Join("\n", CodeText.MaskAll(lines, Syntax.CLike, templateStrings: true));
-        var code = new ReactCode { Read = read, Text = text, Ranges = RangesOf(text) };
+        var code = new ReactCode { Read = read, Text = text, Written = string.Join("\n", lines), Ranges = RangesOf(text) };
         for (var at = 0; at < text.Length; at++)
             if (text[at] == '\n') code._lineStarts.Add(at + 1);
         return code;
@@ -273,6 +277,25 @@ internal sealed partial class ReactCode
     /// <summary>The innermost function around <paramref name="at"/>, or null at the file's top level.</summary>
     public CodeRange? FunctionAround(int at) =>
         Ranges.Where(range => range.Kind == RangeKind.Function && range.Start <= at && at < range.End).MaxBy(range => range.Start);
+
+    /// <summary>
+    /// The component or hook that draws what is written at <paramref name="at"/> - the innermost one around it, through the
+    /// functions it passes to others - or null when there is none, or when useMemo or useCallback is given the function there,
+    /// and so keeps what it makes from draw to draw.
+    /// </summary>
+    public CodeRange? DrawnBy(int at)
+    {
+        foreach (var function in Functions.Where(range => range.Start <= at && at < range.End).OrderByDescending(range => range.Start))
+        {
+            if (function.IsComponentOrHook) return function;
+            if (KeptCallOpen().IsMatch(Text[Math.Max(0, function.Begins - 40)..function.Begins])) return null;
+        }
+
+        return null;
+    }
+
+    [GeneratedRegex(@"\b(?:useMemo|useCallback)\s*\(\s*$")]
+    private static partial Regex KeptCallOpen();
 
     /// <summary>Whether a component or a hook holds the function, however deep inside it.</summary>
     public bool IsInsideComponentOrHook(CodeRange function) =>
@@ -300,11 +323,53 @@ internal sealed partial class ReactCode
                 depth--;
             }
             else if (depth == 0 && character is ';' or ',') return null;
+            else if (depth == 0 && character == '\n' && StatementEndsAt(before)) return null;
             else if (depth == 0 && character is '&' or '|' or '?' && Text[before - 1] == character) return new string(character, 2);
             else if (depth == 0 && character == '?' && Text[before + 1] is not ('.' or '?')) return "?";
         }
 
         return null;
+    }
+
+    private static readonly HashSet<string> WordsBeforeAValue = new(StringComparer.Ordinal)
+        { "return", "typeof", "new", "await", "yield", "in", "of", "instanceof", "void", "delete", "case", "else", "do", "extends", "default", "as", "satisfies" };
+
+    private static readonly HashSet<string> WordsBetweenValues = new(StringComparer.Ordinal) { "in", "of", "instanceof", "as", "satisfies" };
+
+    /// <summary>
+    /// Whether JavaScript ends a statement at the line's end at <paramref name="lineEnd"/> though no ; is written there: the
+    /// line ends with a value, and the next begins with what cannot go on from one - a name, a string, a { or a !.
+    /// </summary>
+    private bool StatementEndsAt(int lineEnd)
+    {
+        var last = lineEnd;
+        while (last >= 0 && char.IsWhiteSpace(Text[last])) last--;
+        var next = lineEnd;
+        while (next < Text.Length && char.IsWhiteSpace(Text[next])) next++;
+        if (last < 0 || next >= Text.Length) return false;
+
+        // Where Text has only blanks, what is written there says whether a regular expression is, rather than a comment.
+        var blanked = Written[(last + 1)..lineEnd].TrimStart();
+        var endsWithAPattern = blanked.StartsWith('/') && !blanked.StartsWith("//", StringComparison.Ordinal) && !blanked.StartsWith("/*", StringComparison.Ordinal);
+        var endsWithAValue = endsWithAPattern || Text[last] switch
+        {
+            ')' or ']' or '}' or '"' or '\'' or '`' => true,
+            '+' or '-' => last > 0 && Text[last - 1] == Text[last],
+            var character => CodeText.IsWordChar(character) && !WordsBeforeAValue.Contains(WordAround(last)),
+        };
+        if (!endsWithAValue) return false;
+
+        return Text[next] is '{' or '~' or '@' or '#' or '"' or '\'' || Text[next] == '!' && !Text.AsSpan(next).StartsWith("!=") ||
+               CodeText.IsWordChar(Text[next]) && !WordsBetweenValues.Contains(WordAround(next));
+    }
+
+    /// <summary>The whole word the character at <paramref name="at"/> is in.</summary>
+    private string WordAround(int at)
+    {
+        var (start, end) = (at, at + 1);
+        while (start > 0 && CodeText.IsWordChar(Text[start - 1])) start--;
+        while (end < Text.Length && CodeText.IsWordChar(Text[end])) end++;
+        return Text[start..end];
     }
 
     /// <summary>
