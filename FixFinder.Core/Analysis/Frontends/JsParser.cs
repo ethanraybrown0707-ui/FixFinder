@@ -228,7 +228,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             case "var" or "let" or "const" when start.Kind == JsTokenKind.Keyword || start.Text == "var":
                 if (start.Text == "let" && !(At(1) is { Kind: JsTokenKind.Identifier or JsTokenKind.Keyword } || IsAhead(1, "[") || IsAhead(1, "{"))) break;
                 _at++;
-                var declarations = Declarations(span, constant: start.Text == "const");
+                var declarations = Declarations(span, constant: start.Text == "const", wholeFunction: start.Text == "var");
                 EndStatement();
                 return declarations;
 
@@ -515,7 +515,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         return IsPunctuator(at, "}") ? keys : null;
     }
 
-    private List<Stmt> Declarations(SourceSpan span, bool constant)
+    private List<Stmt> Declarations(SourceSpan span, bool constant, bool wholeFunction = false)
     {
         var statements = new List<Stmt>();
 
@@ -541,7 +541,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             var declared = Declare(Take().Text);
             var initial = Eat("=") ? Assignment() : new Literal(From(start), LiteralKind.Null, NothingKind.Undefined);
-            statements.Add(new Declare(From(start), declared, IrType.Unknown, initial));
+            statements.Add(new Declare(From(start), declared, IrType.Unknown, initial) { WholeFunction = wholeFunction });
             if (constant && AtTopLevel && Required(initial) is (var specifier, var part)) _imports.Add(new ModuleImport(declared, specifier, part));
             if (_at == mark) _at++;
         }
@@ -613,7 +613,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             }
 
             _at = save;
-            setup.AddRange(declaring ? Declarations(span, constant: start.Text == "const") : [new Evaluate(span, Expression())]);
+            setup.AddRange(declaring ? Declarations(span, constant: start.Text == "const", wholeFunction: start.Text == "var") : [new Evaluate(span, Expression())]);
         }
 
         Expect(";");

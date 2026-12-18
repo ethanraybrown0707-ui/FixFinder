@@ -130,4 +130,19 @@ public class ClassTooBigTests : IDisposable
         Assert.Single(ClassTooBig.Find(program, Path.Combine(_temp.Path, fileName)));
         Assert.Empty(ClassTooBig.Find(program, Path.Combine(_temp.Path, "main.js")));
     }
+
+    /// <summary>
+    /// A C struct is read with no place of its own. Looking for its file threw, which stopped the whole reading of a C
+    /// program's values, so every finding the analyses had made for a program with a struct was lost.
+    /// </summary>
+    [Fact]
+    public async Task ACStructWithNoPlaceOfItsOwnIsLeftAloneWithoutStoppingTheCheck()
+    {
+        const string code = "struct node { int value; struct node *next; };\n\nint first(struct node *list) {\n    return list->value;\n}\n";
+        var program = await ReadAsync("main.c", code);
+
+        Assert.NotNull(program);
+        Assert.Contains(program!.Classes, type => type.Name == "node");
+        Assert.Empty(ClassTooBig.Find(program, Path.Combine(_temp.Path, "main.c")));
+    }
 }

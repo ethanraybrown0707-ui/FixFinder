@@ -17,7 +17,7 @@ public static partial class AbstractChecks
     public const string FoundBy = "abstract interpretation";
 
     /// <summary>How many times the functions' summaries are worked out again from each other's; enough for a chain of calls.</summary>
-    private const int SummaryRounds = 3;
+    internal const int SummaryRounds = 3;
 
     /// <param name="cache">
     /// What earlier checks found in each function. A function whose code, and the code it depends on, is unchanged keeps
@@ -50,6 +50,12 @@ public static partial class AbstractChecks
         // Built once for the program: which functions are written inside which is a fact about the whole program, and
         // working it out for each function separately reads the whole program once per function.
         var nesting = new Nesting(program);
+
+        // The program's own functions that give back a file they have just opened, so a call to one opens a file at the caller.
+        var openers = program.AllFunctions
+            .Select(function => (Function: function, Opener: Protocols.OpenerOf(function, program.Language)))
+            .Where(each => each.Opener is not null)
+            .ToDictionary(each => each.Function, each => each.Opener!, (IEqualityComparer<IrFunction>)ReferenceEqualityComparer.Instance);
 
         var functions = program.AllFunctions.Select(function =>
         {
@@ -112,6 +118,7 @@ public static partial class AbstractChecks
             {
                 PromiseOf = promises.GetValueOrDefault,
                 FollowedThoughDecorated = declared.OnlyContractDecorators,
+                Openers = openers,
             }.Run();
 
             var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source, following) : local;
@@ -135,6 +142,9 @@ public static partial class AbstractChecks
         findings.AddRange(OverwrittenBeforeRead.Find(program,
             functions.Select(f => (f.Function, f.Graph, f.Evaluator.Locals ?? (IReadOnlySet<string>)new HashSet<string>())),
             source, "following each value a variable is given to where it is read"));
+
+        findings.AddRange(ReplacedEachTimeRound.Find(program, source, "following what each loop gives a variable that starts at 0"));
+        findings.AddRange(InnerLoopSharesCounter.Find(program, "following which variable each loop counts with"));
 
         findings.AddRange(FlagNeverSet.Find(program, functions.Select(f => f.Function), source,
             "following each flag from where it is set to where it is tested"));
@@ -468,6 +478,9 @@ public static partial class AbstractChecks
         /// </summary>
         public Func<IrFunction, bool>? FollowedThoughDecorated { get; init; }
 
+        /// <summary>The program's own functions that give back a file they have just opened, which the caller must then close.</summary>
+        public IReadOnlyDictionary<IrFunction, Protocols.Opener>? Openers { get; init; }
+
         /// <summary>Told of each call to one of the program's own functions, with what its parameters get from here - null when that cannot be told.</summary>
         public Action<CallTarget, Dictionary<string, AbstractValue>?>? CallMade { get; init; }
 
@@ -483,6 +496,13 @@ public static partial class AbstractChecks
             .ToHashSet(StringComparer.Ordinal);
 
         private HashSet<string>? _threadClasses;
+
+        /// <summary>The opener a call runs, when it certainly runs one: a top-level or static function, not a method a class made from its own could replace.</summary>
+        private Protocols.Opener? OpenerCalled(Call call) =>
+            Openers is { Count: > 0 } known && targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is { Overridable: false } target &&
+            known.TryGetValue(target.Function, out var opener)
+                ? opener
+                : null;
 
         public void Run()
         {
@@ -524,7 +544,7 @@ public static partial class AbstractChecks
             ReportEndlessLoops();
             new ChangedWhileLooping(graph, evaluator, before, targets, effects, Quote, findings.Add).Check();
             new Protocols(graph, evaluator.Language, Quote, (id, span, message, severity, confidence) => Report(id, span, message, severity, confidence, FindingKind.Logic),
-                ThreadClasses).Check();
+                ThreadClasses, OpenerCalled).Check();
             new ExceptionFlow(graph.Function, evaluator.Language, findings.Add).Check();
             new LoopReasoning(graph.Function, evaluator.Language, findings.Add).Check();
             new MemorySafety(graph, evaluator.Language, Quote, (id, span, message, severity, confidence) => Report(id, span, message, severity, confidence)).Check();

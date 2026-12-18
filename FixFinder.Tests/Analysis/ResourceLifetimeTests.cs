@@ -240,4 +240,114 @@ public class ResourceLifetimeTests(ITestOutputHelper output) : IDisposable
         var disposed = await CSharp(code.Replace("var writer = new StreamWriter", "using var writer = new StreamWriter", StringComparison.Ordinal));
         Assert.True(disposed.Count == 0, Summary(disposed));
     }
+
+    private const string OpenLog = """
+        def open_log(path):
+            return open(path, "a")
+
+
+        def write_line(path, text):
+            log = open_log(path)
+            log.write(text)
+        """;
+
+    [Fact]
+    public async Task AFileAHelperOpensAndGivesBackIsTheCallersToClose()
+    {
+        if (await Python(OpenLog) is not { } findings) return;
+
+        var found = Assert.Single(findings);
+        Assert.Equal(6, found.Span.Line);
+        Assert.Equal(Severity.Suggestion, found.Severity);
+        Says("`log`, opened here - `open_log` opens it on line 2 and gives it back - is still open when the function returns on line 7", found);
+        Says("so what was written to it may never reach the file", found);
+    }
+
+    [Theory]
+    [InlineData("    log = open_log(path)\n    log.write(text)", "    with open_log(path) as log:\n        log.write(text)")]
+    [InlineData("    log.write(text)", "    log.write(text)\n    log.close()")]
+    [InlineData("    log.write(text)", "    log.write(text)\n    return log")]
+    public async Task AFileAHelperGivesBackThatTheCallerClosesOrHandsOnIsNotReported(string written, string closedOrHandedOn)
+    {
+        if (await Python(OpenLog.ReplaceLineEndings("\n").Replace(written, closedOrHandedOn, StringComparison.Ordinal)) is not { } findings) return;
+
+        Assert.True(findings.Count == 0, Summary(findings));
+    }
+
+    [Fact]
+    public async Task AHelperThatOnlySometimesGivesBackAFileItOpenedIsNotTakenToOpenOne()
+    {
+        const string code = """
+            def open_log(path, wanted):
+                if wanted:
+                    return open(path, "a")
+                return None
+
+
+            def write_line(path, text):
+                log = open_log(path, True)
+                log.write(text)
+            """;
+        if (await Python(code) is not { } findings) return;
+
+        Assert.True(findings.Count == 0, Summary(findings));
+    }
+
+    [Fact]
+    public async Task AJavaReaderAStaticHelperOpensIsTheCallersToClose()
+    {
+        const string code = """
+            import java.io.*;
+
+            public class Logs {
+                static BufferedReader openFile(String path) throws IOException {
+                    return new BufferedReader(new FileReader(path));
+                }
+
+                static String firstLine(String path) throws IOException {
+                    BufferedReader reader = openFile(path);
+                    return reader.readLine();
+                }
+            }
+            """;
+        if (await Java(code) is not { } findings) return;
+
+        var found = Assert.Single(findings);
+        Assert.Equal(9, found.Span.Line);
+        Says("`Logs.openFile` opens it on line 5 and gives it back", found);
+
+        var closed = await Java(code.ReplaceLineEndings("\n").Replace("        BufferedReader reader = openFile(path);\n        return reader.readLine();",
+            "        try (BufferedReader reader = openFile(path)) {\n            return reader.readLine();\n        }", StringComparison.Ordinal));
+        Assert.True(closed is { Count: 0 }, Summary(closed ?? []));
+    }
+
+    [Fact]
+    public async Task ACSharpReaderAStaticHelperOpensIsTheCallersToDispose()
+    {
+        const string code = """
+            using System.IO;
+
+            class Program
+            {
+                static StreamReader OpenMarks(string path)
+                {
+                    var reader = new StreamReader(path);
+                    return reader;
+                }
+
+                static void Main()
+                {
+                    var marks = OpenMarks("marks.txt");
+                    System.Console.WriteLine(marks.ReadLine());
+                }
+            }
+            """;
+
+        var found = Assert.Single(await CSharp(code));
+        Assert.Equal(13, found.Span.Line);
+        Says("`Program.OpenMarks` opens it on line 7 and gives it back", found);
+
+        var disposed = await CSharp(code.Replace("var marks = OpenMarks", "using var marks = OpenMarks", StringComparison.Ordinal));
+        Assert.True(disposed.Count == 0, Summary(disposed));
+    }
 }

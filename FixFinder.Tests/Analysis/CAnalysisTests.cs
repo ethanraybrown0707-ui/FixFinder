@@ -76,6 +76,36 @@ public class CAnalysisTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(program.Classes, c => c.Name == "Point" && c.Fields.Count == 2);
     }
 
+    /// <summary>
+    /// In C, new and delete are names like any other - a pointer called new, a function called delete, as TheAlgorithms'
+    /// avl_tree.c has one. Read as C++'s operators they came straight back to the same word without moving on, and the
+    /// whole program stopped with a stack overflow.
+    /// </summary>
+    [Fact]
+    public async Task NewAndDeleteAreNamesInC()
+    {
+        var (program, _) = await CheckAsync("""
+            #include <stdlib.h>
+
+            struct node { int value; struct node *next; };
+
+            struct node *delete(struct node *list, int value) {
+                return list;
+            }
+
+            int main(void) {
+                struct node *made = malloc(sizeof *made);
+                made->value = 3;
+                made = delete(made, 3);
+                free(made);
+                return 0;
+            }
+            """);
+
+        Assert.Contains(program.AllFunctions, function => function.Name == "delete");
+        Assert.Contains(program.AllFunctions, function => function.Name == "main");
+    }
+
     [Fact]
     public async Task MemoryUsedAfterItIsFreedIsFound()
     {

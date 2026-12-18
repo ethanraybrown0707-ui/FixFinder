@@ -11,6 +11,13 @@ public sealed record Declare(SourceSpan Span, string Variable, IrType Type, Expr
 {
     /// <summary>How long the variable's memory lasts. Only C and C++ declare anything but an ordinary local.</summary>
     public Lifetime Lifetime { get; init; }
+
+    /// <summary>
+    /// A JavaScript <c>var</c>: one variable for the whole function however often it is declared, though the reader gives
+    /// a <c>var</c> declared again in an inner block a name of its own, as it does <c>let</c> - so a check that needs the
+    /// difference, such as an inner loop's <c>var i</c> sharing the outer loop's, looks here.
+    /// </summary>
+    public bool WholeFunction { get; init; }
 }
 
 /// <summary>How long a local variable's memory lasts, which decides whether its address is still good once the function returns.</summary>

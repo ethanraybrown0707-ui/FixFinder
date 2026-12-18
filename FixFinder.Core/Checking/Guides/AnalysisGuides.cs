@@ -427,6 +427,42 @@ internal static class AnalysisGuides
                 return result
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            def discounted(price):
+                reduced = price * 0.9
+                return reduced
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            def order_total(prices):
+                total = 0
+                for price in prices:
+                    total += price
+                return total
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            def labels(rows):
+                found = []
+                for row in rows:
+                    for part in row.split(","):
+                        found.append(part)
+                    print(row)
+                return found
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -670,6 +706,47 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            func discounted(price float64) float64 {
+            	reduced := price * 0.9
+            	return reduced
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            func orderTotal(prices []int) int {
+            	total := 0
+            	for _, price := range prices {
+            		total += price
+            	}
+            	return total
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            func pairs(count int) int {
+            	total := 0
+            	for i := 0; i < count; i++ {
+            		for j := 0; j < count; j++ {
+            			total++
+            		}
+            	}
+            	return total
+            }
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -801,6 +878,47 @@ internal static class AnalysisGuides
             function area(width, height) {
               const result = width * height;
               return result;
+            }
+            """),
+
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            function discounted(price) {
+                const reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            function orderTotal(prices) {
+                let total = 0;
+                for (const price of prices) {
+                    total += price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            function pairs(count) {
+                let total = 0;
+                for (var i = 0; i < count; i++) {
+                    for (var j = 0; j < count; j++) {
+                        total++;
+                    }
+                }
+                return total;
             }
             """),
 
@@ -986,6 +1104,47 @@ internal static class AnalysisGuides
             int area(int width, int height) {
                 int result = width * height;
                 return result;
+            }
+            """),
+
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            double discounted(double price) {
+                double reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            int order_total(const int *prices, int count) {
+                int total = 0;
+                for (int i = 0; i < count; i++) {
+                    total += prices[i];
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            int pairs(int count) {
+                int i, j, total = 0;
+                for (i = 0; i < count; i++) {
+                    for (j = 0; j < count; j++) {
+                        total++;
+                    }
+                }
+                return total;
             }
             """),
 
@@ -1492,6 +1651,47 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            static double discounted(double price) {
+                double reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            static int orderTotal(int[] prices) {
+                int total = 0;
+                for (int price : prices) {
+                    total += price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            static int pairs(int count) {
+                int i, j, total = 0;
+                for (i = 0; i < count; i++) {
+                    for (j = 0; j < count; j++) {
+                        total++;
+                    }
+                }
+                return total;
+            }
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -1976,6 +2176,53 @@ internal static class AnalysisGuides
                     var result = width * height;
                     return result;
                 }
+            }
+            """),
+
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            static double Discounted(double price)
+            {
+                double reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            static int OrderTotal(int[] prices)
+            {
+                int total = 0;
+                foreach (int price in prices)
+                {
+                    total += price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            static int Pairs(int count)
+            {
+                int i, j, total = 0;
+                for (i = 0; i < count; i++)
+                {
+                    for (j = 0; j < count; j++)
+                    {
+                        total++;
+                    }
+                }
+                return total;
             }
             """),
 

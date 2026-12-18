@@ -17,8 +17,17 @@ namespace FixFinder.Core.Analysis.Checks;
 /// </summary>
 public sealed class Protocols(
     ControlFlowGraph graph, SourceLanguage language, Func<Expr, string> quote, Action<string, SourceSpan, string, Severity, Confidence> report,
-    IReadOnlySet<string>? threadClasses = null)
+    IReadOnlySet<string>? threadClasses = null, Func<Call, Protocols.Opener?>? openers = null)
 {
+    /// <summary>
+    /// One of the program's own functions that gives back a file it has just opened, on every way it returns: a call to it
+    /// opens a file as surely as open(...) does, so the caller owns what it gives back and must close it.
+    /// </summary>
+    /// <param name="Function">The function, as the program names it.</param>
+    /// <param name="OpensOnLine">The line where it opens the file it gives back - the first, when it has several ways.</param>
+    /// <param name="Writes">Whether it opens the file for writing.</param>
+    public sealed record Opener(string Function, int OpensOnLine, bool Writes);
+
     private enum Phase { Open, Closed, Held, Released, Untracked, ThreadNew, ThreadStarted, Unconnected }
 
     /// <summary>What a variable that is opened and closed holds: a file or stream, a database connection, or a socket.</summary>
@@ -31,6 +40,9 @@ public sealed class Protocols(
         public bool Writes { get; init; }
 
         public Resource Kind { get; init; } = Resource.File;
+
+        /// <summary>When a call to one of the program's own functions opened it, which function and where it opens it.</summary>
+        public Opener? OpenedBy { get; init; }
     }
 
     private sealed class State : Dictionary<string, HashSet<Mark>>
@@ -161,7 +173,12 @@ public sealed class Protocols(
             case AssignInstruction { Target: Name { Identifier: var name }, Value: var value } assign:
                 Uses(state, value, reporting);
                 if (Opened(value) is { } opened)
-                    state[name] = [new Mark(opened.Connected ? Phase.Open : Phase.Unconnected, assign.Span.Line, assign.Span) { Writes = OpensForWriting(value), Kind = opened.Kind }];
+                    state[name] = [new Mark(opened.Connected ? Phase.Open : Phase.Unconnected, assign.Span.Line, assign.Span)
+                    {
+                        Writes = OpensForWriting(value),
+                        Kind = opened.Kind,
+                        OpenedBy = value is Call call ? openers?.Invoke(call) : null,
+                    }];
                 else if (MakesThread(value)) state[name] = [new Mark(Phase.ThreadNew, assign.Span.Line, assign.Span)];
                 else state.Remove(name);
                 break;
@@ -201,9 +218,10 @@ public sealed class Protocols(
     }
 
     /// <summary>
-    /// Resource ownership: a file or stream this function opened belongs to it until it is closed or handed to other code
-    /// - returned, stored, given to a call or to an object that wraps it. One still open and still its own on a way out
-    /// of the function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit.
+    /// Resource ownership: a file or stream this function opened - itself, or through one of the program's own functions
+    /// that gives back a file it has just opened - belongs to it until it is closed or handed to other code: returned,
+    /// stored, given to a call or to an object that wraps it. One still open and still its own on a way out of the
+    /// function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit.
     /// </summary>
     private void StillOpen(State state, Leave leave)
     {
@@ -222,8 +240,9 @@ public sealed class Protocols(
                     : opened.Writes ? "so what was written to it may never reach the file"
                     : "so the file stays open until the program ends";
 
+                var openedHow = opened.OpenedBy is { } opener ? $"opened here - `{opener.Function}` opens it on line {opener.OpensOnLine} and gives it back -" : "opened here,";
                 report(opened.Kind == Resource.File ? "analysis-resource-not-closed" : "analysis-connection-not-closed", opened.At,
-                    $"`{IrText.AsWritten(name)}`, opened here, is still open {(everyWay ? "" : "on some ways ")}when the function returns on line {leave.Span.Line}, and nothing " +
+                    $"`{IrText.AsWritten(name)}`, {openedHow} is still open {(everyWay ? "" : "on some ways ")}when the function returns on line {leave.Span.Line}, and nothing " +
                     $"else was given it to close - {consequence}. {CloseAdviceFor(opened.Kind)}",
                     IsPython ? Severity.Suggestion : Severity.Warning, Confidence.Likely);
             }
@@ -294,9 +313,12 @@ public sealed class Protocols(
     /// Whether what opens a file opens it for writing: a writer or output stream, File.CreateText and its like, or Python's
     /// open with a mode that writes, appends, creates or updates.
     /// </summary>
-    private bool OpensForWriting(Expr value) => value switch
+    private bool OpensForWriting(Expr value) =>
+        value is Call call && openers?.Invoke(call) is { } opener ? opener.Writes : OpensForWritingIn(value, language);
+
+    private static bool OpensForWritingIn(Expr value, SourceLanguage language) => value switch
     {
-        Call { Callee: Name { Identifier: "open" } } opened when IsPython =>
+        Call { Callee: Name { Identifier: "open" } } opened when language == SourceLanguage.Python =>
             (opened.Arguments.FirstOrDefault(a => a.Name == "mode") ?? opened.Arguments.Where(a => a.Name is null).Skip(1).FirstOrDefault()) is
                 { Value: Literal { Value: string mode } } && mode.IndexOfAny(['w', 'a', 'x', '+']) >= 0,
         NewObject { Type.Name: "FileWriter" or "BufferedWriter" or "FileOutputStream" or "PrintWriter" or "ObjectOutputStream" or "StreamWriter" or "BinaryWriter" } => true,
@@ -450,6 +472,7 @@ public sealed class Protocols(
     private (Resource Kind, bool Connected)? Opened(Expr value) => value switch
     {
         _ when Opens(value) => (Resource.File, true),
+        Call call when openers?.Invoke(call) is not null => (Resource.File, true),
         Call { Callee: Member { Target: Name { Identifier: "sqlite3" }, MemberName: "connect" } } when IsPython => (Resource.Database, true),
         Call { Callee: Member { Target: Name { Identifier: "socket" }, MemberName: "socket" } } when IsPython => (Resource.Socket, false),
         Call { Callee: Member { Target: Name { Identifier: "socket" }, MemberName: "create_connection" } } when IsPython => (Resource.Socket, true),
@@ -459,14 +482,68 @@ public sealed class Protocols(
         _ => null,
     };
 
-    /// <summary>What opens a file or stream: open(...), new FileReader(...), File.OpenText(...) and their like.</summary>
-    private bool Opens(Expr value) => value switch
+    private bool Opens(Expr value) => OpensAFile(value, language);
+
+    /// <summary>
+    /// Whether a function gives back a file it has just opened on every way it returns - return open(path), or a variable
+    /// given open(path) once and returned, never closed and never made the file of a with or using block - and so is an
+    /// <see cref="Opener"/>. A generator, an async function and a constructor are never one.
+    /// </summary>
+    public static Opener? OpenerOf(IrFunction function, SourceLanguage language)
     {
-        Call { Callee: Name { Identifier: "open" } } => IsPython,
+        if (function.IsGenerator || function.IsAsync || function.IsConstructor) return null;
+
+        var statements = IrWalk.Statements(function.Body).ToList();
+        var returns = statements.OfType<Return>().ToList();
+        if (returns.Count == 0) return null;
+
+        var (firstLine, writes) = (int.MaxValue, false);
+        foreach (var returned in returns)
+        {
+            var opening = returned.Value switch
+            {
+                { } value when OpensAFile(value, language) => value,
+                Name { Identifier: var name } => OpenedOnceAndKept(statements, name, language),
+                _ => null,
+            };
+            if (opening is null) return null;
+
+            firstLine = Math.Min(firstLine, opening.Span.Line);
+            writes |= OpensForWritingIn(opening, language);
+        }
+
+        return new Opener(IrText.AsWritten(function.FullName), firstLine, writes);
+    }
+
+    /// <summary>The value that opens a file, when the variable is given one once in the function and nothing there closes it or hands it to a with or using block.</summary>
+    private static Expr? OpenedOnceAndKept(IReadOnlyList<Stmt> statements, string name, SourceLanguage language)
+    {
+        var given = statements.Select(statement => statement switch
+            {
+                Assign { Target: Name { Identifier: var target }, Value: var value } when target == name => value,
+                Declare { Initial: { } initial } declared when declared.Variable == name => initial,
+                Evaluate { Value: AssignValue { Target: Name { Identifier: var target }, Value: var value } } when target == name => value,
+                _ => null,
+            })
+            .OfType<Expr>()
+            .ToList();
+        if (given is not [var opening] || !OpensAFile(opening, language)) return null;
+
+        var closedOrBlocked = statements.Any(statement =>
+            statement is Using used && (IrWalk.Names(used.Resource).Contains(name) || used.Variable is { } variable && IrWalk.Names(variable).Contains(name)) ||
+            IrWalk.Expressions(statement).SelectMany(IrWalk.Within).Any(expression =>
+                expression is Call { Callee: Member { Target: Name { Identifier: var owner }, MemberName: "close" or "Close" or "Dispose" } } && owner == name));
+        return closedOrBlocked ? null : opening;
+    }
+
+    /// <summary>What opens a file or stream: open(...), new FileReader(...), File.OpenText(...) and their like.</summary>
+    private static bool OpensAFile(Expr value, SourceLanguage language) => value switch
+    {
+        Call { Callee: Name { Identifier: "open" } } => language == SourceLanguage.Python,
         NewObject { Type.Name: "Scanner", Arguments: [{ Value: Member { Target: Name { Identifier: "System" }, MemberName: "in" } }] } => false,
         NewObject { Type.Name: "FileReader" or "FileWriter" or "BufferedReader" or "BufferedWriter" or "FileInputStream" or "FileOutputStream"
             or "PrintWriter" or "InputStreamReader" or "ObjectInputStream" or "ObjectOutputStream" or "Scanner" or "RandomAccessFile"
-            or "StreamReader" or "StreamWriter" or "FileStream" or "BinaryReader" or "BinaryWriter" } => !IsPython,
+            or "StreamReader" or "StreamWriter" or "FileStream" or "BinaryReader" or "BinaryWriter" } => language != SourceLanguage.Python,
         Call { Callee: Member { Target: Name { Identifier: "File" }, MemberName: "OpenRead" or "OpenWrite" or "OpenText" or "CreateText" or "AppendText" or "Open" or "Create" } } =>
             language == SourceLanguage.CSharp,
         _ => false,

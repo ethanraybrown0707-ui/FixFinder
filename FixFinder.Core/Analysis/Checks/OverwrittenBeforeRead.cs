@@ -15,8 +15,8 @@ namespace FixFinder.Core.Analysis.Checks;
 /// <para>
 /// Every way through the function's graph is followed from the line, the ways an exception can go among them, so a handler
 /// that reads the variable keeps the value in use; a way that raises an error is not counted either way. A way that reaches
-/// the function's end without giving the variable another value means it is a value nothing reads, not one overwritten, and
-/// that is not said here.
+/// the function's end without giving the variable another value means it is a value nothing reads, not one overwritten,
+/// and that is said as <see cref="NeverReadCheckId"/> instead.
 /// </para>
 /// <para>
 /// Left alone: a starting value - a literal, None or null, an empty list or a new object made with nothing - which code
@@ -39,6 +39,19 @@ internal static partial class OverwrittenBeforeRead
     /// </summary>
     public const string ParameterCheckId = "analysis-parameter-ignored";
 
+    /// <summary>
+    /// A value nothing reads: a function's own variable is given a value, and no way on from there reads it before the
+    /// function ends - <c>discounted = price * 0.9</c>, then <c>return price</c> - or the only lines that read it are the ones
+    /// giving it its next value, as a total added to in a loop and never used. Left alone besides what the check above leaves
+    /// alone: a value given inside a try, which may be worked out only to see whether it raises; a variable kept between calls
+    /// (static in C and C++); the variable a with or using statement names; in C++, a value made by a call or a
+    /// constructor, as an object such as a lock guard does its work by being made and destroyed; a starting value given
+    /// along a chain, a = b = None; and any name the function's own lines write again after the line, so a read a reader
+    /// does not keep - inside a format, a computed key, a statement kept only as words - is never mistaken for none. A value
+    /// a call gives back is said as a suggestion, as the call still runs and only what it gives back is dropped.
+    /// </summary>
+    public const string NeverReadCheckId = "analysis-value-never-read";
+
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, IEnumerable<(IrFunction Function, ControlFlowGraph Graph, IReadOnlySet<string> Locals)> functions,
         SourceText source, string foundBy)
     {
@@ -55,6 +68,38 @@ internal static partial class OverwrittenBeforeRead
             if (watched.Count == 0 && parameters.Count == 0) continue;
 
             var liveIn = LiveIn(graph);
+            var keptOrNamedByAStatement = IrWalk.Statements(function.Body)
+                .SelectMany(statement => statement switch
+                {
+                    Declare { Lifetime: not Lifetime.Call } kept => [kept.Variable],
+                    Using { Variable: { } named } => IrWalk.Names(named),
+                    _ => [],
+                })
+                .ToHashSet(StringComparer.Ordinal);
+            var readOutOfSight = ReadOutOfSight(function, source);
+
+            // A C# ref or out parameter, or a C++ reference, is another name for the caller's variable, so the caller reads what it is given.
+            var readByTheCaller = function.Parameters.Where(parameter => parameter.ByReference).Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal);
+            var neverReadWatched = watched.Where(name => !keptOrNamedByAStatement.Contains(name) && !readOutOfSight.Contains(name) && !readByTheCaller.Contains(name))
+                .ToHashSet(StringComparer.Ordinal);
+            var readOnlyByItself = new HashSet<string>(StringComparer.Ordinal);
+
+            // A variable whose only readers are the lines giving it its next value: total += price in a loop, and total never
+            // read anywhere else - so all the work that goes into it changes nothing the function does.
+            foreach (var name in neverReadWatched)
+            {
+                if (OnlyReadByItself(graph, name, program.Language) is not { } firstWorkedOut) continue;
+                if (WrittenOnOtherLines(graph, name, function, source, program.Language)) continue;
+                readOnlyByItself.Add(name);
+                var lineWritten = source.Of(firstWorkedOut.Span) is { Length: > 0 } written ? $" (`{written}`)" : "";
+                yield return new AnalysisFinding(NeverReadCheckId, firstWorkedOut.Span,
+                    $"`{IrText.AsWritten(name)}` is worked out on line {firstWorkedOut.Span.Line}{lineWritten}, but the only lines that read it are the ones that give it " +
+                    $"its next value, so nothing `{IrText.AsWritten(function.Name)}` gives back or does depends on it",
+                    Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
+                {
+                    Function = function.FullName,
+                };
+            }
 
             // A parameter is given its value by the caller; when every way through the function gives it another before
             // anything reads it, whatever the caller passes is never used.
@@ -79,7 +124,25 @@ internal static partial class OverwrittenBeforeRead
                     if (GivenBy(block.Instructions[index]) is not var (name, value) || !watched.Contains(name) || IsAStartingValue(value)) continue;
                     var given = block.Instructions[index];
                     if (ReadAfter(graph, block, index, name, liveIn)) continue;
-                    if (GivenAgainOnEveryWay(graph, block, index, name) is not { Count: > 0 } overwrittenOn) continue;
+                    if (GivenAgainOnEveryWay(graph, block, index, name) is not { Count: > 0 } overwrittenOn)
+                    {
+                        if (neverReadWatched.Contains(name) && !readOnlyByItself.Contains(name) && block.ExceptionTargets.Count == 0 &&
+                            !MadeByACallInCpp(value, program.Language) && !ChainedFromAStartingValue(block, index, value) &&
+                            !WrittenAgainLater(name, given.Span.Line, function, source, program.Language) && ReachesTheEndWithoutAnother(graph, block, index, name))
+                        {
+                            var givenBack = value is Call or NewObject;
+                            yield return new AnalysisFinding(NeverReadCheckId, given.Span,
+                                $"`{IrText.AsWritten(name)}` is given `{Quoted(value, source)}` on line {given.Span.Line}, and no line after it reads `{IrText.AsWritten(name)}` " +
+                                $"before `{IrText.AsWritten(function.Name)}` ends, so " +
+                                (givenBack ? "what that call gives back is never used - the call itself still runs" : $"the value from line {given.Span.Line} is never used"),
+                                givenBack ? Severity.Suggestion : Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
+                            {
+                                Function = function.FullName,
+                            };
+                        }
+
+                        continue;
+                    }
 
                     var again = overwrittenOn.Count == 1 ? $" on line {overwrittenOn.Single()}" : "";
                     yield return new AnalysisFinding(CheckId, given.Span,
@@ -202,6 +265,183 @@ internal static partial class OverwrittenBeforeRead
             .OrderBy(instruction => instruction.Span.Line).ThenBy(instruction => instruction.Span.Column)
             .FirstOrDefault();
     }
+
+    /// <summary>
+    /// Names read where the function's graph does not show them: in a comprehension's element and conditions, which run
+    /// apart with names of their own, and in a statement a reader keeps only as words - Python's del items[key] among them.
+    /// </summary>
+    private static HashSet<string> ReadOutOfSight(IrFunction function, SourceText source)
+    {
+        var read = new HashSet<string>(StringComparer.Ordinal);
+
+        foreach (var statement in IrWalk.Statements(function.Body))
+        {
+            foreach (var runApart in IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<Opaque>().Where(opaque => opaque.Apart.Count > 0))
+            foreach (var (expression, boundAround) in runApart.Apart.SelectMany(IrWalk.WithinAndApart))
+                if (expression is Name { Identifier: var name } && !boundAround.Contains(name) && !runApart.BoundApart.Contains(name)) read.Add(name);
+
+            if (statement is not OpaqueStmt { Parts.Count: 0 } keptAsWords) continue;
+            for (var line = keptAsWords.Span.Line; line <= Math.Max(keptAsWords.Span.Line, keptAsWords.Span.EndLine); line++)
+                if (source.Line(keptAsWords.Span.File, line) is { } written) read.UnionWith(Word().Matches(written).Select(word => word.Value));
+        }
+
+        return read;
+    }
+
+    /// <summary>The last line of the function's own code: where its span ends, or its last statement when the reader kept no end.</summary>
+    private static int LastLine(IrFunction function) =>
+        IrWalk.Statements(function.Body).Select(statement => Math.Max(statement.Span.Line, statement.Span.EndLine)).Append(function.Span.EndLine)
+            .DefaultIfEmpty(function.Span.Line).Max();
+
+    /// <summary>Whether the name is written, as a variable, on any line of the function after the given one.</summary>
+    private static bool WrittenAgainLater(string name, int afterLine, IrFunction function, SourceText source, SourceLanguage language)
+    {
+        for (var line = afterLine + 1; line <= LastLine(function); line++)
+            if (source.Line(function.Span.File, line) is { } written && VariablesWritten(written, language).Contains(name)) return true;
+        return false;
+    }
+
+    /// <summary>
+    /// The words a line writes as variables: its comment cut off - after # in Python, after // or /* in the languages
+    /// written with braces - and leaving out a word after a dot, which names a member, not the variable. Text in quotes is
+    /// kept, as a format or a template string can read a variable inside it.
+    /// </summary>
+    private static HashSet<string> VariablesWritten(string line, SourceLanguage language)
+    {
+        var code = WithoutComment(line, language == SourceLanguage.Python);
+        return Word().Matches(code)
+            .Where(word => code[..word.Index].TrimEnd() is not [.., '.'])
+            .Select(word => word.Value)
+            .ToHashSet(StringComparer.Ordinal);
+    }
+
+    /// <summary>The line up to its comment: the first # outside quotes in Python, the first // or /* in the others.</summary>
+    private static string WithoutComment(string line, bool hashStartsAComment)
+    {
+        char? quote = null;
+
+        for (var index = 0; index < line.Length; index++)
+        {
+            var character = line[index];
+            if (quote is { } open)
+            {
+                if (character == '\\') index++;
+                else if (character == open) quote = null;
+                continue;
+            }
+
+            if (character is '"' or '\'' or '`') quote = character;
+            else if (hashStartsAComment ? character == '#' : character == '/' && index + 1 < line.Length && line[index + 1] is '/' or '*') return line[..index];
+        }
+
+        return line;
+    }
+
+    /// <summary>Whether the name is written, as a whole word, on a line of the function that does not give it a value.</summary>
+    private static bool WrittenOnOtherLines(ControlFlowGraph graph, string name, IrFunction function, SourceText source, SourceLanguage language)
+    {
+        var givingLines = graph.Blocks.SelectMany(block => block.Instructions)
+            .Where(instruction => GivenByAny(instruction) is var (given, _) && given == name || instruction is DeclareInstruction { Variable: var declared } && declared == name)
+            .Select(instruction => instruction.Span.Line)
+            .ToHashSet();
+
+        for (var line = function.Span.Line; line <= LastLine(function); line++)
+            if (!givingLines.Contains(line) && source.Line(function.Span.File, line) is { } written && VariablesWritten(written, language).Contains(name))
+                return true;
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the value is a name given a starting value earlier on the same line: a = b = None is kept as b = None and
+    /// a = b, and a is then given a starting value as much as b is.
+    /// </summary>
+    private static bool ChainedFromAStartingValue(BasicBlock block, int index, Expr value)
+    {
+        if (value is not Name { Identifier: var from }) return false;
+
+        for (var earlier = index - 1; earlier >= 0 && block.Instructions[earlier].Span.Line == block.Instructions[index].Span.Line; earlier--)
+            if (GivenBy(block.Instructions[earlier]) is var (given, firstValue) && given == from)
+                return IsAStartingValue(firstValue) || ChainedFromAStartingValue(block, earlier, firstValue);
+
+        return false;
+    }
+
+    /// <summary>Whether some way on from the instruction that does not raise reaches the function's end without giving the name another value.</summary>
+    private static bool ReachesTheEndWithoutAnother(ControlFlowGraph graph, BasicBlock block, int index, string name)
+    {
+        for (var later = index + 1; later < block.Instructions.Count; later++)
+            if (Effect(block.Instructions[later], name).Gives) return false;
+
+        var visited = new HashSet<int>();
+        var waiting = new Stack<int>(NormalWaysOn(graph, block));
+
+        while (waiting.Count > 0)
+        {
+            var next = waiting.Pop();
+            if (!visited.Add(next)) continue;
+            if (next == graph.NormalExit) return true;
+            if (next == graph.ErrorExit) continue;
+
+            var node = graph.Blocks[next];
+            if (node.Instructions.Any(instruction => Effect(instruction, name).Gives)) continue;
+            foreach (var after in NormalWaysOn(graph, node)) waiting.Push(after);
+        }
+
+        return false;
+    }
+
+    /// <summary>The value as the program writes it, where its line holds it; as the IR writes it back otherwise.</summary>
+    private static string Quoted(Expr value, SourceText source) =>
+        value.Span.EndLine == value.Span.Line && value.Span.EndColumn > value.Span.Column && source.Of(value.Span) is { Length: > 0 } written
+            ? written
+            : IrText.AsWritten(value);
+
+    /// <summary>
+    /// The first line giving the name a value worked out from something - not a starting value such as 0 - when every line
+    /// that reads the name is one giving it its next value, total += price or count++, and at least one is; null otherwise,
+    /// and whenever a branch, a return or a raise reads it.
+    /// </summary>
+    private static Instruction? OnlyReadByItself(ControlFlowGraph graph, string name, SourceLanguage language)
+    {
+        Instruction? firstWorkedOut = null;
+        var updatesItself = false;
+
+        foreach (var block in graph.Blocks)
+        {
+            if (block.Terminator is { } end && Reads(end, name)) return null;
+
+            foreach (var instruction in block.Instructions)
+            {
+                if (GivenByAny(instruction) is var (given, value) && given == name)
+                {
+                    if (MadeByACallInCpp(value, language)) return null;
+                    updatesItself |= IrWalk.Names(value).Contains(name);
+                    if (IsAStartingValue(value)) continue;
+                    if (firstWorkedOut is null || (instruction.Span.Line, instruction.Span.Column).CompareTo((firstWorkedOut.Span.Line, firstWorkedOut.Span.Column)) < 0)
+                        firstWorkedOut = instruction;
+                    continue;
+                }
+
+                if (Names(instruction).Contains(name) || instruction is AssignInstruction assign && IrWalk.Binds(assign.Target, name)) return null;
+            }
+        }
+
+        return updatesItself ? firstWorkedOut : null;
+    }
+
+    /// <summary>
+    /// The name and value of any assignment to a plain name, count++ among them: unlike <see cref="GivenBy"/>, also an
+    /// assignment expression whose value is the one the name had, which a statement standing alone throws away.
+    /// </summary>
+    private static (string Name, Expr Value)? GivenByAny(Instruction instruction) => instruction switch
+    {
+        EvaluateInstruction { Value: AssignValue { Target: Name { Identifier: var name }, Value: var value } } => (name, value),
+        _ => GivenBy(instruction),
+    };
+
+    /// <summary>In C++, a value made by a call or a constructor: an object such as a lock guard does its work by being made, never read.</summary>
+    private static bool MadeByACallInCpp(Expr value, SourceLanguage language) =>
+        language == SourceLanguage.Cpp && IrWalk.Within(value).Any(part => part is Call or NewObject);
 
     private static IEnumerable<int> NormalWaysOn(ControlFlowGraph graph, BasicBlock block) => block.Terminator switch
     {

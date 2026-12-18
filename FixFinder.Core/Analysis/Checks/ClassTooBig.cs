@@ -32,7 +32,11 @@ public static class ClassTooBig
 
         foreach (var type in program.Classes)
         {
-            if (chosenFile is not null && !string.Equals(Path.GetFullPath(type.Span.File), Path.GetFullPath(chosenFile), StringComparison.OrdinalIgnoreCase)) continue;
+            // A C struct is read with no place of its own, and so is in no file - Path.GetFullPath("") throws, and stopped the
+            // whole reading of the program's values, so a C program with a struct lost every finding the analyses had made.
+            if (chosenFile is not null && (string.IsNullOrEmpty(type.Span.File) ||
+                                           !string.Equals(Path.GetFullPath(type.Span.File), Path.GetFullPath(chosenFile), StringComparison.OrdinalIgnoreCase)))
+                continue;
 
             var methods = MethodsOf(type);
             if (methods < MostMethods) continue;

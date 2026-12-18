@@ -245,7 +245,7 @@ public static partial class RecursionPatterns
             if (value == first || value is "None" or "null" or "NULL" or "nullptr" or "nil" or "undefined" or "0" or "false") continue;
 
             var call = new Regex($@"^(?<indent>\s*)(?<call>(?:(?:self|this)\s*(?:\.|->)\s*)?{Regex.Escape(name)}\s*\(\s*(?<field>{dialect.FieldOf!.Replace("{p}", place, StringComparison.Ordinal)})\s*(?:,[^;]*)?\))\s*(?<end>;?)\s*$");
-            var lost = body.Select(line => (Line: line, Call: call.Match(masked[line]))).Where(each => each.Call.Success).ToList();
+            var lost = body.Select(line => (Line: line, Call: call.Match(masked[line]))).Where(each => each.Call.Success && !ContinuesTheLineAbove(masked, each.Line)).ToList();
             if (lost.Count == 0) continue;
 
             // One change for them all, from the first lost call's line to the last's: the tree is right only when each is kept.
@@ -281,6 +281,26 @@ public static partial class RecursionPatterns
             };
         }
     }
+
+    /// <summary>
+    /// Whether a line finishes a statement the line above began - <c>node->left =</c> then <c>insert(node->left, key);</c> -
+    /// so what its call gives back is kept after all: the last line above with code on it ends with an operator, an opening
+    /// bracket or a comma, or with return.
+    /// </summary>
+    private static bool ContinuesTheLineAbove(IReadOnlyList<string> masked, int line)
+    {
+        for (var above = line - 1; above >= 0; above--)
+        {
+            var written = masked[above].TrimEnd();
+            if (written.Length == 0) continue;
+            return "=([,+-*/%&|?^<>!".Contains(written[^1], StringComparison.Ordinal) || ReturnAtTheEnd().IsMatch(written);
+        }
+
+        return false;
+    }
+
+    [GeneratedRegex(@"\breturn$")]
+    private static partial Regex ReturnAtTheEnd();
 
     /// <summary>
     /// Whether the file shows the map is a memo of this function's alone: its answers are read back - memo[n], memo.get(n),

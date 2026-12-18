@@ -2769,6 +2769,9 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | A sum too big for an int | `days * 24 * 60 * 60 * 1000` with `days` 365, which wraps round to 1471228928 - Java, C#, C, C++, and Go for an `int32` |
 | A lock that is not always released | `lock.lock()`, then a `return` before `unlock()` |
 | A value worked out and then lost | `result = width * height`, then `result = width * width` before anything reads `result` |
+| A value nothing reads | `reduced = price * 0.9`, then `return price`; or `seen += 1` in a loop when nothing else reads `seen` |
+| A total replaced each time round instead of added to | `total = 0`, then `for price in prices: total = price` - 5 for 3, 4 and 5, not 12 |
+| An inner loop that counts with the outer loop's variable | `for (i = 0; i < 3; i++)` holding `for (i = 0; i < 2; i++)` - the outer loop runs once, not 3 times |
 | A value passed in and never used | `quantity = 1` at the start of `total_price(price, quantity)`, before anything reads `quantity` |
 | A flag a loop never sets | `found = False` before a search loop that never sets it, then `if found:` after the loop |
 | A count left out of step | `push` appends to `items` and adds 1 to `size`, `pop` takes an item out and leaves `size` as it was |
@@ -2795,13 +2798,50 @@ given another before anything reads it: the work done for the first value is thr
 was meant for another variable, or the first value was meant to be used before it. Every way through the function is
 followed from the line, the ways an exception can go among them - a handler that reads the variable keeps the value in
 use - and a way that reaches the function's end without giving the variable another value makes it a value nothing
-reads, which is not said here. A starting value - a literal, None or null, an empty list, a new object made with
+reads, said as **a value nothing reads** below. A starting value - a literal, None or null, an empty list, a new object made with
 nothing - is left alone, as code often gives a variable one first; so is each item a for loop gives its variable, a name
 starting with an underscore, the top level of a file, whose names a function it calls can read, a variable a nested
 function or a lambda uses, one whose address is taken, a C++ reference and a variable one is bound to - after
 `int& alias = rows;`, `alias = 10;` gives `rows` the value - and Python's global and nonlocal names. On the open-source
 programs Axiom's checks are tried on - 144 Python, 182 Java, 16 C#, 24 JavaScript and 14 C files - it found
 nothing.
+
+**A value nothing reads** is a function's own variable given a value that no way on from there reads before the function
+ends - or one whose only readers are the lines giving it its next value, such as a total added to in a loop and never
+given back. It leaves alone what the check above leaves alone, and besides: a value given inside a `try`, which may be
+worked out only to see whether it raises; a variable kept between calls (`static` in C and C++); the variable a `with` or
+`using` statement names; in C++, a value made by a call or a constructor, as a lock guard does its work by being made;
+`a = b = None`; and any name the function writes again after the line, outside a comment and not after a dot, so a read
+inside a format or a computed key is never mistaken for none. A value a call gives back is said as a suggestion, as the
+call still runs. On 69 modules of Python 3.13's standard library and 37 JavaScript files of open-source projects it said
+`code = co.co_code` in `modulefinder.py`, never read, as a warning, and five calls whose results are never used as
+suggestions.
+
+**A total replaced each time round instead of added to** is a variable that starts at 0 (or empty text) just before a
+loop, is given a value with `=` on one line of the loop's own body - not under a test - that does not use its old value
+but does use the loop's item or counter, is read nowhere else in the loop, and is read after it. Each time round throws
+the last value away, so after the loop it holds only what the last time round gave: run in Python 3.13 and Node.js,
+3, 4 and 5 give 5 where `+=` gives 12. A loop with a `break` is left alone, as the last value is then the one it stopped
+at, and so is a variable that starts at None or null, which is how code keeps the last one seen. It found nothing on the
+same files.
+
+**An inner loop that counts with the outer loop's variable** is a loop inside another that starts the outer loop's
+counter or item again - a counted loop whose setup gives it a value not worked out from its old one, or a for-each loop
+over it - so one variable is shared where two were meant. A counted outer loop carries on from wherever the inner loop
+left the counter, and nothing else in its body may give the counter a value. When both loops count up by one from and to
+whole numbers written in them, the inner loop sits in the outer loop's own body, and neither has a `break`, `continue`,
+`return` or `throw`, the finding works out how the outer loop ends: `for (i = 0; i < 3; i++)` holding `for (i = 0; i < 2;
+i++)` runs once instead of 3 times - 2 rounds, not 6, run in C (gcc 13.2), Java 25, C#, Go and Node.js - and with
+`i < 5` it never ends: the C program was still printing after 3 seconds and 30 million lines. In a loop over items the
+outer loop still takes its next item, so only a line after the inner loop that reads the item before giving it a value
+is said: Python's `for row in rows:` holding `for row in row.split(","):` then `print(row)` prints `b` where the row was
+`a,b`. A counter declared again in the inner loop - `int i`, Go's `i :=`, JavaScript's `let` and `const` - is a variable
+of its own and is left alone, but JavaScript's `var` is one variable for the whole function, so `for (var i ...)` inside
+`for (var i ...)` is said. A loop that carries on from the counter, such as `while (i < n && text[i] == ' ') i++`, moves
+it on on purpose and is left alone. On 2,948 files of TheAlgorithms in C, C#, Go and Java it said one: line 47 of
+`C/misc/longest_subsequence.c`, whose loop copying the answer reuses the outer loop's `i` - given `{100, 50, 1, 60, 61, 2,
+3, 4}` the program prints `3: 50 60 61`, and with a counter of its own `4: 1 2 3 4`. It said nothing on the 69 Python
+standard-library modules and 37 JavaScript files.
 
 In TypeScript, Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Fortran, whose values are not followed through the code,
 a logic check finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
@@ -3041,7 +3081,13 @@ is checked. What code Axiom cannot see returns is never assumed to carry taint.
 **Resource ownership**: a file or stream a function opens is its own until it is closed or handed on - returned, stored,
 passed to a call, or wrapped in another stream, which owns it from then on (**escape analysis**). One still its own and
 still open on a way out of the function is never closed, and for a writer that can mean the file is left empty. Python's
-top-level code is left out: the interpreter closes its files when the program ends.
+top-level code is left out: the interpreter closes its files when the program ends. Ownership crosses functions: one of
+the program's own functions that gives back a file it has just opened on every way it returns - `return open(path, "a")`,
+or a variable given one once, never closed, and returned - opens a file for whoever calls it, so the caller owns it and
+the finding names the helper and the line where it opens the file. A call is taken to run such a helper only when it
+certainly does - never a method a class made from its own could replace - and a helper that gives back a file on some
+ways only is never taken to open one. On the 69 Python standard-library modules the other checks were tried on, it
+reported nothing more.
 
 **Aliasing** is followed: after `b = a`, both names hold the one list until either is given another value, so `b.clear()`
 empties `a` too - and a finding about `a` says that `b` is the same list. Where two ways through the code meet, two names
@@ -3149,8 +3195,15 @@ Each finding the analyses make says how far it was shown: **Reproduced** when a 
 as predicted, **Rejected** when a run given every value the failing way turns on went to its end, **Symbolically
 demonstrated** when inputs - or an order of two threads' steps - were worked out and nothing has run them, and
 **Unverified** when nothing was. A lost update lists the order of the two threads' reads and writes that loses one,
-with the value each step reads and writes from the field's starting value. The coverage names the calls to code
-outside the program that were not followed into, so nothing found rests on what they do inside.
+with the value each step reads and writes from the field's starting value. The coverage names the edges of what was
+followed across functions, so nothing found rests on what lies past them: the calls to code outside the program, which
+were not followed into; calls sharing a name with one of the program's own functions that could not be tied to it - a
+method called on an object whose class was not worked out, or a library function of the same name - which were not
+followed into either; calls to a method a class made from
+its own could replace, and how many of them a class of the program does replace, whose results are taken as unknown as
+which one runs depends on the object; calls through a variable holding what is called; and the functions that call
+themselves, directly or round a ring, whose calls are followed only by a summary of what each gives back, worked out
+from the others' in at most 3 rounds.
 
 Each finding that is an instance of a weakness in MITRE's **Common Weakness Enumeration** says which - CWE-89 for SQL
 injection, CWE-833 for a deadlock, CWE-835 for a loop that never ends, and so on - with a link to the entry, an

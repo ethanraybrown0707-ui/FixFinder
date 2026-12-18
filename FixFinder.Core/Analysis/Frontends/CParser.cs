@@ -1956,7 +1956,11 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 _at++;
                 return new Name(span, "this");
 
-            case "sizeof" or "new" or "delete" or "static_cast" or "dynamic_cast" or "const_cast" or "reinterpret_cast":
+            // Unary reads new, delete and the casts only in C++; in C they are names - a function called delete, a pointer
+            // called new - and handing them to Unary there came straight back here without moving on, until the stack ran out.
+            case "sizeof":
+                return Unary();
+            case "new" or "delete" or "static_cast" or "dynamic_cast" or "const_cast" or "reinterpret_cast" when cpp:
                 return Unary();
         }
 
