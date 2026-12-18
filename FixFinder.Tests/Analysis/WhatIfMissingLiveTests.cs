@@ -153,7 +153,7 @@ public class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
         var tried = await WhatIfMissing.TryAsync(program, null, CancellationToken.None);
 
         foreach (var function in tried) output.WriteLine(function);
-        Assert.Equal(said, tried);
+        Assert.Equal(said, tried.Select(InTheseWords));
         Assert.Equal(code, File.ReadAllText(program));
     }
 
@@ -191,6 +191,13 @@ public class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
 
         Assert.Equal(((string[])row[2]).Take(1), await WhatIfMissing.TryAsync(program, null, CancellationToken.None, mostFunctions: 1));
     }
+
+    /// <summary>
+    /// .NET's message for a Nullable read with no value, in the words of the .NET these rows were written on, 10.0.11: 10.0.16,
+    /// on CI, says "Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value".
+    /// </summary>
+    private static string InTheseWords(string said) =>
+        said.Replace("Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value", "Nullable object must have a value");
 
     /// <summary>The program written to a file, or null when this computer cannot run it.</summary>
     private string? Written(string fileName, string code)
