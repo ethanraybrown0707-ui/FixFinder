@@ -119,6 +119,12 @@
                         <TextBlock desktop:InlineCode.Text="{Binding ContestedText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
                                    Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.AutomationId="FindingContested"
                                    Visibility="{Binding HasContested, Converter={StaticResource Visible}}"/>
+                        <TextBlock desktop:InlineCode.Text="{Binding DemonstratedText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource SecondaryTextBrush}" AutomationProperties.AutomationId="FindingDemonstrated"
+                                   Visibility="{Binding HasDemonstrated, Converter={StaticResource Visible}}"/>
+                        <TextBlock desktop:InlineCode.Text="{Binding ScheduleText}" FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
+                                   AutomationProperties.AutomationId="FindingSchedule"
+                                   Visibility="{Binding HasSchedule, Converter={StaticResource Visible}}"/>
 
                         <!-- 2 Cause: this program first, never the language first. -->
                         <TextBlock Text="CAUSE" Style="{StaticResource Label}"/>
@@ -1817,6 +1823,35 @@
                                                 <DataTemplate>
                                                     <TextBlock desktop:InlineCode.Text="{Binding}" FontSize="12.5" Margin="0,0,0,4" TextWrapping="Wrap"
                                                                Foreground="{DynamicResource TextBrush}"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+                                    <Expander x:Name="ProofsExpander" AutomationProperties.AutomationId="ProofsExpander" IsExpanded="False" Visibility="Collapsed"
+                                              Margin="0,0,0,10" Foreground="{DynamicResource SecondaryTextBrush}"
+                                              Header="Properties checked">
+                                        <ItemsControl x:Name="ProofsList" AutomationProperties.AutomationId="ProofsList" Margin="0,6,0,0" Focusable="False">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <StackPanel Margin="0,0,0,8">
+                                                        <TextBlock desktop:InlineCode.Text="{Binding Said}" FontSize="12.5" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource TextBrush}"/>
+                                                        <TextBlock desktop:InlineCode.Text="{Binding WayText}" FontSize="12" Margin="12,2,0,0" TextWrapping="Wrap"
+                                                                   Foreground="{DynamicResource SecondaryTextBrush}"
+                                                                   Visibility="{Binding HasWay, Converter={StaticResource Visible}}"/>
+                                                        <Expander Header="What it rests on, and the solver's questions" IsExpanded="False" Margin="12,2,0,0"
+                                                                  Foreground="{DynamicResource SecondaryTextBrush}">
+                                                            <StackPanel Margin="0,4,0,0">
+                                                                <TextBlock desktop:InlineCode.Text="{Binding RestsOnText}" FontSize="12" TextWrapping="Wrap"
+                                                                           Foreground="{DynamicResource TextBrush}"/>
+                                                                <TextBlock desktop:InlineCode.Text="{Binding SolversSaid}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap"
+                                                                           Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                                                <TextBox Text="{Binding QuestionsText, Mode=OneWay}" IsReadOnly="True" FontFamily="Consolas" FontSize="11.5"
+                                                                         Margin="0,4,0,0" TextWrapping="NoWrap" HorizontalScrollBarVisibility="Auto" MaxHeight="220"
+                                                                         VerticalScrollBarVisibility="Auto" Visibility="{Binding HasQuestions, Converter={StaticResource Visible}}"/>
+                                                            </StackPanel>
+                                                        </Expander>
+                                                    </StackPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>

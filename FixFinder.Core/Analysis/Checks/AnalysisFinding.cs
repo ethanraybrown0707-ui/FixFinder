@@ -46,6 +46,12 @@ public sealed record AnalysisFinding(
     /// call that breaks a contract raises whatever the called function's own guard raises.
     /// </summary>
     public IReadOnlyList<string>? Raises { get; init; }
+
+    /// <summary>
+    /// For an update two threads can lose: an order the two threads' steps can run in that loses one, step by step, found by
+    /// trying every order - with how many of them lose one. Null for any other finding.
+    /// </summary>
+    public IReadOnlyList<string>? Schedule { get; init; }
 }
 
 /// <summary>The program's own lines, for quoting the exact code a finding is about.</summary>

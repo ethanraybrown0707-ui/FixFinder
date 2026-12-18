@@ -34,6 +34,7 @@ public sealed partial class SymbolicExecutor
 
         return expression switch
         {
+            Literal { Kind: LiteralKind.Real } real when KeepsProofs => Inexactly(real, path),
             Literal literal => Constant(literal),
             Name name => Read(name.Identifier, path),
             Member field when FieldName(field) is { } named => Read(named, path),
@@ -196,7 +197,8 @@ public sealed partial class SymbolicExecutor
     };
 
     /// <summary>A variable as a witness says it - by the name the program gives it, not the IR's own - in backquotes.</summary>
-    private static string Named(string variable) => $"`{IrText.AsWritten(variable)}`";
+    private static string Named(string variable) =>
+        variable == Proofs.ContractText.ResultName ? "the value it gives back" : $"`{IrText.AsWritten(variable)}`";
 
     /// <summary>A value of a declared type, with a fresh symbol for what is not known and the type's own limits.</summary>
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
@@ -215,6 +217,7 @@ public sealed partial class SymbolicExecutor
                 return new SymNumber(whole, true);
 
             case "float" or "double" or "decimal" or "Double" or "Float" or "Decimal":
+                if (KeepsProofs) path.Inexact ??= $"`{variable ?? describes}` is a {type.Name}";
                 return new SymNumber(_symbols.New(describes, origin, isWhole: false, variable: variable), false);
 
             case "bool" or "boolean" or "Boolean":
@@ -274,6 +277,7 @@ public sealed partial class SymbolicExecutor
 
         var name = VariableOf(source);
         var origin = InputName(name, path) is not null ? SymbolOrigin.Parameter : SymbolOrigin.Outside;
+        if (KeepsProofs && origin == SymbolOrigin.Parameter) _report.TakenAsNumbers.Add(name!);
         var made = new SymNumber(_symbols.New(name is null ? Subject(source) : Named(name), origin, whole, name), whole);
         if (name is not null) Changed(path, name, made);
         return made;
@@ -419,6 +423,15 @@ public sealed partial class SymbolicExecutor
         if (left is SymNumber known && right is SymUnknown) right = AsNumber(comparison.Right, right, path, !IsPython && known.Whole);
         if (right is SymNumber other2 && left is SymUnknown) left = AsNumber(comparison.Left, left, path, !IsPython && other2.Whole);
 
+        // A proof takes two values of no known type put in order with < or > to be numbers - an assumption it says, as
+        // TakenAsNumbers records it - rather than leave the test as one it cannot follow.
+        if (KeepsProofs && left is SymUnknown && right is SymUnknown && comparison.Left is Name && comparison.Right is Name &&
+            op is BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual)
+        {
+            left = AsNumber(comparison.Left, left, path, !IsPython);
+            right = AsNumber(comparison.Right, right, path, !IsPython);
+        }
+
         if (left is SymNumber a && right is SymNumber b)
         {
             return op switch
@@ -453,6 +466,8 @@ public sealed partial class SymbolicExecutor
 
         var operand = Evaluate(unary.Operand, path);
         if (operand is SymUnknown && VariableOf(unary.Operand) is not null) operand = AsNumber(unary.Operand, operand, path, !IsPython);
+
+        if (KeepsProofs && unary.Operator == UnaryOperator.Negate && operand is SymNumber negated) return Watched(unary, negated with { Term = -negated.Term }, path);
 
         return (unary.Operator, operand) switch
         {
@@ -498,7 +513,7 @@ public sealed partial class SymbolicExecutor
             right = AsNumber(binary.Right, right, path, !IsPython);
         }
 
-        if (left is SymNumber a && right is SymNumber b) return Arithmetic(binary, a, b, path);
+        if (left is SymNumber a && right is SymNumber b) return KeepsProofs ? Watched(binary, Arithmetic(binary, a, b, path), path) : Arithmetic(binary, a, b, path);
 
         if (binary.Operator is BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo)
             OutcomeAt("analysis-division-by-zero", binary.Span, binary.Right).Unsure = true;
@@ -562,9 +577,11 @@ public sealed partial class SymbolicExecutor
         var trueDivision = op == BinaryOperator.Divide && (IsPython || !whole);
 
         var name = $"{op}{(trueDivision ? "" : IsPython ? " floor" : " truncate")}";
+        if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
         if (!divisor.Term.IsConstant || divisor.Term.Constant.IsZero) return Applied(name, !trueDivision && whole, dividend.Term, divisor.Term);
 
         var k = divisor.Term.Constant;
+        if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
         if (trueDivision) return new SymNumber(dividend.Term * (Rational.One / k), false);
         if (!whole || k.Sign < 0 || !IsPython && !Solve(path.Constraints.Add(Constraint.Below(dividend.Term, 0))).IsUnsatisfiable)
             return Applied(name, whole, dividend.Term, divisor.Term);

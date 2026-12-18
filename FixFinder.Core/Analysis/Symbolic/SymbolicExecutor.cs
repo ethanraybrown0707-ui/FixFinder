@@ -120,6 +120,22 @@ public sealed partial class SymbolicExecutor
     /// <summary>Whether to keep how every path ends, for comparing two versions of a function.</summary>
     public bool KeepEnds { get; init; }
 
+    /// <summary>
+    /// Whether to keep what a proof needs - see <see cref="SymbolicReport.Assertions"/>: each way to an assertion's failure,
+    /// with the inputs that take it or the question the solver ruled it out with, and each sum that may pass its type's
+    /// limits or number that is not worked out exactly on the way there. Off for the ordinary checks, which change nothing
+    /// they did before.
+    /// </summary>
+    public bool KeepsProofs { get; init; }
+
+    /// <summary>
+    /// How code is quoted in what a proof says - from the program's own text where it can be, so a test reads as the
+    /// program writes it (None, and, not) rather than as the IR does; the IR written back when nothing is given.
+    /// </summary>
+    public Func<Expr, string>? Quoted { get; init; }
+
+    private string Quote(Expr expression) => Quoted?.Invoke(expression) ?? IrText.AsWritten(expression);
+
     private readonly Dictionary<string, LinearTerm> _applied = new(StringComparer.Ordinal);
 
     /// <summary>How many times round a loop is followed when its bound is not known.</summary>
@@ -160,6 +176,24 @@ public sealed partial class SymbolicExecutor
         public ImmutableDictionary<(int, bool), LinearTerm> Parsed = ImmutableDictionary<(int, bool), LinearTerm>.Empty;
         public ImmutableDictionary<string, LinearTerm> Truths = ImmutableDictionary<string, LinearTerm>.Empty;
         public bool Approximated;
+
+        /// <summary>
+        /// When proofs are kept: each whole-number sum, difference and product the path worked out in a language whose numbers
+        /// have limits, with those limits - Axiom's numbers are exact, so a way on which one can pass them is not modelled.
+        /// </summary>
+        public ImmutableList<LimitedSum> Sums = [];
+
+        /// <summary>
+        /// When proofs are kept: what the path worked with that Axiom's exact numbers do not model - a double, a float, true
+        /// division in Python - said as "`rate` is a double". Null while it has had none.
+        /// </summary>
+        public string? Inexact;
+
+        /// <summary>
+        /// When proofs are kept: the first test on the path that Axiom could not turn into constraints, so that it went both
+        /// ways with nothing to tell them apart - inputs found for a failure on such a path may not take it. Null while none.
+        /// </summary>
+        public string? UnfollowedTest;
 
         /// <summary>Whether the path went some way at a loop that could have gone either way - through it a set number of times.</summary>
         public bool ThroughLoop;
@@ -346,6 +380,7 @@ public sealed partial class SymbolicExecutor
 
                     case Raise raise:
                         if (raise.Exception is { } thrown) Evaluate(thrown, next);
+                        if (KeepsProofs && raise.Exception is Opaque { What: "AssertionError" }) AssertionFailed(next, raise.Span);
                         if (block.ExceptionTargets.Count == 0)
                             End(next, next.Constraints, EndKind.Raises, null, raise.Exception switch
                             {
@@ -382,6 +417,7 @@ public sealed partial class SymbolicExecutor
     private void Fork(Path path, ChoiceNeeded choice)
     {
         var item = Unfollowed(choice.Test ?? choice.At, choice.Condition, path);
+        if (KeepsProofs && Undecides(choice.Condition)) path.UnfollowedTest ??= Quote(choice.Test ?? choice.At);
 
         foreach (var holds in new[] { false, true })
         {
@@ -543,6 +579,7 @@ public sealed partial class SymbolicExecutor
 
         var condition = Truth(branch.Condition, path);
         var item = Unfollowed(branch.Condition, condition, path);
+        if (KeepsProofs && Undecides(condition)) path.UnfollowedTest ??= Quote(branch.Condition);
         Follow(path, block.Id, branch.WhenFalse, condition.Not(), item?.Taken(false));
         Follow(path, block.Id, branch.WhenTrue, condition, item?.Taken(true));
     }
@@ -551,6 +588,8 @@ public sealed partial class SymbolicExecutor
     {
         var cases = condition.Cases(MostCases);
         var loopDecides = _graph.Blocks[from].IsLoopHead && condition is not Known;
+        var assertion = KeepsProofs ? AssertionFailingAt(target) : null;
+        if (assertion is not null && cases is { Count: 0 }) RuledOut(assertion, path, [], byTheCodeAlone: true);
 
         foreach (var @case in cases ?? [[]])
         {
@@ -559,7 +598,13 @@ public sealed partial class SymbolicExecutor
             if (unfollowed is not null) next.Unfollowed = next.Unfollowed.Add(unfollowed);
             if (cases is null) next.Approximated = true;
             if (loopDecides) next.ThroughLoop = true;
-            if (Constrain(next, @case, decided: true) && Enter(next, from, target)) _pending.Push(next);
+            if (!Constrain(next, @case, decided: true))
+            {
+                if (assertion is not null) RuledOut(assertion, path, @case, byTheCodeAlone: @case.Any(c => c.Constant == false));
+                continue;
+            }
+
+            if (Enter(next, from, target)) _pending.Push(next);
         }
     }
 

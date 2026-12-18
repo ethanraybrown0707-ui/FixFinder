@@ -21,6 +21,7 @@ public sealed partial class ProgramChecker
         Files,
         LogicChecks,
         Values,
+        Proofs,
         Trials,
         RepeatedCalls,
         Output,

@@ -461,6 +461,113 @@ internal static class AnalysisGuides
                     quantity = 1
                 return price * quantity
             """),
+        GuideFor(["analysis-property-broken"], "An assert or contract that can fail",
+            "An assert - or a contract such as icontract's @ensure - is a promise the code makes about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which the promise does not hold. The finding gives them, so you can run the function with them and see for yourself.",
+            "With those inputs the program stops with AssertionError, or the contract library's own error - and when Python runs with -O, asserts are left out, so the wrong value carries on unnoticed.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            def clamp(value, low, high):
+                if low > high:
+                    raise ValueError("low is above high")
+                result = min(max(value, low), high)
+                assert low <= result <= high
+                return result
+            """),
+
+        GuideFor(["analysis-contract-impossible"], "Requirements no call can meet",
+            "A requirement - icontract's @require, or deal's @pre - says what a function needs from whoever calls it. Axiom found that this function's requirements contradict each other: no values meet all of them at once.",
+            "Every call breaks the contract, so the contract library refuses every call and the function never runs.",
+            "Compare the requirements with each other - one is usually written the wrong way round, or names the wrong value - and keep only what it really needs.",
+            """
+            @icontract.require(lambda count: count > 0)
+            @icontract.require(lambda count: count < 100)
+            def take(count):
+                return count
+            """),
+
+        GuideFor(["analysis-contract-strengthened"], "An override that asks more than the method it replaces",
+            "Code written for a base class calls its methods knowing only what the base class's contracts ask. When a subclass overrides a method and asks for more - a stronger @require - code that keeps every rule of the base class can still give the override values it says it cannot take.",
+            "Code that was right for the base class goes wrong when it is given a subclass object, because the override refuses the call - and in a class built on icontract.DBC, where the method overridden requires nothing, icontract raises TypeError as soon as the class is defined.",
+            "Make the override ask no more than the method it overrides, and handle the extra values inside it - or, if it really cannot take them, it should not be a subclass that stands in for the base class.",
+            """
+            class Account:
+                @icontract.require(lambda self, amount: amount > 0)
+                def withdraw(self, amount):
+                    return amount
+
+            class Savings(Account):
+                @icontract.require(lambda self, amount: amount > 0)
+                def withdraw(self, amount):
+                    return amount
+            """),
+
+        GuideFor(["analysis-contract-weakened"], "An override that promises less than the method it replaces",
+            "Code written for a base class relies on what its methods promise - an @ensure about the result, say. When a subclass overrides a method with a weaker promise, it allows results the base class's promise rules out, so code relying on that promise can no longer count on it once it is given a subclass object.",
+            "Code that was right for the base class can go wrong when it is given a subclass object, because a result it relied on is no longer promised.",
+            "Make the override promise at least what the method it overrides promises, and make sure it keeps that promise.",
+            """
+            class Account:
+                @icontract.ensure(lambda self, result: result >= 0)
+                def fee(self, amount):
+                    return abs(amount)
+
+            class Premium(Account):
+                @icontract.ensure(lambda self, result: result >= 0)
+                def fee(self, amount):
+                    return abs(amount) // 2
+            """),
+
+        GuideFor(["analysis-lock-released-twice"], "Releasing a lock that is not held",
+            "A lock is taken with acquire() and given back with release(), once each. Here every way to this release() has already given the lock back, and nothing took it again, so there is nothing left to release.",
+            "Python's threading raises RuntimeError - release unlocked lock for a Lock, cannot release un-acquired lock for an RLock - and the program stops there unless something catches it.",
+            "Release the lock exactly once for each time it is taken - a with block does both for you.",
+            """
+            with lock:
+                total += amount
+            """),
+
+        GuideFor(["analysis-override-breaks-call"], "An override the base class calls the wrong way",
+            "A method in the base class calls another method on self, and a subclass replaces that method with one that takes different arguments. When the base class's method runs on a subclass object, self is that object, so the replacement is the one called - with the arguments written for the base class's version.",
+            "Python stops with TypeError as soon as the base class's method runs on a subclass object, because the arguments do not fit the replacement.",
+            "Give the replacement the same parameters as the method it replaces - an extra one can have a default value - or give it a name of its own, so it no longer replaces it.",
+            """
+            class Shape:
+                def describe(self):
+                    return "area " + str(self.area())
+
+                def area(self):
+                    return 0
+
+            class Square(Shape):
+                def __init__(self, side):
+                    self.side = side
+
+                def area(self):
+                    return self.side * self.side
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, raising an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            def withdraw(self, amount):
+                remaining = self.balance - amount
+                if remaining < 0:
+                    raise ValueError("not enough money")
+                self.balance = remaining
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for None everywhere but here",
+            "Most places that call this function check whether it gave back None before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the function does give back None, using the result here stops the program with AttributeError or TypeError - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            user = find_user(name)
+            if user is None:
+                return "unknown"
+            return user.email
+            """),
     ];
 
     /// <summary>What Go does when a program goes wrong, in Go's own words and code.</summary>
@@ -604,6 +711,15 @@ internal static class AnalysisGuides
                 return price * quantity
             }
             """),
+        GuideFor(["analysis-lock-released-twice"], "Unlocking a mutex that is not locked",
+            "A sync.Mutex is locked with Lock() and unlocked with Unlock(), once each. Here every way to this Unlock() has already unlocked it, and nothing locked it again, so there is nothing left to unlock.",
+            "Go stops the whole program with fatal error: sync: unlock of unlocked mutex (RUnlock of unlocked RWMutex for a read lock) - a fatal error, which recover cannot catch.",
+            "Unlock exactly once for each Lock() - writing defer with Unlock() straight after Lock() makes sure of it.",
+            """
+            mu.Lock()
+            defer mu.Unlock()
+            total += amount
+            """),
     ];
 
     /// <summary>What JavaScript does when a program goes wrong, in JavaScript's own words and code.</summary>
@@ -728,6 +844,40 @@ internal static class AnalysisGuides
               }
               return price * quantity;
             }
+            """),
+        GuideFor(["analysis-property-broken"], "An assertion that can fail",
+            "console.assert - or Node's assert - states something the code promises about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which it does not hold. The finding gives them, so you can call the function with them and see for yourself.",
+            "console.assert only prints \"Assertion failed\" and the program carries on with the wrong value; Node's assert throws AssertionError and stops it.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            function clamp(value, low, high) {
+                if (low > high) throw new RangeError("low is above high");
+                const result = Math.min(Math.max(value, low), high);
+                console.assert(low <= result && result <= high);
+                return result;
+            }
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, throwing an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            withdraw(amount) {
+                const remaining = this.balance - amount;
+                if (remaining < 0) throw new Error("not enough money");
+                this.balance = remaining;
+            }
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+            "Most places that call this function check whether it gave back null or undefined before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the function does give back null or undefined, using the result here throws TypeError - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            const user = findUser(name);
+            if (user === null) return "unknown";
+            return user.email;
             """),
     ];
 
@@ -878,6 +1028,17 @@ internal static class AnalysisGuides
                     quantity = 1;
                 }
                 return price * quantity;
+            }
+            """),
+        GuideFor(["analysis-property-broken"], "An assert that can fail",
+            "assert states something the code promises about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which it does not hold. The finding gives them, so you can call the function with them and see for yourself.",
+            "With those inputs assert prints the condition that failed and stops the program with abort() - unless NDEBUG is defined, which leaves asserts out, so the wrong value carries on.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            int clamp(int value, int low, int high) {
+                int result = value < low ? low : value > high ? high : value;
+                assert(low > high || (low <= result && result <= high));
+                return result;
             }
             """),
     ];
@@ -1371,6 +1532,65 @@ internal static class AnalysisGuides
                 return price * quantity;
             }
             """),
+        GuideFor(["analysis-property-broken"], "An assert or JML contract that can fail",
+            "An assert - or a JML clause such as ensures - is a promise the code makes about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which the promise does not hold. The finding gives them, so you can call the method with them and see for yourself.",
+            "With those inputs an assert throws AssertionError when Java runs with -ea; without -ea Java skips asserts, so the wrong value carries on unnoticed. javac treats JML as comments, so a broken JML clause stops the run only under a JML tool such as OpenJML's runtime checking.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            static int clamp(int value, int low, int high) {
+                if (low > high) throw new IllegalArgumentException("low is above high");
+                int result = Math.min(Math.max(value, low), high);
+                assert low <= result && result <= high;
+                return result;
+            }
+            """),
+
+        GuideFor(["analysis-contract-impossible"], "Requirements no call can meet",
+            "A JML requires clause says what a method needs from whoever calls it. Axiom found that this method's requires clauses contradict each other: no values meet all of them at once.",
+            "No call can keep the contract. javac treats JML as comments, so the mistake goes unnoticed until a JML tool such as OpenJML checks it - and then every call breaks it.",
+            "Compare the requirements with each other - one is usually written the wrong way round, or names the wrong value - and keep only what it really needs.",
+            """
+            //@ requires count > 0;
+            //@ requires count < 100;
+            static int take(int count) {
+                return count;
+            }
+            """),
+
+        GuideFor(["analysis-lock-released-twice"], "Unlocking a lock that is not held",
+            "A lock such as ReentrantLock is taken with lock() and given back with unlock(), once each. Here every way to this unlock() has already given the lock back, and nothing took it again, so there is nothing left to give back.",
+            "unlock() on a lock the thread does not hold throws IllegalMonitorStateException.",
+            "Unlock exactly once for each lock() - the usual shape is lock() followed by try, with unlock() in its finally block.",
+            """
+            lock.lock();
+            try {
+                total += amount;
+            } finally {
+                lock.unlock();
+            }
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, throwing an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            void withdraw(int amount) {
+                int remaining = balance - amount;
+                if (remaining < 0) throw new IllegalArgumentException("not enough money");
+                balance = remaining;
+            }
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+            "Most places that call this function check whether it gave back null before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the method does give back null, using the result here throws NullPointerException - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            User user = findUser(name);
+            if (user == null) return "unknown";
+            return user.email();
+            """),
     ];
 
     public static IReadOnlyList<GuideEntry> CSharp { get; } =
@@ -1805,6 +2025,66 @@ internal static class AnalysisGuides
                 }
                 return price * quantity;
             }
+            """),
+        GuideFor(["analysis-property-broken"], "An assert or contract that can fail",
+            "Debug.Assert - or a Code Contracts clause such as Contract.Ensures - is a promise the code makes about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which the promise does not hold. The finding gives them, so you can call the method with them and see for yourself.",
+            "Debug.Assert is checked only in a Debug build - a Release build leaves it out, so the wrong value carries on unnoticed - while Trace.Assert is checked in both. Code Contracts' clauses are checked as the program runs only once the Code Contracts rewriter, ccrewrite, has processed it.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            static int Clamp(int value, int low, int high)
+            {
+                if (low > high) throw new ArgumentException("low is above high");
+                int result = Math.Min(Math.Max(value, low), high);
+                Debug.Assert(low <= result && result <= high);
+                return result;
+            }
+            """),
+
+        GuideFor(["analysis-contract-impossible"], "Requirements no call can meet",
+            "Contract.Requires says what a method needs from whoever calls it. Axiom found that this method's requirements contradict each other: no values meet all of them at once.",
+            "No call can keep the contract - and nothing says so while the program runs unless the Code Contracts rewriter, ccrewrite, has processed it.",
+            "Compare the requirements with each other - one is usually written the wrong way round, or names the wrong value - and keep only what it really needs.",
+            """
+            static int Take(int count)
+            {
+                Contract.Requires(count > 0);
+                Contract.Requires(count < 100);
+                return count;
+            }
+            """),
+
+        GuideFor(["analysis-lock-released-twice"], "Exiting a lock that is not held",
+            "Monitor.Enter takes a lock and Monitor.Exit gives it back, once each. Here every way to this Monitor.Exit has already given the lock back, and nothing took it again, so there is nothing left to give back.",
+            "Monitor.Exit on a lock the thread does not hold throws SynchronizationLockException.",
+            "Give the lock back exactly once for each time it is taken - a lock block does both for you, even when an exception is thrown.",
+            """
+            lock (gate)
+            {
+                total += amount;
+            }
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, throwing an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            void Withdraw(int amount)
+            {
+                int remaining = balance - amount;
+                if (remaining < 0) throw new InvalidOperationException("not enough money");
+                balance = remaining;
+            }
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+            "Most places that call this function check whether it gave back null before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the method does give back null, using the result here throws NullReferenceException - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            User user = FindUser(name);
+            if (user == null) return "unknown";
+            return user.Email;
             """),
     ];
 }

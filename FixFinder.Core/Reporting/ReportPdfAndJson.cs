@@ -78,6 +78,19 @@ public sealed partial record ReportPage
             for (var index = 0; index < efficiency.Count; index++) AddFinding(paragraphs, efficiency[index], index + 1);
         }
 
+        if (Proofs.Count > 0)
+        {
+            paragraphs.Add(new("Properties checked", PdfTextStyle.Heading));
+            paragraphs.Add(new("Each assert in the code, and each property a declared contract states, checked by formal verification. INCONCLUSIVE and UNSUPPORTED are never taken as proven.",
+                PdfTextStyle.Body));
+            foreach (var proof in Proofs)
+            {
+                paragraphs.Add(new($"• {proof.Said}", PdfTextStyle.Body));
+                foreach (var assumed in proof.Assumptions) paragraphs.Add(new($"Rests on: {assumed}", PdfTextStyle.Body, Indent: 1));
+                if (proof.SolversSaid.Length > 0) paragraphs.Add(new($"Solvers: {proof.SolversSaid}", PdfTextStyle.Body, Indent: 1));
+            }
+        }
+
         if (Output.Count > 0)
         {
             paragraphs.Add(new("What it printed", PdfTextStyle.Heading));
@@ -202,6 +215,34 @@ public sealed partial record ReportPage
             foreach (var finding in Findings) WriteFinding(json, finding);
             json.WriteEndArray();
 
+            json.WriteStartArray("properties");
+            foreach (var proof in Proofs)
+            {
+                json.WriteStartObject();
+                json.WriteString("outcome", proof.OutcomeWord);
+                json.WriteString("kind", proof.Kind.ToString());
+                json.WriteString("function", proof.Function);
+                json.WriteString("file", proof.Span.File);
+                json.WriteNumber("line", proof.Span.Line);
+                json.WriteString("property", proof.Written);
+                json.WriteString("declaredBy", proof.DeclaredBy);
+                json.WriteString("explained", proof.Explained);
+                if (proof.Counterexample is { } counterexample) json.WriteString("counterexample", counterexample.ToString());
+                json.WriteStartArray("way");
+                foreach (var step in proof.Way) json.WriteStringValue(step);
+                json.WriteEndArray();
+                json.WriteStartArray("restsOn");
+                foreach (var assumed in proof.Assumptions) json.WriteStringValue(assumed);
+                json.WriteEndArray();
+                json.WriteString("solvers", proof.SolversSaid);
+                json.WriteNumber("questionsAsked", proof.QuestionsAsked);
+                json.WriteStartArray("smtLib");
+                foreach (var question in proof.Questions) json.WriteStringValue(question);
+                json.WriteEndArray();
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+
             json.WriteStartArray("output");
             foreach (var line in Output.Take(MostOutputLines)) json.WriteStringValue(line);
             json.WriteEndArray();
@@ -228,6 +269,13 @@ public sealed partial record ReportPage
         WriteWhenGiven(json, "rule", finding.RuleId.Length > 0 ? finding.RuleId : null);
         if (SinceLastCheck?.StatusOf(finding) is { } status) json.WriteString("sinceLastCheck", status == Engine.SinceLastCheck.New ? "new" : "still there");
         json.WriteString("cause", FindingLayout.Cause(finding));
+        WriteWhenGiven(json, "demonstrated", FindingText.Demonstrated(finding));
+        if (finding.Schedule is { Count: > 0 } schedule)
+        {
+            json.WriteStartArray("schedule");
+            foreach (var step in schedule) json.WriteStringValue(step);
+            json.WriteEndArray();
+        }
         json.WriteString("mostLikelyFix", FindingLayout.MostLikelyFix(finding));
         json.WriteString("whyItMatters", finding.WhyItMatters);
 

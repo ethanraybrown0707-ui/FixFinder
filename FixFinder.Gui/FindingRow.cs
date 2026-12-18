@@ -357,6 +357,16 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public string ContestedText => FindingText.Contested(Finding) ?? "";
 
+    /// <summary>How far an analysis's finding has been shown: reproduced, rejected, symbolically demonstrated or unverified.</summary>
+    public string DemonstratedText => FindingText.Demonstrated(Finding) ?? "";
+
+    public bool HasDemonstrated => DemonstratedText.Length > 0;
+
+    /// <summary>The order of two threads' steps that loses an update, a step a line.</summary>
+    public string ScheduleText => string.Join("\n", FindingText.Schedule(Finding));
+
+    public bool HasSchedule => ScheduleText.Length > 0;
+
     /// <summary>What the proposed fix changes in what the program does, from comparing it with the original path by path.</summary>
     public IReadOnlyList<string> FixChanges => Finding.FixChanges ?? [];
 

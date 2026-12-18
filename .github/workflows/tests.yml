@@ -109,6 +109,20 @@ jobs:
           npm install --global --no-fund --no-audit typescript@7.0.2
           if ($LASTEXITCODE -ne 0) { throw "npm could not install TypeScript 7.0.2" }
 
+      # The proofs ask an installed SMT solver the same questions Axiom's own solver answers, and the tests check that the two
+      # agree; no runner image has one, and without it those tests return early. Z3's own release for Windows, checked
+      # against the SHA-256 digest GitHub publishes for it, is unpacked and its bin folder put on PATH, where Axiom looks for z3.
+      - name: Install Z3 5.5.0 for the tests that ask an SMT solver
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "z3-5.5.0-x64-win.zip"
+          Invoke-WebRequest -Uri "https://github.com/Z3Prover/z3/releases/download/z3-5.5.0/z3-5.5.0-x64-win.zip" -OutFile $archive
+          $digest = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -ne "973a2821a7df4e4f2df78ca689f8380cad98a7a119f4449f80aa141d6001ee5a") { throw "Z3's archive has SHA-256 $digest, not the published one" }
+          $unpacked = Join-Path $env:RUNNER_TEMP "z3"
+          Expand-Archive -Path $archive -DestinationPath $unpacked
+          Join-Path $unpacked "z3-5.5.0-x64-win\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
       # Erlang's and Elixir's tests - what erlc, erl and elixir really say, the fixes compiled and run, and a missing value
       # followed back in a copy of the program - need Erlang/OTP and Elixir, which no runner image has. Without them, those
       # tests return early. These are the versions the tests' expected texts were measured with, installed by the Erlang
@@ -225,6 +239,13 @@ jobs:
             Write-Host ("{0,-8} {1}" -f 'tsc', (& tsc --version))
           } else {
             Write-Host ("{0,-8} {1}" -f 'tsc', 'not present')
+          }
+
+          # The tests that check Axiom's solver against an installed one run with the Z3 installed for them.
+          if (Get-Command z3 -ErrorAction SilentlyContinue) {
+            Write-Host ("{0,-8} {1}" -f 'z3', (& z3 --version))
+          } else {
+            Write-Host ("{0,-8} {1}" -f 'z3', 'not present')
           }
 
           # The tests of pytest files run with the pytest installed for them; without it they return early.

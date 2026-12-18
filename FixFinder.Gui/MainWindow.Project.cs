@@ -183,6 +183,8 @@ public partial class MainWindow
         _ranAgain = [];
         WhatIfExpander.Visibility = Visibility.Collapsed;
         _whatIf = [];
+        ProofsExpander.Visibility = Visibility.Collapsed;
+        _proofs = [];
         ComplexityExpander.Visibility = Visibility.Collapsed;
         _complexity = [];
         CoverageExpander.Visibility = Visibility.Collapsed;
@@ -234,6 +236,7 @@ public partial class MainWindow
         ShowFileMap(report.FileMap);
         ShowRanAgain(report.RanAgain);
         ShowWhatIf(report.WhatIf);
+        ShowProofs(report.Proofs);
         ShowComplexity(report.Complexity);
         ShowReliedOn(report.ReliedOn);
         ShowOftenChanged(report.OftenChanged);
@@ -784,6 +787,7 @@ public partial class MainWindow
             FileMap = _fileMap,
             RanAgain = _ranAgain,
             WhatIf = _whatIf,
+            Proofs = _proofs,
             Complexity = _complexity,
             Coverage = _coverage,
             ReliedOn = _reliedOn,

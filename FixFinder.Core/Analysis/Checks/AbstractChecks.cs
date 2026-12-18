@@ -27,7 +27,12 @@ public static partial class AbstractChecks
     /// The limits on following each function's paths in this check, and what it came to: the work done, and the functions
     /// left at what abstract interpretation found. The usual limits when not given.
     /// </param>
-    public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null, PathFollowing? following = null)
+    /// <param name="declared">
+    /// The contracts the program declares explicitly - icontract, deal, JML, Code Contracts - whose requirements every call is
+    /// checked against too; read from the program when not given.
+    /// </param>
+    public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null, PathFollowing? following = null,
+        Proofs.ExplicitContracts? declared = null)
     {
         var findings = new List<AnalysisFinding>();
         var keys = cache is null ? null : AnalysisCache.KeysFor(program, source);
@@ -39,7 +44,8 @@ public static partial class AbstractChecks
         var summaries = new Dictionary<IrFunction, AbstractValue>(ReferenceEqualityComparer.Instance);
         var promises = new Dictionary<IrFunction, Promise>(ReferenceEqualityComparer.Instance);
         var contracts = new Dictionary<IrFunction, IReadOnlyList<Precondition>>(ReferenceEqualityComparer.Instance);
-        IReadOnlyList<Precondition> ContractsOf(IrFunction callee) => contracts.TryGetValue(callee, out var known) ? known : contracts[callee] = Contracts.Of(callee);
+        declared ??= Proofs.ExplicitContracts.Read(program, source);
+        IReadOnlyList<Precondition> ContractsOf(IrFunction callee) => contracts.TryGetValue(callee, out var known) ? known : contracts[callee] = Contracts.Of(callee, declared);
 
         // Built once for the program: which functions are written inside which is a fact about the whole program, and
         // working it out for each function separately reads the whole program once per function.
@@ -102,7 +108,11 @@ public static partial class AbstractChecks
             var fixpoint = Fixpoint.Run(graph, evaluator, StartOf(function, evaluator));
 
             var local = new List<AnalysisFinding>();
-            new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf) { PromiseOf = promises.GetValueOrDefault }.Run();
+            new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf)
+            {
+                PromiseOf = promises.GetValueOrDefault,
+                FollowedThoughDecorated = declared.OnlyContractDecorators,
+            }.Run();
 
             var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source, following) : local;
             var uncaught = CaughtFailures.Uncaught(refined, function, program, evaluator.DeclaredTypes).ToList();
@@ -130,6 +140,12 @@ public static partial class AbstractChecks
             "following each flag from where it is set to where it is tested"));
 
         findings.AddRange(CountOutOfStep.Find(program, "comparing what each of a class's methods does to its fields"));
+
+        findings.AddRange(OverrideBreaksBaseCall.Find(program, "following each call a class makes through self into the classes made from it"));
+
+        findings.AddRange(ChangedBeforeRefusing.Find(program, "following what each method changes before it refuses"));
+
+        findings.AddRange(CallerBeliefs.Find(program, "counting how the program's own callers use what each call gives back"));
 
         findings.AddRange(SameAnswerAlways.Find(program, functions.Select(f => f.Function), "reading every answer a yes-or-no function gives back"));
 
@@ -445,6 +461,12 @@ public static partial class AbstractChecks
 
         /// <summary>What each of the program's own functions promises to give back, where that was worked out.</summary>
         public Func<IrFunction, Promise?>? PromiseOf { get; init; }
+
+        /// <summary>
+        /// Decorated functions a call is followed into all the same: those whose decorators only check the call - a contract
+        /// library's - and change nothing it does. Any other decorator can, so a call to its function is not followed.
+        /// </summary>
+        public Func<IrFunction, bool>? FollowedThoughDecorated { get; init; }
 
         /// <summary>Told of each call to one of the program's own functions, with what its parameters get from here - null when that cannot be told.</summary>
         public Action<CallTarget, Dictionary<string, AbstractValue>?>? CallMade { get; init; }
@@ -960,7 +982,8 @@ public static partial class AbstractChecks
 
         private void CheckCall(Call call, AbstractState state)
         {
-            if (targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is { Function.IsDecorated: false } target &&
+            if (targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is { } target &&
+                (!target.Function.IsDecorated || FollowedThoughDecorated?.Invoke(target.Function) == true) &&
                 !(target.Function.Name.StartsWith("__", StringComparison.Ordinal) && target.Function.Name != "__init__"))
             {
                 if (IsPython) CheckArguments(call, target);
@@ -1140,6 +1163,15 @@ public static partial class AbstractChecks
             foreach (var precondition in preconditions)
             {
                 if (callee.Assume(state, precondition.Failure, false).IsReachable) continue;
+
+                if (precondition is { DeclaredBy: { } declaredBy, Written: { } written })
+                {
+                    Report("analysis-contract-broken", call.Span,
+                        $"`{Quote(call)}` breaks what `{CalledName(target)}` requires: `{written}` ({declaredBy}) cannot hold for what it is given, {precondition.Consequence}",
+                        Severity.Error, Confidence.Certain, precondition.RaisedWhenRun ? FindingKind.Runtime : FindingKind.Logic,
+                        raises: precondition.RaisedWhenRun ? [precondition.Raises] : null);
+                    return;
+                }
 
                 Report("analysis-contract-broken", call.Span,
                     $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: when `{Quote(precondition.Failure)}` it raises {precondition.Raises} ({Places.Line(precondition.Span, call.Span)})",

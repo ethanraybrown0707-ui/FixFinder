@@ -118,6 +118,9 @@ public partial class MainWindow : Window
     private IReadOnlyList<string> _ranAgain = [];
     private IReadOnlyList<string> _whatIf = [];
 
+    /// <summary>What formal verification made of each property the code states, for the report.</summary>
+    private IReadOnlyList<FixFinder.Core.Analysis.Proofs.PropertyProof> _proofs = [];
+
     /// <summary>The failing inputs kept from earlier checks, run again by each check while the history is kept.</summary>
     private readonly FailureLibrary _failures = FailureLibrary.Load();
 
@@ -854,6 +857,14 @@ public partial class MainWindow : Window
         RanAgainList.ItemsSource = ranAgain;
         RanAgainExpander.Visibility = ranAgain.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _ranAgain = ranAgain;
+    }
+
+    /// <summary>Lists each property the code states and what formal verification made of it, closed until opened; hidden when it states none.</summary>
+    private void ShowProofs(IReadOnlyList<FixFinder.Core.Analysis.Proofs.PropertyProof> proofs)
+    {
+        ProofsList.ItemsSource = proofs.Select(proof => new ProofRow(proof)).ToList();
+        ProofsExpander.Visibility = proofs.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _proofs = proofs;
     }
 
     /// <summary>Lists what the program did with None in place of each value tried, closed until opened; hidden when none was tried.</summary>

@@ -119,4 +119,65 @@ public sealed class SymbolicReport
 
     /// <summary>Every expression some path evaluated; one that is missing is on no feasible path.</summary>
     public HashSet<SourceSpan> Evaluated { get; } = [];
+
+    /// <summary>
+    /// When proofs are kept, what the search found at each assertion - by the assertion's place: the ways to its failure
+    /// the solver ruled out, and the first way that fails, with the inputs that take it.
+    /// </summary>
+    public Dictionary<SourceSpan, AssertionSearch> Assertions { get; } = [];
+
+    /// <summary>
+    /// When proofs are kept, the parameters with no type that were taken to be numbers because the function works them out
+    /// as numbers - an assumption a proof about them rests on, and must say.
+    /// </summary>
+    public HashSet<string> TakenAsNumbers { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>When proofs are kept, how many sums with limits were worked out and checked against those limits.</summary>
+    public int SumsWatched { get; internal set; }
+}
+
+/// <summary>A whole-number sum, difference or product a path worked out, and the limits its language's numbers have.</summary>
+/// <param name="Said">The sum as written, for saying which one can pass its limits: "`total + amount` on line 6".</param>
+/// <param name="Limited">What the limits are, as the language names its type: "int", or "where JavaScript's numbers stop being exact".</param>
+public sealed record LimitedSum(LinearTerm Term, Rational Lowest, Rational Highest, string Said, string Limited);
+
+/// <summary>One way to an assertion's failure the solver ruled out: the question it was asked, which has no answer.</summary>
+/// <param name="Asked">The way's constraints with the failing case added - unsatisfiable. Empty when the code alone decided it.</param>
+/// <param name="ByTheCodeAlone">Whether the way was ruled out without the solver: the test was known to hold on it from the code.</param>
+/// <param name="PastLimits">
+/// A sum on the way that can pass its type's limits before the assertion, said as "`a + b` on line 4 can pass int's
+/// limits": the question was asked of exact numbers, so it does not cover a run where the sum wraps round. Null when none can.
+/// </param>
+/// <param name="Inexact">What the way worked with that exact numbers do not model, as <c>Path.Inexact</c> says it; null when nothing.</param>
+public sealed record RuledOutWay(IReadOnlyList<Constraint> Asked, bool ByTheCodeAlone, string? PastLimits, string? Inexact);
+
+/// <summary>What following a function found at one assertion.</summary>
+public sealed class AssertionSearch
+{
+    /// <summary>Every way to the assertion's failure that no input can take.</summary>
+    public List<RuledOutWay> RuledOut { get; } = [];
+
+    /// <summary>Whether some way reached the assertion's failure.</summary>
+    public bool CanFail { get; internal set; }
+
+    /// <summary>
+    /// The inputs that take a failing way, when the way is trusted - decided by nothing approximated - and no sum on it passes
+    /// its limits for them. Null when no such way was found.
+    /// </summary>
+    public Witness? Witness { get; internal set; }
+
+    /// <summary>The tests the failing way went through, in the order it met them, for showing the way.</summary>
+    public IReadOnlyList<Constraint> FailingWay { get; internal set; } = [];
+
+    /// <summary>The failing way's constraints, all of them: what a solver can be asked again for the same inputs.</summary>
+    public IReadOnlyList<Constraint> FailingConstraints { get; internal set; } = [];
+
+    /// <summary>
+    /// Why a failing way gives no inputs that can be trusted, when it does not: the solver could not decide it, it went a
+    /// way Axiom approximated, or the inputs found make a sum pass its type's limits.
+    /// </summary>
+    public string? Untrusted { get; internal set; }
+
+    /// <summary>What a failing way worked with that exact numbers do not model; null when nothing.</summary>
+    public string? Inexact { get; internal set; }
 }

@@ -353,12 +353,14 @@ public sealed class Protocols(
                 state["monitor " + guarded] = [new Mark(Phase.Held, enter.Span.Line, enter.Span)];
                 return true;
 
-            case Call { Callee: Member { Target: var released, MemberName: var method } } when Releases(method) && Owner(released) is { } owner && state.ContainsKey(owner):
-                state[owner] = [new Mark(Phase.Released, 0, SourceSpan.None)];
+            case Call { Callee: Member { Target: var released, MemberName: var method } } release when Releases(method) && Owner(released) is { } owner && state.ContainsKey(owner):
+                if (reporting) ReleasedAgain(state, owner, IrText.AsWritten(owner), release, method);
+                state[owner] = [new Mark(Phase.Released, release.Span.Line, release.Span)];
                 return true;
 
-            case Call { Callee: Member { Target: Name { Identifier: "Monitor" }, MemberName: "Exit" }, Arguments: [{ Value: Name { Identifier: var guarded } }, ..] }:
-                state["monitor " + guarded] = [new Mark(Phase.Released, 0, SourceSpan.None)];
+            case Call { Callee: Member { Target: Name { Identifier: "Monitor" }, MemberName: "Exit" }, Arguments: [{ Value: Name { Identifier: var guarded } }, ..] } exit:
+                if (reporting && state.ContainsKey("monitor " + guarded)) ReleasedAgain(state, "monitor " + guarded, IrText.AsWritten(guarded), exit, "Exit");
+                state["monitor " + guarded] = [new Mark(Phase.Released, exit.Span.Line, exit.Span)];
                 return true;
 
             case Call call when reporting && block.ExceptionTargets.Count == 0:
@@ -368,6 +370,33 @@ public sealed class Protocols(
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// □(release → held): a lock released where every way here has released it already, and taken it again on none - so it
+    /// is let go when it is not held, which every language stops: Python's threading raises RuntimeError, Java's locks
+    /// throw IllegalMonitorStateException, .NET's Monitor.Exit throws SynchronizationLockException, and Go stops the
+    /// whole program with a fatal error, which nothing can recover from.
+    /// </summary>
+    private void ReleasedAgain(State state, string tracked, string shown, Call release, string method)
+    {
+        if (!state.TryGetValue(tracked, out var marks) || marks.Count == 0 || !marks.All(m => m.Phase == Phase.Released && m.Line > 0) || !_reported.Add(release.Span)) return;
+
+        var lines = marks.Select(m => m.Line).Distinct().Order().ToList();
+        var before = lines.Count == 1 ? $"line {lines[0]}" : $"lines {string.Join(", ", lines.Take(lines.Count - 1))} and {lines[^1]}";
+        var consequence = (language, method) switch
+        {
+            (SourceLanguage.Python, _) => "Python's threading raises RuntimeError",
+            (SourceLanguage.Java, _) => "it throws IllegalMonitorStateException",
+            (SourceLanguage.CSharp, _) => "Monitor.Exit throws SynchronizationLockException",
+            (SourceLanguage.Go, "RUnlock") => "Go stops the whole program with \"fatal error: sync: RUnlock of unlocked RWMutex\"",
+            (SourceLanguage.Go, _) => "Go stops the whole program with \"fatal error: sync: unlock of unlocked mutex\"",
+            _ => "it fails",
+        };
+
+        report("analysis-lock-released-twice", release.Span,
+            $"`{quote(release)}` lets go of `{shown}` when it is no longer held - every way here let go of it already, on {before}, and none took it again - so {consequence}",
+            Severity.Error, Confidence.Certain);
     }
 
     /// <summary>

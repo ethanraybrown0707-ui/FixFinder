@@ -262,6 +262,7 @@ public static partial class FindingFactory
             FoundBy = finding.FoundBy,
             Witness = finding.Witness,
             Slice = finding.Slice,
+            Schedule = finding.Schedule,
             Confirmation = finding.Confirmation,
             Contested = finding.Contested,
             State = finding.State,

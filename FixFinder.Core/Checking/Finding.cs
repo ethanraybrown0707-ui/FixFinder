@@ -123,6 +123,12 @@ public sealed record Finding
     /// <summary>The lines that decide the value that goes wrong, in order.</summary>
     public IReadOnlyList<int>? Slice { get; init; }
 
+    /// <summary>
+    /// For an update two threads can lose: an order the threads' steps can run in that loses one, step by step, from trying
+    /// every order. Null for any other finding.
+    /// </summary>
+    public IReadOnlyList<string>? Schedule { get; init; }
+
     /// <summary>What running the code with the inputs that break it showed.</summary>
     public string? Confirmation { get; init; }
 

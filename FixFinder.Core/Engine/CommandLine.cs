@@ -131,6 +131,7 @@ public static class CommandLine
         foreach (var uses in report.FileMap) await errors.WriteLineAsync($"uses: {uses}");
         foreach (var complex in report.Complexity) await errors.WriteLineAsync($"complexity: {complex}");
         foreach (var whatIf in report.WhatIf) await errors.WriteLineAsync($"what if: {whatIf}");
+        foreach (var proof in report.Proofs) await errors.WriteLineAsync($"property: {Path.GetFileName(proof.Span.File)}:{proof.Span.Line}: {proof.Said}");
         foreach (var relied in report.ReliedOn) await errors.WriteLineAsync($"relied on: {relied}");
         foreach (var changed in report.OftenChanged) await errors.WriteLineAsync($"changed: {changed}");
         foreach (var critical in report.Criticality) await errors.WriteLineAsync($"critical: {critical}");
@@ -189,6 +190,7 @@ public static class CommandLine
             Recognised = report.Recognised,
             FileMap = report.FileMap,
             WhatIf = report.WhatIf,
+            Proofs = report.Proofs,
             Complexity = report.Complexity,
             Coverage = report.Coverage,
             ReliedOn = report.ReliedOn,

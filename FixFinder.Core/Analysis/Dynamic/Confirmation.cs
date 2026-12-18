@@ -80,6 +80,7 @@ public static partial class Confirmation
         "analysis-division-by-zero" => ["ZeroDivisionError"],
         "analysis-null-used" => ["AttributeError", "TypeError"],
         "analysis-index-out-of-range" or "analysis-empty-collection" => ["IndexError"],
+        "analysis-property-broken" => ["AssertionError"],
         _ => [],
     };
 

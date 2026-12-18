@@ -3068,6 +3068,7 @@ the list it is given. A list then skips items, a Python dictionary or set raises
 | Shared data used without the lock that guards it elsewhere | a `synchronized` `deposit()` and a `getBalance()` that is not, called on another thread |
 | `wait` or `notify` without its lock, or `wait` outside a loop | `wait()` in a method that is not `synchronized` |
 | `run()` called instead of `start()` | `worker.run()`, which runs the work on the calling thread |
+| A lock let go when it is not held | `lock.release()` twice, `mu.Unlock()` after it was already unlocked, `Monitor.Exit` with no `Monitor.Enter` |
 
 Deadlocks are found in a **lock-order graph**: an edge from one lock to another wherever the second is taken while the
 first is held, including inside a function called while it is held - with that function's parameters replaced by what
@@ -3089,6 +3090,67 @@ first, on the line before: `worker.join()` in Python, `worker.Join()` in C#, and
 method already says it throws `InterruptedException`, as Java will not build the call otherwise. Run, the read printed 0
 in Java 21 and .NET 10, and in Python 3.13 the whole total four times in five and 749561121 once; with the change, all
 three printed 4999950000.
+
+**Properties the code states** are proven or broken by **formal verification**. A property is an assert - Python's
+`assert`, Java's `assert`, C and C++'s `assert`, C#'s `Debug.Assert`, `Trace.Assert` and `Contract.Assert`,
+JavaScript's `console.assert` and Node's `assert` - or a contract the code declares explicitly: icontract's `@require`,
+`@ensure` and `@invariant` and deal's `@pre`, `@post`, `@ensure` and `@inv`, read only in a file that imports the
+library; JML's `requires`, `ensures`, `invariant` and `loop_invariant` clauses in `//@` and `/*@ @*/` comments; and Code
+Contracts' `Contract.Requires`, `Contract.Ensures` and `Contract.Invariant`. A comment's wording and a function's name
+are never read as a contract. Every way to each property is followed with exact numbers, as the symbolic executor
+follows them, and each property comes out as one of four answers, listed under **Properties checked**:
+
+| Answer | What it means |
+|---|---|
+| PROVEN | Every way to it was followed to its end, and Axiom's solver showed none of them can break it |
+| COUNTEREXAMPLE | Inputs that break it were worked out, and the finding gives them, with the tests the breaking way goes through |
+| INCONCLUSIVE | Neither: a limit was reached, a test could not be followed, a sum could pass its type's limits, or the solvers disagreed |
+| UNSUPPORTED | It holds something Axiom does not model - a division whose answer is a floating-point number, a condition it could not read |
+
+INCONCLUSIVE and UNSUPPORTED are never taken as proven. Each answer says what it rests on: the requirements and
+invariants assumed as the function starts, fields given any value they could hold, a value of no declared type taken as
+a number, calls to code outside the program, and that a proof shows what holds whenever the line is reached - not that
+it is always reached, nor that the function always finishes. Python's whole numbers have no limit; Java's, C#'s, Go's,
+C's and C++'s are checked against their type's, and a way on which a sum could pass them is INCONCLUSIVE, as is one past
+2⁵³ in JavaScript, where whole numbers stop being exact.
+
+A loop is cut with an invariant - its JML `loop_invariant`, or an assert at the top of its body taken as one - when the
+function has that one loop, at its top level, with no `break` or `continue`: the invariant is proven where the loop
+starts and kept by one time round from any state it allows, and then everything after the loop is followed from any
+state the invariant allows with the loop's test false. Without a cut, a loop is followed only as many times round as
+its bound allows when that is fixed. The questions asked are written in SMT-LIB 2 - the first 12 of each property,
+behind **The questions asked** - so any solver can check them; when Z3 or cvc5 is on the PATH, or named by the
+`AXIOM_SMT_SOLVER` environment variable, it is asked them as well, and when the two disagree neither answer is taken
+and the property is INCONCLUSIVE. The tests run with Z3 5.5.0 installed, so a test that expects PROVEN or COUNTEREXAMPLE
+fails if Z3 disagrees with Axiom's own solver. One
+check spends at most 30 seconds on proofs, 5 each time it follows a function through, 60 functions and 60 questions to
+an installed solver; functions the escalation plan puts at level 4, proof, go first, with 10 seconds a time.
+
+Contracts are checked across functions as each form defines them. A requirement no values can meet is reported, with
+the requirements that contradict each other. JML joins an override's specification cases with `also`, and Code
+Contracts passes requirements and promises down to every override: there, the override's own body is held to every
+promise it inherits. In a Python class built on icontract's `DBC`, an override's requirements are joined to the
+inherited ones with or and its promises with and - and one that adds requirements to a method with none is reported, as
+icontract then raises TypeError when the class is defined. Elsewhere Python's contracts stand alone, and an override
+whose requirements ask more than the method it overrides, or whose promises allow a result that method's promise rules
+out, is reported with values that show it. Methods decorated with deal's `@inherit` are not followed. Each of these was
+run against icontract 2.7.3 and deal 4.24.6.
+
+| Check | For example |
+|---|---|
+| An assert or contract that can fail | `assert low <= result <= high` when `low` is 1 and `high` is 0 |
+| Requirements no call can meet | `@require(lambda count: count > 10)` and `@require(lambda count: count < 5)` |
+| An override that asks more, or promises less, than the method it replaces | `@require(lambda self, amount: amount > 100)` over `amount > 0` |
+| An override the base class calls with the wrong arguments | `self.area()` in `Shape.describe`, and a `Square.area(self, scale)` |
+| A change made before a call is refused | `self.balance -= amount`, then `raise ValueError` when it is below 0 |
+| A result checked for nothing everywhere but one place | `find_user(name)` tested for `None` at three places and used straight away at a fourth |
+
+Each finding the analyses make says how far it was shown: **Reproduced** when a run given the inputs worked out failed
+as predicted, **Rejected** when a run given every value the failing way turns on went to its end, **Symbolically
+demonstrated** when inputs - or an order of two threads' steps - were worked out and nothing has run them, and
+**Unverified** when nothing was. A lost update lists the order of the two threads' reads and writes that loses one,
+with the value each step reads and writes from the field's starting value. The coverage names the calls to code
+outside the program that were not followed into, so nothing found rests on what they do inside.
 
 Each finding that is an instance of a weakness in MITRE's **Common Weakness Enumeration** says which - CWE-89 for SQL
 injection, CWE-833 for a deadlock, CWE-835 for a loop that never ends, and so on - with a link to the entry, an

@@ -114,10 +114,17 @@ public static class Escalation
     /// </summary>
     public static Func<AnalysisFinding, bool> AtProofBeforeAnyRun(IrProgram program, IReadOnlyList<AnalysisFinding> findings)
     {
-        IrFunction? FunctionOf(AnalysisFinding finding) =>
-            finding.Span.File.Length > 0 && CallGraph.FunctionAt(program, finding.Span.File, finding.Span.Line) is { } function &&
-            function.Name != IrFunction.ModuleBody
-                ? function : null;
+        var atProof = FunctionsAtProofBeforeAnyRun(program, findings);
+        return finding => FunctionOf(program, finding) is { } function && atProof(function);
+    }
+
+    /// <summary>
+    /// Whether a function is at the proof level before anything is run, by the analysis's findings in it alone - as
+    /// <see cref="AtProofBeforeAnyRun"/> decides it for each finding's function.
+    /// </summary>
+    public static Func<IrFunction, bool> FunctionsAtProofBeforeAnyRun(IrProgram program, IReadOnlyList<AnalysisFinding> findings)
+    {
+        IrFunction? FunctionOf(AnalysisFinding finding) => Escalation.FunctionOf(program, finding);
 
         var findingsIn = findings
             .Select(finding => (Finding: finding, Function: FunctionOf(finding)))
@@ -129,8 +136,14 @@ public static class Escalation
             .Select(inFunction => inFunction.Key)
             .ToHashSet(ReferenceEqualityComparer.Instance as IEqualityComparer<IrFunction>);
 
-        return finding => FunctionOf(finding) is { } function && atProof.Contains(function);
+        return atProof.Contains;
     }
+
+    /// <summary>The function a finding is in; null for one in the code at the top of a file, which is in no function.</summary>
+    private static IrFunction? FunctionOf(IrProgram program, AnalysisFinding finding) =>
+        finding.Span.File.Length > 0 && CallGraph.FunctionAt(program, finding.Span.File, finding.Span.Line) is { } function &&
+        function.Name != IrFunction.ModuleBody
+            ? function : null;
 
     /// <summary>Whether a signal is one of the plan's emergencies, which force the proof level.</summary>
     private static bool IsEmergency(string signal) =>

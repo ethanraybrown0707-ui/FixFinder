@@ -112,6 +112,25 @@ public static class FindingText
     /// <summary>The run held against the inputs worked out, when it was given them all and went to its end without stopping.</summary>
     public static string? Contested(Finding finding) => finding.Contested is { } ran ? $"Not reproduced: {ran}" : null;
 
+    /// <summary>
+    /// How far an analysis's finding has been shown, from what is recorded with it - never more than that: reproduced by a
+    /// run given the inputs worked out; rejected when such a run went to its end without failing; symbolically demonstrated
+    /// when inputs that take the failing way were worked out and nothing ran them; unverified when there are neither. Null
+    /// for a finding a compiler, a run or a pattern made, which is shown by what made it.
+    /// </summary>
+    public static string? Demonstrated(Finding finding) => finding switch
+    {
+        { FoundBy: null } => null,
+        { Confirmation: not null } => "Reproduced: a run given the inputs worked out failed as predicted.",
+        { Contested: not null } => "Rejected: a run given every value the failing way turns on went to its end without failing.",
+        { Witness: not null } => "Symbolically demonstrated: inputs that take the failing way were worked out, and no run has tried them.",
+        { Schedule: { Count: > 0 } } => "Symbolically demonstrated: an order of the threads' steps that loses an update was worked out, and no run has shown it.",
+        _ => "Unverified: no inputs were worked out to show it, and nothing ran it.",
+    };
+
+    /// <summary>The order of two threads' steps that loses an update, one line a step, with what was tried first; empty when there is none.</summary>
+    public static IReadOnlyList<string> Schedule(Finding finding) => finding.Schedule ?? [];
+
     /// <summary>What a finding that cites no evidence rests on: its code, read.</summary>
     public const string RestsOnNothingThatRan = "Rests on the code as it is written, read: nothing ran it, and no values were worked out to run it with.";
 

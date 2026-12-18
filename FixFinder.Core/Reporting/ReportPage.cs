@@ -47,6 +47,9 @@ public sealed partial record ReportPage
     /// <summary>For each function that can give back None, what the program did when one of its values was made None.</summary>
     public IReadOnlyList<string> WhatIf { get; init; } = [];
 
+    /// <summary>Each property the code states, and what formal verification made of it, with what it rests on.</summary>
+    public IReadOnlyList<Analysis.Proofs.PropertyProof> Proofs { get; init; } = [];
+
     /// <summary>The most complex functions of the file checked, by McCabe's cyclomatic complexity, most complex first.</summary>
     public IReadOnlyList<string> Complexity { get; init; } = [];
 
@@ -198,6 +201,36 @@ public sealed partial record ReportPage
             page.Append("<section class=\"kept\">\n<h2>Failing inputs kept from earlier checks</h2>\n")
                 .Append("<p class=\"intro\">Each call an earlier check of this program ran and saw fail as worked out, run again in the program as it is now.</p>\n<ul>\n");
             foreach (var again in RanAgain) page.Append("<li>").Append(Prose(again)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Proofs.Count > 0)
+        {
+            page.Append("<section class=\"proofs\">\n<h2>Properties checked</h2>\n")
+                .Append("<p class=\"intro\">Each assert in the code, and each property a contract it declares states, checked by formal verification: ")
+                .Append("PROVEN only when every way to its failure was followed to its end and ruled out; COUNTEREXAMPLE with inputs that break it; ")
+                .Append("INCONCLUSIVE or UNSUPPORTED - never taken as proven - when a limit was reached or it is outside what Axiom models. Each says what it rests on, ")
+                .Append("and the questions the solver was asked are given in SMT-LIB 2, so another solver can check them.</p>\n<ul>\n");
+            foreach (var proof in Proofs)
+            {
+                page.Append("<li><b>").Append(Text(proof.OutcomeWord)).Append("</b> ").Append(Prose(proof.Said[(proof.OutcomeWord.Length + 3)..]));
+                if (proof.Way.Count > 0) page.Append("<br>The way that breaks it: ").Append(Prose(string.Join("; ", proof.Way.Select(step => $"`{step}`"))));
+                if (proof.Assumptions.Count > 0)
+                {
+                    page.Append("<br>It rests on:<ul>");
+                    foreach (var assumed in proof.Assumptions) page.Append("<li>").Append(Prose(assumed)).Append("</li>");
+                    page.Append("</ul>");
+                }
+                if (proof.SolversSaid.Length > 0) page.Append("Solvers: ").Append(Prose(proof.SolversSaid));
+                if (proof.Questions.Count > 0)
+                {
+                    var asked = proof.QuestionsAsked > proof.Questions.Count ? $"the first {proof.Questions.Count} of {proof.QuestionsAsked}" : $"{proof.Questions.Count}";
+                    page.Append("<details><summary>The questions asked, in SMT-LIB 2 (").Append(Text(asked)).Append(")</summary>");
+                    foreach (var question in proof.Questions) page.Append("<pre>").Append(Text(question)).Append("</pre>");
+                    page.Append("</details>");
+                }
+                page.Append("</li>\n");
+            }
             page.Append("</ul>\n</section>\n");
         }
 
@@ -425,8 +458,16 @@ public sealed partial record ReportPage
         // 1 Summary: where it went wrong and where it showed, under the title.
         if (FindingLayout.Summary(finding) is { } summary) page.Append("<p class=\"summary\">").Append(Prose(summary)).Append("</p>\n");
 
-        foreach (var said in new[] { FindingText.FoundBy(finding), FindingText.Witness(finding), FindingText.Confirmation(finding), FindingText.Contested(finding) })
+        foreach (var said in new[] { FindingText.FoundBy(finding), FindingText.Witness(finding), FindingText.Confirmation(finding), FindingText.Contested(finding), FindingText.Demonstrated(finding) })
             if (said is not null) page.Append("<p class=\"found\">").Append(Prose(said)).Append("</p>\n");
+
+        // The order of two threads' steps that loses an update, found by trying every order.
+        if (FindingText.Schedule(finding) is { Count: > 0 } schedule)
+        {
+            page.Append("<h4>An order that loses an update</h4>\n<ul class=\"schedule\">\n");
+            foreach (var step in schedule) page.Append("<li>").Append(Prose(step)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
 
         // 2 Cause: this program first, never the language first.
         Section(page, "Cause", FindingLayout.Cause(finding));

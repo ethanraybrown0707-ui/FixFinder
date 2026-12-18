@@ -63,6 +63,12 @@ public sealed record CheckReport(
     /// </summary>
     public IReadOnlyList<string> WhatIf { get; init; } = [];
 
+    /// <summary>
+    /// Each property the code states - an assert, or a contract it declares - and what formal verification made of it:
+    /// proven, broken by inputs that show it, neither, or outside what Axiom models, each with what it rests on.
+    /// </summary>
+    public IReadOnlyList<Analysis.Proofs.PropertyProof> Proofs { get; init; } = [];
+
     /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
     public Coverage Coverage { get; init; } = Coverage.None;
 
@@ -218,6 +224,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private IReadOnlyList<string> _ranAgain = [];
     private IReadOnlyList<string> _whatIf = [];
 
+    /// <summary>What formal verification made of each property the code states.</summary>
+    private IReadOnlyList<Analysis.Proofs.PropertyProof> _proofs = [];
+
     /// <summary>Whether the program built, once the syntax lane knows: true when it did, false when it did not or was not built.</summary>
     private Task<bool> _built = Task.FromResult(false);
 
@@ -357,7 +366,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
             {
                 HistoricalRisk = HistoricalRiskNow(changeHistory, launch.ChosenFile, ran: run is not null),
-                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, RanAgain = _ranAgain, WhatIf = _whatIf, Complexity = _complexity, Coverage = CoverageNow(),
+                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, RanAgain = _ranAgain, WhatIf = _whatIf, Proofs = _proofs, Complexity = _complexity, Coverage = CoverageNow(),
                 ReliedOn = _reliedOn, OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
                 Escalation = EscalationNow(launch.ChosenFile), Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
@@ -2426,7 +2435,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 : "Not opened in a browser - read as it was saved";
             return new CheckReport(Sorted(_findings), [.. _notes], readAs, logicSummary, null)
             {
-                Recognised = _recognised, FileMap = _fileMap, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
+                Recognised = _recognised, FileMap = _fileMap, Proofs = _proofs, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
                 OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
                 CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
                 Escalation = EscalationNow(launch.ChosenFile), Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
@@ -2626,11 +2635,25 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                      "Check it with its language to compile or run it, which reports the mistake with a fix.");
             }
 
+            // The contracts the program declares explicitly - icontract, deal, JML, Code Contracts - read once: every call is
+            // checked against their requirements, and every property they state is proven or broken below.
+            var programText = new SourceText();
+            var declared = Analysis.Proofs.ExplicitContracts.Read(program, programText);
             var following = new PathFollowing();
-            var findings = AbstractChecks.Run(program, new SourceText(), Cache, following);
+            var findings = AbstractChecks.Run(program, programText, Cache, following, declared);
             if (following.AnythingLeft)
                 NotLookedFor(CoveragePart.Values, Coverage.PathsNotFollowedSaid(following.Functions, following.NotFollowedForWork, following.NotFollowedForTime,
                     following.SearchesStoppedForTime, following.MostWork));
+            if (Analysis.Proofs.OutsideCalls.Said(Analysis.Proofs.OutsideCalls.Of(program)) is { } outside) NotLookedFor(CoveragePart.Values, outside);
+
+            // Formal verification: each assert, and each property a declared contract states, proven, broken with inputs that
+            // show it, or said to be neither - with what it rests on, and every question the solver was asked.
+            Progress?.Invoke(CheckLane.Logic, "Checking the properties the code states...");
+            var proven = Analysis.Proofs.PropertyProver.Prove(program, programText, declared, Analysis.Proofs.ExternalSolver.OnThisComputer,
+                Analysis.Measures.Escalation.FunctionsAtProofBeforeAnyRun(program, findings));
+            lock (_gate) _proofs = proven.Proofs;
+            findings = [.. findings, .. proven.Findings];
+            LookedFor(CoveragePart.Proofs, Analysis.Proofs.PropertyProver.CoverageSaid(proven));
 
             // Functions written twice - the same lines but for their own names - with one in the file that was chosen; and
             // classes of 250 methods or more in it.
