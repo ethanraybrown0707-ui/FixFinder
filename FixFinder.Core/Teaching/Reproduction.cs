@@ -43,7 +43,9 @@ public static partial class Reproduction
         if (finding.Contested is not null) return null;
 
         if (finding.Witness is { Length: > 0 } witness)
-            return $"Worked out from the code, it fails here when {witness}: run it with values like those to see it happen.";
+            return witness == Analysis.Symbolic.Witness.AnyInput
+                ? "Worked out from the code, it fails here whatever the input: any run that reaches this line shows it."
+                : $"Worked out from the code, it fails here when {witness}: run it with values like those to see it happen.";
 
         if (finding.Kind == FindingKind.Syntax && finding.Severity == Severity.Error && finding.Error is not null)
             return $"Check or run it again: {LanguageOf(finding)} refuses this before the program starts, every time, until it is changed.";

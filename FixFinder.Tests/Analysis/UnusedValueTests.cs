@@ -330,6 +330,37 @@ public class UnusedValueTests : IDisposable
     }
 
     [Fact]
+    public async Task APositionASearchMovesOnByAnInnerLoopIsKeptOnPurposeAndLeftAlone()
+    {
+        // TheAlgorithms' strings/duval.cpp: ans keeps the start of the last stretch the search looked at, which is its answer.
+        const string code = """
+            #include <string>
+
+            size_t duval(const std::string &s) {
+                size_t n = s.size();
+                size_t i = 0, ans = 0;
+                while (i < n) {
+                    ans = i;
+                    size_t j = i + 1, k = i;
+                    while (j < (n + n) && s[j % n] >= s[k % n]) {
+                        if (s[k % n] < s[j % n]) {
+                            k = i;
+                        } else {
+                            k++;
+                        }
+                        j++;
+                    }
+                    while (i <= k) {
+                        i += j - k;
+                    }
+                }
+                return ans;
+            }
+            """;
+        Assert.Empty(Replaced(await Native(code, "duval.cpp")));
+    }
+
+    [Fact]
     public async Task AJavaTotalReplacedEachTimeRoundIsReported()
     {
         const string code = """

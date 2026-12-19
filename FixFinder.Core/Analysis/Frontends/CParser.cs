@@ -241,6 +241,22 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
     // ---- Declarations ----
 
+    /// <summary>The declarations inside a namespace's or an extern "C" block's braces, up to the closing one.</summary>
+    private void DeclarationsInsideBraces(string? owner)
+    {
+        while (!Is("}") && !AtEnd && Reading())
+        {
+            var before = _at;
+            Declaration(owner);
+
+            // A ) or ] that no declaration starts with is stepped over, as at the top of the file: without this, a
+            // namespace holding one went round for ever, and the check of that program never finished.
+            if (_at == before) _at++;
+        }
+
+        Expect("}");
+    }
+
     private void Declaration(string? owner)
     {
         if (Eat(";")) return;
@@ -258,11 +274,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         {
             _at++;
             while (!Is("{") && !AtEnd) _at++;
-            if (Eat("{"))
-            {
-                while (!Is("}") && !AtEnd && Problem is null) Declaration(owner);
-                Expect("}");
-            }
+            if (Eat("{")) DeclarationsInsideBraces(owner);
 
             return;
         }
@@ -285,11 +297,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         if (Is("extern") && At(1)?.Kind == CTokenKind.Text)
         {
             _at += 2;
-            if (Eat("{"))
-            {
-                while (!Is("}") && !AtEnd && Problem is null) Declaration(owner);
-                Expect("}");
-            }
+            if (Eat("{")) DeclarationsInsideBraces(owner);
 
             return;
         }
@@ -368,6 +376,33 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             return;
         }
 
+        // A constructor or destructor written outside its class has no type of its own: Tree234::~Tree234() { ... },
+        // Counter::Counter(int start) : count(start) { ... }. Read as a type, the rest of the file up to the end of
+        // its namespace was skipped, with every method written there.
+        if (cpp && Current.Kind == CTokenKind.Identifier && IsAhead(1, "::") &&
+            (IsAhead(2, "~") || TokenAt(_at + 2) is { Kind: CTokenKind.Identifier } same && same.Text == Current.Text && IsAhead(3, "(")))
+        {
+            var className = Take().Text;
+            _at++;
+            Eat("~");
+            var specialToken = Current;
+            var specialName = Take().Text;
+            if (Is("("))
+            {
+                var parameters = Parameters();
+                while (Current.Kind == CTokenKind.Keyword && Ignored.Contains(Current.Text)) _at++;
+                SkipInitialiserList();
+                if (Is("{"))
+                {
+                    ReadFunction(specialToken, specialName, className, new CType("void", 0, []), parameters);
+                    return;
+                }
+            }
+
+            SkipTo(";");
+            return;
+        }
+
         // An ordinary declaration: a type, then names, and possibly a body.
         if (!StartsType())
         {
@@ -412,7 +447,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             {
                 var parameters = Parameters();
                 while (Current.Kind == CTokenKind.Keyword && Ignored.Contains(Current.Text)) _at++;
-                if (Is(":") && cpp) SkipTo("{", keep: true); // a constructor's initialiser list
+                if (cpp) SkipInitialiserList();
 
                 if (Is("{"))
                 {
@@ -485,6 +520,44 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         }
     }
 
+    /// <summary>
+    /// A constructor's initialiser list, up to the brace that opens its body: : items({{item, 0, 0}}), count(1). Each
+    /// value is read whole, as it may hold braces of its own - and so may one given in braces, count{1} - so the
+    /// first brace is not taken for the body, which read the rest of the class as the constructor's code.
+    /// </summary>
+    private void SkipInitialiserList()
+    {
+        if (!Eat(":")) return;
+
+        while (!AtEnd && Reading())
+        {
+            // The member or base class given a value, which may be qualified or a template: std::vector<int>(size).
+            while (!AtEnd && !Is("(") && !Is("{") && !Is(";") && !Is("}"))
+            {
+                if (Is("<")) SkipAngles();
+                else _at++;
+            }
+
+            if (!Is("(") && !Is("{")) return;
+            SkipGroup();
+            Eat("..."); // a pack expansion: Base<Kinds>(values)...
+            if (!Eat(",")) return;
+        }
+    }
+
+    /// <summary>A bracketed group read whole: ( ... ), { ... } or [ ... ], with everything inside it, however deep.</summary>
+    private void SkipGroup()
+    {
+        var depth = 0;
+        do
+        {
+            if (Is("(") || Is("{") || Is("[")) depth++;
+            else if (Is(")") || Is("}") || Is("]")) depth--;
+            _at++;
+        }
+        while (depth > 0 && !AtEnd);
+    }
+
     private void SkipTo(string text, bool keep)
     {
         while (!AtEnd && !Is(text)) _at++;
@@ -530,8 +603,13 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 continue;
             }
 
-            // A constructor or destructor has no type of its own.
-            var isSpecial = cpp && (Is("~") || Current.Kind == CTokenKind.Identifier && Current.Text == name && IsAhead(1, "("));
+            // A constructor or destructor has no type of its own, and may follow words that only say how it is
+            // called - explicit Node(int64_t item), virtual ~Node() - which were taken for its type, and the name for a field's.
+            var nameAt = _at;
+            while (TokenAt(nameAt) is { Kind: CTokenKind.Keyword } word && Ignored.Contains(word.Text)) nameAt++;
+            var isSpecial = cpp && (TextAt(nameAt) == "~" ||
+                                    TokenAt(nameAt) is { Kind: CTokenKind.Identifier } named && named.Text == name && TextAt(nameAt + 1) == "(");
+            if (isSpecial) _at = nameAt;
             var type = isSpecial ? new CType("void", 0, []) : TypeName(out var nested);
             if (isSpecial) Eat("~");
 
@@ -549,7 +627,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                     var parameters = Parameters();
                     while (Current.Kind == CTokenKind.Keyword && Ignored.Contains(Current.Text)) _at++;
                     if (Eat("=")) _at++; // = 0 for a pure virtual method
-                    if (Is(":")) SkipTo("{", keep: true);
+                    SkipInitialiserList();
 
                     if (Is("{"))
                     {
@@ -567,6 +645,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 var dimensions = Dimensions();
                 Expr? initial = null;
                 if (Eat("=")) initial = Assignment();
+                else if (cpp && Is("{")) initial = BracedFieldValue(type with { Pointers = stars, Dimensions = dimensions }, From(memberToken));
                 fields.Add(new IrField(From(memberToken), memberName, (type with { Pointers = stars, Dimensions = dimensions }).Ir, initial, false));
 
                 if (!Eat(",")) break;
@@ -580,6 +659,24 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         _owner = outer;
         _structs[name] = fields;
         if (methods.Count > 0 || asClass) _classes.Add(new IrClass(declaredAt ?? SourceSpan.None, name, bases ?? [], fields, methods));
+    }
+
+    /// <summary>
+    /// What a field given its first value in braces starts with: Node *root_{nullptr} and int64_t count{0} hold the one
+    /// value written, and {} the zero a number or pointer starts at; a class's own type, Point corner{1, 2}, is made
+    /// from the values. Read as a field with no value, its closing brace was taken for the end of the class.
+    /// </summary>
+    private Expr? BracedFieldValue(CType type, SourceSpan span)
+    {
+        var braced = Initialiser(type, span);
+        var single = type.Dimensions.Count == 0 && (type.IsPointer || IsWholeNumber(type.Name) || IsRealNumber(type.Name));
+        return braced switch
+        {
+            CollectionLiteral { Items: [] } or NewObject { Arguments: [] } when single => null,
+            CollectionLiteral { Items: [var only] } when single => only,
+            NewObject { Arguments: [{ Value: var only }] } when single => only,
+            _ => braced,
+        };
     }
 
     private bool StartsType()
@@ -1173,7 +1270,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             case "default" when IsAhead(1, ":"):
                 _at += 2;
-                return [];
+                return [new OpaqueStmt(span, "default", [], [])];
         }
 
         // A label: a name followed by a colon.
@@ -1197,6 +1294,13 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             } stopping)
             return [new Throw(From(start), new NewObject(stopping.Span, IrType.Named(stopping.CalleeName!), stopping.Arguments))];
 
+        // assert(x) stops the program when x is false - it calls abort, unless NDEBUG leaves asserts out - so the code
+        // after it runs only where x holds. Kept as a call, assert(tree != NULL); tree->value was read as going on with
+        // tree NULL, and reported as going through a NULL pointer the line before had ruled out.
+        if (expression is Call { Callee: Name { Identifier: "assert" }, Arguments: [{ Value: var asserted }] } assertCall &&
+            _functions.All(defined => defined.Name != "assert"))
+            return [new AssertThat(assertCall.Span, asserted, null) { StopsTheProgram = true }];
+
         return [new Evaluate(From(start), expression)];
     }
 
@@ -1218,6 +1322,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         var typeStart = _at;
         var type = TypeName(out var tag);
         var lifetime = ReadSince(typeStart, OutlastingStorage) ? Lifetime.Program : Lifetime.Call;
+        var constantType = ReadSince(typeStart, ConstWord);
         if (tag is not null) ReadStructBody(tag);
 
         var statements = new List<Stmt>();
@@ -1289,7 +1394,10 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             // A static is set up the first time only; on every later call it holds what the last one left, so its value
             // on the way in is not known.
-            statements.Add(new Declare(From(nameToken), name, variable.Ir, declared == Lifetime.Program ? null : initial) { Lifetime = declared });
+            statements.Add(new Declare(From(nameToken), name, variable.Ir, declared == Lifetime.Program ? null : initial)
+            {
+                Lifetime = declared, Constant = constantType && stars == 0,
+            });
             if (_at == mark) _at++;
             if (!Eat(",")) break;
         }
@@ -1473,18 +1581,26 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             var current = new List<Stmt>();
             var started = false;
 
+            // default is the case with no labels, the one taken when no other matches - with a case beside it, case 1:
+            // default:, too, as default takes that value anyway. Dropped, its code was read as the end of the case
+            // above it, after that case's break or return, so it seemed never to run, and a value no case named seemed
+            // to go past the switch.
+            var gatheringDefault = false;
+
             foreach (var statement in body)
             {
-                if (statement is OpaqueStmt { What: "case", Parts: [var label] })
+                if (statement is OpaqueStmt { What: "case", Parts: [_] } or OpaqueStmt { What: "default" })
                 {
                     if (started && current.Count > 0)
                     {
-                        cases.Add(new SwitchCase(labels, current, FallsThrough: true));
+                        cases.Add(new SwitchCase(gatheringDefault ? [] : labels, current, FallsThrough: true));
                         labels = [];
                         current = [];
+                        gatheringDefault = false;
                     }
 
-                    labels.Add(label);
+                    if (statement is OpaqueStmt { What: "case", Parts: [var label] }) labels.Add(label);
+                    else gatheringDefault = true;
                     started = true;
                     continue;
                 }
@@ -1492,7 +1608,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 current.Add(statement);
             }
 
-            if (started || current.Count > 0) cases.Add(new SwitchCase(labels, current, FallsThrough: false));
+            if (started || current.Count > 0) cases.Add(new SwitchCase(gatheringDefault ? [] : labels, current, FallsThrough: false));
             return [new Switch(span, subject, cases)];
         }
         finally
@@ -1873,8 +1989,36 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 continue;
             }
 
+            // A template's arguments before a call - extract_byte<uint32_t>(512, 1), std::max<int>(a, b) - say which types
+            // it is made for, not values. Read as two comparisons, the call was taken for a yes or no, which is never 2.
+            if (cpp && Is("<") && value is Name or Member && TemplateArgumentsBeforeACall())
+            {
+                _at = PastAngles(_at);
+                continue;
+            }
+
             return value;
         }
+    }
+
+    /// <summary>
+    /// Whether the &lt; here opens template arguments followed by a call: angle brackets closed before any semicolon or
+    /// brace, holding only names, numbers, ::, commas, stars and ampersands, with a bracket straight after.
+    /// </summary>
+    private bool TemplateArgumentsBeforeACall()
+    {
+        var past = PastAngles(_at);
+        if (past == _at || TextAt(past) != "(") return false;
+
+        for (var inside = _at + 1; inside < past - 1; inside++)
+        {
+            if (TokenAt(inside) is not { } token) return false;
+            if (token.Kind is CTokenKind.Identifier or CTokenKind.Keyword or CTokenKind.Number) continue;
+            if (token.Text is "::" or "," or "*" or "&" or "<" or ">" or ">>") continue;
+            return false;
+        }
+
+        return true;
     }
 
     private List<Argument> Arguments()

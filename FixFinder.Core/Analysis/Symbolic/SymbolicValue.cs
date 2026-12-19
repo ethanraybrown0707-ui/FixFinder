@@ -35,7 +35,14 @@ public enum SymbolOrigin
 /// <param name="Occurrence">For what is typed, which read of that line on the path it is: the first, the second round a loop...</param>
 /// <param name="Applies">For an approximation of an operation the solver cannot follow, the operation and what it was applied to.</param>
 public sealed record Symbol(int Id, string Describes, SymbolOrigin Origin, bool IsWhole, string? Variable = null, int? TypedAt = null, int Occurrence = 0,
-    Application? Applies = null);
+    Application? Applies = null)
+{
+    /// <summary>
+    /// For a flag, whether what is tested is a C or C++ pointer - if (node), assert(parent) - which is false when it
+    /// is NULL or nullptr, and is said so: "`parent` is nullptr", not "`parent` is false".
+    /// </summary>
+    public bool TestsAPointer { get; init; }
+}
 
 /// <summary>An operation on values - a product of two unknowns, a division by one - that always gives the same result for the same values.</summary>
 public sealed record Application(string Operation, IReadOnlyList<LinearTerm> Operands);
@@ -50,6 +57,13 @@ public sealed class SymbolTable
         Application? applies = null)
     {
         _symbols.Add(new Symbol(_symbols.Count, describes, origin, isWhole, variable, typedAt, occurrence, applies));
+        return LinearTerm.Symbol(_symbols.Count - 1);
+    }
+
+    /// <summary>A flag for whether a C or C++ pointer is anything at all, said as NULL or nullptr rather than false.</summary>
+    public LinearTerm NewPointerTest(string describes, string? variable)
+    {
+        _symbols.Add(new Symbol(_symbols.Count, describes, SymbolOrigin.Flag, true, variable) { TestsAPointer = true });
         return LinearTerm.Symbol(_symbols.Count - 1);
     }
 

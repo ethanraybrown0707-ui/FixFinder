@@ -498,7 +498,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
                 {
                     var span = Span(name);
                     var initial = token == "const" ? Opaque.Of(span, "constant") : Zero(type, span);
-                    statements.Add(new Declare(span, Declare(Json.Text(name, "Name") ?? "_", declaredKind, irType), irType, initial));
+                    statements.Add(new Declare(span, Declare(Json.Text(name, "Name") ?? "_", declaredKind, irType), irType, initial) { Constant = token == "const" });
                 }
 
                 continue;
@@ -511,7 +511,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
                 for (var i = 0; i < names.Count; i++)
                 {
                     var kind = type is null ? KindOf(valueNodes[i]) : declaredKind;
-                    statements.Add(new Declare(Span(names[i]), Declare(Json.Text(names[i], "Name") ?? "_", kind, irType), irType, values[i]));
+                    statements.Add(new Declare(Span(names[i]), Declare(Json.Text(names[i], "Name") ?? "_", kind, irType), irType, values[i]) { Constant = token == "const" });
                 }
 
                 continue;

@@ -18,6 +18,13 @@ public sealed record Declare(SourceSpan Span, string Variable, IrType Type, Expr
     /// difference, such as an inner loop's <c>var i</c> sharing the outer loop's, looks here.
     /// </summary>
     public bool WholeFunction { get; init; }
+
+    /// <summary>
+    /// A variable declared constant, so no line can give it another value: JavaScript's <c>const</c>, Go's <c>const</c>, and a
+    /// C or C++ <c>const</c> that is not a pointer - <c>const char *name</c> is a pointer to constant letters, and the pointer
+    /// itself can still be given another value.
+    /// </summary>
+    public bool Constant { get; init; }
 }
 
 /// <summary>How long a local variable's memory lasts, which decides whether its address is still good once the function returns.</summary>
@@ -64,7 +71,14 @@ public sealed record Try(
     SourceSpan Span, IReadOnlyList<Stmt> Body, IReadOnlyList<Handler> Handlers, IReadOnlyList<Stmt> Else, IReadOnlyList<Stmt> Finally)
     : Stmt(Span);
 
-public sealed record AssertThat(SourceSpan Span, Expr Condition, Expr? Message) : Stmt(Span);
+public sealed record AssertThat(SourceSpan Span, Expr Condition, Expr? Message) : Stmt(Span)
+{
+    /// <summary>
+    /// C and C++'s assert, which stops the whole program when it fails - it calls abort - rather than raising an
+    /// exception a caller could catch, and so is no requirement a caller is told it breaks with an exception.
+    /// </summary>
+    public bool StopsTheProgram { get; init; }
+}
 
 public sealed record SwitchCase(IReadOnlyList<Expr> Labels, IReadOnlyList<Stmt> Body, bool FallsThrough);
 

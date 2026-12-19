@@ -316,6 +316,15 @@ public sealed partial class SymbolicExecutor
 
     private string TrueWord => IsPython ? "True" : "true";
 
+    /// <summary>The function's parameters and variables declared as C or C++ pointers - their type ends in a star - worked out once.</summary>
+    private IReadOnlySet<string> DeclaredPointers => _declaredPointers ??= _language is SourceLanguage.C or SourceLanguage.Cpp
+        ? _graph.Function.Parameters.Where(parameter => parameter.Type.Name.EndsWith('*')).Select(parameter => parameter.Name)
+            .Concat(IrWalk.Statements(_graph.Function.Body).OfType<Declare>().Where(declared => declared.Type.Name.EndsWith('*')).Select(declared => declared.Variable))
+            .ToHashSet(StringComparer.Ordinal)
+        : new HashSet<string>();
+
+    private IReadOnlySet<string>? _declaredPointers;
+
     private string FalseWord => IsPython ? "False" : "false";
 
     private void Run(Path path)
@@ -849,6 +858,7 @@ public sealed partial class SymbolicExecutor
             var fact = symbol.Origin switch
             {
                 SymbolOrigin.Parameter or SymbolOrigin.Outside or SymbolOrigin.Input => $"{symbol.Describes} is {value}",
+                SymbolOrigin.Flag when symbol.TestsAPointer => $"{symbol.Describes} is {(value.IsZero ? NullWord : $"not {NullWord}")}",
                 SymbolOrigin.Flag => $"{symbol.Describes} is {(value.IsZero ? FalseWord : TrueWord)}",
                 SymbolOrigin.Length when value.IsZero => $"{symbol.Describes} is empty",
                 SymbolOrigin.Length => $"{symbol.Describes} has {value} {(value == Rational.One ? "item" : "items")}",
@@ -863,6 +873,9 @@ public sealed partial class SymbolicExecutor
             {
                 SymbolOrigin.Length => WitnessKind.Items,
                 SymbolOrigin.TextLength => WitnessKind.Characters,
+                // A pointer that must be NULL is an input a run can be given, as a parameter that must be null is; one that
+                // must point at something says nothing of what.
+                SymbolOrigin.Flag when symbol.TestsAPointer => value.IsZero ? WitnessKind.Nothing : (WitnessKind?)null,
                 SymbolOrigin.Flag => WitnessKind.Truth,
                 SymbolOrigin.Parameter or SymbolOrigin.Input => symbol.IsWhole ? WitnessKind.WholeNumber : WitnessKind.Number,
                 _ => (WitnessKind?)null,

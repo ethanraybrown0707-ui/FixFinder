@@ -121,7 +121,18 @@ internal static partial class OverwrittenBeforeRead
             {
                 for (var index = 0; index < block.Instructions.Count; index++)
                 {
-                    if (GivenBy(block.Instructions[index]) is not var (name, value) || !watched.Contains(name) || IsAStartingValue(value)) continue;
+                    if (GivenBy(block.Instructions[index]) is not var (name, value) || !watched.Contains(name)) continue;
+
+                    // A starting value is left alone, as code often gives one first - but not one given to a parameter, which
+                    // already holds what the caller passed: reset(count) giving count 0 is a change the caller never sees.
+                    var copy = function.Parameters.FirstOrDefault(parameter => parameter.Name == name && !parameter.ByReference);
+                    var startingValue = IsAStartingValue(value);
+                    if (startingValue && copy is null) continue;
+
+                    // Giving a parameter null or None lets go of what it refers to - old JavaScript did it so as not to keep
+                    // memory - and is no value the caller was meant to see.
+                    if (copy is not null && value is Literal { Kind: LiteralKind.Null }) continue;
+
                     var given = block.Instructions[index];
                     if (ReadAfter(graph, block, index, name, liveIn)) continue;
                     if (GivenAgainOnEveryWay(graph, block, index, name) is not { Count: > 0 } overwrittenOn)
@@ -131,6 +142,22 @@ internal static partial class OverwrittenBeforeRead
                             !WrittenAgainLater(name, given.Span.Line, function, source, program.Language) && ReachesTheEndWithoutAnother(graph, block, index, name))
                         {
                             var givenBack = value is Call or NewObject;
+
+                            // A parameter is the function's own copy: the caller's variable keeps its value, which is what is said - for
+                            // what a call gives back too, as text = text.strip() in a function that never returns text changes nothing.
+                            if (copy is not null)
+                            {
+                                if (ParameterChangeLost.HandsItToACall(value, copy)) continue;
+
+                                yield return new AnalysisFinding(ParameterChangeLost.CheckId, given.Span,
+                                    ParameterChangeLost.Said(program, function, copy, Quoted(value, source), given.Span.Line, source),
+                                    Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
+                                {
+                                    Function = function.FullName,
+                                };
+                                continue;
+                            }
+
                             yield return new AnalysisFinding(NeverReadCheckId, given.Span,
                                 $"`{IrText.AsWritten(name)}` is given `{Quoted(value, source)}` on line {given.Span.Line}, and no line after it reads `{IrText.AsWritten(name)}` " +
                                 $"before `{IrText.AsWritten(function.Name)}` ends, so " +
@@ -144,6 +171,7 @@ internal static partial class OverwrittenBeforeRead
                         continue;
                     }
 
+                    if (startingValue) continue;
                     var again = overwrittenOn.Count == 1 ? $" on line {overwrittenOn.Single()}" : "";
                     yield return new AnalysisFinding(CheckId, given.Span,
                         $"`{IrText.AsWritten(name)}` is given `{IrText.AsWritten(value)}` on line {given.Span.Line}, then given another value{again} before anything reads it, " +

@@ -14,7 +14,8 @@ namespace FixFinder.Core.Analysis.Checks;
 /// does use something that changes each time round - the loop's item, its counter, or what its body works out; nothing else
 /// in the loop reads the variable, and the loop has no break, which would make the last value the one it stopped at; and the
 /// lines after the loop read the variable before giving it another value. A variable kept as the last one seen starts at
-/// None or null rather than 0, and is left alone.
+/// None or null rather than 0, and is left alone - and so is one a loop gives from a chain it follows to its end,
+/// <c>while (tree) { max = tree->GetMaxItem(); tree = tree->GetRightmostChild(); }</c>, where the last node is the one wanted.
 /// </remarks>
 internal static class ReplacedEachTimeRound
 {
@@ -42,6 +43,8 @@ internal static class ReplacedEachTimeRound
             {
                 if (Given(replacing) is not var (total, newValue) || IrWalk.Names(newValue).Contains(total)) continue;
                 if (!IrWalk.Names(newValue).Any(changing.Contains)) continue;
+                if (FollowsAChain(body, newValue, changing)) continue;
+                if (newValue is Name { Identifier: var position } && MovedOnByAnInnerLoop(body, position)) continue;
                 if (readByTheLoop.Contains(total) || ReadOrGivenElsewhereInTheLoop(body, replacing, total)) continue;
                 if (StartingValueBefore(block, index, total, language) is not var (startedAt, startedWith)) continue;
                 if (!ReadAfter(block, index, total)) continue;
@@ -111,6 +114,50 @@ internal static class ReplacedEachTimeRound
         Try attempt => attempt.Handlers.Select(handler => handler.Body).Prepend(attempt.Body).Append(attempt.Else).Append(attempt.Finally),
         _ => [],
     };
+
+    /// <summary>
+    /// Whether the new value reads a name the loop moves along a chain, giving it what its own old value leads to -
+    /// tree = tree->GetRightmostChild(), node = node.next, node = node->children[0]. Such a loop goes to the end of the
+    /// chain, and the value from the last node is what it is for: the largest item of a search tree is its rightmost one.
+    /// </summary>
+    private static bool FollowsAChain(IReadOnlyList<Stmt> body, Expr newValue, HashSet<string> changing) =>
+        IrWalk.Names(newValue).Where(changing.Contains).Any(moved => IrWalk.Statements(body).Any(statement =>
+            Given(statement) is var (name, value) && name == moved && LeadsOnFrom(value, moved)));
+
+    /// <summary>
+    /// Whether a loop inside this one moves the position on - Duval's while (i &lt;= k) i += j - k - so the position is
+    /// where a search got to, and keeping it, ans = i, keeps the start of the last stretch looked at, as such a loop means
+    /// to; a total is worked out from the items, not from where a search stands.
+    /// </summary>
+    private static bool MovedOnByAnInnerLoop(IReadOnlyList<Stmt> body, string position) =>
+        IrWalk.Statements(body).Any(statement => Loop(statement) is var (innerBody, _, _) &&
+            IrWalk.Statements(innerBody).Concat(statement is For counted ? counted.Step : []).Any(inner => GivenNames(inner).Contains(position)));
+
+    /// <summary>Whether a value is reached through a member of the name's own value: a field, a method's answer, or an item of one.</summary>
+    private static bool LeadsOnFrom(Expr value, string moved)
+    {
+        var throughAMember = false;
+        while (true)
+        {
+            switch (value)
+            {
+                case Call called:
+                    value = called.Callee;
+                    break;
+                case ElementAccess item:
+                    value = item.Target;
+                    break;
+                case Member member:
+                    throughAMember = true;
+                    value = member.Target;
+                    break;
+                case Name { Identifier: var root }:
+                    return throughAMember && root == moved;
+                default:
+                    return false;
+            }
+        }
+    }
 
     /// <summary>Whether any other statement of the loop - however deep - reads the variable, or gives it a value of its own.</summary>
     private static bool ReadOrGivenElsewhereInTheLoop(IReadOnlyList<Stmt> body, Stmt replacing, string total) =>

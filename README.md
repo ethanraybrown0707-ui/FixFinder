@@ -1428,7 +1428,11 @@ in a private copy, run as the program was - with what was typed in and its argum
 runs to the end without stopping with an error; the code the assert calls is tried first, and an assert or a comment is
 never changed. In `Marks.java`, whose `total` summed from index 1, the change found was `int i = 0`, and the same in
 JavaScript and in C. With only the one assert to go by, another change could also let it hold, so the finding says to
-check the change is the one meant. node:assert's `AssertionError`, whose message goes on over several lines before its
+check the change is the one meant. An assert inside a function was not, in fact, kept from being changed: the brackets
+of the function it sat in were counted as still open, so it was never taken for an assert. The right change comes early,
+but in one test run here, where Windows refused to start one of the changed programs, `assert(total(marks, 3) == 210)`
+was changed to `!=` and accepted; each assert's own brackets are counted now. node:assert's `AssertionError`, whose
+message goes on over several lines before its
 stack, is read as the error it is - it was taken for a program that only ended with code 1 - and so is what `assert.h`
 prints, `Assertion failed: total(marks, 3) == 210, file marks.c, line 14` from Windows' C runtime or the GNU C library's
 `Assertion ... failed.`: the finding is on that line, saying what the assert checked.
@@ -2772,6 +2776,8 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | A value nothing reads | `reduced = price * 0.9`, then `return price`; or `seen += 1` in a loop when nothing else reads `seen` |
 | A total replaced each time round instead of added to | `total = 0`, then `for price in prices: total = price` - 5 for 3, 4 and 5, not 12 |
 | An inner loop that counts with the outer loop's variable | `for (i = 0; i < 3; i++)` holding `for (i = 0; i < 2; i++)` - the outer loop runs once, not 3 times |
+| A variable declared again inside a block | `int total = 0;`, then `int total = prices[index];` inside the loop - `total` after it is still 0 (C, C++, Go and JavaScript) |
+| A change to a parameter that the caller never sees | `void swap(int a, int b)` giving `a` and `b` each other's values - `swap(x, y)` leaves `x` 1 and `y` 2 |
 | A value passed in and never used | `quantity = 1` at the start of `total_price(price, quantity)`, before anything reads `quantity` |
 | A flag a loop never sets | `found = False` before a search loop that never sets it, then `if found:` after the loop |
 | A count left out of step | `push` appends to `items` and adds 1 to `size`, `pop` takes an item out and leaves `size` as it was |
@@ -2822,8 +2828,11 @@ loop, is given a value with `=` on one line of the loop's own body - not under a
 but does use the loop's item or counter, is read nowhere else in the loop, and is read after it. Each time round throws
 the last value away, so after the loop it holds only what the last time round gave: run in Python 3.13 and Node.js,
 3, 4 and 5 give 5 where `+=` gives 12. A loop with a `break` is left alone, as the last value is then the one it stopped
-at, and so is a variable that starts at None or null, which is how code keeps the last one seen. It found nothing on the
-same files.
+at, and so is a variable that starts at None or null, which is how code keeps the last one seen. So is a loop that
+follows a chain to its end - `while (tree) { max = tree->value; tree = tree->right; }`, where the last node's value is the
+one wanted, as in a search tree's largest item; built with gcc, a walk down 2, 5 and 9 gives 9 - and a position a search
+moves on by what an inner loop finds, such as Duval's `ans = i` in TheAlgorithms' `strings/duval.cpp`, which keeps the
+start of the last stretch looked at. It found nothing on the same files.
 
 **An inner loop that counts with the outer loop's variable** is a loop inside another that starts the outer loop's
 counter or item again - a counted loop whose setup gives it a value not worked out from its old one, or a for-each loop
@@ -2842,6 +2851,71 @@ it on on purpose and is left alone. On 2,948 files of TheAlgorithms in C, C#, Go
 `C/misc/longest_subsequence.c`, whose loop copying the answer reuses the outer loop's `i` - given `{100, 50, 1, 60, 61, 2,
 3, 4}` the program prints `3: 50 60 61`, and with a counter of its own `4: 1 2 3 4`. It said nothing on the 69 Python
 standard-library modules and 37 JavaScript files.
+
+**A variable declared again inside a block** is, in C, C++, Go and JavaScript, a new variable with the same name as one
+outside the block - declared inside a loop, an `if`, a `switch` or a `try`, or in a `for` loop's own setup - while a line
+after the block reads the outer one, which no line gave another value. What the inner one is given is gone when the block
+ends. Built with gcc 13.2, a C loop holding `int total = prices[index];` prints 3, 4 and 5 and then the outer `total`, 0;
+a `for (int i = 0; ...)` that stops at the first mark over 70 leaves the outer `i` at 0, so the program prints `first pass
+at 0` where 1 was meant; Go's `total := total + price` in a loop over 3, 4 and 5 prints `3 [3] 4 [4] 5 [5]` and then `0
+[]`; and in Node.js `let letter = "P";` inside an `if` leaves `grade(70)` giving back `F`. JavaScript's `let total = total
++ price` reads the new `total` before it has a value, and Node.js stops with `ReferenceError: Cannot access 'total' before
+initialization`, so that one is said as an error. The fix is to take the declaration off the inner line - `=` in place of
+`:=` in Go, the type off in C and C++, `let` or `const` off in JavaScript. Left alone: an outer variable declared constant
+or kept between calls (`static`), whose address is taken, that a function written inside the block uses, a C or C++
+array, one any line gives another value or calls a method on, and in C++ one handed to a call that may change it through
+a reference; an inner variable given no value, or followed in its block by a `return` or `throw`; and JavaScript's `var`,
+which is one variable for the whole function. It said nothing on TheAlgorithms' C (407 files), C++ (362), Go (272) and
+TypeScript (207), or on 1,164 JavaScript files from three real projects.
+
+**A change to a parameter that the caller never sees** is a parameter given a value that no line of the function reads
+after: the parameter holds a copy of what the caller passed, so the change is gone when the function returns. When the
+program has one function of that name, called with a plain variable in that place, and the caller reads the variable
+after the call before giving it a value, the finding names the call and the line that reads it. Run, C's `swap(x, y)` with
+`void swap(int a, int b)` printed `1 2`, as the same did in Java and Python; Python's `tidy(name)`, whose `text =
+text.strip()` is never given back, left `name` as `' Ann '`; and giving a parameter 0 left the caller's variable at 4 in
+Node.js, Go and C#. The fix is the language's own way to change the caller's variable - in C a pointer (`int *a`, `*a =
+...`, `&x`), in C++ a reference (`int &a`), `ref` in C#, a pointer in Go - and in every language giving the new value
+back with `return` and assigning it at the call. Left alone: a parameter passed by reference, such as C++'s `int &a` and
+C#'s `ref` and `out`; one given null or None, which lets go of what it refers to; and one handed to a call in its new value
+- `ptr = shrink_array(ptr, size)` - which may change what it refers to and give the same one back, so the caller sees the
+change, unless it is a plain number copied whole or the call is a text method such as `strip` that changes nothing.
+On the same files and 69 Python standard-library modules it said nothing; the one thing it and the value-never-read
+check had said, `ptr = shrink_array(ptr, ptr->capacity)` in TheAlgorithms' C stack, was such a call: `shrink_array` changes
+the stack through the pointer and gives the same pointer back.
+
+**C and C++ as the reader now reads them.** Tried on 362 files of TheAlgorithms' C++, downloaded for the purpose, Axiom's
+own reader went round for hours in `data_structures/tree_234.cpp` and then read 3 of its 49 functions. It now reads a
+constructor's initialiser list whole, braces and all (`: items({{item, 0, 0}})`); a constructor after `explicit` and a
+destructor after `virtual`; a field given its value in braces (`Node *root_{nullptr};`), whose closing brace was taken for the end of the
+class; a constructor or destructor written outside its class (`Tree234::~Tree234() { ... }`), after which the rest of the
+namespace was skipped; a template call (`extract_byte<uint32_t>(512, 1)`), which was read as two comparisons; and a
+`switch`'s `default`, which was read as the end of the case above it, so its code seemed never to run and a value no
+case named seemed to go past the switch - built with gcc, `pick(3)` reaches the `default` and stops with `Assertion
+failed: kind == 1`, where the proofs had said no way reaches it. C and C++'s `assert(x)` is read as the assert it is: the
+code after it runs only where `x` holds, so `assert(tree != NULL); tree->value` is no longer said to go through a NULL
+pointer, and an assert at the top of a function that reads only its parameters is a requirement its callers are checked
+against, as Python's is - `halve(0)` against `assert(count > 0)` is said to stop the program, as the gcc build did with
+`Assertion failed: count > 0`. A pointer an assert tests on its own is said as NULL or nullptr in the inputs that break
+it, not as false. A leak is said only of a pointer that goes when the function returns - a parameter or one of its own
+locals - so `array = malloc(...)` then `assert(array)` in a function that fills in a file's own `array` is not one. On
+the 2,481 files above, every file is now read in full (`tree_234.cpp`'s 49 functions in about 4 seconds), 21,386
+functions in all where 21,163 were; 12 NULL-pointer findings are gone, each on a pointer an assert had just checked, and
+one finding is new: `cnt` in `data_structures/trie_using_hashmap.cpp`'s `delete_word`, counted and never used.
+
+**Which way a loop is left.** The solver took a loop test's false way as the way out of every loop. A loop written
+`while (!finished && iterations < 30000)` is tested as `finished` with the two ways swapped, so its false way goes into the body,
+and the body was then worked out without the widening that lets a count settle: `iterations` grew by one on every pass, the
+passes ran out first, and what was left said a test inside could never be true. Built with gcc, a loop over three turns
+counting the pairs `i != n` of two loops on the same count prints 18, where Axiom had said `i != n` can never be true and
+`iterations < 30000` always is; the same came up in TheAlgorithms' `numerical_methods/durand_kerner_roots.cpp`. The way out is
+now the one of the test's two ways that does not come back round. The loop-never-runs check had the same gap: in `while
+(backlog > 5 || orders > 0)` the loop's first test is `backlog > 5` alone, and that `backlog` stays 0 was said to mean the
+loop never runs, where gcc's build of `drain(3)` prints 3. A loop is now said never to run only where failing its first test
+leaves the loop. States left unsettled also misjudged code before such a loop: in a topological order ending in `while
+(!ready.empty())` with `placed[count++]` inside, the loop gathering the nodes nothing points at was said never to run,
+where g++'s build prints `0 1 2`, as were loops in TheAlgorithms' `graph/topological_sort_by_kahns_algo.cpp` and
+`graph/kosaraju.cpp`.
 
 In TypeScript, Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Fortran, whose values are not followed through the code,
 a logic check finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a

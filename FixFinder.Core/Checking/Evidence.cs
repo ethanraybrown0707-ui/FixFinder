@@ -88,7 +88,7 @@ public static class Evidence
         // Inputs a run was given in full and went to its end with are said as worked out, never as what makes it fail - the
         // run itself is said against the finding, beside this.
         if (finding.Witness is { Length: > 0 } witness)
-            parts.Add(finding.Contested is null ? $"it fails when {witness}" : $"it was worked out to fail when {witness}");
+            parts.Add(finding.Contested is null ? $"it fails {Analysis.Symbolic.Witness.When(witness)}" : $"it was worked out to fail {Analysis.Symbolic.Witness.When(witness)}");
 
         if (finding.Slice is { Count: > 1 } slice) parts.Add($"{slice.Count} lines decide the value it goes wrong on");
 

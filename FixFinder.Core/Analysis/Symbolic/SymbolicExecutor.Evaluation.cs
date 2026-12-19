@@ -339,7 +339,9 @@ public sealed partial class SymbolicExecutor
     {
         if (!path.Truths.TryGetValue(name, out var bit))
         {
-            bit = _symbols.New(Named(name), SymbolOrigin.Flag, variable: InputName(name, path));
+            bit = DeclaredPointers.Contains(name)
+                ? _symbols.NewPointerTest(Named(name), InputName(name, path))
+                : _symbols.New(Named(name), SymbolOrigin.Flag, variable: InputName(name, path));
             path.Constraints = path.Constraints.AddRange([Constraint.AtLeast(bit, 0), Constraint.AtMost(bit, 1)]);
             path.Truths = path.Truths.SetItem(name, bit);
         }

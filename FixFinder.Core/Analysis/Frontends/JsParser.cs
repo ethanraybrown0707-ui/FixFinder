@@ -541,7 +541,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             var declared = Declare(Take().Text);
             var initial = Eat("=") ? Assignment() : new Literal(From(start), LiteralKind.Null, NothingKind.Undefined);
-            statements.Add(new Declare(From(start), declared, IrType.Unknown, initial) { WholeFunction = wholeFunction });
+            statements.Add(new Declare(From(start), declared, IrType.Unknown, initial) { WholeFunction = wholeFunction, Constant = constant });
             if (constant && AtTopLevel && Required(initial) is (var specifier, var part)) _imports.Add(new ModuleImport(declared, specifier, part));
             if (_at == mark) _at++;
         }

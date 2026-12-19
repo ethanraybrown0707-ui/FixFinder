@@ -12,7 +12,16 @@ namespace FixFinder.Core.Analysis.Symbolic;
 /// </param>
 public sealed record Witness(IReadOnlyList<string> Facts, IReadOnlyList<WitnessValue> Values, bool IsComplete = false)
 {
-    public override string ToString() => Facts.Count == 0 ? "whatever the input" : string.Join(" and ", Facts);
+    /// <summary>What a witness says when the way fails for every input, so there are no values to name.</summary>
+    public const string AnyInput = "whatever the input";
+
+    public override string ToString() => Facts.Count == 0 ? AnyInput : string.Join(" and ", Facts);
+
+    /// <summary>A witness said after what fails: "when `b` is 3", or "whatever the input" - never "when whatever the input".</summary>
+    public static string When(string witness) => witness == AnyInput ? witness : $"when {witness}";
+
+    /// <summary>The same at the start of a sentence: "When `b` is 3" or "Whatever the input".</summary>
+    public static string WhenStartingASentence(string witness) => When(witness) is var said ? char.ToUpperInvariant(said[0]) + said[1..] : "";
 }
 
 public enum WitnessKind { Number, WholeNumber, Items, Characters, Truth, Nothing }

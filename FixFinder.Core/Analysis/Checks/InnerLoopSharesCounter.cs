@@ -231,7 +231,7 @@ internal static class InnerLoopSharesCounter
     }
 
     /// <summary>Every statement in a block, however deep, with the block that holds it and where in it it stands.</summary>
-    private static IEnumerable<(Stmt Statement, IReadOnlyList<Stmt> Holder, int Index)> Placed(IReadOnlyList<Stmt> block)
+    internal static IEnumerable<(Stmt Statement, IReadOnlyList<Stmt> Holder, int Index)> Placed(IReadOnlyList<Stmt> block)
     {
         for (var index = 0; index < block.Count; index++)
         {

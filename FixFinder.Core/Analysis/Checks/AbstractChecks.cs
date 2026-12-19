@@ -145,6 +145,7 @@ public static partial class AbstractChecks
 
         findings.AddRange(ReplacedEachTimeRound.Find(program, source, "following what each loop gives a variable that starts at 0"));
         findings.AddRange(InnerLoopSharesCounter.Find(program, "following which variable each loop counts with"));
+        findings.AddRange(DeclarationHidesOuter.Find(program, nesting, source, "following which variable each name means in each block"));
 
         findings.AddRange(FlagNeverSet.Find(program, functions.Select(f => f.Function), source,
             "following each flag from where it is set to where it is tested"));
@@ -1193,8 +1194,18 @@ public static partial class AbstractChecks
                     return;
                 }
 
+                var refused = precondition.Asserted is { } asserted ? $"when `{Quote(asserted)}` does not hold," : $"when `{Quote(precondition.Failure)}`";
+                if (precondition.StopsTheProgram)
+                {
+                    Report("analysis-contract-broken", call.Span,
+                        $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} its assert stops the program " +
+                        $"({Places.Line(precondition.Span, call.Span)}, unless NDEBUG is defined, which leaves asserts out)",
+                        Severity.Error, Confidence.Certain, FindingKind.Runtime);
+                    return;
+                }
+
                 Report("analysis-contract-broken", call.Span,
-                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: when `{Quote(precondition.Failure)}` it raises {precondition.Raises} ({Places.Line(precondition.Span, call.Span)})",
+                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it raises {precondition.Raises} ({Places.Line(precondition.Span, call.Span)})",
                     Severity.Error, Confidence.Certain, raises: [precondition.Raises]);
                 return;
             }
@@ -1384,9 +1395,11 @@ public static partial class AbstractChecks
 
                 if (branch.Condition is MoreItems) continue;
 
+                // A loop's first test is the whole of its condition only where failing it leaves the loop: the a of a || b,
+                // failing, goes on to test b, so a never true leaves the loop free to run.
                 if (block.IsLoopHead)
                 {
-                    if (!canBeTrue)
+                    if (!canBeTrue && fixpoint.WayOutOf(block.Id)?.Target == unguarded)
                         Report("analysis-loop-never-runs", span, $"`{text}` is already false when the loop is reached, so the loop never runs",
                             Severity.Warning, Confidence.Likely, FindingKind.Logic);
                     continue;

@@ -416,6 +416,12 @@ public static class SemanticDiff
     {
         EndKind.Fails when end.Detail?.Split('@') is [var check, var line] => $"{(past ? "stopped" : "stops")} with {Failure(check, language)} on line {line}",
         EndKind.Fails => past ? "stopped with an error" : "stops with an error",
+        // C and C++'s assert, exit and abort stop the program, where an exception is raised; the assert is the one the
+        // flow graph raises AssertionError for, which C has no such thing as.
+        EndKind.Raises when language is SourceLanguage.C or SourceLanguage.Cpp && end.Detail == "AssertionError" =>
+            past ? "stopped at a failed assert" : "stops at a failed assert",
+        EndKind.Raises when language is SourceLanguage.C or SourceLanguage.Cpp && end.Detail is "exit" or "_Exit" or "quick_exit" or "abort" or "terminate" =>
+            $"{(past ? "stopped" : "stops")} the program with {end.Detail}",
         EndKind.Raises => $"{(past ? "raised" : "raises")} {end.Detail}",
         _ when end.Value is not null => $"{(past ? "returned" : "returns")} {Value(end.Value, model, rename, language)}",
         _ when end.Printed.Count > 0 => $"{(past ? "printed" : "prints")} {Shown(end.Printed, model, rename, language)}",

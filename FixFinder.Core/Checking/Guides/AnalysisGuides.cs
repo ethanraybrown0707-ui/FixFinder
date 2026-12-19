@@ -463,6 +463,18 @@ internal static class AnalysisGuides
                 return found
             """),
 
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "def swap(a, b) that gives a the value of b and b the value of a leaves the caller's variables as they were: x, y = 1, 2 then swap(x, y) still prints 1 2. text = text.strip() in a function that never gives text back leaves the caller's text with its spaces on.",
+            "Give the new value back with return and assign it where the function is called.",
+            """
+            def tidy(text):
+                return text.strip()
+
+
+            name = tidy(" Ann ")
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -747,6 +759,30 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-declaration-hides-outer"], "A variable declared again inside a block",
+            "A line inside a block declares a variable with the name of one outside it, so it makes a new variable instead of giving the outer one a value. The new one is gone when the block ends, and the lines after the block read the outer one, which never changed.",
+            "total := total + price inside a loop makes a new total each time round, worked out from the outer total, which stays 0: given 3, 4 and 5 the loop prints 3, 4 and 5, and the line after it prints 0, not 12.",
+            "Give the outer variable its value with = in place of := on the line inside the block; when := also declares a new name there, declare that name first with var.",
+            """
+            func sum(prices []int) int {
+            	total := 0
+            	for _, price := range prices {
+            		total = total + price
+            	}
+            	return total
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "A function that gives its int parameter a new value changes only its own copy: the caller's variable still holds what it held before the call.",
+            "Give the new value back with return and assign it where the function is called, or take a pointer and set what it points to.",
+            """
+            func reset(count *int) {
+            	*count = 0
+            }
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -920,6 +956,32 @@ internal static class AnalysisGuides
                 }
                 return total;
             }
+            """),
+
+        GuideFor(["analysis-declaration-hides-outer"], "A variable declared again inside a block",
+            "A line inside a block declares a variable with the name of one outside it, so it makes a new variable instead of giving the outer one a value. The new one is gone when the block ends, and the lines after the block read the outer one, which never changed.",
+            "let total = 0 before a loop and let total = ... inside it are two variables, so the one read after the loop is still 0. When the inner declaration reads its own name - let total = total + price - the line throws ReferenceError: Cannot access 'total' before initialization.",
+            "Take let or const off the line inside the block, so it gives the outer variable its value.",
+            """
+            function sum(prices) {
+                let total = 0;
+                for (const price of prices) {
+                    total = total + price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "A function that gives its parameter a new value changes only its own copy: let clicks = 4; reset(clicks) still leaves clicks at 4.",
+            "Give the new value back with return and assign it where the function is called.",
+            """
+            function reset(count) {
+                return 0;
+            }
+
+            let clicks = reset(4);
             """),
 
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
@@ -1145,6 +1207,42 @@ internal static class AnalysisGuides
                     }
                 }
                 return total;
+            }
+            """),
+
+        GuideFor(["analysis-declaration-hides-outer"], "A variable declared again inside a block",
+            "A line inside a block declares a variable with the name of one outside it, so it makes a new variable instead of giving the outer one a value. The new one is gone when the block ends, and the lines after the block read the outer one, which never changed.",
+            "int i = 0; followed by for (int i = 0; i < count; i++) leaves the outer i at 0, so a line after the loop that reads i to see where the loop stopped always reads 0. A declaration that reads its own name - int total = total + price; - reads a variable that has no value yet.",
+            "Take the type off the line inside the block, so it gives the outer variable its value.",
+            """
+            int first_pass(const int *marks, int count) {
+                int i = 0;
+                for (i = 0; i < count; i++) {
+                    if (marks[i] > 70) break;
+                }
+                return i;
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "void swap(int a, int b) swaps its own copies, so after swap(x, y) the caller's x and y are as they were and print 1 2.",
+            "Take a pointer, set what it points to, and pass the variable's address - or, in C++, take the parameter by reference.",
+            """
+            void swap(int *a, int *b) {
+                int held = *a;
+                *a = *b;
+                *b = held;
+            }
+            """),
+
+        GuideFor(["analysis-contract-broken"], "A call that breaks what the function checks for",
+            "Some functions start by checking what they have been given - with assert, or in C++ by throwing an exception - and refuse anything wrong. This call gives the function something its own check refuses, so the check certainly fails.",
+            "A failed assert prints the condition and stops the program (unless NDEBUG is defined, which leaves asserts out); a C++ exception nothing catches ends the program too.",
+            "Give the function an argument it accepts, or check the value before calling it.",
+            """
+            if (count > 0) {
+                printf("%d\n", halve(count));
             }
             """),
 
@@ -1692,6 +1790,18 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "Java passes a copy of each int, double or reference, so a static void swap(int a, int b) leaves the caller's variables as they were: after swap(x, y) they still print 1 2.",
+            "Give the new value back with return and assign it where the method is called, or keep the values in an array and change its elements.",
+            """
+            static void swap(int[] pair) {
+                int held = pair[0];
+                pair[0] = pair[1];
+                pair[1] = held;
+            }
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -2223,6 +2333,17 @@ internal static class AnalysisGuides
                     }
                 }
                 return total;
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "C# passes a copy of each parameter that is not ref or out, so a Reset(int count) that sets count = 0 leaves the caller's variable as it was.",
+            "Give the new value back with return and assign it where the method is called, or make the parameter ref and pass the variable with ref.",
+            """
+            static void Reset(ref int count)
+            {
+                count = 0;
             }
             """),
 

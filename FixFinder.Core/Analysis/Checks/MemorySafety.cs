@@ -459,6 +459,14 @@ public sealed class MemorySafety(
         _ => null,
     };
 
+    /// <summary>
+    /// Whether a pointer goes when the function returns: a parameter, or a local of the call's own. A global, a static, or
+    /// a field named without this-> still holds the memory afterwards - stack.c's initStack, array = malloc(...) then
+    /// assert(array), fills in the file's own array for push and pop to use.
+    /// </summary>
+    private bool GoesWithTheCall(string name) =>
+        _callsOwn.ContainsKey(name) || graph.Function.Parameters.Any(parameter => parameter.Name == name);
+
     /// <summary>What is left when a function returns: memory nobody freed, and the address of something that is about to go.</summary>
     private void Ending(State state, BasicBlock block)
     {
@@ -473,7 +481,7 @@ public sealed class MemorySafety(
 
             foreach (var (name, marks) in state)
             {
-                if (_handedOn.Contains(name) || marks.Count == 0 || !marks.All(m => m.Phase == Phase.Held)) continue;
+                if (_handedOn.Contains(name) || !GoesWithTheCall(name) || marks.Count == 0 || !marks.All(m => m.Phase == Phase.Held)) continue;
                 if (!_reported.Add(marks.First().At)) continue;
 
                 report("analysis-memory-leak", marks.First().At,

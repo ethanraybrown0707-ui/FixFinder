@@ -473,14 +473,14 @@ public static partial class PropertyProver
                 _ => $"as {Named} finishes on line {failingLine}",
             };
             var consequence = property.Consequence.Length > 0 ? $", {property.Consequence}" : "";
-            var explained = $"When {witness}, `{property.Written}` does not hold {where}{consequence}.";
+            var explained = $"{Witness.WhenStartingASentence(witness.ToString())}, `{property.Written}` does not hold {where}{consequence}.";
             var way = failing.FailingWay.Select(constraint => Readable(constraint, failingPart.Symbols)).Distinct().ToList();
             var proof = Ending(property, ProofOutcome.Counterexample, explained, parts, ruledOut, (failing, failingPart.Symbols), way);
             if (proof.Proof.Outcome != ProofOutcome.Counterexample) return proof;
 
             var span = property.Kind == PropertyKind.Assertion ? property.At : new SourceSpan(function.Span.File, failingLine);
             var finding = new AnalysisFinding("analysis-property-broken", span,
-                $"`{property.Written}` ({property.DeclaredBy}) does not hold {where} when {witness}{consequence}",
+                $"`{property.Written}` ({property.DeclaredBy}) does not hold {where} {Witness.When(witness.ToString())}{consequence}",
                 Severity.Error, Confidence.Likely, property.Runs ? FindingKind.Runtime : FindingKind.Logic, FoundBy)
             {
                 Witness = witness.ToString(),

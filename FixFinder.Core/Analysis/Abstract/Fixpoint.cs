@@ -18,6 +18,9 @@ public sealed class Fixpoint
     /// <summary>For each loop's test, the blocks that come to it from before the loop rather than round it again.</summary>
     private readonly Dictionary<int, HashSet<int>> _waysIntoLoops;
 
+    /// <summary>For each loop's test with one way out of the loop: the block it leaves to, and whether its condition holds then.</summary>
+    private readonly Dictionary<int, WayOut> _waysOut;
+
     private Fixpoint(ControlFlowGraph graph, Evaluator evaluator)
     {
         _graph = graph;
@@ -26,6 +29,7 @@ public sealed class Fixpoint
         _order = ReversePostOrder(graph);
         _widenAt = LoopHeads(graph, _order);
         _waysIntoLoops = WaysIntoLoops(graph, _order);
+        _waysOut = WaysOut(graph, _waysIntoLoops);
     }
 
     public static Fixpoint Run(ControlFlowGraph graph, Evaluator evaluator, AbstractState start)
@@ -38,6 +42,19 @@ public sealed class Fixpoint
     /// <summary>What every variable could hold when the block starts; unreachable if no run gets there.</summary>
     public AbstractState EntryOf(int block) => _entry[block];
 
+    /// <summary>
+    /// Whether every block's state stopped changing before the passes allowed ran out. When they ran out first, some ways
+    /// through were never followed to the end, so a value a block was never shown can still reach it.
+    /// </summary>
+    public bool Settled { get; private set; }
+
+    /// <summary>
+    /// Where a loop's test leaves the loop, and whether its condition holds on the way: false for while (more), true for
+    /// while (!done), whose not is tested as done with the two ways swapped. Null where the test does not decide alone -
+    /// the a of while (a || b), whose failing goes on to test b inside the loop - or the block is not a loop's test.
+    /// </summary>
+    public WayOut? WayOutOf(int block) => _waysOut.TryGetValue(block, out var wayOut) ? wayOut : null;
+
     /// <summary>The state after the block's instructions, before its terminator.</summary>
     public AbstractState ExitOf(int block) =>
         _graph.Blocks[block].Instructions.Aggregate(_entry[block], _evaluator.Apply);
@@ -47,8 +64,9 @@ public sealed class Fixpoint
     {
         var block = _graph.Blocks[from];
 
-        if (block.Terminator is Branch test && test.WhenFalse == to && test.WhenTrue != to && _waysIntoLoops.TryGetValue(from, out var ways))
-            return LeavingTheLoop(block, test, ways);
+        if (block.Terminator is Branch test && _waysOut.TryGetValue(from, out var wayOut) && wayOut.Target == to &&
+            (wayOut.WhenTrue ? test.WhenFalse : test.WhenTrue) != to)
+            return LeavingTheLoop(block, test, _waysIntoLoops[from], wayOut.WhenTrue);
 
         return AlongWithoutLeaving(from, to);
     }
@@ -58,8 +76,9 @@ public sealed class Fixpoint
     /// A loop whose test holds the first time it is made - i = 0 against i &lt; 4, a range(4) about to be walked - cannot
     /// be left without going round at least once, so what the body certainly did is certain after it: a list it added to
     /// is not empty. Joined first, the state from before the loop, when the list was still empty, leaked past the loop.
+    /// <paramref name="leavesWhenTrue"/> is whether the test's condition holds on the way out, as it does for while (!done).
     /// </summary>
-    private AbstractState LeavingTheLoop(BasicBlock head, Branch test, HashSet<int> waysIn)
+    private AbstractState LeavingTheLoop(BasicBlock head, Branch test, HashSet<int> waysIn, bool leavesWhenTrue)
     {
         var leaving = AbstractState.Unreachable;
 
@@ -70,10 +89,11 @@ public sealed class Fixpoint
 
             // Whether there is another item can only be told from the collection before the first one is taken: then it is
             // exactly whether the collection is empty.
-            if (waysIn.Contains(from) && test.Condition is MoreItems { Items: var items } && _evaluator.Evaluate(items, arriving).Length.Low >= 1)
+            if (!leavesWhenTrue && waysIn.Contains(from) && test.Condition is MoreItems { Items: var items } &&
+                _evaluator.Evaluate(items, arriving).Length.Low >= 1)
                 continue;
 
-            leaving = leaving.Join(_evaluator.Assume(arriving, test.Condition, false));
+            leaving = leaving.Join(_evaluator.Assume(arriving, test.Condition, leavesWhenTrue));
         }
 
         return leaving;
@@ -122,7 +142,7 @@ public sealed class Fixpoint
                 // What leaves a loop is worked out from each way into its test, not from the test's own state, so a way
                 // round that changed can change what leaves although the test's state - widened - did not. The code
                 // after the loop is looked at again, or it keeps what it saw before the loop could be left at all.
-                if (_waysIntoLoops.ContainsKey(block) && _graph.Blocks[block].Terminator is Branch { WhenFalse: var leaving }) pending.Add(leaving);
+                if (_waysOut.TryGetValue(block, out var wayOut)) pending.Add(wayOut.Target);
                 continue;
             }
 
@@ -132,6 +152,8 @@ public sealed class Fixpoint
             foreach (var next in _graph.Successors(block))
                 pending.Add(next);
         }
+
+        Settled = pending.Count == 0;
 
         for (var pass = 0; pass < NarrowingPasses; pass++)
         {
@@ -184,6 +206,48 @@ public sealed class Fixpoint
                 head => graph.Predecessors(head.Id).Where(from => position.TryGetValue(from, out var at) && at < position[head.Id]).ToHashSet());
     }
 
+    /// <summary>
+    /// Where each loop's test leaves the loop: the one of its two ways that does not come back round. Taking the false way
+    /// as the way out sent the body of while (!done && more) down the way out, worked out from the turns before without
+    /// widening, so a count the body adds to grew by one on every pass and the states never settled.
+    /// </summary>
+    private static Dictionary<int, WayOut> WaysOut(ControlFlowGraph graph, Dictionary<int, HashSet<int>> waysIntoLoops)
+    {
+        var waysOut = new Dictionary<int, WayOut>();
+
+        foreach (var (head, waysIn) in waysIntoLoops)
+        {
+            var test = (Branch)graph.Blocks[head].Terminator!;
+            var body = LoopBody(graph, head, graph.Predecessors(head).Where(from => !waysIn.Contains(from)));
+            var trueStays = body.Contains(test.WhenTrue);
+            var falseStays = body.Contains(test.WhenFalse);
+
+            if (trueStays && !falseStays) waysOut[head] = new WayOut(test.WhenFalse, WhenTrue: false);
+            else if (falseStays && !trueStays) waysOut[head] = new WayOut(test.WhenTrue, WhenTrue: true);
+            // A loop no way comes back round - every turn ends in break or return - leaves as its test was written.
+            else if (!trueStays && !falseStays)
+                waysOut[head] = test.WrittenAsNot is null ? new WayOut(test.WhenFalse, WhenTrue: false) : new WayOut(test.WhenTrue, WhenTrue: true);
+        }
+
+        return waysOut;
+    }
+
+    /// <summary>A loop's blocks: its test, and every block from which the way back round reaches it without passing it.</summary>
+    private static HashSet<int> LoopBody(ControlFlowGraph graph, int head, IEnumerable<int> waysRound)
+    {
+        var body = new HashSet<int> { head };
+        var waiting = new Stack<int>(waysRound);
+
+        while (waiting.Count > 0)
+        {
+            var block = waiting.Pop();
+            if (!body.Add(block)) continue;
+            foreach (var from in graph.Predecessors(block)) waiting.Push(from);
+        }
+
+        return body;
+    }
+
     private static HashSet<int> LoopHeads(ControlFlowGraph graph, List<int> order)
     {
         var position = order.Select((block, index) => (block, index)).ToDictionary(p => p.block, p => p.index);
@@ -196,3 +260,6 @@ public sealed class Fixpoint
         return heads;
     }
 }
+
+/// <summary>Where a loop's test leaves the loop, and whether the condition it tests holds on the way out.</summary>
+public sealed record WayOut(int Target, bool WhenTrue);

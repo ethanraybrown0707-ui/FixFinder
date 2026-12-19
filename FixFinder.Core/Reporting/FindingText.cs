@@ -104,8 +104,8 @@ public static class FindingText
 
     /// <summary>The inputs worked out to break the line: "Fails when ...", or "Worked out to fail when ..." once a run given them did not.</summary>
     public static string? Witness(Finding finding) => finding.Witness is not { } witness ? null
-        : finding.Contested is null ? $"Fails when {witness}"
-        : $"Worked out to fail when {witness}";
+        : finding.Contested is null ? $"Fails {Analysis.Symbolic.Witness.When(witness)}"
+        : $"Worked out to fail {Analysis.Symbolic.Witness.When(witness)}";
 
     public static string? Confirmation(Finding finding) => finding.Confirmation is { } ran ? $"Confirmed: {ran}" : null;
 

@@ -18,6 +18,15 @@ public sealed record Precondition(Expr Failure, string Raises, SourceSpan Span)
 
     /// <summary>Whether breaking it raises <see cref="Raises"/> as the program runs; false for a declaration nothing checks then, like JML's.</summary>
     public bool RaisedWhenRun { get; init; } = true;
+
+    /// <summary>Whether breaking it stops the whole program - C and C++'s assert calls abort - rather than raising anything a caller could catch.</summary>
+    public bool StopsTheProgram { get; init; }
+
+    /// <summary>
+    /// For an assert, the condition it asserts, which a caller is told does not hold: "when `count > 0` does not hold".
+    /// <see cref="Failure"/> is its opposite, placed at the whole assert, and quoting it gave the assert's own words.
+    /// </summary>
+    public Expr? Asserted { get; init; }
 }
 
 /// <summary>
@@ -86,7 +95,11 @@ public static class Contracts
             new Precondition(guard.Condition, Raised(thrown), guard.Span),
 
         AssertThat check when ReadsOnly(check.Condition, parameters) =>
-            new Precondition(new Unary(check.Span, UnaryOperator.Not, check.Condition), "AssertionError", check.Span),
+            new Precondition(new Unary(check.Span, UnaryOperator.Not, check.Condition), check.StopsTheProgram ? "abort" : "AssertionError", check.Span)
+            {
+                StopsTheProgram = check.StopsTheProgram,
+                Asserted = check.Condition,
+            },
 
         Evaluate { Value: Call call } => Library(call, parameters),
         Assign { Value: Call call } => Library(call, parameters),
