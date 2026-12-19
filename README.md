@@ -3163,6 +3163,21 @@ certainly does - never a method a class made from its own could replace - and a 
 ways only is never taken to open one. On the 69 Python standard-library modules the other checks were tried on, it
 reported nothing more.
 
+A throw is a way out too. A file still open where a `throw` or `raise` leaves the function - nothing in the function
+catching it - is reported with that line: a writer given 60 and 70 before `throw new IllegalArgumentException(...)` on a
+negative mark left the file empty when run, with Java 25 and with .NET 10 (after a garbage collection and its finalizers
+too), and with Python 3.13 the file was still empty inside the caller's `except` block. A failed `assert` and a call that
+ends the program, such as `sys.exit` or `System.exit`, are left out, as the operating system closes every file when a
+program ends. A file that a return leaves open as well is reported for the return. Cleanup written as a test of what the
+variable holds is understood: on the way past `if (writer != null) writer.close();`, `if f is not None:` or
+`if target is not sys.stdout:` that skips the close, the variable cannot hold a file the function opened - `open` and
+`new` never give back null, None or an object the program already had - so it is not reported, while
+`if (writer == null) writer.close();` still is. A file returned inside an object a call makes, as `return _ProxyFile(f)`
+in the standard library's `mailbox`, is handed on. Those three, and the `null` and `None` tests, were each reported
+before as a file never closed. Over the 81 real files tried that open a file - 23 Java and 1 C# from TheAlgorithms and
+57 Python standard-library modules - throws reported nothing; one report left is `tarfile`'s, where Axiom takes any
+call inside a `try` as one that may raise what its `except` catches.
+
 **Aliasing** is followed: after `b = a`, both names hold the one list until either is given another value, so `b.clear()`
 empties `a` too - and a finding about `a` says that `b` is the same list. Where two ways through the code meet, two names
 share a list only if they do on both.

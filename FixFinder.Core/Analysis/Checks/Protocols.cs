@@ -1,4 +1,5 @@
 using FixFinder.Core.Analysis.Flow;
+using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Checking;
 
@@ -75,7 +76,17 @@ public sealed class Protocols(
 
     private readonly HashSet<SourceSpan> _reported = [];
 
-    /// <summary>Locks handed to other code - put in a list, passed to a call, returned - which may well release them.</summary>
+    /// <summary>
+    /// What was still open where a throw left the function, held until every return has been looked at: a file that a
+    /// return also leaves open is reported for the return, the plainer mistake, and only one that every return closes is
+    /// reported for the throw.
+    /// </summary>
+    private readonly List<(State Open, string WayOut)> _leftByAThrow = [];
+
+    /// <summary>
+    /// Locks and files handed to other code - put in a list, passed to a call, returned, or returned inside the object a
+    /// call makes, as return _ProxyFile(f) - which may well release them.
+    /// </summary>
     private readonly HashSet<string> _handedOn = HandedOn(graph);
 
     private static HashSet<string> HandedOn(ControlFlowGraph graph)
@@ -109,6 +120,7 @@ public sealed class Protocols(
             }
 
             if (block.Terminator is Leave { Value: Name { Identifier: var returned } }) handed.Add(returned);
+            if (block.Terminator is Leave { Value: { } returnedValue }) Visit(returnedValue);
         }
 
         return handed;
@@ -142,7 +154,7 @@ public sealed class Protocols(
             {
                 var byException = block.ExceptionTargets.Contains(next) && block.Terminator is not Raise;
                 if (byException && thrown is null) continue;
-                var carried = byException ? thrown! : state;
+                var carried = byException ? thrown! : block.Terminator is Branch branch ? NarrowedFor(branch, next, state) : state;
 
                 if (!entry.TryGetValue(next, out var known))
                 {
@@ -164,7 +176,57 @@ public sealed class Protocols(
             foreach (var instruction in block.Instructions) Step(state, instruction, block, reporting: true);
             Ending(state, block, reporting: true);
         }
+
+        foreach (var (open, wayOut) in _leftByAThrow) StillOpen(open, wayOut);
     }
+
+    /// <summary>
+    /// The state carried along one way out of a branch. On the way where a tracked variable is the very object it is compared
+    /// with - f is None, writer == null, target is sys.stdout - it cannot hold a file this function opened or a thread it
+    /// made: open and new never give back None, null or an object the program already had. So the usual cleanup,
+    /// if (writer != null) writer.close() in a finally block, is not read as leaving the file open on the way it skips.
+    /// </summary>
+    private static State NarrowedFor(Branch branch, int next, State state)
+    {
+        if (branch.WhenTrue == branch.WhenFalse || SameObjectTest(branch.Condition, state) is not { } test) return state;
+        if (next != (test.SameWhenTrue ? branch.WhenTrue : branch.WhenFalse)) return state;
+
+        var narrowed = state.Copy();
+        narrowed[test.Name] = [new Mark(Phase.Untracked, 0, SourceSpan.None)];
+        return narrowed;
+    }
+
+    /// <summary>
+    /// A test of whether a tracked variable is one object - by identity (is, is not) with anything that is not itself made in
+    /// this function, or by == and != with null or None - and whether it is that object when the test is true.
+    /// </summary>
+    private static (string Name, bool SameWhenTrue)? SameObjectTest(Expr condition, State state)
+    {
+        if (condition is not Binary { Operator: var comparison, Left: var left, Right: var right }) return null;
+
+        var sameWhenTrue = comparison switch
+        {
+            BinaryOperator.Is or BinaryOperator.Equal => true,
+            BinaryOperator.IsNot or BinaryOperator.NotEqual => false,
+            _ => (bool?)null,
+        };
+        if (sameWhenTrue is null) return null;
+
+        foreach (var (tested, other) in new[] { (left, right), (right, left) })
+        {
+            if (tested is not Name { Identifier: var name } || !MadeHere(state, name)) continue;
+
+            var nothing = other is Literal { Kind: LiteralKind.Null };
+            var alreadyThere = comparison is BinaryOperator.Is or BinaryOperator.IsNot && !IrWalk.Names(other).Any(named => MadeHere(state, named));
+            if (nothing || alreadyThere) return (name, sameWhenTrue.Value);
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a variable may hold something this function opened or made, on some way here.</summary>
+    private static bool MadeHere(State state, string name) =>
+        !name.StartsWith("monitor ", StringComparison.Ordinal) && state.TryGetValue(name, out var marks) && marks.Any(mark => mark.Phase != Phase.Untracked);
 
     private void Step(State state, Instruction instruction, BasicBlock block, bool reporting)
     {
@@ -212,10 +274,25 @@ public sealed class Protocols(
             case Leave leave:
                 if (leave.Value is { } value) Uses(state, value, reporting);
                 if (reporting) StillHeld(state, leave);
-                if (reporting) StillOpen(state, leave);
+                if (reporting) StillOpen(state, $"when the function returns on line {leave.Span.Line}");
+                break;
+
+            case Raise { Exception: { } thrown } raise when ThrownOutOfTheFunction(block, thrown):
+                Uses(state, thrown, reporting);
+                if (reporting) _leftByAThrow.Add((state.Copy(), $"when line {raise.Span.Line} {ThrowWord} `{quote(thrown)}` out of the function"));
                 break;
         }
     }
+
+    /// <summary>
+    /// Whether a raise written in the code leaves the function at once: nothing in the function catches it, and it is not a
+    /// failed assert, whose program is stopping, nor a call that ends the program, such as sys.exit or System.exit, after
+    /// which the operating system closes every file the program had open.
+    /// </summary>
+    private static bool ThrownOutOfTheFunction(BasicBlock block, Expr thrown) =>
+        block.ExceptionTargets.Count == 0 && thrown is not Opaque { What: "AssertionError" } && !ProgramStops.Stops(thrown);
+
+    private string ThrowWord => IsPython ? "raises" : "throws";
 
     /// <summary>
     /// Resource ownership: a file or stream this function opened - itself, or through one of the program's own functions
@@ -223,7 +300,8 @@ public sealed class Protocols(
     /// stored, given to a call or to an object that wraps it. One still open and still its own on a way out of the
     /// function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit.
     /// </summary>
-    private void StillOpen(State state, Leave leave)
+    /// <param name="wayOut">How the function is left, said after "is still open": when it returns on a line, or when a line throws.</param>
+    private void StillOpen(State state, string wayOut)
     {
         if (IsPython && graph.Function.Name == IrFunction.ModuleBody) return;
 
@@ -242,7 +320,7 @@ public sealed class Protocols(
 
                 var openedHow = opened.OpenedBy is { } opener ? $"opened here - `{opener.Function}` opens it on line {opener.OpensOnLine} and gives it back -" : "opened here,";
                 report(opened.Kind == Resource.File ? "analysis-resource-not-closed" : "analysis-connection-not-closed", opened.At,
-                    $"`{IrText.AsWritten(name)}`, {openedHow} is still open {(everyWay ? "" : "on some ways ")}when the function returns on line {leave.Span.Line}, and nothing " +
+                    $"`{IrText.AsWritten(name)}`, {openedHow} is still open {(everyWay ? "" : "on some ways ")}{wayOut}, and nothing " +
                     $"else was given it to close - {consequence}. {CloseAdviceFor(opened.Kind)}",
                     IsPython ? Severity.Suggestion : Severity.Warning, Confidence.Likely);
             }
