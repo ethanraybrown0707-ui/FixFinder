@@ -187,8 +187,18 @@ public class CodeReviewPatternTests : IDisposable
     [InlineData("logic-csharp-parse-unchecked", "Program.cs", "var age = int.Parse(Console.ReadLine());\n", Found)]
     [InlineData("logic-js-loose-equality", "app.js", "if (count == 0) {\n", "if (count === 0) {")]
     [InlineData("logic-js-loose-equality", "app.js", "if (value == null) {\n", null)]
+    // The == of a regular expression compares nothing.
+    [InlineData("logic-js-loose-equality", "app.js", "const arrow = /\\s*(?:-->|==>|[/]==)/;\nif (/==$/.test(line)) {\n", null)]
+    [InlineData("logic-js-loose-equality", "app.js", "if (total / 2 == half / 1) {\n", "if (total / 2 === half / 1) {")]
     [InlineData("logic-js-template-in-quotes", "app.js", "console.log(\"Hello ${name}\");\n", "console.log(`Hello ${name}`);")]
     [InlineData("logic-js-template-in-quotes", "app.js", "console.log(`Hello ${name}`);\n", null)]
+    // Quotes in the text of a template string are part of it, and ${{name}} is a dollar sign before another language's {{name}}.
+    [InlineData("logic-js-template-in-quotes", "app.js", "const classes = lang ? ` class=\"language-${lang}\"` : '';\n", null)]
+    [InlineData("logic-js-template-in-quotes", "app.js", "const text = 'Your order costs ${{amount}}';\n", null)]
+    [InlineData("logic-js-template-in-quotes", "app.js", "const tick = /`/g;\nconst classes = lang ? ` class=\"language-${lang}\"` : '';\n", null)]
+    // Directly in a class's body it is a field, given what the name outside the class holds.
+    [InlineData("logic-self-assignment", "table.js", "const TYPES = ['a', 'b'];\n\nclass Table {\n  TYPES = TYPES;\n}\n", null)]
+    [InlineData("logic-self-assignment", "table.js", "class Table {\n  resize(width) {\n    width = width;\n  }\n}\n", "    this.width = width;")]
     [InlineData("logic-js-compare-with-new-array", "app.js", "if (items === []) {\n", "if (items.length === 0) {")]
     [InlineData("logic-nan-comparison", "app.js", "if (value === NaN) {\n", "if (Number.isNaN(value)) {")]
     [InlineData("logic-nan-comparison", "App.java", "        if (x == Double.NaN) {\n", "        if (Double.isNaN(x)) {")]

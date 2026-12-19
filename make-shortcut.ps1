@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-  Puts a "FixFinder" shortcut on the Desktop pointing at the published exe.
+  Puts an "Axiom" shortcut on the Desktop pointing at the published exe.
 
 .DESCRIPTION
   The shortcut's working directory is set to the folder holding the exe, which is the part
-  worth getting right: FixFinder writes its Logs\ folder relative to where it starts, and a
+  worth getting right: Axiom writes its Logs\ folder relative to where it starts, and a
   shortcut launched with the Desktop as its working directory would scatter run logs there
   instead of keeping them beside the tool.
 
@@ -18,7 +18,7 @@ param(
     # Defaults to the published single-file exe; pass -Target to point at something else.
     [string]$Target,
 
-    [string]$Name = "FixFinder",
+    [string]$Name = "Axiom",
 
     # Replace an existing shortcut of the same name without asking.
     [switch]$Force
@@ -28,7 +28,7 @@ $ErrorActionPreference = "Stop"
 
 # Worked out here rather than as the parameter's default: Windows PowerShell leaves $PSScriptRoot empty while it fills
 # in a default, so the shortcut was refused for want of a path.
-if (-not $Target) { $Target = Join-Path $PSScriptRoot "publish\FixFinder.exe" }
+if (-not $Target) { $Target = Join-Path $PSScriptRoot "publish\Axiom.exe" }
 
 if (-not (Test-Path $Target)) {
     throw "Not found: $Target`n`nBuild it first:  powershell -ExecutionPolicy Bypass -File publish-exe.ps1"
@@ -53,7 +53,7 @@ try {
     $link.TargetPath = $Target
     $link.WorkingDirectory = $workingDirectory
     $link.IconLocation = "$Target,0"
-    $link.Description = "FixFinder - run a program, catch its crash, and look for a published fix"
+    $link.Description = "Axiom - run a program, catch its crash, and look for a published fix"
     $link.WindowStyle = 1
     $link.Save()
 }

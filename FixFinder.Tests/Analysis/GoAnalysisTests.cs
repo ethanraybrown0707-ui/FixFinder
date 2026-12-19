@@ -114,7 +114,7 @@ public class GoAnalysisTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(22, finding.Span.Line);
         Assert.Equal(Confidence.Possible, finding.Confidence);
         Assert.Equal("`node` is outside the list when `done[i]` is true every time it is tested, so `done[node]` fails with a panic - " +
-            "index out of range - FixFinder cannot tell what `done` holds by then, so this may never happen", finding.Message);
+            "index out of range - Axiom cannot tell what `done` holds by then, so this may never happen", finding.Message);
     }
 
     [Fact]

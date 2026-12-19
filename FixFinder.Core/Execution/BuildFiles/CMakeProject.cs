@@ -193,7 +193,7 @@ internal sealed partial class CMakeProject
 
             if (++_commandsRun > MostCommandsRun)
             {
-                _stoppedBecause = "it runs more commands than FixFinder follows - a loop that does not end, perhaps";
+                _stoppedBecause = "it runs more commands than Axiom follows - a loop that does not end, perhaps";
                 return Flow.Return;
             }
 
@@ -380,7 +380,7 @@ internal sealed partial class CMakeProject
         {
             if (turn >= MostLoopTurns)
             {
-                NotFollowed($"its while() at line {command.Line} of {Path.GetFileName(command.File)} goes round more than {MostLoopTurns} times, and FixFinder stopped following it");
+                NotFollowed($"its while() at line {command.Line} of {Path.GetFileName(command.File)} goes round more than {MostLoopTurns} times, and Axiom stopped following it");
                 break;
             }
 

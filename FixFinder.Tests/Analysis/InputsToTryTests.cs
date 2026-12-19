@@ -64,6 +64,53 @@ public class InputsToTryTests(ITestOutputHelper output) : IDisposable
         Assert.All(tried, each => Assert.Null(each.StoppedWith));
     }
 
+    /// <summary>
+    /// The edges between the ways are tried after them: one below 70 and one below 50, where the way changes - 71 and 51
+    /// take the way 70 and 50 do, and 1 and -1 the way 0 does, so they are not edges.
+    /// </summary>
+    [Fact]
+    public async Task OneBelowWhereEachWayStartsIsTriedAsAnEdge()
+    {
+        var file = Write("grade.py", Grade);
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+
+        var (ways, edges) = InputsToTry.WaysAndEdgesFor(await PythonFrontend.ReadAsync([file], python), file);
+        Assert.Equal([new EdgeAnswers(["69"], "one below 70, where the way changes"), new EdgeAnswers(["49"], "one below 50, where the way changes")],
+            edges.Select(edge => edge with { Answers = [.. edge.Answers] }), new EdgeAnswersComparer());
+
+        var tried = await InputsToTry.TryAsync(TargetFactory.FromFile(file).Spec!, ways, CancellationToken.None, edges);
+        Assert.Equal(["70", "50", "0", "69 - one below 70, where the way changes -", "49 - one below 50, where the way changes -"], tried.Select(each => each.TypedSaid));
+        Assert.Equal(["Score: A", "Score: B", "Score: Fail", "Score: B", "Score: Fail"], tried.Select(each => string.Join("\n", each.Printed)));
+    }
+
+    /// <summary>
+    /// A grade written with &gt; where &gt;= was meant: the way to A starts at 71, so 70 - one below it - is tried as an
+    /// edge, and prints B, which is what shows the line is out by one.
+    /// </summary>
+    [Fact]
+    public async Task AnEdgeShowsAGradeThatIsOutByOne()
+    {
+        var file = Write("grade.py", Grade.Replace("score >= 70", "score > 70", StringComparison.Ordinal));
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+
+        var (ways, edges) = InputsToTry.WaysAndEdgesFor(await PythonFrontend.ReadAsync([file], python), file);
+        var tried = await InputsToTry.TryAsync(TargetFactory.FromFile(file).Spec!, ways, CancellationToken.None, edges);
+        foreach (var each in tried) output.WriteLine($"typing {each.TypedSaid}: {string.Join(" / ", each.Printed)}");
+
+        var seventy = Assert.Single(tried, each => each.Typed is ["70"]);
+        Assert.Equal("one below 71, where the way changes", seventy.Edge);
+        Assert.Equal(["Score: B"], seventy.Printed);
+    }
+
+    /// <summary>Two edges are the same when their answers and their edge are.</summary>
+    private sealed class EdgeAnswersComparer : IEqualityComparer<EdgeAnswers>
+    {
+        public bool Equals(EdgeAnswers? first, EdgeAnswers? second) =>
+            first is not null && second is not null && first.Edge == second.Edge && first.Answers.SequenceEqual(second.Answers);
+
+        public int GetHashCode(EdgeAnswers edge) => edge.Edge.GetHashCode(StringComparison.Ordinal);
+    }
+
     /// <summary>A line that fails for some answers and not others is a way too: dividing by people, when people is 0 and when it is not.</summary>
     [Fact]
     public async Task ALineThatFailsForSomeAnswersGetsAnInputThatFailsAndOneThatDoesNot()
@@ -108,7 +155,7 @@ public class InputsToTryTests(ITestOutputHelper output) : IDisposable
         var plain = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Python }
             .CheckAsync(TargetFactory.FromFile(Write("plain.py", "print(\"hello\")\n")));
 
-        Assert.Equal(["70", "50", "0"], graded.Tried.Select(each => each.TypedSaid));
+        Assert.Equal(["70", "50", "0", "69 - one below 70, where the way changes -", "49 - one below 50, where the way changes -"], graded.Tried.Select(each => each.TypedSaid));
         Assert.Empty(plain.Tried);
     }
 
@@ -185,7 +232,7 @@ public class InputsToTryTests(ITestOutputHelper output) : IDisposable
         var graded = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Java }
             .CheckAsync(launch with { Spec = launch.Spec!.WithInput("65\n") });
 
-        Assert.Equal(["70", "50", "0"], graded.Tried.Select(each => each.TypedSaid));
-        Assert.Equal(["Score: A", "Score: B", "Score: Fail"], graded.Tried.Select(each => string.Join("\n", each.Printed)));
+        Assert.Equal(["70", "50", "0", "69 - one below 70, where the way changes -", "49 - one below 50, where the way changes -"], graded.Tried.Select(each => each.TypedSaid));
+        Assert.Equal(["Score: A", "Score: B", "Score: Fail", "Score: B", "Score: Fail"], graded.Tried.Select(each => string.Join("\n", each.Printed)));
     }
 }

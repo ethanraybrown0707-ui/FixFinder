@@ -49,6 +49,11 @@ public class TooFewArgumentsTests : IDisposable
     // A function that reads arguments, or gives the parameter a fallback, expects it to be left out.
     [InlineData("main.js", "function add(a, b) {\n    return arguments.length > 1 ? a + b : a;\n}\n\nconsole.log(add(1));\n", "logic-js-too-few-arguments")]
     [InlineData("main.js", "function greet(name, greeting) {\n    return (greeting ?? \"Hello\") + \", \" + name;\n}\n\nconsole.log(greet(\"Ada\"));\n", "logic-js-too-few-arguments")]
+    // So does one that asks whether the parameter is there at all.
+    [InlineData("main.js", "function frontendUrl(path, query) {\n    const asked = query ? `?${query}` : \"\";\n    return `/app/${path}${asked}`;\n}\n\nconsole.log(frontendUrl(\"home\"));\n", "logic-js-too-few-arguments")]
+    [InlineData("main.js", "function greet(name, loudly) {\n    if (loudly) return name.toUpperCase();\n    return name;\n}\n\nconsole.log(greet(\"Ada\"));\n", "logic-js-too-few-arguments")]
+    // { ...undefined } adds nothing to an object.
+    [InlineData("main.js", "function student(name, overrides) {\n    return { name, mark: 0, ...overrides };\n}\n\nconsole.log(student(\"Ada\"));\n", "logic-js-too-few-arguments")]
     // TypeScript's compiler says it itself: TS2554.
     [InlineData("main.ts", "function add(a: number, b: number): number {\n    return a + b;\n}\n\nconsole.log(add(1));\n", "logic-js-too-few-arguments")]
     // A method of the same name on an object is not the function.

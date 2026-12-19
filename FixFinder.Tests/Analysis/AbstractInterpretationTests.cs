@@ -142,4 +142,33 @@ public class AbstractInterpretationTests : IDisposable
         Assert.Equal("`flag` is False", empty.Witness);
         Assert.Equal("On one way through the code `items` is always empty here - for example when `flag` is False - so `items.pop()` fails with IndexError", empty.Message);
     }
+
+    /// <summary>
+    /// A number typed in a test that assigns it is the same number on the way the test chooses: count is what was typed,
+    /// and is not 0 where 10 / count is worked out. Typing -1 prints -10.0 with Python 3.13. Following each way used to
+    /// leave count at the 0 it held before, and said `10 / count` failed when the number typed was -1.
+    /// </summary>
+    [Fact]
+    public async Task ANumberTypedInATestThatAssignsItIsTheNumberOnTheWayItChooses()
+    {
+        const string code = "def ratio():\n    count = 0\n    return 10 / count if (count := int(input())) != 0 else 0\n\n\nprint(ratio())\n";
+        if (await Analyse(code) is not { } findings) return;
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-division-by-zero");
+    }
+
+    /// <summary>
+    /// The same test the wrong way round divides by the number typed only when it is 0, which typing 0 shows: Python 3.13
+    /// stops with "ZeroDivisionError: division by zero". The way the test chooses holds of the number worked out again.
+    /// </summary>
+    [Fact]
+    public async Task ANumberTypedInATestThatAssignsItIsHeldToTheWayChosen()
+    {
+        const string code = "def ratio():\n    count = 0\n    return 10 / count if (count := int(input())) == 0 else 0\n\n\nprint(ratio())\n";
+        if (await Analyse(code) is not { } findings) return;
+
+        var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
+        Assert.Equal(3, division.Span.Line);
+        Assert.Equal(Confidence.Certain, division.Confidence);
+    }
 }

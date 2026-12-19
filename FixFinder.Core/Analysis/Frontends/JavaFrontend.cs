@@ -88,9 +88,12 @@ public static class JavaFrontend
                 Timeout = ToolTimeout,
             }, cancellationToken);
 
-            return File.Exists(compiled)
-                ? (folder, null)
-                : (folder, "The Java reader could not be compiled with this JDK: " + string.Join(" ", build.Lines.Select(l => l.Text)));
+            // javac says why it could not, as a rule; when it says nothing, it ran out of time or did not start.
+            var said = string.Join(" ", build.Lines.Select(l => l.Text)).Trim();
+            var why = said.Length > 0 ? said
+                : build.Outcome == RunOutcome.TimedOut ? $"javac was still running after {ToolTimeout.TotalSeconds:0} seconds, and was stopped."
+                : build.Explanation;
+            return File.Exists(compiled) ? (folder, null) : (folder, "The Java reader could not be compiled with this JDK: " + why);
         }
         finally
         {

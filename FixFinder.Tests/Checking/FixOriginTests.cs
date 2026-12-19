@@ -14,7 +14,7 @@ public class FixOriginTests
         var origin = FixOrigin.OwnRule("python-missing-colon");
 
         Assert.NotNull(origin);
-        Assert.Equal("FixFinder", origin.SourceName);
+        Assert.Equal("Axiom", origin.SourceName);
         Assert.Equal("python-missing-colon", origin.Title);
         Assert.False(origin.HasLink);
         Assert.Contains("python-missing-colon", origin.Describe, StringComparison.Ordinal);

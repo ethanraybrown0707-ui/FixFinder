@@ -166,6 +166,7 @@ public sealed class Evaluator(SourceLanguage language)
         LiteralKind.Boolean => new AbstractValue(ValueKind.Boolean, Interval.Exactly(literal.Value is true ? 1 : 0), Interval.Empty),
         LiteralKind.Text => AbstractValue.Text(Interval.Exactly(((string?)literal.Value ?? "").Length)),
         LiteralKind.Character => AbstractValue.Text(Interval.Exactly(1)),
+        LiteralKind.Null => AbstractValue.NullOf(literal.Nothing),
         _ => AbstractValue.Null,
     };
 
@@ -179,6 +180,7 @@ public sealed class Evaluator(SourceLanguage language)
         "lambda" or "function" => AbstractValue.Of(ValueKind.Function),
         "class" or "generator" or "AssertionError" or "lambda expression" or "anonymous class" => AbstractValue.Of(ValueKind.Object),
         "instanceof" or "is pattern" => AbstractValue.Boolean,
+        "void" => AbstractValue.NullOf(NothingKind.Undefined),
         "typed whole number" or "position" => AbstractValue.Integer(Interval.Top),
         "typed number" => AbstractValue.Real(Interval.Top),
         "typed text" => AbstractValue.Text(Interval.NonNegative),
@@ -718,28 +720,48 @@ public sealed class Evaluator(SourceLanguage language)
     /// <summary>
     /// Assignments made inside an expression - Python's :=, C's count++ - happen before the rest of it is used: those in the
     /// value given, and those in the place it is written to, as in lower[lowerCount++] = item, which counts as well as stores.
+    /// Only one arm of a ?: runs, and the right of &amp;&amp; or || only when the left does not decide, so what those assign
+    /// is joined with what held without it: a variable one arm sets may still hold what it held before.
     /// </summary>
     /// <remarks>
     /// Only a place written through - the array and index of an element, the object or pointer of a member, the call that
     /// gives C++ references to write to, as std::tie(low, high) = range does - is looked into, not a pattern taken apart:
-    /// the default in [first = 0] = values is given only when values has no first item.
+    /// the default in [first = 0] = values is given only when values has no first item. A part that assigns nothing gives
+    /// back the very state it was given, so an expression with no assignment in it is joined with nothing.
     /// </remarks>
     private AbstractState Embedded(AbstractState state, Expr expression)
     {
-        foreach (var assigned in Assignments(expression))
+        switch (expression)
         {
-            var after = Embedded(state, assigned.Value);
-            if (assigned.Target is ElementAccess or Member or Call) after = Embedded(after, assigned.Target);
+            case AssignValue assigned:
+                var afterItsParts = Embedded(state, assigned.Value);
+                if (assigned.Target is ElementAccess or Member or Call) afterItsParts = Embedded(afterItsParts, assigned.Target);
 
-            state = AssignTo(after, assigned.Target, Evaluate(assigned.Value, state), assigned.Value);
-            if (WritesThroughPointer(assigned.Target)) state = Forget(state, Addresses.ChangedByWriteTo(assigned.Target));
+                var written = AssignTo(afterItsParts, assigned.Target, Evaluate(assigned.Value, state), assigned.Value);
+                return WritesThroughPointer(assigned.Target) ? Forget(written, Addresses.ChangedByWriteTo(assigned.Target)) : written;
+
+            case Conditional choice:
+                var tested = Embedded(state, choice.Test);
+                var afterWhenTrue = Embedded(tested, choice.WhenTrue);
+                var afterWhenFalse = Embedded(tested, choice.WhenFalse);
+                return ReferenceEquals(afterWhenTrue, tested) && ReferenceEquals(afterWhenFalse, tested) ? tested : afterWhenTrue.Join(afterWhenFalse);
+
+            case Binary { Operator: BinaryOperator.And or BinaryOperator.Or } shortCircuit:
+                var afterLeft = Embedded(state, shortCircuit.Left);
+                var afterRight = Embedded(afterLeft, shortCircuit.Right);
+                return ReferenceEquals(afterRight, afterLeft) ? afterLeft : afterLeft.Join(afterRight);
+
+            default:
+                foreach (var part in IrWalk.Children(expression)) state = Embedded(state, part);
+                return state;
         }
-
-        return state;
     }
 
-    private static IEnumerable<AssignValue> Assignments(Expr expression) =>
-        expression is AssignValue assigned ? [assigned] : IrWalk.Children(expression).SelectMany(Assignments);
+    /// <summary>
+    /// The state once the assignments made inside an expression have happened, as <see cref="Embedded"/> makes them: for a
+    /// check that reads the values after one part of an expression, as a comma list reads its next value.
+    /// </summary>
+    public AbstractState AfterAssignmentsIn(AbstractState state, Expr expression) => state.IsReachable ? Embedded(state, expression) : state;
 
     /// <summary>
     /// The expression as it reads once its own assignments have happened: x = y and ++i read as their target, i++ as the
@@ -772,8 +794,14 @@ public sealed class Evaluator(SourceLanguage language)
     private AbstractState Assumed(AbstractState state, Expr condition, bool holds)
     {
         if (!state.IsReachable) return state;
-        state = Embedded(state, condition);
-        condition = Settled(condition);
+
+        // The parts of &&, || and ! make their own assignments as each is assumed below, so a branch knows what the parts
+        // that ran assigned: in x && (y = next()), y is next() where the condition holds.
+        if (condition is not (Binary { Operator: BinaryOperator.And or BinaryOperator.Or } or Unary { Operator: UnaryOperator.Not }))
+        {
+            state = Embedded(state, condition);
+            condition = Settled(condition);
+        }
 
         switch (condition)
         {
@@ -971,14 +999,16 @@ public sealed class Evaluator(SourceLanguage language)
 
         if (IsNullLiteral(comparison.Right) || IsNullLiteral(comparison.Left))
         {
-            var other = IsNullLiteral(comparison.Right) ? comparison.Left : comparison.Right;
+            var (other, nothing) = IsNullLiteral(comparison.Right) ? (comparison.Left, (Literal)comparison.Right) : (comparison.Right, (Literal)comparison.Left);
             if (Followed(other) is not { } checkedName) return state;
 
             var value = state[checkedName];
             return op switch
             {
-                BinaryOperator.Equal or BinaryOperator.Is => Store(state, checkedName, value.OnlyNull()),
-                BinaryOperator.NotEqual or BinaryOperator.IsNot => Store(state, checkedName, value.WithoutNull()),
+                BinaryOperator.Equal or BinaryOperator.Is =>
+                    Store(state, checkedName, comparison.Strict ? StrictlyEqual(value, nothing.Nothing) : value.OnlyNull()),
+                BinaryOperator.NotEqual or BinaryOperator.IsNot =>
+                    Store(state, checkedName, comparison.Strict ? StrictlyDifferent(value, nothing.Nothing) : value.WithoutNull()),
                 _ => state,
             };
         }
@@ -1069,6 +1099,33 @@ public sealed class Evaluator(SourceLanguage language)
         !References.Sharing(name).Any(Addresses.Variables.Contains);
 
     private static bool IsNullLiteral(Expr expression) => expression is Literal { Kind: LiteralKind.Null };
+
+    /// <summary>
+    /// What a value is when x === null - or x === undefined - holds: that nothing. A value whose nothing is the other one
+    /// never is, so that way through cannot be taken.
+    /// </summary>
+    private static AbstractValue StrictlyEqual(AbstractValue value, NothingKind nothing)
+    {
+        if (value.MayBeNull && Nothings.AreDifferent(value.KnownNothing, nothing)) return value.Kept(ValueKind.Nothing);
+
+        var only = value.OnlyNull();
+        return only.IsImpossible || nothing == NothingKind.NullOrUndefined ? only : only with { NothingIs = nothing };
+    }
+
+    /// <summary>
+    /// What a value is when x !== null - or x !== undefined - holds. Undefined is not null, so a value whose nothing is the
+    /// other one keeps it, and one that is nothing alone, of a kind not known, is the other one. A value that may or may not
+    /// be nothing, of a kind not known, is taken to be the nothing the program tests for, as it was before === and == were
+    /// told apart: the program can know which nothing what it calls gives back, where the analysis does not.
+    /// </summary>
+    private static AbstractValue StrictlyDifferent(AbstractValue value, NothingKind nothing)
+    {
+        if (!value.MayBeNull || value.KnownNothing == nothing) return value.WithoutNull();
+        if (Nothings.AreDifferent(value.KnownNothing, nothing)) return value;
+
+        var nothingAlone = value.IsNull && value.NullnessKnown && nothing != NothingKind.NullOrUndefined;
+        return nothingAlone ? value with { NothingIs = Nothings.Other(nothing) } : value.WithoutNull();
+    }
 
     /// <summary>The name a variable is followed under: its own, or for this.x in Java and C#, the field's.</summary>
     private string? Followed(Expr expression) => expression is Name name ? name.Identifier : FieldName(expression);

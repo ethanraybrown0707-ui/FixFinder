@@ -1,0 +1,68 @@
+<UserControl x:Class="FixFinder.Gui.Pages.ProjectTable"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pages="clr-namespace:FixFinder.Gui.Pages">
+    <!--
+        The table of programs checked, the same on the overview and on the projects page: each program's name and folder,
+        when it was last checked, its health, its issues and its actions, and a button to open it.
+    -->
+    <StackPanel>
+        <Grid Margin="12,0,12,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="130"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="70"/>
+                <ColumnDefinition Width="80"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Name" Style="{StaticResource ColumnHeader}"/>
+            <TextBlock Grid.Column="1" Text="Last analysed" Style="{StaticResource ColumnHeader}"/>
+            <TextBlock Grid.Column="2" Text="Health" Style="{StaticResource ColumnHeader}"/>
+            <TextBlock Grid.Column="3" Text="Issues" Style="{StaticResource ColumnHeader}"/>
+            <TextBlock Grid.Column="4" Text="Actions" Style="{StaticResource ColumnHeader}"/>
+        </Grid>
+
+        <ItemsControl x:Name="Rows" AutomationProperties.AutomationId="ProjectRows" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type pages:ProjectRow}">
+                    <Border Style="{StaticResource TableRow}" ToolTip="{Binding File}">
+                        <Grid Margin="12,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="120"/>
+                                <ColumnDefinition Width="130"/>
+                                <ColumnDefinition Width="70"/>
+                                <ColumnDefinition Width="70"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+
+                            <DockPanel Grid.Column="0" Margin="0,0,12,0">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="15"
+                                           Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0"/>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource CellText}" FontWeight="SemiBold"/>
+                                    <TextBlock Text="{Binding Folder}" FontSize="11" Foreground="{DynamicResource HintBrush}" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </DockPanel>
+                            <TextBlock Grid.Column="1" Text="{Binding LastAnalysed}" ToolTip="{Binding LastAnalysedExactly}" Style="{StaticResource CellText}"
+                                       Foreground="{DynamicResource SecondaryTextBrush}"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" ToolTip="{Binding NotKeptTip}">
+                                <ProgressBar Style="{StaticResource HealthBar}" Width="64" Value="{Binding HealthValue, Mode=OneWay}" Tag="{Binding HealthBand}"/>
+                                <TextBlock Text="{Binding Health}" Style="{StaticResource CellText}" Margin="10,0,0,0"/>
+                            </StackPanel>
+                            <TextBlock Grid.Column="3" Text="{Binding Issues}" Style="{StaticResource CellText}"/>
+                            <TextBlock Grid.Column="4" Text="{Binding Actions}" Style="{StaticResource CellText}" ToolTip="{Binding NotKeptTip}"
+                                      />
+                            <Button Grid.Column="5" Content="Open" Style="{StaticResource SmallButton}" Margin="0" HorizontalAlignment="Right"
+                                    AutomationProperties.Name="{Binding Name, StringFormat=Open {0}}" Tag="{Binding}" Click="Open_Click"/>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock x:Name="NothingYetText" AutomationProperties.AutomationId="NoProjectsText" Style="{StaticResource Hint}" Margin="12,10,12,4"
+                   Text="Nothing has been analysed yet. Drop a file or a folder on the overview, or choose one there, and it is listed here."/>
+    </StackPanel>
+</UserControl>

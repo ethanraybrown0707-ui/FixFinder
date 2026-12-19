@@ -92,14 +92,7 @@ public static partial class CompiledLanguages
 
         if (Toolchains.FindGnu(cpp) is { } gnu)
         {
-            // The standard its build file gives, else the one its code was found to build as when it last did not build as C++17 or the compiler's own C.
-            var standard = GnuWarnings(cpp, build?.Standard ?? NativeStandards.RememberedFor(source));
-
-            var compile = Spec(
-                gnu.Program,
-                $"-g -O0 -Wformat -fdiagnostics-parseable-fixits {standard}{build?.GnuCompileFlags}-o \"{exe}\" {Quoted(sources)}{build?.GnuLinkFlags}",
-                Path.GetDirectoryName(source)!,
-                timeout);
+            var compile = Spec(gnu.Program, GnuArguments(source, exe, sources, build, cpp), Path.GetDirectoryName(source)!, timeout);
 
             return (new BuildAndRun(compile, Run(exe, start.Folder, timeout), NativeExplanation(gnu.Name, source, sources, lookup, cpp, start)), null);
         }
@@ -119,7 +112,66 @@ public static partial class CompiledLanguages
             "Install one of:\n" +
             "  •  Visual Studio Build Tools (gives you cl.exe)\n" +
             "  •  MSYS2, MinGW-w64 or LLVM (gives you gcc or clang on PATH)\n\n" +
-            "FixFinder finds Visual Studio automatically, so it does not need to be on PATH.");
+            "Axiom finds Visual Studio automatically, so it does not need to be on PATH.");
+    }
+
+    /// <summary>
+    /// gcc's or clang's arguments for a C or C++ program: debugging information and no optimising, the standard and warnings
+    /// it is held to - the standard its build file gives, else the one its code was found to build as when it last did not
+    /// build as C++17 or the compiler's own C - and what its build file adds.
+    /// </summary>
+    private static string GnuArguments(string source, string exe, IReadOnlyList<string> sources, NativeBuild? build, bool cpp) =>
+        $"-g -O0 -Wformat -fdiagnostics-parseable-fixits {GnuWarnings(cpp, build?.Standard ?? NativeStandards.RememberedFor(source))}" +
+        $"{build?.GnuCompileFlags}-o \"{exe}\" {Quoted(sources)}{build?.GnuLinkFlags}";
+
+    /// <summary>
+    /// A second copy of a C or C++ program gcc builds, built as the first with Axiom's crash report added
+    /// (<see cref="NativeCrashReport"/>), into a folder of its own - for a program that crashed without a word, to find where
+    /// it crashed. Null when gcc is not what builds it here, as only gcc's build was seen to give addr2line the lines it
+    /// reads, or when this is not Windows, whose way of stopping a program the report hooks into.
+    /// </summary>
+    public static BuildAndRun? PrepareCrashReported(string source, TargetSpec normalRun)
+    {
+        if (CrashReportBuilder(source) is not { } gnu) return null;
+
+        var cpp = gnu.Name == "g++";
+
+        var output = Path.Combine(OutputDirectory(source), "crash-report");
+        Directory.CreateDirectory(output);
+
+        var reporter = Path.Combine(output, NativeCrashReport.ReporterFileName);
+        File.WriteAllText(reporter, NativeCrashReport.ReporterSource, new UTF8Encoding(false));
+
+        var exe = Path.Combine(output, Path.GetFileNameWithoutExtension(source) + ".exe");
+        var build = NativeBuild.For(source).Build;
+        var folder = Path.GetDirectoryName(Path.GetFullPath(source))!;
+
+        // Each file named in full, so addr2line names each line's file in full.
+        IReadOnlyList<string> sources = [.. (build?.Sources ?? ProgramLayout.NativeSources(source)).Select(file => Path.GetFullPath(file, folder)), reporter];
+
+        var compile = Spec(gnu.Program, GnuArguments(source, exe, sources, build, cpp), folder, normalRun.Timeout);
+
+        var run = new TargetSpec
+        {
+            ExecutablePath = exe,
+            Arguments = normalRun.Arguments,
+            WorkingDirectory = normalRun.WorkingDirectory,
+            Timeout = normalRun.Timeout,
+            ExtraEnvironment = normalRun.ExtraEnvironment,
+            StandardInput = normalRun.StandardInput,
+        };
+
+        return new BuildAndRun(compile, run,
+            $"Building it again with {gnu.Name} and a crash report of Axiom's, which says what stopped it - an exception, or abort() - and where, then running it again.");
+    }
+
+    /// <summary>The gcc or g++ that would build a C or C++ program's crash report on Windows - null for any other program.</summary>
+    public static Toolchain? CrashReportBuilder(string source)
+    {
+        var extension = Path.GetExtension(source).ToLowerInvariant();
+        if (!OperatingSystem.IsWindows() || extension is not (".c" or ".cpp" or ".cc" or ".cxx" or ".c++")) return null;
+
+        return Toolchains.FindGnu(cpp: extension != ".c") is { Name: "gcc" or "g++" } gnu ? gnu : null;
     }
 
     /// <summary>
@@ -142,7 +194,7 @@ public static partial class CompiledLanguages
         if (build.FlagsShown.Length > 0) given.Add(build.FlagsShown);
 
         var notFollowed = build.NotFollowed.Count > 0
-            ? $" What its {build.BuildFileName} does that FixFinder did not: {string.Join("; ", build.NotFollowed)}."
+            ? $" What its {build.BuildFileName} does that Axiom did not: {string.Join("; ", build.NotFollowed)}."
             : "";
 
         return $"Building it as its {build.BuildFileName} builds {build.Program}{(sources.Count > 1 ? "," : "")}{Along(sources)}" +
@@ -158,9 +210,9 @@ public static partial class CompiledLanguages
         var text = string.Join("\r\n",
         [
             "@echo off",
-            "rem Written by FixFinder. cl.exe cannot run until vcvarsall has set up the environment.",
+            "rem Written by Axiom. cl.exe cannot run until vcvarsall has set up the environment.",
             $"call \"{vcvarsall}\" x64 >nul",
-            "if errorlevel 1 (echo FixFinder: could not set up the MSVC environment & exit /b 1)",
+            "if errorlevel 1 (echo Axiom: could not set up the MSVC environment & exit /b 1)",
             $"cd /d \"{output.TrimEnd(Path.DirectorySeparatorChar)}\"",
             $"cl {flags} /Fe:\"{Path.GetFileName(exe)}\" {Quoted(sources)}{build?.MsvcLinkFlags}",
             "exit /b %errorlevel%",
@@ -215,9 +267,9 @@ public static partial class CompiledLanguages
         File.WriteAllText(batch, string.Join("\r\n",
         [
             "@echo off",
-            "rem Written by FixFinder: the same build with AddressSanitizer, to find where a silent crash happened.",
+            "rem Written by Axiom: the same build with AddressSanitizer, to find where a silent crash happened.",
             $"call \"{vcvarsall}\" x64 >nul",
-            "if errorlevel 1 (echo FixFinder: could not set up the MSVC environment & exit /b 1)",
+            "if errorlevel 1 (echo Axiom: could not set up the MSVC environment & exit /b 1)",
             $"cd /d \"{output}\"",
             "where clang_rt.asan_dynamic-x86_64.dll >nul 2>nul",
             "if errorlevel 1 goto without_sanitizer",
@@ -227,7 +279,7 @@ public static partial class CompiledLanguages
             ":without_sanitizer",
             cpp
                 ? $"rem No AddressSanitizer here: the terminate handler alone can still say what ended a C++ program.\r\ncl {flags} /Fe:\"{Path.GetFileName(exe)}\" {sources}{build?.MsvcLinkFlags}\r\nexit /b %errorlevel%"
-                : "echo FixFinder: the AddressSanitizer runtime was not found & exit /b 1",
+                : "echo Axiom: the AddressSanitizer runtime was not found & exit /b 1",
             "",
         ]), new UTF8Encoding(false));
 

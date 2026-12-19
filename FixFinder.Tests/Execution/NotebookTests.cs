@@ -305,7 +305,7 @@ public class NotebookTests(ITestOutputHelper output) : IDisposable
 
         // Nothing is fetched or written: the commands that would have been are named, with where they are.
         Assert.Contains(
-            "commands.ipynb has IPython commands FixFinder does not carry out: \"!wget https://example.com/scores.csv\" (cell 4, line 1), " +
+            "commands.ipynb has IPython commands Axiom does not carry out: \"!wget https://example.com/scores.csv\" (cell 4, line 1), " +
             "\"files = !ls\" (cell 4, line 2), \"%%writefile notes.txt\" (cell 5, line 1). Whatever they would have done - fetched or " +
             "written a file, defined a name - is missing when the cells after them run, and a failure that follows from that is not a " +
             "mistake in the notebook's code.",
@@ -464,7 +464,7 @@ public class NotebookTests(ITestOutputHelper output) : IDisposable
         var launch = TargetFactory.FromFile(notebook);
 
         Assert.False(launch.Ok);
-        Assert.Equal("analysis.ipynb is a notebook of R, and FixFinder checks the Python ones.", launch.Problem);
+        Assert.Equal("analysis.ipynb is a notebook of R, and Axiom checks the Python ones.", launch.Problem);
     }
 
     [Fact]
@@ -613,7 +613,7 @@ public class NotebookTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("Line up lines 2-4 with the line before", worded.Title);
         Assert.Equal("the loop that begins on line 1 runs 3 times; `total` was set on line 2 of cell 1 and `print(\"line 9\")` is quoted", worded.Explanation);
         Assert.Equal("line 2 of cell 1 or line 2 decide it, and line 4 of helpers.py is where it is called", worded.WhyItMatters);
-        Assert.Equal("Look at a line FixFinder added to run the notebook, and at line 99", worded.SuggestedFix);
+        Assert.Equal("Look at a line Axiom added to run the notebook, and at line 99", worded.SuggestedFix);
         Assert.Equal("the number typed at line 3 of cell 1 is 0", worded.Witness);
         Assert.Equal("A copy of wording.ipynb with this change adds no new errors.", worded.FixCheckedBy);
         Assert.Equal(["The copy ran to the end without failing.", "line 2 was \"b\" where \"c\" was expected"], worded.Verified.Steps.Select(step => step.Detail));

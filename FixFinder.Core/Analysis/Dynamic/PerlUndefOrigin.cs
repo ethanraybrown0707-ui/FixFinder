@@ -76,6 +76,12 @@ public static partial class PerlUndefOrigin
     /// <summary>How Perl writes what following undef needs: its subs, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class PerlDialect : BraceDialect
     {
+        /// <summary>sub with no name, before the { of an anonymous sub's body.</summary>
+        [GeneratedRegex(@"(?<![\w$@%])sub\s*$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         [GeneratedRegex(@"^\s*sub\s+(?<name>[A-Za-z_]\w*)\s*\{?\s*$")]
         private static partial Regex SubHeader();
 
@@ -93,7 +99,8 @@ public static partial class PerlUndefOrigin
         [GeneratedRegex(@"^\$(?<hash>[A-Za-z_]\w*)\{(?<key>[^{}]*)\}$")]
         private static partial Regex HashLookUp();
 
-        [GeneratedRegex(@"^(?!\s*(?:if|elsif|else|unless|for|foreach|while|until|return|sub|package|use)\b)\s*(?:(?:my|our|local)\s+)?(?<name>[$@%][A-Za-z_]\w*)\s*(?:[-+*/%.x]|//|\|\|)?=(?![=~>])[^;]*;\s*$|^\s*my\s+(?<name>\$[A-Za-z_]\w*)\s*;\s*$")]
+        /// <summary>A line that sets a variable and holds nothing else - not one a modifier decides, $x = 5 if $ready;, which may set nothing.</summary>
+        [GeneratedRegex(@"^(?!.*\s(?:if|unless|while|until|for|foreach)\s)(?!\s*(?:if|elsif|else|unless|for|foreach|while|until|return|sub|package|use)\b)\s*(?:(?:my|our|local)\s+)?(?<name>[$@%][A-Za-z_]\w*)\s*(?:[-+*/%.x]|//|\|\|)?=(?![=~>])[^;]*;\s*$|^\s*my\s+(?<name>\$[A-Za-z_]\w*)\s*;\s*$")]
         private static partial Regex SetsAny();
 
         [GeneratedRegex(@"^\s*\}?\s*elsif\s*\(")]
@@ -168,8 +175,9 @@ public static partial class PerlUndefOrigin
             return [];
         }
 
+        /// <summary>Not a line a modifier decides - $best = $member if ...; - after which a print would run whether it set anything or not.</summary>
         public override Regex Sets(string name) =>
-            new($@"^\s*(?:(?:my|our|local)\s+)?{Regex.Escape(name)}\s*=(?![=~>])\s*(?<right>[^;]*[^;\s])\s*;\s*$");
+            new($@"^(?!.*\s(?:if|unless|while|until|for|foreach)\s)\s*(?:(?:my|our|local)\s+)?{Regex.Escape(name)}\s*=(?![=~>])\s*(?<right>[^;]*[^;\s])\s*;\s*$");
 
         /// <summary><c>my $best;</c> gives $best undef without saying so.</summary>
         public override string? SetsWithoutSaying(string masked, string name) =>

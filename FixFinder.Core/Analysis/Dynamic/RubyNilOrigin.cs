@@ -78,6 +78,12 @@ public static partial class RubyNilOrigin
     /// </summary>
     private sealed partial class RubyDialect : BraceDialect
     {
+        /// <summary>lambda, -&gt; and define_method, whose block is a function of its own: a return in it gives back from that, where a return in any other block gives back from the method.</summary>
+        [GeneratedRegex(@"(?<![\w.])(?:lambda\b|->|define_method\b)")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         /// <summary>def name(...), def name, or def self.name(...) - not Ruby 3's def name(...) = value, which has no end.</summary>
         [GeneratedRegex(@"^\s*def\s+(?:self\.)?(?<name>[a-z_]\w*[?!]?)\s*(?:\((?<parameters>[^)]*)\))?(?!\s*=)")]
         private static partial Regex MethodHeader();

@@ -71,7 +71,7 @@ public static class RustBuild
             : "the edition its Cargo.toml gives";
         var together = layout.Files.Count > 1 ? $" with {string.Join(", ", layout.Files.Skip(1).Select(Path.GetFileName))}" : "";
         var crates = layout.Crates.Count == 0 ? ""
-            : $" FixFinder builds it with rustc and never runs cargo, which would download them, so the crates its Cargo.toml names - " +
+            : $" Axiom builds it with rustc and never runs cargo, which would download them, so the crates its Cargo.toml names - " +
               $"{string.Join(", ", layout.Crates)} - are not built with it, and code that uses them does not build here.";
 
         return $"Building {Path.GetFileName(layout.Root)}{together} with {rustc.Description}, as Rust {edition} - {why} - then running it.{crates}";

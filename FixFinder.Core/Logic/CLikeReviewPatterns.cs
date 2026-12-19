@@ -67,6 +67,8 @@ public static partial class CLikeReviewPatterns
         for (var i = 0; i < masked.Count; i++)
         {
             if (Regex.Match(masked[i], @"^(?<lead>\s*)(?<name>[A-Za-z_]\w*)\s*=\s*\k<name>\s*;\s*$") is not { Success: true } match) continue;
+            // Directly in a class's body, JavaScript's and TypeScript's TYPES = TYPES; is a field given what the name outside holds.
+            if (IsScript(source) && IsDirectlyInAClass(masked, i)) continue;
 
             var name = match.Groups["name"].Value;
             var parameters = BraceBlocks.EnclosingParameters(masked, i);
@@ -82,6 +84,23 @@ public static partial class CLikeReviewPatterns
                         source, i + 1, $"{match.Groups["lead"].Value}{self}{name} = {name};{CodeText.SplitComment(line, Syntax.CLike).Tail}")
                     : null);
         }
+    }
+
+    /// <summary>Whether a line is written directly between a class's own braces, rather than in a method or a function.</summary>
+    private static bool IsDirectlyInAClass(IReadOnlyList<string> masked, int lineIndex)
+    {
+        var depth = 0;
+        for (var above = lineIndex - 1; above >= 0; above--)
+        {
+            for (var at = masked[above].Length - 1; at >= 0; at--)
+            {
+                if (masked[above][at] == '}') depth++;
+                else if (masked[above][at] == '{' && --depth < 0)
+                    return Regex.IsMatch(string.Join(" ", masked.Skip(Math.Max(0, above - 2)).Take(Math.Min(above, 2)).Append(masked[above][..at])), @"\bclass\b[^{};()]*$");
+            }
+        }
+
+        return false;
     }
 
     private static IEnumerable<LogicFinding> LostIncrement(string id, SourceFile source, IReadOnlyList<string> masked)
@@ -488,6 +507,17 @@ public static partial class CLikeReviewPatterns
     private static partial Regex FunctionDeclared();
 
     /// <summary>
+    /// A name asked whether it is there: compared with undefined or null, given a fallback with ?? or ||, or tested itself - if
+    /// (label), !label, label ? a : b, label &amp;&amp; a, label?.length.
+    /// </summary>
+    [GeneratedRegex(@"(?<![\w$.])(?<name>[A-Za-z_$][\w$]*)\s*(?:[!=]==?\s*(?:undefined|null)\b|\?|\|\||&&)|\btypeof\s+(?<name>[A-Za-z_$][\w$]*)|(?<=(?:!|&&|\|\|)\s*)(?<![\w$])(?<name>[A-Za-z_$][\w$]*)(?![\w$]|\s*[.(\[])|\bif\s*\(\s*(?<name>[A-Za-z_$][\w$]*)\s*\)")]
+    private static partial Regex TestedForBeingThere();
+
+    /// <summary>A name spread on its own - ...overrides - not a value reached through it, ...student.marks or ...list().</summary>
+    [GeneratedRegex(@"\.\.\.\s*(?<name>[A-Za-z_$][\w$]*)(?![\w$]|\s*[.(\[])")]
+    private static partial Regex SpreadName();
+
+    /// <summary>
     /// A function of the file's own called with fewer values than it has parameters: JavaScript gives the rest undefined and
     /// says nothing, so add(1) of function add(a, b) works out 1 + undefined, NaN. A parameter with a default, or a ...rest,
     /// is left out of the count. TypeScript is not read here: its compiler says so itself (TS2554). The finding has no change -
@@ -498,22 +528,13 @@ public static partial class CLikeReviewPatterns
         // A program that reads arguments takes as many values as it is given, by design.
         if (TypeScriptCheck.IsTypeScript(source.Path) || masked.Any(text => Regex.IsMatch(text, @"\barguments\b"))) yield break;
 
-        // Only a line holding undefined, null, ??, || or typeof can test a parameter, so only those are read for each name - and
-        // each name once: reading every line again for every function made a file of 50,000 lines take minutes.
-        var testingLines = masked.Where(text => text.Contains("undefined", StringComparison.Ordinal) || text.Contains("null", StringComparison.Ordinal) ||
-                                                text.Contains("??", StringComparison.Ordinal) || text.Contains("||", StringComparison.Ordinal) ||
-                                                text.Contains("typeof", StringComparison.Ordinal)).ToList();
-        var expectedLeftOut = new Dictionary<string, bool>(StringComparer.Ordinal);
-        bool ExpectedLeftOut(string parameter)
-        {
-            if (!expectedLeftOut.TryGetValue(parameter, out var tested))
-            {
-                var test = new Regex($@"(?<![\w$.]){Regex.Escape(parameter)}\s*(?:[!=]==?\s*(?:undefined|null)|\?\?|\|\|)|typeof\s+{Regex.Escape(parameter)}\b");
-                expectedLeftOut[parameter] = tested = testingLines.Any(test.IsMatch);
-            }
+        // Every name the file tests for being there, read once: a parameter with such a name may be meant to be left out.
+        var testedNames = masked.SelectMany(text => TestedForBeingThere().Matches(text)).Select(test => test.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
 
-            return tested;
-        }
+        // { ...overrides } of undefined adds nothing to the object and is no mistake; [...items] of undefined stops the program.
+        var code = masked.Any(text => text.Contains("...", StringComparison.Ordinal)) ? string.Join("\n", masked) : "";
+        var spreadIntoObjects = SpreadName().Matches(code).Where(spread => OpenBracketBefore(code, spread.Index) == '{')
+            .Select(spread => spread.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
 
         var needed = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var declared in masked.SelectMany(text => FunctionDeclared().Matches(text)))
@@ -521,8 +542,7 @@ public static partial class CLikeReviewPatterns
             var parameters = declared.Groups["parameters"].Value.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
             if (parameters.Any(parameter => parameter.Contains('=') || parameter.StartsWith("...", StringComparison.Ordinal) || parameter.Contains('{'))) continue;
 
-            // A parameter the code expects to be left out - checked against undefined or null, or given a fallback with ?? or ||.
-            if (parameters.Any(ExpectedLeftOut)) continue;
+            if (parameters.Any(parameter => testedNames.Contains(parameter) || spreadIntoObjects.Contains(parameter))) continue;
 
             needed[declared.Groups["name"].Value] = parameters;
         }
@@ -551,6 +571,19 @@ public static partial class CLikeReviewPatterns
                 break;
             }
         }
+    }
+
+    /// <summary>The bracket still open at a place in the code, or a space when none is.</summary>
+    private static char OpenBracketBefore(string code, int place)
+    {
+        var depth = 0;
+        for (var at = place - 1; at >= 0; at--)
+        {
+            if (code[at] is ')' or ']' or '}') depth++;
+            else if (code[at] is '(' or '[' or '{' && --depth < 0) return code[at];
+        }
+
+        return ' ';
     }
 
     /// <summary>How many commas separate values at the top level of a call's brackets - not those inside brackets of their own.</summary>
@@ -879,10 +912,11 @@ public static partial class CLikeReviewPatterns
                 var start = at;
                 at = close;
 
-                if (!Regex.IsMatch(text, @"\$\{[^}]+\}") || text.Contains('`')) continue;
+                // ${{name}} is a dollar sign before a {{name}} that another template language fills in.
+                if (!Regex.IsMatch(text, @"\$\{[^{}]+\}") || text.Contains('`')) continue;
 
                 yield return new LogicFinding(id, i + 1,
-                    $"`${{...}}` only fills in a value inside backticks, so this string prints `{Regex.Match(text, @"\$\{[^}]+\}").Value}` as it is written",
+                    $"`${{...}}` only fills in a value inside backticks, so this string prints `{Regex.Match(text, @"\$\{[^{}]+\}").Value}` as it is written",
                     Replace(id, "Use backticks for a template string",
                         "JavaScript fills in `${...}` only in a template literal, written with backticks. In ordinary quotes it is just text.",
                         source, i + 1, line[..start] + "`" + text + "`" + line[(close + 1)..]));

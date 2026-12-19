@@ -83,7 +83,7 @@ internal static class ManagedPatternGuides
             "The first time a word is counted, the dictionary has no entry for it yet. Java's get gives back null - nothing - " +
             "for a missing key, and adding 1 to nothing crashes; C#'s [ ] refuses a missing key with an error.",
             "The program crashes on the first word, letter or item it tries to count.",
-            "Start new keys from 0: getOrDefault(key, 0) in Java, GetValueOrDefault(key) in C#.",
+            "Start new keys from 0: getOrDefault with 0 in Java, GetValueOrDefault in C#.",
             """
             counts.put(word, counts.getOrDefault(word, 0) + 1);
             """),
@@ -92,7 +92,7 @@ internal static class ManagedPatternGuides
             "Printing a whole array does not print what is in it. Java prints its type and a code, like [I@1b6d3586, and C# " +
             "prints its type's name, like System.Int32[]. To see the items, turn them into text first.",
             "The output shows nothing of what the array holds, so it looks like the program is broken.",
-            "Java: Arrays.toString(values). C#: string.Join(\", \", values).",
+            "Java: Arrays.toString of the array. C#: string.Join(\", \", ...) with the array after the separator.",
             """
             System.out.println(Arrays.toString(scores));
             """),
@@ -101,7 +101,7 @@ internal static class ManagedPatternGuides
             "Writing a type in front of a name, like String name = n;, makes a brand-new variable that only exists inside the " +
             "constructor - even though the class has a field with the same name. So the field is never set.",
             "The field keeps its default of null, 0 or false, and the rest of the class uses that.",
-            "Remove the type and name the field: this.name = n;",
+            "Remove the type, so the line gives the field its value, and name the field with this.",
             """
             public Student(String n) {
                 this.name = n;
@@ -123,7 +123,7 @@ internal static class ManagedPatternGuides
             "In a for-each loop the loop's variable holds a copy of each item. Changing the variable changes only the copy; the " +
             "array or list itself is left as it was. To change the items, go through the positions and change array[i].",
             "The values the loop was meant to change are left exactly as they were.",
-            "Loop over the positions and assign to the array itself, or loop by reference in C++ (for (int& x : values)).",
+            "Loop over the positions and assign to the array itself, or loop by reference in C++, with & after the item's type.",
             """
             for (int i = 0; i < scores.length; i++) {
                 scores[i] = scores[i] * 2;
@@ -136,8 +136,8 @@ internal static class ManagedPatternGuides
             "all. The compiler does not read inside the text: the most it says is warning CS0219, that total is assigned but its " +
             "value is never used - and only when total was given a fixed value, and the text was the one place meant to use it.",
             "The output shows {total} instead of the total, which looks broken to anyone using the program.",
-            "Put a $ before the opening quote. Text that is given values to fill in - Console.WriteLine(\"{0}\", total) - uses " +
-            "numbers in its braces, and needs no $.",
+            "Put a $ before the opening quote. Text that is given values to fill in, with {0} and the values after it, uses numbers in " +
+            "its braces, and needs no $.",
             """
             int total = 150;
             Console.WriteLine($"Total: {total}");
@@ -149,7 +149,7 @@ internal static class ManagedPatternGuides
             "and C runs on until it passes the largest int and wraps round to the smallest, and lands on 10 only after " +
             "2,863,311,534 passes. None of their compilers says anything.",
             "The loop does its work for numbers far past the end - billions of times over, or for ever.",
-            "Stop once the counter reaches the end or passes it: count < 10 when counting up, count > 10 when counting down.",
+            "Stop once the counter reaches the end or passes it: < when counting up, > when counting down, rather than !=.",
             """
             public class Main {
                 public static void main(String[] args) {
@@ -165,7 +165,7 @@ internal static class ManagedPatternGuides
             "while i is below the limit, but each step makes i smaller - moving away from it - so the loop never reaches its " +
             "end, or stops only when the number overflows.",
             "The loop never ends, or runs until the number overflows, and every pass does the wrong work.",
-            "Step towards the limit: i++ with <, i-- with >.",
+            "Step towards the limit: ++ with <, -- with >.",
             """
             for (int i = 10; i > 0; i--) {
                 System.out.println(i);
@@ -188,7 +188,7 @@ internal static class ManagedPatternGuides
             "which cuts off the fraction: for a price of 12.345 it is 12.0, not 12.35. javac says nothing, as a long can be stored " +
             "in a double.",
             "The places the rounding was meant to keep are lost: every result comes out as a whole number, with .0 after it.",
-            "Divide by 100.0 - a double - so the division keeps its fraction: Math.round(price * 100) / 100.0 is 12.35.",
+            "Divide by 100.0 - a double - so the division keeps its fraction.",
             """
             public class Main {
                 public static void main(String[] args) {
@@ -235,8 +235,8 @@ internal static class ManagedPatternGuides
             "int[] backup = marks; does not copy the array: it gives the same array a second name. A change made through either name " +
             "- marks[0] = 100 - is a change to the one array, so backup shows it too; the same is so of a List. javac says nothing.",
             "The second name does not keep the values the array had: after marks[0] = 100, backup[0] prints 100.",
-            "Make a copy: marks.clone() for an array, new ArrayList<>(marks) for a List. The copy has the same items, and a change " +
-            "to one no longer shows in the other.",
+            "Make a copy: clone() for an array, new ArrayList<>(...) for a List. The copy has the same items, and a change to one no " +
+            "longer shows in the other.",
             """
             public class Main {
                 public static void main(String[] args) {
@@ -253,8 +253,8 @@ internal static class ManagedPatternGuides
             "- marks[0] = 100 - is a change to the one array, so backup shows it too; the same is so of a List<T>. dotnet build says " +
             "nothing.",
             "The second name does not keep the values the array had: after marks[0] = 100, backup[0] prints 100.",
-            "Make a copy: marks.ToArray() for an array, marks.ToList() for a List<T>. The copy has the same items, and a change to " +
-            "one no longer shows in the other.",
+            "Make a copy: ToArray() for an array, ToList() for a List<T>. The copy has the same items, and a change to one no longer " +
+            "shows in the other.",
             """
             int[] marks = { 70, 80, 90 };
             int[] backup = marks.ToArray();
@@ -266,8 +266,8 @@ internal static class ManagedPatternGuides
             "%d and %s are codes from C's printf. Console.WriteLine fills in {0}, {1} and on with the values after the text - not " +
             "%d - so Console.WriteLine(\"Total: %d\", total) prints Total: %d, and the total is never printed at all.",
             "The value is missing from the output, with no error or warning.",
-            "Write {0} where the value goes - Console.WriteLine(\"Total: {0}\", total) - or put the value into the text with $: " +
-            "$\"Total: {total}\".",
+            "Write {0} where the value goes, with the value after the text - or put the value into the text with $ before the quote and " +
+            "the value in braces.",
             """
             int total = 150;
             Console.WriteLine($"Total: {total}");
@@ -278,7 +278,7 @@ internal static class ManagedPatternGuides
             "hold the same items. Two arrays made separately are never the same array, so they are never equal, even with the " +
             "same items in the same order.",
             "The comparison is false for arrays that hold the same items, with no error or warning.",
-            "Compare the items with SequenceEqual, from System.Linq: first.SequenceEqual(second).",
+            "Compare the items with SequenceEqual, from System.Linq.",
             """
             using System.Linq;
 
@@ -292,7 +292,7 @@ internal static class ManagedPatternGuides
             "adds the codes and gives a number, so grade + 1 is 66, not 'B', and 'a' + 'b' is 195, not \"ab\". Console prints " +
             "that number.",
             "A number is printed where a letter or two letters were meant, with no error or warning.",
-            "Turn the sum back into a character with (char)(grade + 1), or start from text to join two characters: \"\" + 'a' + 'b'.",
+            "Turn the sum back into a character with (char)( ), or start from text, \"\" +, to join two characters.",
             """
             char grade = 'A';
             Console.WriteLine((char)(grade + 1));
@@ -322,7 +322,7 @@ internal static class ManagedPatternGuides
             "with \"yyyy-mm-dd\" gives 2024-30-05. YYYY and DD are not letters a date's format knows at all, so they are printed as they " +
             "are: \"YYYY-MM-DD\" gives YYYY-02-DD.",
             "The date is printed wrongly, with no error.",
-            "Use yyyy for the year, MM for the month and dd for the day: when.ToString(\"yyyy-MM-dd\").",
+            "Use yyyy for the year, MM for the month and dd for the day: ToString(\"yyyy-MM-dd\").",
             """
             var when = new DateTime(2024, 2, 5, 9, 30, 0);
             Console.WriteLine(when.ToString("yyyy-MM-dd"));
@@ -334,7 +334,7 @@ internal static class ManagedPatternGuides
             "so nothing runs alongside, and the program waits for it.",
             "The program does its work one piece at a time where it was meant to do them together, with no error - the worker printed that " +
             "it ran on main.",
-            "Start the thread: worker.start().",
+            "Start the thread with start().",
             """
             public class Main {
                 public static void main(String[] args) throws InterruptedException {
@@ -350,7 +350,7 @@ internal static class ManagedPatternGuides
             "new BigDecimal(0.1) is given that double, and holds every digit of it - so the BigDecimal, used to keep money exact, starts with " +
             "the error in it.",
             "Sums that should come out exact are off in their last digits, and comparisons with equals fail.",
-            "Make it from text: new BigDecimal(\"0.1\") - or, from a double you already have, BigDecimal.valueOf(price).",
+            "Make it from text: new BigDecimal(\"0.1\") - or, from a double you already have, BigDecimal.valueOf of it.",
             """
             import java.math.BigDecimal;
 
@@ -366,7 +366,8 @@ internal static class ManagedPatternGuides
             "Arrays.asList makes a list of objects. An int[] - or any array of a primitive type - is itself one object, so " +
             "Arrays.asList(marks) is a list with one item, the whole array, not a list of its numbers.",
             "The list's size is 1, and contains, indexOf and the rest find none of the numbers, with no error.",
-            "Make a list of the numbers: Arrays.stream(marks).boxed().collect(Collectors.toList()) - or declare the array as Integer[].",
+            "Make a list of the numbers: Arrays.stream of the array, then .boxed().collect(Collectors.toList()) - or declare the array " +
+            "as Integer[].",
             """
             import java.util.Arrays;
             import java.util.List;
@@ -386,7 +387,7 @@ internal static class ManagedPatternGuides
             "gives it back as it is. A hashCode can be that number - \"polygenelubricants\".hashCode() is - and so can nextInt(). " +
             "Math.abs(key.hashCode()) % 10 is then negative: -8.",
             "Used as a position in an array of buckets, the negative number stops the program - for only the rare keys that hash to it.",
-            "Take a remainder that is never negative: Math.floorMod(key.hashCode(), 10).",
+            "Take a remainder that is never negative: Math.floorMod of hashCode() and the number of places.",
             """
             public class Main {
                 public static void main(String[] args) {
@@ -421,7 +422,7 @@ internal static class ManagedPatternGuides
             "was made - so lambdas run after the loop all see the value that ended it: three lambdas made with i at 0, 1 and 2 all " +
             "printed 3. (A foreach gives each pass its own variable, and has no such trouble.)",
             "Every lambda does the same thing, with the last value, and the compiler says nothing.",
-            "Copy the counter into a variable declared inside the loop, and use that: var current = i;",
+            "Copy the counter into a variable declared inside the loop, and use that.",
             """
             var actions = new List<Action>();
             for (int i = 0; i < 3; i++)
@@ -436,7 +437,7 @@ internal static class ManagedPatternGuides
             "An async method gives back a Task: a promise of its value, finished later. Called without await, what you get is that Task, " +
             "not the value - so printing it prints the Task's type name, and using it as a number does not compile.",
             "The program prints the Task's type where it meant the value, and the compiler says nothing when the Task is kept in a variable.",
-            "Wait for the value with await: var count = await CountAsync();",
+            "Wait for the value with await before the call.",
             """
             var count = await CountAsync();
             Console.WriteLine(count);
@@ -474,7 +475,7 @@ internal static class ManagedPatternGuides
             "JUnit 5 runs a @Test method only when it is not private, not static, and gives back nothing. One that is private or static, " +
             "or gives back a value, is passed over - and JUnit says nothing of it.",
             "The test never runs, so what it checks is never checked - JUnit found 3 tests of 8.",
-            "Make it void, and neither private nor static: @Test void addsTwoNumbers().",
+            "Make it void, and neither private nor static, with @Test above it.",
             """
             import static org.junit.jupiter.api.Assertions.assertEquals;
 

@@ -73,6 +73,17 @@ public class FindingLayoutTests
         Assert.Equal(Guide, FindingLayout.LearnMore(Stopped()));
     }
 
+    /// <summary>An error the program printed and carried on past is said as that: the run did not stop on it.</summary>
+    [Fact]
+    public void AnErrorTheProgramCarriedOnPastIsSaidAsPrintedNotAsWhereItStopped()
+    {
+        var printed = Stopped() with { CarriedOn = true, Severity = Severity.Warning };
+
+        Assert.Equal("The program printed this on line 10, and carried on: TypeError: 'NoneType' object is not subscriptable.", FindingLayout.Cause(printed));
+        Assert.Equal("The program printed this, and carried on: TypeError: 'NoneType' object is not subscriptable.",
+            FindingLayout.Cause(printed with { Line = null }));
+    }
+
     [Fact]
     public void WhatWasFoundInThisCodeComesFirstAndIsNotSaidTwice()
     {

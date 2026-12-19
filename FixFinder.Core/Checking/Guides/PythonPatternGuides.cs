@@ -14,7 +14,7 @@ internal static class PythonPatternGuides
             "questions: 'is the answer yes?', or '\"y\"?'. The second part is just a piece of text, and any text that is not " +
             "empty counts as true - so the whole condition is always true.",
             "The if always runs its block, whatever was typed or calculated, so the other branches never run.",
-            "Compare x with each value, or check membership: x in (a, b).",
+            "Compare with each value, or check membership with in and a tuple of the values.",
             """
             if answer in ("yes", "y"):
                 print("ok")
@@ -43,7 +43,7 @@ internal static class PythonPatternGuides
             "type(age) gives the type itself - printed, it shows <class 'int'> - not the word \"int\". A type and a piece of text " +
             "are never equal, so type(age) == \"int\" is always false, whatever age holds, and Python says nothing.",
             "The condition is always false - or always true with != - so the same branch runs whatever the value is.",
-            "Ask with isinstance, naming the type as it is written in code, with no quotes: isinstance(age, int).",
+            "Ask with isinstance, naming the type as it is written in code, with no quotes - int, not \"int\".",
             """
             age = 21
             if isinstance(age, int):
@@ -54,7 +54,7 @@ internal static class PythonPatternGuides
             "while count != 10: keeps the loop going until count is exactly 10. Counting from 0 by 3, count is 3, 6, 9, 12, 15 - it " +
             "steps over 10 without ever being it - so the test stays True and the loop never ends. Python says nothing.",
             "The program never finishes: it counts on and on, doing the loop's work for numbers far past the end.",
-            "Stop once the counter reaches the end or passes it: while count < 10: when counting up, while count > 10: when counting down.",
+            "Stop once the counter reaches the end or passes it: < in the while when counting up, > when counting down, rather than !=.",
             """
             count = 0
             while count < 10:
@@ -66,7 +66,7 @@ internal static class PythonPatternGuides
             "random.randint(0, 3) gives 0, 1, 2 or 3 - both ends are included, unlike range. So randint(0, len(marks)) for three marks " +
             "can give 3, one past the last position, 2, and marks[3] stops with IndexError. Python says nothing until a run draws it.",
             "The program fails now and then, and works on the other runs - the hardest kind of mistake to find by trying it.",
-            "Stop at the last position: random.randint(0, len(marks) - 1). random.choice(marks) picks an item without any position.",
+            "Stop at the last position: random.randint(0, len(...) - 1). random.choice picks an item without any position.",
             """
             import random
 
@@ -90,7 +90,7 @@ internal static class PythonPatternGuides
             "after it back one place, so the loop skips the item that moved into the gap - and adding items makes the list " +
             "longer while it is being walked through.",
             "Some items are never checked, or the loop never finishes.",
-            "Loop over a copy with list(items), or build a new list of the items to keep.",
+            "Loop over a copy made with list(), or build a new list of the items to keep.",
             """
             positives = [n for n in numbers if n >= 0]
             """),
@@ -133,7 +133,7 @@ internal static class PythonPatternGuides
             "count + 1 works out a new number, but a line on its own does not save it anywhere, so count stays as it was. To " +
             "change count, store the result: count += 1.",
             "The variable never changes, so a counter stays at zero or a total never grows.",
-            "Use an augmented assignment: count += 1.",
+            "Use an augmented assignment, +=.",
             """
             count += 1
             """),
@@ -189,7 +189,7 @@ internal static class PythonPatternGuides
             "range(n) counts 0, 1, 2 and so on up to n - 1: it already stops one short of n. So range(len(items)) covers every " +
             "position, and range(len(items) - 1) stops one too early and misses the last item.",
             "The last item is never counted, printed or checked.",
-            "Use range(len(items)), or loop over the items directly.",
+            "Use range(len(...)), or loop over the items directly.",
             """
             for i in range(len(items)):
                 print(items[i])
@@ -224,7 +224,7 @@ internal static class PythonPatternGuides
             "Variables written straight into a class body belong to the class itself, not to each object made from it. A list " +
             "written there is one list shared by every object, so adding to it through one object adds for all of them.",
             "Adding to one object's list adds to all of them.",
-            "Create the list in __init__ with self.name = [].",
+            "Create the list in __init__, given to the attribute through self.",
             """
             class Basket:
                 def __init__(self):
@@ -255,7 +255,7 @@ internal static class PythonPatternGuides
             "type(x) == int asks 'is x exactly an int?', which fails for values built on int - True is one of them. " +
             "isinstance(x, int) asks 'is x an int, or anything built on one?', which is usually what is meant.",
             "The check can reject values that should pass.",
-            "Use isinstance(x, int).",
+            "Use isinstance, with the type as it is written in code.",
             """
             if isinstance(value, int):
                 total += value
@@ -306,7 +306,7 @@ internal static class PythonPatternGuides
             "Inside a method, a plain name like count is a new variable just for that call of the method. To change the " +
             "object's own value you have to write self.count - otherwise the object never changes.",
             "The object's value never changes, so the next method call starts from the old value.",
-            "Assign to self.name.",
+            "Assign to the attribute through self.",
             """
             def add(self):
                 self.count = self.count + 1
@@ -317,7 +317,7 @@ internal static class PythonPatternGuides
             "only be written as 0.333... in decimal. Arithmetic on them leaves a tiny error, so 0.1 + 0.2 is 0.30000000000000004, " +
             "and 0.1 + 0.2 == 0.3 is False.",
             "An exact comparison fails even when the numbers are equal for every practical purpose, so the code it guards never runs.",
-            "Check that the difference is smaller than a tiny tolerance - abs(total - 0.3) < 1e-9 - or use math.isclose.",
+            "Check that the difference is smaller than a tiny tolerance - abs of the difference below 1e-9 - or use math.isclose.",
             """
             total = 0.1 + 0.2
             if abs(total - 0.3) < 1e-9:
@@ -344,7 +344,7 @@ internal static class PythonPatternGuides
             "condition, 0 is False and -1 is True - so if name.find(\"A\"): is False for \"Ada\", and if name.find(\"z\"): is " +
             "True. Python says nothing.",
             "The condition is wrong both ways: a match at the start counts as none, and no match counts as one.",
-            "Ask whether it is there with in: \"A\" in name is True wherever it is, the start too, and False only when it is not there.",
+            "Ask whether it is there with in, which is True wherever it is, the start too, and False only when it is not there.",
             """
             name = "Ada"
             if "A" in name:
@@ -355,7 +355,7 @@ internal static class PythonPatternGuides
             "find gives the position where what it looks for starts, counting from 0, and -1 when it is not there at all. A match " +
             "at the very start is at position 0, so find(...) > 0 is False for it - as if it were not there.",
             "Text that starts with what is looked for is treated as not containing it.",
-            "Compare with >= 0, or ask with in: \"a\" in text.",
+            "Compare with >= 0, or ask with in.",
             """
             text = "apple"
             if text.find("a") >= 0:
@@ -366,7 +366,7 @@ internal static class PythonPatternGuides
             "In maths side^2 means side squared, but in Python ^ is exclusive or: it compares two whole numbers bit by bit " +
             "and keeps the bits that differ. 5 is 101 in binary and 2 is 010, so 5 ^ 2 is 111 - which is 7, not 25.",
             "The program runs and works out a number - just the wrong one - and Python says nothing of it.",
-            "Use Python's power, **: side ** 2.",
+            "Use Python's power, **: ** 2 for a square.",
             """
             side = 5
             print(side ** 2)
@@ -376,7 +376,7 @@ internal static class PythonPatternGuides
             "In maths the square root of side can be written as side to the power 1/2. In Python ** is worked out before /, so " +
             "side ** 1/2 is side ** 1 - side itself - divided by 2. With 16 it is 8.0, not 4.0.",
             "The program works out half of the number - or a third, for 1/3 - instead of its root, and Python says nothing of it.",
-            "Raise it to the fraction itself: side ** 0.5, or side ** (1 / 3) for a cube root, with the fraction in brackets.",
+            "Raise it to the fraction itself: ** 0.5, or ** (1 / 3) for a cube root, with the fraction in brackets.",
             """
             side = 16
             print(side ** 0.5)
@@ -386,7 +386,7 @@ internal static class PythonPatternGuides
             "for mark in marks gives each item of marks to mark, a variable of the loop's own. Giving mark a new value changes that " +
             "variable, not the item in the list - so after the loop, marks is just as it was.",
             "The list is unchanged, with no error, so whatever reads it next works with the old values.",
-            "Change the item itself, at its position: for index, mark in enumerate(marks): marks[index] += 5.",
+            "Change the item itself, at its position - loop with enumerate to have each position, and change the list at it.",
             """
             marks = [70, 80, 90]
             for index, mark in enumerate(marks):
@@ -399,7 +399,7 @@ internal static class PythonPatternGuides
             "NaN is not equal to anything, not even itself, so value == float(\"nan\") is false even when value is " +
             "NaN. Python says nothing.",
             "A comparison with == is always false, and with != always true, so a value that is NaN is never noticed.",
-            "Test with math.isnan(value), with import math at the top of the file - or numpy's isnan for numpy's nan.",
+            "Test with math.isnan(), with import math at the top of the file - or numpy's isnan for numpy's nan.",
             """
             import math
 
@@ -412,7 +412,7 @@ internal static class PythonPatternGuides
             "map does not run its function straight away: it gives back an iterator that works each item out only when something " +
             "reads it. On a line of its own - map(print, marks) - nothing reads it, so print is never called. Python says nothing.",
             "Nothing the function does happens: the marks are never printed.",
-            "Use a for loop, which runs its body for each item straight away: for mark in marks: print(mark).",
+            "Use a for loop, which runs its body for each item straight away.",
             """
             marks = [70, 80, 90]
             for mark in marks:
@@ -424,8 +424,7 @@ internal static class PythonPatternGuides
             "marks.append(100) - is a change to the one list, so backup shows it too. Python says nothing, as both names are " +
             "allowed to point at one list.",
             "The second name does not keep the values the list had: after marks.append(100), backup prints [70, 80, 90, 100].",
-            "Make a copy: backup = marks.copy(). The copy is a new list with the same items, and a change to one no longer shows " +
-            "in the other.",
+            "Make a copy with .copy(). The copy is a new list with the same items, and a change to one no longer shows in the other.",
             """
             marks = [70, 80, 90]
             backup = marks.copy()
@@ -450,7 +449,7 @@ internal static class PythonPatternGuides
             "%d and %s are codes from C's printf: each marks where a value goes in the text. Python's print does not fill them in - " +
             "it writes each thing it is given in turn, with a space between - so print(\"Total: %d\", total) prints Total: %d 150.",
             "The line shows the code as it is, with the value tacked on after it, and Python says nothing of it.",
-            "Fill the text in before it is printed: \"Total: %d\" % total - or put the value into an f-string, f\"Total: {total}\".",
+            "Fill the text in before it is printed, with % and the value after it - or put the value into an f-string.",
             """
             total = 150
             print(f"Total: {total}")
@@ -460,7 +459,7 @@ internal static class PythonPatternGuides
             "In a format, :.2f means two decimal places - but :.2 with no letter after it means two significant figures, counted from " +
             "the first digit. 3.14159 shows as 3.1, and 150.5, whose first two figures are 1 and 5, as 1.5e+02.",
             "Numbers come out with too few digits, or in scientific notation, and Python says nothing of it.",
-            "Put f after the precision: f\"{average:.2f}\".",
+            "Put f after the precision: :.2f inside the braces.",
             """
             average = 150.5
             print(f"Average: {average:.2f}")
@@ -501,8 +500,7 @@ internal static class PythonPatternGuides
             "if \"a\" or \"e\" in word: reads like it asks whether either letter is in word, but or is worked out last, so it is " +
             "\"a\" or (\"e\" in word). Text that is not empty counts as true by itself, so \"a\" makes the whole condition true.",
             "The condition is true whatever word holds - \"sky\" was said to have a vowel - and Python says nothing of it.",
-            "Give each piece of text an in of its own: if \"a\" in word or \"e\" in word: - or, for many, " +
-            "if any(letter in word for letter in \"aeiou\"):.",
+            "Give each piece of text an in of its own, joined with or - or, for many, any() with an in for each.",
             """
             word = "sky"
             if "a" in word or "e" in word:
@@ -514,7 +512,7 @@ internal static class PythonPatternGuides
             "total becomes mark itself, and what it held is lost. += adds to what is already there - and =- the same way gives total " +
             "-mark, where -= takes away.",
             "A running total ends as the last value given - 10, not 15, for 5 and 10 - and Python says nothing.",
-            "Write += to add, or -= to take away: total += mark.",
+            "Write += to add, or -= to take away - the sign before the =.",
             """
             total = 0
             for mark in [5, 10]:
@@ -526,7 +524,7 @@ internal static class PythonPatternGuides
             "In strftime's format, %m is the month and %M is the minutes - the case matters. So \"%Y-%M-%d\" writes the minutes where " +
             "the month should be: 9:30 on 5 February 2024 gives 2024-30-05.",
             "The date is written wrongly, with no error - and it changes from one minute to the next.",
-            "Use %m for the month: when.strftime(\"%Y-%m-%d\"). %M belongs beside an hour, as in %H:%M.",
+            "Use %m for the month: strftime(\"%Y-%m-%d\"). %M belongs beside an hour, as in %H:%M.",
             """
             from datetime import datetime
 
@@ -538,7 +536,7 @@ internal static class PythonPatternGuides
             "In Python, giving a value to a name makes that name if it does not exist yet. So totl = total + mark, with total misspelt, " +
             "makes a new variable called totl, and total never changes.",
             "The variable that was meant keeps its old value - a total stays 0 - with no error.",
-            "Give the value to the name that was meant: total = total + mark.",
+            "Give the value to the name that was meant - the one the lines before and after use.",
             """
             total = 0
             for mark in [5, 10, 20]:
@@ -552,7 +550,7 @@ internal static class PythonPatternGuides
             "alongside.",
             "The program does its work one piece at a time where it was meant to do them together, with no error - the worker printed that " +
             "it ran on MainThread.",
-            "Start the thread: worker.start() - and worker.join() to wait for it.",
+            "Start the thread with start() - and join() to wait for it.",
             """
             import threading
 
@@ -578,7 +576,7 @@ internal static class PythonPatternGuides
             "d.get(key, []) gives back a new empty list when the key is missing - but it does not put that list in d. So " +
             "d.get(key, []).append(item) appends to a list nothing keeps, and d is left as it was.",
             "Nothing is ever added to the dictionary, with no error - groups stayed {}.",
-            "Use setdefault, which puts the default in first and gives back what is there: d.setdefault(key, []).append(item).",
+            "Use setdefault, which puts the default in first and gives back what is there, and change what it gives back.",
             """
             groups = {}
             for name, team in [("Ada", "red"), ("Bob", "red")]:
@@ -590,7 +588,7 @@ internal static class PythonPatternGuides
             "map, filter, zip, reversed, enumerate and a generator expression give back an iterator: it hands out each item once, and " +
             "then it is used up. Reading it a second time gives nothing.",
             "The second loop or sum over it sees no items, with no error - sum(numbers) was 7, and len(list(numbers)) after it 0.",
-            "Keep the items in a list when they are needed more than once: numbers = list(map(int, words)).",
+            "Keep the items in a list when they are needed more than once, with list() round them.",
             """
             numbers = list(map(int, ["3", "4"]))
             print(sum(numbers), len(numbers))
@@ -600,7 +598,7 @@ internal static class PythonPatternGuides
             "rstrip and lstrip take away characters, not text: the argument is a set of characters, and every one of them is taken off the " +
             "end until another character is met. \"test.txt\".rstrip(\".txt\") takes off t, x, t, ., and then the t of test - \"tes\".",
             "Names that end in one of the characters lose more than the ending, with no error.",
-            "Take off the text itself: removesuffix(\".txt\") and removeprefix(\"www.\"), which take it off once when it is there.",
+            "Take off the text itself: removesuffix and removeprefix, which take it off once when it is there.",
             """
             name = "test.txt"
             print(name.removesuffix(".txt"))
@@ -611,7 +609,7 @@ internal static class PythonPatternGuides
             "variable - and when they run, after the loop, it holds the value that ended it: [lambda x: x + step for step in range(3)] " +
             "all added 2.",
             "Every lambda does the same thing, with the last value, and Python says nothing.",
-            "Give the lambda the value as a default, which is worked out when the lambda is made: lambda x, step=step: x + step.",
+            "Give the lambda the value as a default parameter of the same name, which is worked out when the lambda is made.",
             """
             adders = [lambda x, step=step: x + step for step in range(3)]
             print([add(10) for add in adders])
@@ -623,7 +621,7 @@ internal static class PythonPatternGuides
             "a second one in it.",
             "Python stops with RuntimeError: asyncio.run() cannot be called from a running event loop - and warns that the " +
             "coroutine it was given was never awaited.",
-            "Inside an async def, await the coroutine: value = await fetch(). Keep asyncio.run for the one call that starts it all, " +
+            "Inside an async def, await the coroutine, with await before the call. Keep asyncio.run for the one call that starts it all, " +
             "outside every async def.",
             """
             import asyncio
@@ -642,7 +640,7 @@ internal static class PythonPatternGuides
             "An if - elif chain takes the first branch whose test passes. If an earlier test lets through every value a later one does - " +
             "score >= 50 before score >= 70 - the later branch never gets a value: every score of 70 or more has gone into the first.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and Python says nothing.",
-            "Put the strictest test first: score >= 70, then score >= 50.",
+            "Put the strictest test first - for a ladder of >=, the highest first.",
             """
             score = 75
             if score >= 70:
@@ -667,7 +665,7 @@ internal static class PythonPatternGuides
             "def gives a name its function when it runs, so a second def with the same name replaces the first. When nothing calls the " +
             "first in between, it is never called at all.",
             "The first function never runs, so it cannot be tested - area(3) used the second - and Python says nothing.",
-            "Give the two functions different names: area for one side, rectangle_area for two.",
+            "Give the two functions different names, each saying what it works out.",
             """
             def area(side):
                 return side * side
@@ -712,7 +710,7 @@ internal static class PythonPatternGuides
             "unittest runs the methods of a TestCase whose names start with test - and no others. A method named check_add, add_test or " +
             "verify_total is never run, however many assertions it holds.",
             "Whatever it checks is never checked, so the tests pass while the code is wrong - unittest ran 3 tests of 5 - with nothing said.",
-            "Start its name with test: test_add.",
+            "Start its name with test.",
             """
             import unittest
 
@@ -730,7 +728,7 @@ internal static class PythonPatternGuides
             "unittest looks for tests only in classes that derive from unittest.TestCase. A class of test_ methods that does not is never " +
             "looked in - and self.assertEqual is not even a method of it.",
             "Its tests never run, so the code can be wrong and the run still passes, with nothing said.",
-            "Derive the class from unittest.TestCase: class AddTests(unittest.TestCase):",
+            "Derive the class from unittest.TestCase, named in brackets after the class's name.",
             """
             import unittest
 
@@ -765,7 +763,7 @@ internal static class PythonPatternGuides
             "assertTrue checks one value: that it is true. Its second argument is only the message shown when it fails - so " +
             "assertTrue(add(5, 2), 7) never compares with 7, and passes for any answer that is not 0, empty or None.",
             "The test passes when the code gives the wrong answer - it passed with add giving 3 - with nothing said.",
-            "Compare the two with assertEqual: self.assertEqual(add(5, 2), 7).",
+            "Compare the two with assertEqual, the value worked out and the value expected.",
             """
             import unittest
 
@@ -801,7 +799,7 @@ internal static class PythonPatternGuides
             "A test fails when an assertion fails or the code raises an error. A test that runs code but asserts nothing about what it " +
             "gives back passes whatever the answer is - only a crash can fail it.",
             "The test cannot catch a wrong answer - it passed with add giving 3 for 5 + 2.",
-            "Assert what the code should give back: self.assertEqual(add(5, 2), 7).",
+            "Assert what the code should give back, with assertEqual and the value expected.",
             """
             import unittest
 
@@ -819,7 +817,7 @@ internal static class PythonPatternGuides
             "pytest collects the functions whose names start with test - and no others. A function named check_add or add_works is " +
             "never run, however many asserts it holds.",
             "Whatever it checks is never checked, so the tests pass while the code is wrong - pytest collected 2 tests of 4.",
-            "Start its name with test: test_add.",
+            "Start its name with test.",
             """
             def add(a, b):
                 return a + b
@@ -833,7 +831,7 @@ internal static class PythonPatternGuides
             "pytest looks for test methods only in classes whose names start with Test - TestAdd, not AddTests or CalculatorTest. A class " +
             "named any other way is never looked in.",
             "Its tests never run, so the code can be wrong and the run still passes - pytest collected 2 tests of 4.",
-            "Start its name with Test: class TestAdd:",
+            "Start its name with Test.",
             """
             def add(a, b):
                 return a + b
@@ -848,7 +846,7 @@ internal static class PythonPatternGuides
             "assert checks one condition; what comes after its comma is only the message shown when it fails. So assert add(5, 2), 7 " +
             "never compares with 7, and passes for any answer that is not 0, empty or None.",
             "The test passes when the code gives the wrong answer - it passed with add giving 3.",
-            "Compare the two: assert add(5, 2) == 7.",
+            "Compare the two in the assert with ==.",
             """
             def add(a, b):
                 return a + b

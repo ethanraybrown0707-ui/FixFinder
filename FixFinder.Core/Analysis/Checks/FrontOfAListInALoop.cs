@@ -119,7 +119,7 @@ internal static class FrontOfAListInALoop
     /// Whether a loop runs a number of times written into the code: over a list, a tuple or a text written out in full,
     /// over Python's range of written numbers, or counting from a written number to another.
     /// </summary>
-    private static bool RunsAFixedNumberOfTimes(Stmt loop, SourceLanguage language) => loop switch
+    internal static bool RunsAFixedNumberOfTimes(Stmt loop, SourceLanguage language) => loop switch
     {
         ForEach { Items: CollectionLiteral or Literal { Kind: LiteralKind.Text } } => true,
         ForEach { Items: Call { Callee: Name { Identifier: "range" }, Arguments: { Count: > 0 } bounds } } when language == SourceLanguage.Python =>

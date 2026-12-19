@@ -13,7 +13,14 @@ internal static partial class LeftOpen
     /// <param name="Comment">What starts a comment to the end of the line: <c>//</c>, <c>#</c>, <c>%</c>.</param>
     /// <param name="Endings">What can end a statement: <c>;</c>, or <c>.,;</c> for Erlang, or nothing.</param>
     /// <param name="ClosesAtLineEnd">Whether text can be closed at the end of a line with nothing after it, as F#'s <c>printfn "hello</c> is.</param>
-    public sealed record Writing(IReadOnlySet<string> Files, Syntax Syntax, string Quotes, string Comment, string Endings, bool ClosesAtLineEnd);
+    /// <param name="Interpolation">What opens a value put into text, closed by <c>}</c>: <c>${</c> for Dart, or nothing.</param>
+    /// <param name="InterpolatingText">
+    /// How text that takes values opens, up to and including its quote: <c>`</c> for JavaScript, <c>f"</c> for Python,
+    /// <c>$"</c> for C#. Empty when all of the language's text takes values, as Dart's does.
+    /// </param>
+    public sealed record Writing(
+        IReadOnlySet<string> Files, Syntax Syntax, string Quotes, string Comment, string Endings, bool ClosesAtLineEnd,
+        string Interpolation = "", string InterpolatingText = "");
 
     /// <summary>A name or constant after a comma at the end of text - , PHP_EOL or , $name - meant to follow the text, not be in it.</summary>
     [GeneratedRegex(@",\s*(?:\$[A-Za-z_]\w*|[A-Z][A-Z0-9_]+)\s*$")]
@@ -125,6 +132,93 @@ internal static partial class LeftOpen
     }
 
     private static char Closer(char opener) => opener switch { '(' => ')', '[' => ']', _ => '}' };
+
+    /// <summary>
+    /// Whether <paramref name="at"/> is inside text that takes values: inside text, in the language's quotes, that opens as
+    /// <see cref="Writing.InterpolatingText"/> says - a { outside text is code's own, and a { in Python's plain "..." is a
+    /// character.
+    /// </summary>
+    private static bool InTextThatTakesValues(string code, int at, Writing writing)
+    {
+        for (var position = 0; position < at; position++)
+        {
+            if (!writing.Quotes.Contains(code[position])) continue;
+
+            var textStart = position;
+            for (position++; position < code.Length && code[position] != code[textStart]; position++)
+                if (code[position] == '\\') position++;
+
+            if (position <= at) continue;
+            return writing.InterpolatingText.Length == 0 || Regex.IsMatch(code[..(textStart + 1)], $"(?:{writing.InterpolatingText})\\z");
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The line with the brackets left open inside a value put into text closed just before the <c>}</c> that ends the value:
+    /// <c>"Average: ${average(marks}"</c> becomes <c>"Average: ${average(marks)}"</c>, and <c>"${marks[0}"</c> becomes
+    /// <c>"${marks[0]}"</c>. The line's own brackets are read with its text hidden, so these are the ones they cannot see. Null
+    /// when the language puts no values into text, when every value's brackets are closed, or when a value is never ended or
+    /// closes a bracket it did not open.
+    /// </summary>
+    public static string? InterpolatedBracketsClosed(string line, Writing writing)
+    {
+        if (writing.Interpolation.Length == 0) return null;
+
+        var code = CodeText.SplitComment(line, writing.Syntax).Code;
+        var closers = new List<(int At, string Closers)>();
+
+        for (var valueStart = code.IndexOf(writing.Interpolation, StringComparison.Ordinal);
+             valueStart >= 0;
+             valueStart = code.IndexOf(writing.Interpolation, valueStart + 1, StringComparison.Ordinal))
+        {
+            // \${ is the characters themselves, not a value, and so is {{ where a value opens with {.
+            if (valueStart > 0 && code[valueStart - 1] == '\\') continue;
+            if (writing.Interpolation == "{" && valueStart + 1 < code.Length && code[valueStart + 1] == '{') { valueStart++; continue; }
+            if (!InTextThatTakesValues(code, valueStart, writing)) continue;
+
+            var opened = new Stack<char>();
+            var position = valueStart + writing.Interpolation.Length;
+            var ended = false;
+
+            for (; position < code.Length && !ended; position++)
+            {
+                var character = code[position];
+
+                if (writing.Quotes.Contains(character))
+                {
+                    // Text inside the value - ${names['Ada']} - is passed over whole.
+                    var quote = character;
+                    for (position++; position < code.Length && code[position] != quote; position++)
+                        if (code[position] == '\\') position++;
+                    continue;
+                }
+
+                if (character is '(' or '[' or '{') opened.Push(character);
+                else if (character is ')' or ']')
+                {
+                    if (opened.Count == 0 || Closer(opened.Peek()) != character) return null;
+                    opened.Pop();
+                }
+                else if (character == '}')
+                {
+                    if (opened.Count > 0 && opened.Peek() == '{') { opened.Pop(); continue; }
+                    if (opened.Count > 0) closers.Add((position, string.Concat(opened.Select(Closer))));
+                    ended = true;
+                }
+            }
+
+            if (!ended) return null;
+        }
+
+        if (closers.Count == 0) return null;
+
+        var corrected = line;
+        foreach (var (at, missing) in closers.OrderByDescending(each => each.At))
+            corrected = corrected[..at] + missing + corrected[at..];
+        return corrected;
+    }
 
     /// <summary>
     /// The line the error names, or the nearest line above it, that the repair closes - a compiler can name the line where it

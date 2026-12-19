@@ -67,6 +67,12 @@ public class LoopCopyPatternTests : IDisposable
     [InlineData("main.go", "package main\n\nimport \"fmt\"\n\nfunc nth(items []int, k int) int {\n\treturn items[k]\n}\n\nfunc main() {\n\tmarks := []int{70, 80, 90}\n\tfor i := range marks {\n\t\tfmt.Println(nth(marks, i))\n\t}\n}\n")]
     // range's one variable as where a slice starts: prints [80 90] and [90].
     [InlineData("main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tmarks := []int{70, 80, 90}\n\tfor i := range marks {\n\t\tif i > 0 {\n\t\t\tfmt.Println(marks[i:])\n\t\t}\n\t}\n}\n")]
+    // range's one variable in a position worked out from it - go/parser's list[len(list)-i-1] - reads the slice from its end.
+    [InlineData("main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tmarks := []int{70, 80, 90}\n\tfor at := range marks {\n\t\tfmt.Println(marks[len(marks)-at-1])\n\t}\n}\n")]
+    // range's one variable called what a position is - testing's own tests print i as the number of a subtest.
+    [InlineData("main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\ttests := []string{\"a\", \"b\"}\n\tfor i := range tests {\n\t\tfmt.Println(\"test\", i)\n\t}\n}\n")]
+    // range over a map given to this function, though another names a slice so - go/doc's sortedKeys.
+    [InlineData("main.go", "package main\n\nimport \"fmt\"\n\nfunc first() {\n\tm := []int{1}\n\tfmt.Println(m)\n}\n\nfunc keys(m map[string]int) []string {\n\tlist := []string{}\n\tfor key := range m {\n\t\tlist = append(list, key)\n\t}\n\treturn list\n}\n\nfunc main() {\n\tfirst()\n\tfmt.Println(keys(map[string]int{\"a\": 1}))\n}\n")]
     // range over a map gives its keys.
     [InlineData("main.go", "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tages := map[string]int{\"Ada\": 36}\n\tfor name := range ages {\n\t\tfmt.Println(name)\n\t}\n}\n")]
     // for...in's variable used as a position, to read the item at it.
@@ -92,7 +98,7 @@ public class LoopCopyPatternTests : IDisposable
 }
 
 /// <summary>
-/// Each loop mistake run with the language's own toolchain, as FixFinder Learn runs a lesson, and the check's own change run
+/// Each loop mistake run with the language's own toolchain, as FixFinder runs a program, and the check's own change run
 /// the same way. A language this computer cannot run is passed over, and said to be.
 /// </summary>
 public class LoopCopyLiveTests(ITestOutputHelper output) : IDisposable

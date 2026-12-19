@@ -14,7 +14,7 @@ internal static class PhpPatternGuides
             "An array's positions start at 0, so an array of 3 items has positions 0, 1 and 2. A loop that keeps going while " +
             "$i <= count($marks) takes one step more than that, and on its last step $marks[$i] asks for a key that is not there.",
             "PHP only warns, Undefined array key, and carries on with null - so the last pass works with a value that is not there.",
-            "Loop while $i < count($marks), or loop over the items themselves: foreach ($marks as $mark).",
+            "Loop while the position is below count() of the array, or loop over the items themselves with foreach.",
             """
             <?php
             $marks = [70, 80, 90];
@@ -42,7 +42,7 @@ internal static class PhpPatternGuides
             "written as 0.333... in decimal. Arithmetic on them leaves a tiny error, so 0.1 + 0.2 is 0.30000000000000004, and " +
             "0.1 + 0.2 == 0.3 is false.",
             "An exact comparison fails even when the numbers are equal for every practical purpose, so the code it guards never runs.",
-            "Check that the difference is smaller than a tiny tolerance: abs($total - 0.3) < 1e-9.",
+            "Check that the difference is smaller than a tiny tolerance: abs of the difference below 1e-9.",
             """
             <?php
             $total = 0.1 + 0.2;
@@ -71,7 +71,7 @@ internal static class PhpPatternGuides
             "In maths side^2 means side squared, but in PHP ^ is exclusive or: it compares two whole numbers bit by bit " +
             "and keeps the bits that differ. 5 is 101 in binary and 2 is 010, so 5 ^ 2 is 111 - which is 7, not 25.",
             "The program runs and works out a number - just the wrong one - and neither php -l nor PHP says anything of it.",
-            "Use PHP's power, **: $side ** 2.",
+            "Use PHP's power, **: ** 2 for a square.",
             """
             <?php
             $side = 5;
@@ -83,8 +83,7 @@ internal static class PhpPatternGuides
             "$side ** 1/2 is $side ** 1 - $side itself - divided by 2. With 16 it is 8, not 4.",
             "The program works out half of the number - or a third, for 1/3 - instead of its root, and neither php -l nor PHP says " +
             "anything of it.",
-            "Raise it to the fraction itself: $side ** 0.5, or $side ** (1 / 3) for a cube root, with the fraction in brackets - or " +
-            "use sqrt($side).",
+            "Raise it to the fraction itself: ** 0.5, or ** (1 / 3) for a cube root, with the fraction in brackets - or use sqrt.",
             """
             <?php
             $side = 16;
@@ -96,8 +95,7 @@ internal static class PhpPatternGuides
             "$sorted = sort($marks) gives $sorted true, not a sorted array. rsort, usort, asort, ksort, shuffle and the other sorting " +
             "functions work the same way.",
             "$sorted holds true - echo shows it as 1 - while $marks is the array that was sorted. Neither php -l nor PHP says anything.",
-            "Sort the array on a line of its own, then use the array: sort($marks); - and $sorted = $marks; after it, if a second " +
-            "name is wanted.",
+            "Sort the array on a line of its own, then use the array - and give it to a second name after it, if one is wanted.",
             """
             <?php
             $marks = [90, 70, 80];
@@ -109,7 +107,7 @@ internal static class PhpPatternGuides
             "fgets gives back the line that was typed with the newline from pressing Enter still on the end: typing yes gives \"yes\\n\". " +
             "Compared with \"yes\", it is not equal.",
             "The comparison is false whatever was typed, so the program takes the other branch every time.",
-            "Trim the line as it is read: $answer = trim(fgets(STDIN));",
+            "Trim the line as it is read: trim(fgets(STDIN)).",
             """
             <?php
             $answer = trim("yes\n");
@@ -120,7 +118,7 @@ internal static class PhpPatternGuides
             "foreach ($marks as $mark) gives each item of $marks to $mark as a copy of its own. Giving $mark a new value changes the copy, " +
             "not the item in the array - so after the loop, $marks is just as it was.",
             "The array is unchanged, with no error, so whatever reads it next works with the old values.",
-            "Take each item's key as well, and change the item under it: foreach ($marks as $key => $mark) { $marks[$key] += 5; }",
+            "Take each item's key as well, with => in the foreach, and change the item under it in the array.",
             """
             <?php
             $marks = [70, 80, 90];
@@ -149,7 +147,7 @@ internal static class PhpPatternGuides
             "says nothing, and neither does PHP as it runs.",
             "A comparison with == or === is always false, and with != or !== always true, so a value that is NaN is " +
             "never noticed.",
-            "Test with is_nan($value).",
+            "Test with is_nan().",
             """
             <?php
             $value = NAN;
@@ -162,8 +160,7 @@ internal static class PhpPatternGuides
             "%d and %s are codes from C's printf: each marks where a value goes in the text. echo writes each thing it is given side " +
             "by side and fills nothing in, so echo \"Total: %d\", $total prints Total: %d150.",
             "The output shows the code as it is, with the value run on after it, and neither php -l nor PHP says anything of it.",
-            "Use printf, which fills the codes in and prints the text - printf(\"Total: %d\\n\", $total) - or give echo the text " +
-            "sprintf fills in: echo sprintf(\"Total: %d\", $total).",
+            "Use printf, which fills the codes in and prints the text - or give echo the text sprintf fills in.",
             """
             <?php
             $total = 150;
@@ -174,7 +171,7 @@ internal static class PhpPatternGuides
             "array_push adds to the array it is given - it changes that array - and gives back how many items the array now has. So " +
             "$marks = array_push($marks, 90) adds 90 and then replaces the whole array with that count, 3. array_unshift is the same.",
             "$marks is a number from then on, its items lost, and neither php -l nor PHP says anything until it is used as an array.",
-            "Call array_push on a line of its own - array_push($marks, 90); - or add with $marks[] = 90;.",
+            "Call array_push on a line of its own, or add with [] = after the array's name.",
             """
             <?php
             $marks = [70, 80];
@@ -187,7 +184,7 @@ internal static class PhpPatternGuides
             "found nothing. A condition counts 0 as false too, so if (strpos($word, \"a\")) treats a match at the very start - " +
             "position 0 - as no match.",
             "Text or an array that starts with what is looked for is treated as not containing it, and neither php -l nor PHP says anything.",
-            "Compare with false strictly: if (strpos($word, \"a\") !== false).",
+            "Compare with false strictly, with !== false.",
             """
             <?php
             $word = "apple";
@@ -201,7 +198,7 @@ internal static class PhpPatternGuides
             "So $total becomes $mark itself, and what it held is lost. += adds to what is already there - and =- the same way gives " +
             "$total -$mark, where -= takes away.",
             "A running total ends as the last value given - 10, not 15, for 5 and 10 - and PHP says nothing.",
-            "Write += to add, or -= to take away: $total += $mark;",
+            "Write += to add, or -= to take away - the sign before the =.",
             """
             <?php
             $total = 0;
@@ -215,7 +212,7 @@ internal static class PhpPatternGuides
             "% gives what is left over after dividing, and it keeps the sign of the number divided: 7 % 2 is 1, but -7 % 2 is -1. So " +
             "$n % 2 == 1 is true only for odd numbers above 0 - a negative odd number leaves -1, and is taken for even.",
             "The program is right until it meets a negative odd number, which it treats as even, with no error.",
-            "Ask whether anything is left over: $n % 2 != 0 is true for every odd number, negative or not.",
+            "Ask whether anything is left over: % 2 != 0 is true for every odd number, negative or not.",
             """
             <?php
             $n = -3;
@@ -239,7 +236,7 @@ internal static class PhpPatternGuides
             "In PHP, giving a value to a variable makes it if it does not exist yet. So $totl = $total + $mark, with $total misspelt, " +
             "makes a new variable called $totl, and $total never changes.",
             "The variable that was meant keeps its old value - a total stays 0 - with nothing said.",
-            "Give the value to the name that was meant: $total = $total + $mark;",
+            "Give the value to the name that was meant - the one the lines before and after use.",
             """
             <?php
             $total = 0;
@@ -253,7 +250,7 @@ internal static class PhpPatternGuides
             "foreach ($marks as &$mark) makes $mark a second name for each item in turn - and after the loop, it is still a name for the " +
             "last one. A later foreach ($marks as $mark), or $mark = ..., gives that last item each value in turn.",
             "The array's last item is overwritten - 10, 20, 30 became 10, 20, 20 - with nothing said.",
-            "Let go of the reference as soon as the loop ends: unset($mark);",
+            "Let go of the reference as soon as the loop ends, with unset on the loop's variable.",
             """
             <?php
             $marks = [1, 2, 3];
@@ -270,7 +267,7 @@ internal static class PhpPatternGuides
             "rtrim and ltrim take away characters, not text: the second argument is a set of characters, and every one of them is taken off " +
             "the end until another is met. rtrim(\"test.txt\", \".txt\") takes off t, x, t, ., and then the t of test - \"tes\".",
             "Names that end in one of the characters lose more than the ending, with no error.",
-            "Take off the text itself with a regular expression that matches it at the end: preg_replace('/\\.txt$/', '', $file).",
+            "Take off the text itself with preg_replace and a regular expression that matches it at the end, with $ after it.",
             """
             <?php
             $file = "test.txt";
@@ -313,7 +310,7 @@ internal static class PhpPatternGuides
             "catch blocks are tried in order, and the first that matches the exception takes it. catch (Exception $e) matches " +
             "InvalidArgumentException too - it is a kind of Exception - so a catch for it after that one is never reached.",
             "The specific handler never runs, so it cannot be tested - the general message was printed - and PHP says nothing.",
-            "Put the specific catch first: catch (InvalidArgumentException $e), then catch (Exception $e).",
+            "Put the catch for the more specific exception first, and the one for Exception after it.",
             """
             <?php
             try {

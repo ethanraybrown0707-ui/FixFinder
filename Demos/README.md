@@ -1,9 +1,9 @@
 # Demo programs
 
 Thirteen broken programs across seven languages, and one that is not broken at all. Every one was
-run through FixFinder before this file was written, and what it said is recorded below — if a demo
-does not say this on the day, something has changed and it is worth knowing before you are standing
-in front of people.
+run through Axiom - called FixFinder then - before this file was written, and what it said is
+recorded below — if a demo does not say this on the day, something has changed and it is worth
+knowing before you are standing in front of people.
 
 Each demo is a folder with two **separate** copies:
 
@@ -13,14 +13,14 @@ Each demo is a folder with two **separate** copies:
   fixed/readings.c      <- show this one afterwards
 ```
 
-They are separate folders on purpose. FixFinder checks a program together with the other files
+They are separate folders on purpose. Axiom checks a program together with the other files
 beside it, so a fixed copy sitting next to the broken one would be pulled into the same check.
 
 ## Running order
 
 The first three make the point on their own. If time is short, show **1, 6 and 14**.
 
-| # | Language | What FixFinder says | Why it is worth showing |
+| # | Language | What Axiom says | Why it is worth showing |
 |---|---|---|---|
 | 1 | Python | `SyntaxError: expected ':'` — Error/Certain, line 9 | It rewrites **your own line** with the colon in place, not a general example |
 | 2 | Python | The program printed the wrong output — Error/Possible, line 5 | Nothing is wrong with this code. It runs, it prints an answer, and the answer is wrong. **Type the expected output in first** (see below) |
@@ -35,7 +35,7 @@ The first three make the point on their own. If time is short, show **1, 6 and 1
 | 11 | JavaScript | A condition that can never be true — Warning/Likely, line 9 | The `if` branch is dead code: the list is built and never filled |
 | 12 | Go | `panic: assignment to entry in nil map` — Error/Certain, line 11 | The fix names `make(map[string]int)` and rewrites the line |
 | 13 | Go | Dividing by something that can be zero — Error/Possible, line 12 | **The program runs perfectly.** `len(marks)` is 3 today; the finding is about the day it is 0 |
-| 14 | Python | Nothing found | The one that proves the rest. A correct program, and FixFinder says so rather than inventing something |
+| 14 | Python | Nothing found | The one that proves the rest. A correct program, and Axiom says so rather than inventing something |
 
 ## Demo 2 needs one extra step
 
@@ -46,12 +46,12 @@ It is the only one that needs anything typed. Before pressing the language butto
 Each winner gets 30
 ```
 
-FixFinder then runs the program, sees `Each winner gets 40`, and searches for the change that
+Axiom then runs the program, sees `Each winner gets 40`, and searches for the change that
 makes it print the right thing. It finds it: `winners - 1` becomes `winners`.
 
 ## What to say when it finds four things at once
 
-Demo 7 reports the same line from four directions — FixFinder's own memory automaton, the real
+Demo 7 reports the same line from four directions — Axiom's own memory automaton, the real
 run under the sanitiser, gcc's warning, and a separate null check. That is the point rather than
 noise: none of the four is guessing, and each would have caught it alone.
 
@@ -63,9 +63,9 @@ reading it, and it is the strongest thing in the set.
 
 ## If Windows will not start a demo
 
-On a PC with Smart App Control on, Windows can refuse to start a program FixFinder has just
+On a PC with Smart App Control on, Windows can refuse to start a program Axiom has just
 built. On 27 September it refused demo 13's Go program. When the launcher - `go run`, say -
-prints Windows' own words for that, FixFinder says in a note that Windows would not start the
+prints Windows' own words for that, Axiom says in a note that Windows would not start the
 program: Windows stopped it, not the code. When the same happens to the AddressSanitizer build of
-a C or C++ demo, FixFinder says so in a note too. The findings that come from reading the code
+a C or C++ demo, Axiom says so in a note too. The findings that come from reading the code
 are the same either way.

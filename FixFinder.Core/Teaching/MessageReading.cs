@@ -154,7 +154,7 @@ public static class MessageReading
             "an array, which position, which array and its bounds. A program stopped by a signal - SIGFPE, for a whole number divided " +
             "by zero - names no line of its own on Windows.",
         [("PowerShell", MessagePhase.BeforeRunning)] =
-            "PowerShell reads a whole script before it runs any of it. FixFinder's check names the file, the line and the column - " +
+            "PowerShell reads a whole script before it runs any of it. Axiom's check names the file, the line and the column - " +
             "marks.ps1:4:7 is line 4, column 7 - then PowerShell's own name for the mistake, such as MissingStatementBlockAfterElse, " +
             "and what is wrong. Run, the script shows the place after At, the line with ~ under it, and the message.",
         [("PowerShell", MessagePhase.WhileRunning)] =

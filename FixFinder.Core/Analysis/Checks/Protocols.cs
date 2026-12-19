@@ -1,4 +1,5 @@
 using FixFinder.Core.Analysis.Flow;
+using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Checking;
 
@@ -17,8 +18,17 @@ namespace FixFinder.Core.Analysis.Checks;
 /// </summary>
 public sealed class Protocols(
     ControlFlowGraph graph, SourceLanguage language, Func<Expr, string> quote, Action<string, SourceSpan, string, Severity, Confidence> report,
-    IReadOnlySet<string>? threadClasses = null)
+    IReadOnlySet<string>? threadClasses = null, Func<Call, Protocols.Opener?>? openers = null)
 {
+    /// <summary>
+    /// One of the program's own functions that gives back a file it has just opened, on every way it returns: a call to it
+    /// opens a file as surely as open(...) does, so the caller owns what it gives back and must close it.
+    /// </summary>
+    /// <param name="Function">The function, as the program names it.</param>
+    /// <param name="OpensOnLine">The line where it opens the file it gives back - the first, when it has several ways.</param>
+    /// <param name="Writes">Whether it opens the file for writing.</param>
+    public sealed record Opener(string Function, int OpensOnLine, bool Writes);
+
     private enum Phase { Open, Closed, Held, Released, Untracked, ThreadNew, ThreadStarted, Unconnected }
 
     /// <summary>What a variable that is opened and closed holds: a file or stream, a database connection, or a socket.</summary>
@@ -31,6 +41,9 @@ public sealed class Protocols(
         public bool Writes { get; init; }
 
         public Resource Kind { get; init; } = Resource.File;
+
+        /// <summary>When a call to one of the program's own functions opened it, which function and where it opens it.</summary>
+        public Opener? OpenedBy { get; init; }
     }
 
     private sealed class State : Dictionary<string, HashSet<Mark>>
@@ -63,7 +76,17 @@ public sealed class Protocols(
 
     private readonly HashSet<SourceSpan> _reported = [];
 
-    /// <summary>Locks handed to other code - put in a list, passed to a call, returned - which may well release them.</summary>
+    /// <summary>
+    /// What was still open where a throw left the function, held until every return has been looked at: a file that a
+    /// return also leaves open is reported for the return, the plainer mistake, and only one that every return closes is
+    /// reported for the throw.
+    /// </summary>
+    private readonly List<(State Open, string WayOut)> _leftByAThrow = [];
+
+    /// <summary>
+    /// Locks and files handed to other code - put in a list, passed to a call, returned, or returned inside the object a
+    /// call makes, as return _ProxyFile(f) - which may well release them.
+    /// </summary>
     private readonly HashSet<string> _handedOn = HandedOn(graph);
 
     private static HashSet<string> HandedOn(ControlFlowGraph graph)
@@ -97,6 +120,7 @@ public sealed class Protocols(
             }
 
             if (block.Terminator is Leave { Value: Name { Identifier: var returned } }) handed.Add(returned);
+            if (block.Terminator is Leave { Value: { } returnedValue }) Visit(returnedValue);
         }
 
         return handed;
@@ -130,7 +154,7 @@ public sealed class Protocols(
             {
                 var byException = block.ExceptionTargets.Contains(next) && block.Terminator is not Raise;
                 if (byException && thrown is null) continue;
-                var carried = byException ? thrown! : state;
+                var carried = byException ? thrown! : block.Terminator is Branch branch ? NarrowedFor(branch, next, state) : state;
 
                 if (!entry.TryGetValue(next, out var known))
                 {
@@ -152,7 +176,57 @@ public sealed class Protocols(
             foreach (var instruction in block.Instructions) Step(state, instruction, block, reporting: true);
             Ending(state, block, reporting: true);
         }
+
+        foreach (var (open, wayOut) in _leftByAThrow) StillOpen(open, wayOut);
     }
+
+    /// <summary>
+    /// The state carried along one way out of a branch. On the way where a tracked variable is the very object it is compared
+    /// with - f is None, writer == null, target is sys.stdout - it cannot hold a file this function opened or a thread it
+    /// made: open and new never give back None, null or an object the program already had. So the usual cleanup,
+    /// if (writer != null) writer.close() in a finally block, is not read as leaving the file open on the way it skips.
+    /// </summary>
+    private static State NarrowedFor(Branch branch, int next, State state)
+    {
+        if (branch.WhenTrue == branch.WhenFalse || SameObjectTest(branch.Condition, state) is not { } test) return state;
+        if (next != (test.SameWhenTrue ? branch.WhenTrue : branch.WhenFalse)) return state;
+
+        var narrowed = state.Copy();
+        narrowed[test.Name] = [new Mark(Phase.Untracked, 0, SourceSpan.None)];
+        return narrowed;
+    }
+
+    /// <summary>
+    /// A test of whether a tracked variable is one object - by identity (is, is not) with anything that is not itself made in
+    /// this function, or by == and != with null or None - and whether it is that object when the test is true.
+    /// </summary>
+    private static (string Name, bool SameWhenTrue)? SameObjectTest(Expr condition, State state)
+    {
+        if (condition is not Binary { Operator: var comparison, Left: var left, Right: var right }) return null;
+
+        var sameWhenTrue = comparison switch
+        {
+            BinaryOperator.Is or BinaryOperator.Equal => true,
+            BinaryOperator.IsNot or BinaryOperator.NotEqual => false,
+            _ => (bool?)null,
+        };
+        if (sameWhenTrue is null) return null;
+
+        foreach (var (tested, other) in new[] { (left, right), (right, left) })
+        {
+            if (tested is not Name { Identifier: var name } || !MadeHere(state, name)) continue;
+
+            var nothing = other is Literal { Kind: LiteralKind.Null };
+            var alreadyThere = comparison is BinaryOperator.Is or BinaryOperator.IsNot && !IrWalk.Names(other).Any(named => MadeHere(state, named));
+            if (nothing || alreadyThere) return (name, sameWhenTrue.Value);
+        }
+
+        return null;
+    }
+
+    /// <summary>Whether a variable may hold something this function opened or made, on some way here.</summary>
+    private static bool MadeHere(State state, string name) =>
+        !name.StartsWith("monitor ", StringComparison.Ordinal) && state.TryGetValue(name, out var marks) && marks.Any(mark => mark.Phase != Phase.Untracked);
 
     private void Step(State state, Instruction instruction, BasicBlock block, bool reporting)
     {
@@ -161,7 +235,12 @@ public sealed class Protocols(
             case AssignInstruction { Target: Name { Identifier: var name }, Value: var value } assign:
                 Uses(state, value, reporting);
                 if (Opened(value) is { } opened)
-                    state[name] = [new Mark(opened.Connected ? Phase.Open : Phase.Unconnected, assign.Span.Line, assign.Span) { Writes = OpensForWriting(value), Kind = opened.Kind }];
+                    state[name] = [new Mark(opened.Connected ? Phase.Open : Phase.Unconnected, assign.Span.Line, assign.Span)
+                    {
+                        Writes = OpensForWriting(value),
+                        Kind = opened.Kind,
+                        OpenedBy = value is Call call ? openers?.Invoke(call) : null,
+                    }];
                 else if (MakesThread(value)) state[name] = [new Mark(Phase.ThreadNew, assign.Span.Line, assign.Span)];
                 else state.Remove(name);
                 break;
@@ -188,24 +267,41 @@ public sealed class Protocols(
         switch (block.Terminator)
         {
             case Branch branch:
-                if (branch.Condition is MoreItems { Items: Name { Identifier: var items } } more) Use(state, items, more.Span, $"the loop over `{items}`", reporting);
+                if (branch.Condition is MoreItems { Items: Name { Identifier: var items } } more) Use(state, items, more.Span, $"the loop over `{IrText.AsWritten(items)}`", reporting);
                 Uses(state, branch.Condition, reporting);
                 break;
 
             case Leave leave:
                 if (leave.Value is { } value) Uses(state, value, reporting);
                 if (reporting) StillHeld(state, leave);
-                if (reporting) StillOpen(state, leave);
+                if (reporting) StillOpen(state, $"when the function returns on line {leave.Span.Line}");
+                break;
+
+            case Raise { Exception: { } thrown } raise when ThrownOutOfTheFunction(block, thrown):
+                Uses(state, thrown, reporting);
+                if (reporting) _leftByAThrow.Add((state.Copy(), $"when line {raise.Span.Line} {ThrowWord} `{quote(thrown)}` out of the function"));
                 break;
         }
     }
 
     /// <summary>
-    /// Resource ownership: a file or stream this function opened belongs to it until it is closed or handed to other code
-    /// - returned, stored, given to a call or to an object that wraps it. One still open and still its own on a way out
-    /// of the function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit.
+    /// Whether a raise written in the code leaves the function at once: nothing in the function catches it, and it is not a
+    /// failed assert, whose program is stopping, nor a call that ends the program, such as sys.exit or System.exit, after
+    /// which the operating system closes every file the program had open.
     /// </summary>
-    private void StillOpen(State state, Leave leave)
+    private static bool ThrownOutOfTheFunction(BasicBlock block, Expr thrown) =>
+        block.ExceptionTargets.Count == 0 && thrown is not Opaque { What: "AssertionError" } && !ProgramStops.Stops(thrown);
+
+    private string ThrowWord => IsPython ? "raises" : "throws";
+
+    /// <summary>
+    /// Resource ownership: a file or stream this function opened - itself, or through one of the program's own functions
+    /// that gives back a file it has just opened - belongs to it until it is closed or handed to other code: returned,
+    /// stored, given to a call or to an object that wraps it. One still open and still its own on a way out of the
+    /// function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit.
+    /// </summary>
+    /// <param name="wayOut">How the function is left, said after "is still open": when it returns on a line, or when a line throws.</param>
+    private void StillOpen(State state, string wayOut)
     {
         if (IsPython && graph.Function.Name == IrFunction.ModuleBody) return;
 
@@ -222,8 +318,9 @@ public sealed class Protocols(
                     : opened.Writes ? "so what was written to it may never reach the file"
                     : "so the file stays open until the program ends";
 
+                var openedHow = opened.OpenedBy is { } opener ? $"opened here - `{opener.Function}` opens it on line {opener.OpensOnLine} and gives it back -" : "opened here,";
                 report(opened.Kind == Resource.File ? "analysis-resource-not-closed" : "analysis-connection-not-closed", opened.At,
-                    $"`{name}`, opened here, is still open {(everyWay ? "" : "on some ways ")}when the function returns on line {leave.Span.Line}, and nothing " +
+                    $"`{IrText.AsWritten(name)}`, {openedHow} is still open {(everyWay ? "" : "on some ways ")}{wayOut}, and nothing " +
                     $"else was given it to close - {consequence}. {CloseAdviceFor(opened.Kind)}",
                     IsPython ? Severity.Suggestion : Severity.Warning, Confidence.Likely);
             }
@@ -263,13 +360,13 @@ public sealed class Protocols(
         if (earlier.Count == state[thread].Count)
         {
             report("analysis-thread-started-twice", start.Span,
-                $"`{quote(start)}` starts `{thread}` again, but it was already started on line {lines}, and a thread can only be started once - this fails with {failure}. " +
+                $"`{quote(start)}` starts `{IrText.AsWritten(thread)}` again, but it was already started on line {lines}, and a thread can only be started once - this fails with {failure}. " +
                 "Make a new thread for each piece of work", Severity.Error, Confidence.Certain);
         }
         else
         {
             report("analysis-thread-started-twice", start.Span,
-                $"`{quote(start)}` can start `{thread}` a second time - it may already have been started on line {lines}, as on a second time round a loop - and a " +
+                $"`{quote(start)}` can start `{IrText.AsWritten(thread)}` a second time - it may already have been started on line {lines}, as on a second time round a loop - and a " +
                 $"thread can only be started once: that fails with {failure}. Make a new thread for each piece of work", Severity.Error, Confidence.Likely);
         }
     }
@@ -286,7 +383,7 @@ public sealed class Protocols(
         };
 
         report("analysis-join-before-start", join.Span,
-            $"`{quote(join)}` waits for `{thread}`, which has not been started - {what}. Call `{thread}.{(language == SourceLanguage.CSharp ? "Start" : "start")}()` first",
+            $"`{quote(join)}` waits for `{IrText.AsWritten(thread)}`, which has not been started - {what}. Call `{IrText.AsWritten(thread)}.{(language == SourceLanguage.CSharp ? "Start" : "start")}()` first",
             severity, Confidence.Certain);
     }
 
@@ -294,9 +391,12 @@ public sealed class Protocols(
     /// Whether what opens a file opens it for writing: a writer or output stream, File.CreateText and its like, or Python's
     /// open with a mode that writes, appends, creates or updates.
     /// </summary>
-    private bool OpensForWriting(Expr value) => value switch
+    private bool OpensForWriting(Expr value) =>
+        value is Call call && openers?.Invoke(call) is { } opener ? opener.Writes : OpensForWritingIn(value, language);
+
+    private static bool OpensForWritingIn(Expr value, SourceLanguage language) => value switch
     {
-        Call { Callee: Name { Identifier: "open" } } opened when IsPython =>
+        Call { Callee: Name { Identifier: "open" } } opened when language == SourceLanguage.Python =>
             (opened.Arguments.FirstOrDefault(a => a.Name == "mode") ?? opened.Arguments.Where(a => a.Name is null).Skip(1).FirstOrDefault()) is
                 { Value: Literal { Value: string mode } } && mode.IndexOfAny(['w', 'a', 'x', '+']) >= 0,
         NewObject { Type.Name: "FileWriter" or "BufferedWriter" or "FileOutputStream" or "PrintWriter" or "ObjectOutputStream" or "StreamWriter" or "BinaryWriter" } => true,
@@ -353,12 +453,14 @@ public sealed class Protocols(
                 state["monitor " + guarded] = [new Mark(Phase.Held, enter.Span.Line, enter.Span)];
                 return true;
 
-            case Call { Callee: Member { Target: var released, MemberName: var method } } when Releases(method) && Owner(released) is { } owner && state.ContainsKey(owner):
-                state[owner] = [new Mark(Phase.Released, 0, SourceSpan.None)];
+            case Call { Callee: Member { Target: var released, MemberName: var method } } release when Releases(method) && Owner(released) is { } owner && state.ContainsKey(owner):
+                if (reporting) ReleasedAgain(state, owner, IrText.AsWritten(owner), release, method);
+                state[owner] = [new Mark(Phase.Released, release.Span.Line, release.Span)];
                 return true;
 
-            case Call { Callee: Member { Target: Name { Identifier: "Monitor" }, MemberName: "Exit" }, Arguments: [{ Value: Name { Identifier: var guarded } }, ..] }:
-                state["monitor " + guarded] = [new Mark(Phase.Released, 0, SourceSpan.None)];
+            case Call { Callee: Member { Target: Name { Identifier: "Monitor" }, MemberName: "Exit" }, Arguments: [{ Value: Name { Identifier: var guarded } }, ..] } exit:
+                if (reporting && state.ContainsKey("monitor " + guarded)) ReleasedAgain(state, "monitor " + guarded, IrText.AsWritten(guarded), exit, "Exit");
+                state["monitor " + guarded] = [new Mark(Phase.Released, exit.Span.Line, exit.Span)];
                 return true;
 
             case Call call when reporting && block.ExceptionTargets.Count == 0:
@@ -368,6 +470,33 @@ public sealed class Protocols(
             default:
                 return false;
         }
+    }
+
+    /// <summary>
+    /// □(release → held): a lock released where every way here has released it already, and taken it again on none - so it
+    /// is let go when it is not held, which every language stops: Python's threading raises RuntimeError, Java's locks
+    /// throw IllegalMonitorStateException, .NET's Monitor.Exit throws SynchronizationLockException, and Go stops the
+    /// whole program with a fatal error, which nothing can recover from.
+    /// </summary>
+    private void ReleasedAgain(State state, string tracked, string shown, Call release, string method)
+    {
+        if (!state.TryGetValue(tracked, out var marks) || marks.Count == 0 || !marks.All(m => m.Phase == Phase.Released && m.Line > 0) || !_reported.Add(release.Span)) return;
+
+        var lines = marks.Select(m => m.Line).Distinct().Order().ToList();
+        var before = lines.Count == 1 ? $"line {lines[0]}" : $"lines {string.Join(", ", lines.Take(lines.Count - 1))} and {lines[^1]}";
+        var consequence = (language, method) switch
+        {
+            (SourceLanguage.Python, _) => "Python's threading raises RuntimeError",
+            (SourceLanguage.Java, _) => "it throws IllegalMonitorStateException",
+            (SourceLanguage.CSharp, _) => "Monitor.Exit throws SynchronizationLockException",
+            (SourceLanguage.Go, "RUnlock") => "Go stops the whole program with \"fatal error: sync: RUnlock of unlocked RWMutex\"",
+            (SourceLanguage.Go, _) => "Go stops the whole program with \"fatal error: sync: unlock of unlocked mutex\"",
+            _ => "it fails",
+        };
+
+        report("analysis-lock-released-twice", release.Span,
+            $"`{quote(release)}` lets go of `{shown}` when it is no longer held - every way here let go of it already, on {before}, and none took it again - so {consequence}",
+            Severity.Error, Confidence.Certain);
     }
 
     /// <summary>
@@ -421,6 +550,7 @@ public sealed class Protocols(
     private (Resource Kind, bool Connected)? Opened(Expr value) => value switch
     {
         _ when Opens(value) => (Resource.File, true),
+        Call call when openers?.Invoke(call) is not null => (Resource.File, true),
         Call { Callee: Member { Target: Name { Identifier: "sqlite3" }, MemberName: "connect" } } when IsPython => (Resource.Database, true),
         Call { Callee: Member { Target: Name { Identifier: "socket" }, MemberName: "socket" } } when IsPython => (Resource.Socket, false),
         Call { Callee: Member { Target: Name { Identifier: "socket" }, MemberName: "create_connection" } } when IsPython => (Resource.Socket, true),
@@ -430,14 +560,68 @@ public sealed class Protocols(
         _ => null,
     };
 
-    /// <summary>What opens a file or stream: open(...), new FileReader(...), File.OpenText(...) and their like.</summary>
-    private bool Opens(Expr value) => value switch
+    private bool Opens(Expr value) => OpensAFile(value, language);
+
+    /// <summary>
+    /// Whether a function gives back a file it has just opened on every way it returns - return open(path), or a variable
+    /// given open(path) once and returned, never closed and never made the file of a with or using block - and so is an
+    /// <see cref="Opener"/>. A generator, an async function and a constructor are never one.
+    /// </summary>
+    public static Opener? OpenerOf(IrFunction function, SourceLanguage language)
     {
-        Call { Callee: Name { Identifier: "open" } } => IsPython,
+        if (function.IsGenerator || function.IsAsync || function.IsConstructor) return null;
+
+        var statements = IrWalk.Statements(function.Body).ToList();
+        var returns = statements.OfType<Return>().ToList();
+        if (returns.Count == 0) return null;
+
+        var (firstLine, writes) = (int.MaxValue, false);
+        foreach (var returned in returns)
+        {
+            var opening = returned.Value switch
+            {
+                { } value when OpensAFile(value, language) => value,
+                Name { Identifier: var name } => OpenedOnceAndKept(statements, name, language),
+                _ => null,
+            };
+            if (opening is null) return null;
+
+            firstLine = Math.Min(firstLine, opening.Span.Line);
+            writes |= OpensForWritingIn(opening, language);
+        }
+
+        return new Opener(IrText.AsWritten(function.FullName), firstLine, writes);
+    }
+
+    /// <summary>The value that opens a file, when the variable is given one once in the function and nothing there closes it or hands it to a with or using block.</summary>
+    private static Expr? OpenedOnceAndKept(IReadOnlyList<Stmt> statements, string name, SourceLanguage language)
+    {
+        var given = statements.Select(statement => statement switch
+            {
+                Assign { Target: Name { Identifier: var target }, Value: var value } when target == name => value,
+                Declare { Initial: { } initial } declared when declared.Variable == name => initial,
+                Evaluate { Value: AssignValue { Target: Name { Identifier: var target }, Value: var value } } when target == name => value,
+                _ => null,
+            })
+            .OfType<Expr>()
+            .ToList();
+        if (given is not [var opening] || !OpensAFile(opening, language)) return null;
+
+        var closedOrBlocked = statements.Any(statement =>
+            statement is Using used && (IrWalk.Names(used.Resource).Contains(name) || used.Variable is { } variable && IrWalk.Names(variable).Contains(name)) ||
+            IrWalk.Expressions(statement).SelectMany(IrWalk.Within).Any(expression =>
+                expression is Call { Callee: Member { Target: Name { Identifier: var owner }, MemberName: "close" or "Close" or "Dispose" } } && owner == name));
+        return closedOrBlocked ? null : opening;
+    }
+
+    /// <summary>What opens a file or stream: open(...), new FileReader(...), File.OpenText(...) and their like.</summary>
+    private static bool OpensAFile(Expr value, SourceLanguage language) => value switch
+    {
+        Call { Callee: Name { Identifier: "open" } } => language == SourceLanguage.Python,
         NewObject { Type.Name: "Scanner", Arguments: [{ Value: Member { Target: Name { Identifier: "System" }, MemberName: "in" } }] } => false,
         NewObject { Type.Name: "FileReader" or "FileWriter" or "BufferedReader" or "BufferedWriter" or "FileInputStream" or "FileOutputStream"
             or "PrintWriter" or "InputStreamReader" or "ObjectInputStream" or "ObjectOutputStream" or "Scanner" or "RandomAccessFile"
-            or "StreamReader" or "StreamWriter" or "FileStream" or "BinaryReader" or "BinaryWriter" } => !IsPython,
+            or "StreamReader" or "StreamWriter" or "FileStream" or "BinaryReader" or "BinaryWriter" } => language != SourceLanguage.Python,
         Call { Callee: Member { Target: Name { Identifier: "File" }, MemberName: "OpenRead" or "OpenWrite" or "OpenText" or "CreateText" or "AppendText" or "Open" or "Create" } } =>
             language == SourceLanguage.CSharp,
         _ => false,
@@ -449,7 +633,7 @@ public sealed class Protocols(
         if (expression is Call { Callee: Member { Target: Name { Identifier: var owner }, MemberName: var method } } call)
             Use(state, owner, call.Span, $"`{quote(call)}`", reporting && method is not ("close" or "Close" or "Dispose" or "closed"), method);
 
-        if (expression is NextItem { Items: Name { Identifier: var items } } next) Use(state, items, next.Span, $"the loop over `{items}`", reporting);
+        if (expression is NextItem { Items: Name { Identifier: var items } } next) Use(state, items, next.Span, $"the loop over `{IrText.AsWritten(items)}`", reporting);
 
         foreach (var child in IrWalk.Children(expression)) Uses(state, child, reporting);
     }
@@ -461,7 +645,7 @@ public sealed class Protocols(
         if (marks.All(m => m.Phase == Phase.Unconnected) && method is { } talking && SendsOrReceives(talking) && _reported.Add(span))
         {
             report("analysis-used-before-connect", span,
-                $"`{name}` was made on line {marks.Min(m => m.Line)} and is not connected yet, so {what} fails with {NotConnected(talking)}",
+                $"`{IrText.AsWritten(name)}` was made on line {marks.Min(m => m.Line)} and is not connected yet, so {what} fails with {NotConnected(talking)}",
                 Severity.Error, Confidence.Certain);
             return;
         }
@@ -482,7 +666,7 @@ public sealed class Protocols(
         };
 
         report(kind == Resource.File ? "analysis-used-after-close" : "analysis-connection-used-after-close", span,
-            $"`{name}` was closed on line {string.Join(" or ", closedAt)}, so {what} fails with {failure}", Severity.Error, Confidence.Certain);
+            $"`{IrText.AsWritten(name)}` was closed on line {string.Join(" or ", closedAt)}, so {what} fails with {failure}", Severity.Error, Confidence.Certain);
     }
 
     /// <summary>What sends or receives on a socket - which a socket not yet connected refuses; bind, listen and their like do not.</summary>
@@ -515,7 +699,7 @@ public sealed class Protocols(
                 if (!_reported.Add(held.At)) continue;
                 var lockName = name.StartsWith("monitor ", StringComparison.Ordinal) ? name["monitor ".Length..] : name;
                 report("analysis-lock-not-released", held.At,
-                    $"The lock `{lockName}` taken here is still held when the function returns on line {leave.Span.Line}, so everything else that needs it waits for ever",
+                    $"The lock `{IrText.AsWritten(lockName)}` taken here is still held when the function returns on line {leave.Span.Line}, so everything else that needs it waits for ever",
                     Severity.Warning, Confidence.Likely);
             }
         }
@@ -535,7 +719,7 @@ public sealed class Protocols(
 
             var lockName = name.StartsWith("monitor ", StringComparison.Ordinal) ? name["monitor ".Length..] : name;
             report("analysis-lock-not-released", held.At,
-                $"If `{quote(call)}` throws, the lock `{lockName}` taken here is never released - release it in a finally block",
+                $"If `{quote(call)}` throws, the lock `{IrText.AsWritten(lockName)}` taken here is never released - release it in a finally block",
                 Severity.Warning, Confidence.Possible);
         }
     }

@@ -75,6 +75,12 @@ public static partial class CSharpNullOrigin
     /// <summary>How C# writes what following a null needs: its methods and local functions, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class CSharpDialect : BraceDialect
     {
+        /// <summary>A lambda's =&gt;, or delegate and its parameters, before the { of its body.</summary>
+        [GeneratedRegex(@"(?:=>\s*|(?<![\w@])delegate\b[^{};]*)$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         [GeneratedRegex(@"^\s*(?:(?:public|private|protected|internal|static|async|virtual|override|sealed|unsafe|extern)\s+)*(?:<[^>]+>\s+)?[\w.<>\[\],?]+\s+(?<name>[A-Za-z_]\w*)\s*(?:<[^>]+>)?\s*\((?<parameters>[^)]*)\)\s*\{?\s*$")]
         private static partial Regex MethodHeader();
 
@@ -114,6 +120,10 @@ public static partial class CSharpNullOrigin
 
         public override Regex Sets(string name) =>
             new($@"^\s*(?:(?:var|[\w.]+(?:<[^;=]*>)?(?:\[\])*\??)\s+)?{Regex.Escape(name)}\s*=(?![=>])\s*(?<right>[^;]*[^;\s])\s*;\s*$");
+
+        /// <summary>out best, out var best, out Member best and ref best: a call that gives best its value.</summary>
+        public override Regex? FilledIn(string name) =>
+            new($@"\b(?:out|ref)\s+(?:[\w.<>\[\],?]+\s+)?{Regex.Escape(name)}\b");
 
         public override string Print(string expression) => $"System.Console.Error.WriteLine({expression});";
 

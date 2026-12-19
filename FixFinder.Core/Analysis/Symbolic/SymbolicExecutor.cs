@@ -36,6 +36,7 @@ public sealed partial class SymbolicExecutor
     private readonly Stack<Path> _pending = new();
     private readonly HashSet<string> _seen = [];
     private int _steps;
+    private long _constraintsAsked;
     private readonly System.Diagnostics.Stopwatch _clock = new();
 
     public SymbolicExecutor(ControlFlowGraph graph, SourceLanguage language, IReadOnlySet<string> locals, IReadOnlySet<string> volatileNames,
@@ -96,14 +97,44 @@ public sealed partial class SymbolicExecutor
 
     public int MostSteps { get; init; } = 20_000;
 
-    /// <summary>How long one function may be followed; past it the report is incomplete, like any other budget.</summary>
-    public TimeSpan MostTime { get; init; } = TimeSpan.FromMilliseconds(250);
+    /// <summary>
+    /// The most work following one function may do: the constraints handed to the solver, counted in every question the
+    /// search asks it and again in every branch the solver takes. Past it the report is incomplete, like any other limit.
+    /// It is counted, not timed, so how fast or busy the computer is does not decide what is found: 50,000 was about a
+    /// quarter of a second's work on the computer it was set on, an AMD Ryzen 9 270.
+    /// </summary>
+    public long MostWork { get; init; } = 50_000;
+
+    /// <summary>
+    /// How long one function may be followed whatever its work - only a guard, long enough that the paths, steps and work
+    /// end a search first. A search it stops says so in <see cref="SymbolicReport.StoppedForTime"/>.
+    /// </summary>
+    public TimeSpan MostTime { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>The work done so far, counted as <see cref="MostWork"/> counts it.</summary>
+    private long Work => _constraintsAsked + _solver.ConstraintsWorkedOn;
 
     /// <summary>Whether a call runs one of the program's own functions whose summary says it can return null.</summary>
     public Func<Call, bool>? MayReturnNull { get; init; }
 
     /// <summary>Whether to keep how every path ends, for comparing two versions of a function.</summary>
     public bool KeepEnds { get; init; }
+
+    /// <summary>
+    /// Whether to keep what a proof needs - see <see cref="SymbolicReport.Assertions"/>: each way to an assertion's failure,
+    /// with the inputs that take it or the question the solver ruled it out with, and each sum that may pass its type's
+    /// limits or number that is not worked out exactly on the way there. Off for the ordinary checks, which change nothing
+    /// they did before.
+    /// </summary>
+    public bool KeepsProofs { get; init; }
+
+    /// <summary>
+    /// How code is quoted in what a proof says - from the program's own text where it can be, so a test reads as the
+    /// program writes it (None, and, not) rather than as the IR does; the IR written back when nothing is given.
+    /// </summary>
+    public Func<Expr, string>? Quoted { get; init; }
+
+    private string Quote(Expr expression) => Quoted?.Invoke(expression) ?? IrText.AsWritten(expression);
 
     private readonly Dictionary<string, LinearTerm> _applied = new(StringComparer.Ordinal);
 
@@ -145,6 +176,24 @@ public sealed partial class SymbolicExecutor
         public ImmutableDictionary<(int, bool), LinearTerm> Parsed = ImmutableDictionary<(int, bool), LinearTerm>.Empty;
         public ImmutableDictionary<string, LinearTerm> Truths = ImmutableDictionary<string, LinearTerm>.Empty;
         public bool Approximated;
+
+        /// <summary>
+        /// When proofs are kept: each whole-number sum, difference and product the path worked out in a language whose numbers
+        /// have limits, with those limits - Axiom's numbers are exact, so a way on which one can pass them is not modelled.
+        /// </summary>
+        public ImmutableList<LimitedSum> Sums = [];
+
+        /// <summary>
+        /// When proofs are kept: what the path worked with that Axiom's exact numbers do not model - a double, a float, true
+        /// division in Python - said as "`rate` is a double". Null while it has had none.
+        /// </summary>
+        public string? Inexact;
+
+        /// <summary>
+        /// When proofs are kept: the first test on the path that Axiom could not turn into constraints, so that it went both
+        /// ways with nothing to tell them apart - inputs found for a failure on such a path may not take it. Null while none.
+        /// </summary>
+        public string? UnfollowedTest;
 
         /// <summary>Whether the path went some way at a loop that could have gone either way - through it a set number of times.</summary>
         public bool ThroughLoop;
@@ -188,7 +237,7 @@ public sealed partial class SymbolicExecutor
 
         while (_pending.Count > 0)
         {
-            if (_report.Paths >= MostPaths || _steps >= MostSteps || _clock.Elapsed > MostTime)
+            if (_report.Paths >= MostPaths || _steps >= MostSteps || Work >= MostWork || OutOfTime())
             {
                 _report.Complete = false;
                 break;
@@ -199,7 +248,16 @@ public sealed partial class SymbolicExecutor
         }
 
         _report.Symbols = _symbols;
+        _report.Work = Work;
         return _report;
+    }
+
+    /// <summary>Whether the time guard has run out - noted in the report, as the one limit the computer's speed decides.</summary>
+    private bool OutOfTime()
+    {
+        if (_clock.Elapsed < MostTime) return false;
+        _report.StoppedForTime = true;
+        return true;
     }
 
     private void End(Path path, IReadOnlyList<Constraint> constraints, EndKind kind, SymbolicValue? value, string? detail, IReadOnlyList<Constraint>? failing = null)
@@ -231,7 +289,7 @@ public sealed partial class SymbolicExecutor
                 continue;
             }
 
-            foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, $"`{parameter.Name}`", SymbolOrigin.Parameter, start, parameter.Name));
+            foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, Named(parameter.Name), SymbolOrigin.Parameter, start, parameter.Name));
 
             if (parameter.Default is Literal { Kind: LiteralKind.Null })
             {
@@ -239,7 +297,7 @@ public sealed partial class SymbolicExecutor
                 {
                     var none = start.Copy();
                     Set(none, parameter.Name, SymNull.Value);
-                    none.Facts = none.Facts.Add($"`{parameter.Name}` is {NullWord}");
+                    none.Facts = none.Facts.Add($"{Named(parameter.Name)} is {NullWord}");
                     none.NullParameters = none.NullParameters.Add(parameter.Name);
                     return none;
                 }).ToList();
@@ -258,6 +316,15 @@ public sealed partial class SymbolicExecutor
 
     private string TrueWord => IsPython ? "True" : "true";
 
+    /// <summary>The function's parameters and variables declared as C or C++ pointers - their type ends in a star - worked out once.</summary>
+    private IReadOnlySet<string> DeclaredPointers => _declaredPointers ??= _language is SourceLanguage.C or SourceLanguage.Cpp
+        ? _graph.Function.Parameters.Where(parameter => parameter.Type.Name.EndsWith('*')).Select(parameter => parameter.Name)
+            .Concat(IrWalk.Statements(_graph.Function.Body).OfType<Declare>().Where(declared => declared.Type.Name.EndsWith('*')).Select(declared => declared.Variable))
+            .ToHashSet(StringComparer.Ordinal)
+        : new HashSet<string>();
+
+    private IReadOnlySet<string>? _declaredPointers;
+
     private string FalseWord => IsPython ? "False" : "false";
 
     private void Run(Path path)
@@ -274,7 +341,7 @@ public sealed partial class SymbolicExecutor
 
             while (path.Instruction < block.Instructions.Count)
             {
-                if (++_steps > MostSteps || _clock.Elapsed > MostTime)
+                if (++_steps > MostSteps || Work >= MostWork || OutOfTime())
                 {
                     _report.Complete = false;
                     return;
@@ -322,6 +389,7 @@ public sealed partial class SymbolicExecutor
 
                     case Raise raise:
                         if (raise.Exception is { } thrown) Evaluate(thrown, next);
+                        if (KeepsProofs && raise.Exception is Opaque { What: "AssertionError" }) AssertionFailed(next, raise.Span);
                         if (block.ExceptionTargets.Count == 0)
                             End(next, next.Constraints, EndKind.Raises, null, raise.Exception switch
                             {
@@ -358,6 +426,7 @@ public sealed partial class SymbolicExecutor
     private void Fork(Path path, ChoiceNeeded choice)
     {
         var item = Unfollowed(choice.Test ?? choice.At, choice.Condition, path);
+        if (KeepsProofs && Undecides(choice.Condition)) path.UnfollowedTest ??= Quote(choice.Test ?? choice.At);
 
         foreach (var holds in new[] { false, true })
         {
@@ -519,6 +588,7 @@ public sealed partial class SymbolicExecutor
 
         var condition = Truth(branch.Condition, path);
         var item = Unfollowed(branch.Condition, condition, path);
+        if (KeepsProofs && Undecides(condition)) path.UnfollowedTest ??= Quote(branch.Condition);
         Follow(path, block.Id, branch.WhenFalse, condition.Not(), item?.Taken(false));
         Follow(path, block.Id, branch.WhenTrue, condition, item?.Taken(true));
     }
@@ -527,6 +597,8 @@ public sealed partial class SymbolicExecutor
     {
         var cases = condition.Cases(MostCases);
         var loopDecides = _graph.Blocks[from].IsLoopHead && condition is not Known;
+        var assertion = KeepsProofs ? AssertionFailingAt(target) : null;
+        if (assertion is not null && cases is { Count: 0 }) RuledOut(assertion, path, [], byTheCodeAlone: true);
 
         foreach (var @case in cases ?? [[]])
         {
@@ -535,7 +607,13 @@ public sealed partial class SymbolicExecutor
             if (unfollowed is not null) next.Unfollowed = next.Unfollowed.Add(unfollowed);
             if (cases is null) next.Approximated = true;
             if (loopDecides) next.ThroughLoop = true;
-            if (Constrain(next, @case, decided: true) && Enter(next, from, target)) _pending.Push(next);
+            if (!Constrain(next, @case, decided: true))
+            {
+                if (assertion is not null) RuledOut(assertion, path, @case, byTheCodeAlone: @case.Any(c => c.Constant == false));
+                continue;
+            }
+
+            if (Enter(next, from, target)) _pending.Push(next);
         }
     }
 
@@ -621,6 +699,7 @@ public sealed partial class SymbolicExecutor
     {
         if (constraints.Count == 0) return new SolverResult(Verdict.Satisfiable, new Dictionary<int, Rational>());
 
+        _constraintsAsked += constraints.Count;
         var key = string.Join(" & ", constraints.Select(c => c.ToString()).Order(StringComparer.Ordinal));
         if (!_solved.TryGetValue(key, out var result))
         {
@@ -744,11 +823,18 @@ public sealed partial class SymbolicExecutor
     /// The witness in the program's own terms, naming only what matters: the symbols in the failing case and in the
     /// branch decisions that led here, and those tied to them by the path's constraints.
     /// </summary>
+    /// <remarks>
+    /// It is complete when its values are all the way turns on: no test on it was decided by what a call gave back or a
+    /// value not a parameter, no item of a list it tested is left unfollowed, each fact of it is a parameter's being
+    /// nothing, and each symbol that matters is a parameter's or what is typed - one value for each - or is worked out
+    /// exactly from those.
+    /// </remarks>
     private Witness Describe(IReadOnlyDictionary<int, Rational> model, Path path, IEnumerable<Constraint> failing)
     {
         var facts = new List<string>(path.Facts);
         var values = path.NullParameters.Select(name => new WitnessValue(name, null, WitnessKind.Nothing, Rational.Zero)).ToList();
         var relevant = failing.Concat(path.Decisions).SelectMany(c => c.Term.Symbols).ToHashSet();
+        var complete = !path.OutsideDecided && path.Unfollowed.IsEmpty && path.Facts.Count == path.NullParameters.Count;
 
         for (var grew = true; grew;)
         {
@@ -772,6 +858,7 @@ public sealed partial class SymbolicExecutor
             var fact = symbol.Origin switch
             {
                 SymbolOrigin.Parameter or SymbolOrigin.Outside or SymbolOrigin.Input => $"{symbol.Describes} is {value}",
+                SymbolOrigin.Flag when symbol.TestsAPointer => $"{symbol.Describes} is {(value.IsZero ? NullWord : $"not {NullWord}")}",
                 SymbolOrigin.Flag => $"{symbol.Describes} is {(value.IsZero ? FalseWord : TrueWord)}",
                 SymbolOrigin.Length when value.IsZero => $"{symbol.Describes} is empty",
                 SymbolOrigin.Length => $"{symbol.Describes} has {value} {(value == Rational.One ? "item" : "items")}",
@@ -786,16 +873,22 @@ public sealed partial class SymbolicExecutor
             {
                 SymbolOrigin.Length => WitnessKind.Items,
                 SymbolOrigin.TextLength => WitnessKind.Characters,
+                // A pointer that must be NULL is an input a run can be given, as a parameter that must be null is; one that
+                // must point at something says nothing of what.
+                SymbolOrigin.Flag when symbol.TestsAPointer => value.IsZero ? WitnessKind.Nothing : (WitnessKind?)null,
                 SymbolOrigin.Flag => WitnessKind.Truth,
                 SymbolOrigin.Parameter or SymbolOrigin.Input => symbol.IsWhole ? WitnessKind.WholeNumber : WitnessKind.Number,
                 _ => (WitnessKind?)null,
             };
 
-            if (kind is { } known && (symbol.TypedAt is not null || symbol.Variable is { } variable && IsParameter(variable)) &&
-                !values.Any(v => v.Parameter == symbol.Variable && v.TypedAt == symbol.TypedAt))
-                values.Add(new WitnessValue(symbol.TypedAt is null ? symbol.Variable : null, symbol.TypedAt, known, value));
+            var given = kind is not null && (symbol.TypedAt is not null || symbol.Variable is { } variable && IsParameter(variable));
+            var alreadyGiven = values.Any(v => v.Parameter == symbol.Variable && v.TypedAt == symbol.TypedAt);
+            if (given && !alreadyGiven) values.Add(new WitnessValue(symbol.TypedAt is null ? symbol.Variable : null, symbol.TypedAt, kind!.Value, value));
+
+            // A value worked out exactly from the others needs none of its own; anything else needs one, and only one.
+            if (symbol.Origin != SymbolOrigin.Derived && (!given || alreadyGiven)) complete = false;
         }
 
-        return new Witness(facts.Take(4).ToList(), values);
+        return new Witness(facts.Take(4).ToList(), values, complete);
     }
 }

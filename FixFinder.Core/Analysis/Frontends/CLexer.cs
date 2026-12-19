@@ -254,7 +254,7 @@ internal sealed class CLexer(string source, bool cpp)
             return new CToken(CTokenKind.Punctuator, punctuator, line, column, _line, Column);
         }
 
-        Problem ??= $"line {line}: FixFinder cannot read the character '{c}'";
+        Problem ??= $"line {line}: Axiom cannot read the character '{c}'";
         _at++;
         return new CToken(CTokenKind.Punctuator, c.ToString(), line, column, _line, Column);
     }

@@ -104,7 +104,7 @@ internal static class PowerShellGuides
                 "Every PowerShell variable's name starts with $. Without it, PowerShell takes the name for a command - a cmdlet, a function " +
                 "or a program - looks for one called that, and finds none.",
                 CarriesOn,
-                "Put the $ before the variable's name: $total = ....",
+                "Put the $ before the variable's name.",
                 """
                 $marks = @(70, 80)
                 $total = ($marks | Measure-Object -Sum).Sum
@@ -132,7 +132,7 @@ internal static class PowerShellGuides
         Printed("InvokeMethodOnNull", null,
             "A method was called on a variable that holds $null - nothing - because it was never given a value, or was given what a command " +
             "returned when it found nothing.",
-            "Check the variable holds something before calling a method on it: if ($null -ne $name) { ... }.",
+            "Check the variable holds something before calling a method on it, with $null -ne before it in an if.",
             """
             $name = $null
             if ($null -ne $name) {
@@ -153,7 +153,8 @@ internal static class PowerShellGuides
 
         Printed("InvalidCastFromStringToInteger", null,
             "Text that is not a number was used as one - by [int], or by + with a number on its left, which turns the right into a number too.",
-            "Check text is a number before using it as one: $typed -as [int] gives $null when it is not. Put a number into text with \"$total marks\".",
+            "Check text is a number before using it as one: -as [int] gives $null when it is not. Put a number into text inside double " +
+            "quotes, with $ before its name.",
             """
             $typed = "twenty"
             $age = $typed -as [int]

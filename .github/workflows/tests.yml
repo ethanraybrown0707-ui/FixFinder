@@ -5,12 +5,14 @@
 # handling, DPAPI - only exists here. The runner image also ships Visual Studio, a JDK and
 # Python, so the C, C++, Java and Python paths are genuinely exercised rather than skipped.
 #
-# FixFinder.Tests and the Core project it references are what is tested. The two windows - FixFinder
-# and FixFinder Learn, which are WPF and have no tests of their own - are built too, so a change that
-# stops either compiling is caught here rather than by the next person to open it.
+# FixFinder.Tests and the Core project it references are what is tested. FixFinder's window - WPF,
+# with no tests of its own - is built too, so a change that stops it compiling is caught here rather
+# than by the next person to open it.
 #
 # Scala and OCaml have jobs of their own, each with its toolchain installed for it: the runner image
-# has neither, and this repository's own computer cannot run OCaml at all.
+# has neither, and this repository's own computer cannot run OCaml at all. Erlang/OTP and Elixir,
+# which the runner image does not have either, are installed in the main job, so that every test
+# with an Erlang or Elixir program in it runs with the rest.
 
 name: tests
 
@@ -32,10 +34,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # 8 is what the projects target. 10 is what runs a lone Program.cs with `dotnet run`, which is
-      # how FixFinder launches a single C# file - without it the live C# construct cases return early
-      # and count as passes. With both installed, 10 does the building; it builds net8.0 as before.
-      - name: Set up .NET 8 and 10
+      # 10 is what the projects target, and what runs a lone Program.cs with `dotnet run`, which is
+      # how FixFinder launches a single C# file. 8 runs the programs the tests write that target
+      # net8.0, as a student's project might.
+      - name: Set up .NET 10 and 8
         uses: actions/setup-dotnet@v6
         with:
           dotnet-version: |
@@ -59,10 +61,8 @@ jobs:
       - name: Build the command line
         run: dotnet build FixFinder.Cli/FixFinder.Cli.csproj -c Release --nologo
 
-      - name: Build the two windows, FixFinder and FixFinder Learn
-        run: |
-          dotnet build FixFinder.Gui/FixFinder.Gui.csproj -c Release --nologo
-          dotnet build FixFinder.Learn/FixFinder.Learn.csproj -c Release --nologo
+      - name: Build FixFinder's window
+        run: dotnet build FixFinder.Gui/FixFinder.Gui.csproj -c Release --nologo
 
       # JUnit and Lombok for the tests that use them, from Maven Central and checked against its SHA-1s - the script says why.
       - name: Fetch JUnit and Lombok for the tests that use them
@@ -108,6 +108,43 @@ jobs:
         run: |
           npm install --global --no-fund --no-audit typescript@7.0.2
           if ($LASTEXITCODE -ne 0) { throw "npm could not install TypeScript 7.0.2" }
+
+      # The proofs ask an installed SMT solver the same questions Axiom's own solver answers, and the tests check that the two
+      # agree; no runner image has one, and without it those tests return early. Z3's own release for Windows, checked
+      # against the SHA-256 digest GitHub publishes for it, is unpacked and its bin folder put on PATH, where Axiom looks for z3.
+      - name: Install Z3 5.5.0 for the tests that ask an SMT solver
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "z3-5.5.0-x64-win.zip"
+          Invoke-WebRequest -Uri "https://github.com/Z3Prover/z3/releases/download/z3-5.5.0/z3-5.5.0-x64-win.zip" -OutFile $archive
+          $digest = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -ne "973a2821a7df4e4f2df78ca689f8380cad98a7a119f4449f80aa141d6001ee5a") { throw "Z3's archive has SHA-256 $digest, not the published one" }
+          $unpacked = Join-Path $env:RUNNER_TEMP "z3"
+          Expand-Archive -Path $archive -DestinationPath $unpacked
+          Join-Path $unpacked "z3-5.5.0-x64-win\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+
+      # Erlang's and Elixir's tests - what erlc, erl and elixir really say, the fixes compiled and run, and a missing value
+      # followed back in a copy of the program - need Erlang/OTP and Elixir, which no runner image has. Without them, those
+      # tests return early. These are the versions the tests' expected texts were measured with, installed by the Erlang
+      # Ecosystem Foundation's own action; strict, so a version it cannot find fails here rather than another being used.
+      - name: Set up Erlang/OTP 29.0.6 and Elixir 1.20.4
+        uses: erlef/setup-beam@v1.24.1
+        with:
+          otp-version: '29.0.6'
+          elixir-version: '1.20.4'
+          version-type: strict
+
+      # The action names the folders it installed into, each with a bin folder. Both go on PATH, where FixFinder looks for
+      # erl, erlc and elixir, as a terminal would find them.
+      - name: Put Erlang and Elixir on PATH for the steps after
+        shell: pwsh
+        run: |
+          foreach ($installed in @{ Erlang = $env:INSTALL_DIR_FOR_OTP; Elixir = $env:INSTALL_DIR_FOR_ELIXIR }.GetEnumerator()) {
+            if (-not $installed.Value) { throw "setup-beam did not say where it installed $($installed.Key)" }
+            $bin = Join-Path $installed.Value "bin"
+            if (-not (Test-Path $bin)) { throw "$($installed.Key) has no bin folder at $bin" }
+            $bin | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          }
 
       # No network access is needed or wanted: searches run against recorded responses through a
       # handler that throws on anything unrecorded, so a test cannot quietly reach the internet.
@@ -167,7 +204,7 @@ jobs:
         run: |
           # Several tests return early when a compiler is missing, so it is worth recording what
           # was actually available - a green run with everything skipped is not a green run.
-          foreach ($tool in 'dotnet', 'python', 'javac', 'java', 'gcc', 'clang', 'node', 'go') {
+          foreach ($tool in 'dotnet', 'python', 'javac', 'java', 'gcc', 'clang', 'node', 'go', 'erl', 'erlc', 'elixir') {
             $found = (Get-Command $tool -ErrorAction SilentlyContinue).Source
             Write-Host ("{0,-8} {1}" -f $tool, $(if ($found) { $found } else { 'not present' }))
           }
@@ -181,6 +218,17 @@ jobs:
             Write-Host ("{0,-8} {1}" -f 'go ver', (& go version))
           }
 
+          # Erlang's and Elixir's versions decide their wording - what erlc warns of, how elixir says an error - and so what
+          # their tests expect.
+          if (Get-Command erl -ErrorAction SilentlyContinue) {
+            $otpVersion = Get-ChildItem (Split-Path (Split-Path (Get-Command erl).Source)) -Recurse -Filter OTP_VERSION -ErrorAction SilentlyContinue |
+                          Select-Object -First 1 | Get-Content
+            Write-Host ("{0,-8} {1}" -f 'otp ver', $otpVersion)
+          }
+          if (Get-Command elixir -ErrorAction SilentlyContinue) {
+            Write-Host ("{0,-8} {1}" -f 'elixir', ((& elixir --version) -join ' '))
+          }
+
           # The SDK that `dotnet` resolves to decides whether a lone .cs file can be run at all.
           if (Get-Command dotnet -ErrorAction SilentlyContinue) {
             Write-Host ("{0,-8} {1}" -f 'sdk ver', (& dotnet --version))
@@ -191,6 +239,13 @@ jobs:
             Write-Host ("{0,-8} {1}" -f 'tsc', (& tsc --version))
           } else {
             Write-Host ("{0,-8} {1}" -f 'tsc', 'not present')
+          }
+
+          # The tests that check Axiom's solver against an installed one run with the Z3 installed for them.
+          if (Get-Command z3 -ErrorAction SilentlyContinue) {
+            Write-Host ("{0,-8} {1}" -f 'z3', (& z3 --version))
+          } else {
+            Write-Host ("{0,-8} {1}" -f 'z3', 'not present')
           }
 
           # The tests of pytest files run with the pytest installed for them; without it they return early.
@@ -226,10 +281,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Set up Java ${{ matrix.java }}
         uses: actions/setup-java@v6
@@ -270,10 +325,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       # Java 21, which the Scala tests were written and run against; FixFinder runs Scala CLI with the JDK whose javac is on PATH.
       - name: Set up Java 21
@@ -281,6 +336,24 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+
+      # The Scala CLI setup unpacks the Coursier it downloads with unzip, which the runner image of 2026-12-07 no longer
+      # has on PATH, nor in Git's usr\bin. The setup calls it one way only - unzip -j <zip> cs-x86_64-pc-win32.exe -d
+      # <folder> - so an unzip.cmd in a folder of its own does that with Windows' own tar, and refuses any other call.
+      - name: Put an unzip on PATH
+        shell: pwsh
+        run: |
+          if (Get-Command unzip -ErrorAction SilentlyContinue) { return }
+          $unzipFolder = Join-Path $env:RUNNER_TEMP "unzip"
+          New-Item -ItemType Directory -Force $unzipFolder | Out-Null
+          @(
+            '@echo off'
+            'if not "%~1"=="-j" (echo unzip.cmd only takes: -j zip file -d folder & exit /b 2)'
+            'if not "%~4"=="-d" (echo unzip.cmd only takes: -j zip file -d folder & exit /b 2)'
+            'if not exist "%~5" mkdir "%~5"'
+            '"%SystemRoot%\System32\tar.exe" -xf "%~2" -C "%~5" "%~3"'
+          ) | Set-Content -Path (Join-Path $unzipFolder "unzip.cmd") -Encoding ascii
+          $unzipFolder | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Set up Scala CLI 1.15.0
         uses: VirtusLab/scala-cli-setup@v1.17.1
@@ -305,7 +378,7 @@ jobs:
         run: >
           dotnet test FixFinder.Tests/FixFinder.Tests.csproj -c Release --no-build --nologo
           --verbosity normal
-          --filter "FullyQualifiedName~Scala|FullyQualifiedName~Sbt|FullyQualifiedName~LessonLive"
+          --filter "FullyQualifiedName~Scala|FullyQualifiedName~Sbt"
 
       - name: Report which Scala the tests had
         if: always()
@@ -317,7 +390,7 @@ jobs:
             ForEach-Object { "{0,-22} {1}" -f $_.Name, ((Get-ChildItem $_.FullName -Directory | Select-Object -ExpandProperty Name) -join ", ") }
 
   # OCaml's tests: its compiler's real errors and warnings, its programs' real exceptions, the fixes compiled with ocamlc,
-  # every example a guide shows, and every lesson's programs - on an OCaml installed by opam, as a student on Windows would
+  # and every example a guide shows - on an OCaml installed by opam, as a student on Windows would
   # install one. The switch's own PATH is handed to the steps after, so ocamlc and ocamlrun are found as a terminal finds them.
   ocaml:
     name: OCaml
@@ -326,10 +399,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Set up .NET 8
+      - name: Set up .NET 10
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
 
       - name: Set up OCaml 5
         uses: ocaml/setup-ocaml@v3
@@ -354,7 +427,7 @@ jobs:
           dotnet test FixFinder.Tests/FixFinder.Tests.csproj -c Release --no-build --nologo
           --verbosity normal
           --logger "console;verbosity=detailed"
-          --filter "FullyQualifiedName~OCaml|FullyQualifiedName~LessonLive"
+          --filter "FullyQualifiedName~OCaml"
 
       - name: Report which OCaml the tests had
         if: always()

@@ -24,6 +24,12 @@ public sealed class ConstraintSolver
 
     public int MostPivots { get; init; } = 500;
 
+    /// <summary>
+    /// The work this solver has done: the constraints of every system it has tried, counted again for each branch it took.
+    /// A count, the same on any computer, for a search to limit its work by.
+    /// </summary>
+    public long ConstraintsWorkedOn { get; private set; }
+
     public SolverResult Check(IReadOnlyList<Constraint> constraints, Func<int, bool> isWhole)
     {
         var branches = 0;
@@ -33,6 +39,7 @@ public sealed class ConstraintSolver
     private SolverResult Search(IReadOnlyList<Constraint> constraints, Func<int, bool> isWhole, ref int branches)
     {
         if (++branches > MostBranches) return SolverResult.Unknown;
+        ConstraintsWorkedOn += constraints.Count;
 
         foreach (var constraint in constraints)
             if (constraint.Constant == false) return SolverResult.Unsatisfiable;

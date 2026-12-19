@@ -2,7 +2,7 @@
 setlocal
 
 set "SCRIPT_DIR=%~dp0"
-set "DLL_PATH=%SCRIPT_DIR%FixFinder.Gui\bin\Debug\net8.0-windows\FixFinder.Gui.dll"
+set "DLL_PATH=%SCRIPT_DIR%FixFinder.Gui\bin\Debug\net10.0-windows\FixFinder.Gui.dll"
 
 if not exist "%DLL_PATH%" (
     echo.

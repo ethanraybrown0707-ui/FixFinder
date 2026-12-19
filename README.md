@@ -1,29 +1,33 @@
-# FixFinder
+# Axiom
 
 [![tests](https://github.com/ethanraybrown0707-ui/FixFinder/actions/workflows/tests.yml/badge.svg)](https://github.com/ethanraybrown0707-ui/FixFinder/actions/workflows/tests.yml)
 [![test count](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fethanraybrown0707-ui%2FFixFinder%2Fmain%2F.github%2Fbadges%2Ftests.json)](https://github.com/ethanraybrown0707-ui/FixFinder/actions/workflows/tests.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 
-FixFinder checks a program's **syntax and logic at the same time** and explains every mistake it finds, this program
-first: what happened and on which line, its cause in this program, the most likely fix and how sure FixFinder is of it,
-the exact code to change, why FixFinder thinks so - and only then what this kind of mistake is in general.
+Axiom was called FixFinder until version 6.3. Its code, its projects and this repository keep that name.
+
+Axiom checks a program's **syntax and logic at the same time** and explains every mistake it finds, this program
+first: what happened and on which line, its cause in this program, the most likely fix and how sure Axiom is of it,
+the exact code to change, why Axiom thinks so - and only then what this kind of mistake is in general.
 
 There is no AI in it. Every check is ordinary code you can read: compiler and interpreter output, rules that work a fix
 out from an error message, patterns that recognise mistakes in the code itself, and a search that tries small changes
-until the program prints what it should. FixFinder changes none of your code unless you press **Apply this fix** on a
+until the program prints what it should. Axiom changes none of your code unless you press **Apply this fix** on a
 finding, and it offers that only for a small fix it is certain of - one that made a copy of the program print what you
 said it should - keeping the file as it was first. The only other thing it writes into a project is what restoring the
 project's libraries writes, when you turn that on.
 
 ## Using it
 
-1. **Choose a program.** Drop the file on the window, or press **File…** and pick it, and it is checked straight away, as
-   the language its name says - `.py` as Python, `.java` as Java, and so on; a file whose name says no language FixFinder
-   checks is run as its kind of file is run. **Check again** checks it again after a change. When the file is hard to find,
-   press **Paste code**, paste the program's code into the box and press **Check this code**: its language is worked out
-   from what only that language writes - `System.out.println`, `#include <iostream>`, a `def` line ending in `:` - and
-   when the code shows no language more than another, FixFinder asks for it in the box beside the button rather than
-   guessing. **Folder…** checks every program in a folder.
+1. **Choose a program.** On the **Overview**, drop the file on the window, or press **File…** and pick it, and it is
+   analysed straight away, as the language its name says - `.py` as Python, `.java` as Java, and so on; a file whose name
+   says no language Axiom checks is run as its kind of file is run. Its page opens, under **Projects**, and
+   **Re-analyse**, at its top, analyses it again after a change. When the file is hard to find, press **Paste code**,
+   paste the program's code into the box and press **Analyse this code**: its language is worked out from what only that
+   language writes - `System.out.println`, `#include <iostream>`, a `def` line ending in `:` - and when the code shows no
+   language more than another, Axiom asks for it in the box beside the button rather than guessing. **Folder…**, or a
+   folder dropped on the window, analyses every program in a folder, and **Clone…** clones a git repository and then
+   analyses its folder. How far an analysis goes is the **Analysis mode** beside them - see *The pages*, below.
 2. **Both checks run at once.** The program is compiled if it needs to be, and run, while its code is read for logic
    mistakes. Which version of its language it needs is worked out from its project and its own code - there is nothing
    to choose.
@@ -34,11 +38,14 @@ project's libraries writes, when you turn that on.
    every problem, or only the errors, warnings or suggestions. **Efficiency** lists ways the program could do less work
    as its data grows - none of them is a mistake. Every finding is explained for someone new to programming, in plain
    words, and always in the same order, this program first: the **summary**; the **cause**, in the program's own names
-   and lines; the **most likely fix**, with its **fix confidence** - how sure FixFinder is of the change, which is not
-   how sure it is of the finding; the exact code to change; **why FixFinder thinks this**, as a list of what it saw, each
-   marked - with, for a Python program that stopped, or a Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby,
-   Perl or Rust program that stopped on a missing value, a **variable timeline** of what each variable held, line by
-   line; and then
+   and lines; the **most likely fix**, with its **fix confidence** - how sure Axiom is of the change, which is not
+   how sure it is of the finding - said in the program's own names too: when no change was worked out for the code
+   and the fix is general advice for the kind of mistake, it follows the line it is for, as written - *Line 2 is
+   `print(grades[2])`.* - and the advice itself names nothing the program may not have (a test checks that no guide's
+   fix writes, as code, a name its example made up); the exact code to change; **why Axiom thinks this**, as a list
+   of what it saw, each marked - with, for a Python program that stopped, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua,
+   Ruby, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null,
+   a **variable timeline** of what each variable held, line by line; and then
    **Learn more** - what this kind of mistake is, why it matters, and **step by step**: the file and line to go to, with
    the code on it, what happened there, making the change and checking it again. Where the language said something about it,
    **what it said** is shown as it said it, with how to read a message of that kind, part by part; the programming words
@@ -49,17 +56,16 @@ project's libraries writes, when you turn that on.
    it, shows the corrected code with each finding straight away, for when the fix is what is wanted. The explanations are
    the same in both, a finding's own Show and Hide still work, and the choice is kept for next time. Under the lines a
    fix changes, **Apply this fix** writes it into the file - offered after a full check of a program chosen as a
-   file, and only for a fix FixFinder is certain of, which its **Fix confidence** says only when a copy of the
+   file, and only for a fix Axiom is certain of, which its **Fix confidence** says only when a copy of the
    program with it printed what you said the program should print, under **Input and expected output** - running
    without the error is only likely, as the program may still go wrong after it - and that takes out 3 lines or fewer
    and puts in 3 or fewer. Not for pasted code or a notebook, nor for a change that only stops the failure.
    The file is written as the copy that worked was, with its own line endings; first, the file as it was is kept in
-   FixFinder's data folder, under `backups\fixes`, and a file changed since the check began is left alone. The program
+   Axiom's data folder, under `backups\fixes`, and a file changed since the check began is left alone. The program
    is then checked again, and the notes say what was applied and where the old file is kept. Under it, the idea
-   behind the mistake is named and spelled out, with the finding's **problem code** - **Learn about this** opens it in
-   [FixFinder Learn](#fixfinder-learn). **More detail** holds how it was found, the lines that decide it, how the fix
-   was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow, and
-   **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
+   behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, what
+   calls the function it is in, how the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow,
+   and in the official Python, Microsoft and Java documentation, and **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
    and **Save report…** saves the whole report as a web page to keep, print or hand in: every finding with all the window
    shows of it, the notes, how the program was built and run, what it printed, and how this check compares with the last
    one. The page holds everything it shows, runs no script and fetches nothing, so it opens the same on any computer;
@@ -69,8 +75,8 @@ project's libraries writes, when you turn that on.
    or **Still there**. A finding is known again by what it is, its file and the code of its line, so lines put in above it
    leave it the same finding, and changing its line fixes it or makes it another. A crash or a wrong answer is found only
    by running the program, so when it did not run this time, those found last time are said not to have been looked
-   for, rather than fixed. FixFinder's history keeps a fingerprint of each finding - a hash, never the code - so the fixed
-   ones are named only for a check made since FixFinder was opened; after that, they are counted.
+   for, rather than fixed. Axiom's history keeps a fingerprint of each finding - a hash, never the code - so the fixed
+   ones are named only for a check made since Axiom was opened; after that, they are counted.
    A finding still there says, when its mark is pointed at, how many checks in a row have found it, from the history -
    *Found by each of the last 4 checks of this program, since 2 days ago* - a check in which the program did not run
    neither counting for a crash nor ending its row; and once a program has been checked three times, the report gives
@@ -78,32 +84,32 @@ project's libraries writes, when you turn that on.
    oldest first: 7, 5, 5, 3, 2.* The saved report says both.
    A kind of mistake this check found that you keep making is said too - one made three times or more in the last 30
    days, or in another program as well as this one - at most three, those made most often first, with the habit that
-   stops it and its lesson in FixFinder Learn: *Where a statement ends has turned up 4 times in this program in the
+   stops it: *Where a statement ends has turned up 4 times in this program in the
    last 30 days. What stops it: End each statement with its semicolon as you finish typing it...* A mistake counts
    once however many checks found it - the same unfixed `;` seen by five checks is one - while a `;` missed on another
    line, or missed again after it was put right, is another. Small slips are each given their kind: an unclosed
    bracket or quote, a missing `;`, `:` or `}`, a name in the wrong case or misspelt, `=` where `==` was meant. For
-   this the history keeps the idea behind each finding, as FixFinder Learn names it, never the finding or its code; a
+   this the history keeps the idea behind each finding - `OFFBYONE`, `DIVZERO` - never the finding or its code; a
    mistake taught only as reading what went wrong is not said, and the saved report says it under *What keeps turning
    up*.
    The report also gives the code's **health**, out of 100: 100 with no problem found, and less for each problem - an
-   error 20, 15 or 10, a warning 8, 6 or 4, and a suggestion 2, 2 or 1, as FixFinder is certain of it, thinks it likely
+   error 20, 15 or 10, a warning 8, 6 or 4, and a suggestion 2, 2 or 1, as Axiom is certain of it, thinks it likely
    or thinks it possible - never below 0, with efficiency findings taking nothing off, and with what each kind took
-   off: *Health 67 out of 100: 1 error FixFinder is certain of took off 20; 2 warnings FixFinder thinks likely took off
-   12, 6 each; 1 suggestion FixFinder thinks possible took off 1.* The points are FixFinder's own choice, not worked out
+   off: *Health 67 out of 100: 1 error Axiom is certain of took off 20; 2 warnings Axiom thinks likely took off
+   12, 6 each; 1 suggestion Axiom thinks possible took off 1.* The points are Axiom's own choice, not worked out
    from any study of programs. They follow what each severity means: an error - the program fails, or gives the wrong
    answer - takes off most, a warning - it works, but not reliably, or not as intended - two fifths of that, and a
    suggestion - it works, and there is a better way - a tenth; a finding thought likely takes off three quarters of
    what a certain one does and one thought possible half, rounded to whole points; five certain errors take a program
    to 0. It is given after a full check, not when the code is only read again on a save, and in the saved report and
    on the command line, as a `health:` line, too.
-5. **Keep working on it.** Once a program chosen as a file has been checked, FixFinder reads its code again every time it
+5. **Keep working on it.** Once a program chosen as a file has been checked, Axiom reads its code again every time it
    is saved - the logic patterns and every analysis - and updates the report. It does not compile or run the program
-   then, and the report says so; press **Check again** to do that. Code that does not read as its language at all is
+   then, and the report says so; press **Re-analyse** to do that. Code that does not read as its language at all is
    noted rather than reported as having no mistakes.
 
-**Restoring a project's libraries** is off unless you turn it on, in **Settings**, under **Advanced** and then
-**Libraries**: **Never restore them** - the choice for anybody who has not made one - **Ask me each time**, or **Restore
+**Restoring a project's libraries** is off unless you turn it on, in **Settings**, under **Analysis**, as **Libraries a
+project names that are not here**: **Never restore them** - the choice for anybody who has not made one - **Ask me each time**, or **Restore
 them without asking**. A check itself never downloads anything. When it is on, and the project's `requirements.txt`,
 `package.json`, `go.mod` or `pubspec.yaml` - in the program's folder, or one above it up to the project's own - names
 libraries that are not on this computer, they are restored before the program is checked, with the project's own tool.
@@ -122,85 +128,132 @@ failed is left in place, and used from then on, as it can still use what the Pyt
 folder's check, each project is asked about once. From the command line, `--restore never|ask|auto` chooses for one
 check, and `ask` with nobody at the terminal to answer - an editor running it - downloads nothing. A Ruby `Gemfile` is
 not restored, as `bundle install` would put the gems into the Ruby on this computer, for every program; nor are Rust's
-crates or C#'s NuGet packages, as FixFinder builds Rust with `rustc` and C# with `csc`, which would not use them; nor
+crates or C#'s NuGet packages, as Axiom builds Rust with `rustc` and C# with `csc`, which would not use them; nor
 Maven, Gradle or Composer projects, as none of those tools was here to try it with.
 
 **Try these inputs**, under the notes, shows what each way through a program does: for a Python, Java or C# program
 whose first code - a Python or C# file's top-level code, a Java `main` or a C# `Main` - goes different ways on what is
-typed, FixFinder follows each way, works out answers that take it, and runs the program with each - as the check runs
-it, in its own folder, a Java or C# program once it has built - showing what each printed, and what stopped it. For
-`score = int(input())` and `if score >= 70` ... `elif score >= 50` the answers are 70, 50 and 0, and the three runs
-printed A, B and Fail; for `total // people`, people 0 stopped with ZeroDivisionError and -1 printed a share. A Java
-`main` that reads both with a Scanner's `nextInt()` and prints `total / people` gets the same two: 0 then 0 stopped with
-ArithmeticException: / by zero, and 0 then -1 printed `Each gets 0`. What is typed is what `input()`,
-`Console.ReadLine()` and a Scanner's or a reader's `next`, `nextInt`, `nextDouble`, `nextLine` or `readLine` give. It is
-closed until opened, and in a saved report and on the command line too. It is only for a program that asks all its
-questions in straight-line first code - asked in a loop, a branch or another function, an answer could go to the wrong
-question - and it is left out when nothing typed decides the way, or every input printed the same. A run Windows would
-not start, or one that asked for more than it was given, is left out as well.
+typed, Axiom follows each way, works out answers that take it, and runs the program with each - as the check runs it, in
+its own folder, a Java or C# program once it has built - showing what each printed, and what stopped it. For `score =
+int(input())` and `if score >= 70` ... `elif score >= 50` the answers are 70, 50 and 0, and the three runs printed A, B
+and Fail; for `total // people`, people 0 stopped with ZeroDivisionError and -1 printed a share. A Java `main` that
+reads both with a Scanner's `nextInt()` and prints `total / people` gets the same two: 0 then 0 stopped with
+ArithmeticException: / by zero, and 0 then -1 printed `Each gets 0`. Then it tries the edges between the ways: for each
+whole number of a way's answers, the one below it and the one above it, when the answers with it take another way - by
+the ways' own conditions - and are not tried already, at most 6. The grades are tried with 69 and 49 as well - *69 - one
+below 70, where the way changes* - which printed B and Fail; and written `score > 70` where `>=` was meant, the way to A
+starts at 71, so 70 is tried as the edge one below it, and printed B - which is what shows the line out by one. What is
+typed is what `input()`, `Console.ReadLine()` and a Scanner's or a reader's `next`, `nextInt`, `nextDouble`, `nextLine`
+or `readLine` give. It is closed until opened, and in a saved report and on the command line too. It is only for a
+program that asks all its questions in straight-line first code - asked in a loop, a branch or another function, an
+answer could go to the wrong question - and it is left out when nothing typed decides the way, or every input printed
+the same. A run Windows would not start, or one that asked for more than it was given, is left out as well.
 
-**What the code looks like**, under the notes too, says which algorithm a function is written as, read from the shape of
-its code in Python, Java, JavaScript, C#, C, C++ and Go: a binary search, a linear search, a bubble sort, a selection
-sort, an insertion sort, a search for the largest or the smallest item, a reversal, a prime test, a leap-year test, a
-factorial, Euclid's greatest common divisor, the Fibonacci numbers, a merge of two lists in order, a test of whether a
-list is in order or a palindrome test, each said in the code's own names - a Java list's `get`, `set` and `equals` and a
-string's `charAt` read as an array's indexing and `==`, and `Collections.swap` as a swap, and said as they are written -
-with what that kind of code needs or costs - *`find` looks like a binary search: it keeps a range from `low` to `high`,
-looks at its middle, `mid`, compares `items[mid]` with what it looks for, and moves `low` or `high` past the middle,
-halving the range each time round. A binary search looks at no more than about log2(n) items of n, but finds what it
-looks for only in a list that is in order.* It is closed until opened, and in a saved report and on the command line, as
-`algorithm:` lines, too. In a Python or JavaScript program each one is tried as well, from a copy of its file's
-definitions alone, and in a Java program a static method over an `int[]`, a `List<Integer>` or an `ArrayList<Integer>` -
-or a `String`, for a palindrome test - from a small class compiled beside a copy of its file: a sort is called with 10
-lists of FixFinder's own - empty, of one item, in order, in reverse order, with repeats and below zero - and has to give
-each back as the same items in order, smallest or largest first; a search is called with 6 lists in order - a linear
-search with one out of order too - and every value in them and some that are not, and has to find each that is there and
-none that is not, a binary search that misses being tried again on the lists in reverse order, which it may be written
-for; a search for the largest or smallest is called with 9 lists, never empty - all below zero, all above zero, with
-repeats - and has to give back each one's largest, or smallest, item; and a prime test is called with every number from
-0 to 30, and has to say rightly which are prime - its first wrong answer shown with why, *4 is 2 times 2* - and a
-leap-year test, one asking whether 4 divides a year and whether 100 or 400 does, or one named for leap years asking
-whether 4 does, is called, when every answer it gives back is a yes or a no, with 10 years - 2024, 2023, 2000, 1900,
-2100, 2400, 1996, 2019, 1600 and 1800 - and has to say rightly which are leap years: *100 divides 1900 and 400 does not,
-so it is not a leap year* - and a factorial, a function of one number that multiplies a product by each number up to it,
-or gives back the number times itself called with one less, is called with every number from 1 to 10, and then 0, and
-has to give back each one's factorial: *Called with 0, `factorial` stopped with RecursionError: maximum recursion depth
-exceeded - but 0 factorial is 1, the product of no numbers at all.* - and a reversal, in place by swapping the items at
-the two ends of a list and moving in, or into a new list given back, is called with 10 lists - empty, of one item, of
-odd and even lengths, with repeats and below zero - and has to give each back in the opposite order: *Called with [1,
-2], `reverse` gave back [1, 2] - reversed, it is [2, 1].* - and Euclid's greatest common divisor of two numbers, taking
-the remainder of one divided by the other until there is none, is called with 10 pairs - each way round, with a divisor
-in common and with none, the same number twice, and with 0 - and has to give back the greatest number dividing both:
-*Called with 12 and 18, `gcd` gave 0 - but the greatest number dividing both 12 and 18 is 6.* - and the Fibonacci
-numbers, kept as a pair whose sum is the next, or worked out by calling itself with one less and two less, are called
-with every number from 1 to 10 and, as courses start them in different places, have to start as one of them does - 0 and
-1, 1 and 1, or 1 and 2 - and give back each after as the two before it added: *Called with 3, `fib` gave 4 - but it gave
-1 for 1 and 2 for 2, and each Fibonacci number is the two before it added, so it should be 3.* - and a merge of two
-lists in order, which compares the item it is at in each and puts one in a result while both have items left, is called
-with 11 pairs of lists in order - empty, of one item, one running out before the other either way round, with the same
-item in both and below zero - and has to give back every item of both, in order: *Called with [1] and [], `merge` gave
-back [] - [1] is left out; merged in order, it is [1].* - and a test of whether a list is in order, comparing each item
-with the next and saying no at the first pair its comparison calls out of order, is called with 12 lists - empty, of one
-item, in order, and out of order at the start, in the middle and at the very end - and has to say which are in order by
-that comparison of its own, > for never going down, >= for always going up: *Called with [2, 1], `is_sorted` gave True -
-but in it 2 is followed by 1, and 2 > 1 is what its own test calls out of order.* - and a palindrome test, comparing the
-letters at the two ends of a word in towards its middle and saying no at the first pair that differ, is called with 12
-words - of one letter up to seven, palindromes of odd and even lengths, and words that differ at their ends or only in
-towards the middle, the empty word left out, as whether it is one is a course's choice - and has to say which read the
-same backwards: *Called with 'ab', `is_palindrome` gave True - but 'ab' backwards is 'ba', so it is not a palindrome.* A
-call stopped by a position past the end of the word is wrong too; one stopped any other way - code written for a list it
-adds to, given a word - is not judged. What happened is said under it, and a list it gets wrong is a finding, certain as
-it was seen, with the shortest such list and what came back - *Called with [2, 1], `bubble` gave back [2, 1], which is
-not in order - in order it is [1, 2].* A Python or Java call still going after 2 seconds ends the trial, as does a
-JavaScript run still going after 10, and nothing is said of it; a JavaScript ES module is not tried. Recognising is not
-checking: code that looks like a binary search can still be a wrong one, which is what the logic checks look for. Code
-of a similar shape that is none of them - a times table, a count, a square root found by halving, the days in February
-worked out by the leap-year rule, a product of a list's items, a power, a product of every second number, a partition
-swapping from both ends, a rotation, a copy shifted by one, a least common multiple, a total of remainders, a number cut
-down by remainders alone, a sum of digits, a running total, a number doubled, a sum counted down, the items two lists
-have in common, the larger of each pair, two lists zipped together, a test for an item the same as the next, the
-position of the first drop, a test of the gaps between items, a word compared with another backwards, a count of the
-pairs in a word that differ, a test that every letter is the same as the next - is recognised as nothing.
+**What the code looks like**, under the notes too, says which algorithm a function is written as, read from the
+shape of its code in Python, Java, JavaScript, C#, C, C++ and Go: a binary search, a linear search, a bubble sort,
+a selection sort, an insertion sort, a search for the largest or the smallest item, a reversal, a prime test, a
+leap-year test, a factorial, Euclid's greatest common divisor, the Fibonacci numbers, a merge of two lists in
+order, a test of whether a list is in order, a palindrome test, an average or a test of whether a number is even or
+odd - those two by their names as well - each said in the code's own names - a Java list's `get`, `set` and
+`equals` and a string's `charAt` read as an array's indexing and `==`, and `Collections.swap` as a swap, and said
+as they are written - with what that kind of code needs or costs - *`find` looks like a binary search: it keeps a
+range from `low` to `high`, looks at its middle, `mid`, compares `items[mid]` with what it looks for, and moves
+`low` or `high` past the middle, halving the range each time round. A binary search looks at no more than about
+log2(n) items of n, but finds what it looks for only in a list that is in order.* It is closed until opened, and in
+a saved report and on the command line, as `algorithm:` lines, too. In a Python or JavaScript program each one is
+tried as well, from a copy of its file's definitions alone, and in a Java program a static method over an `int[]`,
+a `List<Integer>` or an `ArrayList<Integer>` - or a `String`, for a palindrome test - from a small class compiled
+beside a copy of its file: a sort is called with 10 lists of Axiom's own - empty, of one item, in order, in reverse
+order, with repeats and below zero - and has to give each back as the same items in order, smallest or largest
+first; a search is called with 6 lists in order - a linear search with one out of order too - and every value in
+them and some that are not, and has to find each that is there and none that is not, a binary search that misses
+being tried again on the lists in reverse order, which it may be written for; a search for the largest or smallest
+is called with 9 lists, never empty - all below zero, all above zero, with repeats - and has to give back each
+one's largest, or smallest, item; and a prime test is called with every number from 0 to 30, and has to say rightly
+which are prime - its first wrong answer shown with why, *4 is 2 times 2* - and a leap-year test, one asking
+whether 4 divides a year and whether 100 or 400 does, or one named for leap years asking whether 4 does, is called,
+when every answer it gives back is a yes or a no, with 10 years - 2024, 2023, 2000, 1900, 2100, 2400, 1996, 2019,
+1600 and 1800 - and has to say rightly which are leap years: *100 divides 1900 and 400 does not, so it is not a
+leap year* - and a factorial, a function of one number that multiplies a product by each number up to it, or gives
+back the number times itself called with one less, is called with every number from 1 to 10, and then 0, and has to
+give back each one's factorial: *Called with 0, `factorial` stopped with RecursionError: maximum recursion depth
+exceeded - but 0 factorial is 1, the product of no numbers at all.* - and a reversal, in place by swapping the
+items at the two ends of a list and moving in, or into a new list given back, is called with 10 lists - empty, of
+one item, of odd and even lengths, with repeats and below zero - and has to give each back in the opposite order:
+*Called with [1, 2], `reverse` gave back [1, 2] - reversed, it is [2, 1].* - and Euclid's greatest common divisor
+of two numbers, taking the remainder of one divided by the other until there is none, is called with 10 pairs -
+each way round, with a divisor in common and with none, the same number twice, and with 0 - and has to give back
+the greatest number dividing both: *Called with 12 and 18, `gcd` gave 0 - but the greatest number dividing both 12
+and 18 is 6.* - and the Fibonacci numbers, kept as a pair whose sum is the next, or worked out by calling itself
+with one less and two less, are called with every number from 1 to 10 and, as courses start them in different
+places, have to start as one of them does - 0 and 1, 1 and 1, or 1 and 2 - and give back each after as the two
+before it added: *Called with 3, `fib` gave 4 - but it gave 1 for 1 and 2 for 2, and each Fibonacci number is the
+two before it added, so it should be 3.* - and a merge of two lists in order, which compares the item it is at in
+each and puts one in a result while both have items left, is called with 11 pairs of lists in order - empty, of one
+item, one running out before the other either way round, with the same item in both and below zero - and has to
+give back every item of both, in order: *Called with [1] and [], `merge` gave back [] - [1] is left out; merged in
+order, it is [1].* - and a test of whether a list is in order, comparing each item with the next and saying no at
+the first pair its comparison calls out of order, is called with 12 lists - empty, of one item, in order, and out
+of order at the start, in the middle and at the very end - and has to say which are in order by that comparison of
+its own, > for never going down, >= for always going up: *Called with [2, 1], `is_sorted` gave True - but in it 2
+is followed by 1, and 2 > 1 is what its own test calls out of order.* - and a palindrome test, comparing the
+letters at the two ends of a word in towards its middle and saying no at the first pair that differ, is called with
+12 words - of one letter up to seven, palindromes of odd and even lengths, and words that differ at their ends or
+only in towards the middle, the empty word left out, as whether it is one is a course's choice - and has to say
+which read the same backwards: *Called with 'ab', `is_palindrome` gave True - but 'ab' backwards is 'ba', so it is
+not a palindrome.* A call stopped by a position past the end of the word is wrong too; one stopped any other way -
+code written for a list it adds to, given a word - is not judged. And an average - a function whose name says it
+gives one, with average, mean or avg among its words, but not a geometric, harmonic, weighted, moving or rolling
+mean, a median or a mode - of one list whose items it adds up, with `sum` in Python or a loop adding each to a
+total, is called with 7 lists, never empty - of one item and more, with averages with a fraction and without, below
+zero, and last the largest int with 1, whose total a Java int cannot hold - and has to give back each one's
+average, its items added up and divided by how many there are: *Called with [2, 4], `average_mark` gave 6 - the
+items added up, not divided by how many there are - but the average of [2, 4] is 3*, or, for one dividing whole
+numbers, *Called with [7, 8], `mean` gave 7 - the average with its fraction dropped - but the average of [7, 8] is
+7.5*, or, for a Java one keeping its total in an int, *Called with [2147483647, 1], `Stats.mean` gave -1073741824 -
+its total went past the largest an int holds, 2147483647, and wrapped round to -2147483648 - but the average of
+[2147483647, 1] is 1073741824.* A Java one is called only when it is declared to give back a `double` or a `float`;
+one declared to give back an `int` was written to give the whole number. And a test of whether a number is even, or
+odd - named for one, with even or odd among its words and not both, of one number whose remainder after dividing by
+2 it takes, every answer a yes or a no - is called with the numbers from 0 to 10 and from -1 to -5, and has to say
+rightly which are: *Called with -1, `isOdd` gave false - but -1 is odd, and in JavaScript -1 % 2 is -1, not 1.* In
+Java and JavaScript the remainder of a number below zero is below zero too, so an odd test of `n % 2 == 1` is wrong
+for every odd number below zero there, and right in Python, where -1 % 2 is 1. What happened is said under it, and
+a list it gets wrong is a finding, certain as it was seen, with the shortest such list and what came back - *Called
+with [2, 1], `bubble` gave back [2, 1], which is not in order - in order it is [1, 2].* A Python sort that gives
+every list back in order is called again with lists of 8, 16, 32, 64 and 128 items, in reverse order, already in
+order and shuffled - by a Fisher-Yates of a fixed seed, so the order is the same on every run - each item counting
+every comparison made with it, and the counts are said beside what its trials showed, with the formula of the
+length n they all fit - n(n-1)/2, (n-1)^2, n^2, n(n+1)/2, n-1, n or 2(n-1) - or else how many times as many the
+last doubling took: *Its comparisons counted, with lists in reverse order of 8, 16, 32, 64 and 128 items it
+compared items 28, 120, 496, 2,016 and 8,128 times - n(n-1)/2 each time, so 499,500 for 1,000 items and
+499,999,500,000 for 1,000,000 items if it keeps to it, with lists already in order 7, 15, 31, 63 and 127 times -
+n-1 each time, so 999 for 1,000 items and 999,999 for 1,000,000 items if it keeps to it, and with the same lengths
+shuffled in an order of Axiom's own 18, 86, 273, 1,017 and 3,754 times - about 3.7 times as many each time the list
+doubled.* Then Python's own `sorted` is counted on the same lists, the same way, and said after it - what a sort
+Python itself makes does with them: *Python's own sorted, given the same lists, compared items in reverse order 7,
+15, 31, 63 and 127 times - n-1 each time, ..., in order 7, 15, 31, 63 and 127 times - ..., and shuffled 15, 48,
+122, 303 and 743 times - about 2.5 times as many each time the list doubled.* sorted's counts are those of the
+Python that runs it: those are Python 3.13's, and Python 3.12, on GitHub's runner, made 14, 46, 120, 300 and 736
+for the same shuffled lists. They are the counts for those lists, not a proof for every list, and what a formula
+gives for 1,000 and 1,000,000 items is worked out from the formula, not counted. A Python linear or binary search
+the trials found right is counted the same way, looking in lists in order of 8 to 128 items for a value none of
+them holds, with log2(n) and its multiples among the formulas, worked out for 1,024 and 1,048,576 items, where log2
+is a whole number: *it compared items 8, 10, 12, 14 and 16 times - 2(log2(n)+1) each time, so 22 for 1,024 items
+and 42 for 1,048,576 items if it keeps to it*; counts no formula here fits that grow by the same each time the list
+doubles say by how much; a JavaScript or Java sort is not counted. A Python or Java call still going after 2
+seconds ends the trial, as does a JavaScript run still going after 10, and nothing is said of it; a JavaScript ES
+module is not tried. Recognising is not checking: code that looks like a binary search can still be a wrong one,
+which is what the logic checks look for. Code of a similar shape that is none of them - a times table, a count, a
+square root found by halving, the days in February worked out by the leap-year rule, a product of a list's items, a
+power, a product of every second number, a partition swapping from both ends, a rotation, a copy shifted by one, a
+least common multiple, a total of remainders, a number cut down by remainders alone, a sum of digits, a running
+total, a number doubled, a sum counted down, the items two lists have in common, the larger of each pair, two lists
+zipped together, a test for an item the same as the next, the position of the first drop, a test of the gaps
+between items, a word compared with another backwards, a count of the pairs in a word that differ, a test that
+every letter is the same as the next, a mean of another kind - geometric, weighted, moving - a median, a mean
+squared error, a function named for an average that adds nothing up, and one named for both even and odd - is
+recognised as nothing.
 
 **Pairs that undo each other** are said there too: two functions in the same file, and in the same class or both outside
 any, whose names are written there once and start with as many underscores, named for one thing and its undoing -
@@ -208,7 +261,7 @@ any, whose names are written there once and start with as many underscores, name
 `deserialize`, `pack` and `unpack`, `escape` and `unescape`, `to_roman` and `from_roman`, or `int_to_roman` and
 `roman_to_int` - read from their names, not their code. In a Python or JavaScript program each pair is tried as well,
 from a copy of its file's definitions alone, and in a Java program a pair of static methods of one class taking and
-giving back an `int` or a `String`: the first is called with 9 words of FixFinder's own - lower-case letters alone, from
+giving back an `int` or a `String`: the first is called with 9 words of Axiom's own - lower-case letters alone, from
 one letter to the whole alphabet, one of them a letter twelve times over - each with the key 3 and then 25, or with the
 word key, when both take a key by the same name, or else with the words and then 10 numbers from 1 to 3999; and the
 second is called with what the first gave back, and has to give back what the first was given. A kind of input on which
@@ -230,11 +283,191 @@ most 200 - and a library the program gets from pip or npm is none of its own fil
 saved report and on the command line, as `uses:` lines, too. A program of one file, one none of whose files uses
 another, and a program in any other language have none.
 
+**How complex each function is**, under the notes too, lists the most complex functions of the file checked - at most 5,
+most complex first - by McCabe's cyclomatic complexity: 1 for the function, and 1 more for each place in it where the
+way it goes is decided. That is each `if`, and each `else if` or `elif`; each loop; each `case` of a switch, its
+`default` left out; each `catch` or `except`; each conditional expression, `a ? b : c` or Python's `b if a else c`; and
+each `&&` and `||`, or `and` and `or` in Python - a chained comparison, `0 <= mark <= 100`, being the `and` Python reads
+it as, `0 <= mark and mark <= 100`: *`grade` on line 1: 10 - 3 `if`s, 2 loops, 1 catch, 1 conditional expression and 2
+`and`s and `or`s*. A Python `match` counts as the `if` and `elif` it does the work of: 1 for each `case` that can fail
+to match, and 1 more for each `|` in its pattern and for its guard. The code outside any function is counted as a
+function of its own, and a function that decides nothing is not listed. It is counted from the same reading of the code
+as the analyses, in Python, Java, C#, JavaScript, Go, C and C++: a function written inside another is counted on its
+own, not into the one around it; a lambda is not counted; a `for (;;)` with no condition decides nothing; and a Python
+comprehension's own `for` and `if` are not counted. Over Python 3.13's own library, read a file at a time, Axiom
+read all 22,798 functions a count made with Python's own `ast` module to the same rule found, and counted 22,643 of them
+exactly alike; the other 155 differed only by their chained comparisons, which that count left as comparisons. It is
+closed until opened, and in a saved report and on the command line, as `complexity:` lines, too.
+
+**How critical each function is**, under the notes too, scores the functions of the file checked out of 100 - at most 5,
+the most critical first - from what can be measured of each, each part's points beside it: *`average` on line 1: 31 of
+100, low - called from 2 places (6 of 15), connected by calls to 2 functions (6 of 15), reached by 3 callers out to 4
+calls away (12 of 20), complexity 3 (2 of 10), no names that say it handles money, credentials, medical records,
+permissions or personal details (0 of 10), no names that say it handles logins, authorisation, sessions, encryption or
+tokens (0 of 15)*. Each part's most is its share of the score as the V8 plan gives them - impact 20, dependency 15,
+centrality 15, security 15, data sensitivity 10, complexity 10, runtime 10 and historical risk 5 - so the points are
+added up and never weighted again: how many places call it, 3 points each, up to 15; how many
+functions it calls or is called by, 3 each, up to 15; how many callers reach it, out to four calls away, 4 each, up to
+20; its complexity less 1, up to 10; what kinds of sensitive data its names say it handles - money, credentials, medical
+records, permissions and personal details, read from its own name, its parameters', the names in it, the fields it reads
+or sets and the text keys it looks up, each split into its words, so `password_hash` says credentials and `compass` says
+nothing - 2 points a kind, up to 10, in every language: *names that say it handles money (`deposit`), credentials
+(`password_hash`) and personal details (`owner_email`)*, read from the names alone, so a password kept under the name
+`x` is not seen; `balance`, which a tree has as well as an account, and `withdraw`, which a Tk window does to hide, are
+not read as money; what of security it handles: the kinds its names say - logins, authorisation, sessions, encryption
+and tokens, a token only as an access, refresh, auth, API or ID token, never a token alone, which code that reads text
+has as often - 2 points a kind, and how many places in it text runs as code, a shell command or SQL - `eval` and `exec`,
+`os.system`, `subprocess` with `shell=True` and a query's `execute` in Python, `exec` and a JDBC query in Java,
+`Process.Start` in C# - 5 each, in Python, Java and C#, the languages whose code is read for them, up to 15 together: *1
+place where text runs as code, a command or SQL, and names that say it handles logins (`login`) (7 of 15)*; and its
+file's historical risk, below, in fifths of a point, up to 5 - for the file checked from git and Axiom's checks of it,
+for the program's other files from git alone: *its file's historical risk 48 of 100 (2 of 5)*; and how much it runs, the
+plan's runtime, in a deep check of a Python program, which runs a copy of the program once more - given what its own run
+was given, so the person's own folder is not written to again - with Python counting each time each of its functions
+starts, not each time a generator goes on after a `yield`: 2 points for starting once and 2 more for each ten times as
+many, up to 10 from 10,000 - *started 12 times in the run counted (4 of 10)*. The score is those points out of the most
+the parts measured could give - 90 when the historical risk of the file checked could be measured, 85 when the program
+has neither git history nor an earlier check, and 10 more when a run counted the calls - as a score out of 100: 90 or
+more is critical, 70 to 89 high, 40 to 69 standard, and below that low. In any other check how much it runs is not
+measured, and is left out of the most, and said to be, with why, rather than guessed - *how much it runs is not
+measured, as only a deep check of a Python program runs a copy of it to count each function's calls* - and so is a run
+that did not finish in the program's time limit; and in a language other than Python, Java and C#, a function's security
+is read from its names alone. It is read from the same code as the analyses, in Python, Java, C#, Go,
+JavaScript, C and C++. For a program of more than one file it maps the files as well, each by its most critical function
+and how many of its functions are in each band, the most critical file first - at most 5: *`Report.cs`: most critical
+`Report.Show` on line 3, 19 of 100, low; of its 2 functions 2 low*. And for a program the lists do not show whole - of
+more than one file, or of more than 5 functions - it maps every function, the plan's importance map: a row for each
+file, the most critical first, at most 20, and in it a chip for each of the file's functions in the order the file has
+them, at most 40 and how many more, each with its score, coloured by its band, and beside it what the V8 plan's heat
+map shows: the function's suspicion and its priority, below, each out of 100, how many of the check's findings are in
+it, and how sure Axiom is of the surest of them - *`marks.py`: `average` 22 low, suspicion 80, priority 50, 1 finding,
+the surest certain, `highest` 21 low, suspicion 0, priority 11, no finding*, and so on for the file's other four
+functions. They come from the same weighing as the list of functions to look at first, so a function on both has the
+same priority on both. It is closed until opened, and in a saved report and on the command line, as `critical:`,
+`critical file:` and `critical map:` lines, too.
+
+**How suspicious each function looks**, under the notes too, is the V8 plan's suspicion engine: the signals the plan
+names, as far as what Axiom found shows them, each with the points the plan gives it, added up and kept from 0 to 100 -
+at most 5 functions of the file checked, the most suspicious first: *`average` on line 1: 45 of 100 - proof candidate on
+line 4 (+30), abnormal dataflow on line 4 (+15)*. A failing input worked out is a proof candidate, +30; a failure a run
+showed - a run that broke as worked out, a trial's wrong answer, the program's own run stopping there - is the plan's
+proof of incorrectness, +100; a root cause followed back, +25. A finding's rule shows the rest: a wrong value used or a
+misspelt name is a wrong variable candidate, +15; a wrong list, a wrong object candidate, +15; a result thrown away or a
+node lost, a lost mutation, +15; a value overwritten before it was read, a discarded state change, +15; a return that
+gives nothing some of the time, unexpected return logic, +10; a connection used after it was closed, an invalid state
+transition, +20; a contract broken, an assumption violation, +20; a branch never reached, a dead branch, +8; a condition
+always true, +8; unreachable code, +8; a duplicate function, duplicate logic, +5; a value that can be nothing, 0 or past
+the end of a list where it is used, abnormal dataflow, +15; a circular import, +10; a copied line, a copy-paste
+candidate, +10; code, a command or SQL built from text, a potential security issue, +40; a data race, a lost update or
+memory used after it was freed, potential data corruption, +40; and a problem in a function whose names say it handles
+money, a potential financial error, +40. Code nested more than 3 deep - the most SonarQube's rule S134 allows by
+default, an else if counting at its if's level - is deep nesting, +10. A run given every value a failure was worked out
+for that went to its end is a proof failure, -15, and an algorithm whose trial got every answer right is verified safe
+behaviour, -20. A mistake of a kind the plan gives no signal for adds nothing, and a compiler's refusal neither: code
+that does not build is broken, not suspicious. It is closed until opened, and in a saved report and on the command line,
+as `suspicion:` lines, too.
+
+**Historical risk**, said under the criticality lists after a full check, is the V8 plan's historical risk engine for
+the program checked: how often its file changed - in how many of the commits read, as below - weighed 25; how many of
+its commits say in their first line that they fix something - fix, fixed, bug, hotfix and the like, each a whole word -
+weighed 20; how many of the people who made the commits read changed it, past the first, weighed 10 - none when one
+person made them all; how many of Axiom's checks of it found problems, this one with them, weighed 25; and how many of
+the findings its checks have had came back after going away, from its third check on, weighed 20 - a finding only a run
+finds is gone only from a check that ran. Each is a score out of 100, and the risk is their scores by weight out of the
+weights of those that could be measured; the others are said not to be: *Historical risk of `grades.py`: 48 of 100 -
+changed in 5 of the 20 commits read (25 of 100, weighed 25), 2 of its 5 commits say they fix something (40 of 100,
+weighed 20), changed by 2 of the 3 people who made the commits read (50 of 100, weighed 10), problems found in 3 of its
+4 checks (75 of 100, weighed 25), 1 of the 2 findings it has had came back after going away (50 of 100, weighed 20)*.
+The window keeps the checks, as it does to compare each with the last; the command line keeps none, and says what git's
+history gives, as a `historical risk:` line. It is in a saved report too.
+
+**Which functions to look at first**, under the notes too, is the V8 plan's priority: for each function of the file
+checked, its criticality weighed 45, its suspicion 35, its file's historical risk 10 and its verification impact 10, each a
+score out of 100, out of the weights of those that could be measured - at most 5, the highest first: *`mark_of` on line 8:
+priority 54 of 100 - criticality 15 (weighed 45), suspicion 100 (weighed 35), verification impact 70 (weighed 10) for a
+value that was not there being used, shown by the program's own run on line 9*. The verification impact is the plan's for
+the worst failure a run showed in the function - the program's own run, a run of a failing input worked out, or a trial
+of a sort or search that gave a wrong answer: 100 for a security issue - code, a command or SQL built from text - for data
+corruption - a data race, a lost update, memory used after it was freed - or for a financial error, a failure in a
+function whose names say it handles money; 85 for state corruption, a change lost or overwritten before it was read; and
+70 for a value that was not there being used. A failure of a kind the plan gives no impact for - dividing by zero, a
+position past the end, a wrong answer - is counted at the lowest it gives, 70, and said to be; a function no run showed a
+failure in has 0. The historical risk is left out for a program with neither git history nor an earlier check, and the
+verification impact for a check in which no run gave an answer, and the list says so rather than guess. Before anything
+is run, the same weighing chooses which failing inputs worked out are run when there are more than the 6 a check runs:
+each one's function by its criticality, weighed 45, and the suspicion the analysis's findings in it show, weighed 35, out
+of 80, the highest first and among equals those found first - the plan's proof prioritisation - and the check notes how
+many were left unrun: *7 failing inputs were worked out, more than the 6 a check runs, so the 6 in the functions to look
+at first - by their criticality and how suspicious the analysis found them, before any run - were run, and the other one
+was not*. It is closed until opened, and in a saved report and on the command line, as `priority:` lines, too.
+
+**How far each function's analysis goes**, beside them, is the V8 plan's escalation level of each function, from its
+suspicion: over 40 enhanced (level 2), over 60 deep (level 3), over 80 proof (level 4); any suspicion at all is standard
+(level 1), and none a quick scan (level 0), as the plan gives no line between those two. Four of the plan's six
+emergencies force the proof level whatever the score - a security issue, data corruption, a problem in a function whose
+names say money, and a failure a run showed; Axiom has no check for the other two, a credential leak and an
+authentication bypass. A run given every value worked out that went to its end, or a trial right in every answer, takes
+points off, and a function they lower says so: *`average` on line 1: level 3, deep - suspicion 75 - lowered by what
+verification showed, from level 4, proof*. Only functions at the enhanced level or above, or lowered, are listed, at most
+5. The level does more than describe: before anything is run, every failing input worked out in a function at the proof
+level is run first, and every one of them, past the 6 a check runs and up to the 24 of a deep check. In a Python file
+whose two functions each divide by the lengths of four lists they are given - four failing inputs worked out and four
+divisions by what can be 0 in each, 180 points before any run, kept at 100 - the eight failing inputs were all run: *8 of the failing inputs worked out were in functions at the V8
+plan's proof level before any run, so they were run first, every one of them - 2 more than the 6 a check runs*.
+`mean(values)`, given `values=[]`, broke as worked out, and that proof of incorrectness put it at level 4; so did
+`ratio(total, parts)`, given `parts=[]` and, for the `total` its failing input leaves free, the 4 the program's own call
+passes it. It is closed until opened, and in a saved report and on the command line, as `escalation:` lines.
+
+**How often its files have changed**, under the notes too, says for a program in a git repository how many of the last
+200 commits that changed any of its own files changed each, and when the last of those was - at most 5 files, those
+changed most first: *`grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20*. The code worked on most is
+where a mistake is likeliest to have come in. It is read with `git log` alone, with no pager and no prompt, so the
+repository is never changed; a program in no repository, or a computer without git, has none. It is closed until opened,
+and in a saved report and on the command line, as `changed:` lines, too.
+
+**What the rest relies on most**, under the notes too, lists the functions of the file checked that the most of the
+program reaches - at most 5 - by the calls the code makes plainly, the same calls a finding's *What calls it* is read
+from: *`average` on line 1: called from 1 place, by `report`, and through it by 1 more*. They are ranked by how many of
+the program's functions, and its code at the top of a file, call them, themselves or out to four calls away, then by how
+many places call them; a function called from one place, by a caller nothing calls, is not listed. A mistake in one of
+these reaches the most of the program. It is read from the same code as the analyses, in Python, Java, C#, Go,
+JavaScript, C and C++, and is closed until opened, and in a saved report and on the command line, as `relied on:` lines,
+too.
+
+**What was looked for**, under the notes too, says what the check looked for and what came of it, then what it could not
+look at and why - said only from what ran, so finding nothing is said only where something looked. Under *Looked for*:
+building and running it, with what the syntax line says of it; the logic checks of each language, counted over the files
+they read - *The 117 logic checks for Python read grades.py: 117 found nothing* - with any that gave up reading the code
+counted apart; following every value through the code, with how many functions it went through and how many problems it
+found there; calling the functions it recognised with inputs of its own, and counting the calls of the functions that
+call themselves, when it did; and what the program printed against what you said it should, when you said. Under *Not
+looked for*: a program read as it was saved and not built or run, or one that did not build or could not be started; a
+file too large to read, or the files past the 200 it reads; a language whose values it does not follow - Ruby, PHP,
+TypeScript and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
+read; functions not followed one path at a time, or only part of the way, because the work or time a check gives that
+ran out first; a logic check that gave up reading a file; functions it recognised but did not call; and, with no
+expected output given, whether the program prints the right answers. It is closed until opened, and in a saved report
+and on the command line, as `looked for:` and `not looked for:` lines, too.
+
+**Evidence**, under the notes as well, numbers everything the check saw that a finding can rest on, once each: what the
+compiler said; what the program's own run did where it stopped, or printed what it should not; each change to a copy
+that every test still passed with; each call with the values worked out to break a line, and each that went to its end
+instead, marked as against its finding; each value worked out from the code to run with; each trial of a recognised
+algorithm, and the calls counted behind a finding; what a second run recorded as it followed a value back; how each
+stage of trying a fix went; and each input tried for a way through the program. Each finding says what it rests on by id
+under why Axiom thinks it - *Rests on EV-1, EV-2.* - and two findings resting on the same thing cite one id. A finding
+resting on nothing that ran - the way its code is written alone - cites nothing, and says so: *Rests on the code as it
+is written, read: nothing ran it, and no values were worked out to run it with.* Every text in it is one the check
+recorded; it numbers them and says where each came from, and adds nothing. A saved report lists it after the findings,
+each id linked from the findings that cite it; the command line prints it as `evidence:` lines - *evidence: EV-1, the
+program's own run: The program stopped on line 2 with ZeroDivisionError: division by zero.* - and its JSON gives each
+finding the evidence it rests on, with its ids.
+
 Pasted code is saved exactly as pasted, as a file of its own in a folder of its own in the temp folder - a Java class as
 the file of its name, under the folders of its `package` - and checked like any program, so the lines the report names are
 the pasted lines. It is checked on its own: another file of its program that it imports, or a file it reads, is not there
-with it, and a note says so. Saves are followed only for a file chosen from disk; pasted code is checked again with
-**Check this code**. The saved copy is removed when the window closes.
+with it, and a note says so. Saves are followed only for a file chosen from disk; pasted code is analysed again with
+**Analyse this code**. The saved copy is removed when the window closes.
 
 Each window opens at a size that fits the screen it opens on - inside the part of it windows may use, so it never runs
 under the taskbar or off the top or bottom, whatever the screen's size and scaling - and when that screen's size or
@@ -255,35 +488,31 @@ reported as a program that never finishes; what it does when someone uses the wi
 checked. For matplotlib, a socket and the servers after it, importing one is not enough - the program has to make the call
 that waits - so a program that only saves a chart to a file, or talks to a server, is not taken for one.
 
-**Let a program with a window run until I close it**, in Settings under Advanced, keeps such a program open for you to
+**Let a program with a window run until I close it**, in **Settings** under **Analysis**, keeps such a program open for you to
 use: it is given no time limit, the report says it is waiting for its window to be closed, and once you close it what it
 printed and how it ended are checked, with a note that it ran this way. Only the program's own run waits - the copies
-FixFinder runs to try changes are given the usual time, as nobody is there to close their windows - and a folder's
+Axiom runs to try changes are given the usual time, as nobody is there to close their windows - and a folder's
 programs are each given the usual time, so checking a folder is not held up. A server is not closed by anybody, so it
-keeps the usual time; **Stop** ends any run. How long a run is given is chosen in Settings, under Advanced - ten seconds
+keeps the usual time; **Stop** ends any run. How long a run is given is chosen in **Settings** under **Analysis**, as **Time a run is given** - ten seconds
 to ten minutes, one minute unless chosen - and every run follows it: the program's own, and each copy a change is tried
 in. Go and C# are built before they run - go build, dotnet build - and the build is given six minutes, as Go's first
 build compiles its standard library; the run is then given the time chosen, as every program's is, so a Go program that
-never finishes is stopped then, not six minutes on. On Windows each program FixFinder starts - and whatever that program
-starts - is held in a Windows job of its own, so if FixFinder is closed, or stops, in the middle of a run, Windows ends
+never finishes is stopped then, not six minutes on. On Windows each program Axiom starts - and whatever that program
+starts - is held in a Windows job of its own, so if Axiom is closed, or stops, in the middle of a run, Windows ends
 the program too, rather than leaving one that never finishes running on its own.
-
-Settings keeps what most people never change - how long runs are given, programs with a window, and restoring
-libraries - under **Advanced**, which stays closed unless one of them has been changed from what FixFinder does by
-itself.
 
 A program runs from the folder its own files are looked for in, so one that opens `scores.txt` finds it. Java starts from
 the project's folder - the one holding `src`, or `src/main/java` - as an IDE or a build tool starts it; C and C++ start
 beside their source, as a program built at a command line does, or, built by a Makefile or CMakeLists.txt, in that file's
 folder, where make is run; the rest start where the program is. When a file the
 program names in quotes is not there but is in another folder it could have been started from, it starts there instead.
-The changes FixFinder tries are made and run in a copy of the program's folder, files and all, so a copy reads what the
+The changes Axiom tries are made and run in a copy of the program's folder, files and all, so a copy reads what the
 original would; a folder holding more than a program's worth of files is not copied whole. The copy is given what was
 typed into the original when it failed - or, for each output it was said it should print, the input given with that
 output - so a program that reads input reaches the line the change is on.
 
 A Python program runs with **its project's own Python** when it has one, as its IDE runs it, so a package installed only
-there is found. FixFinder looks in the program's folder and each one above it, up to the folder that marks the project - one
+there is found. Axiom looks in the program's folder and each one above it, up to the folder that marks the project - one
 with a `.git`, `.idea`, `.vscode`, `pyproject.toml`, `setup.py`, `setup.cfg`, `requirements.txt`, `Pipfile` or
 `environment.yml` - and takes the first of these it finds:
 
@@ -333,7 +562,7 @@ with the file and line; and when the program has errors and no Python here is ne
 to install, so those errors are not read as mistakes in the code. A project's own environment is used as it is - it
 holds the project's packages - and how it ran says when it is older than the code needs.
 
-A Java program is built with **a JDK of the Java it is written for**, up to Java 27. FixFinder finds every JDK on the
+A Java program is built with **a JDK of the Java it is written for**, up to Java 27. Axiom finds every JDK on the
 computer - the one whose `javac` is on PATH, the one `JAVA_HOME` names, those Oracle's installer lists in the registry,
 those Oracle's, Eclipse Temurin's, Microsoft's, Amazon Corretto's, Azul Zulu's, BellSoft's, IBM Semeru's, SAP's and Red
 Hat's installers put in Program Files, those IntelliJ and Gradle download, Scoop's, and the Java an Eclipse brings with
@@ -347,7 +576,7 @@ level. Preview features are on when the build turns them on. The JDK is one of a
 IntelliJ or VS Code settings, or its Gradle toolchain, choose, when it is here; else the usual one, when it is new
 enough; else the oldest that is.
 
-The Java **the code itself** is written in is **detected** as well. FixFinder reads the program's files for the newest
+The Java **the code itself** is written in is **detected** as well. Axiom reads the program's files for the newest
 part of the language or of Java's library they use: `var` is Java 10's, a switch with `case ... ->` Java 14's, a text
 block Java 15's, a record or a pattern in `instanceof` Java 16's, a sealed class Java 17's, a record pattern, a type
 pattern in a switch, `case null` and virtual threads Java 21's, an unnamed `_` Java 22's, stream gatherers Java 24's,
@@ -371,7 +600,7 @@ explanation says what is missing. When javac says a feature is only a preview in
 the Java it is compiled for, or that a library was built for a later Java, a note says which Java it needs and whether a
 JDK of it is on this computer.
 
-A Go program is built and run with **a Go new enough for it**. FixFinder finds every Go on the computer - the one on PATH,
+A Go program is built and run with **a Go new enough for it**. Axiom finds every Go on the computer - the one on PATH,
 the one `GOROOT` names, the one Go's installer puts in Program Files or `C:\Go`, those golang.org/dl downloads to the `sdk`
 folder in the user's home, and those the go command has downloaded into its module cache - and knows each by the `VERSION`
 file at the top of it, asking it only when there is none; Settings lists them. New enough means what the module declares -
@@ -385,7 +614,7 @@ the `iter` package Go 1.23's, a generic type alias and `strings.Lines` Go 1.24's
 files every Go comes with. Only what is certainly Go's own counts: a `max` of the program's own, or `maps` from
 `golang.org/x/exp`, is not. The Go on PATH builds the program when it is new enough, else the oldest Go here that is - or,
 when go.mod's toolchain line names a later Go than the one on PATH and one is here, that one, as the go command itself
-would run it. Every go command FixFinder starts is given `GOTOOLCHAIN=local`, `GOPROXY=off` and `GOSUMDB=off`, so the Go
+would run it. Every go command Axiom starts is given `GOTOOLCHAIN=local`, `GOPROXY=off` and `GOSUMDB=off`, so the Go
 chosen is the Go that runs and nothing is downloaded: left to itself, the go command downloads a later Go when a module
 asks for one, the modules a `go.mod` requires that are not in its module cache, and checksums from Go's checksum
 database - and a check never downloads. A module the program needs that is not in the module cache is said once in a
@@ -396,7 +625,7 @@ language newer than its go line - Go then builds the module as that older Go's c
 later (-lang was set to go1.21; check go.mod)` - a note says to raise the go line; and when the code needs a later Go
 than any here, a note says so and how to install one.
 
-A JavaScript program runs with **a Node.js new enough for it**. FixFinder finds every Node.js on the computer - the one on
+A JavaScript program runs with **a Node.js new enough for it**. Axiom finds every Node.js on the computer - the one on
 PATH, the one Node.js's installer puts in Program Files, and those nvm for Windows keeps - and knows each by the version
 its own `node.exe` gives, so none is started to ask; Settings lists them. New enough means what the project declares -
 `.nvmrc` or `.node-version`, a `volta` pin in `package.json`, or its `engines` range, read as npm's semver writes it - and
@@ -404,17 +633,17 @@ what the code itself uses: `?.` and `??` are Node.js 14's, `??=`, `||=` and `&&=
 `structuredClone` 17's, an array's `findLast` and the global `fetch` 18's, an array's `toSorted`, `toReversed` and
 `toSpliced` 20's, `Object.groupBy` and `Map.groupBy` 21's, `Promise.withResolvers`, `Array.fromAsync` and `Iterator.from`
 22's, `Promise.try` 23's, and `RegExp.escape` and `Error.isError` 24's - each the release MDN's browser compatibility data
-gives for Node.js. The code is read with FixFinder's own JavaScript reader, so text, comments and regular expressions are
+gives for Node.js. The code is read with Axiom's own JavaScript reader, so text, comments and regular expressions are
 never taken for code, and only what is certainly JavaScript's own counts: a `fetch` the program requires from
 `node-fetch`, or lodash's `_.findLast`, is not. A name only a version manager can turn into a release, such as
 `lts/iron`, is not guessed at. The Node.js on PATH runs the program when it is new enough, else the oldest one here that
 is; how it ran says which and why, and when the program has errors and no Node.js here is new enough for it, a note says
 so and how to install one.
 
-A **Scala** program - a `.scala` file, or a Scala CLI script, `.sc` - is built and run by **Scala CLI**, which FixFinder
+A **Scala** program - a `.scala` file, or a Scala CLI script, `.sc` - is built and run by **Scala CLI**, which Axiom
 finds on PATH, in its Windows installer's folder in Program Files, in Coursier's folder of installed applications or in
 Scoop's shims. It is run offline, as a check never downloads anything, and without Scala CLI's compile server, which
-would go on running after the check; Scala CLI's own build is kept in FixFinder's build folder, so nothing is written
+would go on running after the check; Scala CLI's own build is kept in Axiom's build folder, so nothing is written
 into the program's. The versions of Scala it can build with are those already in Coursier's cache, where Scala CLI, sbt
 and Metals keep what they download; Settings lists them. The version is the one the program asks for - in a `//> using
 scala` directive, or as its build.sbt's `scalaVersion` - when that one is in the cache, or else the newest of the same
@@ -425,7 +654,7 @@ Scala 2 there compiles it with no error, as Scala 3 refuses some of what Scala 2
 Array[String]) {` without `: Unit =`. Then it is Scala 2 code, it is built and run as Scala 2, and a note says so in the
 compiler's own words. A file under an sbt project's `src/main/scala` is built with every Scala file there, with the
 libraries its build.sbt's `libraryDependencies` name - other than those only its tests use - and runs from the folder
-holding build.sbt, as sbt runs it; anything there FixFinder cannot read, such as a version worked out by code, is named
+holding build.sbt, as sbt runs it; anything there Axiom cannot read, such as a version worked out by code, is named
 in how it ran. Anywhere else, a program is the chosen file and the Scala files beside it that its code uses, and a file
 that defines a name the chosen one defines too - another exercise's `object Main` - is another program. When the files
 built together hold several mains, the chosen file's is run; a file with no main is said to have nothing to run. A
@@ -453,9 +682,9 @@ An **OCaml** program - an `.ml` file - is compiled with the `ocamlc` on PATH, as
 environment finds it, or else the one in the switch opam's config names as current; how it ran names which, and its
 version. A program is the chosen file and the `.ml` files beside it that its code uses, each compiled after the files it
 uses, with an `.mli` interface before its module; the `str` and `unix` libraries that come with OCaml are linked when
-the code uses `Str` or `Unix`. The files are copied into FixFinder's build folder and compiled there, so no `.cmo` or
+the code uses `Str` or `Unix`. The files are copied into Axiom's build folder and compiled there, so no `.cmo` or
 `.cmi` is written beside them. It is compiled to bytecode with `-g` and run with `ocamlrun`, with `b` added to
-`OCAMLRUNPARAM`, so an exception that stops it names where it was raised. FixFinder never runs dune: a `dune` file is
+`OCAMLRUNPARAM`, so an exception that stops it names where it was raised. Axiom never runs dune: a `dune` file is
 named in how it ran, as it is not what builds the program here. OCaml's own hints become fixes - the name it suggests
 for one it does not know, and `rec` on the line it names for a function that calls itself. Compiled to bytecode, OCaml
 names no place for a whole-number division by zero itself, only the call of the function that divided - or no line at
@@ -481,9 +710,9 @@ A **Rust** program - an `.rs` file - is built with the `rustc` on PATH, or else 
 and how it ran names it and its version. In a Cargo package - a folder with a `Cargo.toml` - the program is
 `src/main.rs`, or the chosen file under `src/bin`, built as the edition `Cargo.toml` gives and run from the package's
 folder, as `cargo run` runs it; anywhere else it is the chosen file, built as the newest edition that rustc builds. The
-files its `mod` lines bring in come with it, as rustc finds them. FixFinder builds with rustc and never runs cargo,
+files its `mod` lines bring in come with it, as rustc finds them. Axiom builds with rustc and never runs cargo,
 which would download the crates `Cargo.toml` names, so those crates are named in how it ran, and code that uses them
-does not build here. rustc writes the program into FixFinder's build folder, built as cargo builds a debug build - with
+does not build here. rustc writes the program into Axiom's build folder, built as cargo builds a debug build - with
 the checks that stop a program when a whole number overflows - and run with `RUST_BACKTRACE` set to 1, unless it is
 already set, so a panic lists the calls that led to it. rustc gives its messages as JSON, so each error and warning
 comes with the changes rustc itself suggests and how sure it is of each. One it marks as right as it stands becomes a
@@ -654,8 +883,10 @@ an `int` becomes `~/`, a map lookup stored where null cannot go gets `?? 0`, a n
 `=` in a condition becomes `==`, a `final` variable set again becomes `var`, a named parameter whose type does not allow
 the null it has when left out is made `required`, a variable given `null` whose type does not allow it gets a type that
 does - `String?` - and `print` given a printf code and its values - `print("Total: %d", total)`, which has too many
-positional arguments - puts the values into the text, `print("Total: $total")`; and while it runs, a whole number
-divided by zero gets an answer for when the divisor is zero. Each change is checked in a copy - with `dart analyze` -
+positional arguments - puts the values into the text, `print("Total: $total")`, and a bracket left open inside a
+value put into text - `"Average: ${average(marks}"` - is closed just before the `}` that ends the value, which the
+analyzer's "Expected to find ')'" points at; and while it runs, a whole number divided by zero gets an answer for
+when the divisor is zero. Each change is checked in a copy - with `dart analyze` -
 and run. Dart's code is read for logic mistakes by thirteen checks, twelve of them of mistakes the analyzer says nothing
 of: a loop to `<= marks.length`, two lists compared with `==`, a decimal worked out by arithmetic and then compared
 exactly, `^` written as a power, `'$marks.length'` in text, which puts in the value of `marks` alone and prints `[70,
@@ -672,10 +903,16 @@ analyzer warns of - its warning and the check are one finding - both described b
 reach. Dart is tested with Dart 3.13.2.
 
 A **Fortran** program - a `.f90`, `.f95`, `.f03` or `.f08` file - is built with the `gfortran` on PATH, together with
-the files beside it that define the modules it uses, each before the files that use it. It is built into FixFinder's own
+the files beside it that define the modules it uses, each before the files that use it. It is built into Axiom's own
 build folder, `.mod` files and all, so nothing is written beside the program, with `-Wall` and `-fcheck=all`: a position
 outside an array stops the program at its line, and gfortran often warns of it before the program runs. A whole number
-divided by zero stops it with SIGFPE, which names no line on Windows. gfortran's own "did you mean" becomes a fix, and
+divided by zero stops it with SIGFPE, whose message names no line: the line, and the calls that led to it, are read from
+the backtrace the program prints after it. On Windows that backtrace gives only addresses, so they are taken back to
+lines by `addr2line` - the one beside gfortran, as Strawberry Perl has it, else one on PATH - for a program linked to be
+loaded where its file says, `-Wl,--disable-dynamicbase`, when gfortran's linker takes it. The statement on that line -
+an assignment, a `print`, a `write` or a `call` that divides once - is put inside an `if` that uses 0 in the division's
+place when the divisor is zero, `if (count == 0) then` ... `else` ... `end if`, as Fortran has no `?:`; a line that also
+takes a remainder with `mod` is left as it is. gfortran's own "did you mean" becomes a fix, and
 so do `=` in an `if`'s condition, `!=` - which Fortran reads as the start of a comment - a missing `then`, a do loop or
 block if left open, text or a bracket left open on its line, a file that ends with no end line for its program or a
 subroutine in it, an `intent(in)` argument the subroutine changes, a `parameter` given a new value, and a loop that
@@ -731,7 +968,7 @@ the other languages' own library. The twenty-third to twenty-fifth are an `elsei
 with Windows PowerShell 5.1.
 
 An **Elixir** program - an `.exs` or `.ex` file - is compiled by Elixir itself before it runs, through a small check of
-FixFinder's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
+Axiom's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
 the file, each module is compiled, and the rest is compiled into a function that is never called - so `IO.gets` waits
 for nothing and `Code.require_file` brings nothing in. A file of ExUnit tests, whose `use ExUnit.Case` will not compile
 without ExUnit's application running, is checked with that application started when its own top level calls
@@ -760,12 +997,13 @@ rem(n, 2) do` - all described below with the other languages that write them. Th
 a list of numbers, `String.split` with `""`, and a map made with text keys read with an atom, all described below with
 the other languages' own library. The fifteenth is a `cond` clause that can never run, described below with the other
 code no run can reach. The sixteenth is an ExUnit test written as `def test_add`, described below with the other tests
-that never run or can never fail. Elixir is tested with Elixir 1.20.4 on Erlang/OTP 29.
+that never run or can never fail. Elixir is tested with Elixir 1.20.4 on Erlang/OTP 29, here and on GitHub's Windows
+computers.
 
-An **Erlang** program - an `.erl` file - is compiled by `erlc -Wall` into FixFinder's own build folder, together with
+An **Erlang** program - an `.erl` file - is compiled by `erlc -Wall` into Axiom's own build folder, together with
 the modules beside it that it calls, so nothing is written into the program's; every error and warning erlc gives is a
 finding, at the line and column it names. It is started at the chosen module's own `main/0`, `main/1` or `start/0` - a
-module that exports none of them is not run - by a small module of FixFinder's, which prints what stopped the program as
+module that exports none of them is not run - by a small module of Axiom's, which prints what stopped the program as
 Erlang's shell does, `** exception error:` and the functions it was in, so a crash is placed at its line, in a module
 the program calls too; what stopped it is given Erlang's own name for its reason, such as `badarith` or
 `function_clause`, and no crash dump is written. erlc's own "did you mean" for a variable or a function is the change,
@@ -783,7 +1021,7 @@ number looked for with `N rem 2 == 1`, described below with the other languages 
 from position 0, described below with the other languages' own library. The ninth is an `if` clause that can never run,
 described below with the other code no run can reach. The tenth is an EUnit test named `test_add`, which erlc warns is
 unused - its warning and the check are one finding - described below with the other tests that never run or can never
-fail. Erlang is tested with Erlang/OTP 29.0.6.
+fail. Erlang is tested with Erlang/OTP 29.0.6, here and on GitHub's Windows computers.
 
 An **F#** script - an `.fsx` file - is checked by F# Interactive, `dotnet fsi --typecheck-only`, before it runs, which
 checks the script and the files it loads with `#load` and runs none of it. F# stops at its first error, so a check names
@@ -832,7 +1070,7 @@ so does a `const` given a new value, which becomes `let` - the changes Node's ow
 those lines, so each such mistake is one finding. When Node's own type definitions, `@types/node`, are not here, what
 tsc says only of them - `process`, `require`, `node:readline` - is left out of the findings and named in the note, as
 not type-checked; when they are, tsc is given them. Before it runs, every file of the program is checked by a small
-check of FixFinder's that runs none of it: Node's own `stripTypeScriptTypes` takes the types out - failing, in Node's
+check of Axiom's that runs none of it: Node's own `stripTypeScriptTypes` takes the types out - failing, in Node's
 words and at the line it names, on TypeScript it cannot read, such as a bracket left open, or cannot run with its types
 taken out, such as an `enum`, a `namespace` or a parameter property - and what is left is compiled as a module, which
 finds JavaScript's own errors, such as a name declared twice. Once its types are out the program is JavaScript, so a
@@ -843,8 +1081,10 @@ closing brace or a quote left open, a `)` missing before a block's `{`, and a co
 change is checked in a copy - by the same check - and run. JavaScript's 39 logic checks read it too, in the JavaScript
 Node runs - its lines with every type replaced by spaces, by Node's own `stripTypeScriptTypes`, so each line and column
 is where it was - and a check's change is made to the lines as written, types and all: `for (let i: number = 0; i <=
-names.length; i++)` becomes `for (let i: number = 0; i < names.length; i++)`. TypeScript is tested with Node.js 24.19
-and TypeScript 7.0.2.
+names.length; i++)` becomes `for (let i: number = 0; i < names.length; i++)`. One Node.js is kept running to take the
+types out of file after file, and ends 10 seconds after the last: on this project's own computer the checks of 1,930 `.ts`
+files took a median of 21 ms each, where starting Node.js for every file took 134 ms. TypeScript is tested with Node.js
+24.19 and TypeScript 7.0.2.
 
 None of these versions is chosen by hand: each program's is worked out from its project and its own code, every time it
 is checked, and how it ran says which version that was and why.
@@ -855,7 +1095,7 @@ code needs; Settings lists the SDKs. The C# a project is built as is its `LangVe
 else the C# its target framework comes with, from Microsoft's table: C# 14 for .NET 10, 13 for .NET 9, 12 for .NET 8,
 and so on back to 9 for .NET 5, 8 for .NET Core 3 and .NET Standard 2.1, and 7.3 for anything older, .NET Framework
 among them - read from its `.csproj` and the `Directory.Build.props` above it. The C# its code needs is worked out by
-the C# compiler FixFinder carries: the program is compiled as C# 7.3, 8 and so on to 13, and the oldest that compiles
+the C# compiler Axiom carries: the program is compiled as C# 7.3, 8 and so on to 13, and the oldest that compiles
 it with no error the newest C# would not also report is the C# it needs, named in the compiler's own words - "uses
 primary constructors at line 3, which C# 12 added". The oldest rather than what C# 7.3 asks for, as older C# reads some
 newer code as something else: a record struct read as C# 7.3 looks like a primary constructor, which is C# 12's, though
@@ -868,7 +1108,7 @@ what to install or change.
 
 A C or C++ program is built **the way its Makefile or CMakeLists.txt says**, when one beside it, or in a folder up to four
 above it, builds it: from the files the build file builds it from, with its headers looked for in the folders it names,
-and with what it defines, the libraries it links and the standard it is written to. FixFinder reads the build file and
+and with what it defines, the libraries it links and the standard it is written to. Axiom reads the build file and
 builds the program itself, with the compiler it found - it never runs make or CMake, or anything they would run. A
 Makefile is read as GNU make reads it: its variables, `$(wildcard)`, `$(patsubst)` and make's other functions, `ifeq` and
 `ifdef`, the files it includes, pattern and suffix rules, `vpath`, rules a template makes with `$(eval)`, and make's own
@@ -876,8 +1116,8 @@ rules for a target with no recipe of its own. A CMake project is read from its h
 variables and lists, `if`, `foreach` and functions, `file(GLOB)` and `add_subdirectory` - and from its targets:
 `add_executable`, `add_library`, and the `target_` commands that give them sources, include folders, definitions,
 standards and libraries, with what a library passes on to whatever links it. It is read as an IDE configures a project for
-debugging, which is how FixFinder builds; with `CMAKE_C_STANDARD 11`, CMake gives gcc `-std=gnu11`, as its extensions are
-on unless the project turns them off, and so does FixFinder. So a project with its sources in `src` and its headers in
+debugging, which is how Axiom builds; with `CMAKE_C_STANDARD 11`, CMake gives gcc `-std=gnu11`, as its extensions are
+on unless the project turns them off, and so does Axiom. So a project with its sources in `src` and its headers in
 `include` builds with its headers found, and a folder of exercises, each with its own `main`, builds the one the chosen
 file belongs to - and a header's fix is checked by building that program with the changed header. What only running
 something could say - `$(shell ...)`, `execute_process`, a header `configure_file` would write, a package `find_package`
@@ -890,7 +1130,7 @@ linker cannot find a library at all, that is said in its own words, with what to
 is built as the one of them built by default - by plain `make`, or CMake's `all` - that is not a test, or else the one
 that is not a test, or else the one built by default. When two are as likely as each other, as for a helper two
 exercises share that are both built by default, it is built as if there were no build file, and how it ran says why; so
-is a program whose files the build file names in a way FixFinder cannot follow, or that it builds from C and C++ files
+is a program whose files the build file names in a way Axiom cannot follow, or that it builds from C and C++ files
 together. With no build file, C and C++ are built with the other files of their language beside them when exactly one of
 them all has a `main`. The standard is the one the build file gives; without one, C is
 built to the compiler's own standard and C++ to C++17 - and when the program **does not build as that**, the compiler is
@@ -899,8 +1139,35 @@ C++20 and C++23, then C++14 for code that uses what C++17 took out; C23, then C1
 with fewer errors and none it did not already give, is the one it is written to: it is built as that, its fixes are
 checked as that, and a note says so in the compiler's own words - g++ 13.2 says of a concept read as C++17 "'concept'
 does not name a type; did you mean 'const'?", and the note quotes it. A mistake of the program's own is wrong as every
-standard, so it changes nothing. FixFinder keeps no list of which feature came in which standard of C or C++: the
+standard, so it changes nothing. Axiom keeps no list of which feature came in which standard of C or C++: the
 compiler is the one that knows. A program built with MSVC keeps to the standard it was given.
+
+A C or C++ program that **crashes without a word** - Windows stops one that reads through a null pointer, divides a
+whole number by zero or runs out of stack, and nothing is printed - is built again to find where, and run once more.
+With MSVC, the second build has AddressSanitizer, which names the crash and lists the calls that led to it. Without it,
+or when its run named no line, a program gcc builds is built again with a small crash report of Axiom's, a C file that
+builds as C++ too: before `main` it asks Windows to call it when an exception nothing handled stops the program, and it
+then prints which exception that was and, for each call on the stack inside the program, how far it is from where the
+program was loaded. `addr2line`, beside gcc, takes each of those to its function, file and line - and when Windows will
+not let `addr2line` run, as Smart App Control can refuse it or the `libzstd.dll` it loads, a note says so, as the line
+it crashed on is then not known. The crash is named as
+AddressSanitizer names it - `access-violation`, `int-divide-by-zero`, `stack-overflow` - so the same fixes are offered,
+and described as Windows describes it: `access violation (0xC0000005) reading address 0x4 (a null pointer)`. The report
+keeps 64 KB of the stack back for itself, so a program that ran out of stack is reported too. It hears an **abort** as
+well: `abort()` raises SIGABRT before it ends the program - with a fast fail, 0xC0000409, in the UCRT runtime gcc 13.2
+and 15.2 here build against - and the report prints the calls from there, so a program's own `abort()` that printed
+nothing is found at its line. So is a **check of the C++ library's** that failed. Built without optimising, as Axiom
+builds, gcc 15's library checks an index into a vector, a string or an array, `front()`, `back()` and `pop_back()` of an
+empty vector, and `*` of an empty `unique_ptr` or `optional` - gcc 13's does when the program defines
+`_GLIBCXX_ASSERTIONS` - and a check that fails prints the line of the library's own header it is on, then aborts. Axiom
+reads that message - `'__n < this->size()' failed in std::vector::operator[]` - builds the copy with the report, and
+puts the finding on the line of the program that called the library, with the calls that led there; a write to `[0]` of
+an empty vector gets the same `push_back` change whether the library's check or an access violation stopped it. A fast
+fail that is not an abort's leaves the report nothing to print, and a program that loads a C++ library built for another
+runtime - Git for Windows' own, first on PATH in Git Bash - aborts through that runtime, which the report does not hear.
+The report was seen with gcc 13.2 (MinGW-w64, Strawberry Perl's, 64-bit) and gcc 15.2 (MinGW-Builds, the build GitHub's
+Windows runner has); a 32-bit build reports only the place an exception happened and no calls for an abort, and was not
+tried.
 
 A Java program is built and run with the **libraries** its project names, found as its own tools find them: a Maven
 project's `pom.xml`, with its parents, its properties, the versions its dependencyManagement and imported BOMs set, and
@@ -911,9 +1178,9 @@ record; and jars kept in a `lib`, `libs` or `jars` folder. The JUnit that comes 
 as its JUnit 4, 5 or 6 container, is taken from an Eclipse on this computer: the jars Eclipse makes that container of, at
 the versions Eclipse allows, from among the bundles an Eclipse the installer put in the `eclipse` folder of the home folder
 uses, or from the installer's shared pool of bundles in `.p2`. Each is looked for among what Maven and Gradle have already
-downloaded to this computer - a check never downloads anything, and FixFinder does not run Maven or Gradle, or restore a
+downloaded to this computer - a check never downloads anything, and Axiom does not run Maven or Gradle, or restore a
 Java project's libraries. A library that is
-named but not here, or not named anywhere, is said once in a note, saying which it is and where FixFinder looked, and the
+named but not here, or not named anywhere, is said once in a note, saying which it is and where Axiom looked, and the
 errors javac gives because of it are not reported as mistakes in the code - nor are uses of what such a library would
 have written into the program's own classes, such as the getters Lombok adds to a class marked `@Data`, which cannot be
 judged until the library is there. A package a letter or two from Java's own or the program's, such as `java.utils`, is
@@ -931,7 +1198,7 @@ and a java that will not start it, a note says so rather than a finding. A `pom.
 computer, which is how JavaFX's own `pom.xml` picks the jars for Windows. A Gradle build that applies the JavaFX plugin,
 `org.openjfx.javafxplugin`, has the modules its `javafx { }` block names, with those they need as the plugin's own list
 has them, each as the jar of it for this computer that Gradle downloaded - or from the `lib` folder of the JavaFX SDK the
-block names with `sdk`; a block whose version or modules FixFinder cannot read is named as not read. A program that stops
+block names with `sdk`; a block whose version or modules Axiom cannot read is named as not read. A program that stops
 for want of a class, or of a database driver, while libraries its build names are not on this computer, is reported as
 possibly that rather than as a mistake in the code. A class from a library the build does not name at all gets the block
 to add to `pom.xml`, or the line to add to `build.gradle`.
@@ -940,7 +1207,7 @@ A program written as a **module** - with a `module-info.java` at the top of its 
 jars of the modules it `requires`, and of those they require in turn, go on the module path, and the rest on the class
 path, so a module is neither told it cannot find what it requires nor let off using a library it does not require. Which
 jar is which module is read as java reads it: from the jar's `module-info.class`, its manifest's `Automatic-Module-Name`,
-or its file's name. A module's tests in `src/test/java`, and FixFinder's own JUnit launcher, are compiled patched into the
+or its file's name. A module's tests in `src/test/java`, and Axiom's own JUnit launcher, are compiled patched into the
 module, reading the class path, as a build compiles a module's tests; so is the copy a change is checked in. The program
 is then run from the class path, as before.
 
@@ -957,18 +1224,18 @@ the lines of a block that picks its projects as Gradle runs, such as `configure(
 not read. The projects' code is compiled together, from source, so a program that is itself a module and requires another
 project's module cannot be built this way: a note says so, rather than javac's error being reported as a mistake.
 
-A class of **JUnit** 4 or 5 tests is run with JUnit itself, through a small launcher of FixFinder's compiled beside it,
+A class of **JUnit** 4 or 5 tests is run with JUnit itself, through a small launcher of Axiom's compiled beside it,
 when JUnit is among the project's libraries; JUnit 5's launcher, which a Maven or Gradle project seldom names, is taken
 from what Maven or Gradle has downloaded, when it is there. A test that fails is an error on the line of the test it
 failed on, in JUnit's own words, and names the line of the program's code the failure was thrown from when it came from
 there. When JUnit cannot run the tests, a note says what it is missing. JUnit's tests run with `java -ea`, as Maven,
 Gradle and the IDEs run tests, so the `assert` statements of the code they call are checked. So are a program's own: java
 checks none unless it is started with `-ea`, so a Java program whose `assert` is false would carry on past it with the
-wrong value - FixFinder starts a program that has assert statements with `-ea`, says so, and an `AssertionError` it
+wrong value - Axiom starts a program that has assert statements with `-ea`, says so, and an `AssertionError` it
 stops with says why that matters.
 
 A Python file of **unittest** tests - one that imports unittest and has a class deriving `TestCase` - is run with unittest
-itself, test by test, through a small launcher of FixFinder's, whether or not the file calls `unittest.main()`. A test that
+itself, test by test, through a small launcher of Axiom's, whether or not the file calls `unittest.main()`. A test that
 fails is an error on the line of the test it failed on, in unittest's own words; a subtest that fails is named with what it
 was run with, such as `test_shares (people=4)`, and an error raised in the program's own code names the function, line and
 file it was raised in. When setting up for a class's or a module's tests fails - in `setUpClass`, say - that is reported as
@@ -976,7 +1243,7 @@ what it is, and the summary says those tests did not run; when cleaning up after
 ran, and that is said apart from them. The summary says how many of the tests failed.
 
 A file of **pytest** tests - one that imports pytest, or a `test_*.py` or `*_test.py` file of top-level `test_` functions -
-is run with pytest itself, through a launcher of FixFinder's, from the Python the project runs with, so the project's own
+is run with pytest itself, through a launcher of Axiom's, from the Python the project runs with, so the project's own
 `pytest.ini`, `pyproject.toml`, `tox.ini` or `setup.cfg` settings and its `conftest.py` fixtures are pytest's to read as usual. Each
 test that fails is an error on its own line, in pytest's own words - `assert 25.0 == 20`, with pytest's
 `where 25.0 = share_of(4)` - and each set of parameters is a test of its own, as pytest counts them: `test_shares[4-20]`. A
@@ -987,7 +1254,7 @@ it, as any program is; a file it skips whole, as `pytest.importorskip` does, is 
 when a test stops pytest partway, with `pytest.exit()`, the summary says how many tests ran before it; and when pytest will
 not start - an option in the project's settings from a plugin that is not installed, say - a note quotes what pytest said. pytest's cache goes in a folder of its own, removed afterwards, rather than into the project, and no
 compiled files are written beside the code. pytest is not part of Python, so when it is not installed for the Python the
-project runs with, a note says so, and the file is run as a program instead - FixFinder never installs it.
+project runs with, a note says so, and the file is run as a program instead - Axiom never installs it.
 
 A Python file of **doctests** - examples in its docstrings, `>>> double_eights(88)` above the answer `True` - is run with
 doctest itself, docstring by docstring, as `python -m doctest` runs it: imported by its own name from its own folder, so
@@ -1013,13 +1280,13 @@ assert, which is the test: a `return total / (len(marks) + 1)` was fixed by taki
 
 A JavaScript or TypeScript file of tests for Node.js's own test runner, **node:test** - one that requires or imports
 `node:test`, with `test()`, or `it()` inside `describe()` - is run with `node --test`, test by test, through a reporter of
-FixFinder's; node:test is part of Node.js, so nothing is installed to run it. A test that fails is an error on the line of
+Axiom's; node:test is part of Node.js, so nothing is installed to run it. A test that fails is an error on the line of
 the test it failed on, in node:assert's own words - `Expected values to be strictly equal: '2:1' !== 'First'` - named
 with the `describe` blocks it is in, and an error thrown in the code it calls names the line it was thrown on. `node --test`
 ends with code 1 when a test fails, which is the failed test's finding, not one of its own. Jest's and Mocha's tests need
 their own packages, which a check never downloads.
 
-A JavaScript or TypeScript program that **checks itself with console.assert** runs as it is, with a watcher of FixFinder's
+A JavaScript or TypeScript program that **checks itself with console.assert** runs as it is, with a watcher of Axiom's
 loaded first (`node --require`) that says of each `console.assert` it reaches whether what it checks held, on that
 `console.assert`'s own line - and then lets it do what it does. `console.assert` only prints `Assertion failed` and carries
 on, without saying where, so a check that failed is easy to miss: here each is an error on its own line, with what it was
@@ -1042,7 +1309,7 @@ package of that name, which would be somebody else's code.
 
 A Python program's **imports that go round in a circle** are played out from the file that is run, as Python runs them,
 before the program is: Python's own parser lists what each of the program's files does at its top - each import, and
-each name a line there defines - and FixFinder follows those in order, starting each module the first time it is
+each name a line there defines - and Axiom follows those in order, starting each module the first time it is
 imported and the file that is run again, as a module of its own, when a module imports it by its own name. Where a
 `from ... import` asks a module that is still part way through for a name it defines further down, the program stops
 with ImportError, and the finding says where and why, with each import on the way: *shop.py line 1 imports prices;
@@ -1060,7 +1327,7 @@ for. Played out from each of the 152 files at the top of Python 3.13's own libra
 of imports, all of which work, it found nothing.
 
 A CommonJS JavaScript program's **requires that go round in a circle** are played out the same way, as Node runs them,
-over the top level of each of its own files as FixFinder's own reader reads it - each `require` and what is kept of it,
+over the top level of each of its own files as Axiom's own reader reads it - each `require` and what is kept of it,
 each `module.exports = ...` and `exports.name = ...`. Node never starts the file that is run again, and does not stop: a
 module part way through hands over its exports object as it stands, so a `const { TAX_RATE } = require("./shop")` taken
 before `shop.js` exports `TAX_RATE` holds undefined for as long as the program runs, and a `const shop =
@@ -1097,14 +1364,14 @@ and `seekable` in `_pyio.py`, the same 4 lines each, and `xmlreader.py`'s `getNa
 
 A **class too big** - one of 250 methods or more - is a suggestion on the line the class starts on: *`Inventory` has
 250 methods, and 250 or more make a class too big: a class that size is usually doing the work of several, and each
-part of it is harder to find, change and test on its own*. 250 is the number chosen for FixFinder, not worked out from
+part of it is harder to find, change and test on its own*. 250 is the number chosen for Axiom, not worked out from
 any study of programs. It is said in Python, Java, C#, JavaScript, C++ and Go - where a type's methods are its by their
 receiver - for a class in the file checked. Its constructors and destructor are not counted, nor in C# a property's or
 an indexer's accessors or an operator, which C# declares apart from its methods; a C++ method only declared in its
 class and written after it is not counted either, and a C# partial class written across several files is counted part
 by part.
 
-When some of a file's JUnit, unittest, pytest, doctest or node:test tests fail, or a program's own asserts or console.asserts, FixFinder looks for **the change that makes every test pass**,
+When some of a file's JUnit, unittest, pytest, doctest or node:test tests fail, or a program's own asserts or console.asserts, Axiom looks for **the change that makes every test pass**,
 in the code the tests call: the file their failures were raised through, or else the program's own module or class the
 test file imports - beside it, in a folder above it, or in a folder pytest's `pythonpath` setting names, or, for
 node:test, by a path of its own such as `../src/grades.ts`. It tries the same
@@ -1117,7 +1384,7 @@ calls - and of those, the line of the program's code each failure was raised on.
 every test pass, so a fix is built a change at a time: a one-line change that makes more of the failing tests pass, and
 none fail that passed, is built on, and given up for the next such change if it leads nowhere - up to three changes in one
 file. With a `Stack` whose `pop` gave back its first item and whose `peek` read one past the end, adding 1 to every item
-pushed made the `pop` test pass and led nowhere; FixFinder gave it up and found `pop()` and `len(self.items) - 1`, together
+pushed made the `pop` test pass and led nowhere; Axiom gave it up and found `pop()` and `len(self.items) - 1`, together
 one change, which every test passes. The fix goes on the first failed test, with how many tests pass with it and how many
 failed before, and each other failed test says the same change makes it pass too; the program's own files are never
 written to while changes are tried. Tests that pass a change can still be weak - two tests that only ever push two items
@@ -1138,7 +1405,7 @@ and each of the 29 also gives the corrected version's answer on every one of the
 program the same as the benchmark's corrected one; the other 4 do the same in another way. `sqrt` was not fixed, and
 `lis` passes all five of its tests.
 
-When every test in a file of JUnit, unittest, pytest or node:test tests passes, FixFinder **measures how much they
+When every test in a file of JUnit, unittest, pytest or node:test tests passes, Axiom **measures how much they
 check**: it makes small changes of the kinds a mistake makes to the code the tests call - for each line one can be made
 to, the likeliest kind of mistake there, such as a comparison off by one or the wrong operator - each on its own in a
 private copy, and runs the whole file of tests with each. A change some test fails with is one the tests catch; a change
@@ -1156,12 +1423,16 @@ them pass comes first. The program's own files are never written to while the te
 A program that **stops at an assert of its own** - a Java program's `assert`, run with `-ea`; a Node.js program's
 `assert.strictEqual` from `node:assert`; a C or C++ program's `assert` from `assert.h`; a Python program's `assert` in one
 that also reads what is typed in, so is not run as one that only checks itself - has the assert as the test of the code it
-checks. FixFinder tries the same small changes
+checks. Axiom tries the same small changes
 in a private copy, run as the program was - with what was typed in and its arguments - and takes the first after which it
 runs to the end without stopping with an error; the code the assert calls is tried first, and an assert or a comment is
 never changed. In `Marks.java`, whose `total` summed from index 1, the change found was `int i = 0`, and the same in
 JavaScript and in C. With only the one assert to go by, another change could also let it hold, so the finding says to
-check the change is the one meant. node:assert's `AssertionError`, whose message goes on over several lines before its
+check the change is the one meant. An assert inside a function was not, in fact, kept from being changed: the brackets
+of the function it sat in were counted as still open, so it was never taken for an assert. The right change comes early,
+but in one test run here, where Windows refused to start one of the changed programs, `assert(total(marks, 3) == 210)`
+was changed to `!=` and accepted; each assert's own brackets are counted now. node:assert's `AssertionError`, whose
+message goes on over several lines before its
 stack, is read as the error it is - it was taken for a program that only ended with code 1 - and so is what `assert.h`
 prints, `Assertion failed: total(marks, 3) == 210, file marks.c, line 14` from Windows' C runtime or the GNU C library's
 `Assertion ... failed.`: the finding is on that line, saying what the assert checked.
@@ -1178,7 +1449,7 @@ its `%` - `pip install pandas`, `ls`, `cd data`, `time total = sum(marks)` - is 
 unless the notebook gives a name of that name a value itself, as `run = 2` does.
 
 Code that uses `await` - or `async for` or `async with` - outside a function, as a cell may, runs as Jupyter runs it:
-compiled with Python's own flag for that, and run on an event loop through a small runner of FixFinder's, where plain
+compiled with Python's own flag for that, and run on an event loop through a small runner of Axiom's, where plain
 Python would refuse the whole file. matplotlib's plots are made without opening a window, as Jupyter makes them, so the
 cells after a `show()` run; plotly's `show()` shows nothing, rather than opening a browser and waiting for it; `display()`
 prints what it is given when IPython is not installed. Code written for Google Colab - a notebook or a program that
@@ -1194,28 +1465,475 @@ value thrown away, since Jupyter shows it under the cell. A notebook of another 
 and is not run. The script and the copies changes are tried in are made in the temp folder; the notebook itself is never
 changed.
 
+A **web page** (`.html`, `.htm`) or a **stylesheet** (`.css`) is read as it was saved. A page is checked with the
+stylesheets and pages it names that are on this computer, and a stylesheet with the pages beside it - and in the folder
+above - that load it. A whole page is then also drawn in a browser, as below; nothing else a page names is fetched, and
+reading it runs none of its scripts.
+What a browser does with each mistake is what the HTML standard and CSS Syntax Level 3 say it does: a declaration
+browsers skip, and why; an element never closed, and the tag that ends it instead; a `/` that closes nothing, as on
+`<div />`.
+
+The stylesheet - each `<style>` in a page and each `style="..."` attribute too - is checked for sixteen mistakes:
+
+- a property CSS does not have (`colour`, `widht`), with the nearest one it has. The properties known are the W3C's
+  list of every CSS property, with those other W3C specifications define for CSS - SVG's `stroke-width`, Pointer
+  Events' `touch-action`, CSS Text's `word-wrap` - and custom (`--name`) and prefixed (`-webkit-`) ones left alone;
+- a declaration with no colon; a length with no unit (`padding: 10`), which a page with `<!DOCTYPE html>` skips;
+- a `#` colour of other than 3, 4, 6 or 8 digits from 0 to 9 and a to f; a word that is none of CSS's 148 colour
+  names nor another colour word (`currentcolor`, `transparent`, the system colours), with the nearest name;
+- a missing `;`, which joins two declarations into one that browsers skip; a `{` never closed, which takes in the rules
+  after it; a `}` that closes nothing, which spoils the rule after it;
+- a property set twice in one rule, saying which value wins - the later, unless the earlier is `!important` - and
+  leaving alone a later value written in a function, or in a word or unit CSS added after 2010, which is often a
+  fallback for older browsers; a value a later rule with the same selector, in the same place, replaces;
+- a width or `min-width` in pixels wider than a phone 390 CSS pixels across - the width of the iPhone 12, 13 and 14 -
+  with no `@media` rule changing it and, for a width, no `max-width`, which a `min-width` wins over;
+- a `z-index` on an element no rule positions, in a stylesheet with no flex or grid layout whose items it could be;
+  a `z-index` of 1000 or more, more than ten times every other one; an element moved 5,000 pixels or more off the screen, which a
+  screen reader still reads out; a fixed height with `overflow: hidden`, which cuts off anything that needs more room,
+  leaving alone the usual rule for text hidden from the eye but kept for screen readers;
+- text whose colour against its background, both written in the same rule, has a contrast below WCAG 2.2's 4.5 to 1 -
+  worked out with WCAG's own formula, and said to two decimal places, rounded down so that it is never said to pass
+  when it does not. Text over a background image is left alone, as the image's colours are not read.
+
+A page is checked for eighteen: an element never closed; an end tag that closes nothing - which browsers ignore, except
+a `</p>`, for which they put an empty paragraph in; a block - a `<div>`, a list, a table, another paragraph - inside a
+paragraph, which browsers end where the block starts, so that the `</p>` written for it makes a second, empty one (a
+table stays inside it in quirks mode, as browsers keep it there); a `/` that does not close an
+element; an attribute written twice, saying which one browsers keep; an id used twice; a label for an id no element
+has; a link or button inside another; a list item outside a list; a heading level skipped; an image with no alt text;
+a form control with no label - saying, when it has only a placeholder, that a placeholder goes as soon as something is
+typed; a button or a link with no text a screen reader can say; and, for a whole page - one with an `<html>`, `<head>`
+or `<body>` tag, not a part of one - no doctype, no `lang`, no `<title>` and no viewport meta tag. A page that runs a
+script is said to be one whose script could change what a finding says - "unless a script gives it some".
+
+Six more are of **ARIA and the keyboard**: a `role` that is none of the roles WAI-ARIA 1.2 defines - nor those its 1.3
+draft adds that browsers know, the Digital Publishing (`doc-`) roles or the Graphics (`graphics-`) ones - or one of its
+abstract roles, kept to describe others, with the nearest role; an `aria-` attribute WAI-ARIA does not define, with the
+nearest (`aria-labeledby` for `aria-labelledby`); in a whole page, an ARIA attribute naming by id an element the page
+does not have; `aria-hidden="true"` on, or round, a control the Tab key still reaches; a `tabindex` above 0, which puts
+the element ahead of every other in the order Tab goes in; and an `onclick` on an element the keyboard can neither reach
+nor press - a `<div>`, a `<span>`, an `<img>` - with no `tabindex` and no `role`. A stylesheet is checked for one more: a
+`:focus` or `:focus-visible` rule taking the **focus outline** away, with nothing else in the rule - a shadow, a border,
+a background, a colour - nor another rule for the same element's focus drawing one instead, said as likely, as a script
+or another stylesheet could; `:focus:not(:focus-visible)`, which takes it away only for a mouse, is left alone.
+
+The pages and stylesheets are also read together, for **a file one names that is not there** - a stylesheet, script,
+image, page or font, with what goes without it - and **an address whose capitals differ from the file's name**, which
+works on Windows and breaks on a Linux web server. Of the files a browser chooses between - a font's files, `image-set()`'s
+images, a video's or a sound's `<source>`s - a missing one is said only when none of them is there. An address that names
+no file on this computer - another site's, a `data:` one, one with `{{ }}` in it - is not looked for. **A class a
+stylesheet styles that no page has** is said for a stylesheet the pages read load, unless a page runs a script, has an
+`onclick`-style attribute, or is a template, any of which could give an element the class; more than three in one
+stylesheet are said once, together.
+
+For a page, **how the site is moved through** is read from the links of every page in its folder and the folders in it,
+up to four down and 300 pages, leaving out hidden folders and those of packages and builds - or, when its pages link to
+pages in a folder beside or above it, from the folder holding them all, up to two folders above the page - starting
+from that folder's `index.html`, or the page checked when there is none: **a page no page links to**; **a page the first page does not lead
+to** by any series of links; **a page 4 clicks deep or more**, by the fewest clicks any series of links takes, said with
+that series and that a link from the first page would make it 1 - four is Axiom's own choice, not a measured cost, as
+the "three-click rule" often quoted is a rule of thumb, not a finding of research; **a link to a part of a page** - `#name`
+- **that the page has no element for**, `#top` and `#` left alone, as they go to the top; **a link that goes nowhere** -
+`href="#"` or `javascript:void(0)` - in a page that runs no script to handle it; **a form sent to a page of the site that
+is not there**; **one page named in different words**, or one name given to different pages, in the `<nav>`s of the
+site's pages; and **a page with no link out**. Only links written in the pages are read: a page that runs a script
+makes a page no link reaches likely, not certain, as a script can link to it.
+
+A site's **custom properties** - the `--name: value` it keeps its colours and sizes in - are read across every
+stylesheet, style element and style attribute read, for two mistakes. **A `var()` naming one nothing defines** - with
+the defined name that is all but the same, when there is one (`--primray` for `--primary`): browsers then use the
+`var()`'s fallback, or treat the property as `unset` when it has none - its parent's value, or CSS's starting value -
+and no other rule's value for it is used either. It is said only where everything that could define it was read: in a
+whole page, or a stylesheet one loads, when no page runs a script or has an `onclick`-style attribute. A stylesheet read
+without a page that loads it is left alone, as another stylesheet, a script or the program showing it - as an editor's
+extension is shown - can give it its custom properties: over VS Code's extensions' stylesheets, all 11 names that were
+merely all but another's, as `--numbers` beside `--number`, are named in the extensions' own scripts, which can set
+them. **A colour written out that all but matches one a custom property holds** - each of its red, green and blue within
+2 of 255 of it, but not the same, as `#0067ff` beside `--primary: #0066ff` - which `var()` would have kept the same. It
+is said only in a stylesheet that uses `var()` of that very custom property somewhere, or defines it: a stylesheet that
+never does has colours of its own, which can fall near another's by chance - over VS Code's extensions, an editor's
+highlight colour fell within 2 of a theme colour the editor's stylesheet never used. A colour some custom property holds
+exactly is left alone. The report's notes also count how the stylesheets read give their colours: how many declarations
+of `color`, `background-color`, the border, outline, text-decoration, column-rule, caret and accent colours, `fill`,
+`stroke` and the SVG stop, flood and lighting colours set one, how many through `var()` and from how many custom
+properties, and how many write out one colour with no transparency - as `#`, `rgb()` or a name - in how many different
+colours. Font sizes, font families, spacing, corner radii and shadows are counted the same way, each in a note of its
+own: the declarations of `font-size`; of `font-family`, whose lists of fonts are compared without their quotes and
+capitals; of a margin, padding or gap, and of a border radius, whose lengths are counted one by one, 0 left out (`8px
+16px` writes out two), or as one whole value when it is worked out, as `calc(1rem + 2px)` is; and of `box-shadow` or
+`text-shadow`. The `font` shorthand is not counted. These are counts; Axiom gives no consistency score, as any score
+would be a number it made up.
+
+A whole page - one with `<html>`, `<head>` or `<body>` - is **drawn** too, when Microsoft Edge, Google Chrome or
+Chromium is installed; Windows 10 and 11 come with Edge, and Axiom downloads none. It is drawn with no window, through
+the browser's DevTools protocol, at the four sizes the Visual Analysis Engine names - desktop (1920×1080), laptop
+(1366×768), tablet (768×1024) and phone (390×844), the last two drawn as a phone or tablet draws, honouring the viewport
+meta tag, with their scrollbars - drawn over the page there, and fading by themselves - hidden - and loaded afresh at
+each size, so its scripts and media queries see that size. Its scripts run, as a
+program's do when it is run, but nothing is fetched from the internet: every http, https and WebSocket address is
+blocked, and the report names each one the page asked for, as the page may look different where those are used. Each
+alert, confirm or prompt dialog is closed with OK, and a page that has not finished loading and drawing in 20 seconds is
+given up on. The browser is held so that it ends with Axiom, and its profile is made for the drawing and removed after.
+
+In the drawn page, Axiom measures four things, five of each at most at a size: **a page wider than its screen**, said at
+the first element that reaches past the right of the screen while the element it is in fits; **a control out of reach**
+- a link, button or field left of or above the page, where no one can scroll to it - except one that comes back when it
+is focused, as a skip link does; **text cut off** - an element whose overflow is hidden, and whose own text reaches more
+than 4 pixels past its edge, or has a line more than half outside its top or bottom, with no ellipsis to show it; and
+**controls drawn over each other**, meeting over at least 4 by 4 pixels and a quarter of the smaller one, said with
+whichever the drawn page puts on top in the middle of where they meet. Transitions and animations are stopped while it
+is measured, so each element is measured where it comes to rest. Each is one finding for an element, with every size it
+shows at and what was measured there. It is given its start tag's line only when exactly one element of the file has its
+id, or - for one with no id - exactly one of the file and one of the drawn page have its name and classes; otherwise the
+finding is at the `<body>` line and says why - the file or the drawn page has several like it, or a script made it. Each
+is certain, as it was measured, unless the page asked for something on the internet, which makes it likely.
+
+Then it looks at the page as someone using it without the mouse, or without seeing it, would. **Text in too little
+contrast**: each element's own text, in the colour it is drawn in, against the colour drawn behind it - its own
+background, or that of the elements it sits in, see-through colours laid over the ones under them and the page's white
+at the bottom - by WCAG 2.2's contrast ratio, needing 4.5 to 1, or 3 to 1 for text 24 pixels or more, or 18.66 in bold;
+the ten with the least contrast at a size are said, and the note counts the rest. Text over a picture or a gradient, in
+an element see-through as a whole, blended, filtered or with a shadow, or in a colour CSS writes other than as `rgb()`,
+is not measured, and the note counts it. **An image that does not draw**: an `<img>` whose file is there but which the
+browser could not draw - a file that is not there is the site's check, below. **A control that does not show it has
+the focus**: Tab is pressed through the page at the first size, up to 40 times, and each control is compared before and
+after it has the focus - its outline, border, shadow, colours and the pixels round it; one where nothing changed is
+said. **A control the keyboard cannot leave**: Tab pressed and the focus still on the same control, as WCAG's *No
+Keyboard Trap* asks it never is - an error. **An element with no name**: the browser's own accessibility tree - what a
+screen reader is given - is read for an element with a role that needs a name, as a button, link or text box does, and
+none; one the page's HTML is already found to give no name, on the same line, is said once, by the check of the HTML,
+which gives the fix.
+
+The page checked is drawn with **the pages it links to** - whole pages on this computer, nearest first, up to 8 - in
+the same browser, each with every check above, until 90 seconds have gone; the coverage names any not drawn.
+
+The **first screen at each size** is kept in Axiom's data folder, under `snapshots`, one folder a page, named from its
+path - with every element drawn there, up to 1,500: its place, size and 35 of its computed styles, its colours,
+borders, fonts and spacing among them - with a copy of the page and of each stylesheet it loaded, up to 50 of 1 MB each, and a
+SHA-256 of each file it loaded. The next check of the page compares each size with its own, in the report's **How the
+pages look since the last check**:
+
+- **Pixel by pixel**, as pixelmatch compares two pictures, written for Axiom from the two papers it follows: each pair
+  of pixels by how differently they look - their distance in the YIQ colour space, as Kotsarenko and Ramos weighted it
+  for how people see colour (2010) - past a threshold of 0.1; and a pixel past it left out when it is the smoothing of
+  an edge or of text, by Vyšniauskas's anti-aliasing test (2009). Two choices are Axiom's own. A change too faint to see
+  is noise when it is scattered, but kept when 50 pixels or more together changed from one exact colour to one other -
+  `#0066ff` written as `#0067ff`. And the page is drawn a second time when anything changed: a pixel that differs
+  between the two drawings now is the page changing itself - a clock, an animation, a random picture - and is left out.
+  What is left is put in areas - pixels 4 or fewer apart in one - and the 20 largest are said, with the colours that
+  changed most in each, and the noise counted.
+- **Element by element**: each element matched with the one written the same way - its name, id and classes - at the
+  same place among those written so; one gone, new, moved, changed in size, or drawn with another style is said, a
+  change of style grouped by its property - its four sides as one - and its value before and now, so a colour that
+  changed in seventeen elements at four sizes is one line, its values given in hexadecimal too. Elements that moved the
+  same way are one line, with what pushed them - an element new or gone above them, or one that grew or shrank - and an
+  element that changed size only around what changed in it, as the page's body does, is named once as holding it. The
+  same thing seen at several sizes is said once, with every size it was seen at.
+- **Followed to its cause**: a change of style is followed, through the browser's DevTools, to the declaration that
+  gives the element that value - the rule that wins, by `!important`, specificity and order, or its style attribute -
+  then through each `var()` to the custom property it names, up to five steps, and each step's value at the last
+  check is read from the copies kept then: *`theme.css` line 2, `:root` - `--primary-blue: #0067ff` - and
+  `--primary-blue` there was `#0066ff` at the last check: that is the change.* Rules in `@layer`s are not followed, as
+  which one wins is not worked out. An area of pixels that no element accounts for - none that went, came, moved or
+  changed size is, or was, there, and the element around it kept its style - is in what an element draws itself -
+  text, a picture, a canvas - and is said with the smallest element around it, and whether it lies on
+  that element's border or in a picture or icon; one colour change found in three such areas or more at one size is said
+  once, as a colour the page uses throughout.
+
+Each page's difference is put in one of three kinds, by a rule, never by a score: **expected**, with low confidence
+that the page's own files made it, when the page was drawn then in another browser, or version of one, or on another
+version of Windows, which draw text, edges and fonts their own way; otherwise **confirmed** when a file of the page's
+own - the page, or a stylesheet, script or picture it loaded - changed since, with high confidence, or very high when a
+declaration whose value changed was followed from a style that changed; otherwise **possible**, with medium
+confidence: none of its own files changed, so something else did - a script drawing by the date, a font installed or
+taken away. Its severity is high when an element drawn then is drawn nowhere now, or an image stopped drawing; medium
+when elements moved, changed size or were added; low when only colours, text, borders or spacing changed in place. A
+declaration that changed the same way on several pages, or a colour that changed to the same other colour on several,
+is said once across them. These are not findings - a change can be one that was meant - and take nothing off the
+health. Drawn twice with nothing changed, a page gave the same pictures pixel for pixel at every size here.
+
+What a script changes after the page has loaded, or when it is clicked, is not drawn. A stylesheet's rules are not
+matched against a page's elements as they are read either - which rule wins for an element is said only for rules with
+the same selector - so a contrast or a width set by two different rules for one element is seen only as far as drawing
+shows it. Each finding's **Search online** looks it up on MDN Web Docs.
+
+A **Sass stylesheet** written in SCSS (`.scss`) is read as it was saved too, and never compiled - nor opened in a
+browser, which cannot use one until it is compiled. It is checked with the stylesheets it loads that are on this
+computer, found as Sass finds them: beside it, as the address with `.scss`, `.sass` or `.css` after it, with and without
+a `_` before the name, and then as that folder's `_index`. Seven mistakes are looked for - six of them ones at which
+Sass stops and compiles nothing, each said with the message Dart Sass gives:
+
+- a variable used where none is seen: misspelled, with the nearest name that is seen; used above the line that defines
+  it; defined only inside another block, or as another mixin's parameter or a loop's variable; or written with a
+  namespace no `@use` gives, or one whose module does not have it. `$x-$y` is said to be read as `$x-` and then `$y`, as
+  Sass reads it;
+- a mixin included where none is seen, in the same ways;
+- an `@extend` of a class or placeholder that no selector in the stylesheet, or in any it loads, has - those `&` builds,
+  as `&-title` does in `.card`, counted - unless it is `!optional`;
+- a `@use`, `@forward` or `@import` of a stylesheet that is not there under any name Sass tries, with the nearest
+  stylesheet's name - said as likely, as Sass also looks in the load paths its compiler is given, and left alone where a
+  `node_modules` folder is beside the stylesheet or above it, unless the address starts with `./` or `../`;
+- a load two stylesheets answer to, such as `x.scss` and `_x.scss`, which Sass cannot choose between;
+- a `@use ... with (...)` setting a variable the module does not define at its top with `!default`, with where it is
+  defined without it, or the nearest one it lets be set;
+- and a property CSS does not have, which Sass writes into the CSS as it is and a browser skips - a nested property's
+  parts with its name before them, as `font: { sizee: 2px }` makes `font-sizee`.
+
+A variable or a mixin in a mixin or a function is looked for only when the line runs, so one none sees there is said to
+stop Sass whenever that line runs. A name is said not to be there only when every stylesheet it could come from was
+read: one loaded from a package, or not found, could hold anything. A stylesheet another near it brings in with
+`@import` sees that one's variables and mixins as well, so its names are not checked; nor are a partial's - a file named
+with a `_` first, which Sass compiles only through one that loads it - unless one near it loads it with `@use` or
+`@forward`, and none with `@import`. Near is in its folder, or up to two folders above it but not above one with a
+`package.json`, a `.git` or a `.sln`, and in the folders inside, four deep.
+
+Each check was compared with Dart Sass 1.109.0 compiling each stylesheet on its own, over 361 stylesheets: 55 written
+for the checks, and the Sass of Bootstrap 5.3.9, Bulma 1.0.4 and Foundation 6.9.0. Of the 25 stylesheets in which a
+finding says Sass stops, Sass refused 24, each at the finding's line and with its message. The other is Bulma's
+`utilities/functions.scss`, where `@return $background;` on line 155 uses a variable the function it is in never sees:
+Sass compiled the stylesheet, as nothing called the function, and called so that it reached the line, Sass stopped there
+with "Undefined variable.". Sass refused 123 more, at a variable or a mixin, that Axiom said nothing of: 121 are ones
+another brings in with `@import`, and two are Bootstrap partials nothing in it loads, `mixins/_alert.scss` and
+`mixins/_list-group.scss`. **Search online** is offered only for a property CSS does not have, on MDN Web Docs: Sass's
+own site has no search to send anybody to.
+
+A **JSX file** - JavaScript with a page's elements written in it, `.jsx`, or TypeScript with them, `.tsx`, as React's
+components are written - is read as it was saved too, and never built or run: a build tool turns its JSX into
+JavaScript before anything can run it, and Axiom builds none. Its JSX is read as TypeScript's compiler reads it - JSX
+starts only where a value can, so `a <b` is a comparison, and in a `.tsx` file `<T,>(` is a function's type, not an
+element - for five mistakes that stop it being turned into JavaScript, each said with the error number and message
+TypeScript gives, the element's tag and the line it opened on:
+
+- a closing tag that closes something else - `<h2>` closed by `</h3>`, or a fragment, `<>`, by anything but `</>`;
+- an element never closed - with, for one HTML closes by itself, such as `<img>` or `<br>`, that JSX needs its `/>`;
+- two elements side by side where JSX takes one, which a fragment, `<>...</>`, can hold;
+- a `>` or `}` written in an element's text;
+- and a tag JSX cannot finish reading: something in it that is neither an attribute nor its end, a value in neither
+  quotes nor braces, a quote never closed, a `/` or `</name` with no `>` after it, or the file ending inside it. A `<`
+  meant as less than often starts one - `count =<limit` written for `<=`, which is said, or `Score < 10` in an
+  element's text, where JSX reads every `<` as a tag's and the sign is written `{'<'}` or `&lt;`.
+
+Only the first problem in a piece of JSX is said: what follows one is read by the compiler as the first left it, and
+TypeScript's further errors there follow from it. TypeScript lists its errors by where they are, so a `<p>` left open
+inside a `<div>` inside a `<section>` gives five, the first about the `<section>`; Axiom gives one, where the compiler's
+parser first went wrong - `</section>` taken for the `<p>`'s closing tag. Where Axiom's reader cannot read the JSX - a
+`{` with a closing tag where its value goes, `{</div>`, whose JavaScript TypeScript's compiler finds the mistake in, and
+Axiom does not read - nothing is said of it but that: the report says the JSX was not read from that line, and
+JavaScript's checks read none of the file.
+
+When the JSX has none of them, **JavaScript's logic checks read the file** - TypeScript's, a `.tsx` one - in the
+JavaScript its JSX is written as: each element made a list of the code in it, `{...}`, and the components it names, at
+the line and column it was, so every finding is at the line as written. A change is offered only for a line with no JSX
+on it; a finding on a line with JSX is said without one. When the JSX has a mistake, the report says JavaScript's checks
+read none of the file until it is mended. The page is never drawn, and a mistake in the JavaScript inside `{...}` that
+stops it being built - a bracket never closed - is not looked for: TypeScript's compiler reports one.
+
+**A component written in a `.js` file** - as Create React App writes them, `src/App.js` - is read as a JSX file is,
+never run: Node.js stops at its first `<`. A `.js` file is taken for one when a tag is written in it to its end - `<p>`,
+`<Card />`, `<>` - so a `<` JavaScript cannot read, as in `count =<limit`, leaves it plain JavaScript, run and said as
+Node.js says it. That was compared with ESLint's own parser, espree 10.4.0, which reads a file as plain JavaScript or
+only with JSX: over 3,084 `.js`, `.mjs` and `.cjs` files - 270 in Create React App's repository, 88 in the two projects
+below, 2,694 in the npm packages React, ESLint and their parsers come with, and Axiom's own 32 - it took the 105 espree read only with JSX for JSX
+and the 2,936 it read as plain JavaScript for plain JavaScript; of the 43 espree read neither way, Flow-typed files, the
+15 with tags written in them were taken for JSX. Reading all 47 MB took 0.8 seconds, and each file is read once for each
+time it is saved. In Create React App's repository - 115 `.js` files with JSX and 7 `.jsx` or `.tsx` - one problem was
+found, a `<span>` never closed in a test fixture written to be broken for its error-message test, where `tsc` reports
+the same error; in the React documentation's 5 `.js` components, JavaScript's checks found a `==` comparing with a
+string, said as a suggestion.
+
+Each check was compared with TypeScript 7.0.2's compiler, `tsc --noEmit --allowJs --jsx preserve`, on JSX written for
+them - 34 pieces for the places a tag cannot be finished or read alone, of which Axiom finds 32 as `tsc` does and says
+nothing of the 2 whose mistake is in the JavaScript inside `{...}`: each problem Axiom finds is the first the compiler's parser meets in that piece of JSX, at the line and column of
+an error `tsc` lists, with its number - except a fragment never closed, which the compiler puts in the space before its
+`<>`, and Axiom on the `<>`. It was also run over the JSX of two projects that build: Mastodon's `app/javascript` (69
+`.jsx` and 459 `.tsx` files) and the React documentation's `src` (110 `.tsx` files). All 638 were read, 2,870 pieces of
+JSX, and no problem was found in any. JavaScript's checks found 13 things in them at first, 12 of them false alarms:
+text in backticks - a template string - read as code, so a `"${name}"` in one was taken for a template string written in
+quotes and a `catch (err) { }` in one for code, and `Array(...items)` taken for an array of empty places. Each was put
+right for `.js` and `.ts` files too, and the one left is in the React documentation's error page: a `==` comparing with a
+string, said as a suggestion. **Search online** is offered for a `.jsx` file's JavaScript findings, on MDN Web Docs, and
+for none of JSX's own: React's site, which documents JSX, has no search to send anybody to.
+
+**Three of React's own rules** are checked in a component's JavaScript as well, each said with what React does and what
+React's own lint rules, `eslint-plugin-react-hooks`, report:
+
+- a hook - `useState`, `useEffect`, any function named with `use` and a capital - called where it is not called on every
+  draw: inside an `if`, a loop, a `?` or an `&&`, after a `return` that can come first, in a function passed to another
+  inside a component, in a function that is neither a component nor a hook, or outside any - as React matches each hook
+  to what it holds by the order hooks are called in;
+- state set while the component is drawn - its set function called in the component's own code, outside any `if`, or
+  written as an attribute's value, `onClick={setCount(count + 1)}`, which is given the fix `onClick={() => setCount(count
+  + 1)}` - which React stops with "Too many re-renders";
+- and an element a `map` gives back with no `key`, which React warns of.
+
+A hook or a set function whose line the code's author has switched React's rule off for, with an `eslint-disable`
+comment naming it, is left alone. Each was compared with React itself: 23 components written for the checks were given
+to `eslint-plugin-react-hooks` 7.1.1's `rules-of-hooks` and `set-state-in-render`, and those that set state or draw a list
+were built by TypeScript 7.0.2 and drawn by React 19.3.1's `renderToString`; each finding is at the line the rule
+reported, or where React stopped or warned, and React's rules and React said nothing of the components said to have
+none. Over Mastodon's and the React documentation's 638 files, the hooks check found the 10 hooks React's rule reports
+there, at the same lines, and nothing else - all in Mastodon's Storybook files, in a `render` function that is neither
+a component nor a hook - and the other two checks found nothing. Over the 122 components in Create React App's repository
+and the documentation's 5 `.js` ones, React's rules reported nothing and nor did Axiom; 16 of them, Flow-typed or broken
+on purpose, React's rules could not read. What a component shows when it is drawn is not looked at.
+**What a component declares and never uses, and what draws it again for nothing**, is checked too:
+
+- a component nothing in its file draws and the file does not export;
+- a prop a component takes by name and never reads - left alone when the component passes the rest on with `...`;
+- state whose value is never read, only set - each set draws the component again for nothing - and state never set;
+- a context's `Provider` given an object, an array or a function made on every draw, which draws every component reading
+  the context again each time, as React's documentation on `useContext` describes;
+- an object, an array or a function made in the component listed as a dependency of `useEffect`, `useLayoutEffect`,
+  `useMemo` or `useCallback`, which then runs on every draw, as `eslint-plugin-react-hooks`' `exhaustive-deps` rule says;
+- an effect with no list of dependencies that sets state to a value that is not a constant on every run, which React warns
+  of with "Maximum update depth exceeded";
+- and a component over 300 lines - Axiom's own line, not React's, which sets none - said as a suggestion.
+
+Read across the files of an app, **two React components written the same but for their own names** are said on the later
+one; **files that import each other in a circle** - React's, Vue's or Angular's, by `import ... from` and `export ... from`,
+not `import type` or `import()` - are said once for each circle, with every import on the way round, as
+`eslint-plugin-import`'s `import/no-cycle` says them; and **two Angular components given one selector** are said on the later.
+
+These were compared with React and its lint rules too. Over the parts read of four real projects - Excalidraw's, Mastodon's, the
+React documentation's and shadcn/ui's, 2,262 JavaScript and TypeScript files - the 16 context values found are the 16
+`eslint-plugin-react` 7.37.5's `jsx-no-constructed-context-values` reports, the 10 hooks are `rules-of-hooks`' 10, and ESLint's
+`no-unused-vars` reports each of the 4 props never used, all at the same lines. React 19.3.1, given an effect that sets state on
+every run, kept drawing it and warned as said above; given one that sets it to a constant, it drew it once. React's rules have none
+for components written the same: those 6 were read by hand.
+
+### Vue, Angular and Tailwind
+
+A **Vue component**, a `.vue` file, is read as it was saved and never compiled or run: its template is read as a page's
+elements are - by the checks of images with no `alt`, controls with no label, buttons and links with nothing to say,
+ARIA, `tabindex` and clicks with no keyboard - its scripts by JavaScript's or TypeScript's checks and its styles by CSS's or
+Sass's, every finding at its line in the component. Vue's own checks say:
+
+- an element in the template never closed, or a closing tag that closes nothing, which stops Vue's compiler;
+- a `v-for` with no `:key`;
+- a `v-if` on the element of a `v-for` that reads the loop's variable, which Vue 3 works out before the loop starts;
+- a prop changed by the component given it - `props.name = ...`, `this.name = ...` of a prop, or `v-model` on one;
+- `data` written as an object, which Vue 3 does not take;
+- and a component registered or imported and never drawn.
+
+A template's attributes bound by Vue or Angular - `:alt`, `[attr.alt]`, `v-bind:aria-label` - count as written for the
+page checks, a click written `@click` or `(click)` counts as one, and a component's tag may close itself, so neither a
+Vue nor an Angular template is said to be missing what it binds. `<Button>` in a Vue template is the app's own component, not
+HTML's `<button>`, and is left alone, as Vue's compiler takes it; and two elements of which a `v-if`, an `*ngIf` or an `@if`
+draws only one may have one id.
+
+An **Angular** component's `@Component` is read for a template or a stylesheet it names that is not there; its template -
+a `.component.html`, or a page with Angular's syntax in it - for two directives with a `*` on one element, an `@for` with
+no `track`, `*ngFor` written with `in` and a name the template uses that its component's class does not have, when the
+class extends no other.
+
+**Tailwind** classes are read in pages, JSX and Vue templates, in a project that uses Tailwind - a `tailwind.config`
+file, a stylesheet importing it or a `package.json` naming it, or a page loading it - for two classes that set the same
+thing for the same screen sizes and states, where Tailwind's stylesheet decides which wins, not the order written; a
+space inside a class's `[...]`, which splits it in two; and a class put together from parts, `` `bg-${colour}-500` ``,
+which Tailwind never finds written and makes no style for - not said when the project's config may make classes not
+written in its files, with a `safelist` or `@source inline(...)`.
+
+Each was compared with the framework itself. Vue 3.5.47's compiler and `eslint-plugin-vue` 10.13.0's rules found nothing in the
+1,517 components of Chatwoot's and Elk's apps, and nor did Vue's checks here. Angular 22.3.3's compiler read all 540 templates
+of Angular's own component library and of its RealWorld example, and Axiom says of none that a tag is not closed; the one
+Angular finding there, two examples given one selector, is right. 1,817 Tailwind classes were made by Tailwind 4.3.5, and no
+two of those Axiom takes to set the same thing were found to set different ones.
+
+**Search online** is offered for none of a framework's own checks: Vue's, Angular's and Tailwind's sites search in the page
+and have no address to send anybody to.
+
+## The pages
+
+Axiom's window has a menu down its left side - **Overview**, **Projects**, **Actions**, **Issues** and **Reports**, with
+**Settings** and **Help** at its foot - and the same bar along its top on every page: a search box, what Axiom is doing
+now, and **…**, a menu to open a file or choose a folder to analyse, export the report open as a web page, open the log
+of the last analysis or open Axiom's data folder. Every page is one click from every other. **Ctrl+K** goes to the
+search, which finds pages, programs analysed, the files of the folder last explored, actions and issues by their names;
+**Ctrl+O** opens a file to analyse, **Ctrl+R** analyses the program open again and **Ctrl+E** exports its report as a
+web page.
+
+- **Overview** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
+  **Paste code** - beside the **Analysis mode**. Under them are the average health, the issues and the recommended
+  actions over the last analysis of each program in the history, how many programs have been analysed, and the five
+  analysed most recently. A number the history did not keep - one from a check made before this version - shows as
+  **—**, and its note says why.
+- The **analysis mode** says how far an analysis goes. **Quick** reads the code as it was saved - the logic checks and
+  every analysis - and builds and runs nothing, restores no library, and says in the report that a mistake only a run
+  shows was not looked for; its health leaves out what only a run finds. **Standard**, Axiom's default, builds and runs
+  the program, runs up to 6 failing inputs the analysis works out, runs up to 3 fixes in a copy of the program, compares
+  5 and follows 3. **Deep** takes each of those steps 4 times as often - up to 24 failing inputs, 12 fixes run in a copy,
+  20 compared and 12 followed - and runs a Python program once more, in a copy, with each function's calls counted, for
+  how much each function runs, so it takes longer. The mode chosen is kept for next time, as **Default analysis mode**
+  in **Settings**; from the command line, `--depth quick|standard|deep` chooses it for one analysis.
+- **Clone…** takes a repository's address - one starting `https://`, as the **Code** button on GitHub shows it, a
+  `git@` address, or a folder on this computer - and the folder to clone it into, your Documents unless you choose
+  another. Plain `http` is refused, as what it downloads can be changed on its way, and so is every other form git takes.
+  It is cloned with the `git` on this computer and your own git credentials, as `git clone` would clone it - git is never
+  left waiting for a password typed at a prompt - and given 10 minutes; then its folder is analysed. **Cancel** stops it,
+  and git may leave a part-cloned folder behind.
+- **Projects** lists every program in the history, the most recently analysed first, with when it was last analysed,
+  its health, issues and actions. Opening one shows its page: its health, its size - its own files, classes and named
+  functions as Axiom's reader of its language reads them, and its lines that are not blank - its issues and actions; its
+  language, how it runs, the package managers found beside it, when it was last analysed, in which mode, and how many
+  analyses the history keeps of it; its top three recommended actions; and a **Code explorer** of the files Axiom can
+  analyse in its folder - build output, dependencies and caches are left out - each opening in a read-only viewer with
+  its lines numbered. Beside them is its report: the findings first, then each further analysis in a fold. A program
+  analysed before Axiom was last opened shows what the history kept of it - its counts, never its findings - and is
+  analysed again for a full report.
+- **Actions** lists what to do to the programs analysed since Axiom was opened, the action that gives most of the health
+  score back first. An action is every finding one rule made - the same mistake wherever it is - fixed together, with the
+  findings shown to follow from one of them. Each gives its impact - an error is high, a warning medium and a suggestion
+  low - the lines its fixes change, counted from the fixes themselves, its issues, its confidence - the least sure Axiom
+  is of any of its findings - the health points fixing it would give back if nothing else changed, and how many sources
+  its fixes have. Its page says why it matters, what fixing it would improve - and what its fixes bring, each made in a
+  copy and read again, with the code that calls what they change - its evidence - the rules of Axiom's that
+  found its findings and wrote their fixes, the documentation each finding points to, and the pages **Search online for
+  its error** found - the files it touches and the steps to take. For a web page it also gives each part of the page's
+  health the action would raise, from what it is to what it would be - *Accessibility 84 → 100 (+16)*. Among the
+  sources, the W3C's pages (HTML, CSS, WCAG, WAI-ARIA), the WHATWG's HTML standard, the CSS Working Group's drafts,
+  react.dev, sass-lang.com, nodejs.org and typescriptlang.org are counted as official documentation, and MDN as a
+  reference. **Mark as done** marks it until Axiom closes; analysing the program again says whether it really is
+  done. Reliability, maintenance cost and future risk are not given, as Axiom has nothing to measure them by, and Axiom
+  does not estimate time; nor is a confidence given as a percentage, as Axiom has nothing to work one out from.
+- **Issues** lists every finding of the programs analysed since Axiom was opened, with its severity, where it is, how
+  sure Axiom is of it, and where it stands against the program's analysis before: **New**, **Still there**, **Fixed**, or
+  **Found** on a first analysis - filtered by program, severity and status.
+- **Reports** lists the analyses in the history, the last 200, with when each was made, its health, issues and actions
+  and its mode, and opens the program of any of them. **Compare analyses** sets two analyses of one program side by
+  side - what was fixed between them, what is new and what is still there - by the fingerprints the history keeps of
+  each finding, never its code. **Export** saves the report of the program open as a web page with everything in it; as
+  a PDF of its summary and each finding's cause, fix and code to change, which ends by saying what only the web page has;
+  or as JSON for another program to read. **Export the history as JSON** saves the history as Axiom keeps it.
+- **Settings** holds the default analysis mode, Learn or Fix, the time a run is given, whether a program with a window
+  runs until it is closed, restoring libraries, the theme, **Save analysis history**, the data folder and its cache, the
+  keys used to search online, and the languages this computer can run. Each choice is saved as it is made. **Reset
+  settings** puts the choices back as they were before any was made, and leaves the history, the keys and the search
+  cache as they are.
+- **Help** has the first steps, the keyboard shortcuts and answers to common questions, with a search.
+
 ## What each finding tells you
 
 | | |
 |---|---|
 | **Severity** | **Error** - the program fails, or gives the wrong answer. **Warning** - it works, but not reliably, or not as intended. **Suggestion** - it works; this is a better way. |
-| **Confidence** | **Certain** - the compiler or a run proved it, or the code cannot mean anything else. **Likely** - true for nearly every program written this way. **Possible** - worth a look; it depends on what the program is for. Beside the word, where it comes from, read off what happened: *run reproduced it* - the analysis said this line breaks and a run with its values broke it; *seen when it ran* - the program crashed, or printed the wrong thing; *compiler said so*; *failing input worked out* - an input that makes it fail was worked out from the code, which can still hang on what is typed in; *values followed through the code*; or *pattern only* - the way the code is written. Its tooltip, and **More detail**, say it in a sentence. |
+| **Confidence** | **Certain** - the compiler or a run proved it, or the code cannot mean anything else. **Likely** - true for nearly every program written this way. **Possible** - worth a look; it depends on what the program is for. Beside the word, where it comes from, read off what happened: *run reproduced it* - the analysis said this line breaks and a run with its values broke it; *seen when it ran* - the program crashed, or printed the wrong thing; *compiler said so*; *failing input worked out* - an input that makes it fail was worked out from the code, which can still hang on what is typed in; *worked-out input did not break it* - a call given every value worked out went to its end without stopping, so it is possible at most; *values followed through the code*; or *pattern only* - the way the code is written. Its tooltip, and **More detail**, say it in a sentence. |
 | **Line** | The file and line it is on - for a notebook, the cell and the line in it. |
 | **Summary** | For a crash traced back to where it began, the line it stopped on and the line the root cause was introduced on: *Crash on line 10. Root cause introduced on line 9.* |
-| **Cause** | Why it happened in this program, before anything about the language: what the check that found it said of this code, or what the compiler or the run said of this line - *The program stopped on line 10 with TypeError: ...* |
-| **How it got there** | For a program that stopped on a missing value - None in Python; null, undefined, nil or undef in Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl and Rust - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
-| **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby and Perl: each if, else if, else and while around the line it stopped on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
+| **Cause** | Why it happened in this program, before anything about the language: what the check that found it said of this code, or what the compiler or the run said of this line - *The program stopped on line 10 with TypeError: ...*; for an error the program printed and carried on past - a PHP or Perl warning, an error PowerShell printed as the script went on, an exception printed by a run that ended with success - *The program printed this on line 3, and carried on: ...* |
+| **How it got there** | For a program that stopped on a missing value - None in Python, F# and OCaml; null, undefined, nil or undef in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl and Rust; undefined, false, none or error in Erlang; NULL in C; and $null in a PowerShell script that printed an error on it - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
+| **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
 | **Most likely fix** | What to change. Where a run traced the value a program stopped on, and the only change worked out makes the line skip that value, this is what the trace says to decide instead. |
-| **Fix confidence** | How sure FixFinder is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
-| **Why FixFinder thinks this** | What it saw, a line each, marked ✓ or ✕: what the run that traced the value recorded, or what stands behind the finding, then how each stage of trying the fix went. |
-| **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl or Rust program that stopped on a missing value: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl and Rust the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; and in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug. In a saved report, each variable is a fold to open. |
+| **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
+| **Why Axiom thinks this** | What it saw, a line each, marked ✓ or ✕: what the run that traced the value recorded, or what stands behind the finding; what goes against it - a call given every value it was worked out to fail with that went to its end; then how each stage of trying the fix went. Under it, the ids of the evidence it rests on, from the check's Evidence. |
+| **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust, C and PowerShell the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Elixir as its `inspect` writes it, `%{name: "Ada", age: 36}`; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug; in Scala as its own `toString` writes it, `List(40, 55)` or `Map(Ada -> a)`, with text in quotes and an array as its items, `Array(3, 4, 5)`; in C as a whole number, a number with a point, a letter or text in quotes, true or false, or an address - NULL when it is one - with a struct, or a type the file names for itself, not shown; and in PowerShell as JSON on one line, as `ConvertTo-Json -Compress` writes it, `{"Ada":"a"}`. In a saved report, each variable is a fold to open. |
 | **What this kind of mistake is** | Under **Learn more**: the explanation for someone new to programming, with the idea behind it spelled out in plain words - after what happened in this program, never before it. |
 | **Why it matters** | What goes wrong because of it. |
-| **To see it happen** | How to make it happen yourself, said only from what FixFinder ran or worked out: the call a run confirmed it with - call `take(flag=False)`; what the program's own run was given - run share.py typing `12` then `0`; the values worked out from the code that make it fail; or the language refusing the code before it starts. A finding nothing ran - a way of writing code that is usually a mistake - has none, rather than a guess. |
-| **Exact code to change** | When FixFinder worked the fix out, the lines it changes side by side: as they are now on the left, as the fix leaves them on the right, each line taken out beside the line put in its place, marked - and + as well as coloured, with the two lines either side to place it. A line put in with nothing to replace has an empty side beside it, and a line below the change has, on the right, the number it will have once the fix is in. The window shows it behind **Show the corrected code**, and a saved report as a table. |
-| **Example of corrected code** | Your own lines as they should be, when FixFinder worked the fix out and a compiler agreed with it - otherwise a small example of this kind of fix, labelled as not your code. Shown when **Show the corrected code** is pressed. |
+| **To see it happen** | How to make it happen yourself, said only from what Axiom ran or worked out: the call a run confirmed it with - call `take(flag=False)`; what the program's own run was given - run share.py typing `12` then `0`; the values worked out from the code that make it fail; or the language refusing the code before it starts. A finding nothing ran - a way of writing code that is usually a mistake - has none, rather than a guess, and so does one whose values a call was given in full and went to its end with. |
+| **Exact code to change** | When Axiom worked the fix out, the lines it changes side by side: as they are now on the left, as the fix leaves them on the right, each line taken out beside the line put in its place, marked - and + as well as coloured, with the two lines either side to place it. A line put in with nothing to replace has an empty side beside it, and a line below the change has, on the right, the number it will have once the fix is in. The window shows it behind **Show the corrected code**, and a saved report as a table. |
+| **Example of corrected code** | Your own lines as they should be, when Axiom worked the fix out and a compiler agreed with it - otherwise a small example of this kind of fix, labelled as not your code. Shown when **Show the corrected code** is pressed. |
+| **What calls it** | Under **More detail**: the functions that call the one the finding is in, nearest first - *`report`, on line 9*, then *the code at the top of average.py, on line 12, through `report`* - out to four calls away, at most six of them and the rest counted. Only calls the code makes plainly are followed: a function called by its name, a method called on self or this, a class's static method, and one another of the program's files imports; a call it cannot tell the function of - two functions of one name, a function handed in as a value - is left out, and so is a function calling itself. A call inside a Python comprehension or lambda is one the function it is written in makes, but not one through the comprehension's own variable or the lambda's own parameter; a call in a parameter's default is made where the language works the default out - in Python once, as the def, the class or the lambda runs, so by the code it is written in; in JavaScript each time the function is called, so by the function itself. Read from the same code as the analyses, in Python, Java, C#, Go, JavaScript, C and C++; a finding on a line where a lambda begins is taken to be in the function around the lambda. None for a line at the top of a file, or in a function nothing calls. |
 | **The idea** | The idea behind the mistake - dividing by zero, using a value that is not there, going one step too far - in plain words that hold in every language. |
-| **Problem code** | A code such as `FF-PY-DIVZERO-9PMEEB1` that opens the finding in FixFinder Learn. |
 
 When two checks find the same mistake - a compiler warning and a logic pattern, or a crash and the pattern that explains
 it - the report shows it once, at the surer of the two confidences.
@@ -1231,15 +1949,33 @@ the same loop's fix removed the position it asked for in the same way. A Python 
 search's fix, `low = mid + 1`, removed it too. Among 397 open-source programs checked without being run, whose reports
 held a fix 222 times, one fix removed another finding: in QuixBugs' `PASCAL.java`, whose loop over a row stops at `c <
 r`, the benchmark's own correction, `c < r+1`, removes the `if (c < r)` on line 29 that is always true. Up to 3 fixes a
-check are followed this way, and nothing is run to do it. A finding on a line the fix changes is never said to be
-removed, nor one found only through another of the program's files, and a fix a copy showed does not work, or after
-which the file cannot be read as well as before, removes nothing.
+check are followed this way, and nothing is run to do it. Which 3 are chosen once every finding is in: the first in the
+order the report lists their findings - the most severe first, then by file, line and rule - and the fixes run in a copy
+and the fixes compared are chosen the same way. A first choice made while the checks are still going starts them early,
+and one the last choice does not keep is stopped and left out. Chosen as each finding came in, they were the first whose
+checks, which run side by side, happened to finish: in nine checks of QuixBugs' Java folder, read without being run, the
+fix of `FIND_FIRST_IN_SORTED.java` on line 19 was followed four times and the one on line 20 the other five. A finding
+on a line the fix changes is never said to be removed, nor one found only through another of the program's files, and a
+fix a copy showed does not work, or after which the file cannot be read as well as before, removes nothing.
+
+The same two readings say **what the fix brings**, shown under the finding, in the saved report and as `fix brings:`
+lines from the command line. A problem found with the fix made that was not found as it is - on a line the fix leaves
+alone, by the same check on the same line, moved; on a line the fix writes, by a check that found nothing on the lines
+it replaces - is one the fix brings. Each function whose McCabe complexity is different with the fix made is named with
+both counts, matched by its name and, for two of one name, by which of them it is. A Python `add_mark(mark, marks=[])`,
+whose default list is shared by every call, has the fix `marks=None` with `if marks is None:` and `marks = []` inside
+it; with it made no new problem was found, and `add_mark`'s complexity went from 1 to 2, for the `if` the fix writes. The
+fix of a binary search whose `low = middle` can leave it where it was changes no decision, and with it made no function's
+complexity changed and no new problem was found. This is read again even
+when nothing else was found in the file, and a fix after which the file reads less well is said to have been compared
+for nothing. The V14 plan's gains in reliability, maintainability, scalability and architecture, its hours, its return
+on investment and its fix priority have nothing Axiom could measure them by, so they are not given.
 
 ### Where a missing value came from
 
 A program stops on the line that uses a missing value, which is seldom the line that is wrong. When a Python program
 stops on None - `'NoneType' object is not subscriptable`, `has no attribute`, `is not iterable`, `unsupported operand`
-and the rest - FixFinder runs it a second time, recording as it runs what each name on that line held, which line last
+and the rest - Axiom runs it a second time, recording as it runs what each name on that line held, which line last
 changed it, which calls to the program's own functions gave back None, and how many times each line ran. From that run
 alone it says which name held None, the line that gave it None - the root cause - and why: a function that reached its
 end without a return, or whose `return None` ran because the `if` above the other return was never true; a name set to
@@ -1280,23 +2016,42 @@ given 2, `if n > 0:` was true with `n` as `2`, though the call given 0 reached t
 more than one line, and the else of a for, a while or a try, are left out with their chain, as what was decided there
 is not read here; and when the run does not record the call reaching one of the conditions, none is shown.
 
-Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby and Perl say it too, whatever the error, from a copy of
-the program that prints what each condition read. Their ifs, else ifs, elses and whiles are read from the blocks: a
-brace on the header's line or alone on the next, or, in Ruby and Lua, the block to its end, split where an elsif or else
-of its own starts - one inside a block of the branch is that block's. Go's while is a for with a condition alone,
-`for index <= len(prices) {`. An if chain's names are printed just before its if, which runs each time the chain is
-worked out, so what they held is what every condition of the chain read; a while's are printed at the start of its body,
-which runs each time its condition was true. A print can only name what the program has there, so only the function's
-parameters and the variables a line of it above gave a value are printed - in Perl, a parameter copied out of `@_` into
-an array is not one - and a while whose condition changes what it reads, `while (index++ < count)`, is left out, as its
-body sees its names after the change. The copy has to stop with the same error on the same line, in the call the
-function began last; as what a function that calls itself printed cannot be told apart from call to call, nothing is
+Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C say it too, whatever the error, from
+a copy of the program that prints what each condition read - C's on Windows with gcc, where the copy is built with
+Axiom's crash report, so the same crash is one of the same kind on the same line: through a null pointer when the
+program's was, or not. Their ifs, else ifs, elses and whiles are read from the blocks: a brace on the header's line or
+alone on the next, or, in Ruby and Lua, the block to its end, split where an elsif or else of its own starts - one
+inside a block of the branch is that block's. Go's while is a for with a condition alone, `for index <= len(prices) {`.
+Scala's are read only when their blocks are in braces, `if (temperature < 0) {` - not when written by indentation alone,
+as Scala 3 allows, `if temperature < 0 then`. An if chain's names are printed just before its if, which runs each time
+the chain is worked out, so what they held is what every condition of the chain read; a while's are printed at the start
+of its body, which runs each time its condition was true. A print can only name what the program has there, so only the
+function's parameters and the variables a line of it above gave a value are printed - in Perl, a parameter copied out of
+`@_` into an array is not one - and a while whose condition changes what it reads, `while (index++ < count)`, is left
+out, as its body sees its names after the change. The copy has to stop with the same error on the same line, in the call
+the function began last; as what a function that calls itself printed cannot be told apart from call to call, nothing is
 said of one in these languages. For `describe(21, readings)`, which passes over an if and an else if into the else,
-where a while reads one item past the end, each language said the if and the else if were false with `temperature` as
-21, that the else ran, and that the while was true with the index as 3 - 4 in Lua, which counts from 1.
+where a while reads one item past the end, each language but C said the if and the else if were false with `temperature`
+as 21, that the else ran, and that the while was true with the index as 3 - 4 in Lua, which counts from 1. Reading one
+item past an array's end is undefined in C, and need not stop the program, so C was measured on two programs of its own:
+`describe(nobody, 30)`, which reads through NULL inside `else if (age > 18)`, said `if (age > 65)` was false and the
+else if true with `age` as 30; and `average(marks, 0)`, which divides by zero inside `if (count >= 0)`, said that if was
+true with `count` as 0.
+PowerShell says it for the line a script printed its error on. Its copy has `trap { break }` written after its last
+line, so it stops at its first error, and the same error is one with the same id - InvokeMethodOnNull, say - on the same
+line. Its if, elseif, else and while are read only when the script writes every one in small letters, as PowerShell
+takes `If` for `if`, and an if is read as a statement's start only after a line that ends one: after a name, a number,
+text, a closing bracket, a block's opening, `++` or `--`, or a here-string's close - not after a pipe, a comma, a
+backtick or an operator such as `-and`, nor after a command's switch, `Get-ChildItem -Recurse`, which reads as one. In
+PowerShell an item past an array's end is $null and no error, so its `Describe-Weather 21 @(3, 4, 5)` calls a method on
+that item; it said the if and the elseif were false with `$temperature` as 21, that the else ran, and that the while was
+true with `$index` as 3 and `$readings` as `[3,4,5]`. In a function, the copy prints that it was called after its
+`param(...)`, which PowerShell needs before anything else: for `Show-Age`, whose `param($Member)` is on a line of its
+own, it said `if ($Member.Age -gt 0)` was true with `$Member` as `{"Age":30}` - before, the print went above the
+`param(...)`, the copy failed, and nothing was said.
 
 A Java program that stops with a NullPointerException is followed the same way. Java's own message names what was null -
-FixFinder builds Java with `-g`, so it gives the variable's name - and a copy of the program is run with a line printed
+Axiom builds Java with `-g`, so it gives the variable's name - and a copy of the program is run with a line printed
 wherever the null could have come from: after each line that sets that variable, as each of the program's methods
 begins, and at each of their returns and `if`s - every one put on the line it is about, so no line moves. From what the
 copy printed, the finding says the line that gave the variable null and why: a method whose `return null;` ran because
@@ -1369,6 +2124,27 @@ which gives back nil when no item passes its test; a Hash indexed with a key it 
 Hash; and a parameter the call gave nil. A Ruby method also gives back its last line without saying `return`, so one
 that ended that way is said only to have given back nil.
 
+An Elixir program that stops on nil is followed too, its blocks opened by `do` or `fn` and closed by `end`. Elixir names
+nil in five errors, and each says what was done with it, so what held it is the one name on the line, read as written,
+that fits: `BadMapError` for `member.name` or `Map.get(member, :age)` - or a field read from the program's own call,
+`Team.find_member(members, "Grace").age`; `ArithmeticError` for `age + 1` or `10 - left`, on the side the message shows
+nil; `FunctionClauseError` for the argument it lists as nil, `String.upcase(grade)` or `word |> String.upcase()`;
+`Protocol.UndefinedError` for what `Enum` or `for` was given; and `ArgumentError` for a name joined with `<>`. When two
+names fit - `first.name <> second.name` - or a read goes on, `member.address.city`, nothing is said of where the nil came
+from. For a `BadMapError` the most likely fix still uses the line's own names: *Line 3 reads from `first` and `second` -
+Elixir says a map was needed and it was given nil, not which of these held it*, then to check each, or *Check what
+`List.first` gave back is not nil before line 2 reads `name` from it*. A line that reads a map some other way - a module
+attribute, a map update, `Map.merge` - keeps the general advice, which names nothing of the program's. An Elixir function
+gives back its last line and has no `return`, so the copy prints at a `def` or `defp`'s last line when that is a value
+alone, as `(print; value)`: the finding says *`find_member` gave back nil on line 3: `Enum.find(members, fn member ->
+member.name == name end)`*, and, for a library call there, what Elixir's documentation says of it - `Enum.find` and
+`Enum.find_value` when nothing is found, `Map.get` and `Keyword.get` for a key that is not there, `List.first` and
+`List.last` for an empty list, `Enum.at` past the end, `Regex.run` when nothing matches, and a map the file builds read
+with `[key]`, each seen giving nil with Elixir 1.20.4. A name bound inside an `if` or a `case` is that block's own in
+Elixir, so a line binding it is read as setting it only for the lines of its own block, and of the blocks inside that,
+each `else` or clause a branch of its own. A function ending on a name alone, `found`, has the line of it that bound
+that name said, in that call; one whose last line is an `if`, or a block, is said only to have given back nil. Why the line ran shows the `if`s around it - Elixir has no `else if` and no `while`.
+
 A Perl program that stops on undef - ``Can't call method "describe" on an undefined value``, or `Can't use an undefined
 value as an ARRAY reference` or a HASH one - is followed too. Perl's message names the method, so what held undef is the
 variable the line calls it on, `$member->describe()`, or uses as a list or a hash, `@$chosen` - or the program's own sub
@@ -1390,11 +2166,159 @@ read as the start of text. The finding then says the line that gave the variable
 `pop`, `max` and `min`, which give back None when there is nothing to give. The copy does not read the calls a panic's
 backtrace names, so a parameter the call gave None is not followed.
 
-When the function that gave the missing value gives back a variable - `return best;` - the copy also prints what each
-line of the function setting that variable gave it, so the finding goes on to say which line gave it the missing value
-in that call and which lines that would have changed it never ran - in Java, JavaScript, TypeScript, C#, Go, PHP, Dart,
-Lua, Ruby, Perl and Rust.
-Each of the copy's prints goes before a comment its line ends with, where it would not run.
+An F# script that stops on None is followed too: `Option.get` given None, which throws `ArgumentException` - *The option
+value was None* - and `.Value` read from None, which throws `NullReferenceException`, as None is null underneath. What
+held it is the one name `Option.get` is given, `Option.get found` or `age |> Option.get`, or `.Value` is read from - or
+the script's own function whose result `Option.get` is given straight away, `Option.get (largest [])`; a line that does
+either twice is not followed. An F# name keeps the value its `let` gives it, so the `let` above the line, in the block it
+is in, is where the None came from - or, for a `mutable` name, the last `<-` that ran, each one's value printed where it
+is given, so a `<-` inside an `if` that never ran is not taken for it. F# reads blocks by their indentation, so each line
+the copy prints is a line of its own, indented as the lines beside it, followed by a `#` line directive numbering the
+next line as the script does - and the line the copy stops on is the script's. The finding then says why the `let` gave
+None: a library call that found nothing - `List.tryFind`, `tryFindBack`, `tryPick`, `tryHead`, `tryLast` and `tryItem`,
+the same in `Array` and `Seq`, `Map.tryFind` and `Option.ofObj`, each seen giving None with the .NET 10.0.400 SDK's
+dotnet fsi; `let group = None` itself; or
+the line of the script's own function that gave None back, with what it was called with. An F# function gives back its
+last expression, so the copy marks every place it can: each one-line case of the `match` it ends with, each one-line
+branch of its `if`, or its one last line - *`findMember` gave back None on line 4: `| None -> None`* - and a None given
+back through the function's calls of itself is followed to the call that made it. When one of those runs over more than
+one line, the finding says only that the call gave None. A parameter given None is followed to the call that gave it.
+No change is offered: the line that stopped is most often a `let`, whose name the lines after it need, so the fix says
+to handle the None - a `match` with a case for Some and one for None, or `Option.defaultValue`.
+
+An Erlang program that stops on undefined is followed too - or on false, none or error, which Erlang/OTP's functions give
+back when they find nothing. Erlang names the value - `called as undefined + 100`, `no match of right hand side value
+false`, `bad map: undefined`, `called as length(undefined)` - when arithmetic, a match, a map, a built-in such as `length`
+or `string:uppercase`, `++`, a `case` or a function with no clause for it is given it; but not which variable held it, and
+the compiler can swap an operator's sides: `Base + Extra` stopped saying `undefined + 100`. So a copy of the program prints,
+for every variable the line uses, the value it was given where it was given it, and a cause is said only when exactly one of
+them held the value Erlang named - `First + Second`, both undefined, is not followed. Erlang does not read lines by their
+indentation, so each print is written into the line it is about - around the value an `=` gives a variable alone, or after
+the comma that ends a match into a pattern - and the functions that print are written after the program's last line, so no
+line moves. An Erlang variable keeps the first value it is given, so the `=` that gave it is where the value came from - or,
+when each branch of a `case` gives it one, the branch that ran. The finding then says why: a library call that found
+nothing - `proplists:get_value`, `get` and `application:get_env` (undefined), `proplists:lookup` and `gb_trees:lookup`
+(none), `lists:keyfind`, `lists:keysearch` and `lists:search` (false), `maps:find`, `dict:find` and `orddict:find` (error),
+and `maps:get` given undefined as its default, each seen so with Erlang/OTP 29; the atom written on the line itself; or the
+line of the program's own function that gave it back. Each value such a function gives back is marked - the last expression
+of each clause, or of each branch of the `case` or `if` it ends with - and one given back through its calls of itself is
+followed to the clause that made it. A parameter given the value is followed to the call that gave it, unless the function
+calls itself: Erlang keeps no frame for a tail call, so which call gave it cannot be told. A function of the program's own
+with no clause for the value stops at its first line, and the value is followed from the line that called it. A library
+call on the line that stopped - `{_, Age} = lists:keyfind(Name, 1, People)` - is where the value came from already, and its
+guide says to match what it gives in a `case`, with a clause for false. No change is offered.
+
+An OCaml program that stops on None given to `Option.get` is followed too - OCaml raises
+`Invalid_argument("option is None")`. What held it is the one name `Option.get` is given, `Option.get age` or
+`grace |> Option.get` - or the program's own function whose result `Option.get` is given straight away,
+`Option.get (find_member 3 members)`; a line that calls `Option.get` twice is not followed. An OCaml name keeps the value its `let` gives it, so that `let` is where the None came
+from - when it is the only place the line could see the name given a value: a name given one twice, by two `let`s or by a
+`let` and a pattern, is not followed, as which one the line sees cannot be told from the lines alone. OCaml does not read
+blocks by their indentation, so each print is wrapped around the value it is about, on that value's own line, and no line
+moves; OCaml has no one way to print any value, so the copy prints only whether each was None. The finding then says why
+the `let` gave None: a library call that found nothing - `List.assoc_opt`, `List.find_opt`, `List.nth_opt`,
+`Hashtbl.find_opt` and `int_of_string_opt`, each seen giving None with OCaml 5.5.2; `let bonus = None` itself; or the line
+of the program's own function that gave None back - each one-line case of the `function` or `match` it is, or its one line
+- followed through its calls of itself to the case that made it. A parameter given None is followed to the call that gave
+it, unless the function calls itself. A function whose last step is `Option.get` keeps no frame in OCaml's trace, so the
+line that called it is the one shown, and it is not followed. No change is offered: the fix says to handle the None - a
+`match` with a case for Some and one for None, or `Option.value` with a default. Smart App Control refuses OCaml on the
+computer Axiom is written on, so this was measured on GitHub's Windows runner.
+
+A C program that reads or writes through a NULL pointer is followed too, on Windows with gcc. Windows stops it without
+a word; AddressSanitizer, or Axiom's own crash report, says on which line, and that it was an access violation at an
+address in the first 4,096 bytes - a null pointer. Nothing names the pointer, so what was NULL is read from the line:
+the one pointer it reads through with `->`, a `*` or `[ ]` that the function sets or is given as a parameter. An array,
+which is never NULL, is not one, and when the line reads through more than one pointer nothing is said. The copy is
+built with gcc and Axiom's crash report, so it says where it stopped too. Axiom's functions that print are declared
+before the program's first line, with a `#line 1` after them so no line moves, and written after its last. As an
+address in the first page that is not NULL stops a program the same way, a cause is kept only when the copy printed
+NULL for the pointer. The finding then says the line that gave it NULL and why: a function whose `return NULL;` ran
+because the `if` above its other return was never true, with what it was called with - a number as a number, a
+`char *` as text, any other pointer as its address, and a struct, or a type the file names for itself, left out;
+`found = NULL;` that the only line setting it never reached; the C library calls the C standard says give back NULL -
+`fopen`, `malloc`, `calloc`, `realloc`, `strchr`, `strrchr`, `memchr`, `strstr`, `strpbrk`, `getenv`, `bsearch`,
+`strtok` and `fgets` - with when each does; and a parameter the call gave NULL, followed to the caller's line that set
+what it passed. The change offered runs the line only when the pointer is not NULL. A NULL given to a library
+function, as in `strlen(name)`, is not followed: the line reads nothing through it itself. C++ is not followed.
+
+A PowerShell script that calls a method on $null - `You cannot call a method on a null-valued expression.` - or takes an
+item out of it - `Cannot index into a null array.` - is followed too. PowerShell prints the error and carries on, so the
+copy has `trap { break }` written after its last line, which stops it at its first error: the same error on the same
+line. Neither message names what was $null, so it is read from the line: the one variable a method is called on,
+`$found.ToUpper()`, or through one property, `$found.Name.ToUpper()`, or the one variable an item is taken out of,
+`$marks[0]` - only when the line calls one method, or takes one item, and has no `$( )` in it. Through a property, a
+cause is kept only when the copy printed $null for the variable itself. The finding then says the line that gave it
+$null and why: a function that gave back $null, with the `return $null` that ran, and what it was called with, when it
+gave it back with a return; `$best = $null` that the only line changing it never reached; a hashtable given a key it
+does not have, `$ages["Grace"]`; and a `Where-Object` that no item passed. A function that gave back a variable -
+`return $found`, or `$found` alone on its last line, which writes it out as what the function gives back - has the line
+that last set it in that call said too, and the lines setting it that never ran: in `Find-Member`, whose loop never
+found the name, `$found` was set to $null on line 2 and line 5, `$found = $candidate`, never ran. Only a variable alone
+on the last line is taken for what was given back - a command there, `Write-Host`, may write nothing out - and a
+function that wrote out something before it gave back a list, not $null, so nothing is said of it. A function's
+parameters are read from its header - `function Find-Member($members, $wanted)` - or from its `param(...)`, on one line
+or over several, and after attributes such as `[CmdletBinding()]`; one with anything after the `)` on that line is not
+followed. A script is not followed when anything in it can set a variable where the copy's prints would not see it - a
+scope such as `$script:`, `${...}`, `Set-Variable`, `-OutVariable`, `[ref]`, `Invoke-Expression` or a dot-sourced script
+- when the variable is a foreach's own, or when it writes the variable, or one of its functions' names, in more than one
+case, as PowerShell takes `$Found` for `$found`. The change offered runs the line only when the variable is not $null -
+`if ($null -ne $found) { ... }` - kept only when a copy with it runs without the error.
+
+A Scala program that stops with a NullPointerException is followed as a Java program is: Scala runs on the JVM, whose
+message names what was null - `Cannot invoke "String.toUpperCase()" because "mark" is null` - or the program's own
+method whose result was null. A local `var` that the body of a `for` or a `foreach` changes is kept by Scala in a box,
+so the message names it `best.elem`; it is read as `best`. Only a method whose body is in braces opened on its header's
+line - `def find(marks: Map[String, String], name: String): String = {` - is followed; one written by indentation alone,
+as Scala 3 allows, is not read as a method, and a method with more than one list of parameters is not read either. A
+Scala method gives back its body's last line without a `return`, so the copy prints at that line as it does at a return,
+when it is a value alone - `found`, or `names.find(_ == wanted).orNull` - in a method whose result is not `Unit`: the
+line is wrapped as `{ print; found }`, which gives back the same value. The copy writes a value as Scala's own
+`toString` does - `Map(Ada -> a, Grace -> b)`, `List(40, 55)` - with text in quotes, an array as its items,
+`Array(3, 4, 5)`, and null as null. The finding then says the line that gave the variable null and why: a method whose
+`return null` ran, or whose last line gave back null, with what it was called with - and, when that line is a variable
+alone, the line that set it to null and the line that would have changed it that never ran, as the `if` above it was
+never true; `var best: String = null` that the only line setting it never reached; and a parameter the call gave null,
+followed to the caller's line that set what it passed. Scala's own `Map` gives back an `Option` from `get`, never null,
+so no library call is said to give it. The change offered runs the line only when the variable is not null -
+`if (mark != null) { ... }` - kept only when a copy with it runs without the error; it is not offered for the last line
+a method gives back, as skipping that line would change what the method gives back. Measured here with Scala 3.8.4 and
+2.13.18.
+
+When the function that gave the missing value gives back a variable - `return best;`, or in Scala a method's last line
+that is the variable alone, `best` - the copy also prints what each line of the function setting that variable gave it,
+so the finding goes on to say which line gave it the missing value in that call and which lines that would have changed
+it never ran - in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Perl, Rust and C.
+Each of the copy's prints goes before a comment its line ends with, where it would not run. A line that is the one
+statement of an if, else, for or while written without braces has its print put inside braces with it, so the print runs
+only when the line does. When another line of the function gives the variable a value that the copy cannot print after -
+an if and its statement on one line, an else with its statement, a Perl `if` after a statement, a parameter's default,
+an assignment inside a condition, C#'s `out` or `ref`, or C's or Go's `&best` given to a call - which line gave it its
+value cannot be told from what the copy printed, so it is not said; nor is it for a caller's variable passed as a
+parameter when the caller sets it on such a line. `*best = ...` in C or Go writes where `best` points, and is not such a
+line.
+
+The copy prints at the returns that start a line in a function's own blocks - its ifs, elses, loops, switches, trys,
+catches and finallys, and in Ruby a `do ... end` block, whose return gives back from the method. A return in a function
+written inside it gives back from that function instead: the arrow function or `function` given to `forEach` in
+JavaScript or TypeScript, a Java lambda's `->`, C#'s `=>` and `delegate`, Go's `func`, a PHP closure, Perl's `sub` with
+no name, a Dart function given to a call, Lua's `function(a, b)`, and Ruby's `lambda`, `->` and `define_method` with a
+`do ... end` block. So when a function's only return is in one, as in
+
+```js
+function findMember(members, wanted) {
+  members.forEach((member) => {
+    if (member.name === wanted) {
+      return member;
+    }
+  });
+}
+```
+
+the finding says `findMember` reached its end without a return of its own, and that line 4's gives back from the function
+on line 2, not from `findMember`. A return after other code on its line - `if (count($members) == 0) { return null; }` -
+or in a block that is none of these, such as a Rust closure, is not printed at all; while a function has one, a call
+that printed no return is said only to have given back the missing value, since it may have run that return.
 
 In Java, JavaScript, TypeScript and C#, a method called on an object - `shelf.longest()` - is followed into the method
 when the file declares the object as one of its own classes, as `Shelf shelf = new Shelf();` does, and the method is in
@@ -1422,10 +2346,10 @@ step that says how many of those calls the trace lists - or, where Python lists 
 more times, how many there were. A path through more than one of the program's files names the file of each step, and
 the 12 steps nearest the line it stopped on are shown at most. PHP names, at each line of its trace, the function called
 there rather than the one the line is in, so a line's function is read from the line the trace lists next. In C and C++
-the calls are the ones AddressSanitizer lists, when a crash that said nothing is run again in its build. This is shown in
-Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F#. Perl's die and
-PowerShell's error name one line only, and the backtrace gfortran prints here gives addresses and no lines, so a Perl,
-PowerShell or Fortran crash shows none.
+the calls are the ones AddressSanitizer lists, or Axiom's crash report, when a crash that said nothing is run again in a
+second build. This is shown in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir,
+Erlang, F# and Fortran - in Fortran, the calls its backtrace lists, read as described above. Perl's die and PowerShell's
+error name one line only, so a Perl or PowerShell crash shows none.
 
 A crash traced this way follows from the logic check that names the same function or line, and is shown under it.
 Where the line it stopped on is a statement of its own, the change that runs it only when the value is there is offered -
@@ -1435,58 +2359,17 @@ Where the line it stopped on is a statement of its own, the change that runs it 
 indented as the file indents - kept only when a copy with it runs without the error, and marked as only stopping the
 failure.
 
-## FixFinder Learn
+## What Axiom keeps on this computer
 
-FixFinder Learn is a second window, for learning the idea behind a mistake rather than fixing one program. Every finding
-in a file of a language FixFinder checks has a **problem code**, such as `FF-PY-DIVZERO-9PMEEB1`: the language, the idea
-behind the mistake, then seven letters - five that tell this problem from others of its kind, and two worked out from
-the rest of the code, so a code copied with a slip in it is almost always caught (all but about one slip in a thousand)
-rather than opening another problem. Press **Learn about this** on a finding, or paste its code into **Open a problem**;
-lower case, spaces and a missing `FF-` are all accepted, and as Crockford's base 32 reads them, I and L are taken for 1
-and O for 0. The problems FixFinder has found on this computer are listed too, newest first.
-
-A problem opens on:
-
-- **Your problem**, when it was found on this computer: what FixFinder said of it, where it is, the line of code it is on
-  and the change FixFinder found for it.
-- **The idea** behind it, in words that hold in every language, and what the problem's own language does about it.
-- **Examples**: small programs with the mistake, and the same programs put right, with what changed. **Run it** runs
-  each one here, as FixFinder runs a program, and shows what it printed and how it ended.
-- **Try it yourself**: the first program again, to put right. **Check my fix** runs it and says what it did beside what
-  the program put right does - it says what was seen, not whether the code is good, as a different fix can print
-  something else and still be right.
-- **Check your understanding**: questions on what a program does when it runs, which line it stops on, and which of
-  several changes puts it right - with why each answer is right or wrong. The questions answered right are remembered, and
-  a lesson with all of them answered is marked done.
-
-Nothing in a lesson is written from memory. Each example states what its program does - what it prints, the error it
-stops with and the line (or that the language names no line, as OCaml names none for some divisions by zero), that its
-compiler refuses it, or that it never finishes - and `LessonLiveTests` runs every
-program of every lesson with the language's own compiler or interpreter, the way FixFinder runs a program, and fails
-when one does anything else. The questions are made only from those behaviours, so the right answer to each is what
-running the program shows. Should this computer's compiler or interpreter do something else than a lesson says,
-**Run it** says so beside what it saw. Every idea but the general one - reading what went wrong - has lessons in at
-least two languages, and they are listed by language; an idea with no lesson in the problem's language yet
-names the languages it has one in, and the general idea is shown with what FixFinder said of the problem.
-
-FixFinder keeps what it said of each problem it finds - its title, what is wrong, why it matters, how to fix it, where it
-is, the line of code it is on and the change it found - in a small file under `%LOCALAPPDATA%\FixFinder\learn\problems`,
-so FixFinder Learn can show it beside the lesson. Only the newest 500 codes are kept, and **Forget these** in FixFinder
-Learn deletes them all; a code still opens its lesson afterwards, without your own lines. A code from another computer
-opens the lesson and says that the problem itself is not kept here. The questions answered right are kept in
-`%LOCALAPPDATA%\FixFinder\learn\progress.json`. Nothing is sent anywhere.
-
-The lessons of a language are listed with those on the kinds of mistake FixFinder found in your programs of that
-language in the last 30 days first, the most often first, then those it found only in the 30 days before, each with how
-often in both - *Brackets and quotes that are never closed - once lately, 4 times in the 30 days before*, or *none
-lately, twice in the 30 days before* for a kind no longer made - read from the history of checks the way the main window
-counts them: each mistake once, however many checks found it, and one left as it was through both counted in each.
-FixFinder Learn only reads the history.
-
-Everything FixFinder keeps on this computer - the history of checks, the preferences, these problems and this progress,
-its builds, its cache and a saved sign-in - is in `%LOCALAPPDATA%\FixFinder`, or in the folder the
-`FIXFINDER_DATA_FOLDER` environment variable names when it is set: a way to try FixFinder and FixFinder Learn without
-the checks made going into your own history and list of problems.
+Everything Axiom keeps on this computer - the history of checks, the failing inputs kept from them, the preferences,
+its builds, its cache, a saved sign-in and each file as it was before **Apply this fix** changed it - is in
+`%LOCALAPPDATA%\Axiom`, or in the folder the `AXIOM_DATA_FOLDER` environment variable names when it is set: a way to
+try Axiom without the checks made going into your own history. Until version 6.3 Axiom was called FixFinder, and kept
+these in `%LOCALAPPDATA%\FixFinder`; the first time Axiom starts, it copies the history, the preferences, the saved
+sign-in and the files kept before a fix from there into its own folder, and leaves the old folder as it was.
+`FIXFINDER_DATA_FOLDER` is still read when `AXIOM_DATA_FOLDER` is not set. With **Save analysis history** turned off in
+**Settings**, an analysis is not written to the history at all: it is kept only until Axiom closes, and no failing input
+is kept or run again.
 
 ## How the two checks work
 
@@ -1499,7 +2382,7 @@ it stops with:
 | Java | `javac -Xlint:cast,divzero,empty,fallthrough,finally,overrides,rawtypes,static,unchecked,deprecation` |
 | C# | `dotnet build`, with the compiler's and analysers' warnings |
 | C, C++ | gcc, clang or MSVC, with `-Wall -Wextra` or `/W3` |
-| JavaScript | `node --check` on every file |
+| JavaScript | `node --check` on every file, told whether it is a module or CommonJS (below) |
 | Go | `go build`, then `go vet` |
 | Scala | Scala CLI's `compile`, offline, with `-deprecation`, and `-Wunused:imports,privates,locals` from Scala 2.13 on |
 | OCaml | `ocamlc -g`, with OCaml's default warnings |
@@ -1515,6 +2398,14 @@ it stops with:
 | Erlang | `erlc -Wall`, with the modules the program calls |
 | F# | `dotnet fsi --typecheck-only`, with the files the script loads |
 | TypeScript | Node.js itself on every file: its types taken out, and the rest compiled - and its types by `tsc`, when this computer has it |
+
+**JavaScript is told which kind of code it is.** Node.js takes a `.js` file for an ES module by reading it - when no
+`package.json` above it says `"type"`, and an `import` or `export` is written in it - but `node --check` does not:
+Node.js 24.19 exits 0 for `import fs from "fs";` followed by `const total = (;`. So each file's code is given to
+`node --check` on its input, with `--input-type=module` or `--input-type=commonjs` as Node.js takes the file: a `.mjs`
+file is a module and a `.cjs` file CommonJS, and a `.js` file is what its `package.json` says, or else a module when it
+has an `import` or `export`. The same goes for the copy a change is tried in, which has no `package.json` above it. A
+change in JavaScript with JSX in it is not compiled at all: JSX is no JavaScript until a build tool turns it into some.
 
 What a program prints is its own output, not a crash. A run is reported as failing only when the language's runtime says
 it failed - a traceback, an uncaught exception, a panic, the java launcher unable to start it - or when it ends with a code
@@ -1532,10 +2423,22 @@ it that is said to be likely rather than certain.
 For an error whose message pins the answer down - a missing import, a misspelt name, a semicolon, a loop one step too
 long - a **fix rule** works out the change from the code. When the language names the answer itself - Python's `Did you
 mean: 'print'?`, gcc's and clang's `did you mean` - that is the change, made on the line it names and credited to Python,
-or to the compiler, rather than to a rule of FixFinder's. Every fix is made in a copy and checked by the compiler or interpreter, and
+or to the compiler, rather than to a rule of Axiom's. Every fix is made in a copy and checked by the compiler or interpreter, and
 only offered if that passes. The copy is then run - built first, for C, C++ and Java - and the fix is said to be verified
 only when the copy ran without the failure; a copy that could not be built or started is said to be that, never taken as
-a pass.
+a pass. A whole number divided by zero gets an answer for when the divisor is zero, the change that says what an empty
+case should give. In C and C++ the line is the one AddressSanitizer, or Axiom's crash report, names as
+`int-divide-by-zero`, since Windows stops the program without a word, and the division is given `?:` as in C# and Java.
+Go has no `?:`, so a `return` gets an `if` that returns 0 first, and an assignment an `if` that gives the name 0 -
+declared first, with its type, when the line declared it; a division anywhere else on a Go line, such as inside a call,
+is left as it is. The answer takes in the whole dividend, as the language works the line out: `total * 100 / count`
+becomes `(count == 0 ? 0 : total * 100 / count)`, never `total * (count == 0 ? 0 : 100 / count)`, and a divisor that is
+only part of what is written, such as `static_cast<int>(marks.size())`, is left as it is. A bracket left open inside a
+value put into text - JavaScript's and TypeScript's `${average(marks}`, Python's `f"{marks[0}"`, Ruby's
+`"#{average(marks}"`, Scala's `s"${average(marks}"`, C#'s `$"{marks[0}"`, PHP's `"{$marks[0}"` and Dart's
+`"${average(marks}"` - is closed just before the `}` that ends the value, where each language's message points. Only
+text that takes values counts: a `{` in Python's plain `"..."`, in JavaScript's `'...'` or in C# code is left as it is,
+and so is `{{`, a brace written as itself.
 
 The **logic check** reads the code for mistakes that compile and then give the wrong answer: `answer == "yes" or "y"`,
 `total = 0` inside the loop that adds to it, `Console.Read()` used as a number, removing items while counting up through
@@ -1771,11 +2674,11 @@ check are one finding; a second `case` with the value of one before it in JavaSc
 and a function defined twice in one place in Python, JavaScript, Lua, PowerShell and Ruby, whose first is replaced
 before anything calls it - `area(3)` got the second's answer, and in JavaScript, which sets every function up before the
 code runs, even a call before the second did. Ruby warns of a method redefined only while a program runs with `-w`, and
-`ruby -wc`, which FixFinder reads it with, said `Syntax OK`. These have no change, as only the author knows which was
+`ruby -wc`, which Axiom reads it with, said `Syntax OK`. These have no change, as only the author knows which was
 meant. Python's `if __name__ == "main":`, which never runs its block, is changed to `"__main__"`.
 
 A test that never runs, or can never fail, lets a program be wrong while its tests pass, so these are looked for too.
-Each was run with its own runner, testing an `add` that subtracts. Python's unittest - run by FixFinder's own launcher,
+Each was run with its own runner, testing an `add` that subtracts. Python's unittest - run by Axiom's own launcher,
 which found 1 test where there were 2 - runs no method of a TestCase whose name does not start with `test`, and no test
 in a class that is not a TestCase; the changes name it `test_...` and derive the class from `unittest.TestCase`, and the
 tests then found 2 and one failed, `3 != 7`. A set-up spelt `setup` or `set_up` is never called, so its test stopped
@@ -1845,7 +2748,7 @@ stopped - never to have run to the end - and an edit only counts if the program 
 
 In every language it can read, the logic check also **follows every value through the code** (abstract interpretation).
 Each language is read by a parser that agrees with its own compiler where there is one to ask - Python's `ast`, javac's
-tree API, Roslyn and `go/parser` - and by FixFinder's own reader for C, C++ and JavaScript, where this machine has no
+tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++ and JavaScript, where this machine has no
 parser to ask. Everything lands in one shared form, and each
 function becomes a graph of the ways through it. Every variable is tracked as the kinds of value it can hold, its range of
 numbers, its range of lengths and whether it can be null, through every branch and loop until nothing changes:
@@ -1870,6 +2773,11 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | A sum too big for an int | `days * 24 * 60 * 60 * 1000` with `days` 365, which wraps round to 1471228928 - Java, C#, C, C++, and Go for an `int32` |
 | A lock that is not always released | `lock.lock()`, then a `return` before `unlock()` |
 | A value worked out and then lost | `result = width * height`, then `result = width * width` before anything reads `result` |
+| A value nothing reads | `reduced = price * 0.9`, then `return price`; or `seen += 1` in a loop when nothing else reads `seen` |
+| A total replaced each time round instead of added to | `total = 0`, then `for price in prices: total = price` - 5 for 3, 4 and 5, not 12 |
+| An inner loop that counts with the outer loop's variable | `for (i = 0; i < 3; i++)` holding `for (i = 0; i < 2; i++)` - the outer loop runs once, not 3 times |
+| A variable declared again inside a block | `int total = 0;`, then `int total = prices[index];` inside the loop - `total` after it is still 0 (C, C++, Go and JavaScript) |
+| A change to a parameter that the caller never sees | `void swap(int a, int b)` giving `a` and `b` each other's values - `swap(x, y)` leaves `x` 1 and `y` 2 |
 | A value passed in and never used | `quantity = 1` at the start of `total_price(price, quantity)`, before anything reads `quantity` |
 | A flag a loop never sets | `found = False` before a search loop that never sets it, then `if found:` after the loop |
 | A count left out of step | `push` appends to `items` and adds 1 to `size`, `pop` takes an item out and leaves `size` as it was |
@@ -1896,13 +2804,118 @@ given another before anything reads it: the work done for the first value is thr
 was meant for another variable, or the first value was meant to be used before it. Every way through the function is
 followed from the line, the ways an exception can go among them - a handler that reads the variable keeps the value in
 use - and a way that reaches the function's end without giving the variable another value makes it a value nothing
-reads, which is not said here. A starting value - a literal, None or null, an empty list, a new object made with
+reads, said as **a value nothing reads** below. A starting value - a literal, None or null, an empty list, a new object made with
 nothing - is left alone, as code often gives a variable one first; so is each item a for loop gives its variable, a name
 starting with an underscore, the top level of a file, whose names a function it calls can read, a variable a nested
 function or a lambda uses, one whose address is taken, a C++ reference and a variable one is bound to - after
 `int& alias = rows;`, `alias = 10;` gives `rows` the value - and Python's global and nonlocal names. On the open-source
-programs FixFinder's checks are tried on - 144 Python, 182 Java, 16 C#, 24 JavaScript and 14 C files - it found
+programs Axiom's checks are tried on - 144 Python, 182 Java, 16 C#, 24 JavaScript and 14 C files - it found
 nothing.
+
+**A value nothing reads** is a function's own variable given a value that no way on from there reads before the function
+ends - or one whose only readers are the lines giving it its next value, such as a total added to in a loop and never
+given back. It leaves alone what the check above leaves alone, and besides: a value given inside a `try`, which may be
+worked out only to see whether it raises; a variable kept between calls (`static` in C and C++); the variable a `with` or
+`using` statement names; in C++, a value made by a call or a constructor, as a lock guard does its work by being made;
+`a = b = None`; and any name the function writes again after the line, outside a comment and not after a dot, so a read
+inside a format or a computed key is never mistaken for none. A value a call gives back is said as a suggestion, as the
+call still runs. On 69 modules of Python 3.13's standard library and 37 JavaScript files of open-source projects it said
+`code = co.co_code` in `modulefinder.py`, never read, as a warning, and five calls whose results are never used as
+suggestions.
+
+**A total replaced each time round instead of added to** is a variable that starts at 0 (or empty text) just before a
+loop, is given a value with `=` on one line of the loop's own body - not under a test - that does not use its old value
+but does use the loop's item or counter, is read nowhere else in the loop, and is read after it. Each time round throws
+the last value away, so after the loop it holds only what the last time round gave: run in Python 3.13 and Node.js,
+3, 4 and 5 give 5 where `+=` gives 12. A loop with a `break` is left alone, as the last value is then the one it stopped
+at, and so is a variable that starts at None or null, which is how code keeps the last one seen. So is a loop that
+follows a chain to its end - `while (tree) { max = tree->value; tree = tree->right; }`, where the last node's value is the
+one wanted, as in a search tree's largest item; built with gcc, a walk down 2, 5 and 9 gives 9 - and a position a search
+moves on by what an inner loop finds, such as Duval's `ans = i` in TheAlgorithms' `strings/duval.cpp`, which keeps the
+start of the last stretch looked at. It found nothing on the same files.
+
+**An inner loop that counts with the outer loop's variable** is a loop inside another that starts the outer loop's
+counter or item again - a counted loop whose setup gives it a value not worked out from its old one, or a for-each loop
+over it - so one variable is shared where two were meant. A counted outer loop carries on from wherever the inner loop
+left the counter, and nothing else in its body may give the counter a value. When both loops count up by one from and to
+whole numbers written in them, the inner loop sits in the outer loop's own body, and neither has a `break`, `continue`,
+`return` or `throw`, the finding works out how the outer loop ends: `for (i = 0; i < 3; i++)` holding `for (i = 0; i < 2;
+i++)` runs once instead of 3 times - 2 rounds, not 6, run in C (gcc 13.2), Java 25, C#, Go and Node.js - and with
+`i < 5` it never ends: the C program was still printing after 3 seconds and 30 million lines. In a loop over items the
+outer loop still takes its next item, so only a line after the inner loop that reads the item before giving it a value
+is said: Python's `for row in rows:` holding `for row in row.split(","):` then `print(row)` prints `b` where the row was
+`a,b`. A counter declared again in the inner loop - `int i`, Go's `i :=`, JavaScript's `let` and `const` - is a variable
+of its own and is left alone, but JavaScript's `var` is one variable for the whole function, so `for (var i ...)` inside
+`for (var i ...)` is said. A loop that carries on from the counter, such as `while (i < n && text[i] == ' ') i++`, moves
+it on on purpose and is left alone. On 2,948 files of TheAlgorithms in C, C#, Go and Java it said one: line 47 of
+`C/misc/longest_subsequence.c`, whose loop copying the answer reuses the outer loop's `i` - given `{100, 50, 1, 60, 61, 2,
+3, 4}` the program prints `3: 50 60 61`, and with a counter of its own `4: 1 2 3 4`. It said nothing on the 69 Python
+standard-library modules and 37 JavaScript files.
+
+**A variable declared again inside a block** is, in C, C++, Go and JavaScript, a new variable with the same name as one
+outside the block - declared inside a loop, an `if`, a `switch` or a `try`, or in a `for` loop's own setup - while a line
+after the block reads the outer one, which no line gave another value. What the inner one is given is gone when the block
+ends. Built with gcc 13.2, a C loop holding `int total = prices[index];` prints 3, 4 and 5 and then the outer `total`, 0;
+a `for (int i = 0; ...)` that stops at the first mark over 70 leaves the outer `i` at 0, so the program prints `first pass
+at 0` where 1 was meant; Go's `total := total + price` in a loop over 3, 4 and 5 prints `3 [3] 4 [4] 5 [5]` and then `0
+[]`; and in Node.js `let letter = "P";` inside an `if` leaves `grade(70)` giving back `F`. JavaScript's `let total = total
++ price` reads the new `total` before it has a value, and Node.js stops with `ReferenceError: Cannot access 'total' before
+initialization`, so that one is said as an error. The fix is to take the declaration off the inner line - `=` in place of
+`:=` in Go, the type off in C and C++, `let` or `const` off in JavaScript. Left alone: an outer variable declared constant
+or kept between calls (`static`), whose address is taken, that a function written inside the block uses, a C or C++
+array, one any line gives another value or calls a method on, and in C++ one handed to a call that may change it through
+a reference; an inner variable given no value, or followed in its block by a `return` or `throw`; and JavaScript's `var`,
+which is one variable for the whole function. It said nothing on TheAlgorithms' C (407 files), C++ (362), Go (272) and
+TypeScript (207), or on 1,164 JavaScript files from three real projects.
+
+**A change to a parameter that the caller never sees** is a parameter given a value that no line of the function reads
+after: the parameter holds a copy of what the caller passed, so the change is gone when the function returns. When the
+program has one function of that name, called with a plain variable in that place, and the caller reads the variable
+after the call before giving it a value, the finding names the call and the line that reads it. Run, C's `swap(x, y)` with
+`void swap(int a, int b)` printed `1 2`, as the same did in Java and Python; Python's `tidy(name)`, whose `text =
+text.strip()` is never given back, left `name` as `' Ann '`; and giving a parameter 0 left the caller's variable at 4 in
+Node.js, Go and C#. The fix is the language's own way to change the caller's variable - in C a pointer (`int *a`, `*a =
+...`, `&x`), in C++ a reference (`int &a`), `ref` in C#, a pointer in Go - and in every language giving the new value
+back with `return` and assigning it at the call. Left alone: a parameter passed by reference, such as C++'s `int &a` and
+C#'s `ref` and `out`; one given null or None, which lets go of what it refers to; and one handed to a call in its new value
+- `ptr = shrink_array(ptr, size)` - which may change what it refers to and give the same one back, so the caller sees the
+change, unless it is a plain number copied whole or the call is a text method such as `strip` that changes nothing.
+On the same files and 69 Python standard-library modules it said nothing; the one thing it and the value-never-read
+check had said, `ptr = shrink_array(ptr, ptr->capacity)` in TheAlgorithms' C stack, was such a call: `shrink_array` changes
+the stack through the pointer and gives the same pointer back.
+
+**C and C++ as the reader now reads them.** Tried on 362 files of TheAlgorithms' C++, downloaded for the purpose, Axiom's
+own reader went round for hours in `data_structures/tree_234.cpp` and then read 3 of its 49 functions. It now reads a
+constructor's initialiser list whole, braces and all (`: items({{item, 0, 0}})`); a constructor after `explicit` and a
+destructor after `virtual`; a field given its value in braces (`Node *root_{nullptr};`), whose closing brace was taken for the end of the
+class; a constructor or destructor written outside its class (`Tree234::~Tree234() { ... }`), after which the rest of the
+namespace was skipped; a template call (`extract_byte<uint32_t>(512, 1)`), which was read as two comparisons; and a
+`switch`'s `default`, which was read as the end of the case above it, so its code seemed never to run and a value no
+case named seemed to go past the switch - built with gcc, `pick(3)` reaches the `default` and stops with `Assertion
+failed: kind == 1`, where the proofs had said no way reaches it. C and C++'s `assert(x)` is read as the assert it is: the
+code after it runs only where `x` holds, so `assert(tree != NULL); tree->value` is no longer said to go through a NULL
+pointer, and an assert at the top of a function that reads only its parameters is a requirement its callers are checked
+against, as Python's is - `halve(0)` against `assert(count > 0)` is said to stop the program, as the gcc build did with
+`Assertion failed: count > 0`. A pointer an assert tests on its own is said as NULL or nullptr in the inputs that break
+it, not as false. A leak is said only of a pointer that goes when the function returns - a parameter or one of its own
+locals - so `array = malloc(...)` then `assert(array)` in a function that fills in a file's own `array` is not one. On
+the 2,481 files above, every file is now read in full (`tree_234.cpp`'s 49 functions in about 4 seconds), 21,386
+functions in all where 21,163 were; 12 NULL-pointer findings are gone, each on a pointer an assert had just checked, and
+one finding is new: `cnt` in `data_structures/trie_using_hashmap.cpp`'s `delete_word`, counted and never used.
+
+**Which way a loop is left.** The solver took a loop test's false way as the way out of every loop. A loop written
+`while (!finished && iterations < 30000)` is tested as `finished` with the two ways swapped, so its false way goes into the body,
+and the body was then worked out without the widening that lets a count settle: `iterations` grew by one on every pass, the
+passes ran out first, and what was left said a test inside could never be true. Built with gcc, a loop over three turns
+counting the pairs `i != n` of two loops on the same count prints 18, where Axiom had said `i != n` can never be true and
+`iterations < 30000` always is; the same came up in TheAlgorithms' `numerical_methods/durand_kerner_roots.cpp`. The way out is
+now the one of the test's two ways that does not come back round. The loop-never-runs check had the same gap: in `while
+(backlog > 5 || orders > 0)` the loop's first test is `backlog > 5` alone, and that `backlog` stays 0 was said to mean the
+loop never runs, where gcc's build of `drain(3)` prints 3. A loop is now said never to run only where failing its first test
+leaves the loop. States left unsettled also misjudged code before such a loop: in a topological order ending in `while
+(!ready.empty())` with `placed[count++]` inside, the loop gathering the nodes nothing points at was said never to run,
+where g++'s build prints `0 1 2`, as were loops in TheAlgorithms' `graph/topological_sort_by_kahns_algo.cpp` and
+`graph/kosaraju.cpp`.
 
 In TypeScript, Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Fortran, whose values are not followed through the code,
 a logic check finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
@@ -2030,7 +3043,7 @@ position rather than adding to them, and Elixir's, Erlang's and OCaml's lists ar
 **A sum too big for an int** is int arithmetic whose values the code shows and whose result passes what an int holds -
 2,147,483,647, or -2,147,483,648 below. Java and C# work it out as an int, and it wraps round: `long millis = days *
 24 * 60 * 60 * 1000`, with `days` 365, printed 1471228928 in Java 21 and in .NET 10, not 31536000000, as it is made a
-long only after it has wrapped. C and C++ leave what happens then undefined - gcc 13.2, building as FixFinder does,
+long only after it has wrapped. C and C++ leave what happens then undefined - gcc 13.2, building as Axiom does,
 printed 1471228928 too, with no warning even with `-Wall -Wextra` - and Go wraps an `int32` round, as its rules say:
 with `days` an `int32`, Go 1.27 printed 1471228928, and neither `go vet` nor `go build` said anything. Go's own `int`
 is 64 bits, and holds it. The finding works out the exact value and the one it wraps to, and its change makes the
@@ -2047,8 +3060,16 @@ checked against the arguments the function takes, the type hints it gives and th
 **contract**. A guard that ends the whole program instead of raising - `sys.exit`, `System.exit`, C's `exit` - is where the
 program stops rather than a contract, so a call that reaches it is not reported as breaking one. What a function returns
 is worked out once and used at every call, which is how a function that always returns None is caught where its result
-is used. A function that divides by what it is given - `sum(values) / len(values)` - is followed from every call the program
-makes to it, with that call's own arguments: when none of them can make the divisor zero, the finding stays, since the
+is used. That is the function's **promise** - its postcondition - read from every way out of it: the values its returns
+can give, and whether every one of them gives a value that is never None or null. A caller's test the promise rules out
+can never be true, and the finding says why: `if place is None:` after `place = find(items, 3)`, where `find` gives back
+a position or -1, is told that `place` is what `find` gave back on line 9, and `find` gives back a whole number of -1 or
+more, never None - it returns on lines 4 and 5; `place == -1`, where `find` gives back a position or None, is told the
+same way. A function promises never to give nothing only when every way out of it gives a value known not to be nothing:
+one that can run off its end after calling a function that comes back, gives back what `dict.get` or a parameter gave,
+is wrapped by a decorator, or in JavaScript ends without a `return`, promises nothing either way. A function that
+divides by what it is given - `sum(values) / len(values)` - is followed from every call the program makes to it, with
+that call's own arguments: when none of them can make the divisor zero, the finding stays, since the
 function still does not check what it is given, but as a warning that says every call gives it what keeps this from
 happening. When one call can, nothing calls the function, the function is handed around as a value, or it is called from
 more than twenty places, the finding is reported as it was found. What a method returns is never assumed, because a subclass can
@@ -2129,12 +3150,33 @@ finding shows that state and the invariants that make it reachable.
 is followed through assignments, joining and formatting text, and the program's own functions in both directions, to
 where it becomes something that runs: `eval` and `exec`, a shell command, SQL. Turning it into a number ends it, and a
 query given its values separately (`execute("... WHERE name = ?", (name,))`) is safe, since only a query's own text
-is checked. What code FixFinder cannot see returns is never assumed to carry taint.
+is checked. What code Axiom cannot see returns is never assumed to carry taint.
 
 **Resource ownership**: a file or stream a function opens is its own until it is closed or handed on - returned, stored,
 passed to a call, or wrapped in another stream, which owns it from then on (**escape analysis**). One still its own and
 still open on a way out of the function is never closed, and for a writer that can mean the file is left empty. Python's
-top-level code is left out: the interpreter closes its files when the program ends.
+top-level code is left out: the interpreter closes its files when the program ends. Ownership crosses functions: one of
+the program's own functions that gives back a file it has just opened on every way it returns - `return open(path, "a")`,
+or a variable given one once, never closed, and returned - opens a file for whoever calls it, so the caller owns it and
+the finding names the helper and the line where it opens the file. A call is taken to run such a helper only when it
+certainly does - never a method a class made from its own could replace - and a helper that gives back a file on some
+ways only is never taken to open one. On the 69 Python standard-library modules the other checks were tried on, it
+reported nothing more.
+
+A throw is a way out too. A file still open where a `throw` or `raise` leaves the function - nothing in the function
+catching it - is reported with that line: a writer given 60 and 70 before `throw new IllegalArgumentException(...)` on a
+negative mark left the file empty when run, with Java 25 and with .NET 10 (after a garbage collection and its finalizers
+too), and with Python 3.13 the file was still empty inside the caller's `except` block. A failed `assert` and a call that
+ends the program, such as `sys.exit` or `System.exit`, are left out, as the operating system closes every file when a
+program ends. A file that a return leaves open as well is reported for the return. Cleanup written as a test of what the
+variable holds is understood: on the way past `if (writer != null) writer.close();`, `if f is not None:` or
+`if target is not sys.stdout:` that skips the close, the variable cannot hold a file the function opened - `open` and
+`new` never give back null, None or an object the program already had - so it is not reported, while
+`if (writer == null) writer.close();` still is. A file returned inside an object a call makes, as `return _ProxyFile(f)`
+in the standard library's `mailbox`, is handed on. Those three, and the `null` and `None` tests, were each reported
+before as a file never closed. Over the 81 real files tried that open a file - 23 Java and 1 C# from TheAlgorithms and
+57 Python standard-library modules - throws reported nothing; one report left is `tarfile`'s, where Axiom takes any
+call inside a `try` as one that may raise what its `except` catches.
 
 **Aliasing** is followed: after `b = a`, both names hold the one list until either is given another value, so `b.clear()`
 empties `a` too - and a finding about `a` says that `b` is the same list. Where two ways through the code meet, two names
@@ -2161,6 +3203,7 @@ the list it is given. A list then skips items, a Python dictionary or set raises
 | Shared data used without the lock that guards it elsewhere | a `synchronized` `deposit()` and a `getBalance()` that is not, called on another thread |
 | `wait` or `notify` without its lock, or `wait` outside a loop | `wait()` in a method that is not `synchronized` |
 | `run()` called instead of `start()` | `worker.run()`, which runs the work on the calling thread |
+| A lock let go when it is not held | `lock.release()` twice, `mu.Unlock()` after it was already unlocked, `Monitor.Exit` with no `Monitor.Enter` |
 
 Deadlocks are found in a **lock-order graph**: an edge from one lock to another wherever the second is taken while the
 first is held, including inside a function called while it is held - with that function's parameters replaced by what
@@ -2183,12 +3226,80 @@ method already says it throws `InterruptedException`, as Java will not build the
 in Java 21 and .NET 10, and in Python 3.13 the whole total four times in five and 749561121 once; with the change, all
 three printed 4999950000.
 
+**Properties the code states** are proven or broken by **formal verification**. A property is an assert - Python's
+`assert`, Java's `assert`, C and C++'s `assert`, C#'s `Debug.Assert`, `Trace.Assert` and `Contract.Assert`,
+JavaScript's `console.assert` and Node's `assert` - or a contract the code declares explicitly: icontract's `@require`,
+`@ensure` and `@invariant` and deal's `@pre`, `@post`, `@ensure` and `@inv`, read only in a file that imports the
+library; JML's `requires`, `ensures`, `invariant` and `loop_invariant` clauses in `//@` and `/*@ @*/` comments; and Code
+Contracts' `Contract.Requires`, `Contract.Ensures` and `Contract.Invariant`. A comment's wording and a function's name
+are never read as a contract. Every way to each property is followed with exact numbers, as the symbolic executor
+follows them, and each property comes out as one of four answers, listed under **Properties checked**:
+
+| Answer | What it means |
+|---|---|
+| PROVEN | Every way to it was followed to its end, and Axiom's solver showed none of them can break it |
+| COUNTEREXAMPLE | Inputs that break it were worked out, and the finding gives them, with the tests the breaking way goes through |
+| INCONCLUSIVE | Neither: a limit was reached, a test could not be followed, a sum could pass its type's limits, or the solvers disagreed |
+| UNSUPPORTED | It holds something Axiom does not model - a division whose answer is a floating-point number, a condition it could not read |
+
+INCONCLUSIVE and UNSUPPORTED are never taken as proven. Each answer says what it rests on: the requirements and
+invariants assumed as the function starts, fields given any value they could hold, a value of no declared type taken as
+a number, calls to code outside the program, and that a proof shows what holds whenever the line is reached - not that
+it is always reached, nor that the function always finishes. Python's whole numbers have no limit; Java's, C#'s, Go's,
+C's and C++'s are checked against their type's, and a way on which a sum could pass them is INCONCLUSIVE, as is one past
+2⁵³ in JavaScript, where whole numbers stop being exact.
+
+A loop is cut with an invariant - its JML `loop_invariant`, or an assert at the top of its body taken as one - when the
+function has that one loop, at its top level, with no `break` or `continue`: the invariant is proven where the loop
+starts and kept by one time round from any state it allows, and then everything after the loop is followed from any
+state the invariant allows with the loop's test false. Without a cut, a loop is followed only as many times round as
+its bound allows when that is fixed. The questions asked are written in SMT-LIB 2 - the first 12 of each property,
+behind **The questions asked** - so any solver can check them; when Z3 or cvc5 is on the PATH, or named by the
+`AXIOM_SMT_SOLVER` environment variable, it is asked them as well, and when the two disagree neither answer is taken
+and the property is INCONCLUSIVE. The tests run with Z3 5.5.0 installed, so a test that expects PROVEN or COUNTEREXAMPLE
+fails if Z3 disagrees with Axiom's own solver. One
+check spends at most 30 seconds on proofs, 5 each time it follows a function through, 60 functions and 60 questions to
+an installed solver; functions the escalation plan puts at level 4, proof, go first, with 10 seconds a time.
+
+Contracts are checked across functions as each form defines them. A requirement no values can meet is reported, with
+the requirements that contradict each other. JML joins an override's specification cases with `also`, and Code
+Contracts passes requirements and promises down to every override: there, the override's own body is held to every
+promise it inherits. In a Python class built on icontract's `DBC`, an override's requirements are joined to the
+inherited ones with or and its promises with and - and one that adds requirements to a method with none is reported, as
+icontract then raises TypeError when the class is defined. Elsewhere Python's contracts stand alone, and an override
+whose requirements ask more than the method it overrides, or whose promises allow a result that method's promise rules
+out, is reported with values that show it. Methods decorated with deal's `@inherit` are not followed. Each of these was
+run against icontract 2.7.3 and deal 4.24.6.
+
+| Check | For example |
+|---|---|
+| An assert or contract that can fail | `assert low <= result <= high` when `low` is 1 and `high` is 0 |
+| Requirements no call can meet | `@require(lambda count: count > 10)` and `@require(lambda count: count < 5)` |
+| An override that asks more, or promises less, than the method it replaces | `@require(lambda self, amount: amount > 100)` over `amount > 0` |
+| An override the base class calls with the wrong arguments | `self.area()` in `Shape.describe`, and a `Square.area(self, scale)` |
+| A change made before a call is refused | `self.balance -= amount`, then `raise ValueError` when it is below 0 |
+| A result checked for nothing everywhere but one place | `find_user(name)` tested for `None` at three places and used straight away at a fourth |
+
+Each finding the analyses make says how far it was shown: **Reproduced** when a run given the inputs worked out failed
+as predicted, **Rejected** when a run given every value the failing way turns on went to its end, **Symbolically
+demonstrated** when inputs - or an order of two threads' steps - were worked out and nothing has run them, and
+**Unverified** when nothing was. A lost update lists the order of the two threads' reads and writes that loses one,
+with the value each step reads and writes from the field's starting value. The coverage names the edges of what was
+followed across functions, so nothing found rests on what lies past them: the calls to code outside the program, which
+were not followed into; calls sharing a name with one of the program's own functions that could not be tied to it - a
+method called on an object whose class was not worked out, or a library function of the same name - which were not
+followed into either; calls to a method a class made from
+its own could replace, and how many of them a class of the program does replace, whose results are taken as unknown as
+which one runs depends on the object; calls through a variable holding what is called; and the functions that call
+themselves, directly or round a ring, whose calls are followed only by a summary of what each gives back, worked out
+from the others' in at most 3 rounds.
+
 Each finding that is an instance of a weakness in MITRE's **Common Weakness Enumeration** says which - CWE-89 for SQL
 injection, CWE-833 for a deadlock, CWE-835 for a loop that never ends, and so on - with a link to the entry, an
-authoritative description independent of FixFinder's own. Every entry was fetched and its title copied from it; CWE
+authoritative description independent of Axiom's own. Every entry was fetched and its title copied from it; CWE
 numbers are permanent, so the links do not move. A rule is classified only where the entry's own description fits
-everything the rule reports, in that language: CWE-584 is a `return` in a `finally` block, and FixFinder's rule also
-reports `break` and `continue`; CWE-129 is an index that comes in from outside unchecked, and FixFinder's index rule
+everything the rule reports, in that language: CWE-584 is a `return` in a `finally` block, and Axiom's rule also
+reports `break` and `continue`; CWE-129 is an index that comes in from outside unchecked, and Axiom's index rule
 also reports one worked out a step too far inside the function; CWE-476 is a NULL *pointer*, which Java's `null` and
 Go's `nil` are and Python's `None` is not. The command line's JSON carries the CWE too.
 
@@ -2197,7 +3308,7 @@ Each language keeps its own rules, and a finding says what that language actuall
 | | |
 |---|---|
 | **Go** | A nil slice has no items and a nil map reads as missing, so `len`, indexing and `range` on them are all fine, while reading a field through a nil pointer is a panic - and a method with a nil receiver is ordinary Go, so `if c == nil` at the top of one is not a test that can never be true. Both sides of a division have the same type, so a whole-number divisor means whole-number division. `panic` is what a guard raises, while `os.Exit` and `log.Fatal` end the program, so nothing after one runs; a deferred call runs on every way out, so a lock released by `defer` is never reported as left locked, and one taken by `defer` is taken for the caller. A slice is a value, so handing it to other code cannot change how long it is. Goroutines started with `go` are followed like any other thread. |
-| **JavaScript** | Dividing by zero gives Infinity rather than failing, and a position past the end gives `undefined`, so neither is reported. Every object and array is true however empty, only `0`, `""`, `null` and `undefined` are false, and `a?.b.c` gives nothing when `a` is nothing - the whole chain is skipped, not just the next step. `typeof x === "number"` says x is something. A variable declared with no value is `undefined`, so reading a field of it is a TypeError. `process.exit` ends the program, so nothing after it runs. |
+| **JavaScript** | Dividing by zero gives Infinity rather than failing, and a position past the end gives `undefined`, so neither is reported. Every object and array is true however empty, only `0`, `""`, `null` and `undefined` are false, and `a?.b.c` gives nothing when `a` is nothing - the whole chain is skipped, not just the next step. `typeof x === "number"` says x is something. A variable declared with no value is `undefined`, so reading a field of it is a TypeError. `process.exit` ends the program, so nothing after it runs. Only one arm of `?:` runs, and the right of `&&` or `||` only when the left does not decide, so what they assign may not have happened; a comma list is worked out one value after another, so in `(seen = new Set(), seen.add("."))` `seen` is a Set by the time `.add` is read. |
 | **C and C++** | Dividing by zero, going through a null pointer and reading past the end of an array are undefined behaviour, which usually stops the program. `malloc` and its like can come back with nothing, so what they return is checked before it is used. `exit` and `abort` never return, so nothing after one runs. In C++ an overloaded operator is read as a function of its own - `operator*`, `operator<<` - and `<<` and `>>` on a stream are the stream's writes and reads, not shifts: `std::cin >> count` gives `count` the number typed. A variable whose address is handed out - `&end` to `strtoll`, `&count` to a function of the program's own - is changed by the calls given the address and by writes through a pointer that holds it, when the address only goes to C's own functions that keep none of it (`scanf`, `strtol`, `printf` and the like) or to the program's functions that only read and write through it; once it may be kept anywhere, any call at all can change it. A tie two variables keep through a call is not followed - that a function adds to `count` only when it gives `items` memory - so `if (count > 0)` after the loop that fills them does not show `items` has memory, and a read of it there can be reported as possibly NULL. |
 | **Python** | Dividing by zero is ZeroDivisionError whatever the numbers are; an empty list is false; text and numbers cannot be added. `sys.exit`, `exit` and `quit` end the program, so nothing after one runs - unless the program defines an `exit` of its own. |
 | **Java and C#** | Whole-number division by zero fails while real division gives infinity; a declared type sets what a variable can hold and how large it can be. `System.exit` and `Environment.Exit` end the program, so nothing after one runs. |
@@ -2217,7 +3328,7 @@ local function can change, a field another method can change, the result of an u
 the checks stay quiet rather than guess.
 
 Then **symbolic execution** follows each function one path at a time, with a symbol for each value it does not know,
-and asks a constraint solver which ways through are possible. The solver is FixFinder's own: an exact simplex over
+and asks a constraint solver which ways through are possible. The solver is Axiom's own: an exact simplex over
 fractions, with branching for whole numbers.
 
 - A line that can fail gets the inputs that make it fail: *Fails when `values` is empty*, *Fails when `person` is null*.
@@ -2229,8 +3340,13 @@ fractions, with branching for whole numbers.
 - Dividing by a number someone types is reported with the number that breaks it.
 
 A loop is followed as many times as its bound when the code shows one (`for i in range(10)`, `for (i = 0; i < n; i++)`
-with `n` known), and a few times otherwise. A search cut short like that never drops a finding. Paths, steps and time
-are all capped - a quarter of a second per function, five seconds per program - so a large program still checks quickly.
+with `n` known), and a few times otherwise. A search cut short like that never drops a finding. Paths, steps and the
+solver's work are all capped - 256 paths, 20,000 steps and 50,000 constraints handed to the solver for each function,
+counting a question's constraints again for each branch the solver takes, and 1,000,000 for the whole program - so a
+large program still checks quickly. The work is counted, not timed, so a slow or busy computer finds what a fast one
+does, only later: on the computer the limits were set on, an AMD Ryzen 9 270, 50,000 was about a quarter of a second's
+work and 1,000,000 about five seconds'. Time is only a guard - ten seconds for one function, a minute for the whole
+check - and when it stops a search, *Not looked for* says so.
 
 Each of these findings also shows **the lines that decide it**, found by **program slicing**: working backwards from the
 value that goes wrong, through the assignments that can reach it and the conditions that decide whether they run. For
@@ -2240,8 +3356,12 @@ value that goes wrong, through the assignments that can reach it and the conditi
 For Python, a finding with inputs that break it is then **tried for real**: the function is called with exactly those
 inputs - or, for top-level code, the program is run with them typed in - under a line tracer. Only if it stops with the
 predicted error on the predicted line does the finding become Certain, and it says what happened: *Running
-`average(values=[])` stopped with ZeroDivisionError on line 8, where `count` was 0. Lines it ran: 1-5, 8.* The lines it
-ran are compressed, so a loop that went round three times shows as `(5-7)×3`; in a notebook they are given cell by cell,
+`average(values=[])` stopped with ZeroDivisionError on line 8, where `count` was 0. Lines it ran: 1-5, 8.* A parameter
+the inputs leave free - one the failing way does not turn on - is given what the first of the program's own calls to
+the function that passes it a value written out passes it, or else 0, and it says so: *Running `ratio(parts=[])` - `total`
+given 10, as the call on line 5 gives it - stopped with ZeroDivisionError: division by zero on line 2, where `total` was
+10 and `parts` was []. Lines it ran: 1-2.* Such a run can make a finding Certain, but is never held against it. The
+lines it ran are compressed, so a loop that went round three times shows as `(5-7)×3`; in a notebook they are given cell by cell,
 `cell 2: 1-4; cell 3: 2`. A method, which needs its object, is left as it was. A static Java method - a private one too -
 is tried the same way: a small class compiled beside a copy of its file calls it through reflection with the inputs
 written as Java writes them - `new int[0]`, `""`, `null`, a list of zeros - so the program's own `main` never runs, and
@@ -2263,6 +3383,22 @@ leaves it out gives it. JavaScript divides by zero into Infinity and reads past 
 only a value read from null or undefined is tried, and only a TypeError on the predicted line makes the finding Certain:
 *Running `greet(null)` stopped with TypeError: Cannot read properties of null (reading 'name') on line 5.* An ES module,
 a method and a function kept in a constant leave the finding as it was.
+
+Each of these runs is held up against the claim, too - a **prosecutor's pass**. When the inputs worked out are every
+value the failing way turns on - each a parameter's, written exactly as a whole number, nothing, true or false, or a
+list or text of at most 100 items, with nothing on the way decided by what a call gave back, a field, an item of a list
+or what is typed - and every parameter is given one, a call that goes to its end without stopping shows that the failure
+did not happen with the values it was predicted for. The finding is kept, as other values may still break the line, but
+as possible at most: its inputs are said as *worked out to fail when*, it has no way to see it happen, a fix for it is
+no more than possible, and the card says what the run did - *Not reproduced: Running `greet(null)`, with every value it
+was worked out to fail with, went to its end without stopping.* - and lists the same run, marked ✕, under why Axiom
+thinks it. That `greet` tests `typeof person === "object"` before it reads `person.name`, and in JavaScript `typeof
+null` is `"object"`, which the analysis does not follow - so it returned first. A Python call says whether the line ran:
+*line 5 ran, and did not fail*, or *it never reached line 7*. Run here, the same was shown of Java's int wrapping round
+past its largest value - `share(1500000001)`, whose `count + count` came out below zero - of a nil pointer kept in a Go
+interface, which is not a nil interface - `greet(nil)` - and of Python text compared with text, which the analysis does
+not follow either, so a name worked out only to have 3 items was given `[0, 0, 0]`.
+
 When the program's own run crashes at a
 line the analysis shows can fail, the two are one mistake, so they are **one finding**: what the language said, with the
 input that fails, the lines that decide it and the run that confirmed it - `take(False)` stopping with `IndexError: pop
@@ -2291,20 +3427,20 @@ cannot follow - an unknown call, a value it had to approximate - means the findi
 instead. The same operation on the same inputs counts as the same value in both versions, so `total / people` in both
 agrees without being worked out.
 
-The **Efficiency** tab lists work a program repeats as its data grows. FixFinder reports a list, an array or a string
+The **Efficiency** tab lists work a program repeats as its data grows. Axiom reports a list, an array or a string
 searched from the start on every pass of a loop that does not change it - `if word in stop_words:` inside
 `for word in text.split():` - and only where the code shows what is searched: a set, a dictionary or a range goes
 straight to the item, so searching one is never reported, and a parameter with no type is reported as *possible*, with
-the finding saying that FixFinder cannot see which kind of collection it is.
+the finding saying that Axiom cannot see which kind of collection it is.
 
-Where FixFinder can show that a change gives exactly the same answers, the finding shows it on your own lines - a set
+Where Axiom can show that a change gives exactly the same answers, the finding shows it on your own lines - a set
 made once before the loop and searched instead - and says why it is quicker. That takes all of these: the list is the
 function's own, made from a literal or a copy, and is never handed to other code or seen by a nested function; the loop
 only reads it; it has its value on every way to the loop; its items compare the same way in a set (plain values in
 Python, `String`, `Integer` and the like in Java, `string`, `int` and the like in C#, anything in JavaScript, whose
 `Set.has` compares exactly as `includes` does); and the new line cannot land inside anything else, such as an `if`
 written without braces. A Java or C# change also has to compile before it is shown. Searching text for a piece of text
-is never changed this way. C and C++ are not checked for this: FixFinder's reader does not follow C++'s template types,
+is never changed this way. C and C++ are not checked for this: Axiom's reader does not follow C++'s template types,
 and a member `count` or `find` there belongs to a set or a map as often as to a string.
 
 Text built a piece at a time in a Java or C# loop - `text += name` - is reported too (CWE-1046): a string there never
@@ -2332,7 +3468,33 @@ which the check for a collection changed while looping covers. No change is offe
 `ArrayDeque` nor a `Queue` can be read by position - so the guide shows what to use, and whether it fits is left to
 whoever knows the rest of the program. JavaScript's `shift()` is left out, since how long it takes is up to the engine rather than the language.
 
-Within a session, **only what an edit could change is analysed again**. FixFinder keeps what each function's analysis
+A Python list **sorted again on every pass of a loop** that never changes it is reported as well - `sorted(scores)`,
+with or without its `key` and `reverse`, inside a loop that neither gives `scores` a new value, changes one of its
+items, adds to it or takes from it, nor walks over it as its own variable. `sorted` makes a new list and sorts it each
+time, so the loop sorts the same items into the same order on every pass, and the work grows with the passes times the
+sort: *`sorted(scores, reverse=True)` sorts `scores` again on every pass of the loop that begins on line 2, though
+nothing in the loop changes `scores` - the same sorted list, made again each time, so the work grows with the number of
+passes times sorting `scores`.* A loop with a number of passes written into the code is left alone, as is a program with
+a `sorted` of its own. No change is offered - where to keep the sorted list, and under what name, is for whoever knows
+the program - and the guide shows the list sorted once before the loop. Over the 144 Python programs of the open-source
+corpus and Python 3.13's own library, 1,093 files, read a file at a time, it reported nothing.
+
+A Python function that **works out the same answers again and again** is reported too, and a JavaScript one at the top
+of a CommonJS file: one at the top of its file, of one parameter, that calls itself twice or more and nothing else -
+`return fib(n - 1) + fib(n - 2)` - and sets nothing but names of its own, so that it gives back the same answer for the
+same number every time. It is called with 5, 10, 15, 20 and 25 from a copy of its file's definitions alone, as the
+algorithm trials call one, each call counted - as it is, and again with each answer kept once it is worked out, by
+`functools.cache` in Python and in a `Map` in JavaScript - and it is reported only when the kept answers were the same
+and, at the largest number both finished, took a tenth of the calls or fewer: *Called with 5, 10, 15, 20 and 25, `fib`
+was called 15, 177, 1,973, 21,891 and 242,785 times, counting the first call; kept with `@functools.cache`, 6, 11, 16,
+21 and 26 times, and it gave back the same answers both ways: 5, 55, 610, 6765 and 75025.* An arrow function given to a
+`const` - `const fib = (n) => ...` - is not tried, nor is a JavaScript function whose name cannot be given another
+value, as its calls are counted through its name. Past 5,000,000 calls, or with a Python call still going after 2
+seconds, a trial ends at the number before it. The guide shows `@functools.cache` on the line above `def`, with `import
+functools`, or a `Map` the function looks in first; no change is made, as keeping a function's answers is right only for
+a function whose answers never change, which whoever knows the program can say.
+
+Within a session, **only what an edit could change is analysed again**. Axiom keeps what each function's analysis
 found, filed under everything that analysis depends on: the function's own lines and where they are; every function it
 can call - found by name, so a call through any object still counts, and by following its calls through what its module
 imports, so a function imported under a name of its own counts too - and every function those can call; every line
@@ -2350,30 +3512,30 @@ Python, Java and C# are checked most thoroughly.
 
 | Language | Fix rules | Logic checks | Guides |
 |---|---:|---:|---:|
-| Python | 91 | 117 | 41 |
+| Python | 92 | 117 | 41 |
 | Java | 67 | 104 | 51 |
-| C# | 52 | 91 | 49 |
-| C | 46 | 69 | 39 |
+| C# | 53 | 91 | 49 |
+| C | 47 | 69 | 39 |
 | C++ | 46 | 85 | 39 |
-| JavaScript | 44 | 95 | 16 |
-| Go | 38 | 67 | 18 |
-| Scala | 6 | 68 | 28 |
+| JavaScript | 45 | 95 | 16 |
+| Go | 39 | 67 | 18 |
+| Scala | 7 | 68 | 28 |
 | OCaml | 6 | 28 | 26 |
 | Rust | 7 | 56 | 33 |
-| Ruby | 13 | 78 | 26 |
-| PHP | 16 | 74 | 18 |
-| Lua | 12 | 65 | 25 |
+| Ruby | 14 | 78 | 26 |
+| PHP | 17 | 74 | 18 |
+| Lua | 12 | 66 | 26 |
 | Perl | 14 | 71 | 26 |
 | Dart | 16 | 63 | 23 |
-| Fortran | 13 | 49 | 19 |
+| Fortran | 14 | 50 | 20 |
 | PowerShell | 11 | 75 | 16 |
 | Elixir | 15 | 38 | 29 |
 | Erlang | 13 | 29 | 23 |
 | F# | 17 | 42 | 33 |
-| TypeScript | 48 | 100 | 26 |
+| TypeScript | 49 | 100 | 26 |
 
 A guide is the explanation, the reason it matters and the example shown for one kind of mistake. Every logic check has
-one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning FixFinder has no guide
+one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
 for is explained as a warning, in the compiler's own words, rather than as a mistake it may not be.
 
 A crash is read in twenty-one languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Dart,
@@ -2382,9 +3544,9 @@ JVM's stack trace, read as Java's is and placed at the first frame in the progra
 crash is JavaScript's once its types are taken out, read as JavaScript's is. Anything else gets a generic reading of its
 file and line.
 
-Some limits are part of how FixFinder works:
+Some limits are part of how Axiom works:
 
-- **Time.** Each run of a program is given the time chosen in Settings, under Advanced - a minute unless chosen; Go and
+- **Time.** Each run of a program is given the time chosen in **Settings**, under **Analysis** - a minute unless chosen; Go and
   C# are built first, given six minutes, as Go's first build compiles its standard library - and is stopped when its
   time runs out. A server runs until it is stopped, so it is always stopped this way, and so is a program with a window
   unless it is let run until it is closed: what it did until then is checked, and what it would do when someone uses the
@@ -2392,7 +3554,7 @@ Some limits are part of how FixFinder works:
 - **Libraries.** A check never downloads anything. Restoring the libraries a project names is off unless chosen, and
   covers `requirements.txt`, `package.json`, `go.mod` and `pubspec.yaml` - not a Ruby `Gemfile`, Rust's crates, C#'s
   NuGet packages, or Maven, Gradle and Composer projects. Any other library a project names that is not on this computer
-  is said once, in a note, with where FixFinder looked; opening the project in its IDE, or building it once with its
+  is said once, in a note, with where Axiom looked; opening the project in its IDE, or building it once with its
   build tool, downloads it.
 - **Files.** The code is read for logic mistakes from at most 200 of a program's files: the file chosen and the files its
   code uses come first, and a note says how many were left out. Python's and JavaScript's own syntax checks look at the
@@ -2412,7 +3574,7 @@ Some limits are part of how FixFinder works:
 
 Each check is written to stay quiet when it is not sure, because a check that fires on correct code teaches people to
 ignore it. The newest checks were run over large bodies of working code - Python's standard library, part of the JDK's
-own library, npm, and FixFinder itself - and each false alarm found there was fixed and kept as a test. So are
+own library, npm, and Axiom itself - and each false alarm found there was fixed and kept as a test. So are
 fifty-two correct programs written the way each language is really written - Python dataclasses, match statements
 and threads; Java records, streams and executors; C# LINQ and pattern matching; JavaScript classes, prototypes and
 async functions; C that manages its own memory; C++ templates, lambdas, RAII and overloaded operators; Go generics and
@@ -2426,29 +3588,33 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 1. **Builds and runs it** with its own compiler or interpreter - the time chosen in Settings for each run, a minute
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
-2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 547 fix rules across the languages; an error
+2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 556 fix rules across the languages; an error
    past the twelfth is listed without one.
 3. **Reads the code for logic mistakes** with 1,223 logic checks, each written for one language or several - the table
    above counts each language's - over at most 200 of the program's files, and says which of a Python, JavaScript or
    TypeScript program's own files use which.
 4. **Follows every value through the code** with 54 analyses, for Python, Java, C#, JavaScript, Go, C and C++, each read
-   by its own language's parser, and recognises from the same reading which of 16 algorithms a function is written as,
+   by its own language's parser, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or
-   leave a name undefined; and it finds functions written twice, and classes of 250 methods or more.
-5. **Proves its fixes**: up to 3 fixes a check - of an error, or of any finding when FixFinder is told what the program
+   leave a name undefined; it finds functions written twice, and classes of 250 methods or more; and it works out
+   how complex each function is. A Python `match` is read as the `if` and `elif` it does the work of, and a method a
+   Python class defines inside an `if`, a `try` or a `with`, or in a class written inside it, is read as that class's.
+5. **Proves its fixes**: up to 3 fixes a check - of an error, or of any finding when Axiom is told what the program
    should print - are each made in a copy of the program, which is built and run again; a fix is marked as verified only
    when the copy no longer fails that way, and prints what it should when that was given. Up to 5 fixes have what they
    change in the program's behaviour worked out by reading the code before and after them, and up to 3 have their file
    read again with them made, to find which of the other findings each removes.
 6. **Tries what it predicted for real**, in Python, Java, Go and JavaScript: a crash the analyses predict is run with
-   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first - and a
+   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first, no more
+   of them going at once than the computer has processors and each one's time counted from when it starts, and with
+   more predicted than that, those in the functions to look at first are run and the check says how many were not - and a
    Python, Java or C# program that asks questions is given an answer for each way through it, up to 6 sets of answers,
    10 seconds each - a Java or C# one once it has built, and a sort, a reversal, a test of order, a search - for a
    value, or for the largest or smallest item - a prime test, a leap-year test, a factorial, a greatest common divisor,
-   the Fibonacci numbers, a merge or a palindrome test recognised in a Python, JavaScript or Java program is called on
-   lists, numbers, years or words of FixFinder's own - and a pair named to undo each other is called one after the
-   other, on words or numbers of FixFinder's own.
+   the Fibonacci numbers, a merge, a palindrome test, an average or a test of whether a number is even or odd recognised
+   in a Python, JavaScript or Java program is called on lists, numbers, years or words of Axiom's own - and a pair named
+   to undo each other is called one after the other, on words or numbers of Axiom's own.
 7. **Searches for the change that fixes what it prints**, when it is told what that is: up to 400 small changes on the
    most suspicious lines, the 40 likeliest always tried, then more for up to 2 minutes, and never longer than 5.
 8. **Runs the program's own tests**: unittest, pytest and doctest for Python, JUnit for Java, node:test for JavaScript
@@ -2456,19 +3622,49 @@ A check of a program does all of this, as far as its language allows - Python, J
    line it failed on, and tests in a file of their own that all pass measured with up to 24 small changes to the code
    they call, each made in a copy, none started once a minute has gone.
 9. **Follows a crash back**, when the program stopped with an error in its own code: a Python program is run a second
-   time recording what each variable held and what the conditions around the line read; a Java, JavaScript, TypeScript,
-   C#, Go, Rust, PHP, Dart, Lua, Ruby or Perl program that stopped on a missing value is copied and run again with a line
-   printed wherever the value could have come from; and one of those languages that stopped inside an if, an else or a
+   time recording what each variable held and what the conditions around the line read; a Java, Scala, JavaScript,
+   TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl or C program that stopped on a missing value, or a PowerShell
+   script that printed an error on $null, is copied and run again with a line printed wherever the value could have come
+   from; and one of those languages that stopped - or, in PowerShell, printed its error - inside an if, an else or a
    while is copied and run once more, printing what each of those conditions read - beside the copies that prove the
    fixes, not after them.
+10. **Runs again the failing inputs it kept**: for a Python program checked in the window while **Save analysis
+    history** is on, each call a run showed failing as worked out is kept - the newest 20 for a program, in
+    `failing-inputs.json` - and each later check of the program runs every one kept again, 10 seconds each, before its
+    own runs. Each is said, under **Failing inputs kept from earlier checks**, to still stop with the error it was kept
+    for, to stop with another, to run to its end - after which it is no longer kept - or not to have been run again, as
+    the function or a parameter it was given is no longer in the file: *`average(values=[])`, kept since the check of 1
+    December 2026, still stops with ZeroDivisionError: division by zero on line 8*. The command line keeps none, as it
+    keeps no history.
+11. **Asks what if a function gave back nothing**, for a program in Python, Java, Scala, C#, JavaScript, TypeScript, Go,
+    Rust, C, PHP, Dart, Lua, Ruby, Perl or PowerShell, run on its own with no arguments - not a notebook, a window, a
+    server or a file of tests - that ends without an error. Each function or method whose own returns give back a value in
+    one place and nothing in another - None, null, undefined, nil, undef, NULL, $null or Java's `Optional.empty()`, or a
+    `return` alone where the language makes that one of them - is tried, up to 6 of them in the order they are written,
+    10 seconds each. A copy of the program is run as the program was, with what was typed in, and the first of the
+    function's calls to give back a value gives back nothing instead; what that copy did is said under **What if a
+    function gave back nothing**, and printed by the command line as `what if:`: *`find_member` gives back None on line
+    5, `return None`. In a copy of the program in which its call on line 9, which gave back `{'name': 'Ada', 'age':
+    36}`, gave back None instead, the program stopped on line 10 with TypeError: 'NoneType' object is not subscriptable -
+    as it is, it runs to its end.* A copy that still runs to its end is said to, one that printed a warning of Perl's or
+    PHP's or an error of PowerShell's and carried on is said to have done that, and a function none of whose calls gave
+    back a value is said not to have been tried. Only the first such call is changed.
+
+    In every language but Python the copy is built once and run again for each function - given 30 seconds to end as the
+    program is, and each time after that 10 seconds or three times as long as that first run took, whichever is longer -
+    and the program's lines are read rather than its running code, so a function is left out when one of its returns cannot be read for certain: it gives
+    back more than one value, as a Go function that also returns an error does, gives them bit by bit, or ends on a block
+    whose value Ruby, Perl, Rust or PowerShell gives back. A copy that does not build says nothing. In C the line of the
+    call is not said, as a C program keeps no record of it that can be read while it runs. C++, Fortran, Elixir, Erlang,
+    F# and OCaml programs are not asked.
 
 ### How big a program can be
 
 There is no limit on lines. What is limited is the size of one file: a file of more than 2 MB (2,097,152 bytes) -
 generated, minified or data, as a rule - is still built and run, but the logic checks do not read it and no fix is worked
 out in it, and a note says so. How many lines 2 MB holds depends on how long they are: about 60,000 lines of the
-open-source programs FixFinder's checks are tried on, which average 34.6 bytes a line; 78,000 of the test programs
-written for them, at 26.7; and 40,000 of FixFinder's own C#, whose lines average 51.7.
+open-source programs Axiom's checks are tried on, which average 34.6 bytes a line; 78,000 of the test programs
+written for them, at 26.7; and 40,000 of Axiom's own C#, whose lines average 51.7.
 
 Beyond that, a check reads the code of at most 200 of a program's files. A fix is tried in a copy of the program's
 folder, or of its source files alone when the folder holds more than 300 files or 50 MB. A folder is checked as at most
@@ -2476,7 +3672,7 @@ folder, or of its source files alone when the folder holds more than 300 files o
 
 How long a whole check took on this computer, in seconds, for one file of each size - many small functions, then one
 whose square is written with `^`, on one of the file's last few lines, which every check named. Each was the
-Release build of `fixfinder`, given no expected output, with nothing else running:
+Release build of `axiom`, given no expected output, with nothing else running:
 
 | Lines | Python | Java | C# | JavaScript | C | C++ | Go |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -2492,71 +3688,160 @@ Release build of `fixfinder`, given no expected output, with nothing else runnin
 50,000 lines, and the report said so in a note.
 
 A C# program is built with `dotnet build` before it runs, which took 6 seconds of the 100-line program's check. Telling
-FixFinder what the program should print adds a run for each change the search for a fix tries.
+Axiom what the program should print adds a run for each change the search for a fix tries.
 
-### The tests FixFinder itself passes
+### On an older computer
 
-FixFinder's own tests are in `FixFinder.Tests`: 2,389 test methods in 409 classes, most of them run once for each
-program, mistake or language they are given - 121,293 test cases in all. Every push to `main`, and every run started by
-hand, runs them on GitHub's Windows runner in five jobs at once, from `.github/workflows/tests.yml`. On commit 2f46db7
-(run 43872860835) every one of them passed:
+Axiom is built with .NET 10. `publish-exe.ps1` makes a `win-x64` exe, for a 64-bit processor and a 64-bit Windows, and,
+given `-Runtime win-x86`, a 32-bit exe for a 32-bit Windows, written to `publish-win-x86`. Of a 64-bit Intel or AMD
+processor, .NET 10 asks only for what every one has, x86-64-v1 (`CMOV`, `CX8`, `SSE` and `SSE2`); it is .NET 11 that
+asks for more
+([Microsoft: minimum hardware requirements updated](https://learn.microsoft.com/dotnet/core/compatibility/jit/11/minimum-hardware-requirements)).
+The versions of Windows .NET 10 supports are in its
+[list](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md), which gives x64, x86 and Arm64 for
+them all: Windows 11 26H1, 25H2 and 24H2; 23H2 only in the editions it marks E; and Windows 10 21H2 only in those it
+marks E or IoT, and 1809 and 1607 only in those it marks E. Windows 10 22H2 is not on it, nor are Windows 7 and 8.1.
+Microsoft supports .NET 10 until 14 November 2028, and its support for .NET 8, which Axiom was built with before, ended
+on 10 November 2026 ([.NET support policy](https://dotnet.microsoft.com/platform/support/policy/dotnet-core)).
+
+What a check needs was measured on this computer only - an AMD Ryzen 9 270, with 16 logical processors and 31 GB of
+memory, on Windows 11 - with every processor, and with Windows letting the check use only 2 of them, which stands in
+for a computer with two cores but not for a slower one. Other programs were running at the same time. The command line,
+the window and the runs below were measured with Axiom built with .NET 8, before it moved to .NET 10; the exe was
+measured with both.
+
+- **The command line**, `axiom`, held at most 98 MB to 182 MB (its peak working set) checking a file of 24 lines and
+  Python programs of 5,413 and 10,213 lines, quick and standard, three times each, not counting the programs it ran. The
+  10,213-line program's quick check took 10.6 s with every processor and 10.3 s with 2, the fastest of the three.
+- **The window** held 201 MB (its working set) when a 5-line program's check ended, and 294 MB when the check of the
+  10,213-line program, with its 600 findings, ended - 335 MB at most once every page had been drawn and the Project page
+  scrolled to its end - as only the finding cards the page shows are built.
+- **The runs of the failing inputs worked out** - up to 24 in a deep check - go no more at once than the computer has
+  processors. In a deep check of a Java program with 30 functions that each divide by an array's length, Axiom and the
+  compilers and runs it started held at most 283 MB together with 2 processors, taking 25.6 s, and 1,349 MB with all
+  16, taking 6.2 s.
+- **The exe** that `publish-exe.ps1` makes is not compressed unless it is given `-Compress`. A compressed exe is less
+  than half the size, but the .NET code in it - Axiom's and .NET's own - is unpacked into memory as it starts, where
+  from an exe that is not compressed it is read from the disk a part at a time, as each part is needed. From starting
+  the exe to its first page being there, the middle of five tries with every processor and with 2, built with .NET 8:
+
+  | The exe | Its size | Open in, every processor | Open in, 2 processors | Memory held, open |
+  |---|---:|---:|---:|---:|
+  | Compressed (`-Compress`) | 73.1 MB | 0.92 s | 0.95 s | 242 MB |
+  | Not compressed | 163.8 MB | 0.72 s | 0.75 s | 131 MB |
+  | Not compressed, with `-ReadyToRun` | 247.6 MB | 0.59 s | 0.60 s | 145 MB |
+
+  `-ReadyToRun` compiles Axiom's code to machine code as the exe is built, so less of it is compiled as it runs.
+  Compressed as well, it opened no sooner, in a run of its own - 1.19 s against 1.20 s without it with every processor,
+  1.15 s against 0.96 s with 2 - and held 336 MB against 242 MB.
+
+  Built with .NET 10, not compressed, each measured the same way later the same day, in turn with the .NET 8 exe not
+  compressed above, which opened later than it had that morning - so the computer's other work moved these more than the builds differ:
+
+  | The exe | Its size | Open in, every processor | Open in, 2 processors | Memory held, open |
+  |---|---:|---:|---:|---:|
+  | .NET 8, 64-bit | 163.8 MB | 0.88 s | 0.93 s | 130 MB |
+  | .NET 10, 64-bit | 151.5 MB | 0.86 s | 0.97 s | 129 MB |
+  | .NET 10, 32-bit (`-Runtime win-x86`) | 144.1 MB | 0.88 s | 0.93 s | 119 MB |
+
+How fast the computer is does not decide what the searches through each function find: their work is counted, not
+timed, as *How the two checks work* says, so a slower computer finds the same, later. What is still timed is each run
+of the program, the search for a fix and the program's own tests, as *What one check runs* says, and a run a slower
+computer cannot finish in its time is stopped there.
+
+Not measured: on an older or slower processor, with less memory than this computer has, from a hard disk rather than
+this computer's solid-state one, on Windows 10, with an older graphics card, or on a 32-bit Windows - the 32-bit exe
+was opened here, on this 64-bit Windows, which runs 32-bit programs too.
+
+### The tests Axiom itself passes
+
+Axiom's own tests are in `FixFinder.Tests`, most of them run once for each program, mistake or language they are
+given. Every push to `main`, and every run started by hand, runs them on GitHub's Windows runner in five jobs at once,
+from `.github/workflows/tests.yml`. On commit 3fd5326 (run 46325290499) there were 2,684 test methods in 465 classes,
+128,330 test cases in all, and every one of them passed:
 
 | Job | Test cases | What it runs |
 |---|---:|---|
-| dotnet test | 121,293 | every test, with the compilers and interpreters the runner has, and the ones the workflow installs - JUnit and Lombok, pytest and plotly, TypeScript's compiler - in 42 minutes |
-| Java 25 | 1,060 | the tests that build and run Java, again with Java 25 |
-| Java 27 | 1,060 | the same with Java 27 |
-| Scala | 652 | the Scala tests and every lesson's programs, with Scala 3.8.4 and 2.13.18 |
-| OCaml | 661 | the OCaml tests and every lesson's programs, with OCaml 5 |
+| dotnet test | 128,330 | every test, with the compilers and interpreters the runner has, and the ones the workflow installs - JUnit and Lombok, pytest and plotly, TypeScript's compiler - the job took 55 minutes 30 seconds |
+| Java 25 | 1,130 | the tests that build and run Java, again with Java 25 |
+| Java 27 | 1,130 | the same with Java 27 |
+| Scala | 85 | the Scala tests, with Scala 3.8.4 and 2.13.18 |
+| OCaml | 94 | the OCaml tests, with OCaml 5 |
 
-That is 124,726 test cases a run. By folder of `FixFinder.Tests`, from the dotnet test job:
+That is 130,769 test cases a run. Since commit 52d8512 the dotnet test job also installs Erlang/OTP 29.0.6 and Elixir
+1.20.4, with erlef/setup-beam; before, the runner had neither, and the tests that run them passed over. On run
+49023249599, of commit b09cf7c, all 87 of the Erlang and Elixir live tests passed: 85 ran a program, most taking 8 to 14
+seconds, and the other 2 check that a program is not run. The job's 133,567 test cases all passed. On run 49159785857,
+of commit 32f7148, its 135,852 test cases all passed, in a job of 53 minutes 15 seconds. By folder of
+`FixFinder.Tests`, from the dotnet test job of commit 3fd5326:
 
 | Folder | Test cases | Classes | What they test |
 |---|---:|---:|---|
-| `Robustness` | 101,921 | 6 | every program the other tests hold, tried on each check in ways it was not written for - below |
-| `Logic` | 8,259 | 162 | the logic checks - each mistake in every language it is read in, its change, and correct code left alone - and every guide's example |
+| `Robustness` | 109,538 | 6 | every program the other tests hold, tried on each check in ways it was not written for - below |
+| `Logic` | 9,279 | 176 | the logic checks - each mistake in every language it is read in, its change, and correct code left alone - and every guide's example |
 | `Parsing` | 3,938 | 11 | reading stack traces and compiler messages in every language, among them the output of real runs, captured |
-| `Teaching` | 2,339 | 7 | FixFinder Learn: its lessons, each lesson's programs run, and the explanations behind them |
+| `Analysis` | 1,683 | 93 | following the values through the code |
 | `LocalFixes` | 1,246 | 34 | the fix rules |
 | `Execution` | 1,169 | 68 | finding compilers and interpreters, building and running programs, and running a program's own tests |
-| `Analysis` | 1,144 | 62 | following the values through the code |
-| `Engine` | 477 | 7 | the command line, comparing one check with the last, and answering what a program asks for |
-| `Checking` | 441 | 33 | whole checks of programs - coursework among them - and fixes run in copies |
+| `Checking` | 536 | 43 | whole checks of programs - coursework among them - and fixes run in copies |
+| `Engine` | 484 | 8 | the command line, comparing one check with the last, and answering what a program asks for |
 | `Sources` | 152 | 3 | searching GitHub and Stack Overflow, and reading a missing package or library out of an error |
 | `Patching` | 100 | 7 | reading the changes search results hold and where they would go |
+| `Teaching` | 79 | 6 | the ideas behind mistakes and each finding's own explanation - its steps, how to make it happen, what its message says - the mistakes that keep turning up, and the runner the tests run a mistake and its change with |
+| `Reporting` | 39 | 3 | the report, as a page and as lines |
 | `Ranking` | 30 | 2 | ranking search results |
-| `Fingerprinting` | 21 | 1 | the search made from an error |
 | `Http` | 21 | 2 | fetching and keeping what was fetched |
-| `Reporting` | 20 | 2 | the report, as a page and as lines |
+| `Fingerprinting` | 21 | 1 | the search made from an error |
 | `Security` | 9 | 1 | keeping the GitHub token |
 | `Display` | 6 | 1 | fitting a window to its screen |
 
-Most of the cases are the robustness tests, which take every program the other tests hold - the lessons, the guides'
-examples, the captured programs and the tests' own snippets - and try each check on it in ways it was not written for:
+Most of the cases are the robustness tests, which take every program the other tests hold - the guides' examples, the
+captured programs and the tests' own snippets - and try each check on it in ways it was not written for:
 
 | Robustness class | Test cases | What each case asks |
 |---|---:|---|
-| `HarmlessChangeTests` | 41,960 | each program read again after a change that leaves what it does as it was - Windows line endings, a byte-order mark, spaces at the ends of lines, blank lines after the end, a comment line above the first - draws the same findings on the same lines |
-| `LogicCheckRobustnessTests` | 40,964 | each logic check, on code no one would write on purpose but anyone can paste, finishes, throws nothing, and points only at lines the file has |
+| `LogicCheckRobustnessTests` | 45,809 | each logic check, on code no one would write on purpose but anyone can paste, finishes, throws nothing, and points only at lines the file has |
+| `HarmlessChangeTests` | 44,836 | each program read again after a change that leaves what it does as it was - Windows line endings, a byte-order mark, spaces at the ends of lines, blank lines after the end, a comment line above the first - draws the same findings on the same lines |
 | `FixRuleRobustnessTests` | 10,161 | each fix rule, given an oddly shaped report - no place, line 0 or line 99,999, an empty file, a 100,000-character line - answers and throws nothing |
-| `OwnChangeTests` | 3,678 | each change a logic check offers, made, leaves one fewer of that check's mistakes in the file, and no more of any other |
-| `MaskingTests` | 3,273 | blanking a program's strings and comments, as the checks read it, keeps every line and its length, under every language's rules |
-| `FindingShapeTests` | 1,885 | each finding names a line the file has, and its change takes away only lines the file has |
+| `OwnChangeTests` | 3,812 | each change a logic check offers, made, leaves one fewer of that check's mistakes in the file, and no more of any other |
+| `MaskingTests` | 2,881 | blanking a program's strings and comments, as the checks read it, keeps every line and its length, under every language's rules |
+| `FindingShapeTests` | 2,039 | each finding names a line the file has, and its change takes away only lines the file has |
 
-133 classes, named `...LiveTests`, hold 1,934 cases that build and run real programs with their own language's tools,
-through FixFinder or the part of it being tested, and check what came of it: the mistake named on its line, a fix proved
-by a copy of the program that ran with it, a crash followed back to where its value came from, a lesson's program doing
-what the lesson says. The other cases read code, run FixFinder's parts on their own, or run a program without the whole
-check.
+141 classes, named `...LiveTests`, hold 1,444 cases that build and run real programs with their own language's tools,
+through Axiom or the part of it being tested, and check what came of it: the mistake named on its line, a fix proved
+by a copy of the program that ran with it, a crash followed back to where its value came from, a mistake and its change
+each doing what it was seen to. The other cases read code, run Axiom's parts on their own, or run a program without
+the whole check.
 
-On this computer the same tests outside the live classes - about 119,400 cases - ran in about 12 to 22 minutes. The few
-that fail here are tests whose built programs Windows' Smart App Control would not start, which a run on GitHub, with no
-Smart App Control, passes.
+On this computer the tests outside the live classes at that commit - 126,721 cases - ran in 22 minutes 50 seconds. The
+few that fail here are tests whose built programs Windows' Smart App Control would not start, which a run on GitHub,
+with no Smart App Control, passes.
 
 ## Searching online
 
-**Search online** on a finding looks the error up on GitHub Issues and Stack Overflow. Only the error's text is sent -
-never your code - and nothing is sent until you press it.
+**Search online** on a finding looks the error up on GitHub Issues and Stack Overflow, and in the official documentation
+of its language - the Python documentation, Microsoft Learn for C#, F#, Visual C++ and .NET, and Oracle's documentation
+of Java SE 25. Only the error's text is sent - never your code - and to the documentation only its name: the exception
+type or the compiler's code. Nothing is sent until you press it.
+
+The documentation is looked up by that name, never by the message, and what it says is shown only from a page that was
+fetched and names that very error, as the page wrote it, with its link:
+
+- a Python exception is its entry on the page of built-in exceptions, or on its module's page - `json.JSONDecodeError`
+  on `json`'s - found by the id the page gives the entry;
+- a C#, F# or Visual C++ code is found by Learn's own search, of which only Microsoft's documentation of those tools is
+  taken - never its questions and answers, which are people's - and of a page about many codes, as Learn keeps most of
+  C#'s newer ones, only the section the page's list of codes links that code to;
+- a .NET exception is its own page in the .NET API reference - its summary and its remarks - taken only when the page's
+  title names the type and its namespace;
+- a Java exception is its class's page, found by the module the documentation's index of packages puts its package in -
+  the documentation's description of the class, which says when it is thrown.
+
+An exception from a library outside the language's own - `requests`, JUnit - is not in this documentation, and nothing is
+said of it. A page of documentation has no votes, answers or state, so the ranker counts its resolution and authority in
+full - the makers' own reference, not a question waiting for an answer - and does not mark it down as unanswered; and it
+is shown when it names the error, though it shares none of the message's words, as it is about the error wherever it
+happens. The code examples it gives are shown to read, as the page wrote them, and never offered as the fix.
 
 Results are ranked by a fixed formula, written out in `CandidateRanker`: whether it names the same error type (0.30),
 how much of the message it shares (0.22), whether the query is in the title (0.10), whether it was resolved (0.10),
@@ -2567,24 +3852,24 @@ Only results about this very error are shown, as `RelevanceCheck` decides: one t
 code, is tagged only with other languages, or shares less than a quarter of the error's own distinctive words - half,
 for a compiler message with no type or code to be named by - is somebody else's problem, and is left out; the window
 says how many were. Each result shown says why it is - what in it matches the error. **Copy the fix** is offered only
-for FixFinder's own fix, a command that installs what is missing, or a patch that applies to the program's own files:
+for Axiom's own fix, a command that installs what is missing, or a patch that applies to the program's own files:
 code from somebody else's answer is written for their program, so it is shown to read, marked as theirs, and never
 offered as the fix.
 
 Without a key, Stack Overflow allows 300 requests a day and GitHub 10 searches a minute. A GitHub token with **no
-permissions selected** raises those limits; FixFinder only reads public data, so do not give it more. Tokens are stored
+permissions selected** raises those limits; Axiom only reads public data, so do not give it more. Tokens are stored
 encrypted with Windows DPAPI under your account, and responses are cached as plain JSON under
-`%LOCALAPPDATA%\FixFinder\cache`. Settings shows what is stored where, and which languages this computer can run.
+`%LOCALAPPDATA%\Axiom\cache`. Settings shows what is stored where, and which languages this computer can run.
 
 ## From your editor
 
-`fixfinder` runs the same check from a terminal or from any editor's task, and prints each finding as one line in the
+`axiom` runs the same check from a terminal or from any editor's task, and prints each finding as one line in the
 format compilers use - so the findings land in the editor's own list of problems, and a click goes to the line. Nothing
 has to be installed into the editor.
 
 ```
-dotnet FixFinder.Cli/bin/Debug/net8.0/fixfinder.dll marks.py
-dotnet FixFinder.Cli/bin/Debug/net8.0/fixfinder.dll Grades.java --expect "Average: 68"
+dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll marks.py
+dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 68"
 ```
 
 | | |
@@ -2596,29 +3881,34 @@ dotnet FixFinder.Cli/bin/Debug/net8.0/fixfinder.dll Grades.java --expect "Averag
 | `--html` | A file to save the whole report in as a web page as well, as **Save report…** saves it. |
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
+| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing. |
 
-It compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only
+At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only
 findings go to standard output; what it says about the run goes to standard error, so an editor never mistakes it for a
 problem. It exits with 0 when nothing is wrong, 1 when there is at least one error - so a build step can stop on it - and
 2 when the program could not be checked at all.
 
+Output sent to a file or a pipe is UTF-8, so the symbols in its messages - the × in a size such as `1920×1080`, the → in a
+health gain such as `84 → 100` - reach the file intact: `axiom page.html > findings.txt 2> notes.txt`, then read the files
+as UTF-8. In a console window the text is written as Unicode, so the same symbols show as they should whatever the window's
+code page is, and axiom does not change that code page.
+
 **VS Code:** copy `Editors/vscode-tasks.json` into your project's `.vscode/tasks.json` and change the path to
-`fixfinder.dll`. *Terminal → Run Task → FixFinder: check this file* checks whatever file is open.
+`axiom.dll`. *Terminal → Run Task → Axiom: check this file* checks whatever file is open.
 
 **Eclipse, Visual Studio, and anything else with external tools:** add `dotnet` as an external tool with the path to
-`fixfinder.dll` and the current file as its arguments, choosing `--format gcc` where the tool reads gcc's form.
+`axiom.dll` and the current file as its arguments, choosing `--format gcc` where the tool reads gcc's form.
 
 ## Layout
 
 | Project | |
 |---|---|
-| `FixFinder.Core` | Everything but the windows. `net8.0`, so the tests run without a desktop. |
-| `FixFinder.Gui` | FixFinder's window. |
-| `FixFinder.Learn` | FixFinder Learn's window. Its lessons, and everything it runs, come from `FixFinder.Core`. |
-| `FixFinder.Desktop` | What the two windows share: the styles, the light and dark themes - the title bar included, coloured as the header under it - code shown in text, and fitting a window to its screen. |
-| `FixFinder.Cli` | `fixfinder`, the same check from a terminal or an editor. All of it is `Core/Engine/CommandLine.cs`; this only hands it the console. |
+| `FixFinder.Core` | Everything but the windows. `net10.0`, so the tests run without a desktop. |
+| `FixFinder.Gui` | Axiom's window: each page in `Pages`, and the window's own code split by what it does - `MainWindow.Navigation.cs` the menu, search and shortcuts, `MainWindow.Overview.cs` the overview and cloning, `MainWindow.Project.cs` a program's page, its actions and issues, and the exports. |
+| `FixFinder.Desktop` | The look of Axiom's windows: the styles, the light and dark themes - the title bar included, coloured as the menu down the window's left side - code shown in text, and fitting a window to its screen. |
+| `FixFinder.Cli` | `axiom`, the same check from a terminal or an editor. All of it is `Core/Engine/CommandLine.cs`; this only hands it the console. |
 | `FixFinder.Tests` | xUnit tests, in folders that mirror `FixFinder.Core`. |
-| `TestTargets` | Small programs that crash, hang or print the wrong thing, to point FixFinder at. |
+| `TestTargets` | Small programs that crash, hang or print the wrong thing, to point Axiom at. |
 
 Inside `FixFinder.Core`:
 
@@ -2630,19 +3920,18 @@ Inside `FixFinder.Core`:
 | `LocalFixes/Rules` | The fix rules: one folder per language, one file per kind of mistake (`SyntaxRules`, `NameRules`, `TypeRules`, `ClassRules`, `CrashRules`, ...), and one helper class per language (`PythonCode`, `JavaCode`, `CSharpCode`, ...). |
 | `Execution` | Finding toolchains, building and running programs - and, in `Execution/Libraries`, the libraries a Java program is built with and the running of its JUnit tests. |
 | `Parsing` | The stack-trace parsers. |
-| `Fingerprinting`, `Sources`, `Ranking`, `Http`, `Security` | Online search: the query, GitHub and Stack Overflow, ranking, caching and token storage. |
+| `Fingerprinting`, `Sources`, `Ranking`, `Http`, `Security` | Online search: the query, GitHub, Stack Overflow and the official documentation (`Sources/OfficialDocumentation`), ranking, caching and token storage. |
 | `Patching` | Reading diffs from search results and working out where they would land in your code. |
-| `Teaching` | FixFinder Learn's side: the ideas behind mistakes (`Concepts`) and which finding is which (`ConceptMap`), problem codes, the problems kept for Learn (`ProblemStore`), the lessons (`LessonsByConcept`), the questions made from them (`Quiz`) and the runner that runs a lesson's programs (`SnippetRunner`). |
+| `Reporting` | The report as a web page, a PDF and JSON, and the recommended actions made from its findings. |
+| `Teaching` | The ideas behind mistakes (`Concepts`), which finding is which (`ConceptMap`) and the habit that stops each (`Habits`); a finding's steps, how to make it happen and what its message says (`FurtherExplanation`); the kinds of mistake that keep turning up (`RecurringMistakes`); and the runner the tests run a mistake and its change with (`SnippetRunner`). |
 | `Display` | The arithmetic of fitting a window to a screen, apart from WPF so it can be tested. |
 
 To add a check: a logic check goes in `Logic`, with a guide in `Checking/Guides` and cases in
 `CodeReviewPatternTests`, including correct code it must leave alone. A fix rule goes in its language's folder under
-`LocalFixes/Rules`, is listed in `LocalFixEngine.Rules`, and gets a guide and a test. A lesson goes in
-`Teaching/LessonsByConcept`, in the file of its idea, and is listed in `Lessons.All`; `LessonLiveTests` then runs each of
-its programs, and fails until each does what the lesson says.
+`LocalFixes/Rules`, is listed in `LocalFixEngine.Rules`, and gets a guide and a test.
 
-Each check then meets the tests in `FixFinder.Tests/Robustness`. Every program the tests hold - the lessons, the guides'
-examples, the captured programs and the tests' own snippets - is read again with Windows line endings, a byte-order
+Each check then meets the tests in `FixFinder.Tests/Robustness`. Every program the tests hold - the guides' examples,
+the captured programs and the tests' own snippets - is read again with Windows line endings, a byte-order
 mark, a comment line at the top, tabs and the like, and must give the same findings. Each change a check offers is made
 and the file read again: it must leave one fewer of that check's mistakes, and no more of any other.
 
@@ -2653,14 +3942,11 @@ The NuGet dependencies are `System.Security.Cryptography.ProtectedData`, for the
 
 ```
 dotnet build FixFinder.Gui\FixFinder.Gui.csproj
-dotnet build FixFinder.Learn\FixFinder.Learn.csproj
 dotnet test  FixFinder.Tests\FixFinder.Tests.csproj
 ```
 
-Run the build with `run-fixfinder.cmd`, or `dotnet FixFinder.Gui\bin\Debug\net8.0-windows\FixFinder.Gui.dll`, and
-FixFinder Learn with `dotnet FixFinder.Learn\bin\Debug\net8.0-windows\FixFinder.Learn.dll` - or with **Learn about this**
-on a finding, which finds Learn's build beside FixFinder's. Tests that need a compiler or runtime that is not installed
-skip themselves.
+Run the build with `run-fixfinder.cmd`, or `dotnet FixFinder.Gui\bin\Debug\net10.0-windows\FixFinder.Gui.dll`. Tests that
+need a compiler or runtime that is not installed skip themselves.
 
 To make a single executable with .NET included:
 
@@ -2668,9 +3954,11 @@ To make a single executable with .NET included:
 powershell -ExecutionPolicy Bypass -File publish-exe.ps1
 ```
 
-That writes `publish\FixFinder.exe`, and `publish\FixFinderLearn.exe` beside it, where **Learn about this** looks for
-it. Add `-FrameworkDependent` for much smaller exes that need the .NET 8 desktop runtime installed. Keep them somewhere
-writable, since FixFinder writes its `Logs` folder beside itself.
+That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 10 desktop
+runtime installed, `-Compress` for one less than half the size, for sharing, that holds more memory as it opens, and
+`-ReadyToRun` for one that opens sooner from a larger exe - *On an older computer* has what each measured. Add
+`-Runtime win-x86` for a 32-bit exe, for a 32-bit Windows, written to `publish-win-x86\Axiom.exe`. Keep it somewhere
+writable, since Axiom writes its `Logs` folder beside itself.
 
 On a machine with Windows Smart App Control, a newly built exe or DLL can be refused until Windows has seen it before,
 even when it is signed. `run-fixfinder.cmd` starts the DLL through `dotnet.exe`, which Windows already trusts, and is the
@@ -2680,7 +3968,7 @@ when a code-signing certificate is present, and does nothing when there is not o
 The logo is the picture in `FixFinder.Gui\Assets\logo-given.png`. `FixFinder.Gui\Assets\make-icon.py` sets it on a black
 rounded tile at every icon size, shrinking it from that picture at each size's own scale - larger at the small sizes, so
 they can still be made out - and the tile fills its whole square at every size, so on the desktop it is as big as the
-icons beside it. The same script draws FixFinder Learn's book.
+icons beside it.
 
 ## Licence
 

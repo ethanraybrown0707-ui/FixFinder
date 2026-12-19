@@ -166,8 +166,8 @@ public sealed partial class MavenResolver(LibraryStore store, bool highestVersio
             if (VersionOf(dependency, depth, managed, forced) is not { } version)
             {
                 missing.Add(new MissingLibrary($"{dependency.Group}:{dependency.Artifact}", dependency.Version is null
-                    ? "no version is given for it, and nothing FixFinder can read sets one"
-                    : $"its version {dependency.Version} is not one FixFinder could settle from what is downloaded"));
+                    ? "no version is given for it, and nothing Axiom can read sets one"
+                    : $"its version {dependency.Version} is not one Axiom could settle from what is downloaded"));
                 continue;
             }
 

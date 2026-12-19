@@ -288,7 +288,7 @@ internal sealed partial class Makefile
                 }
                 else if (NativeFileKinds.IsAssembly(path))
                 {
-                    cannotBeBuilt ??= $"it is built from assembly as well ({path}), which FixFinder does not build";
+                    cannotBeBuilt ??= $"it is built from assembly as well ({path}), which Axiom does not build";
                 }
             }
         }
@@ -296,15 +296,15 @@ internal sealed partial class Makefile
         var commands = compiledBy.Append(link).Distinct().ToList();
 
         foreach (var notKnown in commands.SelectMany(command => command.Compiler.NotKnown).SelectMany(Unknowable.SourcesIn).Distinct(StringComparer.Ordinal))
-            notFollowed.Add($"it also gives the compiler {notKnown}, which FixFinder does not run");
+            notFollowed.Add($"it also gives the compiler {notKnown}, which Axiom does not run");
 
         if (sources.Count == 0)
             cannotBeBuilt ??= link.Compiler.NotKnown.Count > 0
-                ? $"it names its files with {string.Join(" and ", link.Compiler.NotKnown.SelectMany(Unknowable.SourcesIn).Distinct(StringComparer.Ordinal))}, which FixFinder does not run"
+                ? $"it names its files with {string.Join(" and ", link.Compiler.NotKnown.SelectMany(Unknowable.SourcesIn).Distinct(StringComparer.Ordinal))}, which Axiom does not run"
                 : "no C or C++ file is among what it is built from";
 
         if (sources.Any(NativeFileKinds.IsC) && sources.Any(NativeFileKinds.IsCpp))
-            cannotBeBuilt ??= "it is built from C and C++ files together, which FixFinder does not build as one program";
+            cannotBeBuilt ??= "it is built from C and C++ files together, which Axiom does not build as one program";
 
         return new BuiltProgram(
             Name: Path.GetFileNameWithoutExtension(link.Compiler.Output ?? target.Name),

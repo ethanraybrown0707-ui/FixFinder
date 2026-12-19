@@ -35,8 +35,11 @@ public static class ProgramStops
     };
 
     /// <summary>Whether a throw is really one of these calls: the program stopping, not an exception anything could catch.</summary>
-    public static bool Stops(Throw thrown) =>
-        thrown.Exception is NewObject { Type.Name: var name } &&
+    public static bool Stops(Throw thrown) => Stops(thrown.Exception);
+
+    /// <summary>Whether what is thrown is one of these calls, as a throw statement or the raise it becomes in a function's graph.</summary>
+    public static bool Stops(Expr? thrown) =>
+        thrown is NewObject { Type.Name: var name } &&
         (StopsReadAlready.Contains(name) || ByLanguage.Values.Any(names => names.Contains(name)));
 
     public static IrProgram Lower(IrProgram program)

@@ -98,6 +98,6 @@ public class CodeOnlyCheckTests : IDisposable
         var comment = "# " + new string('-', 72) + "\n";
         if (await CheckCodeAsync(Average + string.Concat(Enumerable.Repeat(comment, 30_000))) is not { } result) return;
 
-        Assert.Contains(result.Report.Notes, note => note.StartsWith("average.py is 2.1 MB, more than the 2 MB of code FixFinder reads", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Notes, note => note.StartsWith("average.py is 2.1 MB, more than the 2 MB of code Axiom reads", StringComparison.Ordinal));
     }
 }

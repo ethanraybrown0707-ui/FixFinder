@@ -20,6 +20,9 @@ public sealed record LaunchPlan(TargetSpec? Spec, string? Problem, string Explan
 
     public bool NeedsCompiling => Compile is not null;
 
+    /// <summary>Whether the file is only read - a web page or a stylesheet - and never built, run or opened in a browser.</summary>
+    public bool OnlyRead { get; init; }
+
     public bool Ok => Spec is not null;
 
     public static LaunchPlan Failed(string problem) => new(null, problem, "");
@@ -118,7 +121,7 @@ public static class TargetFactory
         get
         {
             var all = ByExtension.Keys
-                .Concat([".c", ".cpp", ".cc", ".cxx", ".java", ".ipynb", ".scala", ".sc", ".ml", ".rs", ".f90", ".f95", ".f03", ".f08", ".erl"])
+                .Concat([".c", ".cpp", ".cc", ".cxx", ".java", ".ipynb", ".scala", ".sc", ".ml", ".rs", ".f90", ".f95", ".f03", ".f08", ".erl", ".html", ".htm", ".css", ".scss", ".jsx", ".tsx", ".vue"])
                 .OrderBy(e => e, StringComparer.Ordinal);
 
             var extensions = string.Join(";", all.Select(e => "*" + e));
@@ -141,6 +144,23 @@ public static class TargetFactory
 
         var workingDirectory = Path.GetDirectoryName(full)!;
         var extension = Path.GetExtension(full);
+
+        // A web page or a stylesheet is read as it was saved: nothing runs it, and it is never opened in a browser. A Sass
+        // stylesheet is read as it was saved too, and never compiled; and so is a JSX file, never built or run.
+        if (Web.WebSources.IsWeb(full) || Web.SassModules.IsScss(full) || Analysis.Frontends.JsxReader.HoldsJsx(full) || Web.VueFile.IsVue(full))
+        {
+            var readAs = Web.WebSources.IsHtml(full) ? "a web page is read, never run or opened in a browser"
+                : Web.VueFile.IsVue(full) ? "a Vue component is read, never compiled or run - Vue's compiler turns it into JavaScript before anything can draw it"
+                : Web.SassModules.IsScss(full) ? "a Sass stylesheet is read, never compiled or opened in a browser"
+                : Analysis.Frontends.JsxReader.IsJsx(full) ? "a JSX file is read, never built or run - a build tool turns its JSX into JavaScript before anything can run it"
+                : Analysis.Frontends.JsxReader.HoldsJsx(full) ? "JavaScript with JSX written in it, as Create React App writes a component, is read, never built or run - a build tool turns its JSX into JavaScript before anything can run it"
+                : "a stylesheet is read, never run or opened in a browser";
+            return new LaunchPlan(
+                Build(full, "", workingDirectory, launchViaDotnet: false, timeout),
+                null,
+                $"Reading {Path.GetFileName(full)} as it was saved - {readAs}.")
+            { ChosenFile = full, SourceFolder = workingDirectory, OnlyRead = true };
+        }
 
         if (extension.Equals(".ipynb", StringComparison.OrdinalIgnoreCase)) return Notebook(full, timeout);
 
@@ -184,7 +204,7 @@ public static class TargetFactory
             return new LaunchPlan(
                 Build(full, "", workingDirectory, launchViaDotnet: false, timeout),
                 null,
-                $"Running {Path.GetFileName(full)} directly - its extension is not one FixFinder recognises.")
+                $"Running {Path.GetFileName(full)} directly - its extension is not one Axiom recognises.")
             { ChosenFile = full };
         }
 
@@ -228,8 +248,8 @@ public static class TargetFactory
         if (TypeScriptCheck.IsTypeScript(full) && !TypeScriptCheck.NodeRunsTypeScript(found))
         {
             return LaunchPlan.Failed(
-                $"{Path.GetFileName(full)} is TypeScript, which FixFinder runs with Node.js itself, and the Node.js that would run it - " +
-                $"{found} - does not run TypeScript: its process.features.typescript says it cannot strip types. FixFinder never " +
+                $"{Path.GetFileName(full)} is TypeScript, which Axiom runs with Node.js itself, and the Node.js that would run it - " +
+                $"{found} - does not run TypeScript: its process.features.typescript says it cannot strip types. Axiom never " +
                 "downloads a package such as tsx to run it.\n\nA newer Node.js runs TypeScript itself.");
         }
 

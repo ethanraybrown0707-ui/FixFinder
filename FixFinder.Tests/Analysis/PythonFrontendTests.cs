@@ -55,6 +55,74 @@ public class PythonFrontendTests : IDisposable
             expression => expression is Opaque { What: "text holding half a character" });
     }
 
+    /// <summary>
+    /// A comprehension's value is read from the list its first for goes through, as before; its element, condition and
+    /// later lists are kept apart with its own variables - for the calls in them - where no analysis of its value walks.
+    /// </summary>
+    [Fact]
+    public async Task AComprehensionKeepsItsElementApartFromItsValue()
+    {
+        if (await Read("def doubled(values, limits):\n    return [mark(value) for value in values if value > 0 for limit in limits(value)]\n") is not { } program) return;
+
+        var doubled = program.Functions.Single(function => function.Name == "doubled");
+        var comprehension = Assert.IsType<Opaque>(Assert.IsType<Return>(Assert.Single(doubled.Body)).Value);
+        Assert.Equal("list comprehension", comprehension.What);
+        Assert.Equal("values", Assert.IsType<Name>(Assert.Single(comprehension.Parts)).Identifier);
+        Assert.Equal(["mark(value)", "value > 0", "limits(value)"], comprehension.Apart.Select(IrText.Of));
+        Assert.Equal(["value", "limit"], comprehension.BoundApart);
+
+        // What the analyses walk is what it was: the list the comprehension goes through, and none of its own names or calls.
+        Assert.Equal(["values"], IrWalk.Statements(doubled.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
+        Assert.Equal(["<list comprehension>", "values"],IrWalk.Statements(doubled.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).Select(IrText.Of));
+    }
+
+    /// <summary>
+    /// A lambda is still a function whose value no analysis follows, holding nothing; its body is kept apart with every
+    /// kind of parameter it takes - for the calls in it - where no analysis of the function around it walks. Its defaults
+    /// are kept apart beside the body, not inside it, as Python works them out before the parameters are bound.
+    /// </summary>
+    [Fact]
+    public async Task ALambdaKeepsItsBodyApartFromItsValue()
+    {
+        if (await Read("def order(values):\n    return sorted(values, key=lambda value, *rest, scale=2, **options: mark(value) * scale)\n") is not { } program) return;
+
+        var order = program.Functions.Single(function => function.Name == "order");
+        var sorting = Assert.IsType<Call>(Assert.IsType<Return>(Assert.Single(order.Body)).Value);
+        var lambda = Assert.IsType<Opaque>(Assert.Single(sorting.Arguments, argument => argument.Name == "key").Value);
+        Assert.Equal("lambda", lambda.What);
+        Assert.Empty(lambda.Parts);
+        Assert.Equal(["2", "<lambda body>"], lambda.Apart.Select(IrText.Of));
+        Assert.Empty(lambda.BoundApart);
+
+        var body = Assert.IsType<Opaque>(lambda.Apart[^1]);
+        Assert.Equal(["mark(value) * scale"], body.Apart.Select(IrText.Of));
+        Assert.Equal(["value", "scale", "rest", "options"], body.BoundApart);
+
+        // What the analyses walk is what it was: the call to sorted and its list, and nothing of the lambda's.
+        Assert.Equal(["sorted", "values"], IrWalk.Statements(order.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
+    }
+
+    /// <summary>
+    /// A def's defaults, which Python works out as the def runs, are kept apart in the value the def gives its name - for
+    /// the calls in them - and the defaults of a class's methods in the value the class statement gives; no analysis of
+    /// the code around them walks them.
+    /// </summary>
+    [Fact]
+    public async Task ADefsDefaultsAreKeptApartWhereTheDefIsWritten()
+    {
+        if (await Read("def report(values, limit=limit_of()):\n    return values[:limit]\n\nclass Marks:\n    def top(self, count=count_of(), *, scale=2):\n        return count\n") is not { } program) return;
+
+        var module = program.Functions.Single(function => function.Name == IrFunction.ModuleBody);
+        var defined = module.Body.Select(statement => Assert.IsType<Opaque>(Assert.IsType<Assign>(statement).Value)).ToList();
+        Assert.Equal(["function", "class"], defined.Select(value => value.What));
+        Assert.All(defined, value => Assert.Empty(value.Parts));
+        Assert.Equal(["limit_of()"], defined[0].Apart.Select(IrText.Of));
+        Assert.Equal(["count_of()", "2"], defined[1].Apart.Select(IrText.Of));
+
+        // What the analyses walk is what it was: the names the def and the class give, and nothing of their defaults.
+        Assert.Equal(["report", "Marks"], IrWalk.Statements(module.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
+    }
+
     [Fact]
     public async Task AndOrAndNotBecomeOneSimpleTestPerBranch()
     {

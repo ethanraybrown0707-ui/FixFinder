@@ -65,7 +65,7 @@ internal sealed partial class CMakeProject
                 if (Downloads.TryGetValue(command.Name, out var download) && arguments.Count > 0 && command.Name != "fetchcontent_makeavailable")
                 {
                     var downloaded = arguments[0] == "NAME" && arguments.Count > 1 ? arguments[1] : arguments[0];
-                    NotFollowed($"it downloads {downloaded} with {download}, which FixFinder never does");
+                    NotFollowed($"it downloads {downloaded} with {download}, which Axiom never does");
                 }
                 if (TestDiscovery.Contains(command.Name) && arguments.Count > 0) _testPrograms.Add(arguments[0]);
                 break;
@@ -380,7 +380,7 @@ internal sealed partial class CMakeProject
                 SetVariable(arguments[2], Unknowable.Mark($"file({arguments[0]} {arguments[1]})"), frame);
                 break;
             case "DOWNLOAD":
-                NotFollowed($"it downloads {arguments[1]} with file(DOWNLOAD), which FixFinder never does");
+                NotFollowed($"it downloads {arguments[1]} with file(DOWNLOAD), which Axiom never does");
                 break;
         }
     }
@@ -688,7 +688,7 @@ internal sealed partial class CMakeProject
             return;
         }
 
-        if (arguments.Contains("REQUIRED")) NotFollowed($"it needs the package {name} (find_package({name} REQUIRED)), which FixFinder does not look for");
+        if (arguments.Contains("REQUIRED")) NotFollowed($"it needs the package {name} (find_package({name} REQUIRED)), which Axiom does not look for");
     }
 
     /// <summary>find_library, find_path and find_file, looking only in the folders the command itself names - never across the computer.</summary>

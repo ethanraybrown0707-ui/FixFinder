@@ -46,6 +46,7 @@ public class GuideWritingTests
         ["F#"] = FSharpGuides.All,
         ["F# patterns"] = FSharpPatternGuides.All,
         ["TypeScript"] = TypeScriptGuides.All,
+        ["HTML and CSS patterns"] = WebPatternGuides.All,
         ["Shared logic"] = LogicGuides.SharedGuides,
         ["Python patterns"] = PythonPatternGuides.All,
         ["Brace patterns"] = BracePatternGuides.All,

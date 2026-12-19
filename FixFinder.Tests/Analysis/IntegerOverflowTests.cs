@@ -56,9 +56,9 @@ public class IntegerOverflowTests : IDisposable
     /// <summary>C and C++ leave it undefined, and say so; Go wraps an int32, as it says it does.</summary>
     [Theory]
     [InlineData("C", CYear, 5, "    long long millis = (long long) days * 24 * 60 * 60 * 1000;",
-        "- C leaves what happens then undefined, and gcc, building it as FixFinder does, wraps it round to 1,471,228,928, with no error or warning")]
+        "- C leaves what happens then undefined, and gcc, building it as Axiom does, wraps it round to 1,471,228,928, with no error or warning")]
     [InlineData("C++", CYear, 5, "    long long millis = (long long) days * 24 * 60 * 60 * 1000;",
-        "- C++ leaves what happens then undefined, and g++, building it as FixFinder does, wraps it round to 1,471,228,928, with no error or warning")]
+        "- C++ leaves what happens then undefined, and g++, building it as Axiom does, wraps it round to 1,471,228,928, with no error or warning")]
     [InlineData("Go", GoYear, 7, "\tmillis := int64(days) * 24 * 60 * 60 * 1000",
         "- past the largest an int32 holds, 2,147,483,647 - so it wraps round to 1,471,228,928, with no error")]
     public async Task IntArithmeticPastWhatAnIntHoldsIsFoundInCCppAndGo(string language, string code, int line, string changed, string said)

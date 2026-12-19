@@ -17,7 +17,7 @@ namespace FixFinder.Core.Checking;
 /// </remarks>
 public static class FixRun
 {
-    private static string Root => Path.Combine(Path.GetTempPath(), "FixFinder-run");
+    internal static string Root => Path.Combine(Path.GetTempPath(), "FixFinder-run");
 
     /// <summary>
     /// Tries the fix for real and records what that showed, leaving <paramref name="sofar"/> as it was if it could not
@@ -31,6 +31,10 @@ public static class FixRun
     /// What was typed into the program when it failed: a copy run with nothing typed would stop at its first read, before it
     /// reached what the fix changed, so the plain run is given the same.
     /// </param>
+    /// <param name="carriedOn">
+    /// Whether the program printed the original error and carried on past it, rather than stopping on it - a PHP warning, an
+    /// error PowerShell printed - so the copy's run is said as printing it again, or not.
+    /// </param>
     public static async Task<Verification> CheckAsync(
         Verification sofar,
         SourceFile source,
@@ -39,7 +43,8 @@ public static class FixRun
         ExpectedBehaviour? expected,
         CancellationToken cancellationToken,
         string? program = null,
-        string? typed = null)
+        string? typed = null,
+        bool carriedOn = false)
     {
         if (fix.ApplyTo(source) is not { } changed) return sofar;
 
@@ -65,7 +70,7 @@ public static class FixRun
                 return sofar.With(VerificationStage.Ran, StageResult.Skipped, "There was nothing on this machine to run it with.");
             }
 
-            return await JudgeAsync(sofar, plan, original, expected, cancellationToken, typed);
+            return await JudgeAsync(sofar, plan, original, expected, cancellationToken, typed, carriedOn);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -98,8 +103,25 @@ public static class FixRun
     /// </summary>
     /// <param name="program">The file the program is run from, which may be another of its files than <paramref name="source"/>.</param>
     /// <param name="typed">What was typed into the program when it failed, so the copy reaches the same lines.</param>
-    internal static async Task<TargetRunResult?> RunChangedAsync(
-        SourceFile source, IReadOnlyList<string> changed, string program, string? typed, CancellationToken cancellationToken)
+    /// <param name="withCrashReport">
+    /// Whether the copy is built with Axiom's crash report - for a C program, which Windows stops without a word - so its run
+    /// says where it stopped too. When it cannot be - gcc is not what builds it here - nothing is run, and null is given back.
+    /// </param>
+    internal static Task<TargetRunResult?> RunChangedAsync(
+        SourceFile source, IReadOnlyList<string> changed, string program, string? typed, CancellationToken cancellationToken, bool withCrashReport = false) =>
+        WithChangedCopyAsync(source, changed, program, cancellationToken, withCrashReport, async (runner, start) =>
+        {
+            var run = await runner.RunAsync(string.IsNullOrEmpty(typed) ? start : start.WithInput(typed), cancellationToken);
+            return run.Outcome is RunOutcome.LaunchFailed or RunOutcome.Cancelled ? null : run;
+        });
+
+    /// <summary>
+    /// Makes and builds the copy as <see cref="RunChangedAsync"/> does, once, and gives back what <paramref name="use"/> makes
+    /// of it - which may run it as often as it needs, each time with what it wants to be different - before the copy is deleted.
+    /// </summary>
+    internal static async Task<T?> WithChangedCopyAsync<T>(
+        SourceFile source, IReadOnlyList<string> changed, string program, CancellationToken cancellationToken, bool withCrashReport,
+        Func<TargetRunner, TargetSpec, Task<T?>> use) where T : class
     {
         var folder = Path.Combine(Root, Guid.NewGuid().ToString("N")[..12]);
         string? copy = null;
@@ -118,11 +140,17 @@ public static class FixRun
             var plan = TargetFactory.FromFile(copy);
             if (!plan.Ok || plan.Spec is null) return null;
 
-            var runner = new TargetRunner(new ParserRegistry());
-            if (plan.Compile is { } compile && (await runner.RunAsync(compile, cancellationToken)).Outcome != RunOutcome.ExitedClean) return null;
+            var (build, start) = (plan.Compile, plan.Spec);
+            if (withCrashReport)
+            {
+                if (CompiledLanguages.PrepareCrashReported(copy, plan.Spec) is not { } reported) return null;
+                (build, start) = (reported.Compile, reported.Run);
+            }
 
-            var run = await runner.RunAsync(string.IsNullOrEmpty(typed) ? plan.Spec : plan.Spec.WithInput(typed), cancellationToken);
-            return run.Outcome is RunOutcome.LaunchFailed or RunOutcome.Cancelled ? null : run;
+            var runner = new TargetRunner(new ParserRegistry());
+            if (build is not null && (await runner.RunAsync(build, cancellationToken)).Outcome != RunOutcome.ExitedClean) return null;
+
+            return await use(runner, start);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -154,7 +182,7 @@ public static class FixRun
     /// of a program that will not run without the others - or without its scores.txt - cannot be tried on its own. When
     /// the program's folder holds more than a program's worth of files, its source files alone are copied, side by side.
     /// </summary>
-    private static (string ChosenInCopy, bool Whole) CopyProgram(string chosen, string folder)
+    internal static (string ChosenInCopy, bool Whole) CopyProgram(string chosen, string folder)
     {
         var root = ProgramCopy.RootOf(chosen);
         if (ProgramCopy.TryCopyWhole(root, folder)) return (ProgramCopy.InCopy(root, chosen, folder), true);
@@ -172,7 +200,8 @@ public static class FixRun
     }
 
     internal static async Task<Verification> JudgeAsync(
-        Verification sofar, LaunchPlan plan, ParsedError? original, ExpectedBehaviour? expected, CancellationToken cancellationToken, string? typed = null)
+        Verification sofar, LaunchPlan plan, ParsedError? original, ExpectedBehaviour? expected, CancellationToken cancellationToken, string? typed = null,
+        bool carriedOn = false)
     {
         var runner = new TargetRunner(new ParserRegistry());
 
@@ -216,9 +245,13 @@ public static class FixRun
 
             if (run.Error is { } still)
             {
-                return sofar.With(VerificationStage.Ran, StageResult.Failed, Same(still, original)
-                    ? $"The copy still stopped with {Name(still)}."
-                    : $"The copy stopped with a different error: {Name(still)}.");
+                return sofar.With(VerificationStage.Ran, StageResult.Failed, (Same(still, original), carriedOn) switch
+                {
+                    (true, false) => $"The copy still stopped with {Name(still)}.",
+                    (true, true) => $"The copy still printed {Name(still)}.",
+                    (false, false) => $"The copy stopped with a different error: {Name(still)}.",
+                    (false, true) => $"The copy printed a different error: {Name(still)}.",
+                });
             }
 
             // A crash the runtime printed nothing readable about is still a crash.
@@ -234,6 +267,7 @@ public static class FixRun
         var ran = sofar.With(VerificationStage.Ran, StageResult.Passed,
             original is null ? "The copy ran to the end without failing."
             : IsCompilersOwn(original) ? "The copy built, and ran without stopping with an error."
+            : carriedOn ? $"The copy ran and did not print {Name(original)} the way it did before."
             : $"The copy ran and did not stop with {Name(original)} the way it did before.");
 
         if (!checkingOutput)

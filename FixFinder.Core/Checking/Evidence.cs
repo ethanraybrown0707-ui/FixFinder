@@ -33,7 +33,7 @@ public static class Evidence
         }
         else if (finding.Error is not null)
         {
-            parts.Add("the program was run and stopped here");
+            parts.Add(finding.CarriedOn ? "the program was run and printed this here, and carried on" : "the program was run and stopped here");
         }
         else if (finding.RuleId == "wrong-output")
         {
@@ -47,9 +47,9 @@ public static class Evidence
         {
             parts.Add("the tests were run with the line changed in a copy, and every one passed");
         }
-        else if (finding.RuleId is "algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-round-trip-wrong")
+        else if (finding.RuleId is "algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-average-wrong" or "algorithm-parity-wrong" or "algorithm-round-trip-wrong")
         {
-            parts.Add("the function was called on lists, numbers or words of FixFinder's own, and one came back wrong");
+            parts.Add("the function was called on lists, numbers or words of Axiom's own, and one came back wrong");
         }
         else if (finding.RuleId == "analysis-same-answer-always")
         {
@@ -58,6 +58,10 @@ public static class Evidence
         else if (finding.RuleId == "analysis-duplicate-function")
         {
             parts.Add("the functions' lines were compared one by one, with their own names set aside, and are the same");
+        }
+        else if (finding.RuleId == Analysis.Recognition.AlgorithmTrial.RepeatedCallsRule)
+        {
+            parts.Add("the function was called with numbers of Axiom's own and every call counted, as it is and with each answer kept once worked out");
         }
         else if (finding.RuleId == "analysis-class-too-big")
         {
@@ -68,6 +72,10 @@ public static class Evidence
             parts.Add("the program's imports were played out from the file that is run, in the order " +
                       (Path.GetExtension(finding.File).ToLowerInvariant() is ".py" or ".pyw" ? "Python" : "Node") + " runs them");
         }
+        else if (finding.FoundBy is { } readTogether && ReadTogether.Contains(readTogether))
+        {
+            parts.Add($"{readTogether} showed it");
+        }
         else if (finding.FoundBy is { Length: > 0 } technique)
         {
             parts.Add($"following the values through the code - {technique} - showed it");
@@ -77,7 +85,10 @@ public static class Evidence
             parts.Add("the code is written in a way that is usually a mistake");
         }
 
-        if (finding.Witness is { Length: > 0 } witness) parts.Add($"it fails when {witness}");
+        // Inputs a run was given in full and went to its end with are said as worked out, never as what makes it fail - the
+        // run itself is said against the finding, beside this.
+        if (finding.Witness is { Length: > 0 } witness)
+            parts.Add(finding.Contested is null ? $"it fails {Analysis.Symbolic.Witness.When(witness)}" : $"it was worked out to fail {Analysis.Symbolic.Witness.When(witness)}");
 
         if (finding.Slice is { Count: > 1 } slice) parts.Add($"{slice.Count} lines decide the value it goes wrong on");
 
@@ -96,21 +107,34 @@ public static class Evidence
     /// Where the confidence comes from, in a few words to go beside it - read off what happened, as <see cref="For"/> is,
     /// strongest first: a run that broke as the analysis said it would; the program crashing, or printing the wrong thing,
     /// when it ran; the compiler refusing it; an input that fails, worked out from the code - which can still depend on what
-    /// is typed in, so it is not called proof; a Python program's imports followed from the file that is run; the values
-    /// followed through the code; or the way the code is written alone.
+    /// is typed in, so it is not called proof - or one that a run given it in full went to its end with; a Python program's
+    /// imports followed from the file that is run; the values followed through the code; or the way the code is written alone.
     /// </summary>
     public static string Source(Finding finding) => finding switch
     {
         { Confirmation.Length: > 0 } => "run reproduced it",
         { Error: not null, Kind: FindingKind.Syntax } => "compiler said so",
-        { Error: not null } or { RuleId: "wrong-output" or "stopped-before-expected-output" or "algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-round-trip-wrong" or "tests-miss-change" } => "seen when it ran",
-        { Witness.Length: > 0 } => "failing input worked out",
+        { Error: not null } or { RuleId: "wrong-output" or "stopped-before-expected-output" or "algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-average-wrong" or "algorithm-parity-wrong" or "algorithm-round-trip-wrong" or "tests-miss-change" } => "seen when it ran",
+        { Witness.Length: > 0, Contested: null } => "failing input worked out",
+        { Contested.Length: > 0 } => "worked-out input did not break it",
         { RuleId: "analysis-circular-import" } => "imports followed from the file that is run",
         { RuleId: "analysis-duplicate-function" } => "functions compared line by line",
         { RuleId: "analysis-class-too-big" } => "methods counted",
+        { RuleId: Analysis.Recognition.AlgorithmTrial.RepeatedCallsRule } => "calls counted",
         { RuleId: "analysis-same-answer-always" } => "every return read",
+        { FoundBy: Web.Rendering.DrawnPageChecks.FoundByDrawing } => "page drawn and measured",
+        { FoundBy: { } readTogether } when ReadTogether.Contains(readTogether) => "files read together",
         { FoundBy.Length: > 0 } => "values followed through the code",
         _ => "pattern only",
+    };
+
+    /// <summary>
+    /// What finds a mistake by reading files together, or a page drawn in a browser, rather than by following values through
+    /// the code: a site's pages and stylesheets, its links, an app's components, and a page drawn and measured.
+    /// </summary>
+    private static readonly HashSet<string> ReadTogether = new(StringComparer.Ordinal)
+    {
+        Web.SiteChecks.FoundBy, Web.SiteNavigation.FoundBy, Web.ComponentChecks.FoundBy, Web.Rendering.DrawnPageChecks.FoundByDrawing,
     };
 
     /// <summary>The confidence word with where it comes from: "Certain (seen when it ran)".</summary>

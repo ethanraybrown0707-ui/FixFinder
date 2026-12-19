@@ -186,6 +186,21 @@ public class TypeScriptLogicTests(ITestOutputHelper output) : IDisposable
         Assert.Empty(LogicPatterns.Scan(SourceFile.Read(Write("left-alone", code + "\n"))!));
     }
 
+    /// <summary>One Node.js takes the types out of file after file, so a file it cannot read must change nothing for the next.</summary>
+    [Fact]
+    public void TheTypesOfEachFileAreTakenOutWhateverTheFileBeforeItWas()
+    {
+        if (Node() is null) return;
+
+        var first = TypeScriptCheck.StrippedLines(["const name: string = \"Zoë \u2028 ☕\";", "console.log(name);"]);
+        var unreadable = TypeScriptCheck.StrippedLines(["enum Colour { Red, Green }", "const broken: = 1;"]);
+        var after = TypeScriptCheck.StrippedLines(["let total: number = 0;"]);
+
+        Assert.Equal(["const name         = \"Zoë \u2028 ☕\";", "console.log(name);"], first);
+        Assert.Null(unreadable);
+        Assert.Equal(["let total         = 0;"], after);
+    }
+
     [Fact]
     public void TypeScriptNodeCannotReadIsLeftToItsSyntaxError()
     {

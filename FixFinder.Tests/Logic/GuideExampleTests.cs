@@ -32,9 +32,10 @@ public class GuideExampleTests : IDisposable
     private static string ExampleFor(string checkId, string extension) =>
         Guidebook.For("example" + extension, FindingKind.Logic, checkId).Example ?? "";
 
-    /// <summary>Whether code written in one language is code a file of another can hold: C in a C++ file, JavaScript in a TypeScript one.</summary>
+    /// <summary>Whether code written in one language is code a file of another can hold: C in a C++ file, JavaScript in a TypeScript one, CSS in a Sass one.</summary>
     private static bool Holds(CodeLanguage file, CodeLanguage written) =>
-        file == written || (file == CodeLanguage.Cpp && written == CodeLanguage.C) || (file == CodeLanguage.TypeScript && written == CodeLanguage.JavaScript);
+        file == written || (file == CodeLanguage.Cpp && written == CodeLanguage.C) || (file == CodeLanguage.TypeScript && written == CodeLanguage.JavaScript) ||
+        (file == CodeLanguage.Scss && written == CodeLanguage.Css);
 
     /// <summary>Each logic check, and each kind of file it reads that its guide's example is written for.</summary>
     public static TheoryData<string, string> EveryCheckOnItsOwnGuidesExample()

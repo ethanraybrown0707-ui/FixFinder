@@ -47,7 +47,7 @@ internal static class Unknowable
         }
         catch (FormatException)
         {
-            return "a value FixFinder does not know";
+            return "a value Axiom does not know";
         }
     }
 }

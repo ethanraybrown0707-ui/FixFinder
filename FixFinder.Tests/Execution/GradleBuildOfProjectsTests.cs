@@ -360,14 +360,14 @@ public class GradleBuildOfProjectsTests(ITestOutputHelper output) : IDisposable
         var app = Write(@"shop\app\src\main\java\app\App.java", "package app;\n\npublic class App {\n}\n");
 
         Assert.Equal(
-            [":core (FixFinder did not find it among the projects settings.gradle includes)", ":reports (settings.gradle includes it, in reports, but that folder is not there)"],
+            [":core (Axiom did not find it among the projects settings.gradle includes)", ":reports (settings.gradle includes it, in reports, but that folder is not there)"],
             JavaLibraries.For(app).MissingProjects.Select(missing => missing.ToString()).ToArray());
 
         // With no settings file at all, nothing says where a project is.
         Write(@"alone\build.gradle", "dependencies {\n    implementation project(':core')\n}\n");
         var alone = Write(@"alone\src\main\java\Main.java", "public class Main {\n}\n");
 
-        Assert.Equal("FixFinder found no settings.gradle in the project's folder or above it to say which projects its build has",
+        Assert.Equal("Axiom found no settings.gradle in the project's folder or above it to say which projects its build has",
             Assert.Single(JavaLibraries.For(alone).MissingProjects).Reason);
     }
 
@@ -474,7 +474,7 @@ public class GradleBuildOfProjectsTests(ITestOutputHelper output) : IDisposable
         var report = await CheckAsync(ModularBuild(appIsAModule: true));
 
         Assert.DoesNotContain(report.Findings, finding => finding.Severity == Severity.Error);
-        Assert.Equal("It needs another project's module, which FixFinder cannot build with it, so it was not built", report.SyntaxSummary);
+        Assert.Equal("It needs another project's module, which Axiom cannot build with it, so it was not built", report.SyntaxSummary);
         Assert.Contains(report.Notes, note => note.StartsWith(
             "javac could not find the module com.example.core, which the project :core of its Gradle build declares.", StringComparison.Ordinal));
     }
@@ -501,10 +501,10 @@ public class GradleBuildOfProjectsTests(ITestOutputHelper output) : IDisposable
         var report = await CheckAsync(app);
 
         Assert.DoesNotContain(report.Findings, finding => finding.Severity == Severity.Error);
-        Assert.Equal("It uses code FixFinder could not find, so it was not built", report.SyntaxSummary);
+        Assert.Equal("It uses code Axiom could not find, so it was not built", report.SyntaxSummary);
 
-        var note = Assert.Single(report.Notes, note => note.StartsWith("com.example.core is not part of Java or of the code FixFinder found for this program", StringComparison.Ordinal));
-        Assert.Contains("The Gradle build names the project :core, but FixFinder did not find it among the projects settings.gradle includes, " +
+        var note = Assert.Single(report.Notes, note => note.StartsWith("com.example.core is not part of Java or of the code Axiom found for this program", StringComparison.Ordinal));
+        Assert.Contains("The Gradle build names the project :core, but Axiom did not find it among the projects settings.gradle includes, " +
                         "so its code was not there to build the program with.", note);
         Assert.DoesNotContain("None of the libraries", note);
     }
@@ -531,7 +531,7 @@ public class GradleBuildOfProjectsTests(ITestOutputHelper output) : IDisposable
 
         Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Syntax);
         Assert.Contains(report.Notes, note => note ==
-            "The Gradle build names the project :core, but FixFinder did not find it among the projects settings.gradle includes, so its code was not " +
+            "The Gradle build names the project :core, but Axiom did not find it among the projects settings.gradle includes, so its code was not " +
             "there to build the program with. So an error about a class or method from that code may not be a mistake in the code.");
     }
 }

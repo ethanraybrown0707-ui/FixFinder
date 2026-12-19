@@ -4,9 +4,24 @@ using FixFinder.Core.Analysis.Solver;
 namespace FixFinder.Core.Analysis.Symbolic;
 
 /// <summary>Concrete values that make a line fail, in the program's own terms: "`values` is empty", "`b` is 3".</summary>
-public sealed record Witness(IReadOnlyList<string> Facts, IReadOnlyList<WitnessValue> Values)
+/// <param name="IsComplete">
+/// Whether <paramref name="Values"/> hold every value the failing way turns on - each a parameter's or what is typed, or
+/// worked out exactly from those - so that a run given them goes the way that fails. False when the way turns on anything
+/// else too: what a call gave back, a field, a list of the function's own, an item of a list, or a test of something other
+/// than a parameter.
+/// </param>
+public sealed record Witness(IReadOnlyList<string> Facts, IReadOnlyList<WitnessValue> Values, bool IsComplete = false)
 {
-    public override string ToString() => Facts.Count == 0 ? "whatever the input" : string.Join(" and ", Facts);
+    /// <summary>What a witness says when the way fails for every input, so there are no values to name.</summary>
+    public const string AnyInput = "whatever the input";
+
+    public override string ToString() => Facts.Count == 0 ? AnyInput : string.Join(" and ", Facts);
+
+    /// <summary>A witness said after what fails: "when `b` is 3", or "whatever the input" - never "when whatever the input".</summary>
+    public static string When(string witness) => witness == AnyInput ? witness : $"when {witness}";
+
+    /// <summary>The same at the start of a sentence: "When `b` is 3" or "Whatever the input".</summary>
+    public static string WhenStartingASentence(string witness) => When(witness) is var said ? char.ToUpperInvariant(said[0]) + said[1..] : "";
 }
 
 public enum WitnessKind { Number, WholeNumber, Items, Characters, Truth, Nothing }
@@ -55,6 +70,9 @@ public sealed class Outcome
     /// <summary>The value that goes wrong: the divisor, the index, the null value, the empty collection.</summary>
     public Expr? Culprit { get; internal set; }
 
+    /// <summary>Which nothing the null value is on the ways that fail here: JavaScript's undefined, when it is that on all of them.</summary>
+    public NothingKind? Nothing { get; internal set; }
+
     /// <summary>The collection an index or a pop is taken from, when it is a variable.</summary>
     public string? Collection { get; internal set; }
 
@@ -97,8 +115,78 @@ public sealed class SymbolicReport
 
     public int Paths { get; internal set; }
 
+    /// <summary>The work the search did: the constraints handed to the solver, as <see cref="SymbolicExecutor.MostWork"/> counts them.</summary>
+    public long Work { get; internal set; }
+
+    /// <summary>
+    /// The search was stopped by its time guard, not by its paths, steps or work - so a faster or less busy computer could
+    /// have followed it further.
+    /// </summary>
+    public bool StoppedForTime { get; internal set; }
+
     public Dictionary<(string Check, SourceSpan Span), Outcome> Outcomes { get; } = [];
 
     /// <summary>Every expression some path evaluated; one that is missing is on no feasible path.</summary>
     public HashSet<SourceSpan> Evaluated { get; } = [];
+
+    /// <summary>
+    /// When proofs are kept, what the search found at each assertion - by the assertion's place: the ways to its failure
+    /// the solver ruled out, and the first way that fails, with the inputs that take it.
+    /// </summary>
+    public Dictionary<SourceSpan, AssertionSearch> Assertions { get; } = [];
+
+    /// <summary>
+    /// When proofs are kept, the parameters with no type that were taken to be numbers because the function works them out
+    /// as numbers - an assumption a proof about them rests on, and must say.
+    /// </summary>
+    public HashSet<string> TakenAsNumbers { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>When proofs are kept, how many sums with limits were worked out and checked against those limits.</summary>
+    public int SumsWatched { get; internal set; }
+}
+
+/// <summary>A whole-number sum, difference or product a path worked out, and the limits its language's numbers have.</summary>
+/// <param name="Said">The sum as written, for saying which one can pass its limits: "`total + amount` on line 6".</param>
+/// <param name="Limited">What the limits are, as the language names its type: "int", or "where JavaScript's numbers stop being exact".</param>
+public sealed record LimitedSum(LinearTerm Term, Rational Lowest, Rational Highest, string Said, string Limited);
+
+/// <summary>One way to an assertion's failure the solver ruled out: the question it was asked, which has no answer.</summary>
+/// <param name="Asked">The way's constraints with the failing case added - unsatisfiable. Empty when the code alone decided it.</param>
+/// <param name="ByTheCodeAlone">Whether the way was ruled out without the solver: the test was known to hold on it from the code.</param>
+/// <param name="PastLimits">
+/// A sum on the way that can pass its type's limits before the assertion, said as "`a + b` on line 4 can pass int's
+/// limits": the question was asked of exact numbers, so it does not cover a run where the sum wraps round. Null when none can.
+/// </param>
+/// <param name="Inexact">What the way worked with that exact numbers do not model, as <c>Path.Inexact</c> says it; null when nothing.</param>
+public sealed record RuledOutWay(IReadOnlyList<Constraint> Asked, bool ByTheCodeAlone, string? PastLimits, string? Inexact);
+
+/// <summary>What following a function found at one assertion.</summary>
+public sealed class AssertionSearch
+{
+    /// <summary>Every way to the assertion's failure that no input can take.</summary>
+    public List<RuledOutWay> RuledOut { get; } = [];
+
+    /// <summary>Whether some way reached the assertion's failure.</summary>
+    public bool CanFail { get; internal set; }
+
+    /// <summary>
+    /// The inputs that take a failing way, when the way is trusted - decided by nothing approximated - and no sum on it passes
+    /// its limits for them. Null when no such way was found.
+    /// </summary>
+    public Witness? Witness { get; internal set; }
+
+    /// <summary>The tests the failing way went through, in the order it met them, for showing the way.</summary>
+    public IReadOnlyList<Constraint> FailingWay { get; internal set; } = [];
+
+    /// <summary>The failing way's constraints, all of them: what a solver can be asked again for the same inputs.</summary>
+    public IReadOnlyList<Constraint> FailingConstraints { get; internal set; } = [];
+
+    /// <summary>
+    /// Why a failing way gives no inputs that can be trusted, when it does not: the solver could not decide it, it went a
+    /// way Axiom approximated, or the inputs found make a sum pass its type's limits.
+    /// </summary>
+    public string? Untrusted { get; internal set; }
+
+    /// <summary>What a failing way worked with that exact numbers do not model; null when nothing.</summary>
+    public string? Inexact { get; internal set; }
 }

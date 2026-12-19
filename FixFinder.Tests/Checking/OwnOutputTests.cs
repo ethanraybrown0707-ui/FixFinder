@@ -236,7 +236,7 @@ public class OwnOutputTests(ITestOutputHelper output) : IDisposable
         if (report.SyntaxSummary == "It could not be started") return;
         Assert.DoesNotContain(report.Findings, finding => finding.Kind == FindingKind.Runtime);
         Assert.Contains(report.Notes, note => note.StartsWith("linear.go is part of the Go package search, not a program", StringComparison.Ordinal) &&
-                                              note.Contains("its tests in linear_test.go, which go test runs and FixFinder does not", StringComparison.Ordinal));
+                                              note.Contains("its tests in linear_test.go, which go test runs and Axiom does not", StringComparison.Ordinal));
         Assert.EndsWith("it is a package of functions, not a program, so there is nothing to run", report.SyntaxSummary, StringComparison.Ordinal);
     }
 

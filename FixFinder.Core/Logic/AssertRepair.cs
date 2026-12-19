@@ -52,12 +52,7 @@ public sealed partial class AssertRepair
     private static partial Regex CallToAssert();
 
     /// <summary>Whether a line - as code, outside its comments and text - begins or holds an assert of the file's language.</summary>
-    public static bool IsAssertLine(string file, string maskedLine) => Path.GetExtension(file).ToLowerInvariant() switch
-    {
-        ".py" or ".pyw" => PythonAssert().IsMatch(maskedLine),
-        ".java" => JavaAssert().IsMatch(maskedLine),
-        _ => CallToAssert().IsMatch(maskedLine),
-    };
+    public static bool IsAssertLine(string file, string maskedLine) => AssertMatch(file, maskedLine).Success;
 
     private static Syntax SyntaxOf(string file) => Path.GetExtension(file).ToLowerInvariant() is ".py" or ".pyw" ? Syntax.Python : Syntax.CLike;
 
@@ -103,7 +98,7 @@ public sealed partial class AssertRepair
             {
                 if (workspace.Create()) continue;
 
-                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so FixFinder does not copy it " +
+                notes.Add($"No changes were tried: {root} holds more than a program's worth of files to copy, so Axiom does not copy it " +
                           "to run the program with changes. Moving the program into a folder of its own lets it.");
                 return new AssertRepairResult(null, 0, assertLine, false, notes);
             }
@@ -146,7 +141,7 @@ public sealed partial class AssertRepair
                 }
             }
 
-            notes.Add($"FixFinder tried {tried} small change{(tried == 1 ? "" : "s")} to {name} - first in the code the assert on line {assertLine} calls - " +
+            notes.Add($"Axiom tried {tried} small change{(tried == 1 ? "" : "s")} to {name} - first in the code the assert on line {assertLine} calls - " +
                       "and none let the program run to the end, so the mistake probably needs more than a one-word change.");
             return new AssertRepairResult(null, tried, assertLine, compiled, notes);
         }
@@ -223,22 +218,45 @@ public sealed partial class AssertRepair
         return Enumerable.Range(1, source.Count).ToDictionary(line => line, line => functionOf[line - 1] is { } function && called.Contains(function) ? 1.0 : 0.1);
     }
 
-    /// <summary>The lines that are the program's checks, or only text and comments: every line of every assert, and every line that masks to nothing.</summary>
-    private static HashSet<int> LinesThatAreChecks(SourceFile source, IReadOnlyList<string> masked)
+    /// <summary>
+    /// The lines that are the program's checks, or only text and comments: every line of every assert, and every line that
+    /// masks to nothing. An assert runs on to the line its own brackets close on. Counted from the top of the file, the
+    /// brackets of the function an assert sits in were still open, so an assert inside a function - C's in main, Java's -
+    /// was never taken for one, and assert(total(marks, 3) == 210) could be changed to != to let it pass.
+    /// </summary>
+    internal static HashSet<int> LinesThatAreChecks(SourceFile source, IReadOnlyList<string> masked)
     {
         var checks = Enumerable.Range(1, source.Count).Where(line => source.Lines[line - 1].Trim().Length > 0 && masked[line - 1].Trim().Length == 0).ToHashSet();
-        var openBrackets = 0;
+        var bracketsOfTheAssert = 0;
         var inCheck = false;
 
         for (var index = 0; index < source.Count; index++)
         {
-            if (openBrackets == 0) inCheck = IsAssertLine(source.Path, masked[index]);
-            openBrackets = Math.Max(0, openBrackets + masked[index].Count(c => c is '(' or '[' or '{') - masked[index].Count(c => c is ')' or ']' or '}'));
-            if (inCheck) checks.Add(index + 1);
+            var counted = masked[index];
+
+            if (!inCheck)
+            {
+                if (AssertMatch(source.Path, counted) is not { Success: true } start) continue;
+                inCheck = true;
+                bracketsOfTheAssert = 0;
+                // Brackets the line closes before its assert - a } ending a block - are not the assert's.
+                counted = counted[start.Index..];
+            }
+
+            checks.Add(index + 1);
+            bracketsOfTheAssert = Math.Max(0, bracketsOfTheAssert + counted.Count(c => c is '(' or '[' or '{') - counted.Count(c => c is ')' or ']' or '}'));
+            if (bracketsOfTheAssert == 0) inCheck = false;
         }
 
         return checks;
     }
+
+    private static Match AssertMatch(string file, string maskedLine) => Path.GetExtension(file).ToLowerInvariant() switch
+    {
+        ".py" or ".pyw" => PythonAssert().Match(maskedLine),
+        ".java" => JavaAssert().Match(maskedLine),
+        _ => CallToAssert().Match(maskedLine),
+    };
 
     /// <summary>Whether a change alters a line of the program's checks - one it replaces with something else, takes out, or puts others among.</summary>
     private static bool ChangesACheck(SourceFile source, LocalFix change, IReadOnlySet<int> checks)

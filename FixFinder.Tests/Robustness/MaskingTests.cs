@@ -1,6 +1,5 @@
 using FixFinder.Core.Checking.Guides;
 using FixFinder.Core.LocalFixes;
-using FixFinder.Core.Teaching;
 
 namespace FixFinder.Tests;
 
@@ -18,20 +17,10 @@ namespace FixFinder.Tests;
 /// </remarks>
 public class MaskingTests
 {
-    /// <summary>Every program FixFinder holds, by a name that says where it is from: lessons, guides and captured programs.</summary>
+    /// <summary>Every program FixFinder holds, by a name that says where it is from: guides and captured programs.</summary>
     private static readonly Lazy<IReadOnlyDictionary<string, string>> EveryProgram = new(() =>
     {
         var programs = new Dictionary<string, string>(StringComparer.Ordinal);
-
-        foreach (var lesson in Lessons.All)
-            for (var number = 1; number <= lesson.Examples.Count; number++)
-            {
-                var example = lesson.Examples[number - 1];
-                var name = $"lesson {lesson.Language.Name} {lesson.Concept.Code} {number}";
-                programs[$"{name} broken"] = example.Broken;
-                programs[$"{name} put right"] = example.Fixed;
-                for (var wrong = 1; wrong <= example.WrongFixes.Count; wrong++) programs[$"{name} wrong fix {wrong}"] = example.WrongFixes[wrong - 1].Code;
-            }
 
         var guideNumber = 0;
         foreach (var guide in Guidebook.Every())
@@ -104,4 +93,45 @@ public class MaskingTests
     [MemberData(nameof(RandomSeeds))]
     public void MaskingLinesMadeAtRandomKeepsTheirLinesAndLengthsAndChangesNothingButToSpaces(int seed) =>
         AssertMaskingKeepsTheCode(RandomLines(seed));
+
+    /// <summary>
+    /// JavaScript's regular expressions are text: a //, a quote or a backtick in one starts nothing. A / where a value has just
+    /// ended divides, and so does one after a ) - as it does in all but the rarest code.
+    /// </summary>
+    [Theory]
+    [InlineData("const path = name.replace(/^\\//, ''); go(path);", "const path = name.replace(/   /, ''); go(path);")]
+    [InlineData("const ticks = /`/g; go(`a ${ticks} b`);", "const ticks = / / ; go(`  ${ticks}  `);")]
+    [InlineData("const ends = /[/'\"]/i.test(name);", "const ends = /     / .test(name);")]
+    [InlineData("return /\"/.test(name) ? a / b : c / d;", "return / /.test(name) ? a / b : c / d;")]
+    [InlineData("const half = (a + b) / 2, third = list[0] / 3; // half", "const half = (a + b) / 2, third = list[0] / 3;        ")]
+    [InlineData("const next = count++ / total / 2;", "const next = count++ / total / 2;")]
+    [InlineData("const spaced = `${name.replace(/`/g, '')} ok`;", "const spaced = `${name.replace(/ / , '')}   `;")]
+    [InlineData("const each = names.filter((name) => /a/.test(name));", "const each = names.filter((name) => / /.test(name));")]
+    public void ARegularExpressionsTextIsBlankedAndADivisionIsLeft(string line, string masked) =>
+        Assert.Equal(masked, Assert.Single(CodeText.MaskAll([line], Syntax.CLike, Backticks.TemplateStrings)));
+
+    /// <summary>A / starting a line comes after what ends the line above: a value, which it divides, or a ( or a comma, after which it starts a regular expression.</summary>
+    [Fact]
+    public void ASlashStartingALineIsReadByTheLineAboveIt()
+    {
+        Assert.Equal(["const clean = name.replace(", "  /    / ,", "  '',", ");"],
+            CodeText.MaskAll(["const clean = name.replace(", "  /['\"]/g,", "  '',", ");"], Syntax.CLike, Backticks.TemplateStrings));
+        Assert.Equal(["const rate = total // the marks".Replace("// the marks", "            "), "  / count / 2;"],
+            CodeText.MaskAll(["const rate = total // the marks", "  / count / 2;"], Syntax.CLike, Backticks.TemplateStrings));
+    }
+
+    /// <summary>Go's raw string is text between its backticks, however many lines it is on, with no escape and no code in it.</summary>
+    [Theory]
+    [InlineData("rx := regexp.MustCompile(`^/[/*]`) // a comment", "rx := regexp.MustCompile(`      `)             ")]
+    [InlineData("text := `it's \"${name}\" \\` + name", "text := `                ` + name")]
+    [InlineData("quote := \"`\" + name + \"`\"", "quote := \" \" + name + \" \"")]
+    [InlineData("tick := '`'; next := `a`", "tick := ' '; next := ` `")]
+    [InlineData("/* a ` in a comment */ name := `x // y`", "                       name := `      `")]
+    public void AGoRawStringIsBlankedAsText(string line, string masked) =>
+        Assert.Equal(masked, Assert.Single(CodeText.MaskAll([line], Syntax.CLike, Backticks.RawStrings)));
+
+    [Fact]
+    public void AGoRawStringGoesOnOverLinesToItsClosingBacktick() =>
+        Assert.Equal(["usage := `", "         ", "             `", "count := 1"],
+            CodeText.MaskAll(["usage := `", "  /* it's", "  return nil `", "count := 1"], Syntax.CLike, Backticks.RawStrings));
 }

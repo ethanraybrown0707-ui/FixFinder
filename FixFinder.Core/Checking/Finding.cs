@@ -86,6 +86,12 @@ public sealed record Finding
 
     public ParsedError? Error { get; init; }
 
+    /// <summary>
+    /// Whether the program printed the error and carried on, rather than stopping on it: a PHP or Perl warning, an error
+    /// PowerShell printed as the script went on, or an exception printed by a run that went on to end with success.
+    /// </summary>
+    public bool CarriedOn { get; init; }
+
     /// <summary>What the program's own run was given, for a finding that run made - so how to make it happen can be said.</summary>
     public RunGiven? RanWith { get; init; }
 
@@ -117,8 +123,20 @@ public sealed record Finding
     /// <summary>The lines that decide the value that goes wrong, in order.</summary>
     public IReadOnlyList<int>? Slice { get; init; }
 
+    /// <summary>
+    /// For an update two threads can lose: an order the threads' steps can run in that loses one, step by step, from trying
+    /// every order. Null for any other finding.
+    /// </summary>
+    public IReadOnlyList<string>? Schedule { get; init; }
+
     /// <summary>What running the code with the inputs that break it showed.</summary>
     public string? Confirmation { get; init; }
+
+    /// <summary>
+    /// What a run given every value the failing way turns on did, when it went to its end without stopping: the inputs were
+    /// worked out to break the line, and with them it did not fail.
+    /// </summary>
+    public string? Contested { get; init; }
 
     /// <summary>
     /// What the variables held each time the failing line ran, taken from that same run. Null wherever the program
@@ -145,6 +163,13 @@ public sealed record Finding
     public IReadOnlyList<PathStep> CallPath { get; init; } = [];
 
     /// <summary>
+    /// What calls the function the finding's line is in, nearest first, from the calls the program's code makes plainly -
+    /// "`report`, on line 14", "the code at the top of grades.py, on line 20, through `report`". Empty for a line in no
+    /// function, one nothing calls, or a program whose code was not read.
+    /// </summary>
+    public IReadOnlyList<string> CalledBy { get; init; } = [];
+
+    /// <summary>
     /// Why the line it stopped on ran: the ifs, elifs, elses and whiles around it, whether each was true or false the last time
     /// the call that stopped reached it, and what its condition read then - from a second run that recorded it. Empty wherever
     /// no run recorded it.
@@ -153,6 +178,13 @@ public sealed record Finding
 
     /// <summary>What the proposed fix changes in what the program does, found by comparing it with the original path by path.</summary>
     public IReadOnlyList<string>? FixChanges { get; init; }
+
+    /// <summary>
+    /// What its fix was measured to do to its file besides the findings it removes - the problems found with the fix made
+    /// that were not found before, and the functions whose complexity it changes - from the file read again with the fix
+    /// made, in a copy. Null when its fix's file was not read again.
+    /// </summary>
+    public FixImpact? FixImpact { get; init; }
 
     /// <summary>
     /// The user's own lines beside the lines the fix would leave them as, built from the fix rather than described.

@@ -49,8 +49,7 @@ internal static class TypeScriptGuides
         Refused("ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX", @"enum is not supported",
             "An enum is not a type. TypeScript's own compiler turns it into code - an object that holds its members - and Node.js " +
             "runs TypeScript only by taking the types out, which leaves nothing in an enum's place, so it will not run the file.",
-            "Write the members as an object of constants - const Grade = { Pass: \"pass\", Fail: \"fail\" } as const; - and Grade.Pass " +
-            "works as before.",
+            "Write the members as an object of constants, with as const after it, and reading a member works as before.",
             """
             const Grade = { Pass: "pass", Fail: "fail" } as const;
             const result: string = Grade.Pass;
@@ -60,7 +59,7 @@ internal static class TypeScriptGuides
         Refused("ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX", @"namespace declaration is not supported",
             "A namespace is not a type. TypeScript's own compiler turns it into code that builds an object of its members, and " +
             "Node.js runs TypeScript only by taking the types out, so it will not run the file.",
-            "Put the members in an object - const Marks = { best: 90 }; - or in a file of their own, which exports them.",
+            "Put the members in an object, or in a file of their own, which exports them.",
             """
             const Marks = { best: 90 };
             console.log(Marks.best);
@@ -69,7 +68,7 @@ internal static class TypeScriptGuides
         Refused("ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX", @"parameter property is not supported",
             "constructor(public name: string) declares a field and fills it in, in one go - code TypeScript's own compiler writes. " +
             "Node.js runs TypeScript only by taking the types out, so it will not run the file.",
-            "Declare the field in the class, and give it its value in the constructor: this.name = name.",
+            "Declare the field in the class, and give it its value in the constructor, through this.",
             """
             class Student {
               name: string;
@@ -159,7 +158,7 @@ internal static class TypeScriptGuides
             "This value can be null - document.getElementById, a search, or a type written with | null can give null - and it is " +
             "used as if it could not be. TypeScript's strict checks make the program say what happens when it is null.",
             "When the value is null, the program stops here with TypeError: Cannot read properties of null.",
-            "Check for null first - if (found !== null) - and use the value inside the check.",
+            "Check for null first, with !== null in an if, and use the value inside the check.",
             """
             const found: string | null = ["Ada", "Bob"].includes("Ada") ? "Ada" : null;
             if (found !== null) {
@@ -171,7 +170,7 @@ internal static class TypeScriptGuides
             "This value can be undefined - find gives undefined when nothing matches, and an optional value may not be there - and it " +
             "is used as if it were always there.",
             "When the value is undefined, the program stops here with TypeError: Cannot read properties of undefined.",
-            "Check for undefined first - if (top !== undefined) - and use the value inside the check.",
+            "Check for undefined first, with !== undefined in an if, and use the value inside the check.",
             """
             const marks: number[] = [70, 80, 90];
             const top = marks.find((mark) => mark > 85);
@@ -184,7 +183,7 @@ internal static class TypeScriptGuides
             "A parameter has no type, and nothing tells TypeScript what it is, so it is any - anything at all - and nothing about it " +
             "is checked. Strict TypeScript, as tsc --init sets a project up, asks for its type.",
             "Nothing passed to this parameter is checked, so a wrong value - text for a number - reaches the function without a word.",
-            "Give the parameter its type: values: number[].",
+            "Give the parameter its type, after a colon.",
             """
             function average(values: number[]): number {
               return values.reduce((sum, value) => sum + value, 0) / values.length;
@@ -237,7 +236,7 @@ internal static class TypeScriptGuides
             "Two values are compared that can never be equal, because their types have nothing in common - a number with text, as " +
             "in mark === \"90\".",
             "The comparison is always false - or, with !==, always true - so one branch of the if never runs.",
-            "Compare values of the same type: mark === 90.",
+            "Compare values of the same type - a number with a number, text with text.",
             """
             const mark: number = 90;
             if (mark === 90) {
@@ -258,7 +257,7 @@ internal static class TypeScriptGuides
         Typed("TS2554",
             "A function is called with more or fewer values than it has parameters - greet() for a function that takes a name.",
             "A parameter left out is undefined inside the function, and a value too many is ignored, so the result is not what was meant.",
-            "Pass one value for each parameter, in order - or give a parameter a default, name = \"there\", if it may be left out.",
+            "Pass one value for each parameter, in order - or give a parameter a default, with = after it, if it may be left out.",
             """
             function greet(name: string): string {
               return "Hello, " + name;
@@ -280,7 +279,7 @@ internal static class TypeScriptGuides
             "An operator is used between two types it does not work on - + between true and a number, or < between text and a " +
             "number.",
             "The value worked out is not what was meant - true + 5 is 6 - with no error to say so.",
-            "Turn the values into the type the operator is meant for first - Number(passed) for a true or false.",
+            "Turn the values into the type the operator is meant for first - Number() for a true or false.",
             """
             const passed = true;
             console.log(Number(passed) + 5);
@@ -289,7 +288,7 @@ internal static class TypeScriptGuides
         Typed("TS2349",
             "A value that is not a function is called, with brackets after it - word() for text.",
             "When the program reaches this line, Node.js stops it with TypeError: it is not a function.",
-            "Call a method of the value instead - word.toUpperCase() - or call the function that was meant.",
+            "Call a method of the value instead, after a dot - or call the function that was meant.",
             """
             const word = "hello";
             console.log(word.toUpperCase());

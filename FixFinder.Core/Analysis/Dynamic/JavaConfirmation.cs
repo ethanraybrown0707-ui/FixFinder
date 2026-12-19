@@ -23,28 +23,44 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// </remarks>
 public static partial class JavaConfirmation
 {
-    private const int MostRuns = 6;
+    /// <summary>The most failing inputs worked out a standard check runs: <see cref="Checking.CheckLimits.Standard"/>.</summary>
+    public const int MostRuns = 6;
     private const int LongestList = 100;
     private const string HarnessName = "FixFinderTriesIt";
     private const string Said = "FIXFINDER|";
 
+    /// <summary>What the harness prints once the method has returned without throwing: no exception's name, at line 0, and no message.</summary>
+    private const string NothingThrown = Said + "||0|";
+
     private static readonly TimeSpan CompileTimeout = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(10);
 
+    /// <summary>Whether a finding's failing input can be run: one worked out for a method of a Java file, by a check whose exception is known.</summary>
+    public static bool Runnable(AnalysisFinding finding) =>
+        finding.WitnessValues is { Count: > 0 } && Expected(finding.CheckId).Length > 0 && finding.Function is not null &&
+        Path.GetExtension(finding.Span.File).Equals(".java", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Runs the failing inputs worked out that can be run, at most <paramref name="mostRuns"/>: a run that fails as worked out
+    /// makes its finding certain, and one that goes to its end is held against it.
+    /// </summary>
+    /// <param name="priorityOf">
+    /// How high each finding's function comes in which to look at first before any run: with more failing inputs than
+    /// <paramref name="mostRuns"/>, the highest are run. Null runs them in the order they were found.
+    /// </param>
+    /// <param name="mostRuns">The most to run: <see cref="MostRuns"/>, unless a deep check asks for more.</param>
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, IrProgram program, string javac, string java,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null, int mostRuns = MostRuns)
     {
-        var runs = findings
-            .Select((finding, index) => (Finding: finding, Index: index))
-            .Where(item => item.Finding.WitnessValues is { Count: > 0 } && Expected(item.Finding.CheckId).Length > 0 && item.Finding.Function is not null &&
-                           Path.GetExtension(item.Finding.Span.File).Equals(".java", StringComparison.OrdinalIgnoreCase))
-            .Take(MostRuns)
-            .Select(async item => (item.Index, Shown: await TryAsync(item.Finding, program, javac, java, cancellationToken)));
+        var runs = await RunsAtOnce.EachAsync(RunsChosen.Of(findings, Runnable, priorityOf, mostRuns),
+            async item => (item.Index, Shown: await TryAsync(item.Finding, program, javac, java, cancellationToken)), cancellationToken);
 
         var confirmed = findings.ToList();
-        foreach (var (index, shown) in await Task.WhenAll(runs))
-            if (shown is { } evidence)
-                confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+        foreach (var (index, shown) in runs)
+        {
+            if (shown is { Confirmed: { } evidence }) confirmed[index] = confirmed[index] with { Confidence = Confidence.Certain, Confirmation = evidence };
+            else if (shown is { WentToItsEnd: { } wentToItsEnd }) confirmed[index] = Contest.Against(confirmed[index], wentToItsEnd);
+        }
         return confirmed;
     }
 
@@ -58,7 +74,12 @@ public static partial class JavaConfirmation
         _ => [],
     };
 
-    private static async Task<string?> TryAsync(AnalysisFinding finding, IrProgram program, string javac, string java, CancellationToken cancellationToken)
+    /// <summary>
+    /// What the call showed: the exception predicted, on the predicted line; or, for a call given the whole witness, the call
+    /// going to its end without throwing - see <see cref="Contest"/>.
+    /// </summary>
+    private static async Task<(string? Confirmed, string? WentToItsEnd)?> TryAsync(AnalysisFinding finding, IrProgram program, string javac, string java,
+        CancellationToken cancellationToken)
     {
         var method = program.AllFunctions.FirstOrDefault(function => function.FullName == finding.Function &&
                                                                     string.Equals(Path.GetFullPath(function.Span.File), Path.GetFullPath(finding.Span.File), StringComparison.OrdinalIgnoreCase));
@@ -105,13 +126,18 @@ public static partial class JavaConfirmation
             }, cancellationToken);
 
             var outcome = ran.Lines.Select(line => line.Text).LastOrDefault(text => text.StartsWith(Said, StringComparison.Ordinal));
+            var call = $"`{method.Name}({string.Join(", ", arguments.Select(argument => argument.Value))})`";
+
+            // The harness's own line once the call returned, nothing thrown, from a call given the whole witness.
+            if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList))
+                return (null, Contest.WentToItsEnd(call, finding.Span.Line, lineRan: null));
+
             if (outcome?[Said.Length..].Split('|', 3) is not [var thrown, var lineText, var message] ||
                 !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
                 line != finding.Span.Line || !Expected(finding.CheckId).Contains(thrown)) return null;
 
-            var call = $"`{method.Name}({string.Join(", ", arguments.Select(argument => argument.Value))})`";
             var stopped = message.Length > 0 && message != "null" ? $"{thrown}: {message}" : thrown;
-            return $"Running {call} stopped with {stopped} on line {line}.";
+            return ($"Running {call} stopped with {stopped} on line {line}.", null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -143,7 +169,7 @@ public static partial class JavaConfirmation
                     method.setAccessible(true);
                     try {
                         method.invoke(null, new Object[] { {{values}} });
-                        System.out.println("{{Said}}||0|");
+                        System.out.println("{{NothingThrown}}");
                     } catch (java.lang.reflect.InvocationTargetException thrown) {
                         Throwable cause = thrown.getCause();
                         int line = 0;

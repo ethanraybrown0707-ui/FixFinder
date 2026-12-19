@@ -92,7 +92,7 @@ internal sealed class JsLexer(string source)
             return Made(JsTokenKind.Punctuator, punctuator, line, column, newline);
         }
 
-        Problem = $"line {line}: FixFinder cannot read the character '{c}'";
+        Problem = $"line {line}: Axiom cannot read the character '{c}'";
         _at++;
         return Made(JsTokenKind.End, "", line, column, newline);
     }

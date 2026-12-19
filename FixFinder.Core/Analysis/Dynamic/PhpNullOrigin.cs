@@ -81,6 +81,12 @@ public static partial class PhpNullOrigin
     /// <summary>How PHP writes what following a null needs: its functions and methods, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class PhpDialect : BraceDialect
     {
+        /// <summary>function and its parameters - and use and what it takes - before the { of a closure's body.</summary>
+        [GeneratedRegex(@"(?<![\w$])function\b[^{};]*$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         /// <summary>function name(...): type, with its brace on the line or the next, as a method's or a function's.</summary>
         [GeneratedRegex(@"^\s*(?:(?:public|private|protected|static|final|abstract)\s+)*function\s+&?(?<name>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)\s*(?::\s*[?\w\\|&]+\s*)?\{?\s*$")]
         private static partial Regex FunctionHeader();

@@ -14,7 +14,7 @@ namespace FixFinder.Core.Reporting;
 /// computer, offline, and shows nothing it was not written with. Everything taken from the program or the check is
 /// escaped as text, so code that happens to look like HTML is shown, never run.
 /// </remarks>
-public sealed record ReportPage
+public sealed partial record ReportPage
 {
     /// <summary>The program as the reader knows it: the file they chose.</summary>
     public required string Program { get; init; }
@@ -41,6 +41,57 @@ public sealed record ReportPage
     /// <summary>How the program's own files use each other, a line for each that uses others.</summary>
     public IReadOnlyList<string> FileMap { get; init; } = [];
 
+    /// <summary>Each failing input kept from an earlier check, run again, with what came of it.</summary>
+    public IReadOnlyList<string> RanAgain { get; init; } = [];
+
+    /// <summary>For each function that can give back None, what the program did when one of its values was made None.</summary>
+    public IReadOnlyList<string> WhatIf { get; init; } = [];
+
+    /// <summary>Each property the code states, and what formal verification made of it, with what it rests on.</summary>
+    public IReadOnlyList<Analysis.Proofs.PropertyProof> Proofs { get; init; } = [];
+
+    /// <summary>The most complex functions of the file checked, by McCabe's cyclomatic complexity, most complex first.</summary>
+    public IReadOnlyList<string> Complexity { get; init; } = [];
+
+    /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
+    public Checking.Coverage Coverage { get; init; } = Checking.Coverage.None;
+
+    /// <summary>The functions of the file checked the rest of the program relies on most, most first.</summary>
+    public IReadOnlyList<string> ReliedOn { get; init; } = [];
+
+    /// <summary>How often each of the program's own files has changed, from the git history of its repository, most first.</summary>
+    public IReadOnlyList<string> OftenChanged { get; init; } = [];
+
+    /// <summary>How critical each function of the file checked is, the most first, with each part's points.</summary>
+    public IReadOnlyList<string> Criticality { get; init; } = [];
+
+    /// <summary>What the scores are out of, and the parts not measured.</summary>
+    public string? CriticalityOutOf { get; init; }
+
+    /// <summary>Each of the program's files by its most critical function, the most critical first, with how many of its functions are in each band.</summary>
+    public IReadOnlyList<string> CriticalityByFile { get; init; } = [];
+
+    /// <summary>The importance map: every function of each file by its score and band, each file's in the order the file has them.</summary>
+    public IReadOnlyList<Analysis.Measures.HeatOfFile> CriticalityMap { get; init; } = [];
+
+    /// <summary>How suspicious each function of the file checked looks, the most first, with the signals it showed.</summary>
+    public IReadOnlyList<string> Suspicion { get; init; } = [];
+
+    /// <summary>The V8 plan's escalation level of each function at the enhanced level or above, or lowered by verification, the highest first.</summary>
+    public IReadOnlyList<string> Escalation { get; init; } = [];
+
+    /// <summary>How each page drawn changed since its last drawing, and what changed the same way on more than one page.</summary>
+    public IReadOnlyList<string> VisualChanges { get; init; } = [];
+
+    /// <summary>Which functions of the file checked to look at first, the highest priority first, with each part and its weight.</summary>
+    public IReadOnlyList<string> Priority { get; init; } = [];
+
+    /// <summary>What the priorities are out of: the plan's weights and the parts that could not be measured.</summary>
+    public string? PriorityOutOf { get; init; }
+
+    /// <summary>The program's historical risk, from git's history of its file and Axiom's earlier checks of it.</summary>
+    public string? HistoricalRisk { get; init; }
+
     /// <summary>
     /// How healthy the code is, as HealthScore says it - given only for a full check, as reading the code again on a save
     /// leaves out what building and running the program finds.
@@ -62,7 +113,7 @@ public sealed record ReportPage
     public const int MostOutputLines = 400;
 
     /// <summary>A name to save the page as: "Marks.java - FixFinder report.html".</summary>
-    public string SuggestedFileName => $"{Program} - FixFinder report.html";
+    public string SuggestedFileName => $"{Program} - Axiom report.html";
 
     public string ToHtml()
     {
@@ -70,14 +121,15 @@ public sealed record ReportPage
         var problems = Findings.Where(finding => finding.Kind != FindingKind.Performance).ToList();
         var efficiency = Findings.Where(finding => finding.Kind == FindingKind.Performance).ToList();
         var links = FindingLinks.Of(Findings);
+        var register = EvidenceRegister.Of(Findings, Recognised, Tried);
 
         page.Append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
-            .Append("<meta name=\"generator\" content=\"FixFinder ").Append(Text(Version)).Append("\">\n")
-            .Append("<title>").Append(Text($"FixFinder report - {Program}")).Append("</title>\n")
+            .Append("<meta name=\"generator\" content=\"Axiom ").Append(Text(Version)).Append("\">\n")
+            .Append("<title>").Append(Text($"Axiom report - {Program}")).Append("</title>\n")
             .Append("<style>").Append(Style).Append("</style>\n</head>\n<body>\n<main>\n");
 
-        page.Append("<header>\n<p class=\"brand\">FixFinder report</p>\n<h1>").Append(Text(Program)).Append("</h1>\n")
+        page.Append("<header>\n<p class=\"brand\">Axiom report</p>\n<h1>").Append(Text(Program)).Append("</h1>\n")
             .Append("<p class=\"meta\">").Append(Text($"{Language}  ·  checked {CheckedAt:d MMMM yyyy} at {CheckedAt:HH:mm}"))
             .Append("</p>\n</header>\n");
 
@@ -144,17 +196,210 @@ public sealed record ReportPage
             page.Append("</ul>\n</section>\n");
         }
 
+        if (RanAgain.Count > 0)
+        {
+            page.Append("<section class=\"kept\">\n<h2>Failing inputs kept from earlier checks</h2>\n")
+                .Append("<p class=\"intro\">Each call an earlier check of this program ran and saw fail as worked out, run again in the program as it is now.</p>\n<ul>\n");
+            foreach (var again in RanAgain) page.Append("<li>").Append(Prose(again)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Proofs.Count > 0)
+        {
+            page.Append("<section class=\"proofs\">\n<h2>Properties checked</h2>\n")
+                .Append("<p class=\"intro\">Each assert in the code, and each property a contract it declares states, checked by formal verification: ")
+                .Append("PROVEN only when every way to its failure was followed to its end and ruled out; COUNTEREXAMPLE with inputs that break it; ")
+                .Append("INCONCLUSIVE or UNSUPPORTED - never taken as proven - when a limit was reached or it is outside what Axiom models. Each says what it rests on, ")
+                .Append("and the questions the solver was asked are given in SMT-LIB 2, so another solver can check them.</p>\n<ul>\n");
+            foreach (var proof in Proofs)
+            {
+                page.Append("<li><b>").Append(Text(proof.OutcomeWord)).Append("</b> ").Append(Prose(proof.Said[(proof.OutcomeWord.Length + 3)..]));
+                if (proof.Way.Count > 0) page.Append("<br>The way that breaks it: ").Append(Prose(string.Join("; ", proof.Way.Select(step => $"`{step}`"))));
+                if (proof.Assumptions.Count > 0)
+                {
+                    page.Append("<br>It rests on:<ul>");
+                    foreach (var assumed in proof.Assumptions) page.Append("<li>").Append(Prose(assumed)).Append("</li>");
+                    page.Append("</ul>");
+                }
+                if (proof.SolversSaid.Length > 0) page.Append("Solvers: ").Append(Prose(proof.SolversSaid));
+                if (proof.Questions.Count > 0)
+                {
+                    var asked = proof.QuestionsAsked > proof.Questions.Count ? $"the first {proof.Questions.Count} of {proof.QuestionsAsked}" : $"{proof.Questions.Count}";
+                    page.Append("<details><summary>The questions asked, in SMT-LIB 2 (").Append(Text(asked)).Append(")</summary>");
+                    foreach (var question in proof.Questions) page.Append("<pre>").Append(Text(question)).Append("</pre>");
+                    page.Append("</details>");
+                }
+                page.Append("</li>\n");
+            }
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (WhatIf.Count > 0)
+        {
+            page.Append("<section class=\"what-if\">\n<h2>What if a function gave back nothing</h2>\n")
+                .Append("<p class=\"intro\">Each of the program's functions whose own code can give back nothing - None, null, undefined or nil, as its language calls it - run with the first value one of its calls gave back made that, in a copy of the program run as it was.</p>\n<ul>\n");
+            foreach (var tried in WhatIf) page.Append("<li>").Append(Prose(tried)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Complexity.Count > 0)
+        {
+            page.Append("<section class=\"complexity\">\n<h2>How complex each function is</h2>\n")
+                .Append("<p class=\"intro\">McCabe's cyclomatic complexity of the most complex functions in the file checked: 1 for the ")
+                .Append("function, and 1 more for each if, loop, case of a switch, catch and conditional expression in it, and for each ")
+                .Append("<code>&amp;&amp;</code> and <code>||</code> - <code>and</code> and <code>or</code> in Python.</p>\n<ul>\n");
+            foreach (var complex in Complexity) page.Append("<li>").Append(Prose(complex)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Criticality.Count > 0)
+        {
+            page.Append("<section class=\"criticality\">\n<h2>How critical each function is</h2>\n")
+                .Append("<p class=\"intro\">").Append(Prose(CriticalityOutOf ?? "")).Append(" 90 or more is critical, 70 to 89 high, 40 to 69 ")
+                .Append("standard, and below that low.</p>\n<ul>\n");
+            foreach (var critical in Criticality) page.Append("<li>").Append(Prose(critical)).Append("</li>\n");
+            page.Append("</ul>\n");
+            if (HistoricalRisk is { } historicalRisk) page.Append("<p class=\"hint\">").Append(Prose(historicalRisk)).Append("</p>\n");
+            if (CriticalityByFile.Count > 0)
+            {
+                page.Append("<h3>By file</h3>\n<ul>\n");
+                foreach (var file in CriticalityByFile) page.Append("<li>").Append(Prose(file)).Append("</li>\n");
+                page.Append("</ul>\n");
+            }
+
+            // The importance map: a row for each file, a chip for each of its functions in the file's order, coloured by its band -
+            // and in a check, the V8 plan's heat map: each chip with the function's suspicion, priority and findings beside its score.
+            if (CriticalityMap.Count > 0)
+            {
+                var anythingBeside = CriticalityMap.Any(file => file.Functions.Any(function => function.Beside is not null));
+                page.Append("<h3>Map</h3>\n<p class=\"hint\">Every function of each file, in the order the file has them, with its score, ")
+                    .Append("coloured by its band")
+                    .Append(anythingBeside ? ", and beside it its suspicion, its priority, how many findings are in it and how sure the surest of them is" : "")
+                    .Append(".</p>\n");
+                foreach (var file in CriticalityMap)
+                {
+                    page.Append("<p class=\"heatrow\"><span class=\"heatfile\">").Append(Text(file.File)).Append("</span>");
+                    foreach (var function in file.Functions)
+                    {
+                        var besideSaid = function.Beside is { } beside ? $", {beside.Said}" : "";
+                        page.Append(" <span class=\"heat ").Append(function.Band).Append("\" title=\"")
+                            .Append(Text($"line {function.Line}: {function.Score} of 100, {function.Band}{besideSaid}"))
+                            .Append("\">").Append(Prose(function.Name)).Append(' ').Append(function.Score);
+                        if (function.Beside is { } shownBeside) page.Append(" <span class=\"beside\">").Append(Text(shownBeside.Said)).Append("</span>");
+                        page.Append("</span>");
+                    }
+                    if (file.LeftOut > 0) page.Append(' ').Append(Text(file.LeftOutSaid));
+                    page.Append("</p>\n");
+                }
+            }
+
+            page.Append("</section>\n");
+        }
+
+        if (Suspicion.Count > 0)
+        {
+            page.Append("<section class=\"suspicion\">\n<h2>How suspicious each function looks</h2>\n")
+                .Append("<p class=\"intro\">The signals each function showed, as the V8 plan names them and with the points it gives them, ")
+                .Append("added up and kept from 0 to 100 - each read from what Axiom found: a finding's rule, a failing input worked out, a ")
+                .Append("run, a trial, a root cause followed, how deep its code nests.</p>\n<ul>\n");
+            foreach (var suspicious in Suspicion) page.Append("<li>").Append(Prose(suspicious)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Escalation.Count > 0)
+        {
+            page.Append("<section class=\"escalation\">\n<h2>How far each function's analysis goes</h2>\n")
+                .Append("<p class=\"intro\">The V8 plan's escalation levels, from each function's suspicion: over 40 enhanced, over 60 deep, ")
+                .Append("over 80 proof. A security issue, data corruption, a problem in a function whose names say money, or a failure a run ")
+                .Append("showed puts a function at the proof level whatever its score, and a run or a trial that showed it safe can lower it. ")
+                .Append("Every failing input worked out in a function at the proof level before any run is run first, past the check's limit.</p>\n<ul>\n");
+            foreach (var escalated in Escalation) page.Append("<li>").Append(Prose(escalated)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (VisualChanges.Count > 0)
+        {
+            page.Append("<section class=\"visual-changes\">\n<h2>How the pages look since the last check</h2>\n")
+                .Append("<p class=\"intro\">Each page drawn is compared with its drawing at the last check, pixel by pixel and element by element. ")
+                .Append("A difference is expected when the browser or Windows changed since, which draw text and edges their own way; confirmed ")
+                .Append("when a file of the page changed; possible when nothing of its own changed. Smoothing at edges, colours changed too faintly ")
+                .Append("to see, and pixels that change between two drawings of the page now are left out as noise.</p>\n<ul>\n");
+            foreach (var changed in VisualChanges) page.Append("<li>").Append(Prose(changed)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (Priority.Count > 0)
+        {
+            page.Append("<section class=\"priority\">\n<h2>Which functions to look at first</h2>\n")
+                .Append("<p class=\"intro\">").Append(Prose(PriorityOutOf ?? "")).Append("</p>\n<ul>\n");
+            foreach (var prioritised in Priority) page.Append("<li>").Append(Prose(prioritised)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (OftenChanged.Count > 0)
+        {
+            page.Append("<section class=\"changes\">\n<h2>How often its files have changed</h2>\n")
+                .Append("<p class=\"intro\">Of the last commits in the git history of the program's repository that changed any of its ")
+                .Append("files, how many changed each, and when the last of those was - the code worked on most first.</p>\n<ul>\n");
+            foreach (var changed in OftenChanged) page.Append("<li>").Append(Prose(changed)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (ReliedOn.Count > 0)
+        {
+            page.Append("<section class=\"relied\">\n<h2>What the rest relies on most</h2>\n")
+                .Append("<p class=\"intro\">The functions of the file checked that the most of the program calls, itself or through what calls ")
+                .Append("them - read from the calls the code makes plainly - so a mistake in one reaches the most.</p>\n<ul>\n");
+            foreach (var relied in ReliedOn) page.Append("<li>").Append(Prose(relied)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
+        }
+
+        if (!Coverage.IsEmpty)
+        {
+            page.Append("<section class=\"coverage\">\n<h2>What was looked for</h2>\n")
+                .Append("<p class=\"intro\">Each part of the check that looked, and what came of it; then what it could not look at, and why. ")
+                .Append("Finding nothing in a part is said only where that part looked.</p>\n");
+            if (Coverage.LookedFor.Count > 0)
+            {
+                page.Append("<h3>Looked for</h3>\n<ul>\n");
+                foreach (var looked in Coverage.LookedFor) page.Append("<li>").Append(Prose(looked)).Append("</li>\n");
+                page.Append("</ul>\n");
+            }
+
+            if (Coverage.NotLookedFor.Count > 0)
+            {
+                page.Append("<h3>Not looked for</h3>\n<ul>\n");
+                foreach (var notLooked in Coverage.NotLookedFor) page.Append("<li>").Append(Prose(notLooked)).Append("</li>\n");
+                page.Append("</ul>\n");
+            }
+
+            page.Append("</section>\n");
+        }
+
         page.Append("<section class=\"findings\">\n<h2>Problems <span class=\"count\">").Append(problems.Count).Append("</span></h2>\n");
         if (problems.Count == 0) page.Append("<p class=\"empty\">No problems found: nothing in the code looks like a mistake.</p>\n");
-        foreach (var finding in problems) AppendFinding(page, finding, links);
+        foreach (var finding in problems) AppendFinding(page, finding, links, register);
         page.Append("</section>\n");
 
         if (efficiency.Count > 0)
         {
             page.Append("<section class=\"findings\">\n<h2>Efficiency <span class=\"count\">").Append(efficiency.Count).Append("</span></h2>\n")
                 .Append("<p class=\"intro\">Ways the program could do less work as its data grows. None of them is a mistake.</p>\n");
-            foreach (var finding in efficiency) AppendFinding(page, finding, links);
+            foreach (var finding in efficiency) AppendFinding(page, finding, links, register);
             page.Append("</section>\n");
+        }
+
+        if (register.Observations.Count > 0)
+        {
+            page.Append("<section class=\"evidence\">\n<h2>Evidence <span class=\"count\">").Append(register.Observations.Count).Append("</span></h2>\n")
+                .Append("<p class=\"intro\">Everything the check saw that a finding can rest on - what the compiler said, each run and call, each ")
+                .Append("trial and each value worked out from the code to run with - numbered once, and cited by the findings that rest on it. ")
+                .Append("What goes against a finding is marked so.</p>\n<ul class=\"steps\">\n");
+            foreach (var seen in register.Observations)
+                page.Append("<li id=\"").Append(Anchor(seen.Id)).Append("\" class=\"").Append(seen.Against ? "failed" : "passed").Append("\"><strong>")
+                    .Append(Text(seen.Id)).Append("</strong> ").Append(Text(seen.Against ? $"{seen.Source}, against its finding" : seen.Source)).Append(": ")
+                    .Append(Prose(seen.Said)).Append("</li>\n");
+            page.Append("</ul>\n</section>\n");
         }
 
         if (Output.Count > 0)
@@ -166,8 +411,8 @@ public sealed record ReportPage
             page.Append("</section>\n");
         }
 
-        page.Append("<footer>\n<p>").Append(Text($"Made by FixFinder {Version}. There is no AI in it: every finding comes from a compiler, a run of " +
-                                                  "the program, a rule or an analysis, as each one says. FixFinder changes a program's code only when Apply this fix is " +
+        page.Append("<footer>\n<p>").Append(Text($"Made by Axiom {Version}. There is no AI in it: every finding comes from a compiler, a run of " +
+                                                  "the program, a rule or an analysis, as each one says. Axiom changes a program's code only when Apply this fix is " +
                                                   "pressed on a finding in its window; every other fix is for you to make."))
             .Append("</p>\n</footer>\n</main>\n</body>\n</html>\n");
 
@@ -191,7 +436,7 @@ public sealed record ReportPage
         page.Append("</section>\n");
     }
 
-    private void AppendFinding(StringBuilder page, Finding finding, FindingLinks links)
+    private void AppendFinding(StringBuilder page, Finding finding, FindingLinks links, EvidenceRegister register)
     {
         var severity = finding.Severity.ToString().ToLowerInvariant();
 
@@ -213,8 +458,16 @@ public sealed record ReportPage
         // 1 Summary: where it went wrong and where it showed, under the title.
         if (FindingLayout.Summary(finding) is { } summary) page.Append("<p class=\"summary\">").Append(Prose(summary)).Append("</p>\n");
 
-        foreach (var said in new[] { FindingText.FoundBy(finding), FindingText.Witness(finding), FindingText.Confirmation(finding) })
+        foreach (var said in new[] { FindingText.FoundBy(finding), FindingText.Witness(finding), FindingText.Confirmation(finding), FindingText.Contested(finding), FindingText.Demonstrated(finding) })
             if (said is not null) page.Append("<p class=\"found\">").Append(Prose(said)).Append("</p>\n");
+
+        // The order of two threads' steps that loses an update, found by trying every order.
+        if (FindingText.Schedule(finding) is { Count: > 0 } schedule)
+        {
+            page.Append("<h4>An order that loses an update</h4>\n<ul class=\"schedule\">\n");
+            foreach (var step in schedule) page.Append("<li>").Append(Prose(step)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
 
         // 2 Cause: this program first, never the language first.
         Section(page, "Cause", FindingLayout.Cause(finding));
@@ -270,6 +523,13 @@ public sealed record ReportPage
             page.Append("</ul>\n");
         }
 
+        if (FindingText.WhatTheFixBrings(finding) is { Count: > 0 } brought)
+        {
+            page.Append("<h4>What the fix brings</h4>\n<ul>\n");
+            foreach (var broughtSaid in brought) page.Append("<li>").Append(Prose(broughtSaid)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
         if (FindingText.Origin(finding) is { } origin)
         {
             page.Append("<h4>Where this fix came from</h4>\n<p>")
@@ -277,11 +537,24 @@ public sealed record ReportPage
         }
 
         // 5 Why FixFinder thinks this: what was seen, and how trying the fix went.
-        page.Append("<h4>Why FixFinder thinks this</h4>\n<ul class=\"steps\">\n");
+        page.Append("<h4>Why Axiom thinks this</h4>\n<ul class=\"steps\">\n");
         foreach (var reason in FindingLayout.WhyItThinksThis(finding))
             page.Append("<li class=\"").Append(reason.Mark.ToString().ToLowerInvariant()).Append("\">")
                 .Append(Text(FindingText.Mark(reason.Mark))).Append(' ').Append(Prose(reason.Text)).Append("</li>\n");
         page.Append("</ul>\n");
+
+        // What it rests on, by the ids of the evidence listed after the findings.
+        var cited = register.CitedBy(finding);
+        page.Append("<p class=\"hint\">");
+        if (cited.Count == 0) page.Append(Text(FindingText.RestsOnNothingThatRan));
+        else
+        {
+            page.Append("Rests on ");
+            for (var index = 0; index < cited.Count; index++)
+                page.Append(index == 0 ? "" : ", ").Append("<a href=\"#").Append(Anchor(cited[index].Id)).Append("\">").Append(Text(cited[index].Id)).Append("</a>");
+            page.Append('.');
+        }
+        page.Append("</p>\n");
 
         // The variable timeline: one variable to a fold, the one the program stopped on open, each value with the line that gave it.
         if (finding.Timeline.Count > 0)
@@ -299,6 +572,13 @@ public sealed record ReportPage
         }
 
         if (FindingText.Slice(finding) is { Length: > 0 } slice) page.Append("<h4>The lines that decide it</h4>\n<pre>").Append(Text(slice)).Append("</pre>\n");
+
+        if (finding.CalledBy.Count > 0)
+        {
+            page.Append("<h4>What calls it</h4>\n<ul>\n");
+            foreach (var caller in finding.CalledBy) page.Append("<li>").Append(Prose(caller)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
 
         if (finding.State is { Rows.Count: > 0 } state)
         {
@@ -351,8 +631,6 @@ public sealed record ReportPage
             page.Append("<h4>Read more about this</h4>\n<p>").Append(Link(reading, readingUrl)).Append("</p>\n");
         if (FindingText.Weakness(finding) is { } weakness) page.Append("<p>").Append(Link(weakness, finding.Weakness!.Url)).Append("</p>\n");
 
-        if (Teaching.ProblemStore.CodeFor(finding) is { } code)
-            page.Append("<p class=\"code\">Problem code <code>").Append(Text(code.Text)).Append("</code>, for FixFinder Learn</p>\n");
         if (further.Reproduce is { } reproduce) page.Append("<p><strong>To see it happen:</strong> ").Append(Prose(reproduce)).Append("</p>\n");
         page.Append("<p><strong>Next time:</strong> ").Append(Prose(further.NextTime)).Append("</p>\n");
 
@@ -382,6 +660,9 @@ public sealed record ReportPage
     /// Text made safe to show: the five characters that mean something in HTML are escaped, and nothing else - the page is
     /// UTF-8, so a · or an é is written as itself.
     /// </summary>
+    /// <summary>The page's own anchor for an evidence id: ev-3 for EV-3.</summary>
+    private static string Anchor(string id) => id.ToLowerInvariant();
+
     private static string Text(string text) => new StringBuilder(text)
         .Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("\"", "&quot;").Replace("'", "&#39;")
         .ToString();
@@ -469,6 +750,13 @@ public sealed record ReportPage
         .tag { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--subtle); border: 1px solid var(--border); margin-right: 2px; }
         .tag.error { color: var(--error); background: var(--error-soft); }
         .tag.warning { color: var(--warning); background: var(--warning-soft); }
+        .heatrow { margin: 4px 0; }
+        .heatfile { font-weight: 600; margin-right: 4px; }
+        .heat { display: inline-block; padding: 1px 8px; border-radius: 6px; margin: 2px 0; border: 1px solid var(--border); background: var(--subtle); color: var(--secondary); }
+        .heat.critical { color: var(--error); background: var(--error-soft); }
+        .heat.high { color: var(--warning); background: var(--warning-soft); }
+        .heat.standard { color: var(--suggestion); background: var(--suggestion-soft); }
+        .heat .beside { font-size: 0.9em; }
         .tag.suggestion { color: var(--suggestion); background: var(--suggestion-soft); }
         .tag.new { color: var(--warning); background: var(--warning-soft); }
         .tag.still { color: var(--secondary); }

@@ -30,10 +30,10 @@ public static class OneClickFix
     public static string? WhyNot(Finding finding)
     {
         if (finding.Fix is not { } fix) return "It has no change to make.";
-        if (finding.InNotebook is not null) return "It is in a notebook, whose cells FixFinder does not write.";
+        if (finding.InNotebook is not null) return "It is in a notebook, whose cells Axiom does not write.";
         if (fix.OnlyStopsTheFailure) return "Its change only stops the failure, and leaves what made it as it is.";
         if (FindingLayout.FixConfidence(finding) is not { Level: Confidence.Certain })
-            return "FixFinder is not certain its fix solves it: it is, only when a copy of the program with the fix prints what you said the program should print.";
+            return "Axiom is not certain its fix solves it: it is, only when a copy of the program with the fix prints what you said the program should print.";
         if (fix.RemoveCount > MostLines || fix.NewLines.Count > MostLines) return $"Its change is more than {MostLines} lines.";
         if (!File.Exists(fix.File)) return "Its file is not there to change.";
         return null;

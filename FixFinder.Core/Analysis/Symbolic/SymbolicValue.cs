@@ -35,7 +35,14 @@ public enum SymbolOrigin
 /// <param name="Occurrence">For what is typed, which read of that line on the path it is: the first, the second round a loop...</param>
 /// <param name="Applies">For an approximation of an operation the solver cannot follow, the operation and what it was applied to.</param>
 public sealed record Symbol(int Id, string Describes, SymbolOrigin Origin, bool IsWhole, string? Variable = null, int? TypedAt = null, int Occurrence = 0,
-    Application? Applies = null);
+    Application? Applies = null)
+{
+    /// <summary>
+    /// For a flag, whether what is tested is a C or C++ pointer - if (node), assert(parent) - which is false when it
+    /// is NULL or nullptr, and is said so: "`parent` is nullptr", not "`parent` is false".
+    /// </summary>
+    public bool TestsAPointer { get; init; }
+}
 
 /// <summary>An operation on values - a product of two unknowns, a division by one - that always gives the same result for the same values.</summary>
 public sealed record Application(string Operation, IReadOnlyList<LinearTerm> Operands);
@@ -53,6 +60,13 @@ public sealed class SymbolTable
         return LinearTerm.Symbol(_symbols.Count - 1);
     }
 
+    /// <summary>A flag for whether a C or C++ pointer is anything at all, said as NULL or nullptr rather than false.</summary>
+    public LinearTerm NewPointerTest(string describes, string? variable)
+    {
+        _symbols.Add(new Symbol(_symbols.Count, describes, SymbolOrigin.Flag, true, variable) { TestsAPointer = true });
+        return LinearTerm.Symbol(_symbols.Count - 1);
+    }
+
     public bool IsWhole(int id) => _symbols[id].IsWhole;
 
     public int Count => _symbols.Count;
@@ -65,9 +79,24 @@ public sealed record SymNumber(LinearTerm Term, bool Whole) : SymbolicValue;
 
 public sealed record SymTruth(Condition Condition) : SymbolicValue;
 
-public sealed record SymNull : SymbolicValue
+/// <summary>
+/// Nothing - and in JavaScript which nothing, when the program says: null, or undefined, which void 0 and a variable
+/// declared without a value give. Nothing found by testing for it, or given back by a lookup, could be either.
+/// </summary>
+public sealed record SymNull(NothingKind Is = NothingKind.NullOrUndefined) : SymbolicValue
 {
     public static SymNull Value { get; } = new();
+
+    private static SymNull NullValue { get; } = new(NothingKind.Null);
+
+    private static SymNull UndefinedValue { get; } = new(NothingKind.Undefined);
+
+    public static SymNull Of(NothingKind kind) => kind switch
+    {
+        NothingKind.Null => NullValue,
+        NothingKind.Undefined => UndefinedValue,
+        _ => Value,
+    };
 }
 
 /// <summary>Text of a length; <paramref name="TypedAt"/> is the line it was typed at, when it is input.</summary>

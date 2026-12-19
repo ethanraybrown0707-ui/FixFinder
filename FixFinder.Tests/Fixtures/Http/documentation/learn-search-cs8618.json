@@ -1,0 +1,4 @@
+{"results":[
+ {"title":"Attributes interpreted by the compiler: Nullable static analysis - C# reference","url":"https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/attributes/nullable-analysis","descriptions":[{"content":"Written for this test: mentions CS8618 in passing."}],"category":"Documentation"},
+ {"title":"Nullable reference type warnings - C# reference","url":"https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/compiler-messages/nullable-warnings","descriptions":[{"content":"Written for this test: CS8618 and the other nullable warnings."}],"category":"Documentation"}
+],"count":2}

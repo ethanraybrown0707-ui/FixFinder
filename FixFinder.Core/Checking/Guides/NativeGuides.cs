@@ -341,7 +341,7 @@ internal static class NativeGuides
         Gcc(@"comparison with string literal",
             "In C, text is stored as characters somewhere in memory, and a string variable holds where they are. == compares " +
             "those places, not the letters, so two copies of \"yes\" kept in different places do not count as equal.",
-            "Compare C strings with strcmp(a, b) == 0; compare std::string with ==.",
+            "Compare C strings with strcmp, and what it gives with 0; compare std::string with ==.",
             """
             if (strcmp(answer, "yes") == 0) {
                 printf("ok\n");
@@ -372,7 +372,7 @@ internal static class NativeGuides
         Gcc(@"array subscript .* (?:is )?(?:above|outside) array bounds",
             "An array of n items has places 0 to n - 1. This index goes past the end, so the program reads or writes memory " +
             "that belongs to something else - and C does nothing to stop it.",
-            "Use < n in the loop condition.",
+            "Stop the loop below the size: < rather than <=.",
             """
             for (int i = 0; i < 10; i++) values[i] = 0;
             """,
@@ -381,7 +381,7 @@ internal static class NativeGuides
         Msvc(["C4996"],
             "Functions like scanf and strcpy write as many characters as they are given, without checking they fit. " +
             "Microsoft's compiler warns about them, because a long input can overflow the space and overwrite other memory.",
-            "Give the size limit - scanf(\"%99s\", name) - or use the checked version it names.",
+            "Give the size limit, one less than the array's size, in the %s - or use the checked version it names.",
             """
             char name[100];
             scanf("%99s", name);
@@ -415,6 +415,47 @@ internal static class NativeGuides
                 """),
         },
 
+        new GuideEntry
+        {
+            ExceptionTypes = [Parsing.Parsers.CppLibraryCheckParser.LibraryCheck],
+            Guide = new MistakeGuide(
+                "The C++ library checks what some of its functions are given when a program is built with its checks on, as gcc " +
+                "15 builds every program it does not optimise: an index past the end of a vector, a string or an array; front(), " +
+                "back() or pop_back() on an empty vector; * on a unique_ptr or an optional that holds nothing. One of those " +
+                "checks was not true here, so the library printed which, and stopped the program (abort).",
+                "Without the check - built optimised, or by a gcc before 15 - the same line reads or writes memory the container " +
+                "does not have: the program may crash there, or carry on with a value that was never put there, and say nothing.",
+                "Look at the line of the program shown, where it called the library, and make what it gives the library right: " +
+                "give the vector its items first (push_back), keep an index below size(), check empty() before front(), back() " +
+                "or pop_back(), and that a unique_ptr or optional holds something before *. Turning the checks off " +
+                "(-D_GLIBCXX_NO_ASSERTIONS) does not make the index right.",
+                """
+                std::vector<int> marks;
+                marks.push_back(70);
+                if (!marks.empty()) {
+                    std::cout << marks.front() << '\n';
+                }
+                """),
+        },
+
+        new GuideEntry
+        {
+            ExceptionTypes = [Execution.NativeCrashReport.Abort],
+            Guide = new MistakeGuide(
+                "abort() ends the program at once. The program called it at the line shown - or a function of a library it " +
+                "called did - usually having found something wrong it would not go on from, and nothing was printed to say what.",
+                "Nothing after the call runs, and output the program had not yet written out may never appear: the program ends " +
+                "as a crash ends.",
+                "Find what the program, or the library, found wrong before the abort at the line shown, and fix that value - " +
+                "or, where going on is impossible, print why before stopping, so the next run says.",
+                """
+                if (mark < 0) {
+                    fprintf(stderr, "mark %d is below 0\n", mark);
+                    return 1;
+                }
+                """),
+        },
+
         Crash(@"heap-buffer-overflow|stack-buffer-overflow|global-buffer-overflow",
             "An array, or a block from malloc, has a fixed number of places. The program read or wrote past the end of one, " +
             "into memory that belongs to something else. A checker built into the program, AddressSanitizer, caught it the " +
@@ -436,7 +477,7 @@ internal static class NativeGuides
             node = NULL;
             """),
 
-        Crash(@"SEGV|Segmentation fault|access violation|0xC0000005",
+        Crash(@"SEGV|Segmentation fault|access.violation|0xC0000005",
             "A pointer holds an address in memory. This one pointed somewhere the program is not allowed to touch - often NULL, " +
             "which is address 0, a pointer that was never set, or one past the end of an array - so the operating system " +
             "stopped the program.",

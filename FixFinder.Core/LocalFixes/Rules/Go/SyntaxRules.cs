@@ -234,7 +234,7 @@ public sealed partial class GoMissingClosingBrace : ILocalFixRule
         if (GoCode.CompileMessage(context.Error, Message()) is null) return null;
         if (context.Read(context.Frame?.File) is not { } source || !GoCode.IsGo(source)) return null;
 
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
         var unclosed = new Stack<int>();
 
         for (var i = 0; i < masked.Count; i++)
@@ -279,7 +279,7 @@ public sealed partial class GoOutsideFunction : ILocalFixRule
         if (GoCode.CompileMessage(context.Error, Message()) is null || GoCode.Locate(context) is not { } at) return null;
 
         var (source, number, line) = at;
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
 
         if (line.Trim() == "}")
         {
@@ -399,7 +399,7 @@ public sealed partial class GoShortDeclare : ILocalFixRule
         if (GoCode.CompileMessage(context.Error, Message()) is not { } message || GoCode.Locate(context) is not { } at) return null;
 
         var name = Regex.Escape(message.Groups["name"].Value);
-        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike, Backticks.RawStrings);
         if (GoCode.EnclosingFunction(masked, at.Number - 1) is not { } function) return null;
 
         var word = new Regex($@"(?<![\w.]){name}(?!\w)");
@@ -458,7 +458,7 @@ public sealed partial class GoMainName : ILocalFixRule
 
         foreach (var source in GoCode.SourceFiles(context))
         {
-            var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+            var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
 
             for (var i = 0; i < masked.Count; i++)
             {

@@ -46,7 +46,7 @@ public sealed record RestorePlan(string Program, string Manifest, IReadOnlyList<
 
     /// <summary>The note when nothing was restored, because restoring is off.</summary>
     public string OffNote =>
-        $"{Named}. FixFinder downloads nothing unless you let it: restoring libraries is off - Settings, Advanced, Libraries - so the " +
+        $"{Named}. Axiom downloads nothing unless you let it: restoring libraries is off - Settings, Advanced, Libraries - so the " +
         $"program was checked without {(Missing.Count == 1 ? "it" : "them")}.";
 
     /// <summary>The note when the person was asked and said no.</summary>
@@ -171,7 +171,7 @@ public static partial class LibraryRestore
                                              $"not here - {withoutThem}.");
 
         var note = new StringBuilder($"Restored {plan.MissingSaid}, which {plan.ManifestName} names and {(one ? "was" : "were")} not here, as you said " +
-                                     $"FixFinder may: {plan.Tool} installed {(one ? "it" : "them")} into {plan.Into}");
+                                     $"Axiom may: {plan.Tool} installed {(one ? "it" : "them")} into {plan.Into}");
         note.Append(lastSaid.Length > 0 ? $", and said \"{lastSaid}\"." : ".");
         if (stillMissing.Count > 0) note.Append($" Still not here after it: {string.Join(", ", stillMissing)}.");
 

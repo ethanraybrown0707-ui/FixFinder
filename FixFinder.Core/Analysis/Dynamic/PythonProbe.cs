@@ -19,6 +19,9 @@ public sealed record Trace(IReadOnlyList<int> Lines, bool Cut, string? Error, st
     /// <summary>Whether the watched line was reached more times than were kept.</summary>
     public bool WatchedCut { get; init; }
 
+    /// <summary>Whether the run ended at a call to sys.exit or exit, rather than at its end or with an error.</summary>
+    public bool Exited { get; init; }
+
     /// <summary>
     /// For each variable of the frame that stopped with the error - the followed names, and every other one that held a value
     /// - the last changes to what it held, oldest first, up to the moment it stopped: given another value, or a list,
@@ -38,7 +41,38 @@ public sealed record Trace(IReadOnlyList<int> Lines, bool Cut, string? Error, st
     /// reach is not here.
     /// </summary>
     public IReadOnlyDictionary<int, IReadOnlyDictionary<string, string>> Decided { get; init; } = new Dictionary<int, IReadOnlyDictionary<string, string>>();
+
+    /// <summary>
+    /// For a function called on its own, each parameter it needs that it was not given, and what the run gave it instead:
+    /// what the first of the program's own calls to the function that passes it a value written out passes it, or else 0.
+    /// </summary>
+    public IReadOnlyList<FilledParameter> Filled { get; init; } = [];
+
+    /// <summary>For a run that asked which functions can give back None: each, with the lines it gives back None on.</summary>
+    public IReadOnlyList<GivesNone> GiversOfNone { get; init; } = [];
+
+    /// <summary>
+    /// For a run with one function's value made None: the call that was, or null when none of its calls gave back anything
+    /// but None.
+    /// </summary>
+    public ForcedNone? Forced { get; init; }
 }
+
+/// <summary>A top-level function of the file, or a method of a class there, whose own returns give back a value and also None.</summary>
+/// <param name="Function">The function's name, or the class's and the method's: Team.find.</param>
+/// <param name="Lines">The lines of its returns that give back None - return None, or a return alone.</param>
+public sealed record GivesNone(string Function, IReadOnlyList<int> Lines);
+
+/// <summary>The call whose value a run made None.</summary>
+/// <param name="CalledOn">The line of the file it was called from, or null when it was called from elsewhere.</param>
+/// <param name="Gave">What it gave back, which was made None, as Python writes it, cut to 60 characters.</param>
+public sealed record ForcedNone(int? CalledOn, string Gave);
+
+/// <summary>A parameter a function called on its own was not given, and what the run gave it instead.</summary>
+/// <param name="Name">The parameter's name.</param>
+/// <param name="Value">What it was given, as Python writes it, cut to 60 characters.</param>
+/// <param name="CalledOn">The line of the program's own call the value came from, or null when no call passes it as a value and it was given 0.</param>
+public sealed record FilledParameter(string Name, string Value, int? CalledOn);
 
 /// <summary>One change to what a followed name held.</summary>
 /// <param name="Line">The line that ran just before the change was seen - the one that made it - or null when the name already held it as its frame began: a parameter.</param>
@@ -68,7 +102,7 @@ public static class PythonProbe
     private const int MostStates = 200;
 
     private const string Script = """
-        import ast, collections, json, os, runpy, sys, threading, types
+        import ast, collections, inspect, json, os, runpy, sys, threading, types
         out, target, mode = sys.argv[1], os.path.abspath(sys.argv[2]), sys.argv[3]
         wanted = os.path.normcase(target)
         lines, state = [], {"cut": False, "watchcut": False}
@@ -191,15 +225,106 @@ public static class PythonProbe
                 name, arguments = sys.argv[4], ast.literal_eval(sys.argv[5])
                 with open(target, encoding="utf-8") as source:
                     tree = ast.parse(source.read(), target)
+                calls_to_it = [node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name]
                 tree.body = [node for node in tree.body if kept(node)]
                 space = {"__name__": "fixfinder_probe", "__file__": target}
                 exec(compile(tree, target, "exec"), space)
                 function = space[name]
+                # A parameter the failing input leaves free - one the failing way does not turn on - is given what the first
+                # of the program's own calls to the function that passes it a value written out passes it, or else 0.
+                filled = {}
+                try:
+                    parameters = list(inspect.signature(function).parameters.values())
+                except (TypeError, ValueError):
+                    parameters = []
+                positional = [each.name for each in parameters if each.kind in (each.POSITIONAL_ONLY, each.POSITIONAL_OR_KEYWORD)]
+                for parameter in parameters:
+                    if parameter.name in arguments or parameter.default is not parameter.empty or parameter.kind not in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY):
+                        continue
+                    value, called_on = 0, None
+                    for call in sorted(calls_to_it, key=lambda node: (node.lineno, node.col_offset)):
+                        written = [keyword.value for keyword in call.keywords if keyword.arg == parameter.name]
+                        place = positional.index(parameter.name) if parameter.name in positional else None
+                        if not written and place is not None and place < len(call.args) and not any(isinstance(each, ast.Starred) for each in call.args[:place + 1]):
+                            written = [call.args[place]]
+                        try:
+                            value, called_on = ast.literal_eval(written[0]), call.lineno
+                            break
+                        except (IndexError, ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+                            continue
+                    arguments[parameter.name] = value
+                    filled[parameter.name] = {"value": repr(value)[:60], "line": called_on}
+                result["filled"] = filled
                 sys.settrace(calls)
                 try:
                     function(**arguments)
                 finally:
                     sys.settrace(None)
+            elif mode == "givesnone":
+                # Each function at the file's top level, and each method of a class there, whose own returns give back a value
+                # and also None - return None, or a return alone - not counting those of a function, lambda or class written
+                # inside it, and not a generator, which gives its values with yield.
+                with open(target, encoding="utf-8") as source:
+                    tree = ast.parse(source.read(), target)
+                def own_returns(node):
+                    for child in ast.iter_child_nodes(node):
+                        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+                            continue
+                        if isinstance(child, ast.Return):
+                            yield child
+                        yield from own_returns(child)
+                def yields(node):
+                    return any(isinstance(child, (ast.Yield, ast.YieldFrom)) or
+                               not isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)) and yields(child)
+                               for child in ast.iter_child_nodes(node))
+                givers = []
+                for owner, node in ((owner, node) for top in tree.body for owner, node in
+                                    ([(top.name + ".", each) for each in top.body] if isinstance(top, ast.ClassDef) else [("", top)])):
+                    if not isinstance(node, ast.FunctionDef) or yields(node):
+                        continue
+                    returns = list(own_returns(node))
+                    none_lines = sorted(each.lineno for each in returns if each.value is None or isinstance(each.value, ast.Constant) and each.value.value is None)
+                    if none_lines and len(none_lines) < len(returns):
+                        givers.append({"function": owner + node.name, "lines": none_lines})
+                result["givesnone"] = givers
+            elif mode == "whatif":
+                # The program run as itself, with the function named wrapped as soon as it is defined: the first of its calls to
+                # give back anything but None gives back None instead, and where it was called from and what it gave are kept.
+                name = sys.argv[4]
+                with open(target, encoding="utf-8") as source:
+                    tree = ast.parse(source.read(), target)
+                def what_if(function):
+                    def given_none(*args, **kwargs):
+                        value = function(*args, **kwargs)
+                        if "forced" in result or value is None:
+                            return value
+                        caller = sys._getframe(1)
+                        same_file = os.path.normcase(caller.f_code.co_filename) == wanted
+                        result["forced"] = {"line": caller.f_lineno if same_file else None, "gave": repr(value)[:60]}
+                        return None
+                    given_none.__name__, given_none.__wrapped__ = function.__name__, function
+                    return given_none
+                body = []
+                for node in tree.body:
+                    body.append(node)
+                    # A method is wrapped where it is written, under @staticmethod, @property and the like, which then take
+                    # the wrapped one as they would have taken the method.
+                    if isinstance(node, ast.ClassDef):
+                        for method in node.body:
+                            if isinstance(method, ast.FunctionDef) and node.name + "." + method.name == name:
+                                method.decorator_list.append(ast.copy_location(ast.Name(id="__fixfinder_what_if__", ctx=ast.Load()), method))
+                    if isinstance(node, ast.FunctionDef) and node.name == name:
+                        wrapping = ast.Assign(targets=[ast.Name(id=name, ctx=ast.Store())],
+                                              value=ast.Call(func=ast.Name(id="__fixfinder_what_if__", ctx=ast.Load()), args=[ast.Name(id=name, ctx=ast.Load())], keywords=[]))
+                        body.append(ast.fix_missing_locations(ast.copy_location(wrapping, node)))
+                tree.body = body
+                import builtins
+                builtins.__fixfinder_what_if__ = what_if
+                sys.argv = [target]
+                main = types.ModuleType("__main__")
+                main.__file__ = target
+                sys.modules["__main__"] = main
+                exec(compile(tree, target, "exec"), main.__dict__)
             else:
                 sys.argv = [target]
                 sys.settrace(calls)
@@ -209,7 +334,7 @@ public static class PythonProbe
                 finally:
                     sys.settrace(None)
         except SystemExit:
-            pass
+            result["exited"] = True
         except BaseException as error:
             trace, line, values = error.__traceback__, None, {}
             while trace is not None:
@@ -254,6 +379,20 @@ public static class PythonProbe
             ["FIXFINDER_FOLLOW_LINE"] = line.ToString(),
             ["FIXFINDER_DECISIONS"] = string.Join(",", decisions ?? []),
         });
+
+    /// <summary>
+    /// The file's top-level functions, and the methods of its top-level classes, whose own returns give back a value and also
+    /// None - return None, or a return alone - each with the lines of those that give back None. Reads the file; runs none of it.
+    /// </summary>
+    public static async Task<IReadOnlyList<GivesNone>?> GiversOfNoneAsync(string interpreter, string file, TimeSpan timeout, CancellationToken cancellationToken) =>
+        (await TraceAsync(interpreter, file, ["givesnone"], "", timeout, cancellationToken))?.GiversOfNone;
+
+    /// <summary>
+    /// Runs the whole program with <paramref name="input"/> typed in, with the first call of <paramref name="function"/> to give
+    /// back anything but None made to give back None instead - see <see cref="Trace.Forced"/>.
+    /// </summary>
+    public static Task<Trace?> WhatIfAsync(string interpreter, string file, string function, string input, TimeSpan timeout, CancellationToken cancellationToken) =>
+        TraceAsync(interpreter, file, ["whatif", function], input, timeout, cancellationToken);
 
     /// <summary>Calls one top-level function of the file with keyword arguments written as a Python dict literal.</summary>
     /// <param name="watchLine">A line to record the variables at every time the run reaches it, or 0 for none.</param>
@@ -347,6 +486,7 @@ public static class PythonProbe
             : [];
 
         var watchedCut = root.TryGetProperty("watchcut", out var more) && more.ValueKind == JsonValueKind.True;
+        var exited = root.TryGetProperty("exited", out var ended) && ended.ValueKind == JsonValueKind.True;
 
         var followed = root.TryGetProperty("followed", out var names) && names.ValueKind == JsonValueKind.Object
             ? names.EnumerateObject().ToDictionary(
@@ -378,16 +518,36 @@ public static class PythonProbe
                     condition => (IReadOnlyDictionary<string, string>)condition.Value.EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? "", StringComparer.Ordinal))
             : new Dictionary<int, IReadOnlyDictionary<string, string>>();
 
+        var giversOfNone = root.TryGetProperty("givesnone", out var givers) && givers.ValueKind == JsonValueKind.Array
+            ? givers.EnumerateArray()
+                .Select(giver => new GivesNone(giver.GetProperty("function").GetString() ?? "", [.. giver.GetProperty("lines").EnumerateArray().Select(line => line.GetInt32())]))
+                .ToList()
+            : [];
+
+        var forced = root.TryGetProperty("forced", out var made) && made.ValueKind == JsonValueKind.Object
+            ? new ForcedNone(NumberOrNull(made, "line"), made.GetProperty("gave").GetString() ?? "")
+            : null;
+
+        var filled = root.TryGetProperty("filled", out var given) && given.ValueKind == JsonValueKind.Object
+            ? given.EnumerateObject()
+                .Select(parameter => new FilledParameter(parameter.Name, parameter.Value.GetProperty("value").GetString() ?? "", NumberOrNull(parameter.Value, "line")))
+                .ToList()
+            : [];
+
         if (root.GetProperty("error") is not { ValueKind: JsonValueKind.Object } error)
         {
             return new Trace(lines, cut, null, null, null, new Dictionary<string, string>())
             {
                 Watched = watched,
                 WatchedCut = watchedCut,
+                Exited = exited,
                 Followed = followed,
                 TimesRun = timesRun,
                 GaveNone = gaveNone,
                 Decided = decided,
+                Filled = filled,
+                GiversOfNone = giversOfNone,
+                Forced = forced,
             };
         }
 
@@ -401,6 +561,9 @@ public static class PythonProbe
             TimesRun = timesRun,
             GaveNone = gaveNone,
             Decided = decided,
+            Filled = filled,
+            GiversOfNone = giversOfNone,
+            Forced = forced,
         };
     }
 

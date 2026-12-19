@@ -248,7 +248,7 @@ internal sealed class ChangedWhileLooping(
         var collection = quote(loop.Items);
         var word = kind switch { ValueKind.Dictionary => "dictionary", ValueKind.Set => "set", _ => "list" };
         var adds = Effects.Adding.Contains(method);
-        var shared = alias is not null ? $" (`{alias}` is the same {word} as `{collection}`)" : "";
+        var shared = alias is not null ? $" (`{IrText.AsWritten(alias)}` is the same {word} as `{collection}`)" : "";
 
         var what = via is null
             ? $"`{quote(call)}` {(adds ? "adds to" : "removes from")} `{collection}`{shared}"

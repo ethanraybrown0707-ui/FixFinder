@@ -7,6 +7,7 @@ using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Checking.Guides;
 using FixFinder.Core.Execution;
+using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Analysis.Recognition;
 
@@ -68,6 +69,14 @@ public static partial class AlgorithmTrial
     /// Lists to find the largest or smallest of - never empty, which has neither: of one, of two either way, mixed, all
     /// below zero, all above zero, with repeats, and largest and smallest at either end.
     /// </summary>
+    /// <summary>
+    /// Lists to take the average of, shortest first, none empty: of one item, of two with an average with a fraction and
+    /// one without, of two either side of 0, of four, and of five - so a total given back, or an average with its fraction
+    /// dropped, comes out wrong on the second or the third - and last, the largest int with 1, whose total is one past what
+    /// a Java int holds, so a total kept in an int goes round below zero.
+    /// </summary>
+    private static readonly int[][] ToAverage = [[5], [2, 4], [7, 8], [-3, 3], [1, 2, 3, 4], [10, 20, 30, 40, 50], [int.MaxValue, 1]];
+
     private static readonly int[][] ToFindTheExtremeOf = [[5], [1, 2], [2, 1], [3, 1, 2], [-3, -7, -1], [4, 9, 6], [4, 4], [7, -3, 0, 12, -3], [12, 0, 7, -3]];
 
     /// <summary>
@@ -127,6 +136,12 @@ public static partial class AlgorithmTrial
     /// 2000 that 400 divides, 1900 and 2100 that 100 divides and 400 does not, then more of each kind.
     /// </summary>
     private static readonly int[] YearsTried = [2024, 2023, 2000, 1900, 2100, 2400, 1996, 2019, 1600, 1800];
+
+    /// <summary>
+    /// The numbers a parity test is called with: 0 to 10, then -1 to -5 - below zero last, so a test that goes wrong only
+    /// there, as an odd test written as n % 2 == 1 does in Java and JavaScript, is shown going wrong on -1.
+    /// </summary>
+    private static readonly int[] ParitiesTried = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, -2, -3, -4, -5];
 
     /// <summary>
     /// The numbers a factorial is called with: 1 to 10, whose factorials all fit in a 32-bit int, then 0, whose factorial
@@ -221,21 +236,26 @@ public static partial class AlgorithmTrial
             : recognition.IsMerge ? recognition.SecondList is null
             : recognition.IsInOrderTest ? recognition.OutOfOrder is null || recognition.Gives != SearchGives.Truth
             : recognition.IsPalindromeTest ? recognition.Gives != SearchGives.Truth
+            : recognition.IsAverage ? false
             : !recognition.IsSort && (recognition.Sought is null || recognition.Gives is null))
             return null;
 
         var function = language == SourceLanguage.Java ? JavaMethod(recognition, program) : TopLevelFunction(recognition, program);
         if (function is null || function.IsAsync || function.IsGenerator) return null;
 
+        // A Java average is called only when it gives back a number with a fraction: one declared to give back an int was
+        // written to give the whole number.
+        if (language == SourceLanguage.Java && recognition.IsAverage && function.ReturnType.Name is not ("double" or "float" or "Double" or "Float")) return null;
+
         var roles = new List<(string Name, string? Role)>();
         foreach (var parameter in function.Parameters)
         {
-            if (parameter.Kind is ParameterKind.Rest or ParameterKind.Keywords || !Identifier().IsMatch(parameter.Name)) return null;
+            if (parameter.Kind is ParameterKind.Rest or ParameterKind.Keywords || !Identifier().IsMatch(IrText.AsWritten(parameter.Name))) return null;
             if (parameter.Name == recognition.List) roles.Add((parameter.Name, recognition.IsPalindromeTest ? "text" : "list"));
             else if (parameter.Name == recognition.Sought) roles.Add((parameter.Name, recognition.IsGivenANumber ? "number" : "sought"));
             else if (parameter.Name == recognition.FirstNumber) roles.Add((parameter.Name, "number"));
             else if (parameter.Name == recognition.SecondList) roles.Add((parameter.Name, "other"));
-            else if (LengthNames.Contains(parameter.Name)) roles.Add((parameter.Name, "length"));
+            else if (LengthNames.Contains(IrText.AsWritten(parameter.Name))) roles.Add((parameter.Name, "length"));
             else if (parameter.Default is not null) roles.Add((parameter.Name, null));
             else return null;
 
@@ -250,7 +270,8 @@ public static partial class AlgorithmTrial
 
         // A length is given as the list's; a word has none of its own to give.
         if (recognition.IsPalindromeTest) return roles.Any(role => role.Role == "text") && roles.All(role => role.Role != "length") ? roles : null;
-        return roles.Any(role => role.Role == "list") && (recognition.IsSort || recognition.IsExtreme || recognition.IsReversal || recognition.IsInOrderTest || roles.Any(role => role.Role == "sought")) ? roles : null;
+        return roles.Any(role => role.Role == "list") && (recognition.IsSort || recognition.IsExtreme || recognition.IsReversal || recognition.IsInOrderTest || recognition.IsAverage ||
+                                                          roles.Any(role => role.Role == "sought")) ? roles : null;
     }
 
     /// <summary>
@@ -267,7 +288,9 @@ public static partial class AlgorithmTrial
             : recognition.IsInOrderTest ? ToCheckOrder.Select(list => new Trial(list, null)).ToList()
             : recognition.IsPalindromeTest ? ToTestAsPalindromes.Select(word => new Trial([], null, Text: word)).ToList()
             : recognition.IsExtreme ? ToFindTheExtremeOf.Select(list => new Trial(list, null)).ToList()
+            : recognition.IsAverage ? ToAverage.Select(list => new Trial(list, null)).ToList()
             : recognition.IsPrimeTest ? Enumerable.Range(0, HighestNumberTried + 1).Select(number => new Trial([], null, number)).ToList()
+            : recognition.IsParityTest ? ParitiesTried.Select(number => new Trial([], null, number)).ToList()
             : recognition.IsLeapYearTest ? YearsTried.Select(year => new Trial([], null, year)).ToList()
             : recognition.IsFactorial ? FactorialsTried.Select(number => new Trial([], null, number)).ToList()
             : recognition.IsFibonacci ? Enumerable.Range(1, HighestFibonacciTried).Select(number => new Trial([], null, number)).ToList()
@@ -289,7 +312,9 @@ public static partial class AlgorithmTrial
             : recognition.IsInOrderTest ? JudgeInOrderTest(recognition, results)
             : recognition.IsPalindromeTest ? JudgePalindromeTest(recognition, results)
             : recognition.IsExtreme ? JudgeExtreme(recognition, results)
+            : recognition.IsAverage ? JudgeAverage(recognition, results)
             : recognition.IsPrimeTest ? JudgePrimeTest(recognition, results)
+            : recognition.IsParityTest ? JudgeParityTest(recognition, results)
             : recognition.IsLeapYearTest ? JudgeLeapYearTest(recognition, results)
             : recognition.IsFactorial ? JudgeFactorial(recognition, results)
             : recognition.IsFibonacci ? JudgeFibonacci(recognition, results)
@@ -356,7 +381,7 @@ public static partial class AlgorithmTrial
                 return Broken($"Called with {list}, {name} gave back {Show(sorted)}, which is not in order - in order it is {Show(expected)}");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - empty, of one item, in order, in reverse order, with repeats and below zero - " +
+        return ($"Called with {results.Count} lists of Axiom's own - empty, of one item, in order, in reverse order, with repeats and below zero - " +
                 $"it gave each back {(direction == -1 ? "largest first" : "in order")}, with the same items.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -395,7 +420,7 @@ public static partial class AlgorithmTrial
                   $"and {list[firstOutOfOrder.Value]} {outOfOrder} {list[firstOutOfOrder.Value + 1]} is what its own test calls out of order");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - empty, of one item, in order, and out of order at the start, in the middle and " +
+        return ($"Called with {results.Count} lists of Axiom's own - empty, of one item, in order, and out of order at the start, in the middle and " +
                 "at the very end - it said which were in order by its own test, every one right.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -432,7 +457,7 @@ public static partial class AlgorithmTrial
                 : $"Called with {Written(word)}, {name} gave {gave} - but {Written(word)} backwards is {Written(backwards)}, so it is not a palindrome");
         }
 
-        return ($"Called with {results.Count} words of FixFinder's own - of one letter up to seven, palindromes of odd and even lengths, and words " +
+        return ($"Called with {results.Count} words of Axiom's own - of one letter up to seven, palindromes of odd and even lengths, and words " +
                 "that differ at their ends or only in towards the middle - it said which were palindromes, every one right.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -493,7 +518,7 @@ public static partial class AlgorithmTrial
             return Broken($"Called with {list}, {name} {what} - reversed, it is {Show(reversed)}");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - empty, of one item, of odd and even lengths, with repeats and below zero - " +
+        return ($"Called with {results.Count} lists of Axiom's own - empty, of one item, of odd and even lengths, with repeats and below zero - " +
                 "it gave each back in the opposite order.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -515,10 +540,42 @@ public static partial class AlgorithmTrial
             if (given != wanted) return Broken($"Called with {list}, {name} gave {given} - but the {which} item is {wanted}");
         }
 
-        return ($"Called with {results.Count} lists of FixFinder's own - of one item, in order, in reverse order, all below zero, all above zero " +
+        return ($"Called with {results.Count} lists of Axiom's own - of one item, in order, in reverse order, all below zero, all above zero " +
                 $"and with repeats - it gave the {which} item of each.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
+    }
+
+    /// <summary>
+    /// Whether each list's answer was its average - its items added up and divided by how many there are - and the first
+    /// that was not, saying so when what came back was the items added up, or the average with its fraction dropped.
+    /// </summary>
+    private static (string? Said, string? Broken) JudgeAverage(AlgorithmSeen recognition, IReadOnlyList<Result> results)
+    {
+        var name = $"`{recognition.Function}`";
+        foreach (var result in results)
+        {
+            var list = Show(result.Trial.List);
+            var total = result.Trial.List.Sum(item => (long)item);
+            var average = (double)total / result.Trial.List.Length;
+            var wrappedTotal = unchecked((int)total);
+            if (result.Error is { } error) return Broken($"Called with {list}, {name} stopped with {error}");
+            if (result.Returned is not { ValueKind: JsonValueKind.Number } returned || !returned.TryGetDouble(out var given)) return (null, null);
+            if (Math.Abs(given - average) <= 1e-9) continue;
+
+            var whatItIs = given == total ? " - the items added up, not divided by how many there are"
+                : given == Math.Floor(average) ? " - the average with its fraction dropped"
+                : wrappedTotal != total && Math.Abs(given - (double)wrappedTotal / result.Trial.List.Length) <= 1e-9
+                    ? $" - its total went past the largest an int holds, {Number(int.MaxValue)}, and wrapped round to {Number(wrappedTotal)}"
+                : "";
+            return Broken($"Called with {list}, {name} gave {Number(given)}{whatItIs} - but the average of {list} is {Number(average)}");
+        }
+
+        return ($"Called with {results.Count} lists of Axiom's own - of one item and more, with averages with a fraction and without, below " +
+                "zero, and one holding the largest int - it gave the average of each.", null);
+
+        static (string?, string?) Broken(string what) => (what + ".", what);
+        static string Number(double value) => value.ToString("0.############", System.Globalization.CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -545,6 +602,41 @@ public static partial class AlgorithmTrial
         }
 
         return ($"Called with every number from 0 to {HighestNumberTried}, it said which were prime and which were not, every one right.", null);
+
+        static (string?, string?) Broken(string what) => (what + ".", what);
+    }
+
+    /// <summary>
+    /// Whether each number's answer was whether it is even, or odd - whether 2 divides it exactly - and the first that was
+    /// not; for a number below zero in a language whose remainder of one is below zero too, what that remainder is.
+    /// </summary>
+    private static (string? Said, string? Broken) JudgeParityTest(AlgorithmSeen recognition, IReadOnlyList<Result> results)
+    {
+        var name = $"`{recognition.Function}`";
+        var even = recognition.Algorithm == AlgorithmRecognition.EvenTest;
+        var language = Path.GetExtension(recognition.File).ToLowerInvariant() switch
+        {
+            ".java" => "Java",
+            ".js" or ".cjs" => "JavaScript",
+            _ => null,
+        };
+
+        foreach (var result in results)
+        {
+            var number = result.Trial.Number!.Value;
+            if (result.Error is { } error) return Broken($"Called with {number}, {name} stopped with {error}");
+            if (result.Returned is not { ValueKind: JsonValueKind.True or JsonValueKind.False } returned) return (null, null);
+
+            var isEven = number % 2 == 0;
+            var saidYes = returned.ValueKind == JsonValueKind.True;
+            if (saidYes == (even ? isEven : !isEven)) continue;
+
+            var gave = AsWritten(returned, recognition.File);
+            var remainder = number < 0 && !isEven && language is not null ? $", and in {language} {number} % 2 is {number % 2}, not 1" : "";
+            return Broken($"Called with {number}, {name} gave {gave} - but {number} is {(isEven ? "even" : "odd")}{remainder}");
+        }
+
+        return ($"Called with every number from 0 to 10 and from -1 to -5, it said which were {(even ? "even" : "odd")} and which were not, every one right.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
     }
@@ -717,7 +809,7 @@ public static partial class AlgorithmTrial
         }
 
         var lists = trials.Select(trial => trial.List).Distinct().Count();
-        return ($"Called with {lists} lists{(ascending ? "" : " in reverse order")} of FixFinder's own and {results.Count} values, each in them or not, " +
+        return ($"Called with {lists} lists{(ascending ? "" : " in reverse order")} of Axiom's own and {results.Count} values, each in them or not, " +
                 "it found every one that was there and none that was not.", null);
 
         static (string?, string?) Broken(string what) => (what + ".", what);
@@ -734,6 +826,8 @@ public static partial class AlgorithmTrial
             : recognition.IsMerge ? "algorithm-merge-wrong"
             : recognition.IsInOrderTest ? "algorithm-in-order-wrong"
             : recognition.IsPalindromeTest ? "algorithm-palindrome-wrong"
+            : recognition.IsAverage ? "algorithm-average-wrong"
+            : recognition.IsParityTest ? "algorithm-parity-wrong"
             : recognition.IsUndoingPair ? "algorithm-round-trip-wrong" : "algorithm-search-wrong";
         var guide = Guidebook.For(recognition.File, FindingKind.Logic, rule);
         return new Finding
@@ -754,12 +848,14 @@ public static partial class AlgorithmTrial
                 : recognition.IsMerge ? $"`{recognition.Function}` does not merge every pair of lists"
                 : recognition.IsInOrderTest ? $"`{recognition.Function}` does not say rightly which lists are in order"
                 : recognition.IsPalindromeTest ? $"`{recognition.Function}` does not say rightly which words are palindromes"
+                : recognition.IsAverage ? $"`{recognition.Function}` does not give back the average of every list"
+                : recognition.IsParityTest ? $"`{recognition.Function}` does not say rightly which numbers are {(recognition.Algorithm == AlgorithmRecognition.EvenTest ? "even" : "odd")}"
                 : recognition.IsUndoingPair ? $"`{recognition.Function}` and `{recognition.UndoneBy}` do not undo each other"
                 : $"`{recognition.Function}` does not find every value",
             Explanation = $"`{recognition.Function}` looks like {recognition.Algorithm}. {broken}. {guide.Explanation}",
             Found = broken + ".",
             WhyItMatters = guide.WhyItMatters,
-            SuggestedFix = guide.SuggestedFix,
+            SuggestedFix = FindingFactory.LineThenFix(recognition.Line, SourceFile.Read(recognition.File)?.Line(recognition.Line), guide.SuggestedFix),
             CorrectedExample = guide.Example,
             RuleId = rule,
             Family = rule,
@@ -824,7 +920,15 @@ public static partial class AlgorithmTrial
     /// program's own name, and what it printed for each trial; null for a file that cannot be copied so - an ES module.
     /// </summary>
     private static async Task<IReadOnlyList<Result>?> RunJavaScriptCopyAsync(string chosenFile, string calls, IReadOnlyList<Trial> trials,
-        IrProgram program, string node, CancellationToken cancellationToken)
+        IrProgram program, string node, CancellationToken cancellationToken) =>
+        await RanJavaScriptCopyAsync(chosenFile, calls, program, node, cancellationToken) is { } ran ? Results(ran, trials) : null;
+
+    /// <summary>
+    /// A copy of a JavaScript file's definitions alone with <paramref name="calls"/> at its end, compiled by Node under the
+    /// program's own name, and the run; null for a file that cannot be copied so - an ES module - or a copy not made.
+    /// </summary>
+    private static async Task<TargetRunResult?> RanJavaScriptCopyAsync(string chosenFile, string calls, IrProgram program, string node,
+        CancellationToken cancellationToken)
     {
         var file = Path.GetFullPath(chosenFile);
         if (await JavaScriptConfirmation.DefinitionsOfAsync(file, program, cancellationToken) is not { } kept) return null;
@@ -837,7 +941,7 @@ public static partial class AlgorithmTrial
             await File.WriteAllTextAsync(copy, string.Join("\n", kept) + "\n" + calls, new UTF8Encoding(false), cancellationToken);
             await File.WriteAllTextAsync(Path.Combine(folder, LoaderFile), JavaScriptConfirmation.Loader, new UTF8Encoding(false), cancellationToken);
 
-            var ran = await new TargetRunner().RunAsync(new TargetSpec
+            return await new TargetRunner().RunAsync(new TargetSpec
             {
                 ExecutablePath = node,
                 Arguments = $"\"{Path.Combine(folder, LoaderFile)}\" \"{file}\" \"{copy}\"",
@@ -845,8 +949,6 @@ public static partial class AlgorithmTrial
                 Timeout = JavaScriptTimeout,
                 StandardInput = "",
             }, cancellationToken);
-
-            return Results(ran, trials);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -978,6 +1080,8 @@ public static partial class AlgorithmTrial
                 return written.append("]").toString();
             }
             if (value instanceof Boolean || value instanceof Integer || value instanceof Long || value instanceof Short || value instanceof Byte) return value.toString();
+            if ((value instanceof Double || value instanceof Float) && !Double.isNaN(((Number) value).doubleValue()) && !Double.isInfinite(((Number) value).doubleValue()))
+                return value.toString();
             if (value instanceof int[]) {
                 StringBuilder written = new StringBuilder("[");
                 int[] items = (int[]) value;

@@ -28,9 +28,9 @@ public static class CommandLine
     public const int CouldNotCheck = 2;
 
     public const string Usage = """
-        fixfinder - check a program's syntax and logic, and print what is wrong with it
+        axiom - check a program's syntax and logic, and print what is wrong with it
 
-        usage: fixfinder <file> [options]
+        usage: axiom <file> [options]
 
           --format msbuild|gcc|json   msbuild (the default) is read by Visual Studio, Rider and
                                       VS Code's $msCompile; gcc suits most other tools
@@ -45,8 +45,11 @@ public static class CommandLine
                                       package.json, go.mod or pubspec.yaml names that are not
                                       here are downloaded first (default: your setting, else
                                       never); ask needs someone at the terminal to answer
+          --depth quick|standard|deep quick reads the code without building or running it;
+                                      deep runs 4 times as many failing inputs and fixes as
+                                      standard (default: your setting, else standard)
 
-        The program is compiled and run, exactly as the FixFinder window does it.
+        At standard or deep, the program is compiled and run, exactly as the Axiom window does it.
         Exit code: 0 nothing wrong, 1 at least one error, 2 it could not be checked.
         """;
 
@@ -61,8 +64,8 @@ public static class CommandLine
 
         if (asked.Problem is { } problem)
         {
-            await errors.WriteLineAsync($"fixfinder: {problem}");
-            await errors.WriteLineAsync("Run fixfinder --help for how to use it.");
+            await errors.WriteLineAsync($"axiom: {problem}");
+            await errors.WriteLineAsync("Run axiom --help for how to use it.");
             return CouldNotCheck;
         }
 
@@ -75,7 +78,7 @@ public static class CommandLine
 
         try
         {
-            return await CheckAsync(asked, asked.Restore ?? preferences.RestoreLibraries, output, errors, cancellationToken);
+            return await CheckAsync(asked, asked.Restore ?? preferences.RestoreLibraries, asked.Depth ?? preferences.Depth, output, errors, cancellationToken);
         }
         finally
         {
@@ -84,11 +87,13 @@ public static class CommandLine
     }
 
     private static async Task<int> CheckAsync(
-        Asked asked, RestoreChoice restore, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+        Asked asked, RestoreChoice restore, CheckDepth depth, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
     {
         // Before the program is set up to run, as a restore can make the environment it runs in. An editor running this has
-        // nobody at the terminal to answer a question, so nothing is downloaded when it would have to be asked.
-        var libraries = restore == RestoreChoice.Ask && Console.IsInputRedirected
+        // nobody at the terminal to answer a question, so nothing is downloaded when it would have to be asked. A quick check
+        // builds and runs nothing, so the libraries it would need are left as they are.
+        var libraries = depth == CheckDepth.Quick ? null
+            : restore == RestoreChoice.Ask && Console.IsInputRedirected
             ? (await LibraryRestore.PlanForAsync(asked.File!, cancellationToken))?.UnansweredNote
             : await LibraryRestore.PrepareAsync(asked.File!, restore, plan => AskAtTheTerminalAsync(plan, errors),
                 plan => errors.WriteLine($"restoring: {string.Join(" && ", plan.Steps.Select(step => step.Shown))}"), cancellationToken);
@@ -96,7 +101,7 @@ public static class CommandLine
         var launch = TargetFactory.FromFile(asked.File!);
         if (!launch.Ok)
         {
-            await errors.WriteLineAsync($"fixfinder: {launch.Problem}");
+            await errors.WriteLineAsync($"axiom: {launch.Problem}");
             return CouldNotCheck;
         }
 
@@ -108,9 +113,13 @@ public static class CommandLine
             Language = asked.Language ?? CodeLanguage.Of(asked.File!) ?? CodeLanguage.Any,
             Expected = expected is { IsEmpty: false } ? expected : null,
             NotesFirst = libraries is null ? [] : [libraries],
+            Limits = CheckLimits.For(depth),
         };
 
-        var report = await checker.CheckAsync(launch, cancellationToken);
+        // A quick check reads the code as it was saved, and builds and runs nothing.
+        var report = depth == CheckDepth.Quick
+            ? await checker.CheckCodeAsync(launch, cancellationToken)
+            : await checker.CheckAsync(launch, cancellationToken);
 
         foreach (var note in report.Notes) await errors.WriteLineAsync($"note: {note}");
         foreach (var tried in report.Tried)
@@ -118,16 +127,41 @@ public static class CommandLine
                                         (tried.StoppedWith is { } stopped ? $" and stopped with {stopped}" : ""));
         foreach (var seen in report.Recognised)
             await errors.WriteLineAsync($"algorithm: {Path.GetFileName(seen.File)}:{seen.Line}: {seen.Said}" + (seen.Tried is { } tried ? $" {tried}" : ""));
+        if (report.Size is { } size) await errors.WriteLineAsync($"size: {SizeSaid(size)}");
         foreach (var uses in report.FileMap) await errors.WriteLineAsync($"uses: {uses}");
+        foreach (var complex in report.Complexity) await errors.WriteLineAsync($"complexity: {complex}");
+        foreach (var whatIf in report.WhatIf) await errors.WriteLineAsync($"what if: {whatIf}");
+        foreach (var proof in report.Proofs) await errors.WriteLineAsync($"property: {Path.GetFileName(proof.Span.File)}:{proof.Span.Line}: {proof.Said}");
+        foreach (var relied in report.ReliedOn) await errors.WriteLineAsync($"relied on: {relied}");
+        foreach (var changed in report.OftenChanged) await errors.WriteLineAsync($"changed: {changed}");
+        foreach (var critical in report.Criticality) await errors.WriteLineAsync($"critical: {critical}");
+        if (report.CriticalityOutOf is { } outOf) await errors.WriteLineAsync($"critical: {outOf}");
+        foreach (var file in report.CriticalityByFile) await errors.WriteLineAsync($"critical file: {file}");
+        foreach (var file in report.CriticalityMap) await errors.WriteLineAsync($"critical map: {file.Said}");
+        foreach (var suspicious in report.Suspicion) await errors.WriteLineAsync($"suspicion: {suspicious}");
+        foreach (var escalated in report.Escalation) await errors.WriteLineAsync($"escalation: {escalated}");
+        foreach (var changed in report.VisualChanges) await errors.WriteLineAsync($"visual change: {changed}");
+        foreach (var prioritised in report.Priority) await errors.WriteLineAsync($"priority: {prioritised}");
+        if (report.PriorityOutOf is { } priorityOutOf) await errors.WriteLineAsync($"priority: {priorityOutOf}");
+        if (report.HistoricalRisk is { } historicalRisk) await errors.WriteLineAsync($"historical risk: {historicalRisk}");
+        foreach (var looked in report.Coverage.LookedFor) await errors.WriteLineAsync($"looked for: {looked}");
+        foreach (var notLooked in report.Coverage.NotLookedFor) await errors.WriteLineAsync($"not looked for: {notLooked}");
+        var register = EvidenceRegister.Of(report.Findings, report.Recognised, report.Tried);
+        foreach (var seen in register.Observations) await errors.WriteLineAsync($"evidence: {Reporting.FindingText.Observed(seen)}");
+        foreach (var finding in report.Findings)
+        {
+            foreach (var brought in Reporting.FindingText.WhatTheFixBrings(finding))
+                await errors.WriteLineAsync($"fix brings: {Path.GetFileName(finding.File)}:{finding.Line}: {brought}");
+        }
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
         await errors.WriteLineAsync($"logic:  {report.LogicSummary}");
-        await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings).Said}");
+        await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings, asked.File).Said}");
 
         if (asked.HtmlReport is { } html && !await SaveReportAsync(html, asked, launch, report, errors)) return CouldNotCheck;
 
         if (asked.Format == DiagnosticFormat.Json)
         {
-            await output.WriteLineAsync(DiagnosticLines.Json(report.Findings));
+            await output.WriteLineAsync(DiagnosticLines.Json(report.Findings, register));
         }
         else
         {
@@ -155,7 +189,23 @@ public static class CommandLine
             Tried = report.Tried,
             Recognised = report.Recognised,
             FileMap = report.FileMap,
-            Health = Reporting.HealthScore.Of(report.Findings).Said,
+            WhatIf = report.WhatIf,
+            Proofs = report.Proofs,
+            Complexity = report.Complexity,
+            Coverage = report.Coverage,
+            ReliedOn = report.ReliedOn,
+            OftenChanged = report.OftenChanged,
+            Criticality = report.Criticality,
+            CriticalityOutOf = report.CriticalityOutOf,
+            CriticalityByFile = report.CriticalityByFile,
+            CriticalityMap = report.CriticalityMap,
+            Suspicion = report.Suspicion,
+            Escalation = report.Escalation,
+            VisualChanges = report.VisualChanges,
+            Priority = report.Priority,
+            PriorityOutOf = report.PriorityOutOf,
+            HistoricalRisk = report.HistoricalRisk,
+            Health = Reporting.HealthScore.Of(report.Findings, asked.File).Said,
             Findings = report.Findings,
             Output = report.Run?.Run is { } run ? [.. run.Lines.Select(line => line.DisplayLine)] : [],
         };
@@ -168,9 +218,20 @@ public static class CommandLine
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            await errors.WriteLineAsync($"fixfinder: the report could not be saved to {path}: {ex.Message}");
+            await errors.WriteLineAsync($"axiom: the report could not be saved to {path}: {ex.Message}");
             return false;
         }
+    }
+
+    /// <summary>"2 files, 140 lines, 3 classes, 12 functions" - the classes and functions left out where they were not counted.</summary>
+    private static string SizeSaid(ProgramSize size)
+    {
+        static string Counted(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
+
+        var parts = new List<string> { Counted(size.Files, "file", "files"), Counted(size.Lines, "line", "lines") };
+        if (size.Classes is { } classes) parts.Add(Counted(classes, "class", "classes"));
+        if (size.Functions is { } functions) parts.Add(Counted(functions, "function", "functions"));
+        return string.Join(", ", parts);
     }
 
     /// <summary>Asks on the terminal before anything is downloaded, and reads the answer: only y or yes restores.</summary>
@@ -192,6 +253,9 @@ public static class CommandLine
 
         /// <summary>Whether the project's libraries are restored first, when asked for on the command line.</summary>
         public RestoreChoice? Restore { get; init; }
+
+        /// <summary>How far the check goes, when asked for on the command line.</summary>
+        public CheckDepth? Depth { get; init; }
     }
 
     /// <summary>The command line read, or null when it asked for help rather than a check.</summary>
@@ -202,6 +266,7 @@ public static class CommandLine
         string? file = null, expect = null, html = null;
         TimeSpan? timeLimit = null;
         RestoreChoice? restore = null;
+        CheckDepth? depth = null;
         var format = DiagnosticFormat.MsBuild;
         CodeLanguage? language = null;
 
@@ -230,7 +295,7 @@ public static class CommandLine
 
                 case "--language":
                     language = Named(value);
-                    if (language is null) return Refused($"FixFinder does not check a language called '{value}'");
+                    if (language is null) return Refused($"Axiom does not check a language called '{value}'");
                     break;
 
                 case "--expect":
@@ -258,12 +323,21 @@ public static class CommandLine
                     if (restore is null) return Refused($"'{value}' is not a way to restore libraries - use never, ask or auto");
                     break;
 
+                case "--depth":
+                    if (!Enum.TryParse<CheckDepth>(value, ignoreCase: true, out var asked) || !Enum.IsDefined(asked) || int.TryParse(value, out _))
+                        return Refused($"'{value}' is not a depth of check - use quick, standard or deep");
+                    depth = asked;
+                    break;
+
                 default:
                     return Refused($"there is no option called {arg}");
             }
         }
 
-        return file is null ? Refused("no program was named") : new Asked(Path.GetFullPath(file), format, language, expect, null) { HtmlReport = html, TimeLimit = timeLimit, Restore = restore };
+        return file is null ? Refused("no program was named") : new Asked(Path.GetFullPath(file), format, language, expect, null)
+        {
+            HtmlReport = html, TimeLimit = timeLimit, Restore = restore, Depth = depth,
+        };
     }
 
     /// <summary>A language by the name somebody would type for it.</summary>

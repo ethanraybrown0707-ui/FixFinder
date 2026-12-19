@@ -101,6 +101,11 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public bool HasPath => FindingLayout.Path(Finding).Count > 0;
 
+    /// <summary>What calls the function this finding is in, nearest first, from the calls the code makes plainly.</summary>
+    public IReadOnlyList<string> CalledBy => Finding.CalledBy;
+
+    public bool HasCalledBy => Finding.CalledBy.Count > 0;
+
     /// <summary>Why the line it stopped on ran: each if, elif, else and while around it, and what its condition read then.</summary>
     public IReadOnlyList<string> WhyThisLineRan => FindingLayout.WhyThisLineRan(Finding);
 
@@ -345,24 +350,39 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public string ConfirmationText => FindingText.Confirmation(Finding) ?? "";
 
+    public bool HasContested => Finding.Contested is not null;
+
+    /// <summary>The ids of the evidence the finding rests on, in the report's Evidence - or that it rests on its code alone.</summary>
+    public string RestsOnText { get; init; } = FindingText.RestsOnNothingThatRan;
+
+    public string ContestedText => FindingText.Contested(Finding) ?? "";
+
+    /// <summary>How far an analysis's finding has been shown: reproduced, rejected, symbolically demonstrated or unverified.</summary>
+    public string DemonstratedText => FindingText.Demonstrated(Finding) ?? "";
+
+    public bool HasDemonstrated => DemonstratedText.Length > 0;
+
+    /// <summary>The order of two threads' steps that loses an update, a step a line.</summary>
+    public string ScheduleText => string.Join("\n", FindingText.Schedule(Finding));
+
+    public bool HasSchedule => ScheduleText.Length > 0;
+
     /// <summary>What the proposed fix changes in what the program does, from comparing it with the original path by path.</summary>
     public IReadOnlyList<string> FixChanges => Finding.FixChanges ?? [];
 
     public bool HasFixChanges => FixChanges.Count > 0;
 
-    /// <summary>The idea this finding is an example of, which FixFinder Learn teaches.</summary>
+    /// <summary>What the fix was measured to bring, made in a copy and its file read again: new problems, and changes in complexity.</summary>
+    public IReadOnlyList<string> FixBrings { get; } = FindingText.WhatTheFixBrings(finding);
+
+    public bool HasFixBrings => FixBrings.Count > 0;
+
+    /// <summary>The idea this finding is an example of.</summary>
     public Concept Concept { get; } = ConceptMap.Of(finding);
 
     public string IdeaTitle => $"The idea behind it: {Concept.Title}";
 
     public string Idea => Concept.Idea;
-
-    /// <summary>The code that opens this problem in FixFinder Learn, or null for a file of no language it teaches.</summary>
-    public ProblemCode? ProblemCode { get; } = ProblemStore.CodeFor(finding);
-
-    public bool HasProblemCode => ProblemCode is not null;
-
-    public string ProblemCodeText => ProblemCode?.Text ?? "";
 
     /// <summary>The card as text, in the order the card reads: summary, cause, most likely fix, the change, why, then learn more.</summary>
     public string AsText()
@@ -373,6 +393,7 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
         if (HasFoundBy) lines.Add(FoundByText);
         if (HasWitness) lines.Add(WitnessText);
         if (HasConfirmation) lines.Add(ConfirmationText);
+        if (HasContested) lines.Add(ContestedText);
 
         lines.Add("");
         lines.Add($"Cause: {Cause}");
@@ -401,10 +422,17 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
             lines.AddRange(FixChanges.Select(change => "    " + change));
         }
 
+        if (HasFixBrings)
+        {
+            lines.Add("What the fix brings:");
+            lines.AddRange(FixBrings.Select(brought => "    " + brought));
+        }
+
         if (HasCheck) lines.Add($"Checked: {CheckedText}");
 
-        lines.Add("Why FixFinder thinks this:");
+        lines.Add("Why Axiom thinks this:");
         lines.AddRange(Reasons.Select(reason => $"    {reason.Mark} {reason.Text}"));
+        lines.Add(RestsOnText);
 
         if (HasTimeline)
         {
@@ -420,6 +448,12 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
         {
             lines.Add("The lines that decide it:");
             lines.AddRange(SliceCode.Split('\n').Select(line => "    " + line));
+        }
+
+        if (HasCalledBy)
+        {
+            lines.Add("What calls it:");
+            lines.AddRange(CalledBy.Select(caller => "    " + caller));
         }
 
         lines.Add("Learn more:");
@@ -443,7 +477,7 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
             lines.AddRange(Words.Select(word => $"    {word.Word} - {word.Meaning}"));
         }
 
-        lines.Add($"The idea behind it: {Concept.Title}" + (HasProblemCode ? $" - problem code {ProblemCodeText}, for FixFinder Learn" : ""));
+        lines.Add($"The idea behind it: {Concept.Title}");
         lines.Add($"Next time: {NextTime}");
 
         return string.Join(Environment.NewLine, lines);

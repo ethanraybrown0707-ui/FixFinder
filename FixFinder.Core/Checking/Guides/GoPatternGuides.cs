@@ -15,7 +15,8 @@ internal static class GoPatternGuides
             "2. A loop that keeps going while i <= len(xs) takes one step more than that, and on its last step xs[i] asks for a " +
             "position that is not there.",
             "The last pass stops the program with a panic, index out of range - after the earlier passes have already run.",
-            "Stop while i is still less than the length - i < len(xs) - or loop with range, which gives exactly the positions there are.",
+            "Stop while the position is still less than the length - < len() - or loop with range, which gives exactly the positions " +
+            "there are.",
             """
             package main
 
@@ -57,7 +58,7 @@ internal static class GoPatternGuides
             "around the division comes too late - it turns the 1 into 1.0, as the fraction is already gone. Turning each number " +
             "into a float64 first makes the division a decimal one.",
             "Averages and percentages come out rounded down to a whole number, with no error to say so.",
-            "Make each number a float64 before dividing: float64(total) / float64(count).",
+            "Make each number a float64 before dividing, with float64() round each.",
             """
             package main
 
@@ -75,7 +76,7 @@ internal static class GoPatternGuides
             "for i, mark := range marks gives mark a copy of each item in turn. Giving mark a new value changes the copy, not the " +
             "item in marks - so when nothing after uses mark, the line has no effect at all. marks[i] is the item itself.",
             "The slice is just as it was after the loop, so everything that uses it afterwards works with the old values.",
-            "Give the new value to the item itself: marks[i] = mark + 5, naming the position in the loop if it has none.",
+            "Give the new value to the item itself, at its position in the slice, naming the position in the loop if it has none.",
             """
             package main
 
@@ -95,7 +96,7 @@ internal static class GoPatternGuides
             "when the text was not a number. Writing _ for the error throws it away. For text such as \"forty-two\" the number is " +
             "then 0, and the program carries on with it as if it had been typed.",
             "Text that is not a number is quietly treated as 0 - or false, for strconv.ParseBool - so the program gives wrong answers instead of saying what was wrong.",
-            "Keep the error and check it: if err != nil, say what was wrong, and do not use the number.",
+            "Keep the error and check it is not nil: say what was wrong, and do not use the number.",
             """
             package main
 
@@ -120,7 +121,7 @@ internal static class GoPatternGuides
             "change the text they are given - they give back a new, changed copy. A line that calls one and keeps nothing changes " +
             "nothing: the text is just as it was on the next line.",
             "The change never happens, so the lines after it go on using the text as it was.",
-            "Keep the copy: give it back to the variable - name = strings.ToUpper(name) - or to a new one.",
+            "Keep the copy: give it back to the variable, or to a new one.",
             """
             package main
 
@@ -158,7 +159,7 @@ internal static class GoPatternGuides
             "In maths side^2 means side squared, but in Go ^ is exclusive or: it compares two whole numbers bit by bit " +
             "and keeps the bits that differ. 5 is 101 in binary and 2 is 010, so 5 ^ 2 is 111 - which is 7, not 25.",
             "The program runs and works out a number - just the wrong one - and neither Go nor go vet says anything of it.",
-            "Multiply the number by itself: side * side. For a decimal power, math.Pow works with float64s.",
+            "Multiply the number by itself. For a decimal power, math.Pow works with float64s.",
             """
             package main
 
@@ -174,7 +175,7 @@ internal static class GoPatternGuides
             "ReadString('\\n') reads up to the newline from pressing Enter, and gives back the line with that newline still on the end: " +
             "typing yes gives \"yes\\n\". Compared with \"yes\", it is not equal.",
             "The comparison is false whatever was typed, so the program takes the other branch every time.",
-            "Trim the line as it is read: answer = strings.TrimSpace(answer).",
+            "Trim the line as it is read, with strings.TrimSpace.",
             """
             package main
 
@@ -193,7 +194,7 @@ internal static class GoPatternGuides
             "range over a slice gives two values each time round: the position, and the item at it. With one variable, that variable is " +
             "the position - 0, 1, 2 - not the item, so for mark := range marks makes mark a position.",
             "The loop works with positions where it means items, with no error: the total of 70, 80 and 90 comes out as 3.",
-            "Take the item as range's second variable, and leave the position unused with _: for _, mark := range marks.",
+            "Take the item as range's second variable, and leave the position unused with _ as the first.",
             """
             package main
 
@@ -214,7 +215,7 @@ internal static class GoPatternGuides
             "NaN is not equal to anything, not even itself, so value == math.NaN() is false even when value is NaN. " +
             "Neither go build nor go vet says anything of it.",
             "A comparison with == is always false, and with != always true, so a value that is NaN is never noticed.",
-            "Test with math.IsNaN(value).",
+            "Test with math.IsNaN().",
             """
             package main
 
@@ -236,8 +237,8 @@ internal static class GoPatternGuides
             "an item through either name - marks[0] = 100 - shows in the other. Neither go build nor go vet says " +
             "anything of it.",
             "The second name does not keep the values the slice had: after marks[0] = 100, backup prints [100 80 90].",
-            "Make a copy: backup := append([]int{}, marks...) makes a new slice with the same items, and a change to " +
-            "one no longer shows in the other.",
+            "Make a copy by appending to an empty slice of the same type, with ... after the slice copied: that makes a new slice with " +
+            "the same items, and a change to one no longer shows in the other.",
             """
             package main
 
@@ -255,7 +256,7 @@ internal static class GoPatternGuides
             "In Go, / of two whole numbers gives a whole number - the part below 1 is thrown away. In score / total * 100 the " +
             "division comes first, so for 45 out of 60 it is 0, and 0 * 100 is 0.",
             "Every score below the total comes out as 0%, and neither go build nor go vet says anything of it.",
-            "Multiply first - score * 100 / total - so only the last division drops a fraction: 45 * 100 / 60 is 75.",
+            "Multiply by 100 first, then divide, so only the last division drops a fraction: 45 * 100 / 60 is 75.",
             """
             package main
 
@@ -272,7 +273,7 @@ internal static class GoPatternGuides
             "In Go, / of two whole numbers gives a whole number, so 1/2 is 0. math.Pow(side, 1/2) is therefore side to the power 0, " +
             "which is 1 whatever side is - not its square root.",
             "The program works out 1 instead of the root, and neither go build nor go vet says anything of it.",
-            "Write the top of the fraction as a decimal - math.Pow(side, 1.0/2) - or use math.Sqrt(side).",
+            "Write the top of the fraction as a decimal - 1.0/2 - or use math.Sqrt.",
             """
             package main
 
@@ -307,7 +308,7 @@ internal static class GoPatternGuides
             "total becomes mark itself, and what it held is lost. += adds to what is already there - and =- the same way gives total " +
             "-mark, where -= takes away.",
             "A running total ends as the last value given - 10, not 15, for 5 and 10 - and neither the compiler nor go vet says anything.",
-            "Write += to add, or -= to take away: total += mark.",
+            "Write += to add, or -= to take away - the sign before the =.",
             """
             package main
 
@@ -326,7 +327,7 @@ internal static class GoPatternGuides
             "% gives what is left over after dividing, and it keeps the sign of the number divided: 7 % 2 is 1, but -7 % 2 is -1. So " +
             "n%2 == 1 is true only for odd numbers above 0 - a negative odd number leaves -1, and is taken for even.",
             "The program is right until it meets a negative odd number, which it treats as even, with nothing from go vet.",
-            "Ask whether anything is left over: n%2 != 0 is true for every odd number, negative or not.",
+            "Ask whether anything is left over: %2 != 0 is true for every odd number, negative or not.",
             """
             package main
 
@@ -345,7 +346,7 @@ internal static class GoPatternGuides
             "would be written: 2006 is the year, 01 the month, 02 the day, 15 the hour, 04 the minutes and 05 the seconds. Letters are " +
             "not part of it, so they are printed as they are: Format(\"YYYY-MM-DD\") prints YYYY-MM-DD.",
             "Every date prints as the same letters, with no error and nothing from go vet.",
-            "Write the layout as that moment would be written: when.Format(\"2006-01-02\").",
+            "Write the layout as that moment would be written: Format(\"2006-01-02\").",
             """
             package main
 
@@ -383,7 +384,8 @@ internal static class GoPatternGuides
             "copy copies only as many items as both slices have room for - the shorter length. A slice made with make([]int, 0), or " +
             "[]int{}, has length 0, so copy puts nothing in it.",
             "The copy stays empty, with no error and nothing from go vet.",
-            "Make the slice as long as what is copied: backup := make([]int, len(marks)) - or append: backup := append([]int(nil), marks...).",
+            "Make the slice as long as what is copied, with make and len() of the slice copied - or append to a nil slice, with ... " +
+            "after the slice copied.",
             """
             package main
 
@@ -401,7 +403,7 @@ internal static class GoPatternGuides
             "name[0] is a byte - the number that stands for the character - not a piece of text. fmt.Println prints numbers as numbers, " +
             "so \"hello\"[0] prints 104.",
             "The program prints numbers where it meant letters, with nothing from go vet.",
-            "Turn it back into text: string(name[0]) - or print it with %c in Printf.",
+            "Turn it back into text with string( ) - or print it with %c in Printf.",
             """
             package main
 
@@ -417,7 +419,7 @@ internal static class GoPatternGuides
             "A program ends when main returns - goroutines still running are stopped with it. A go statement starts the goroutine and " +
             "carries straight on, so if main has nothing left to do, it ends before the goroutine gets to run.",
             "The goroutine's work may never happen - its line was never printed - and go vet says nothing.",
-            "Wait for it: a sync.WaitGroup, with wg.Add(1) before go, wg.Done() when it finishes, and wg.Wait() in main.",
+            "Wait for it: a sync.WaitGroup, with Add(1) before go, Done() when it finishes, and Wait() in main.",
             """
             package main
 
@@ -441,7 +443,7 @@ internal static class GoPatternGuides
             "An if - else if chain takes the first branch whose test passes. If an earlier test lets through every value a later one " +
             "does - score >= 50 before score >= 70 - the later branch never gets a value.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and go vet says nothing.",
-            "Put the strictest test first: score >= 70, then score >= 50.",
+            "Put the strictest test first - for a ladder of >=, the highest first.",
             """
             package main
 
@@ -463,7 +465,7 @@ internal static class GoPatternGuides
             "go test runs the functions in a _test.go file named Test followed by a capital letter, taking a *testing.T - and no others. A " +
             "function named testAdd or checkAdd is never run.",
             "Whatever it checks is never checked, so the tests pass while the code is wrong, and go vet says nothing.",
-            "Name it Test and a capital letter: TestAdd.",
+            "Name it with Test and then a capital letter.",
             """
             package adder
 

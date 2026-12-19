@@ -72,14 +72,22 @@ public static class FindingLayout
     public static string Cause(Finding finding)
     {
         if (finding.Found is { Length: > 0 } found) return found;
-        if (finding.Error is { } error && Said(error) is { } said)
-        {
-            return finding.Kind == FindingKind.Syntax
-                ? $"The compiler refused the code {Where(finding)}: {said}"
-                : $"The program stopped {Where(finding)} with {said}";
-        }
+        return ErrorSeen(finding) ?? finding.Explanation;
+    }
 
-        return finding.Explanation;
+    /// <summary>
+    /// What the compiler or the run said of the finding, where and in the language's own words - "The program stopped on line
+    /// 10 with TypeError: ..." - or null when neither said anything readable of it. An error the program printed and carried
+    /// on past is said as that: "The program printed this on line 3, and carried on: ...".
+    /// </summary>
+    public static string? ErrorSeen(Finding finding)
+    {
+        if (finding.Error is not { } error || Said(error) is not { } said) return null;
+        if (finding.Kind == FindingKind.Syntax) return $"The compiler refused the code {Where(finding)}: {said}";
+
+        return finding.CarriedOn
+            ? $"The program printed this{(Where(finding) is { Length: > 0 } where ? " " + where : "")}, and carried on: {said}"
+            : $"The program stopped {Where(finding)} with {said}";
     }
 
     /// <summary>
@@ -131,21 +139,27 @@ public static class FindingLayout
         };
 
         // A change that only stops the failure is never more than possible, however well it ran: what should happen instead
-        // is the program writer's to decide.
-        return fix.OnlyStopsTheFailure && certainty.Level != Confidence.Possible
-            ? new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the change only stops the failure: what should happen instead is yours to decide")
+        // is the program writer's to decide. Nor is one for a failure a run given every value it was worked out for did not
+        // show: the code as it is went to its end with them too.
+        if (fix.OnlyStopsTheFailure && certainty.Level != Confidence.Possible)
+            return new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the change only stops the failure: what should happen instead is yours to decide");
+        return finding.Contested is not null && certainty.Level != Confidence.Possible
+            ? new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the code as it is went to its end too, given the values it was worked out to fail with")
             : certainty;
     }
 
     /// <summary>
     /// What FixFinder saw that makes it say so: what the run that traced the value recorded, or what stands behind the finding;
-    /// and how each stage of trying the fix went.
+    /// what goes against it - a run given every value it was worked out to fail with that went to its end; and how each stage
+    /// of trying the fix went.
     /// </summary>
     public static IReadOnlyList<Reason> WhyItThinksThis(Finding finding)
     {
         var reasons = finding.RootCause is { Evidence.Count: > 0 } cause
             ? cause.Evidence.Select(seen => new Reason(StageResult.Passed, seen)).ToList()
             : [new Reason(StageResult.Passed, Evidence.For(finding))];
+
+        if (finding.Contested is { } wentToItsEnd) reasons.Add(new Reason(StageResult.Failed, wentToItsEnd));
 
         if (finding.Fix is not null && finding.Verified.WasTested)
         {

@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Checking;
@@ -147,7 +148,7 @@ public class CommandLineTests : IDisposable
         var code = await CommandLine.RunAsync(args, output, errors);
 
         Assert.Equal(CommandLine.CouldNotCheck, code);
-        Assert.Contains("usage: fixfinder", errors.ToString(), StringComparison.Ordinal);
+        Assert.Contains("usage: axiom", errors.ToString(), StringComparison.Ordinal);
         Assert.Equal("", output.ToString());
     }
 
@@ -168,7 +169,7 @@ public class CommandLineTests : IDisposable
         var code = await CommandLine.RunAsync(args, output, errors);
 
         Assert.Equal(CommandLine.CouldNotCheck, code);
-        Assert.StartsWith("fixfinder: ", errors.ToString(), StringComparison.Ordinal);
+        Assert.StartsWith("axiom: ", errors.ToString(), StringComparison.Ordinal);
         Assert.Equal("", output.ToString());
     }
 
@@ -234,6 +235,30 @@ public class CommandLineTests : IDisposable
         Assert.Contains("syntax:", errors.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>What the check saw, listed under its ids where a person reads, and cited by id in the JSON an editor reads.</summary>
+    [Fact]
+    public async Task TheEvidenceIsListedAndEachFindingCitesItInTheJson()
+    {
+        if (PythonFrontend.FindInterpreter() is null) return;
+
+        var file = Path.Combine(_temp.Path, "share.py");
+        await File.WriteAllTextAsync(file, "def share(prize, winners):\n    return prize / winners\n\nprint(share(120, 0))\n");
+
+        var output = new StringWriter();
+        var errors = new StringWriter();
+
+        var code = await CommandLine.RunAsync([file, "--format", "json"], output, errors);
+
+        Assert.Equal(CommandLine.FoundErrors, code);
+        Assert.Contains("evidence: EV-1, the program's own run: The program stopped on line 2 with ZeroDivisionError: division by zero.", errors.ToString(),
+            StringComparison.Ordinal);
+
+        using var read = JsonDocument.Parse(output.ToString());
+        var crash = read.RootElement.EnumerateArray().First(finding => finding.GetProperty("line").GetInt32() == 2);
+        Assert.Equal("EV-1", crash.GetProperty("evidence")[0].GetProperty("id").GetString());
+        Assert.StartsWith("Rests on EV-1", crash.GetProperty("restsOn").GetString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("3601")]
@@ -287,7 +312,7 @@ public class CommandLineTests : IDisposable
         Assert.Contains($"report: saved to {page}", errors.ToString(), StringComparison.Ordinal);
 
         var html = await File.ReadAllTextAsync(page);
-        Assert.Contains("<title>FixFinder report - share.py</title>", html, StringComparison.Ordinal);
+        Assert.Contains("<title>Axiom report - share.py</title>", html, StringComparison.Ordinal);
         Assert.Contains("ZeroDivisionError", html, StringComparison.Ordinal);
         Assert.Contains("share.py  ·  line 2", html, StringComparison.Ordinal);
     }
@@ -306,5 +331,56 @@ public class CommandLineTests : IDisposable
 
         Assert.Equal(CommandLine.NothingWrong, code);
         Assert.Equal("", output.ToString().Trim());
+    }
+
+    /// <summary>
+    /// Axiom's messages hold × and → (a size such as 1920×1080, a health gain such as 84 → 100), and they reach a file as
+    /// UTF-8 bytes. The messages here are the ones printed for a value the command line does not take.
+    /// </summary>
+    [Theory]
+    [InlineData("--time-limit", "×")]
+    [InlineData("--restore", "→")]
+    public async Task AMessageHoldingSymbolsReachesTheOutputAsUtf8Bytes(string option, string value)
+    {
+        using var outputBytes = new MemoryStream();
+        using var errorBytes = new MemoryStream();
+
+        var code = await CommandLine.RunAsync(
+            [Path.Combine(_temp.Path, "marks.py"), option, value],
+            CommandLineOutput.Utf8Writer(outputBytes), CommandLineOutput.Utf8Writer(errorBytes));
+
+        Assert.Equal(CommandLine.CouldNotCheck, code);
+        var written = errorBytes.ToArray();
+        Assert.True(written.AsSpan().IndexOf(Encoding.UTF8.GetBytes(value)) >= 0, $"the UTF-8 bytes of '{value}' are not in the output");
+        Assert.Contains($"'{value}' is not", Encoding.UTF8.GetString(written), StringComparison.Ordinal);
+    }
+
+    /// <summary>Choosing the command line's output leaves the console's code page as it was, for the commands after it.</summary>
+    [Fact]
+    public void ChoosingTheOutputDoesNotChangeTheConsoleCodePage()
+    {
+        var before = Console.OutputEncoding.CodePage;
+
+        _ = CommandLineOutput.ForProcess();
+
+        Assert.Equal(before, Console.OutputEncoding.CodePage);
+    }
+
+    /// <summary>
+    /// A console that refuses the text - here, a handle that is not a console - hands it to the writer it falls back to,
+    /// unchanged, and everything after the refusal goes there too.
+    /// </summary>
+    [Fact]
+    public void TextTheConsoleRefusesGoesToTheFallbackWriterIntact()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+
+        var fallback = new StringWriter();
+        var writer = new ConsoleUnicodeWriter(IntPtr.Zero, fallback);
+
+        writer.WriteLine("desktop (1920×1080)");
+        writer.Write("Accessibility 84 → 100");
+
+        Assert.Equal("desktop (1920×1080)" + Environment.NewLine + "Accessibility 84 → 100", fallback.ToString());
     }
 }

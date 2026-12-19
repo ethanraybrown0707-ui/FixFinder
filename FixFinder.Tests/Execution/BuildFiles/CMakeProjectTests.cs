@@ -386,7 +386,7 @@ public class CMakeProjectTests : IDisposable
 
         Assert.True(program.IsATest);
         Assert.Equal("gnu++14", program.Standards[At("hello_test.cc")]);
-        Assert.Contains("it downloads googletest with FetchContent_Declare, which FixFinder never does", program.NotFollowed);
+        Assert.Contains("it downloads googletest with FetchContent_Declare, which Axiom never does", program.NotFollowed);
         Assert.Contains(program.NotFollowed, note => note.Contains("GTest::gtest_main", StringComparison.Ordinal));
     }
 

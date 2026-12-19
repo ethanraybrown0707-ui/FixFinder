@@ -63,6 +63,7 @@ public static class PerformanceChecks
 
             findings.AddRange(TextBuiltInALoop.In(program, function, source));
             findings.AddRange(FrontOfAListInALoop.In(program, function, source));
+            findings.AddRange(SortInALoop.In(program, function, source));
         }
 
         return findings
@@ -120,7 +121,7 @@ public static class PerformanceChecks
 
     private static string Message(Search search, Evidence what, Stmt loop, SourceText source, SourceLanguage language)
     {
-        var name = search.Collection.Identifier;
+        var name = IrText.AsWritten(search.Collection.Identifier);
         var code = source.Of(search.Whole.Span);
         var doing = code.Length is > 0 and <= 80 ? $"`{code}`" : $"the search of `{name}`";
 
@@ -139,7 +140,7 @@ public static class PerformanceChecks
         };
 
         return $"If `{name}` is {searched}, {doing} looks through it from the start on every pass of the loop that begins on line " +
-               $"{loop.Span.Line}, so the work grows with both. FixFinder cannot see what `{name}` is here; if it is {direct}, " +
+               $"{loop.Span.Line}, so the work grows with both. Axiom cannot see what `{name}` is here; if it is {direct}, " +
                "the search goes straight to the item and nothing needs to change";
     }
 
@@ -161,7 +162,7 @@ public static class PerformanceChecks
     /// Names the loop's own body assigns to or changes: given a new value, changed through one of their items, or
     /// added to and taken from. None of them is the same collection on every pass.
     /// </summary>
-    private static HashSet<string> ChangedIn(IReadOnlyList<Stmt> body)
+    internal static HashSet<string> ChangedIn(IReadOnlyList<Stmt> body)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
 

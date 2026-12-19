@@ -12,7 +12,7 @@ public sealed class FixFinderLogger : IDisposable
 
     public string FilePath { get; }
 
-    public FixFinderLogger(string toolName = "FixFinder", string? logDirectory = null)
+    public FixFinderLogger(string toolName = "Axiom", string? logDirectory = null)
     {
         var directory = logDirectory ?? Path.Combine(AppContext.BaseDirectory, "Logs");
         Directory.CreateDirectory(directory);

@@ -11,12 +11,16 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// <summary>
 /// Hybrid static and dynamic analysis: what the static checks predicted - this line fails when `values` is empty - is
 /// tried for real. The function, or for top-level code the whole program, is run under the probe with exactly those
-/// inputs. Only if it stops with the predicted error on the predicted line does the finding become certain, and the
-/// report then says what ran, the values at that moment and the lines it went through.
+/// inputs - and a parameter of the function they leave free, one the failing way does not turn on, given what the
+/// program's own call passes it, or 0. Only if it stops with the predicted error on the predicted line does the finding
+/// become certain, and the report then says what ran, each value it chose, the values at that moment and the lines it went
+/// through. A function called with every value the failing way turns on, and nothing chosen, that goes to its end without
+/// stopping is held against the finding instead - see <see cref="Contest"/>.
 /// </summary>
 public static partial class Confirmation
 {
-    private const int MostRuns = 6;
+    /// <summary>The most failing inputs worked out a standard check runs: <see cref="Checking.CheckLimits.Standard"/>.</summary>
+    public const int MostRuns = 6;
     private const int LongestList = 100;
 
     private static readonly TimeSpan RunTimeout = TimeSpan.FromSeconds(10);
@@ -24,41 +28,63 @@ public static partial class Confirmation
     [GeneratedRegex(@"[A-Za-z_]\w*")]
     private static partial Regex Identifier();
 
+    /// <summary>Whether a finding's failing input can be run: one worked out for a function of a Python file, by a check whose error is known.</summary>
+    public static bool Runnable(AnalysisFinding finding) =>
+        finding.WitnessValues is { Count: > 0 } && Expected(finding.CheckId).Length > 0 && finding.Function is not null &&
+        Path.GetExtension(finding.Span.File).Equals(".py", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Runs the failing inputs worked out that can be run, at most <paramref name="mostRuns"/>: a run that fails as worked out
+    /// makes its finding certain, and one that goes to its end is held against it.
+    /// </summary>
+    /// <param name="priorityOf">
+    /// How high each finding's function comes in which to look at first before any run: with more failing inputs than
+    /// <paramref name="mostRuns"/>, the highest are run. Null runs them in the order they were found.
+    /// </param>
+    /// <param name="mostRuns">The most to run: <see cref="MostRuns"/>, unless a deep check asks for more.</param>
+    /// <param name="keep">Told of each call to a function that failed as worked out, to keep for later checks to run again.</param>
     public static async Task<IReadOnlyList<AnalysisFinding>> ConfirmAsync(IReadOnlyList<AnalysisFinding> findings, string interpreter,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, Func<AnalysisFinding, int>? priorityOf = null, int mostRuns = MostRuns, Action<KeptFailure>? keep = null)
     {
-        var runs = findings
-            .Select((finding, index) => (Finding: finding, Index: index))
-            .Where(item => item.Finding.WitnessValues is { Count: > 0 } && Expected(item.Finding.CheckId).Length > 0 && item.Finding.Function is not null &&
-                           Path.GetExtension(item.Finding.Span.File).Equals(".py", StringComparison.OrdinalIgnoreCase))
-            .Take(MostRuns)
-            .Select(async item => (item.Index, Shown: await TryAsync(item.Finding, interpreter, cancellationToken)));
+        var runs = await RunsAtOnce.EachAsync(RunsChosen.Of(findings, Runnable, priorityOf, mostRuns),
+            async item => (item.Index, Shown: await TryAsync(item.Finding, interpreter, cancellationToken)), cancellationToken);
 
         var confirmed = findings.ToList();
-        foreach (var (index, shown) in await Task.WhenAll(runs))
+        foreach (var (index, shown) in runs)
         {
             if (shown is not { } seen) continue;
+            if (seen.Kept is { } failed) keep?.Invoke(failed);
 
-            confirmed[index] = confirmed[index] with
-            {
-                Confidence = Confidence.Certain,
-                Confirmation = seen.Evidence,
-                State = seen.State,
-            };
+            confirmed[index] = seen.WentToItsEnd is { } wentToItsEnd
+                ? Contest.Against(confirmed[index], wentToItsEnd)
+                : confirmed[index] with
+                {
+                    Confidence = Confidence.Certain,
+                    Confirmation = seen.Evidence,
+                    State = seen.State,
+                };
         }
 
         return confirmed;
     }
+
+    /// <summary>
+    /// What one run given a finding's witness showed: the failure as predicted, with what the variables held at the line, and
+    /// for a call to a function the call itself, to keep; or, for a run that could have shown it, the run going to its end
+    /// without it.
+    /// </summary>
+    private sealed record Tried(string? Evidence, StateTrace? State, string? WentToItsEnd, KeptFailure? Kept = null);
 
     private static string[] Expected(string check) => check switch
     {
         "analysis-division-by-zero" => ["ZeroDivisionError"],
         "analysis-null-used" => ["AttributeError", "TypeError"],
         "analysis-index-out-of-range" or "analysis-empty-collection" => ["IndexError"],
+        "analysis-property-broken" => ["AssertionError"],
         _ => [],
     };
 
-    private static async Task<(string Evidence, StateTrace? State)?> TryAsync(AnalysisFinding finding, string interpreter, CancellationToken cancellationToken)
+    private static async Task<Tried?> TryAsync(AnalysisFinding finding, string interpreter, CancellationToken cancellationToken)
     {
         var values = finding.WitnessValues!;
         var file = finding.Span.File;
@@ -67,6 +93,7 @@ public static partial class Confirmation
 
         Trace? trace;
         string ran;
+        List<KeptArgument>? keptArguments = null;
 
         if (finding.Function == IrFunction.ModuleBody)
         {
@@ -80,9 +107,21 @@ public static partial class Confirmation
             var arguments = values.Where(v => v.Parameter is not null).ToList();
             if (finding.Function!.Contains('.') || arguments.Any(v => Literal(v) is null)) return null;
 
-            var literal = "{" + string.Join(", ", arguments.Select(v => $"'{v.Parameter}': {Literal(v)}")) + "}";
+            keptArguments = [.. arguments.Select(v => new KeptArgument(v.Parameter!, Literal(v)!))];
+            var literal = ArgumentsLiteral(keptArguments);
             trace = await PythonProbe.CallAsync(interpreter, file, finding.Function, literal, input, RunTimeout, cancellationToken, finding.Span.Line);
-            ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{v.Parameter}={Literal(v)}"))})`";
+            ran = $"`{finding.Function}({string.Join(", ", arguments.Select(v => $"{IrText.AsWritten(v.Parameter!)}={Literal(v)}"))})`" +
+                  (trace is { Filled.Count: > 0 } ? $" - {FilledSaid(trace.Filled)} -" : "");
+        }
+
+        // A function called with every value the failing way turns on, that raised nothing and did not end the program: the line
+        // was run, or never reached, with the values it was predicted to fail for. The lines a run recorded say which, unless
+        // they were cut short. A run that gave a parameter a value of its own choosing is not held against the finding: only
+        // a failure as predicted counts from it.
+        if (trace is { Error: null, Exited: false, Filled.Count: 0 } && finding.Function != IrFunction.ModuleBody && Contest.CanBeContested(finding, LongestList))
+        {
+            bool? lineRan = trace.Lines.Contains(finding.Span.Line) ? true : trace.Cut ? null : false;
+            return new Tried(null, null, Contest.WentToItsEnd(ran, finding.Span.Line, lineRan));
         }
 
         if (trace is not { Error: { } error } || trace.ErrorLine != finding.Span.Line || !Expected(finding.CheckId).Contains(error)) return null;
@@ -97,8 +136,28 @@ public static partial class Confirmation
         // extra and every value in it is one the program really held.
         var state = StateTrace.From(finding.Span.Line, trace.Watched, Mentioned(file, finding.Span.Line), failedOnLastPass: true, trace.WatchedCut);
 
-        return (evidence, state);
+        var kept = keptArguments is null
+            ? null
+            : new KeptFailure(file, file, finding.Function!, keptArguments, input, error, finding.Span.Line, DateTimeOffset.Now);
+        return new Tried(evidence, state, null, kept);
     }
+
+    /// <summary>
+    /// The parameters the failing input left free, as the run said what it gave them, those from the same call together:
+    /// "`total` given 10 and `factor` given 2, as the call on line 6 gives them; `offset` given 0, as no call in the file
+    /// passes it a value written out".
+    /// </summary>
+    private static string FilledSaid(IReadOnlyList<FilledParameter> filled) =>
+        string.Join("; ", filled.GroupBy(parameter => parameter.CalledOn).Select(fromOneCall =>
+        {
+            var given = fromOneCall.Select(parameter => $"`{parameter.Name}` given {parameter.Value}").ToList();
+            var listed = given.Count == 1 ? given[0] : string.Join(", ", given.SkipLast(1)) + " and " + given[^1];
+            var itOrThem = given.Count == 1 ? "it" : "them";
+
+            return fromOneCall.Key is { } line
+                ? $"{listed}, as the call on line {line} gives {itOrThem}"
+                : $"{listed}, as no call in the file passes {itOrThem} {(given.Count == 1 ? "a value" : "values")} written out";
+        }));
 
     /// <summary>
     /// The lines a run of a notebook's code went through, cell by cell and counted in each cell as Jupyter counts them -

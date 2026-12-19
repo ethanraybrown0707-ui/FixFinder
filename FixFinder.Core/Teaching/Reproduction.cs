@@ -7,7 +7,8 @@ namespace FixFinder.Core.Teaching;
 /// How to make a finding happen for yourself, built only from what happened when FixFinder looked: the call or the input a
 /// run confirmed it with, the arguments and input the program's own run was given, the values worked out from the code that
 /// make it fail, or the language refusing the code. Null when nothing ran it and no input was worked out - a way of writing
-/// code that is usually a mistake, or a warning - as there is then nothing true to say about how to make it happen.
+/// code that is usually a mistake, or a warning - or when a run given every value worked out went to its end without
+/// stopping, as there is then nothing true to say about how to make it happen.
 /// </summary>
 public static partial class Reproduction
 {
@@ -28,18 +29,23 @@ public static partial class Reproduction
         {
             var ran = confirmed.Groups["ran"].Value;
             return ran.StartsWith('`')
-                ? $"Call {ran} - FixFinder did, and that call stopped here."
-                : $"Run {ran} - FixFinder did, and that run stopped here.";
+                ? $"Call {ran} - Axiom did, and that call stopped here."
+                : $"Run {ran} - Axiom did, and that run stopped here.";
         }
 
         // The program's own run, as it was given its arguments and its input - kept, with what the run said, when the crash
         // and a check that found the same mistake were made one finding.
         if (finding.RanWith is { } given && finding.Error is not null)
-            return $"Run {given.Program} {Given(given)}, as FixFinder did - that run " +
+            return $"Run {given.Program} {Given(given)}, as Axiom did - that run " +
                    (finding.Severity == Severity.Error ? "stopped here." : "printed this here, and carried on.");
 
+        // Values a run was given in full and went to its end with are no way to see it happen.
+        if (finding.Contested is not null) return null;
+
         if (finding.Witness is { Length: > 0 } witness)
-            return $"Worked out from the code, it fails here when {witness}: run it with values like those to see it happen.";
+            return witness == Analysis.Symbolic.Witness.AnyInput
+                ? "Worked out from the code, it fails here whatever the input: any run that reaches this line shows it."
+                : $"Worked out from the code, it fails here when {witness}: run it with values like those to see it happen.";
 
         if (finding.Kind == FindingKind.Syntax && finding.Severity == Severity.Error && finding.Error is not null)
             return $"Check or run it again: {LanguageOf(finding)} refuses this before the program starts, every time, until it is changed.";

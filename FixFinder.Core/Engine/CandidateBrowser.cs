@@ -22,7 +22,7 @@ public sealed record ExaminedCandidate(
             : !Harvest.HasAppliablePatch
                 ? "This one is an explanation rather than a patch - open the page and read it."
                 : Plan is null
-                    ? "FixFinder could not find your source code, so it has nothing to apply this to."
+                    ? "Axiom could not find your source code, so it has nothing to apply this to."
                     : $"Its patch will not apply here: {Plan.Explanation}";
 }
 

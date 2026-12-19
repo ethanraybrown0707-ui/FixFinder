@@ -117,7 +117,7 @@ public class CSharpAnalysisTests : IDisposable
     [InlineData("a using declaration", "    static int F(string text)\n    {\n        using var reader = new System.IO.StringReader(text);\n        string line = reader.ReadLine();\n        return line == null ? 0 : line.Length;\n    }")]
     [InlineData("a goto that goes round again", "    static int F()\n    {\n        int tries = 0;\n    retry:\n        if (tries > 2) return -1;\n        tries++;\n        goto retry;\n    }")]
     [InlineData("a switch with patterns", "    static int F(object shape)\n    {\n        switch (shape)\n        {\n            case string s: return s.Length;\n            case null: return 0;\n            default: return 1;\n        }\n    }")]
-    [InlineData("an object initializer naming a member like a local", "    public int x;\n    static int F()\n    {\n        int x = 3;\n        var box = new App { x = 0 };\n        return 10 / x;\n    }")]
+    [InlineData("an object initializer naming a member like a local", "    public int x;\n    static int F()\n    {\n        int x = 3;\n        var box = new App { x = 0 };\n        return 10 / x + box.x;\n    }")]
     [InlineData("a guarded division by a count", "    static int F(List<int> items, int total)\n    {\n        if (items.Count > 0) return total / items.Count;\n        return 0;\n    }")]
     [InlineData("an item read from a filled list", "    static int F()\n    {\n        var list = new List<int> { 1, 2, 3 };\n        return list[2];\n    }")]
     [InlineData("new() given its type by the declaration", "    static int F()\n    {\n        List<int> list = new();\n        list.Add(1);\n        return list[0];\n    }")]

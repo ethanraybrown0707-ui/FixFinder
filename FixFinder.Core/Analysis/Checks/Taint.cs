@@ -81,6 +81,16 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
     private SourceLanguage Language => program.Language;
 
+    /// <summary>Whether the places where text runs as code, a shell command or SQL are known in a language's code.</summary>
+    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp;
+
+    /// <summary>
+    /// How many places in a function's own code text runs as code, a shell command or SQL - eval and exec, os.system, a
+    /// SQL query's execute, Runtime's exec, Process.Start - whatever text reaches them.
+    /// </summary>
+    internal int PlacesWhereTextRuns(IrFunction function) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>().Count(call => SinkOf(call) is not null);
+
     private bool IsPython => Language == SourceLanguage.Python;
 
     public IReadOnlyList<AnalysisFinding> Check()
@@ -240,7 +250,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             case Call { Callee: Member { Target: var receiver, MemberName: var method } } call when TextKeepers.Contains(method):
                 return Union(function, [receiver, .. call.Arguments.Select(a => a.Value)], state);
 
-            case Call call when targets.Resolve(call, function, IrWalk.LocalNames(function, assigningDeclares: IsPython)) is { } target &&
+            case Call call when targets.Resolve(call, function, targets.LocalsOf(function)) is { } target &&
                                 _summaries.TryGetValue(target.Function, out var summary):
                 var returned = new HashSet<Origin>();
                 if (summary.ReturnsTainted is { } always) returned.Add(always);
@@ -328,7 +338,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             }
 
             // A function of the program's own that passes one of its parameters on to a sink: tainted text given for it gets there too.
-            if (targets.Resolve(call, function, IrWalk.LocalNames(function, assigningDeclares: IsPython)) is { } target &&
+            if (targets.Resolve(call, function, targets.LocalsOf(function)) is { } target &&
                 _summaries.TryGetValue(target.Function, out var summary))
             {
                 // A copy: a function that calls itself adds to this same summary as it goes - run(fallback, ...) inside
@@ -396,7 +406,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     private string Message(Sink sink, Origin source)
     {
         // The line says which call; the callee says what it does - the whole call, rebuilt from the program's own form, is often long.
-        var call = $"{IrText.Of(sink.Call.Callee)}(...)";
+        var call = $"{IrText.AsWritten(sink.Call.Callee)}(...)";
         var runs = sink.Rule switch
         {
             CodeRule => "as Python code",

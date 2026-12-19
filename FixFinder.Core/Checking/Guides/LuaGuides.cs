@@ -45,7 +45,7 @@ internal static class LuaGuides
         Syntax(@"^syntax error near '(?:[-+*/%^]|\.\.)'$",
             "Lua has no shorthand for changing a variable by an amount - no +=, -=, *= or ++, as some languages have - so it stopped " +
             "reading at the operator.",
-            "Write the change out in full: total = total + 5, or count = count + 1.",
+            "Write the change out in full, with the variable on both sides of the =: Lua has no += or ++.",
             """
             local total = 10
             total = total + 5
@@ -171,7 +171,7 @@ internal static class LuaGuides
         Runtime(@"^attempt to index a nil value",
             "Something was looked up inside a value that is nil - a table that is not there, or a key a table does not have, so the " +
             "next step has nothing to look in.",
-            "Check the table and each key on the way are there before going on: if students.ada then ... end.",
+            "Check the table and each key on the way are there before going on, with an if around the line.",
             """
             local students = {ada = {name = "Ada"}}
             if students.bob then
@@ -183,7 +183,7 @@ internal static class LuaGuides
 
         Runtime(@"^attempt to concatenate a nil value",
             ".. joins text, and one side is nil - a variable never given a value, or a key a table does not have.",
-            "Give the value a default before joining: (name or \"nobody\").",
+            "Give the value a default before joining, with or and the value to use instead.",
             """
             local name
             print("Hello, " .. (name or "nobody"))
@@ -191,7 +191,7 @@ internal static class LuaGuides
 
         Runtime(@"^attempt to get length of a nil value",
             "# gives the length of a table or a piece of text, and this value is nil - a list never made, or a key a table does not have.",
-            "Make the list before using it: local marks = {}.",
+            "Make the list before using it, with {}.",
             """
             local marks = {}
             print(#marks)
@@ -199,7 +199,7 @@ internal static class LuaGuides
 
         Runtime(@"^attempt to compare (?:\w+ with nil|nil with \w+)",
             "< and > compare two numbers, or two pieces of text, and one side is nil - a variable never given a value.",
-            "Give the variable its value before comparing it, or check for nil first: if mark and mark > 40 then.",
+            "Give the variable its value before comparing it, or check for nil first, with and before the comparison.",
             """
             local mark = 50
             if mark and mark > 40 then
@@ -209,7 +209,7 @@ internal static class LuaGuides
 
         Runtime(@"^attempt to compare (?:number with string|string with number)",
             "< and > compare numbers with numbers and text with text, and Lua will not compare a number with text - even text such as \"5\".",
-            "Turn the text into a number first: tonumber(typed).",
+            "Turn the text into a number first, with tonumber.",
             """
             local typed = "5"
             if tonumber(typed) > 3 then
@@ -227,7 +227,7 @@ internal static class LuaGuides
 
         Runtime(@"^attempt to (?:perform arithmetic on|concatenate) a table value",
             "A table - a list, or a set of keys and values - was used as a number or as text, which a table is not.",
-            "Use the items in the table: table.concat(marks, \", \") joins a list's items as text.",
+            "Use the items in the table: table.concat joins a list's items as text.",
             """
             local marks = {70, 80}
             print("Marks: " .. table.concat(marks, ", "))
@@ -286,7 +286,7 @@ internal static class LuaGuides
                 "A string's own functions - upper, lower, sub, len - are called with a colon: name:upper(). The colon gives the function the " +
                 "string itself to work on. With a dot, name.upper() calls it with nothing at all.",
                 Stops,
-                "Call it with a colon: name:upper() - or give the string as the first argument: string.upper(name).",
+                "Call it with a colon in place of the dot, which passes the value itself as the first argument.",
                 """
                 local name = "ada"
                 print(name:upper())

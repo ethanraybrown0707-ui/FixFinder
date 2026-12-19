@@ -58,7 +58,7 @@ public static partial class GoNilOrigin
     {
         if (source.Line(crashLine) is null) return null;
 
-        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike, Backticks.RawStrings);
         var code = new BraceCode(Go, source.Lines, masked);
         var around = code.FunctionAround(crashLine);
 
@@ -76,6 +76,12 @@ public static partial class GoNilOrigin
     /// <summary>How Go writes what following a nil needs: its functions and methods, what sets a variable, and a line printed to standard error.</summary>
     private sealed partial class GoDialect : BraceDialect
     {
+        /// <summary>func and its parameters, before the { of a function literal's body.</summary>
+        [GeneratedRegex(@"(?<!\w)func\b[^{};]*$")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         /// <summary>func name(...) result {, or a method's func (s *Shelf) name(...) result {.</summary>
         [GeneratedRegex(@"^\s*func\s+(?:\([^)]*\)\s*)?(?<name>[A-Za-z_]\w*)\s*(?:\[[^\]]*\]\s*)?\((?<parameters>[^)]*)\)[^{]*\{\s*$")]
         private static partial Regex FunctionHeader();
@@ -105,6 +111,8 @@ public static partial class GoNilOrigin
         private static partial Regex PackageClause();
 
         public override string ErrorName => "nil pointer dereference";
+
+        public override IReadOnlyList<string> Blanked(IReadOnlyList<string> lines) => CodeText.MaskAll(lines, Syntax, Backticks.RawStrings);
 
         public override Regex SetsAnyName => SetsAny();
 
@@ -191,6 +199,9 @@ public static partial class GoNilOrigin
         /// <summary>x = ..., x := ..., var x T = ..., and x, err := ... - with what it gives as "right".</summary>
         public override Regex Sets(string name) =>
             new($@"^\s*(?:var\s+{Regex.Escape(name)}(?:\s+[^=]*[^=\s])?\s*=|{Regex.Escape(name)}\s*(?:,\s*[A-Za-z_]\w*\s*)*:?=)(?!=)\s*(?<right>.*\S)\s*$");
+
+        /// <summary>&amp;best given to a call - json.Unmarshal(data, &amp;best) - which may set best through it; not &amp;best.Name or &amp;best[0].</summary>
+        public override Regex? FilledIn(string name) => new($@"(?<![\w&])&\s*{Regex.Escape(name)}\b(?!\s*[.\[])");
 
         /// <summary><c>var best *Score</c> gives best nil without saying so - as it does a map, a slice, a channel, a function or an interface.</summary>
         public override string? SetsWithoutSaying(string masked, string name) =>

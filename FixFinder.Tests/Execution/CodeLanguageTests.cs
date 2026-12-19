@@ -94,6 +94,9 @@ public class CodeLanguageTests : IDisposable
     [InlineData("main.c", "C")]
     [InlineData("index.mjs", "JavaScript")]
     [InlineData("main.go", "Go")]
+    [InlineData("index.html", "HTML")]
+    [InlineData("about.htm", "HTML")]
+    [InlineData("site.css", "CSS")]
     public void ASourceFileIsKnownByItsExtension(string file, string language) =>
         Assert.Equal(language, CodeLanguage.Of(file)?.Name);
 

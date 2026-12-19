@@ -44,6 +44,27 @@ public static class FindingText
     public static string Follows(Finding cause) => $"Follows from the problem {Where(cause)} - fixing that one should remove this.";
 
     /// <summary>
+    /// What a finding's fix was measured to bring when it was made in a copy and the file read again by the same checks:
+    /// each problem found then that was not found before, and each function whose McCabe complexity it changes - or that
+    /// it brought none and changed none. Empty when its fix's file was not read again.
+    /// </summary>
+    public static IReadOnlyList<string> WhatTheFixBrings(Finding finding)
+    {
+        if (finding.FixImpact is not { } impact) return [];
+        if (impact.ReadsLessWell)
+            return ["With the fix made, in a copy, the file read less well - its parser could read less of it - so what the fix brings could not be compared."];
+
+        var said = new List<string>();
+        if (impact.Brought.Count == 0) said.Add("No new problem was found with the fix made, in a copy, and the file read again by the same checks.");
+        said.AddRange(impact.Brought.Select(problem =>
+            $"Found with the fix made, in a copy, and not before: {problem.Said.TrimEnd('.')} - line {problem.Line} with the fix made."));
+        said.AddRange(impact.ComplexityChanged.Select(change =>
+            $"The complexity of {change.Function} goes from {change.AsItIs} to {change.WithTheFix}, by McCabe's count."));
+        if (impact.ComplexityMeasured && impact.ComplexityChanged.Count == 0) said.Add("No function's complexity changes, by McCabe's count.");
+        return said;
+    }
+
+    /// <summary>
     /// What fixing this finding removes as well: first those a reading of the file with its fix made no longer found, then
     /// those that only look like consequences of it.
     /// </summary>
@@ -81,9 +102,44 @@ public static class FindingText
 
     public static string? FoundBy(Finding finding) => finding.FoundBy is { } technique ? $"Found by {technique}" : null;
 
-    public static string? Witness(Finding finding) => finding.Witness is { } witness ? $"Fails when {witness}" : null;
+    /// <summary>The inputs worked out to break the line: "Fails when ...", or "Worked out to fail when ..." once a run given them did not.</summary>
+    public static string? Witness(Finding finding) => finding.Witness is not { } witness ? null
+        : finding.Contested is null ? $"Fails {Analysis.Symbolic.Witness.When(witness)}"
+        : $"Worked out to fail {Analysis.Symbolic.Witness.When(witness)}";
 
     public static string? Confirmation(Finding finding) => finding.Confirmation is { } ran ? $"Confirmed: {ran}" : null;
+
+    /// <summary>The run held against the inputs worked out, when it was given them all and went to its end without stopping.</summary>
+    public static string? Contested(Finding finding) => finding.Contested is { } ran ? $"Not reproduced: {ran}" : null;
+
+    /// <summary>
+    /// How far an analysis's finding has been shown, from what is recorded with it - never more than that: reproduced by a
+    /// run given the inputs worked out; rejected when such a run went to its end without failing; symbolically demonstrated
+    /// when inputs that take the failing way were worked out and nothing ran them; unverified when there are neither. Null
+    /// for a finding a compiler, a run or a pattern made, which is shown by what made it.
+    /// </summary>
+    public static string? Demonstrated(Finding finding) => finding switch
+    {
+        { FoundBy: null } => null,
+        { Confirmation: not null } => "Reproduced: a run given the inputs worked out failed as predicted.",
+        { Contested: not null } => "Rejected: a run given every value the failing way turns on went to its end without failing.",
+        { Witness: not null } => "Symbolically demonstrated: inputs that take the failing way were worked out, and no run has tried them.",
+        { Schedule: { Count: > 0 } } => "Symbolically demonstrated: an order of the threads' steps that loses an update was worked out, and no run has shown it.",
+        _ => "Unverified: no inputs were worked out to show it, and nothing ran it.",
+    };
+
+    /// <summary>The order of two threads' steps that loses an update, one line a step, with what was tried first; empty when there is none.</summary>
+    public static IReadOnlyList<string> Schedule(Finding finding) => finding.Schedule ?? [];
+
+    /// <summary>What a finding that cites no evidence rests on: its code, read.</summary>
+    public const string RestsOnNothingThatRan = "Rests on the code as it is written, read: nothing ran it, and no values were worked out to run it with.";
+
+    /// <summary>The ids of the evidence a finding rests on - "Rests on EV-2, EV-5." - or that it rests on its code alone.</summary>
+    public static string RestsOn(EvidenceRegister register, Finding finding) =>
+        register.IdsOf(finding) is { } ids ? $"Rests on {ids}." : RestsOnNothingThatRan;
+
+    /// <summary>One observation as a line: "EV-3, a run with the values worked out: Running `greet(null)` ...".</summary>
+    public static string Observed(EvidenceSeen seen) => $"{seen.Id}, {seen.Source}{(seen.Against ? ", against its finding" : "")}: {seen.Said}";
 
     /// <summary>The heading of the table of what a line did: "What line 7 did, each time it ran".</summary>
     public static string StateHeading(Finding finding) => finding.State is not { } state ? ""
@@ -107,7 +163,7 @@ public static class FindingText
     public static string? Origin(Finding finding) => finding.CameFrom is { } came && finding.Fix is not null
         ? came.HasLink ? $"Taken from {came.SourceName}: {came.Title}"
         : came.IsTheLanguagesOwn ? $"Suggested by {came.SourceName} itself, in {came.Title}"
-        : $"Worked out by FixFinder's own rule `{came.Title}`"
+        : $"Worked out by Axiom's own rule `{came.Title}`"
         : null;
 
     /// <summary>A tested stage's mark: passed, failed, could not tell, or not reached.</summary>

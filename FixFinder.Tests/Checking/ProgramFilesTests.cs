@@ -146,12 +146,12 @@ public class ProgramFilesTests(ITestOutputHelper output) : IDisposable
         foreach (var note in report.Notes) output.WriteLine($"note: {note}");
 
         Assert.Contains(report.Notes, note => note ==
-            $"The program has 231 source files, more than the {ProgramFiles.MostFiles} FixFinder reads its code from for logic mistakes: it read main.py " +
+            $"The program has 231 source files, more than the {ProgramFiles.MostFiles} Axiom reads its code from for logic mistakes: it read main.py " +
             "and the files its code uses first, and left out the other 31, so a mistake only in those was not looked for.");
 
         // The values were followed, and the code compiled, through every file read: neither failed to start for want of room
         // on a command line, as both once did for a program of many files in a folder of a long name.
-        Assert.DoesNotContain(report.Notes, note => note.StartsWith("FixFinder could not follow the values", StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Notes, note => note.StartsWith("Axiom could not follow the values", StringComparison.Ordinal));
         Assert.DoesNotContain(report.Notes, note => note.StartsWith("Could not start", StringComparison.Ordinal));
     }
 
@@ -178,7 +178,7 @@ public class ProgramFilesTests(ITestOutputHelper output) : IDisposable
         var report = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Java }.CheckAsync(TargetFactory.FromFile(main));
         foreach (var note in report.Notes) output.WriteLine($"note: {note}");
 
-        Assert.DoesNotContain(report.Notes, note => note.StartsWith("FixFinder could not follow the values", StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Notes, note => note.StartsWith("Axiom could not follow the values", StringComparison.Ordinal));
         Assert.Contains(report.Findings, finding => finding.RuleId == "analysis-division-by-zero" && finding.Location.Contains("Broken.java", StringComparison.Ordinal));
     }
 
@@ -199,6 +199,6 @@ public class ProgramFilesTests(ITestOutputHelper output) : IDisposable
         foreach (var note in report.Notes) output.WriteLine($"note: {note}");
 
         Assert.Contains(report.Notes, note => note.StartsWith(
-            "FixFinder could not follow the values through the code, so it was checked against the logic patterns alone: Could not start", StringComparison.Ordinal));
+            "Axiom could not follow the values through the code, so it was checked against the logic patterns alone: Could not start", StringComparison.Ordinal));
     }
 }

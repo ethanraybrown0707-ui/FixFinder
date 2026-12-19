@@ -208,7 +208,7 @@ public class JavaModuleTests(ITestOutputHelper output) : IDisposable
         // The copy the change is compiled in stands outside the module's source; were it not patched in, it would not compile.
         var wrongLength = Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Syntax);
         Assert.Contains("System.out.println(values.length);", wrongLength.Change!.Lines.Select(line => line.Text.Trim()));
-        Assert.Equal("FixFinder made this change to a copy of Main.java, outside your project, and compiled it with javac: the error is gone.",
+        Assert.Equal("Axiom made this change to a copy of Main.java, outside your project, and compiled it with javac: the error is gone.",
             wrongLength.FixCheckedBy);
 
         // And the program, copied whole with the change in it, builds as the module and runs.

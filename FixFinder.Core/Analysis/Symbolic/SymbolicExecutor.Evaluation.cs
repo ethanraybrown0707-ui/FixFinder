@@ -34,6 +34,7 @@ public sealed partial class SymbolicExecutor
 
         return expression switch
         {
+            Literal { Kind: LiteralKind.Real } real when KeepsProofs => Inexactly(real, path),
             Literal literal => Constant(literal),
             Name name => Read(name.Identifier, path),
             Member field when FieldName(field) is { } named => Read(named, path),
@@ -71,7 +72,7 @@ public sealed partial class SymbolicExecutor
         LiteralKind.Text => new SymText(((string?)literal.Value ?? "").Length, (string?)literal.Value ?? ""),
         LiteralKind.Character when !IsPython && literal.Value is string { Length: 1 } character => new SymNumber((long)character[0], true),
         LiteralKind.Character => new SymText(1),
-        LiteralKind.Null => SymNull.Value,
+        LiteralKind.Null => SymNull.Of(literal.Nothing),
         _ => SymUnknown.Value,
     };
 
@@ -187,12 +188,17 @@ public sealed partial class SymbolicExecutor
         return length;
     }
 
+    /// <summary>What a witness calls a value: the variable, or the code it comes from, as the program writes them.</summary>
     private static string Subject(Expr expression) => expression switch
     {
-        Name name => $"`{name.Identifier}`",
-        Call call => $"what `{IrText.Of(call)}` returns",
-        _ => $"`{IrText.Of(expression)}`",
+        Name name => Named(name.Identifier),
+        Call call => $"what `{IrText.AsWritten(call)}` returns",
+        _ => $"`{IrText.AsWritten(expression)}`",
     };
+
+    /// <summary>A variable as a witness says it - by the name the program gives it, not the IR's own - in backquotes.</summary>
+    private static string Named(string variable) =>
+        variable == Proofs.ContractText.ResultName ? "the value it gives back" : $"`{IrText.AsWritten(variable)}`";
 
     /// <summary>A value of a declared type, with a fresh symbol for what is not known and the type's own limits.</summary>
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
@@ -211,6 +217,7 @@ public sealed partial class SymbolicExecutor
                 return new SymNumber(whole, true);
 
             case "float" or "double" or "decimal" or "Double" or "Float" or "Decimal":
+                if (KeepsProofs) path.Inexact ??= $"`{variable ?? describes}` is a {type.Name}";
                 return new SymNumber(_symbols.New(describes, origin, isWhole: false, variable: variable), false);
 
             case "bool" or "boolean" or "Boolean":
@@ -270,7 +277,8 @@ public sealed partial class SymbolicExecutor
 
         var name = VariableOf(source);
         var origin = InputName(name, path) is not null ? SymbolOrigin.Parameter : SymbolOrigin.Outside;
-        var made = new SymNumber(_symbols.New(name is null ? Subject(source) : $"`{name}`", origin, whole, name), whole);
+        if (KeepsProofs && origin == SymbolOrigin.Parameter) _report.TakenAsNumbers.Add(name!);
+        var made = new SymNumber(_symbols.New(name is null ? Subject(source) : Named(name), origin, whole, name), whole);
         if (name is not null) Changed(path, name, made);
         return made;
     }
@@ -279,7 +287,7 @@ public sealed partial class SymbolicExecutor
     private SymSequence AsSequence(Expr source, Path path)
     {
         var name = VariableOf(source);
-        var made = new SymSequence(CollectionKind.List, Length(name is null ? Subject(source) : $"`{name}`", SymbolOrigin.Length, path, InputName(name, path)));
+        var made = new SymSequence(CollectionKind.List, Length(name is null ? Subject(source) : Named(name), SymbolOrigin.Length, path, InputName(name, path)));
 
         // Tested for truth before it was measured: a collection is true exactly when it is not empty, so the flag that
         // stood for its truth and the length it has now must agree - at least one item when true, none when false.
@@ -293,8 +301,19 @@ public sealed partial class SymbolicExecutor
     /// <summary>More items than any collection in any of the languages can hold: Python's own limit, sys.maxsize.</summary>
     private static readonly Rational LongestCollection = new(long.MaxValue, 1);
 
-    private bool Choose(Expr at, Expr test, Path path) =>
-        path.Choices.TryGetValue(at, out var chosen) ? chosen : Settle(at, Truth(test, path), test);
+    /// <summary>Which way the test at <paramref name="at"/> goes on this path: as chosen before, or as the path decides it.</summary>
+    /// <remarks>
+    /// Once the choice is made the instruction runs again from its start, so a test that assigns as it is worked out -
+    /// (found = text.match(pattern)) ? found[0] : "" - is worked out again for what it assigns. What it reads that is typed
+    /// is the same symbol as when the choice was made (<see cref="TypedSymbol"/>), so the choice still holds of it.
+    /// </remarks>
+    private bool Choose(Expr at, Expr test, Path path)
+    {
+        if (!path.Choices.TryGetValue(at, out var chosen)) return Settle(at, Truth(test, path), test);
+
+        if (Assigned(test).Any()) Evaluate(test, path);
+        return chosen;
+    }
 
     private bool Choose(Expr at, Condition condition, Path path) =>
         path.Choices.TryGetValue(at, out var chosen) ? chosen : Settle(at, condition);
@@ -320,7 +339,9 @@ public sealed partial class SymbolicExecutor
     {
         if (!path.Truths.TryGetValue(name, out var bit))
         {
-            bit = _symbols.New($"`{name}`", SymbolOrigin.Flag, variable: InputName(name, path));
+            bit = DeclaredPointers.Contains(name)
+                ? _symbols.NewPointerTest(Named(name), InputName(name, path))
+                : _symbols.New(Named(name), SymbolOrigin.Flag, variable: InputName(name, path));
             path.Constraints = path.Constraints.AddRange([Constraint.AtLeast(bit, 0), Constraint.AtMost(bit, 1)]);
             path.Truths = path.Truths.SetItem(name, bit);
         }
@@ -388,20 +409,30 @@ public sealed partial class SymbolicExecutor
                 }
             }
 
-            return other is SymNull == equal ? Condition.True : Condition.False;
+            var nothing = (Literal)(IsNullLiteral(comparison.Right) ? comparison.Right : comparison.Left);
+            return SameNothing(comparison, other, SymNull.Of(nothing.Nothing)) == equal ? Condition.True : Condition.False;
         }
 
         var left = Evaluate(comparison.Left, path);
         var right = Evaluate(comparison.Right, path);
 
         if ((left is SymNull || right is SymNull) && op is BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Is or BinaryOperator.IsNot)
-            return (left is SymNull && right is SymNull) == (op is BinaryOperator.Equal or BinaryOperator.Is) ? Condition.True : Condition.False;
+            return SameNothing(comparison, left, right) == (op is BinaryOperator.Equal or BinaryOperator.Is) ? Condition.True : Condition.False;
 
         if (left is SymUnknown && comparison.Left is Name { Identifier: var leftName } && _numeric.Contains(leftName)) left = AsNumber(comparison.Left, left, path, !IsPython);
         if (right is SymUnknown && comparison.Right is Name { Identifier: var rightName } && _numeric.Contains(rightName)) right = AsNumber(comparison.Right, right, path, !IsPython);
 
         if (left is SymNumber known && right is SymUnknown) right = AsNumber(comparison.Right, right, path, !IsPython && known.Whole);
         if (right is SymNumber other2 && left is SymUnknown) left = AsNumber(comparison.Left, left, path, !IsPython && other2.Whole);
+
+        // A proof takes two values of no known type put in order with < or > to be numbers - an assumption it says, as
+        // TakenAsNumbers records it - rather than leave the test as one it cannot follow.
+        if (KeepsProofs && left is SymUnknown && right is SymUnknown && comparison.Left is Name && comparison.Right is Name &&
+            op is BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual)
+        {
+            left = AsNumber(comparison.Left, left, path, !IsPython);
+            right = AsNumber(comparison.Right, right, path, !IsPython);
+        }
 
         if (left is SymNumber a && right is SymNumber b)
         {
@@ -424,12 +455,21 @@ public sealed partial class SymbolicExecutor
         return Condition.Either;
     }
 
+    /// <summary>
+    /// Whether two values, one of them nothing, are equal: both nothing - and for JavaScript's === and !==, not one null and
+    /// the other undefined. A nothing the program does not say is null or undefined is taken to be the one it is compared with.
+    /// </summary>
+    private static bool SameNothing(Binary comparison, SymbolicValue one, SymbolicValue other) =>
+        one is SymNull first && other is SymNull second && !(comparison.Strict && Nothings.AreDifferent(first.Is, second.Is));
+
     private SymbolicValue UnaryValue(Unary unary, Path path)
     {
         if (unary.Operator == UnaryOperator.Not) return new SymTruth(Truth(unary.Operand, path).Not());
 
         var operand = Evaluate(unary.Operand, path);
         if (operand is SymUnknown && VariableOf(unary.Operand) is not null) operand = AsNumber(unary.Operand, operand, path, !IsPython);
+
+        if (KeepsProofs && unary.Operator == UnaryOperator.Negate && operand is SymNumber negated) return Watched(unary, negated with { Term = -negated.Term }, path);
 
         return (unary.Operator, operand) switch
         {
@@ -475,7 +515,7 @@ public sealed partial class SymbolicExecutor
             right = AsNumber(binary.Right, right, path, !IsPython);
         }
 
-        if (left is SymNumber a && right is SymNumber b) return Arithmetic(binary, a, b, path);
+        if (left is SymNumber a && right is SymNumber b) return KeepsProofs ? Watched(binary, Arithmetic(binary, a, b, path), path) : Arithmetic(binary, a, b, path);
 
         if (binary.Operator is BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo)
             OutcomeAt("analysis-division-by-zero", binary.Span, binary.Right).Unsure = true;
@@ -539,9 +579,11 @@ public sealed partial class SymbolicExecutor
         var trueDivision = op == BinaryOperator.Divide && (IsPython || !whole);
 
         var name = $"{op}{(trueDivision ? "" : IsPython ? " floor" : " truncate")}";
+        if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
         if (!divisor.Term.IsConstant || divisor.Term.Constant.IsZero) return Applied(name, !trueDivision && whole, dividend.Term, divisor.Term);
 
         var k = divisor.Term.Constant;
+        if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
         if (trueDivision) return new SymNumber(dividend.Term * (Rational.One / k), false);
         if (!whole || k.Sign < 0 || !IsPython && !Solve(path.Constraints.Add(Constraint.Below(dividend.Term, 0))).IsUnsatisfiable)
             return Applied(name, whole, dividend.Term, divisor.Term);
@@ -646,7 +688,13 @@ public sealed partial class SymbolicExecutor
     /// <summary>A value used as an object: a path where it is null fails here, and every other path shows it reached this safely.</summary>
     private void Dereferenced(SourceSpan span, Path path, Expr target, SymbolicValue value)
     {
-        if (value is SymNull) Certain("analysis-null-used", span, path, target);
+        if (value is SymNull nothing)
+        {
+            var failing = OutcomeAt("analysis-null-used", span, target);
+            failing.Nothing = failing.Nothing is { } before ? Nothings.Either(before, nothing.Is) : nothing.Is;
+            Certain("analysis-null-used", span, path, target);
+        }
+
         OutcomeAt("analysis-null-used", span, target);
     }
 
@@ -800,9 +848,32 @@ public sealed partial class SymbolicExecutor
         }
     }
 
+    /// <summary>What each read of what is typed was read as, the symbol kept for it with the line and which read of it it is.</summary>
+    private enum TypedAs { Text, Number, TextAsANumber }
+
+    private readonly Dictionary<(TypedAs As, int Line, int Occurrence, bool Whole), LinearTerm> _typedSymbols = [];
+
+    /// <summary>
+    /// The symbol for one read of what is typed: the same for the same read - what it is read as, its line, and which read
+    /// of the line on the path it is - so an instruction run again after a choice, which reads again what it read before,
+    /// reads the value the choice was made on. A path counts the reads of each line, so no two reads on one path share a
+    /// symbol, and each path holds a symbol it shares with another to its own conditions alone.
+    /// </summary>
+    private LinearTerm TypedSymbol(TypedAs typedAs, string describes, SymbolOrigin origin, bool whole, int line, int occurrence)
+    {
+        var read = (typedAs, line, occurrence, whole);
+        if (!_typedSymbols.TryGetValue(read, out var symbol))
+        {
+            symbol = _symbols.New(describes, origin, whole, typedAt: line, occurrence: occurrence);
+            _typedSymbols[read] = symbol;
+        }
+
+        return symbol;
+    }
+
     private SymText Typed(int line, Path path)
     {
-        var characters = _symbols.New($"the text typed at line {line}", SymbolOrigin.TextLength, typedAt: line, occurrence: Read(SymbolOrigin.TextLength, line, path));
+        var characters = TypedSymbol(TypedAs.Text, $"the text typed at line {line}", SymbolOrigin.TextLength, true, line, Read(SymbolOrigin.TextLength, line, path));
         path.Constraints = path.Constraints.Add(Constraint.AtLeast(characters, 0));
         return new SymText(characters, null, line);
     }
@@ -821,7 +892,9 @@ public sealed partial class SymbolicExecutor
         var read = text.Length.Symbols.ToList() is [var only] ? only : -1;
         if (read >= 0 && path.Parsed.TryGetValue((read, whole), out var known)) return new SymNumber(known, whole);
 
-        var number = _symbols.New($"the number typed at line {line}", SymbolOrigin.Input, whole, typedAt: line, occurrence: read >= 0 ? _symbols[read].Occurrence : 0);
+        var number = read >= 0
+            ? TypedSymbol(TypedAs.TextAsANumber, $"the number typed at line {line}", SymbolOrigin.Input, whole, line, _symbols[read].Occurrence)
+            : _symbols.New($"the number typed at line {line}", SymbolOrigin.Input, whole, typedAt: line);
         if (read >= 0) path.Parsed = path.Parsed.SetItem((read, whole), number);
         return new SymNumber(number, whole);
     }
@@ -830,11 +903,11 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue? InputValue(string method, Call call, Path path) => method switch
     {
         "nextInt" or "nextLong" or "nextShort" or "nextByte" =>
-            new SymNumber(_symbols.New($"the number typed at line {call.Span.Line}", SymbolOrigin.Input, typedAt: call.Span.Line,
-                occurrence: Read(SymbolOrigin.Input, call.Span.Line, path)), true),
+            new SymNumber(TypedSymbol(TypedAs.Number, $"the number typed at line {call.Span.Line}", SymbolOrigin.Input, true, call.Span.Line,
+                Read(SymbolOrigin.Input, call.Span.Line, path)), true),
         "nextDouble" or "nextFloat" =>
-            new SymNumber(_symbols.New($"the number typed at line {call.Span.Line}", SymbolOrigin.Input, isWhole: false, typedAt: call.Span.Line,
-                occurrence: Read(SymbolOrigin.Input, call.Span.Line, path)), false),
+            new SymNumber(TypedSymbol(TypedAs.Number, $"the number typed at line {call.Span.Line}", SymbolOrigin.Input, false, call.Span.Line,
+                Read(SymbolOrigin.Input, call.Span.Line, path)), false),
         "nextLine" or "next" or "readLine" => Typed(call.Span.Line, path),
         _ => null,
     };
@@ -1125,8 +1198,8 @@ public sealed partial class SymbolicExecutor
         {
             case "typed whole number" or "typed number":
                 var whole = opaque.What == "typed whole number";
-                return new SymNumber(_symbols.New($"the number typed at line {opaque.Span.Line}", SymbolOrigin.Input, whole, typedAt: opaque.Span.Line,
-                    occurrence: Read(SymbolOrigin.Input, opaque.Span.Line, path)), whole);
+                return new SymNumber(TypedSymbol(TypedAs.Number, $"the number typed at line {opaque.Span.Line}", SymbolOrigin.Input, whole, opaque.Span.Line,
+                    Read(SymbolOrigin.Input, opaque.Span.Line, path)), whole);
 
             case "typed text":
                 return Typed(opaque.Span.Line, path);
@@ -1150,6 +1223,10 @@ public sealed partial class SymbolicExecutor
                 foreach (var part in opaque.Parts) Evaluate(part, path);
                 return new SymText(ApproximateLength(path));
 
+            case "void":
+                foreach (var part in opaque.Parts) Evaluate(part, path);
+                return SymNull.Of(NothingKind.Undefined);
+
             case "lambda" or "lambda expression" or "function" or "class" or "generator" or "anonymous class" or "AssertionError":
                 return new SymOther(opaque.What);
 
@@ -1168,7 +1245,7 @@ public sealed partial class SymbolicExecutor
         {
             case Name name:
                 if (!IsPython && value is SymUnknown && _declared.TryGetValue(name.Identifier, out var type))
-                    value = FromType(type, source is null ? $"`{name.Identifier}`" : Subject(source), SymbolOrigin.Outside, path);
+                    value = FromType(type, source is null ? Named(name.Identifier) : Subject(source), SymbolOrigin.Outside, path);
 
                 // A whole number kept in a double is a fraction from then on, and dividing by a fraction that is 0 does not fail.
                 if (!IsPython && value is SymNumber { Whole: true } whole && _declared.TryGetValue(name.Identifier, out var holding) && holding.IsFloatingPoint)

@@ -125,7 +125,7 @@ internal static class JavaScriptGuides
             "Map or a Set. A plain object is not like that, and neither is undefined; Object.entries turns an object's " +
             "contents into a list you can loop over.",
             "The program crashes at this line.",
-            "Loop over an array, or use Object.entries(object) for an object.",
+            "Loop over an array, or over Object.entries of an object.",
             """
             for (const [key, value] of Object.entries(prices)) {
               console.log(key, value);
@@ -165,7 +165,7 @@ internal static class JavaScriptGuides
             "An import names a file Node.js could not find. Node finds an ES module of your own - and a TypeScript file - only by " +
             "its whole name, and adds no extension of its own, so './helpers' is not the file helpers.mjs or helpers.ts beside it.",
             "The program stops before any of it runs.",
-            "Name the file whole, extension and all: './helpers.mjs', or './helpers.ts'.",
+            "Name the file whole, extension and all - .mjs, .js or .ts.",
             """
             import { average } from "./helpers.mjs";
             console.log(average([70, 80]));

@@ -34,7 +34,7 @@ internal static class LogicGuides
             ""),
 
         GuideFor(["analysis-class-too-big"], "A class too big",
-            "This class has 250 methods or more, the number FixFinder counts as too many for one class. A class that big is "
+            "This class has 250 methods or more, the number Axiom counts as too many for one class. A class that big is "
             + "usually doing the work of several: its methods fall into groups that each use a part of its fields and little else.",
             "Among so many methods, the part a change belongs in is harder to find, and one group of them can be hard to test "
             + "without setting up everything the others need.",
@@ -43,7 +43,7 @@ internal static class LogicGuides
             ""),
 
         GuideFor(["tests-miss-change"], "A change the tests do not catch",
-            "Every test passes, so FixFinder measured what they check: it made small changes to the code they call, one at a "
+            "Every test passes, so Axiom measured what they check: it made small changes to the code they call, one at a "
             + "time in a copy - the kinds of change a mistake makes, a bound off by one or the wrong operator - and ran the tests "
             + "with each. With this one every test still passed, so if the code went wrong this way, the tests would not say so. "
             + "Now and then a change makes no difference to what the code does at all; then no test could notice it, and there "
@@ -55,7 +55,7 @@ internal static class LogicGuides
             ""),
 
         GuideFor(["algorithm-sort-wrong"], "A sort that does not sort every list",
-            "The function is written the way a sort is written, so FixFinder called it with lists of its own - empty, of one "
+            "The function is written the way a sort is written, so Axiom called it with lists of its own - empty, of one "
             + "item, in order, in reverse order, with repeats - and looked at what came back. For one of them it was not the "
             + "same items in order, or the call stopped with an error. The list shown is the shortest that went wrong, which "
             + "is the easiest to follow through the code by hand.",
@@ -67,7 +67,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-extreme-wrong"], "A search for the largest or smallest that misses it",
             "The function is written the way a search for the largest, or smallest, item is written - it keeps the best it "
-            + "has seen and replaces it with any better item - so FixFinder called it with lists of its own, never empty, and "
+            + "has seen and replaces it with any better item - so Axiom called it with lists of its own, never empty, and "
             + "looked at what came back. For one of them it was not the list's largest, or smallest, item, or the call stopped "
             + "with an error.",
             "A start that is not an item of the list - 0, or a very large or small number - is never replaced when every item "
@@ -76,9 +76,30 @@ internal static class LogicGuides
             + "such as max and min, which start from the list itself.",
             ""),
 
+        GuideFor(["algorithm-average-wrong"], "An average that is not the average",
+            "The function's name says it gives an average, and its code adds up the items of its list - so Axiom called it "
+            + "with lists of its own, never empty, whose averages are known, and looked at what came back. For one of them it "
+            + "was not the average - the items added up, divided by how many there are - or the call stopped with an error.",
+            "A total given back for an average, an average whose fraction whole-number division dropped, or one whose total "
+            + "went past what an int holds and wrapped round below zero, is a number that looks right and is wrong, and "
+            + "everything worked out from it is wrong with it.",
+            "Divide the total by how many items there are - len() in Python, length in JavaScript and Java - and divide as numbers with " +
+            "a fraction: / and not // in Python, and in Java a double on one side, with (double) before the total. In Java, keep the " +
+            "total in a long, which holds what two ints added up come to.",
+            ""),
+
+        GuideFor(["algorithm-parity-wrong"], "A test of whether a number is even or odd that gives a wrong answer",
+            "The function's name says it tells whether a number is even, or odd, and its code takes the number's remainder after "
+            + "dividing by 2 - so Axiom called it with the numbers from 0 to 10 and from -1 to -5, and looked at what came back. "
+            + "For one of them the answer was wrong, or the call stopped with an error.",
+            "In Java, JavaScript, C# and C the remainder of a number below zero is below zero too - -3 % 2 is -1 - so a test of "
+            + "n % 2 == 1 says an odd number below zero is not odd, and everything that relies on the answer goes wrong for it.",
+            "Test the remainder against 0, which every language agrees on: n % 2 == 0 for even, and n % 2 != 0 for odd.",
+            ""),
+
         GuideFor(["algorithm-prime-wrong"], "A prime test that gives a wrong answer",
             "The function is written the way a prime test is written - it tries numbers as divisors, and says not prime at the "
-            + "first that divides exactly - so FixFinder called it with every number from 0 to 30 and set each answer beside "
+            + "first that divides exactly - so Axiom called it with every number from 0 to 30 and set each answer beside "
             + "whether the number is prime. The number shown is the smallest it got wrong.",
             "A prime test usually goes wrong at the edges: 0 and 1, which are not prime and have no divisor to find; 4, 9 and "
             + "the other squares, when the divisors stop too soon; or every number, when the divisors run up to the number "
@@ -89,7 +110,7 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-leap-year-wrong"], "A leap-year test that gives a wrong answer",
             "The function is written the way a leap-year test is written - it asks whether 4, 100 or 400 divide the year - so "
-            + "FixFinder called it with years whose answers are known, and set each answer beside whether the year is a leap "
+            + "Axiom called it with years whose answers are known, and set each answer beside whether the year is a leap "
             + "year. The year shown is the first it got wrong.",
             "A leap-year test usually goes wrong at the centuries: 1900 and 2100, which 4 divides but are not leap years because "
             + "100 divides them too; or 2000 and 2400, which are leap years after all because 400 divides them. A test that "
@@ -100,32 +121,32 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-factorial-wrong"], "A factorial that gives a wrong answer",
             "The function is written the way a factorial is written - it multiplies a product by each number up to the one it is "
-            + "given, or gives back that number times itself called with one less - so FixFinder called it with every number "
+            + "given, or gives back that number times itself called with one less - so Axiom called it with every number "
             + "from 1 to 10, and then 0, and set each answer beside that number's factorial. The number shown is the first it "
             + "got wrong.",
             "A factorial usually goes wrong at its ends: a loop that stops one short leaves out the number itself, so 5 gives "
             + "24; a product that starts at 0 stays 0 whatever it is multiplied by; and a call of itself that stops only at 1 "
             + "never stops when given 0, whose factorial is 1.",
-            "Start the product at 1 and multiply it by every number from 1 up to and including n - in Python, range(1, n + 1). "
-            + "Written as a function calling itself, give back 1 when n is 0 or 1, and n times the factorial of n - 1 otherwise.",
+            "Start the product at 1 and multiply it by every number from 1 up to and including the number - in Python, a range's end one " +
+            "past it. Written as a function calling itself, give back 1 for 0 or 1, and the number times the factorial of the number " +
+            "less one otherwise.",
             ""),
 
         GuideFor(["algorithm-reversal-wrong"], "A reversal that does not reverse every list",
             "The function is written the way a reversal is written - it swaps the items at the two ends of the list and moves "
-            + "in, or builds a new list from the last item back - so FixFinder called it with lists of its own, of odd and even "
+            + "in, or builds a new list from the last item back - so Axiom called it with lists of its own, of odd and even "
             + "lengths, and set what came back beside each list in the opposite order. The list shown is the shortest it got "
             + "wrong.",
             "A reversal in place goes wrong at its middle: a loop that runs all the way along swaps each pair twice, and puts "
             + "the list back as it was; one that stops a step too soon leaves the middle pair of an even-length list as it was. "
             + "One that builds a new list from the end goes wrong at position 0, when its loop stops before it.",
-            "Swap while the left position is before the right one - or for i in the first half only, len(items) // 2 times - "
-            + "and move both in after each swap. Going back from the end, run down to position 0 itself: in Python, "
-            + "range(len(items) - 1, -1, -1).",
+            "Swap while the left position is before the right one - or for the first half only, len(...) // 2 times - and move both in " +
+            "after each swap. Going back from the end, run down to position 0 itself: in Python, range(len(...) - 1, -1, -1).",
             ""),
 
         GuideFor(["algorithm-gcd-wrong"], "A greatest common divisor that gives a wrong answer",
             "The function is written the way Euclid's greatest common divisor is written - it takes the remainder of one number "
-            + "divided by the other until there is none - so FixFinder called it with pairs of numbers whose greatest common "
+            + "divided by the other until there is none - so Axiom called it with pairs of numbers whose greatest common "
             + "divisor is known, and set each answer beside it. The pair shown is the first it got wrong.",
             "Euclid's algorithm goes wrong at its end: when the remainder is 0, the answer is the number that was divided by, "
             + "not the remainder - giving back the second number once it has become 0 gives 0 every time. And a pair with 0 "
@@ -136,71 +157,91 @@ internal static class LogicGuides
 
         GuideFor(["algorithm-fibonacci-wrong"], "Fibonacci numbers that are not the two before added",
             "The function is written the way the Fibonacci numbers are written - it keeps two numbers and works out the next "
-            + "as their sum, or calls itself with one less and two less - so FixFinder called it with every number from 1 to "
+            + "as their sum, or calls itself with one less and two less - so Axiom called it with every number from 1 to "
             + "10 and checked what every Fibonacci function gives, wherever it starts: each answer is the two before it added.",
             "The two numbers have to be moved on together. Written one after the other - a = b, then b = a + b - the second line "
             + "reads the a just changed, so b is added to itself and the numbers double: 1, 2, 4, 8. Starting from the wrong pair, "
             + "or adding the wrong two, gives numbers that grow, but are not these.",
-            "Move both on at once, a, b = b, a + b - or keep the sum first: next = a + b, then a = b, then b = next. Calling "
-            + "itself, give back fib(n - 1) + fib(n - 2), with the first two numbers given back as they are.",
+            "Move both on at once - the second becomes the first, and their sum the second - or keep the sum first, then move each on. " +
+            "Calling itself, give back the sum of the answers for the two numbers before, with the first two numbers given back as they " +
+            "are.",
             ""),
 
         GuideFor(["algorithm-merge-wrong"], "A merge that loses or misplaces items",
             "The function is written the way two lists in order are merged - it compares the item it is at in each and takes the "
-            + "smaller - so FixFinder called it with pairs of lists of its own, and set what came back beside every item of both, "
+            + "smaller - so Axiom called it with pairs of lists of its own, and set what came back beside every item of both, "
             + "in order. The pair shown is the shortest it got wrong.",
             "The loop runs while both lists have items left, so it stops as soon as one runs out - and whatever is left of the "
             + "other has not been taken. Without a step after the loop to take it, those items are lost: [1, 3] and [2] give "
             + "[1, 2], with no error to say so. Taking the larger item, or moving on in the wrong list, puts items out of order.",
-            "After the loop, add what is left of each list - in Python, result.extend(first[i:]) and result.extend(second[j:]) - "
-            + "and in the loop take the smaller item and move on in the list it came from.",
+            "After the loop, add what is left of each list - in Python, extend the result with each list from where the loop stopped in " +
+            "it - and in the loop take the smaller item and move on in the list it came from.",
             ""),
 
         GuideFor(["algorithm-in-order-wrong"], "A test of order that gives a wrong answer",
             "The function is written the way a test of whether a list is in order is written - it compares each item with the one "
-            + "after it and says no at the first pair out of order - so FixFinder called it with lists of its own and set each "
+            + "after it and says no at the first pair out of order - so Axiom called it with lists of its own and set each "
             + "answer beside its own comparison applied to every pair. The list shown is the shortest it got wrong.",
             "A test of order goes wrong at its ends: a loop that stops a step too soon never looks at the last pair, so a list "
             + "out of order only there - [1, 2, 4, 3] - is said to be in order; and a yes given inside the loop, at the first "
             + "pair in order, says so before the rest have been looked at.",
-            "Run the loop over every pair - in Python, for i in range(len(items) - 1) - say no at the first pair out of order, "
-            + "and say yes only after the loop.",
+            "Run the loop over every pair of neighbours - in Python, range(len(...) - 1) - say no at the first pair out of order, and " +
+            "say yes only after the loop.",
             ""),
 
         GuideFor(["algorithm-palindrome-wrong"], "A palindrome test that gives a wrong answer",
             "The function is written the way a palindrome test is written - it compares the letters at the two ends of a word "
-            + "in towards its middle and says no at the first pair that differ - so FixFinder called it with words of its own "
+            + "in towards its middle and says no at the first pair that differ - so Axiom called it with words of its own "
             + "and set each answer beside the word read backwards. The word shown is the shortest it got wrong.",
             "A palindrome test goes wrong at its ends and its middle: the last letter is at length - 1, so one compared with "
             + "the letter at length is past the end; a loop that stops a pair short never compares the pair next to the "
             + "middle, so abca is said to be a palindrome; and a yes given inside the loop, at the first pair that matches, "
             + "says so before the rest have been compared.",
-            "Compare word[i] with word[len(word) - 1 - i] for every i up to the middle - in Python, for i in "
-            + "range(len(word) // 2) - say no at the first pair that differ, and say yes only after the loop.",
+            "Compare each letter with the one as far from the other end, for every position up to the middle - in Python, range(len(...) " +
+            "// 2) - say no at the first pair that differ, and say yes only after the loop.",
             ""),
 
         GuideFor(["algorithm-round-trip-wrong"], "A pair of functions that do not undo each other",
             "The two functions are named for one thing and its undoing - encrypt and decrypt, to_roman and from_roman - so "
-            + "FixFinder called the first with words or numbers of its own, and the second with what the first gave back, "
+            + "Axiom called the first with words or numbers of its own, and the second with what the first gave back, "
             + "and set what came back beside what the first was given. The input shown is the first that did not come back.",
             "Whatever the first gives back, the second has to turn back into what it was given, or what is saved or sent "
             + "cannot be read again. A cipher goes wrong at the end of the alphabet: a letter shifted past z has to wrap "
             + "round to a, and back; and in Java and JavaScript the remainder of a number below zero is below zero, so "
             + "(c - 'a' - shift) % 26 can be -3 where Python's is 23.",
-            "Make the second do each step of the first backwards, in the opposite order, and wrap a remainder below zero "
-            + "round - in Java or JavaScript, ((c - 'a' - shift) % 26 + 26) % 26.",
+            "Make the second do each step of the first backwards, in the opposite order, and wrap a remainder below zero round - in Java " +
+            "or JavaScript, add 26 before taking the remainder again.",
             ""),
 
         GuideFor(["algorithm-search-wrong"], "A search that does not find every value",
-            "The function is written the way a search is written, so FixFinder called it with lists of its own, in order, "
+            "The function is written the way a search is written, so Axiom called it with lists of its own, in order, "
             + "and with every value in them and some that are not. For one of them it gave the wrong answer - not there when "
             + "it was, there when it was not, or the position of another item - or the call stopped with an error.",
             "A search that misses the first item, the last item or the only item of a list gives a wrong answer without "
             + "any error, and the program goes on as if the value were missing.",
-            "Follow the list and the value shown through the loop by hand: check the loop's condition lets it look at every "
-            + "item it should - for a binary search, low <= high, with low = mid + 1 and high = mid - 1 - and that it gives up "
-            + "only after the loop has looked everywhere.",
+            "Follow the list and the value shown through the loop by hand: check the loop's condition lets it look at every item it " +
+            "should - for a binary search, the low end up to and including the high end, with each end moved one past the middle - and " +
+            "that it gives up only after the loop has looked everywhere.",
             ""),
+
+        GuideFor(["efficiency-repeated-calls"], "Working out the same answer again and again",
+            "A function that calls itself twice - fib(n - 1) + fib(n - 2) - calls itself again from each of those calls, and "
+            + "so on down, and most of those calls are of numbers it has already worked out: the same answer is worked out "
+            + "over and over, and the calls grow faster than the number does.",
+            "It gives the right answer, but each step up in the number multiplies the calls, so a number only a little bigger "
+            + "takes far longer - long enough, soon, that the program seems to hang.",
+            "Keep each answer the first time it is worked out, and give that back when the same number comes again. In Python, "
+            + "put @functools.cache on the line above def, with import functools at the top of the file. That is right only "
+            + "for a function that gives back the same answer for the same number every time and changes nothing else.",
+            """
+            import functools
+
+            @functools.cache
+            def fib(n):
+                if n < 2:
+                    return n
+                return fib(n - 1) + fib(n - 2)
+            """),
 
         GuideFor(["analysis-repeated-search"], "Searching from the start on every pass",
             "Looking for something in a list, or in a piece of text, means going through it from the start until it "
@@ -222,7 +263,7 @@ internal static class LogicGuides
             "The program did not crash - it ran all the way through - but what it printed is different from what you said it " +
             "should print. So the mistake is in what the program works out, not in how it is written.",
             "The program looks as if it works, and gives the wrong answer.",
-            "Change the line FixFinder points to; the lines the wrong runs passed through most are the likeliest place.",
+            "Change the line Axiom points to; the lines the wrong runs passed through most are the likeliest place.",
             ""),
 
         GuideFor(["stopped-before-expected-output"], "Stopped before printing what was expected",
@@ -271,7 +312,7 @@ internal static class LogicGuides
             "Some methods, like upper() or strip() on text, do not change the original - they give back a new, changed copy. " +
             "The line calls one of them but does not keep the copy, so nothing actually changes.",
             "The line does nothing, so the change you wanted never happens.",
-            "Store the result: name = name.upper().",
+            "Store the result, giving it back to the variable.",
             """
             name = name.strip().title()
             """),
@@ -420,7 +461,7 @@ internal static class LogicGuides
             "In C a string variable holds the address of where its letters are stored, and == compares addresses, not letters. " +
             "Two copies of the same word are usually at different addresses, so == says they are different.",
             "The comparison fails even when the words match.",
-            "Use strcmp(a, b) == 0.",
+            "Use strcmp, and compare what it gives with 0.",
             """
             if (strcmp(answer, "yes") == 0) {
             }
@@ -465,7 +506,7 @@ internal static class LogicGuides
             "sort() with nothing in its brackets sorts everything as text, character by character - and as text \"10\" comes " +
             "before \"9\", because \"1\" comes before \"9\". Giving sort a way to compare numbers fixes it.",
             "Numbers come out in the wrong order.",
-            "Give sort a comparison: (a, b) => a - b.",
+            "Give sort a comparison function that takes the second number away from the first.",
             """
             scores.sort((a, b) => a - b);
             """),
@@ -474,7 +515,7 @@ internal static class LogicGuides
             "map calls the function you give it with each item and also the item's position in the list. parseInt takes a " +
             "second value as the number base - base 1, base 2 and so on - so most items come out as NaN, 'not a number'.",
             "Most values come out as NaN.",
-            "Use Number, or wrap parseInt: map(s => parseInt(s, 10)).",
+            "Use Number, or wrap parseInt in a function that gives it only the text and 10.",
             """
             const numbers = texts.map(Number);
             """),
@@ -484,7 +525,7 @@ internal static class LogicGuides
             "the way 1/3 can only be written as 0.333... in decimal. Arithmetic on them leaves a tiny error, so 0.1 + 0.2 is " +
             "0.30000000000000004, and 0.1 + 0.2 === 0.3 is false.",
             "An exact comparison fails even when the numbers are equal for every practical purpose, so the code it guards never runs.",
-            "Check that the difference is smaller than a tiny tolerance: Math.abs(total - 0.3) < 1e-9.",
+            "Check that the difference is smaller than a tiny tolerance: Math.abs of the difference below 1e-9.",
             """
             const total = 0.1 + 0.2;
             if (Math.abs(total - 0.3) < 1e-9) {
@@ -512,6 +553,9 @@ internal static class LogicGuides
         .. ElixirPatternGuides.All,
         .. FSharpPatternGuides.All,
         .. ErlangPatternGuides.All,
+        .. WebPatternGuides.All,
+        .. JsxPatternGuides.All,
+        .. FrameworkPatternGuides.All,
         .. EveryLanguagePatternGuides.All,
         .. AnalysisGuides.All,
         .. Shared,

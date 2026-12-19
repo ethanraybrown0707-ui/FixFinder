@@ -95,7 +95,7 @@ Number 10 needs building once:
 dotnet build TestTargets\Samples\10-dotnet-format\DotNetFormat.csproj
 ```
 
-then point FixFinder at `10-dotnet-format\bin\Debug\net8.0\DotNetFormat.dll`.
+then point FixFinder at `10-dotnet-format\bin\Debug\net10.0\DotNetFormat.dll`.
 
 ## What detection makes of each
 

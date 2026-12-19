@@ -135,18 +135,28 @@ public sealed partial class CppThreadNotJoined : ILocalFixRule
     }
 }
 
-/// <summary><c>values[0] = 5;</c> on a vector that was created empty - AddressSanitizer's write to a null address.</summary>
+/// <summary>
+/// <c>values[0] = 5;</c> on a vector that was created empty - AddressSanitizer's write to a null address, or, with the C++
+/// library's checks on, as gcc 15 builds without optimising, its check that an index is below the size.
+/// </summary>
 public sealed partial class CppIndexEmptyVector : ILocalFixRule
 {
     public string Id => "cpp-index-empty-vector";
+
+    /// <summary>The check std::vector's operator[] makes, as the library's message gives it.</summary>
+    private const string IndexBelowSize = "'__n < this->size()' failed in std::vector::operator[]";
 
     [GeneratedRegex(@"^(?<lead>\s*)(?<vector>[A-Za-z_]\w*)\s*\[\s*0\s*\]\s*=\s*(?<value>[^;=]+?)\s*;(?<tail>.*)$")]
     private static partial Regex Write();
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (context.Error is not { LanguageId: "gcc", ExceptionType: "access-violation" } error) return null;
-        if (!(error.Message ?? "").Contains("(a null pointer)", StringComparison.Ordinal) || CCode.Locate(context) is not { } at) return null;
+        if (context.Error is not { LanguageId: "gcc" } error) return null;
+
+        var checkedByTheLibrary = error.ExceptionType == Parsing.Parsers.CppLibraryCheckParser.LibraryCheck &&
+                                  (error.Message ?? "").StartsWith(IndexBelowSize, StringComparison.Ordinal);
+        var nullWrite = error.ExceptionType == "access-violation" && (error.Message ?? "").Contains("(a null pointer)", StringComparison.Ordinal);
+        if (!checkedByTheLibrary && !nullWrite || CCode.Locate(context) is not { } at) return null;
         if (!CppCode.IsCpp(at.Source)) return null;
 
         var (source, number, line) = at;
@@ -168,11 +178,14 @@ public sealed partial class CppIndexEmptyVector : ILocalFixRule
             if (Regex.IsMatch(masked[i], $@"(?<![\w.>]){Regex.Escape(vector)}\s*\[[^\]]*\]\s*=(?!=)")) return null;
 
         var value = line.Substring(write.Groups["value"].Index, write.Groups["value"].Length);
+        var stopped = checkedByTheLibrary
+            ? "so the library's check that an index is below the size stopped the program"
+            : "so the write went to a null address";
 
         return LocalFix.ReplaceLine(
             Id, $"Add to {vector} with push_back",
             $"`{vector}` was created empty, and `[0]` does not add an element - it reaches one that must already be there. An empty vector has " +
-            $"nothing at `[0]`, so the write went to a null address. `{vector}.push_back({value})` adds the value as a new element.",
+            $"nothing at `[0]`, {stopped}. `{vector}.push_back({value})` adds the value as a new element.",
             source.Path, number, $"{write.Groups["lead"].Value}{vector}.push_back({value});{line[write.Groups["tail"].Index..]}");
     }
 }

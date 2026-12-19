@@ -166,7 +166,8 @@ internal static class FortranGuides
         Compiled(@"^Cannot convert \S+ to \S+",
             "A value of one type is given to a variable of another that it cannot become - text to a whole number, say. gfortran says " +
             "both types.",
-            "Give the variable a value of its own type; text is turned into a number by reading it: read(text, *) number.",
+            "Give the variable a value of its own type; text is turned into a number by reading it with read, the text in place of the " +
+            "unit.",
             """
             program marks
               implicit none
@@ -237,7 +238,7 @@ internal static class FortranGuides
         Warned(@"^Array reference at \(1\) out of bounds",
             "gfortran can see, before the program runs, that the loop reads a position the array does not have: Fortran counts from " +
             "1, so an array of 3 has positions 1 to 3.",
-            "Count the loop from 1 to size(scores).",
+            "Count the loop from 1 to the array's size.",
             """
             program marks
               implicit none
@@ -264,7 +265,7 @@ internal static class FortranGuides
 
         Warned(@"^Return value of function '\w+' at \(1\) not set",
             "A function gives back what is put in its result - the variable named after it - and this one never puts anything there.",
-            "Give the result its value: doubled = n * 2.",
+            "Give the function's result variable its value before the function ends.",
             """
             program marks
               implicit none
@@ -280,7 +281,7 @@ internal static class FortranGuides
         Stopped(FortranParser.RuntimeError, @"^Index '-?\d+' of dimension \d+ of array '\w+' (?:below lower|above upper) bound",
             "The program asked an array for a position it does not have - Fortran counts from 1, so an array of 3 has positions 1 to 3, " +
             "and a loop from 0, or to size + 1, reads outside it.",
-            "Count the loop from 1 to size(scores).",
+            "Count the loop from 1 to the array's size.",
             """
             program marks
               implicit none
@@ -310,8 +311,8 @@ internal static class FortranGuides
             """),
 
         Stopped("SIGFPE", @"^Floating-point exception",
-            "A whole number was divided by zero, which has no answer, so the program stopped with SIGFPE. On Windows it names no line " +
-            "for it. Dividing reals by zero does not stop it: it gives Infinity.",
+            "A whole number was divided by zero, which has no answer, so the program stopped with SIGFPE. The message names no line " +
+            "for it: the line is read from the backtrace the program prints after it. Dividing reals by zero does not stop it: it gives Infinity.",
             "Check the divisor is not zero first, and decide what the answer should be when it is.",
             """
             program marks

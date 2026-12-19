@@ -84,6 +84,10 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
     // abort() ends a C or C++ program with 3 on Windows, and a race with another thread can stop it printing why first.
     private const int WindowsAbortExitCode = 3;
 
+    // A fast fail, 0xC0000409, ends a program at once, without an exception any handler sees: abort() ends one the UCRT gcc
+    // builds against that way, after raising SIGABRT, which Axiom's crash report hears.
+    private const int FastFailExitCode = unchecked((int)0xC0000409);
+
     public CodeLanguage Language { get; init; } = CodeLanguage.Any;
 
     public ExpectedBehaviour? Expected { get; init; }
@@ -130,9 +134,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             buildOutput = build?.Lines;
         }
 
-        var sanitizer = SanitizerFor(launch);
-
-        return await RunAsync(launch.Spec!, budget, cancellationToken, launch.SourceFolder, buildOutput, sanitizer);
+        return await RunAsync(launch.Spec!, budget, cancellationToken, launch.SourceFolder, buildOutput, SanitizerFor(launch), CrashReportFor(launch));
     }
 
     public Func<CancellationToken, Task<TargetRunResult?>>? SanitizerFor(LaunchPlan launch) =>
@@ -142,32 +144,48 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
     {
         if (CompiledLanguages.PrepareSanitized(source, run) is not { } plan) return null;
 
-        return async cancellationToken =>
+        return cancellationToken => BuildAndRunAgainAsync(plan, "The AddressSanitizer build", cancellationToken);
+    }
+
+    /// <summary>
+    /// For a C or C++ program gcc builds, a second build with Axiom's crash report and a run of it, to find where a program
+    /// that crashed without a word crashed - null for any other program. The copy is built only once it is asked for.
+    /// </summary>
+    public Func<CancellationToken, Task<TargetRunResult?>>? CrashReportFor(LaunchPlan launch)
+    {
+        if (launch is not { Compile: not null, ChosenFile: { } chosen, Spec: { } run } || CompiledLanguages.CrashReportBuilder(chosen) is null) return null;
+
+        return cancellationToken => CompiledLanguages.PrepareCrashReported(chosen, run) is { } plan
+            ? BuildAndRunAgainAsync(plan, "The build with Axiom's crash report", cancellationToken)
+            : Task.FromResult<TargetRunResult?>(null);
+    }
+
+    /// <summary>A second build of the program and a run of what it built - null when the build did not work.</summary>
+    private async Task<TargetRunResult?> BuildAndRunAgainAsync(BuildAndRun plan, string whichBuild, CancellationToken cancellationToken)
+    {
+        var runner = new TargetRunner(Parsers);
+
+        void ForwardLog(string message) => Log?.Invoke(message);
+        runner.Log += ForwardLog;
+
+        try
         {
-            var runner = new TargetRunner(Parsers);
+            Log?.Invoke(plan.Explanation);
 
-            void ForwardLog(string message) => Log?.Invoke(message);
-            runner.Log += ForwardLog;
+            var build = await runner.RunAsync(plan.Compile, cancellationToken);
 
-            try
+            if (build.Outcome != RunOutcome.ExitedClean)
             {
-                Log?.Invoke(plan.Explanation);
-
-                var build = await runner.RunAsync(plan.Compile, cancellationToken);
-
-                if (build.Outcome != RunOutcome.ExitedClean)
-                {
-                    Log?.Invoke($"The AddressSanitizer build did not work, so the crash stays unlocated: {build.Explanation}");
-                    return null;
-                }
-
-                return await runner.RunAsync(plan.Run, cancellationToken);
+                Log?.Invoke($"{whichBuild} did not work, so the crash stays unlocated: {build.Explanation}");
+                return null;
             }
-            finally
-            {
-                runner.Log -= ForwardLog;
-            }
-        };
+
+            return await runner.RunAsync(plan.Run, cancellationToken);
+        }
+        finally
+        {
+            runner.Log -= ForwardLog;
+        }
     }
 
     private async Task<(SessionOutcome? Outcome, TargetRunResult? Build)> BuildAsync(
@@ -239,7 +257,8 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         CancellationToken cancellationToken = default,
         string? sourceFolder = null,
         IReadOnlyList<CapturedLine>? buildOutput = null,
-        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null)
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null,
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithCrashReport = null)
     {
         var warnings = new List<string>();
 
@@ -279,7 +298,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         return await ContinueFromAsync(
             run, spec, budget, sourceFolder, failedToCompile: false,
             warnings: warnings, cancellationToken: cancellationToken,
-            buildOutput: buildOutput, rerunWithSanitizer: rerunWithSanitizer);
+            buildOutput: buildOutput, rerunWithSanitizer: rerunWithSanitizer, rerunWithCrashReport: rerunWithCrashReport);
     }
 
     public async Task<SessionOutcome> ContinueFromAsync(
@@ -291,7 +310,8 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         List<string>? warnings = null,
         CancellationToken cancellationToken = default,
         IReadOnlyList<CapturedLine>? buildOutput = null,
-        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null)
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithSanitizer = null,
+        Func<CancellationToken, Task<TargetRunResult?>>? rerunWithCrashReport = null)
     {
         if (WindowsRefused(run) is { } refusal)
         {
@@ -308,22 +328,89 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
 
         var error = ReportedFailure(run);
 
+        // A check of the C++ library's that failed names the line of the library's header it is on, not the line of the
+        // program that called the library; a copy built with Axiom's crash report says which line that was.
+        if (error is { ExceptionType: CppLibraryCheckParser.LibraryCheck } && rerunWithCrashReport is not null)
+        {
+            Progress?.Invoke("It stopped at a check of the C++ library's - building it again with a crash report to find the line that called it...");
+
+            var reported = await rerunWithCrashReport(cancellationToken);
+            NoteRefused(reported, CrashReportRefused, ref warnings);
+
+            // The report's calls run from the library's function to the program's, and the program's is the one chosen.
+            if (reported is { Error: { ExceptionType: CppLibraryCheckParser.LibraryCheck, CulpritFrame: { Line: not null } called } located } &&
+                called.Origin is not (FrameOrigin.Runtime or FrameOrigin.ThirdParty))
+            {
+                (warnings ??= []).Add(
+                    "It stopped at a check of the C++ library's own, whose message names the line of the library's header the " +
+                    "check is on, not the line of the program that called it. So Axiom built it again with a crash report of its " +
+                    "own, which says where each call on the stack was - addr2line reads those back to lines - and ran it once " +
+                    "more. The error shown is from that second run.");
+
+                return await SearchForAsync(
+                    reported, located, spec, budget, sourceFolder, failedToCompile: false,
+                    warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
+            }
+        }
+
         if (error is null)
         {
             var wentWrong = run.Outcome is RunOutcome.Crashed or RunOutcome.ExitedNonZero;
             var abortedSilently = run.Outcome == RunOutcome.ExitedNonZero && run.ExitCode == WindowsAbortExitCode;
 
-            if ((run.Outcome == RunOutcome.Crashed || abortedSilently) && rerunWithSanitizer is not null)
+            if (run.Outcome == RunOutcome.Crashed || abortedSilently)
             {
-                Progress?.Invoke("It crashed without a word - rebuilding it to find where and why...");
+                TargetRunResult? sanitized = null;
 
-                var sanitized = await rerunWithSanitizer(cancellationToken);
-                NoteRefused(sanitized, ref warnings);
+                if (rerunWithSanitizer is not null)
+                {
+                    Progress?.Invoke("It crashed without a word - rebuilding it to find where and why...");
+
+                    sanitized = await rerunWithSanitizer(cancellationToken);
+                    NoteRefused(sanitized, SanitizerRefused, ref warnings);
+                }
+
+                // Without AddressSanitizer, or when its run named no line, a program gcc built is built again with a crash
+                // report of Axiom's - for an abort too, which the report hears before abort() ends the program, whether with
+                // 3 or with a fast fail. A fast fail that is not an abort's leaves the report nothing to print.
+                TargetRunResult? reported = null;
+
+                if (sanitized is not { Error.CulpritFrame.Line: not null } && rerunWithCrashReport is not null)
+                {
+                    Progress?.Invoke("It crashed without a word - building it again with a crash report to find where...");
+
+                    reported = await rerunWithCrashReport(cancellationToken);
+                    NoteRefused(reported, CrashReportRefused, ref warnings);
+                }
+
+                // The crash report's error is shown when it is the only one, or names a line AddressSanitizer's did not.
+                if (reported is { Outcome: RunOutcome.Crashed or RunOutcome.ExitedNonZero, Error: { } reportedError } &&
+                    reportedError.RawText.Contains(NativeCrashReport.Marker, StringComparison.Ordinal) &&
+                    (sanitized?.Error is null || reportedError.CulpritFrame?.Line is not null))
+                {
+                    (warnings ??= []).Add(
+                        "It crashed without printing anything, so Axiom built it again with a crash report of its own, which " +
+                        "says what stopped the program - an exception, or abort() - and where each call on the stack was - " +
+                        "addr2line reads those back to lines - and ran it once more. The error shown is from that second run.");
+
+                    // With no line, the user is told when it is Windows, not the report, that kept the line from being known.
+                    if (reportedError.CulpritFrame?.Line is null && NativeCrashReport.Addr2Line() is { } addr2line &&
+                        ProgramAddresses.WhyWindowsRefuses(addr2line) is { } refused)
+                    {
+                        warnings.Add(
+                            $"{refused} addr2line is what reads the places the crash report gave back to lines, so which line it " +
+                            "crashed on is not known.");
+                    }
+
+                    return await SearchForAsync(
+                        reported, reportedError, spec, budget, sourceFolder, failedToCompile: false,
+                        warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
+                }
 
                 if (sanitized is { Error: { } located })
                 {
                     (warnings ??= []).Add(
-                        "It crashed without printing anything, so FixFinder rebuilt it to find where and why - with " +
+                        "It crashed without printing anything, so Axiom rebuilt it to find where and why - with " +
                         "AddressSanitizer, and for C++ a handler that names an exception nothing caught - and ran it once " +
                         "more. The error shown is from that second run.");
 
@@ -358,12 +445,12 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                     Progress?.Invoke("It ran without failing - checking it once more under AddressSanitizer...");
 
                     var checkedRun = await rerunWithSanitizer(cancellationToken);
-                    NoteRefused(checkedRun, ref warnings);
+                    NoteRefused(checkedRun, SanitizerRefused, ref warnings);
 
                     if (checkedRun is { Error: { } found })
                     {
                         (warnings ??= []).Add(
-                            "It ran without failing, so FixFinder rebuilt it with AddressSanitizer, which checks every memory " +
+                            "It ran without failing, so Axiom rebuilt it with AddressSanitizer, which checks every memory " +
                             "access, and ran it once more. That run found a mistake the first one happened to survive. The " +
                             "error shown is from that second run.");
 
@@ -545,7 +632,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                 ? "It stopped to ask for input, and there was nobody to type it."
                 : $"It asked for more input than the {typed} line{(typed == 1 ? "" : "s")} you gave it.",
             Detail = typed == 0
-                ? "FixFinder runs the program without a keyboard, so the moment it asked for input it got none and " +
+                ? "Axiom runs the program without a keyboard, so the moment it asked for input it got none and " +
                   "stopped - before it could reach anything else that might be wrong. Type the answers it should read " +
                   "into the input box, one per line, and run it again."
                 : "Every line in the input box was read, and then it asked for another. Add the rest of the answers, " +
@@ -593,7 +680,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         if (sourceRoot is null)
         {
             warnings.Add(
-                "FixFinder could not work out where this program's source code is, so it can " +
+                "Axiom could not work out where this program's source code is, so it can " +
                 "show you a fix but cannot apply one.");
         }
         else
@@ -693,7 +780,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                     : $"It crashed: {error.Summary}",
                 Detail = searchWeb
                     ? NothingFoundDetail(fingerprint, search.Failures, (budget ?? SearchBudget.Default).Cache, leftOut)
-                    : $"FixFinder found this in the code but could not work out a change it could check: {error.Message}.",
+                    : $"Axiom found this in the code but could not work out a change it could check: {error.Message}.",
                 Spec = spec, Run = run, Error = error, Fingerprint = fingerprint, FailedToCompile = failedToCompile,
                 SourceRoot = sourceRoot, StackTraceFiles = stackFiles, Warnings = warnings, Dependency = dependency,
                 LeftOutAsUnrelated = leftOut,
@@ -767,7 +854,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                     $"It changes {files} file{(files == 1 ? "" : "s")} " +
                     $"(+{bestPlan.Files.Sum(f => f.Patch.AddedCount)} " +
                     $"-{bestPlan.Files.Sum(f => f.Patch.RemovedCount)} lines). " +
-                    "Copy it and paste it in - FixFinder does not make this change for you.",
+                    "Copy it and paste it in - Axiom does not make this change for you.",
                 Spec = spec, Run = common.Run, Error = common.Error, Fingerprint = common.Fingerprint,
                 FailedToCompile = failedToCompile,
                 Candidates = ranked, Best = best, Harvest = bestHarvest, Plan = bestPlan,
@@ -783,14 +870,14 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
                 Result = SessionResult.FoundFix,
                 Headline = best.CommandGoesIn is { } buildFile
                     ? $"It needs a library its {buildFile} does not name."
-                    : "A package is missing, and FixFinder can install it.",
+                    : "A package is missing, and Axiom can install it.",
                 Detail = best.CommandGoesIn is not null
                     ? $"The code needs a library the program does not have. This is {best.CommandDescription}:\n\n" +
                       $"    {command.Replace("\n", "\n    ")}\n\n" +
-                      $"{(command.Contains("VERSION", StringComparison.Ordinal) ? "Put the current version in place of VERSION, and copy" : "Copy")} it in - FixFinder does not make this change for you."
+                      $"{(command.Contains("VERSION", StringComparison.Ordinal) ? "Put the current version in place of VERSION, and copy" : "Copy")} it in - Axiom does not make this change for you."
                     : $"Nothing in your code is wrong - the interpreter that ran it does not have this " +
                       $"package. Installing it changes no files:\n\n    {command}\n\n" +
-                      "Copy it and run it in a terminal - FixFinder does not run anything for you.",
+                      "Copy it and run it in a terminal - Axiom does not run anything for you.",
                 Spec = spec, Run = common.Run, Error = common.Error, Fingerprint = common.Fingerprint,
                 FailedToCompile = failedToCompile,
                 Candidates = ranked, Best = best, Harvest = bestHarvest,
@@ -952,13 +1039,22 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         fingerprint.ShortExceptionType is { Length: > 0 } type &&
         EnvironmentalTypes.Contains(type, StringComparer.OrdinalIgnoreCase);
 
-    private void NoteRefused(TargetRunResult? rerun, ref List<string>? warnings)
+    /// <summary>What was built again, and what is not known because Windows would not start it.</summary>
+    private sealed record RebuildRefused(string Built, string NotKnown);
+
+    private static readonly RebuildRefused SanitizerRefused = new(
+        "Axiom rebuilt it with AddressSanitizer to check every memory access", "So this run has not been checked that way.");
+
+    private static readonly RebuildRefused CrashReportRefused = new(
+        "Axiom built it again with a crash report of its own to find where it crashed", "So where it crashed is not known.");
+
+    private static void NoteRefused(TargetRunResult? rerun, RebuildRefused rebuild, ref List<string>? warnings)
     {
         if (rerun is not { Outcome: RunOutcome.LaunchFailed }) return;
 
         (warnings ??= []).Add(
-            "FixFinder rebuilt it with AddressSanitizer to check every memory access, but Windows would not start that build" +
-            (rerun.LaunchError is { Length: > 0 } reason ? $": {reason}" : ".") + " So this run has not been checked that way.");
+            $"{rebuild.Built}, but Windows would not start that build" +
+            (rerun.LaunchError is { Length: > 0 } reason ? $": {reason}" : ".") + $" {rebuild.NotKnown}");
     }
 
     private ParsedError? StaticLogicError(string file, RunOutcome outcome)
@@ -1043,7 +1139,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             Result = SessionResult.NothingFound,
             Headline = $"{runName} printed the wrong thing: {result.Mismatch.Describe()}.",
             Detail =
-                $"FixFinder tried {result.Tried} small change{(result.Tried == 1 ? "" : "s")} and none of them made every run print what you expected. " +
+                $"Axiom tried {result.Tried} small change{(result.Tried == 1 ? "" : "s")} and none of them made every run print what you expected. " +
                 (lines.Count > 0
                     ? $"The lines most likely to hold the mistake - the ones the wrong runs went through more than the right ones - are {string.Join(", ", lines)}."
                     : "The mistake may need more than one change, or a change bigger than one word or number."),
@@ -1060,7 +1156,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             return
                 $"{(leftOut == 1 ? "One result" : $"{leftOut} results")} came back, but {(leftOut == 1 ? "it was" : "each was")} about a " +
                 "different error, or another language, rather than this one - so nothing is shown: somebody else's fix for " +
-                "another problem would only make this one harder to follow. The explanation and the fix in FixFinder's " +
+                "another problem would only make this one harder to follow. The explanation and the fix in Axiom's " +
                 "report are about your own code.";
         }
 
@@ -1107,7 +1203,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
 
         return
             $"The closest of {count} result{(count == 1 ? "" : "s")} scored {best.Score:0} out of 100, " +
-            $"below the {CandidateRanker.AutoAppliableFloor:0} FixFinder wants before treating " +
+            $"below the {CandidateRanker.AutoAppliableFloor:0} Axiom wants before treating " +
             $"something as an answer.{yours}\n\n" +
             "It is shown below as the best of a weak set, not as a match. Read it if you like - " +
             "just do not expect it to be about your program.";
@@ -1117,11 +1213,11 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
     {
         var why =
             best.SourceName == "Stack Overflow"
-                ? "It is an answer written as prose, so FixFinder cannot apply it for you - " +
+                ? "It is an answer written as prose, so Axiom cannot apply it for you - " +
                   "turning an explanation into a patch needs a language model, and there is " +
                   "deliberately not one in this tool."
                 : sourceRoot is null
-                    ? "FixFinder could not find your source code, so it has nothing to apply a patch to."
+                    ? "Axiom could not find your source code, so it has nothing to apply a patch to."
                     : "Nothing attached to it is a patch that fits your copy of the code.";
 
         var extra = fingerprint.CulpritIsFirstParty && !IsEnvironmental(fingerprint)

@@ -15,7 +15,7 @@ internal static class OCamlPatternGuides
             "positions in an array, a string or a list run from 0 to one less than its length, so a loop to the length itself takes " +
             "one step too many, and that step asks for a position that is not there.",
             "The last pass stops the program with Invalid_argument(\"index out of bounds\") - or Failure(\"nth\") for a list.",
-            "Stop one before the length: for i = 0 to Array.length a - 1 do.",
+            "Stop one before the length: Array.length of it, less 1.",
             """
             let marks = [| 70; 80; 90 |]
 
@@ -43,7 +43,7 @@ internal static class OCamlPatternGuides
             "a float afterwards cannot bring the fraction back - it is already gone - so float_of_int (7 / 2) is 3., not 3.5. " +
             "Turning each number into a float first, and dividing with /., keeps it.",
             "Averages and percentages come out rounded down, with no error to say so.",
-            "Make each number a float before dividing, and divide with /.: float_of_int total /. float_of_int count.",
+            "Make each number a float before dividing, with float_of_int, and divide with /.",
             """
             let total = 7
 
@@ -56,7 +56,7 @@ internal static class OCamlPatternGuides
             "mod gives what is left over after dividing, and it keeps the sign of the number divided: 7 mod 2 is 1, but -7 mod 2 is -1. " +
             "So n mod 2 = 1 is true only for odd numbers above 0 - a negative odd number leaves -1, and is taken for even.",
             "The program is right until it meets a negative odd number, which it treats as even, and ocamlc says nothing.",
-            "Ask whether anything is left over: n mod 2 <> 0 is true for every odd number, negative or not.",
+            "Ask whether anything is left over: mod 2 <> 0 is true for every odd number, negative or not.",
             """
             let n = -3
 
@@ -66,7 +66,7 @@ internal static class OCamlPatternGuides
         GuideFor(["logic-ocaml-loop-never-runs"], "A count down written as for i = 10 to 1",
             "OCaml's for with to counts up: for i = 10 to 1 starts at 10, which is already past 1, so the loop runs no times at all.",
             "Nothing in the loop ever runs, so it cannot be tested, and ocamlc says nothing.",
-            "Count down with downto: for i = 10 downto 1 do.",
+            "Count down with downto in place of to.",
             """
             let () =
               for count = 3 downto 1 do
@@ -78,7 +78,7 @@ internal static class OCamlPatternGuides
             "OCaml's / divides whole numbers and gives a whole number - the part below 1 is thrown away. In score / total * 100 the " +
             "division comes first, so for 45 out of 60 it is 0, and 0 * 100 is 0.",
             "Every score below the total comes out as 0%, and ocamlc says nothing of it.",
-            "Multiply first - score * 100 / total - so only the last division drops a fraction: 45 * 100 / 60 is 75.",
+            "Multiply by 100 first, then divide, so only the last division drops a fraction: 45 * 100 / 60 is 75.",
             """
             let score = 45
 
@@ -91,7 +91,7 @@ internal static class OCamlPatternGuides
             "Decimal numbers are stored in binary, which cannot hold most decimals exactly, so arithmetic on them leaves a tiny error: " +
             "0.1 +. 0.2 is 0.30000000000000004.",
             "Compared exactly with = the two are not equal, with no error, though they are for every practical purpose.",
-            "Compare the difference with a tiny tolerance: abs_float (price -. 0.3) < 1e-9.",
+            "Compare the difference with a tiny tolerance: abs_float of the difference, worked out with -., below 1e-9.",
             """
             let price = 0.1 +. 0.2
 
@@ -102,7 +102,7 @@ internal static class OCamlPatternGuides
             "An if - else if chain takes the first branch whose test passes. If an earlier test lets through every value a later one " +
             "does - score >= 50 before score >= 70 - the later branch never gets a value.",
             "That branch never runs, so no input can test it - a score of 75 gets C, not B - and ocamlc says nothing.",
-            "Put the strictest test first: score >= 70, then score >= 50.",
+            "Put the strictest test first - for a ladder of >=, the highest first.",
             """
             let grade score =
               if score >= 70 then "B"

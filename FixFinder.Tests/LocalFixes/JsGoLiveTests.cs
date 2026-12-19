@@ -60,6 +60,11 @@ public class JsGoLiveTests
         { "go", "loop past the end", "app.go", Go("\titems := []int{1, 2, 3}\n\tfor i := 0; i <= len(items); i++ {\n\t\tfmt.Println(items[i])\n\t}\n"), "go-index-loop", "i < len(items)" },
         { "go", "nil map", "app.go", Go("\tvar ages map[string]int\n\tages[\"Ada\"] = 36\n\tfmt.Println(ages)\n"), "go-nil-map", "ages := make(map[string]int)" },
         {
+            "go", "average of no marks", "app.go",
+            Go("\tfmt.Println(average([]int{}))\n", extra: "func average(marks []int) int {\n\ttotal := 0\n\tfor _, mark := range marks {\n\t\ttotal += mark\n\t}\n\treturn total / len(marks)\n}\n\n"),
+            "go-division-guard", "if len(marks) == 0 {"
+        },
+        {
             "go", "pointer receiver", "app.go",
             Go("\tvar s Shape = Square{side: 2}\n\tfmt.Println(s.Area())\n", extra: "type Shape interface {\n\tArea() float64\n}\n\ntype Square struct {\n\tside float64\n}\n\nfunc (s *Square) Area() float64 {\n\treturn s.side * s.side\n}\n\n"),
             "go-pointer-receiver", "&Square{side: 2}"

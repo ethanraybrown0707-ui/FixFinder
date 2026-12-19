@@ -58,8 +58,8 @@ public class HealthScoreTests
         ]);
 
         Assert.Equal(67, health.Score);
-        Assert.Equal("67 out of 100: 1 error FixFinder is certain of took off 20; 2 warnings FixFinder thinks likely took off 12, 6 each; " +
-                     "1 suggestion FixFinder thinks possible took off 1.", health.Said);
+        Assert.Equal("67 out of 100: 1 error Axiom is certain of took off 20; 2 warnings Axiom thinks likely took off 12, 6 each; " +
+                     "1 suggestion Axiom thinks possible took off 1.", health.Said);
     }
 
     [Fact]
@@ -78,8 +78,8 @@ public class HealthScoreTests
             SyntaxSummary = "No syntax errors", LogicSummary = "1 possible mistake in the code", Findings = [], Health = health,
         };
 
-        Assert.Contains("<dt>Health</dt><dd>98 out of 100: 1 suggestion FixFinder is certain of took off 2.</dd>",
-            Page("98 out of 100: 1 suggestion FixFinder is certain of took off 2.").ToHtml(), StringComparison.Ordinal);
+        Assert.Contains("<dt>Health</dt><dd>98 out of 100: 1 suggestion Axiom is certain of took off 2.</dd>",
+            Page("98 out of 100: 1 suggestion Axiom is certain of took off 2.").ToHtml(), StringComparison.Ordinal);
         Assert.DoesNotContain("<dt>Health</dt>", Page(null).ToHtml(), StringComparison.Ordinal);
     }
 }

@@ -13,6 +13,13 @@ public sealed record LogicFinding(string PatternId, int Line, string Message, Lo
     public FindingKind Kind { get; init; } = FindingKind.Logic;
 }
 
+/// <summary>
+/// What the logic checks of a file's language found in it, how many of them read it, and the ids of those that gave up
+/// reading it - which looked for nothing there.
+/// </summary>
+/// <param name="NotRead">Why some of the language's checks read none of the file - a JSX file whose JSX could not be turned into JavaScript.</param>
+public sealed record LogicScan(IReadOnlyList<LogicFinding> Findings, int ChecksRun, IReadOnlyList<string> GaveUp, string? NotRead = null);
+
 /// <summary>A shape of code that is a logic mistake wherever it appears, whatever the program was for.</summary>
 public interface ILogicPattern
 {
@@ -136,27 +143,79 @@ public static class LogicPatterns
         .. DeadCodePatterns.All,
         .. UnreachableHandlerPatterns.All,
         .. TestFrameworkPatterns.All,
+        .. HtmlLogicPatterns.All,
+        .. CssLogicPatterns.All,
+        .. SassLogicPatterns.All,
+        .. JsxLogicPatterns.All,
+        .. ReactLogicPatterns.All,
+        .. TailwindLogicPatterns.All,
+        .. VueLogicPatterns.All,
+        .. AngularLogicPatterns.All,
     ];
 
-    public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null)
+    public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;
+
+    /// <summary>Every logic check of the file's language read over it: what they found, how many read it, and which gave up.</summary>
+    public static LogicScan ScanCounted(SourceFile source, Action<string>? log = null)
     {
         // TypeScript is read by JavaScript's checks, in the JavaScript Node.js runs once it has taken the types out.
         var extension = TypeScriptCheck.IsTypeScript(source.Path) ? ".js" : Path.GetExtension(source.Path).ToLowerInvariant();
+        // JavaScript with JSX in it - as Create React App writes a component - is read as a .jsx file is.
+        if (extension is ".js" or ".mjs" or ".cjs" && JsxLogicPatterns.HoldsJsx(source)) extension = ".jsx";
+        var checksOfTheLanguage = All.Where(p => p.Extensions.Contains(extension)).ToList();
+        // TypeScript's own checks - Angular's of a component's decorator - read the file as TypeScript.
+        if (TypeScriptCheck.IsTypeScript(source.Path))
+            checksOfTheLanguage.AddRange(All.Where(pattern => pattern.Extensions.Contains(".ts") && !pattern.Extensions.Contains(".js")));
         var findings = new List<LogicFinding>();
+        var gaveUp = new List<string>();
 
-        foreach (var pattern in All.Where(p => p.Extensions.Contains(extension)))
+        void Run(ILogicPattern pattern, SourceFile read, Func<LogicFinding, LogicFinding?> asSaid)
         {
             try
             {
-                findings.AddRange(pattern.Find(source));
+                findings.AddRange(pattern.Find(read).Select(asSaid).OfType<LogicFinding>());
             }
             catch (Exception ex)
             {
                 log?.Invoke($"{pattern.Id}: gave up reading the code - {ex.Message}");
+                gaveUp.Add(pattern.Id);
             }
         }
 
-        return findings.OrderBy(f => f.Line).ThenBy(f => f.PatternId, StringComparer.Ordinal).ToList();
+        foreach (var pattern in checksOfTheLanguage) Run(pattern, source, finding => finding);
+
+        // A .jsx file is read by JavaScript's checks - a .tsx by TypeScript's - in the JavaScript its JSX is written as, every
+        // line and column where it was; when its JSX cannot be read, only the JSX checks above read it.
+        if (extension is ".jsx" or ".tsx" && JsxLogicPatterns.AsJavaScript(source) is { } javaScript)
+        {
+            var javaScriptChecks = All.Where(pattern => pattern.Extensions.Contains(".js")).ToList();
+            foreach (var pattern in javaScriptChecks) Run(pattern, javaScript, finding => JsxLogicPatterns.AsWritten(finding, source));
+            checksOfTheLanguage.AddRange(javaScriptChecks);
+        }
+
+        // A Vue component is read block by block, each by the checks of its language, every line where it was: its template by
+        // the HTML checks that read one element and what is in it, its scripts by JavaScript's or TypeScript's, its styles by
+        // CSS's or Sass's.
+        if (extension == ".vue")
+        {
+            void RunBlock(IEnumerable<ILogicPattern> patterns, SourceFile block)
+            {
+                var running = patterns.ToList();
+                foreach (var pattern in running) Run(pattern, block, finding => Web.VueFile.AsWritten(finding, source, block));
+                checksOfTheLanguage.AddRange(running);
+            }
+
+            if (Web.VueFile.TemplateOf(source) is { } template)
+                RunBlock(All.Where(pattern => VueLogicPatterns.TemplateChecks.Contains(pattern.Id)), template);
+            foreach (var (_, script) in Web.VueFile.ScriptsOf(source))
+                RunBlock(All.Where(pattern => pattern.Extensions.Contains(".js")), script);
+            foreach (var (_, style) in Web.VueFile.StylesOf(source))
+                RunBlock(All.Where(pattern => pattern.Extensions.Contains(Path.GetExtension(style.Path))), style);
+        }
+
+        var notRead = extension is ".jsx" or ".tsx" ? JsxLogicPatterns.WhyJavaScriptNotRead(source) : null;
+        return new LogicScan(findings.OrderBy(finding => finding.Line).ThenBy(finding => finding.PatternId, StringComparer.Ordinal).ToList(),
+            checksOfTheLanguage.Select(pattern => pattern.Id).Distinct().Count(), gaveUp, notRead);
     }
 
     public static ParsedError ToError(LogicFinding finding, SourceFile source) => new()

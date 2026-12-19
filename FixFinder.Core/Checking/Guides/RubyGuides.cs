@@ -43,8 +43,8 @@ internal static class RubyGuides
             "nil is Ruby's value for \"nothing here\" - what a hash gives for a key it does not have, what a method gives back when it " +
             "has nothing to give, and what a variable holds before it is given a value. nil has hardly any methods, so calling one on " +
             "it stops the program.",
-            "Find where the value came from and why it is nil there: check for nil first - unless value.nil? - give a default with " +
-            "||, as in ages[\"Bob\"] || 0, or use fetch with a default.",
+            "Find where the value came from and why it is nil there: check for nil first, with nil?, give a default with ||, or use " +
+            "fetch with a default.",
             """
             ages = { "Ada" => 36 }
             age = ages.fetch("Bob", 0)
@@ -86,7 +86,7 @@ internal static class RubyGuides
         Raised("TypeError",
             "+ joins two pieces of text, or adds two numbers - and Ruby will not join text and a number, or add a number and text, " +
             "by itself.",
-            "Turn the number into text first, with .to_s - or put it into the text with #{}: \"Age: #{age}\".",
+            "Turn the number into text first, with .to_s - or put it into the text with #{}.",
             """
             age = 36
             puts "Age: " + age.to_s
@@ -130,7 +130,8 @@ internal static class RubyGuides
         Raised("ArgumentError",
             "Integer() and Float() turn text into a number, and stop the program when the text is not one. (.to_i does not stop it: " +
             "it gives 0 for text that is not a number, which can hide the mistake.)",
-            "Check the text is a number first - Integer(typed, exception: false) gives nil instead of stopping - and say what to do when it is not.",
+            "Check the text is a number first - Integer() with exception: false gives nil instead of stopping - and say what to do when " +
+            "it is not.",
             """
             typed = "twelve"
             age = Integer(typed, exception: false)
@@ -140,7 +141,7 @@ internal static class RubyGuides
 
         Raised("KeyError",
             "fetch looks a key up in a hash and stops the program when the key is not there. (Square brackets give nil instead.)",
-            "Give fetch a value to use when the key is missing - ages.fetch(\"Bob\", 0) - or check with key? first.",
+            "Give fetch a value to use when the key is missing, after the key - or check with key? first.",
             """
             ages = { "Ada" => 36 }
             puts ages.fetch("Bob", 0)
@@ -149,7 +150,7 @@ internal static class RubyGuides
         Raised("IndexError",
             "fetch asks an array for a position, and stops the program when there is none there. Positions start at 0, so an array " +
             "of 2 items has positions 0 and 1 - the message gives the positions there are.",
-            "Ask only for a position below the length, or give fetch a value to use when there is none: marks.fetch(5, 0).",
+            "Ask only for a position below the length, or give fetch a value to use when there is none, after the position.",
             """
             marks = [70, 80]
             puts marks.fetch(1)
@@ -158,7 +159,7 @@ internal static class RubyGuides
         Raised("FrozenError",
             "This value is frozen - made so it can never change - and the line tries to change it. A string made with .freeze is, and " +
             "so is a constant's value when the program says so.",
-            "Make a changed copy instead - NAME + \"!\" - or use a copy that is not frozen: NAME.dup.",
+            "Make a changed copy instead, with + - or use a copy that is not frozen, with .dup.",
             """
             NAME = "ada".freeze
             greeting = NAME + "!"
@@ -215,7 +216,7 @@ internal static class RubyGuides
                 "A block given to a method - each, times, map - starts with do, and the |mark| that names each item comes after it. " +
                 "Without the do, Ruby read the |mark| as more of the call, and stopped on the line after it.",
                 NothingRuns,
-                "Put do before the |mark|: [70, 80].each do |mark|.",
+                "Put do between the call and the | | that names each item.",
                 """
                 [70, 80].each do |mark|
                   puts mark
@@ -247,8 +248,8 @@ internal static class RubyGuides
                 "A variable first given a value inside a loop's block is a new variable on each pass, and on the right of its first = it " +
                 "is nil - Ruby's value for nothing - which cannot be added to. It is gone again once the block ends.",
                 Stops,
-                "Give the variable its starting value before the loop: total = 0. Then every pass adds to the one variable, and it is " +
-                "still there after the loop.",
+                "Give the variable its starting value before the loop. Then every pass adds to the one variable, and it is still there " +
+                "after the loop.",
                 """
                 marks = [70, 80]
                 total = 0
@@ -311,7 +312,7 @@ internal static class RubyGuides
             "A condition needs a comparison - == - and this one has =, which stores the value instead. The condition is then always " +
             "true, and the variable is changed.",
             "The if always runs, whatever the variable held, and the variable's value is lost.",
-            "Use == to compare: if mark == 40.",
+            "Use == to compare.",
             """
             mark = 70
             puts "pass" if mark >= 40

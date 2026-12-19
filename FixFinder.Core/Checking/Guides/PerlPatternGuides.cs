@@ -14,7 +14,7 @@ internal static class PerlPatternGuides
             "A list's positions start at 0, so a list of 3 items has positions 0, 1 and 2 - its last position, $#marks, is one less than " +
             "its count. A loop that goes on while $i <= scalar(@marks) takes one step more than that.",
             "On the last pass $marks[$i] is past the end: undef, which Perl uses as nothing - warning of it only with use warnings.",
-            "Loop while $i < scalar(@marks), or go through the items themselves: foreach my $mark (@marks).",
+            "Loop while the position is below scalar() of the array, or go through the items themselves with foreach.",
             """
             use strict;
             use warnings;
@@ -46,7 +46,7 @@ internal static class PerlPatternGuides
             "<STDIN> gives the line that was typed together with the newline the Enter key made, so typing 5 gives \"5\\n\" - which is " +
             "not eq to \"5\".",
             "The comparison is false every time, whatever was typed, and Perl says nothing of it.",
-            "Take the newline off with chomp as the line is read: chomp(my $typed = <STDIN>);.",
+            "Take the newline off with chomp as the line is read, round the line that reads it from <STDIN>.",
             """
             use strict;
             use warnings;
@@ -60,7 +60,7 @@ internal static class PerlPatternGuides
             "Decimals are stored in binary, which holds most of them only nearly: 0.1 + 0.2 is held as 0.30000000000000004, not 0.3 - " +
             "and print rounds it, showing 0.3, so the two look equal when they are not.",
             "== asks for an exact match, so a total worked out by arithmetic can fail to equal the decimal it should.",
-            "Compare within a tiny tolerance: abs($total - 0.3) < 1e-9.",
+            "Compare within a tiny tolerance: abs of the difference below 1e-9.",
             """
             use strict;
             use warnings;
@@ -75,7 +75,7 @@ internal static class PerlPatternGuides
             "length counts the characters of a piece of text. Given an array, it is given the array's count as text, and counts that " +
             "text's digits - so for an array of 12 items length(@marks) is 2, and for 3 items it is 1.",
             "The count is wrong for every array, with no error - only a warning, and only with use warnings.",
-            "Count an array's items with scalar(@marks).",
+            "Count an array's items with scalar( ) round it.",
             """
             use strict;
             use warnings;
@@ -88,7 +88,7 @@ internal static class PerlPatternGuides
             "In maths side^2 means side squared, but in Perl ^ is exclusive or: it compares two whole numbers bit by bit " +
             "and keeps the bits that differ. 5 is 101 in binary and 2 is 010, so 5 ^ 2 is 111 - which is 7, not 25.",
             "The program runs and works out a number - just the wrong one - and Perl says nothing of it, even with use warnings.",
-            "Use Perl's power, **: $side ** 2.",
+            "Use Perl's power, **: ** 2 for a square.",
             """
             use strict;
             use warnings;
@@ -102,8 +102,7 @@ internal static class PerlPatternGuides
             "$side ** 1/2 is $side ** 1 - $side itself - divided by 2. With 16 it is 8, not 4.",
             "The program works out half of the number - or a third, for 1/3 - instead of its root, and Perl says nothing of it, even " +
             "with use warnings.",
-            "Raise it to the fraction itself: $side ** 0.5, or $side ** (1 / 3) for a cube root, with the fraction in brackets - or " +
-            "use sqrt($side).",
+            "Raise it to the fraction itself: ** 0.5, or ** (1 / 3) for a cube root, with the fraction in brackets - or use sqrt.",
             """
             use strict;
             use warnings;
@@ -118,7 +117,7 @@ internal static class PerlPatternGuides
             "{ $a <=> $b }, where <=> compares two numbers.",
             "The numbers come out in the wrong order - 10, 9 and 100 come out as 10 100 9 - and Perl says nothing of it, even with " +
             "use warnings.",
-            "Compare them as numbers: sort { $a <=> $b } @marks - or sort { $b <=> $a } @marks for the largest first.",
+            "Compare them as numbers: sort { $a <=> $b } - or sort { $b <=> $a } for the largest first.",
             """
             use strict;
             use warnings;
@@ -165,7 +164,7 @@ internal static class PerlPatternGuides
             "declares a new $total each time round, worked out from the $total outside the loop - which is never changed. Perl says " +
             "nothing, even with use strict and use warnings, as the new variable is in a block of its own.",
             "The $total outside the loop keeps the value it started with: adding up 70, 80 and 90 prints Total: 0.",
-            "Take my away inside the loop - $total = $total + $mark - so the line changes the $total declared before it.",
+            "Take my away inside the loop, so the line changes the variable declared before it.",
             """
             use strict;
             use warnings;
@@ -181,8 +180,7 @@ internal static class PerlPatternGuides
             "%d and %s are codes from C's printf: each marks where a value goes in the text. print writes each thing it is given " +
             "side by side and fills nothing in, so print \"Total: %d\", $total prints Total: %d150.",
             "The output shows the code as it is, with the value run on after it, and Perl says nothing of it, even with use warnings.",
-            "Use printf, which fills the codes in and prints the text - printf(\"Total: %d\\n\", $total) - or give print the text " +
-            "sprintf fills in: print sprintf(\"Total: %d\", $total).",
+            "Use printf, which fills the codes in and prints the text - or give print the text sprintf fills in.",
             """
             use strict;
             use warnings;
@@ -196,7 +194,7 @@ internal static class PerlPatternGuides
             "character, and | on its own matches the empty text between characters. So split(\".\", \"3.14\") splits at every character " +
             "and gives no parts at all, and split(\"|\", \"a|b\") gives a, | and b.",
             "The parts are wrong or missing, and Perl says nothing of it, even with use warnings.",
-            "Write the pattern as one, with a \\ before the character: split(/\\./, $text).",
+            "Write the pattern as one, with a \\ before the character: split(/\\./, ...).",
             """
             use strict;
             use warnings;
@@ -209,7 +207,7 @@ internal static class PerlPatternGuides
             "$#marks is the last position in @marks - one less than how many items it holds, as positions count from 0. A loop " +
             "that runs while $i < $#marks stops one position early, so the last item is never read.",
             "The last item is left out - (70, 80, 90) printed 70 and 80 - and Perl says nothing of it, even with use warnings.",
-            "Go up to the last position itself: $i <= $#marks - or loop over the items with foreach my $mark (@marks).",
+            "Go up to the last position itself, with <= $# and the array's name - or loop over the items with foreach.",
             """
             use strict;
             use warnings;
@@ -237,7 +235,7 @@ internal static class PerlPatternGuides
             "An array given to a single scalar gives it the array's count. So my $name = @_; makes $name the number of arguments the sub " +
             "was given - 1 for greet(\"Ada\") - not the first of them.",
             "The sub works with a count where it meant a value: greet(\"Ada\") printed \"Hello, 1\", and use warnings says nothing.",
-            "Put brackets round the name, so the arguments fill it as a list: my ($name) = @_; - or take the first with shift.",
+            "Put brackets round the name after my, so the arguments fill it as a list - or take the first with shift.",
             """
             use strict;
             use warnings;
@@ -254,7 +252,8 @@ internal static class PerlPatternGuides
             "== compares numbers, and an array used as a number is its count. So @first == @second asks whether the two arrays have as " +
             "many items - not whether they hold the same ones.",
             "Arrays of the same length always count as equal: (1, 2, 3) and (4, 5, 6) were \"same\".",
-            "Compare what they hold - for simple values, as text: \"@first\" eq \"@second\", which joins each with spaces.",
+            "Compare what they hold - for simple values, as text: each array inside double quotes, which joins its items with spaces, " +
+            "compared with eq.",
             """
             use strict;
             use warnings;
@@ -268,7 +267,7 @@ internal static class PerlPatternGuides
             "An if - elsif chain takes the first branch whose test passes. If an earlier test lets through every value a later one does - " +
             "$score >= 50 before $score >= 70 - the later branch never gets a value.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and perl -w says nothing.",
-            "Put the strictest test first: $score >= 70, then $score >= 50.",
+            "Put the strictest test first - for a ladder of >=, the highest first.",
             """
             use strict;
             use warnings;
@@ -318,7 +317,7 @@ internal static class PerlPatternGuides
             "ok checks one value: that it is true. Its second argument is the test's name - so ok(add(5, 2), 7) never compares with 7, " +
             "and passes for any answer that is true. Test::More only remarks that a test named 7 is confusing.",
             "The test passes when the code gives the wrong answer - it passed with add giving 3.",
-            "Compare the two with is: is(add(5, 2), 7).",
+            "Compare the two with is, the value worked out first and the value expected second.",
             """
             use strict;
             use warnings;

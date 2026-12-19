@@ -23,7 +23,11 @@ public static class CompileCheck
 
     private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(2);
 
-    public static bool CanCheck(string path) => Path.GetExtension(path).ToLowerInvariant() switch
+    /// <summary>
+    /// Whether a file of this kind can be checked by compiling a copy - not JavaScript with JSX in it, which is no JavaScript
+    /// until a build tool has turned it into some, and Axiom builds none.
+    /// </summary>
+    public static bool CanCheck(string path) => !Analysis.Frontends.JsxReader.HoldsJsx(path) && Path.GetExtension(path).ToLowerInvariant() switch
     {
         ".py" or ".java" or ".cs" => true,
         ".js" or ".mjs" or ".cjs" or ".go" => true,
@@ -76,6 +80,7 @@ public static class CompileCheck
                 ".go" when ProgramLayout.GoPackageOf(source.Path).IsSingleFile && GoDirectBuild.KeyFor(Path.GetFileName(copy), Encoding.UTF8.GetString(bytes)) is { } plan =>
                     await CompileGoAsync(spec, copy, folder, plan, bytes, cancellationToken),
                 ".fsx" => FSharpChecked(await CompileAsync(spec, direct: false, cancellationToken)),
+                ".js" or ".mjs" or ".cjs" => await CompileAsync(spec, direct: false, cancellationToken, readFrom: copy),
                 _ => await CompileAsync(spec, direct: false, cancellationToken),
             };
 
@@ -124,7 +129,8 @@ public static class CompileCheck
     private static bool SamePath(string first, string second) =>
         string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.OrdinalIgnoreCase);
 
-    private static async Task<CheckResult> CompileAsync(TargetSpec spec, bool direct, CancellationToken cancellationToken)
+    /// <param name="readFrom">For code given to the compiler on its standard input, the file it is, which its errors are said of.</param>
+    private static async Task<CheckResult> CompileAsync(TargetSpec spec, bool direct, CancellationToken cancellationToken, string? readFrom = null)
     {
         var registry = new ParserRegistry();
         var run = await new TargetRunner(registry).RunAsync(spec, cancellationToken);
@@ -132,7 +138,9 @@ public static class CompileCheck
         if (run.Outcome is RunOutcome.LaunchFailed or RunOutcome.TimedOut or RunOutcome.Cancelled)
             return CheckResult.NotRun;
 
-        var lines = direct ? CSharpDirectCompile.AsBuildPrintsIt(run.Lines) : run.Lines;
+        var lines = direct ? CSharpDirectCompile.AsBuildPrintsIt(run.Lines)
+            : readFrom is not null ? NodeSyntaxCheck.AsSaidOf(run.Lines, readFrom)
+            : run.Lines;
 
         return new CheckResult(true, run.ExitCode, lines, ErrorsIn(registry, lines));
     }
@@ -414,7 +422,8 @@ public static class CompileCheck
             case ".js" or ".mjs" or ".cjs":
                 if (NodeSetup.For(original) is not { Node: var node }) return null;
 
-                return Spec(node, $"--check \"{copy}\"", folder);
+                // Checked as the kind of code Node.js takes the original for: a copy here has no package.json above it to say.
+                return NodeSyntaxCheck.SpecFor(node, original, File.ReadAllText(copy), folder, Timeout);
 
             case ".go":
                 if (GoSetup.For(original) is not { Go: var go }) return null;
@@ -656,7 +665,7 @@ public static class CompileCheck
         [
             "@echo off",
             $"call \"{vcvarsall}\" x64 >nul",
-            "if errorlevel 1 (echo FixFinder: could not set up the MSVC environment & exit /b 1)",
+            "if errorlevel 1 (echo Axiom: could not set up the MSVC environment & exit /b 1)",
             $"cd /d \"{folder}\"",
             $"cl {compile}",
             "exit /b %errorlevel%",

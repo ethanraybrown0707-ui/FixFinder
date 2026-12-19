@@ -15,7 +15,7 @@ internal static class ScalaPatternGuides
             "less than its length - a list of 3 items has positions 0, 1 and 2 - so the loop's last pass asks for a position that " +
             "is not there. 0 until xs.length stops one before the length, and xs.indices gives exactly the positions there are.",
             "The last pass stops the program with an index out of bounds - after the earlier passes have already run.",
-            "Count with until instead of to, or loop over xs.indices.",
+            "Count with until instead of to, or loop over the collection's indices.",
             """
             for (i <- 0 until marks.length) println(marks(i))
             """),
@@ -25,7 +25,7 @@ internal static class ScalaPatternGuides
             "array in memory. Two arrays made apart - even with exactly the same items - are two different arrays, so == says false. " +
             "sameElements compares the items, in order.",
             "The comparison is false whenever the arrays were made apart, so the code it guards never runs when it should.",
-            "Compare the items with sameElements: first.sameElements(second).",
+            "Compare the items with sameElements.",
             """
             if (first.sameElements(second)) println("same marks")
             """),
@@ -35,7 +35,7 @@ internal static class ScalaPatternGuides
             "Storing the answer in a Double afterwards cannot bring the fraction back - it is already gone - so an average of 1 and 2 " +
             "comes out as 1.0 rather than 1.5. Making one of the numbers a Double first makes the division a decimal one.",
             "Averages and percentages come out rounded down to a whole number, with no error to say so.",
-            "Turn the first number into a Double before dividing: scores.sum.toDouble / scores.length.",
+            "Turn the first number into a Double before dividing, with .toDouble.",
             """
             val average: Double = scores.sum.toDouble / scores.length
             """),
@@ -56,7 +56,7 @@ internal static class ScalaPatternGuides
             "own, joined to text with + or put into s\"...\" - it shows its kind and a code, such as [I@4563e9ab. Neither Scala " +
             "3.8.4 nor Scala 2.13.18 says anything of it.",
             "The output shows [I@ and a code instead of the items, which looks broken to anyone using the program.",
-            "Print the items with mkString: marks.mkString(\", \") writes 70, 80, 90.",
+            "Print the items with mkString(\", \"), which writes them with a comma between each.",
             """
             @main def run(): Unit =
               val marks = Array(70, 80, 90)
@@ -91,7 +91,7 @@ internal static class ScalaPatternGuides
             "NaN is not equal to anything, not even itself, so value == Double.NaN is false even when value is NaN. " +
             "Neither Scala 3.8.4 nor Scala 2.13.18 says anything of it.",
             "A comparison with == is always false, and with != always true, so a value that is NaN is never noticed.",
-            "Test with value.isNaN.",
+            "Test with .isNaN.",
             """
             @main def run(): Unit =
               val value = Double.NaN
@@ -127,8 +127,7 @@ internal static class ScalaPatternGuides
             "+ works from left to right. \"Total: \" + first comes first, and gives text - so the + after it joins second to that " +
             "text, rather than adding it to first. With 70 and 80 the line prints Total: 7080.",
             "The numbers are written side by side, not added, and the compiler says nothing of it.",
-            "Put brackets round the numbers, so they are added first: \"Total: \" + (first + second) - or put the sum into the text: " +
-            "s\"Total: ${first + second}\".",
+            "Put brackets round the numbers, so they are added first - or put the sum into the text with s\"...\" and ${ }.",
             """
             @main def run(): Unit =
               val first = 70
@@ -140,7 +139,7 @@ internal static class ScalaPatternGuides
             "In Scala, / of two whole numbers gives a whole number - the part below 1 is thrown away. In score / total * 100 the " +
             "division comes first, so for 45 out of 60 it is 0, and 0 * 100 is 0.",
             "Every score below the total comes out as 0%, and the compiler says nothing of it.",
-            "Multiply first - score * 100 / total - so only the last division drops a fraction: 45 * 100 / 60 is 75.",
+            "Multiply by 100 first, then divide, so only the last division drops a fraction: 45 * 100 / 60 is 75.",
             """
             @main def run(): Unit =
               val score = 45
@@ -173,7 +172,7 @@ internal static class ScalaPatternGuides
             "% gives what is left over after dividing, and it keeps the sign of the number divided: 7 % 2 is 1, but -7 % 2 is -1. So " +
             "n % 2 == 1 is true only for odd numbers above 0 - a negative odd number leaves -1, and is taken for even.",
             "The program is right until it meets a negative odd number, which it treats as even, and the compiler says nothing.",
-            "Ask whether anything is left over: n % 2 != 0 is true for every odd number, negative or not.",
+            "Ask whether anything is left over: % 2 != 0 is true for every odd number, negative or not.",
             """
             @main def run(): Unit =
               val n = -3
@@ -196,7 +195,7 @@ internal static class ScalaPatternGuides
             "Array.fill(2)(row) works out row once for each place - and row is one array, so both places hold that same array. Every row " +
             "of the grid is the same row, and setting one cell sets it in every row.",
             "grid(0)(0) = 1 changed the first cell of both rows, and the compiler says nothing.",
-            "Give each place its own copy - Array.fill(2)(row.clone()) - or make each row there: Array.fill(2)(Array(0, 0)).",
+            "Give each place its own copy, with clone(), or make each row inside Array.fill, so it is made again for each place.",
             """
             @main def run(): Unit =
               val grid = Array.fill(2)(Array(0, 0))
@@ -208,7 +207,7 @@ internal static class ScalaPatternGuides
             "An if - else if chain takes the first branch whose test passes. If an earlier test lets through every value a later one " +
             "does - score >= 50 before score >= 70 - the later branch never gets a value.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and the compiler says nothing.",
-            "Put the strictest test first: score >= 70, then score >= 50.",
+            "Put the strictest test first - for a ladder of >=, the highest first.",
             """
             @main def run(): Unit =
               val score = 75

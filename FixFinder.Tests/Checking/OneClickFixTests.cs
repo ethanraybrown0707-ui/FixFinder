@@ -137,7 +137,7 @@ public class OneClickFixTests : IDisposable
     {
         var file = Program("for mark in [70]\n    print(mark)\n");
         var fix = ColonOn(file, 1, "for mark in [70]:");
-        const string notCertain = "FixFinder is not certain its fix solves it: it is, only when a copy of the program with the fix prints what you said " +
+        const string notCertain = "Axiom is not certain its fix solves it: it is, only when a copy of the program with the fix prints what you said " +
                                   "the program should print.";
 
         Assert.Null(OneClickFix.WhyNot(FoundIn(file, fix)));

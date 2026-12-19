@@ -20,8 +20,9 @@ namespace FixFinder.Core.Parsing.Parsers;
 /// <para>
 /// A program built with -fcheck=all stops at a check that fails with <c>At line 6 of file marks.f90</c> and
 /// <c>Fortran runtime error: Index '0' of dimension 1 of array 'scores' below lower bound of 1</c>. A whole number divided by
-/// zero stops it with <c>Program received signal SIGFPE: Floating-point exception - erroneous arithmetic operation.</c>, and
-/// the backtrace after it names no lines on Windows, so neither does what is read from it.
+/// zero stops it with <c>Program received signal SIGFPE: Floating-point exception - erroneous arithmetic operation.</c>, which
+/// names no line, so neither does what is read here. The backtrace after it is read once the run has ended, by
+/// <see cref="Execution.FortranBacktrace"/>: on Windows it lists only addresses, which only the program built can be asked about.
 /// </para>
 /// </remarks>
 public sealed partial class FortranParser : IStackTraceParser, IMultiErrorParser

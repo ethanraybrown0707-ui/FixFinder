@@ -133,7 +133,7 @@ public partial class FixFoundWindow : Window
             _rows.Add(Note(""));
             foreach (var line in addition.Split('\n')) _rows.Add(new DiffRow { Kind = DiffRowKind.Added, Text = $"  {line}" });
             _rows.Add(Note(""));
-            _rows.Add(Note($"Copy it into {buildFile} - FixFinder does not make this change for you."));
+            _rows.Add(Note($"Copy it into {buildFile} - Axiom does not make this change for you."));
 
             return;
         }
@@ -190,7 +190,7 @@ public partial class FixFoundWindow : Window
                 _rows.Add(Note(
                     $"This is a fix for {library} itself, and {library} is installed outside your project."));
                 _rows.Add(Note(
-                    "FixFinder only ever writes inside your own source folder, so it will not patch an"));
+                    "Axiom only ever writes inside your own source folder, so it will not patch an"));
                 _rows.Add(Note(
                     "installed package. Upgrading " + library + " is usually the real fix here."));
             }
@@ -279,9 +279,9 @@ public partial class FixFoundWindow : Window
             _context.Logger?.Write($"Could not copy: {ex.Message}");
 
             MessageBox.Show(this,
-                "Windows would not let FixFinder use the clipboard just then - something else is " +
+                "Windows would not let Axiom use the clipboard just then - something else is " +
                 "holding it. Try again in a moment.",
-                "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
 
             return;
         }
@@ -314,7 +314,7 @@ public partial class FixFoundWindow : Window
         if (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps)
         {
             MessageBox.Show(this, $"That link is not an http or https address, so it was not opened:\n\n{uri}",
-                "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
 
             return;
         }
@@ -329,7 +329,7 @@ public partial class FixFoundWindow : Window
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException)
         {
             MessageBox.Show(this, $"Could not open the link:\n\n{ex.Message}",
-                "FixFinder", MessageBoxButton.OK, MessageBoxImage.Warning);
+                "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 

@@ -34,7 +34,7 @@ public sealed class HttpCacheHandler(HttpCache cache) : DelegatingHandler
             return Stamp(new HttpResponseMessage(HttpStatusCode.GatewayTimeout)
             {
                 RequestMessage = request,
-                ReasonPhrase = "Not in the FixFinder cache",
+                ReasonPhrase = "Not in the Axiom cache",
                 Content = new StringContent(
                     "Cached results only is switched on, and this request has no stored response. " +
                     "Untick it to fetch this one from the network.",

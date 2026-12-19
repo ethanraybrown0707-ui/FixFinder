@@ -26,25 +26,28 @@ public sealed class AnalysisCache
 {
     private readonly ConcurrentDictionary<string, CachedFunction> _functions = new(StringComparer.Ordinal);
 
-    /// <summary>A function's findings, and whether following its paths symbolically had time to refine them.</summary>
+    /// <summary>A function's findings, and whether following its paths symbolically refined them, within the check's limits.</summary>
     private sealed record CachedFunction(IReadOnlyList<AnalysisFinding> Findings, bool Refined);
 
     /// <summary>How many functions the last analysis took from here, and how many it analysed afresh.</summary>
     public (int Reused, int Analysed) LastRun { get; private set; }
 
     /// <summary>
-    /// The findings kept under this key. One kept while symbolic execution had run out of time is not reused when there is
-    /// time now, since analysing the function again could refine them.
+    /// The findings kept under this key, and whether they were refined by following the function's paths. One kept while
+    /// symbolic execution had run out of its work or time is not reused when it can follow them now, since analysing the
+    /// function again could refine them.
     /// </summary>
-    internal bool TryGet(string key, bool canRefine, out IReadOnlyList<AnalysisFinding> findings)
+    internal bool TryGet(string key, bool canRefine, out IReadOnlyList<AnalysisFinding> findings, out bool refined)
     {
         if (_functions.TryGetValue(key, out var cached) && (cached.Refined || !canRefine))
         {
             findings = cached.Findings;
+            refined = cached.Refined;
             return true;
         }
 
         findings = [];
+        refined = false;
         return false;
     }
 

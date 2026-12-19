@@ -282,9 +282,9 @@ public sealed class MemorySafety(
 
     /// <summary>
     /// A variable or field as the code writes it. A variable declared again inside a block has a ' after its name in the
-    /// IR, which no C name can contain, so taking it off gives back the name the code uses.
+    /// IR, which no C name can contain, so taking it off gives back the name the code uses - see IrText.AsWritten.
     /// </summary>
-    private string Shown(string path) => _shown.GetValueOrDefault(path) ?? path.TrimEnd('\'');
+    private string Shown(string path) => _shown.GetValueOrDefault(path) ?? IrText.AsWritten(path);
 
     /// <summary>A pointer given a new value: whatever was freed through its old value no longer has anything to do with it.</summary>
     private static void Rewritten(State state, string path)
@@ -403,7 +403,7 @@ public sealed class MemorySafety(
                 break;
 
             case Name name:
-                Reading(state, name.Identifier, name.Span, $"`{name.Identifier}`", reporting, whole: true);
+                Reading(state, name.Identifier, name.Span, $"`{Shown(name.Identifier)}`", reporting, whole: true);
                 break;
         }
 
@@ -459,6 +459,14 @@ public sealed class MemorySafety(
         _ => null,
     };
 
+    /// <summary>
+    /// Whether a pointer goes when the function returns: a parameter, or a local of the call's own. A global, a static, or
+    /// a field named without this-> still holds the memory afterwards - stack.c's initStack, array = malloc(...) then
+    /// assert(array), fills in the file's own array for push and pop to use.
+    /// </summary>
+    private bool GoesWithTheCall(string name) =>
+        _callsOwn.ContainsKey(name) || graph.Function.Parameters.Any(parameter => parameter.Name == name);
+
     /// <summary>What is left when a function returns: memory nobody freed, and the address of something that is about to go.</summary>
     private void Ending(State state, BasicBlock block)
     {
@@ -473,7 +481,7 @@ public sealed class MemorySafety(
 
             foreach (var (name, marks) in state)
             {
-                if (_handedOn.Contains(name) || marks.Count == 0 || !marks.All(m => m.Phase == Phase.Held)) continue;
+                if (_handedOn.Contains(name) || !GoesWithTheCall(name) || marks.Count == 0 || !marks.All(m => m.Phase == Phase.Held)) continue;
                 if (!_reported.Add(marks.First().At)) continue;
 
                 report("analysis-memory-leak", marks.First().At,

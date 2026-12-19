@@ -19,7 +19,7 @@ public static class Toolchains
 
     private static readonly Lazy<Toolchain?> Msvc = new(SearchForMsvc);
 
-    public static Toolchain? FindMsvc() => Msvc.Value;
+    public static Toolchain? FindMsvc() => MsvcHidden.Value ? null : Msvc.Value;
 
     private static Toolchain? SearchForMsvc()
     {
@@ -142,6 +142,17 @@ public static class Toolchains
         GnuHidden.Value = true;
 
         return new Restore(() => GnuHidden.Value = previous);
+    }
+
+    private static readonly AsyncLocal<bool> MsvcHidden = new();
+
+    /// <summary>MSVC left unfound until what this gives back is disposed, in this flow of work alone - as on a computer with gcc only.</summary>
+    public static IDisposable WithoutMsvc()
+    {
+        var previous = MsvcHidden.Value;
+        MsvcHidden.Value = true;
+
+        return new Restore(() => MsvcHidden.Value = previous);
     }
 
     private sealed class Restore(Action undo) : IDisposable

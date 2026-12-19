@@ -8,7 +8,7 @@ namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>
 /// Why the line a program stopped on ran, in the languages a copy of the program follows - Java, JavaScript, TypeScript, C#,
-/// Go, Rust, PHP, Dart, Lua, Ruby and Perl: the ifs, else ifs, elses and whiles around that line, and what the names their
+/// Go, Rust, PHP, Dart, Lua, Ruby, Perl and Elixir: the ifs, else ifs, elses and whiles around that line, and what the names their
 /// conditions read held, printed by a copy of the program as it ran.
 /// </summary>
 /// <remarks>
@@ -25,6 +25,7 @@ internal static partial class BraceBranches
     public static BraceDialect? DialectFor(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
         ".java" => JavaNullOrigin.Dialect,
+        ".scala" => ScalaNullOrigin.Dialect,
         ".cs" => CSharpNullOrigin.Dialect,
         ".js" or ".mjs" or ".cjs" or ".ts" or ".mts" or ".cts" => JavaScriptMissingOrigin.Dialect,
         ".go" => GoNilOrigin.Dialect,
@@ -33,7 +34,10 @@ internal static partial class BraceBranches
         ".dart" => DartNullOrigin.Dialect,
         ".lua" => LuaNilOrigin.Dialect,
         ".rb" => RubyNilOrigin.Dialect,
+        ".ex" or ".exs" => ElixirNilOrigin.Dialect,
         ".pl" or ".pm" => PerlUndefOrigin.Dialect,
+        ".c" => CNullOrigin.Dialect,
+        ".ps1" => PowerShellNullOrigin.Dialect,
         _ => null,
     };
 
@@ -54,6 +58,8 @@ internal static partial class BraceBranches
         if (source.Line(crashLine) is null) return null;
 
         var code = new BraceCode(dialect, source.Lines, dialect.Blanked(source.Lines));
+        if (!dialect.DecisionsReadAsWritten(code.Masked)) return null;
+
         var stoppedIn = code.FunctionAround(crashLine);
         if (stoppedIn is not null && code.CallsItself(stoppedIn)) return null;
 
@@ -63,15 +69,17 @@ internal static partial class BraceBranches
         var marks = new BraceMissingValue.Marks(dialect, source.Lines, code.Masked);
         foreach (var (line, added) in dialect.Additions(code.Masked)) marks.AtTheEnd(line, added);
 
-        // Which call printed what: the call that began the function it stopped in, printed as the function starts.
+        // Which call printed what: the call that began the function it stopped in, printed as the function starts - after a
+        // block of parameters that has to come first, PowerShell's param(...), when it has one.
         if (stoppedIn is not null)
-            marks.AfterOpening(stoppedIn.Header, dialect.Print(dialect.Quoted($"{BraceMissingValue.Marker} call {stoppedIn.Name}")));
+            marks.AfterOpening(stoppedIn.ParametersEndOn ?? stoppedIn.Header, dialect.Print(dialect.Quoted($"{BraceMissingValue.Marker} call {stoppedIn.Name}")));
 
         var printed = new Dictionary<int, IReadOnlyList<string>>();
         foreach (var point in around.Select(decision => decision.PrintedFor).Distinct())
         {
             var names = NamesKnownAt(code, stoppedIn, point)
                 .Where(name => around.Where(decision => decision.PrintedFor == point && decision.Kind != BranchKind.Else).Any(decision => Reads(code.Masked[decision.Line - 1], name.Name)))
+                .Where(name => dialect.Shows(code.TypeOf(name.Name, name.Type, stoppedIn)))
                 .ToList();
             printed[point] = [.. names.Select(name => name.Name)];
 
@@ -90,7 +98,9 @@ internal static partial class BraceBranches
         if (dialect.BeforeTheFirstLine is { } first && Enumerable.Range(1, source.Lines.Count).FirstOrDefault(line => !source.Lines[line - 1].StartsWith("#!", StringComparison.Ordinal)) is > 0 and var firstLine)
             marks.AtTheStart(firstLine, first);
 
-        if (await FixRun.RunChangedAsync(source, marks.Lines, program, typed, cancellationToken) is not { } run) return null;
+        // A language that prints an error and carries on has its copy made to stop at its first, as the program's copy for its root cause is.
+        IReadOnlyList<string> copied = dialect.AfterTheLastLine is { } last ? [.. marks.Lines, last] : marks.Lines;
+        if (await FixRun.RunChangedAsync(source, copied, program, typed, cancellationToken, dialect.BuildsTheCopyWithACrashReport) is not { } run) return null;
         if (run.Error is not { } error || !stoppedTheSameWay(error) || LocalFixContext.OwnFrame(error)?.Line != crashLine) return null;
 
         var events = run.Lines.Select(line => line.Text.TrimEnd('\r', '\n'))

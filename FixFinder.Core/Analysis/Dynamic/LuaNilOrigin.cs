@@ -72,6 +72,12 @@ public static partial class LuaNilOrigin
     /// </summary>
     private sealed partial class LuaDialect : BraceDialect
     {
+        /// <summary>function with no name before its parameters - function(a, b) - which opens an anonymous function's body.</summary>
+        [GeneratedRegex(@"(?<![\w.:])function\s*\(")]
+        private static partial Regex FunctionBodyOpening();
+
+        public override bool OpensAFunctionBody(string before) => FunctionBodyOpening().IsMatch(before);
+
         /// <summary>function name(...), local function name(...), or a table's function M.name(...) and method M:name(...).</summary>
         [GeneratedRegex(@"^\s*(?:local\s+)?function\s+(?:[A-Za-z_]\w*[.:])*(?<name>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)")]
         private static partial Regex FunctionHeader();

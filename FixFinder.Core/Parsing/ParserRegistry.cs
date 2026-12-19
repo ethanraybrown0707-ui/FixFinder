@@ -34,6 +34,8 @@ public sealed class ParserRegistry
             new GoCompileParser(),
             new RustCompileParser(),
             new RustPanicParser(),
+            // Before C's assert: a check of the C++ library's is printed much as glibc prints an assert, from a header of the library's.
+            new CppLibraryCheckParser(),
             new CAssertParser(),
             new GccClangParser(),
             new MsvcParser(),

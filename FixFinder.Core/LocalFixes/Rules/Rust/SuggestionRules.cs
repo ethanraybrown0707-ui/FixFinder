@@ -78,7 +78,7 @@ public sealed partial class RustCompilerSuggestion : ILocalFixRule
             Title = $"Do as rustc suggests: {said}",
             Explanation = suggestion.Certainty == SuggestionCertainty.Certain
                 ? $"rustc itself suggests this change, and marks it as right as it stands: {said}."
-                : $"rustc itself suggests this change - {said} - and FixFinder compiled it in a copy to see that it builds.",
+                : $"rustc itself suggests this change - {said} - and Axiom compiled it in a copy to see that it builds.",
             File = source.Path,
             StartLine = first,
             RemoveCount = last - first + 1,

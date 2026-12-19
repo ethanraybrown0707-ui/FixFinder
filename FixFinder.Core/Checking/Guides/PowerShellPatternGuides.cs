@@ -39,7 +39,7 @@ internal static class PowerShellPatternGuides
             "An array's positions start at 0, so an array of 3 items has positions 0, 1 and 2. A loop that goes on while $i -le " +
             "$marks.Count takes one step more than that.",
             "PowerShell gives $null for a position past the end, with no error, so the last pass works with nothing.",
-            "Loop while $i -lt $marks.Count, or go through the items themselves: foreach ($mark in $marks).",
+            "Loop while the position is -lt the array's Count, or go through the items themselves with foreach.",
             """
             $marks = 70, 80, 90
             for ($i = 0; $i -lt $marks.Count; $i++) {
@@ -51,7 +51,7 @@ internal static class PowerShellPatternGuides
             "PowerShell calls a function by its name and then its values, apart: Area 3 4. Written Area(3, 4), as other languages write " +
             "it, the brackets and comma make one value, the list 3, 4, which goes to the first parameter alone.",
             "The function works with a list where it wanted a number, and with nothing for its other parameters.",
-            "Call it with its values after its name, separated by spaces: Area 3 4.",
+            "Call it with its values after its name, separated by spaces, with no brackets.",
             """
             function Area($width, $height) {
                 return $width * $height
@@ -63,7 +63,7 @@ internal static class PowerShellPatternGuides
             "Read-Host gives back what was typed as text, even when it is a number. PowerShell compares as its left side is, so text is " +
             "compared with -gt as text, character by character: \"7\" -gt 17 compares \"7\" with \"17\", and as 7 comes after 1, it is true.",
             "The comparison gives the wrong answer for many numbers, with no error.",
-            "Read the text as a whole number: $age = [int](Read-Host \"Age\").",
+            "Read the text as a whole number, with [int] before (Read-Host ...).",
             """
             $age = [int]"7"
             if ($age -gt 17) {
@@ -94,7 +94,7 @@ internal static class PowerShellPatternGuides
             "In double quotes PowerShell puts in a variable's value - but only the variable's: in \"$marks.Count\" it puts in $marks, " +
             "and writes .Count after it as it is. The same goes for $marks[0].",
             "The text holds the whole of the variable followed by the words, with no error - 70 80 90.Count.",
-            "Put the whole expression inside $( ): \"$($marks.Count)\" puts in the value of everything between its brackets.",
+            "Put the whole expression inside $( ), which puts in the value of everything between its brackets.",
             """
             $marks = @(70, 80, 90)
             Write-Output "Marks counted: $($marks.Count)"
@@ -104,7 +104,7 @@ internal static class PowerShellPatternGuides
             "PowerShell puts a variable's value into text only in double quotes. Text in single quotes is written exactly as it is, " +
             "$name and all.",
             "The text holds the variable's name rather than its value, with no error.",
-            "Put the text in double quotes: \"Hello, $name\".",
+            "Put the text in double quotes, which put in the value of each $ name.",
             """
             $name = "Ada"
             Write-Output "Hello, $name"
@@ -116,7 +116,7 @@ internal static class PowerShellPatternGuides
             "NaN. PowerShell says nothing.",
             "A comparison with -eq is always false, and with -ne always true, so a value that is NaN is never " +
             "noticed.",
-            "Test with [double]::IsNaN($value).",
+            "Test with [double]::IsNaN().",
             """
             $value = [double]::NaN
             if ([double]::IsNaN($value)) {
@@ -129,8 +129,7 @@ internal static class PowerShellPatternGuides
             "through either name - $marks[0] = 100 - is a change to the one array, so $backup shows it too. " +
             "PowerShell says nothing.",
             "The second name does not keep the values the array had: after $marks[0] = 100, $backup[0] prints 100.",
-            "Make a copy: $backup = $marks.Clone(). The copy is a new array with the same items, and a change to one " +
-            "no longer shows in the other.",
+            "Make a copy with .Clone(). The copy is a new array with the same items, and a change to one no longer shows in the other.",
             """
             $marks = @(70, 80, 90)
             $backup = $marks.Clone()
@@ -143,7 +142,7 @@ internal static class PowerShellPatternGuides
             "given with a space between, and Write-Output each on a line of its own - neither fills %d in. PowerShell's own places " +
             "for values are {0}, {1} and on, and -f fills them in.",
             "The output shows the code as it is, with the value after it or below it, and PowerShell says nothing of it.",
-            "Write {0} where the value goes, and fill it in with -f: Write-Host (\"Total: {0}\" -f $total).",
+            "Write {0} where the value goes, and fill it in with -f, the value after it.",
             """
             $total = 150
             Write-Host ("Total: {0}" -f $total)
@@ -153,8 +152,7 @@ internal static class PowerShellPatternGuides
             "foreach gives each item of the array to the loop's variable as a copy of its own. Giving the variable a new value - " +
             "$mark += 5 - changes that copy, not the item in the array, so after the loop the array is just as it was.",
             "The array is unchanged, with no error, so whatever reads it next works with the old values.",
-            "Loop over the positions and change the item at each: for ($index = 0; $index -lt $marks.Count; $index++), then " +
-            "$marks[$index] += 5.",
+            "Loop over the positions, from 0 while -lt the array's Count, and change the item at each.",
             """
             $marks = @(70, 80, 90)
             for ($index = 0; $index -lt $marks.Count; $index++) {
@@ -167,7 +165,7 @@ internal static class PowerShellPatternGuides
             "+ works from left to right. \"Total: \" + $first comes first, and gives text - so the + after it joins $second to that " +
             "text, rather than adding it to $first. With 70 and 80 the line prints Total: 7080.",
             "The numbers are written side by side, not added, and PowerShell says nothing of it.",
-            "Put brackets round the numbers, so they are added first: \"Total: \" + ($first + $second).",
+            "Put brackets round the numbers, so they are added before their sum joins the text.",
             """
             $first = 70
             $second = 80
@@ -179,7 +177,7 @@ internal static class PowerShellPatternGuides
             "So Write-Host \"Total: \" + $total writes three things, with a space between: Total:  + 150. Write-Output writes each " +
             "on a line of its own.",
             "The output shows the + and the parts side by side rather than joined, and PowerShell says nothing of it.",
-            "Put the sum in brackets, so it is worked out first and written as one value: Write-Host (\"Total: \" + $total).",
+            "Put the sum in brackets after Write-Host, so it is worked out first and written as one value.",
             """
             $total = 150
             Write-Host ("Total: " + $total)
@@ -189,7 +187,7 @@ internal static class PowerShellPatternGuides
             "In PowerShell a comma makes a list. So Get-Area 3, 4 gives the function one value - the list 3, 4 - for its first " +
             "parameter, and nothing for its second. A function's values are separated by spaces, as a command's are.",
             "The function works with the wrong values - Get-Area 3, 4 gave back nothing at all - and PowerShell says nothing of it.",
-            "Separate the values with spaces: Get-Area 3 4.",
+            "Separate the values with spaces, not commas.",
             """
             function Get-Area($width, $height) {
                 return $width * $height
@@ -202,7 +200,7 @@ internal static class PowerShellPatternGuides
             "So $total becomes $mark itself, and what it held is lost. += adds to what is already there - and =- the same way gives " +
             "$total -$mark, where -= takes away.",
             "A running total ends as the last value given - 10, not 15, for 5 and 10 - and PowerShell says nothing.",
-            "Write += to add, or -= to take away: $total += $mark",
+            "Write += to add, or -= to take away - the sign before the =.",
             """
             $total = 0
             foreach ($mark in 5, 10) {
@@ -216,7 +214,8 @@ internal static class PowerShellPatternGuides
             "PowerShell does not stop the script: it gives the parameter that got nothing $null, and the function carries on with " +
             "it - 1 + $null is 1.",
             "The function works with $null where a value was meant, and the script prints a wrong answer, with no error.",
-            "Give the function every value it takes, separated by spaces - or give the parameter a default: function Add($a, $b = 0).",
+            "Give the function every value it takes, separated by spaces - or give the parameter a default, with = after its name in " +
+            "param.",
             """
             function Add($a, $b) {
                 return $a + $b
@@ -242,7 +241,7 @@ internal static class PowerShellPatternGuides
             "% gives what is left over after dividing, and it keeps the sign of the number divided: 7 % 2 is 1, but -7 % 2 is -1. So " +
             "$n % 2 -eq 1 is true only for odd numbers above 0 - a negative odd number leaves -1, and is taken for even.",
             "The script is right until it meets a negative odd number, which it treats as even, with no error.",
-            "Ask whether anything is left over: $n % 2 -ne 0 is true for every odd number, negative or not.",
+            "Ask whether anything is left over: % 2 -ne 0 is true for every odd number, negative or not.",
             """
             $n = -3
             if ($n % 2 -ne 0) {
@@ -265,7 +264,7 @@ internal static class PowerShellPatternGuides
             "misspelt, makes a new variable called $totl, and $total never changes. (Names are the same whatever their case: $Total " +
             "and $total are one variable.)",
             "The variable that was meant keeps its old value - a total stays 0 - with nothing said.",
-            "Give the value to the name that was meant: $total = $total + $mark",
+            "Give the value to the name that was meant - the one the lines before and after use.",
             """
             $total = 0
             foreach ($mark in 5, 10, 20) {
@@ -278,7 +277,7 @@ internal static class PowerShellPatternGuides
             "-contains asks whether a list has a value as one of its items. Text is not a list of words or letters - it is one item - so " +
             "\"hello world\" -contains \"world\" is False: the whole text is not \"world\".",
             "The test is False for text that does have the word in it, with no error.",
-            "Look inside text with -like and * either side: $sentence -like \"*world*\" - or $sentence.Contains(\"world\"), which matches case.",
+            "Look inside text with -like and * either side of what is looked for - or with .Contains(), which matches case.",
             """
             $sentence = "hello world"
             Write-Output ($sentence -like "*world*")
@@ -289,7 +288,7 @@ internal static class PowerShellPatternGuides
             "$null gives a list of the items that are $null, and if takes that list as true or false by what is in it: @(1, 2, $null, " +
             "$null) -eq $null is true - a list of two items counts as true - and @(0, $null) -ne $null is false, as its list holds only 0.",
             "The test answers a different question, with no error.",
-            "Put $null on the left: $null -eq $items compares $null with the whole value.",
+            "Put $null on the left of -eq, which then compares $null with the whole value.",
             """
             $items = @(1, 2, $null, $null)
             if ($null -eq $items) {
@@ -303,7 +302,7 @@ internal static class PowerShellPatternGuides
             "Read-Host gives back text, even when a number is typed, and + with text on its left joins text. So two answers, 3 and 4, " +
             "added are \"34\".",
             "The sum is the two numbers written side by side, with no error.",
-            "Read the answer as a number: $first = [int](Read-Host \"First\").",
+            "Read the answer as a number, with [int] before (Read-Host ...).",
             """
             $first = [int]"3"
             $second = [int]"4"
@@ -314,7 +313,7 @@ internal static class PowerShellPatternGuides
             "An if - elseif chain takes the first branch whose test passes. If an earlier test lets through every value a later one does - " +
             "$score -ge 50 before $score -ge 70 - the later branch never gets a value.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and PowerShell says nothing.",
-            "Put the strictest test first: $score -ge 70, then $score -ge 50.",
+            "Put the strictest test first - for a ladder of -ge, the highest first.",
             """
             $score = 75
             if ($score -ge 70) {
@@ -344,7 +343,7 @@ internal static class PowerShellPatternGuides
             "function gives a name its function when that line runs, so a second function with the same name - in any case - replaces " +
             "the first. When nothing calls the first in between, it is never called at all.",
             "The first function never runs, so it cannot be tested - Get-Area 3 used the second, and gave 0 - and PowerShell says nothing.",
-            "Give the two functions different names: Get-SquareArea and Get-RectangleArea.",
+            "Give the two functions different names, each saying what it works out.",
             """
             function Get-SquareArea($side) {
                 $side * $side

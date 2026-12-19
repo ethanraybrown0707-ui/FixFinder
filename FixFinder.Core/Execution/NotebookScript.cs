@@ -287,10 +287,10 @@ public sealed partial class NotebookScript
             var root = document.RootElement;
 
             if (LanguageOf(root) is { } language && !language.Equals("python", StringComparison.OrdinalIgnoreCase))
-                return (null, $"{name} is a notebook of {language}, and FixFinder checks the Python ones.");
+                return (null, $"{name} is a notebook of {language}, and Axiom checks the Python ones.");
 
             if (!root.TryGetProperty("cells", out var cells) || cells.ValueKind != JsonValueKind.Array)
-                return (null, $"{name} has no cells FixFinder can read: it checks notebooks saved in Jupyter's current format, version 4.");
+                return (null, $"{name} has no cells Axiom can read: it checks notebooks saved in Jupyter's current format, version 4.");
 
             var codeCells = cells.EnumerateArray()
                 .Select((cell, index) => (Cell: index + 1, Kind: Text(cell, "cell_type"), Lines: SourceLines(cell)))
@@ -555,7 +555,7 @@ public sealed partial class NotebookScript
     /// flag for that, and run on an event loop when it awaits, or as plain code when it does not.
     /// </summary>
     private const string RunnerSource = """
-        # Written by FixFinder: runs a notebook's code as Jupyter runs a cell, where await can be used outside a function.
+        # Written by Axiom: runs a notebook's code as Jupyter runs a cell, where await can be used outside a function.
 
         import ast
         import asyncio

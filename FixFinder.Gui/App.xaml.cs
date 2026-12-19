@@ -13,7 +13,7 @@ public partial class App : Application
     {
         e.Handled = true;
 
-        var path = Path.Combine(AppContext.BaseDirectory, "Logs", "FixFinder-crash.txt");
+        var path = Path.Combine(AppContext.BaseDirectory, "Logs", "Axiom-crash.txt");
 
         try
         {
@@ -25,10 +25,10 @@ public partial class App : Application
         }
 
         MessageBox.Show(
-            $"Something inside FixFinder failed:\n\n{e.Exception.GetType().Name}: {e.Exception.Message}\n\n" +
+            $"Something inside Axiom failed:\n\n{e.Exception.GetType().Name}: {e.Exception.Message}\n\n" +
             "The window is still open and nothing has been rolled back automatically. If a patch " +
             $"was being applied, check the backup folder.\n\nDetails were written to:\n{path}",
-            "FixFinder", MessageBoxButton.OK, MessageBoxImage.Error);
+            "Axiom", MessageBoxButton.OK, MessageBoxImage.Error);
     }
 
     protected override void OnStartup(StartupEventArgs e)
@@ -36,6 +36,10 @@ public partial class App : Application
         base.OnStartup(e);
 
         DispatcherUnhandledException += OnUnhandledException;
+
+        // What was kept while Axiom was called FixFinder - the history, the preferences, the saved sign-in and the files kept
+        // before a fix - copied into Axiom's own folder the first time it starts, before any of it is read.
+        DataFolder.CopyFromFixFinder();
 
         // Before the window exists, so it is built in the colours it will keep rather than repainted on sight.
         var preferences = Preferences.Load();

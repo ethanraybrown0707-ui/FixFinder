@@ -37,10 +37,115 @@ public sealed record CheckReport(
     public IReadOnlyList<Analysis.Recognition.AlgorithmSeen> Recognised { get; init; } = [];
 
     /// <summary>
+    /// The most complex functions of the file checked, by McCabe's cyclomatic complexity, most complex first, each in words -
+    /// `grade` on line 12: 7 - 3 `if`s, 2 loops and 1 `and` or `or`; nothing when no function in it decides anything.
+    /// </summary>
+    public IReadOnlyList<string> Complexity { get; init; } = [];
+
+    /// <summary>
     /// How the program's own files use each other, a line for each that uses others - `main.py` uses `grades.py` - for a
     /// Python, JavaScript or TypeScript program of more than one file; nothing otherwise.
     /// </summary>
     public IReadOnlyList<string> FileMap { get; init; } = [];
+
+    /// <summary>
+    /// Each failing input kept from an earlier check of the program, run again, with what came of it - "`mean(values=[])`,
+    /// kept since the check of 3 December 2026, still stops with ZeroDivisionError: division by zero on line 4" - for a
+    /// Python program checked by the window while it keeps the history; nothing otherwise.
+    /// </summary>
+    public IReadOnlyList<string> RanAgain { get; init; } = [];
+
+    /// <summary>
+    /// For each of the program's functions whose own code can give back nothing - None, null, undefined or nil - what the
+    /// program did when the first of its calls to give back something else gave back that instead, measured by running it so,
+    /// for a program run on its own, with no arguments, that ends without an error as it is; nothing otherwise. See
+    /// <see cref="Analysis.Dynamic.WhatIfNone"/>, for Python, and <see cref="Analysis.Dynamic.WhatIfMissing"/>.
+    /// </summary>
+    public IReadOnlyList<string> WhatIf { get; init; } = [];
+
+    /// <summary>
+    /// Each property the code states - an assert, or a contract it declares - and what formal verification made of it:
+    /// proven, broken by inputs that show it, neither, or outside what Axiom models, each with what it rests on.
+    /// </summary>
+    public IReadOnlyList<Analysis.Proofs.PropertyProof> Proofs { get; init; } = [];
+
+    /// <summary>What the check looked for, with what came of each part, and what it could not look at, with why.</summary>
+    public Coverage Coverage { get; init; } = Coverage.None;
+
+    /// <summary>
+    /// The functions of the file checked the rest of the program relies on most, most first, each in words - `average` on
+    /// line 1: called from 3 places, by `report` and `main`, and through them by 1 more; nothing when none is called much.
+    /// </summary>
+    public IReadOnlyList<string> ReliedOn { get; init; } = [];
+
+    /// <summary>
+    /// How often each of the program's own files has changed, from the git history of the repository it is in, most first
+    /// - `grades.py`: changed in 14 of the 50 commits read, last on 2026-11-20; nothing for a program not in a repository.
+    /// </summary>
+    public IReadOnlyList<string> OftenChanged { get; init; } = [];
+
+    /// <summary>
+    /// How critical each function of the file checked is, the most first, each with its score out of 100, its band and each
+    /// part's points - `average` on line 1: 74 of 100, high - called from 4 places (12 of 15), ...; nothing when the code
+    /// was not read, or no function scored anything.
+    /// </summary>
+    public IReadOnlyList<string> Criticality { get; init; } = [];
+
+    /// <summary>What the scores are out of, and the parts not measured; null when there are no scores.</summary>
+    public string? CriticalityOutOf { get; init; }
+
+    /// <summary>
+    /// For a program of more than one file, each file by its most critical function, the most critical first, with how
+    /// many of its functions are in each band; nothing for a program of one.
+    /// </summary>
+    public IReadOnlyList<string> CriticalityByFile { get; init; } = [];
+
+    /// <summary>
+    /// The importance map: every function of every file by its score and band, each file's in the order the file has them,
+    /// the files the most critical first - for a program the lists do not show whole; nothing otherwise.
+    /// </summary>
+    public IReadOnlyList<Analysis.Measures.HeatOfFile> CriticalityMap { get; init; } = [];
+
+    /// <summary>
+    /// How suspicious each function of the file checked looks, the most first, each with its score out of 100 and the V8
+    /// plan's signals it showed - `average` on line 1: 75 of 100 - proof candidate on line 4 (+30), ...; nothing when the
+    /// code was not read, or no function showed a signal.
+    /// </summary>
+    public IReadOnlyList<string> Suspicion { get; init; } = [];
+
+    /// <summary>
+    /// Which functions of the file checked to look at first, the V8 plan's priority, the highest first - `average` on line 1:
+    /// priority 47 of 100 - criticality 31 (weighed 45), suspicion 75 (weighed 35), ...; nothing when the code was not read,
+    /// or no function's priority came to anything.
+    /// </summary>
+    public IReadOnlyList<string> Priority { get; init; } = [];
+
+    /// <summary>What the priorities are out of: the plan's weights and the parts that could not be measured; null with no list.</summary>
+    public string? PriorityOutOf { get; init; }
+
+    /// <summary>
+    /// The V8 plan's escalation level of each function of the file checked at the enhanced level or above, or lowered by
+    /// verification, the highest first - `average` on line 1: level 4, proof - forced by a potential security issue,
+    /// suspicion 55; nothing when the code was not read, or no function came to that.
+    /// </summary>
+    public IReadOnlyList<string> Escalation { get; init; } = [];
+
+    /// <summary>
+    /// How each page drawn changed since its last drawing - what kind of difference it is and how sure Axiom is its files made
+    /// it, the changes of style grouped and followed to the declarations that set them, the elements that went, came or
+    /// moved, and the pixels no element's change accounts for - then what changed the same way on more than one page;
+    /// nothing when no page was drawn before, or none was drawn.
+    /// </summary>
+    public IReadOnlyList<string> VisualChanges { get; init; } = [];
+
+    /// <summary>How big the program is - its files, lines, classes and functions - as the check read it; null when it read none of it.</summary>
+    public ProgramSize? Size { get; init; }
+
+    /// <summary>
+    /// The program's historical risk, from git's history of its file and Axiom's earlier checks of it - Historical risk of
+    /// `grades.py`: 46 of 100 - ...; null for a check that only read the code, or a program with neither.
+    /// </summary>
+    public string? HistoricalRisk { get; init; }
 }
 
 /// <summary>Checks a program's syntax and its logic at the same time, and reports every mistake found with how sure it is and how
@@ -49,36 +154,49 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 {
     private const int MostErrorsFixed = 12;
     private const int MostWarningsFixed = 20;
-    private const int MostFixesCompared = 5;
-
-    /// <summary>How many fixes are actually run to see whether they work; each one runs the program again.</summary>
-    private const int MostFixesVerified = 3;
 
     private readonly object _gate = new();
     private readonly List<Finding> _findings = [];
     private readonly List<string> _notes = [];
-    private readonly Dictionary<string, Task> _comparing = [];
-    private readonly Dictionary<string, IReadOnlyList<string>> _fixChanges = [];
-    private readonly Dictionary<string, Task> _verifying = [];
+
+    /// <summary>The fixes being compared with the code as it is - what each changes in what the program does - by the fix it is.</summary>
+    private readonly Dictionary<string, FixStepRun<IReadOnlyList<string>>> _comparing = [];
+
+    /// <summary>The fixes being run in a copy of the program, to see whether the failure stops, by the fix it is.</summary>
+    private readonly Dictionary<string, FixStepRun<Verification>> _verifying = [];
 
     /// <summary>
     /// The copies saying why the line a run stopped on ran, each of which builds and runs the program again: run beside the
     /// copies that try the fixes, rather than after them, and waited for before the report is finished.
     /// </summary>
-    private readonly List<Task> _explainingWhyTheLineRan = [];
-
-    /// <summary>How many fixes have their file read again with them made, to see which other findings each removes.</summary>
-    private const int MostFixesFollowed = 3;
+    private readonly List<Task> _runningInCopies = [];
 
     /// <summary>Each fix's file read again with the fix made, by the fix it is.</summary>
-    private readonly Dictionary<string, Task> _following = [];
+    private readonly Dictionary<string, FixStepRun<FollowedFix>> _following = [];
+
+    /// <summary>The steps started for fixes that a later choice of them did not keep: stopped, and waited for before the report is finished.</summary>
+    private readonly List<(Task Done, CancellationTokenSource Stop)> _stoppedSteps = [];
+
+    /// <summary>Lets one choice of the fixes given the costly steps be made at a time.</summary>
+    private readonly object _choosing = new();
+
+    /// <summary>Each file a fix is in, read once for every fix in it: null for one that could not be read.</summary>
+    private readonly Dictionary<string, SourceFile?> _fixFiles = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>Each file read on its own as it is, once, for every fix in it to be compared with.</summary>
     private readonly Dictionary<string, Task<CodeReading?>> _readAsItIs = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>The mistakes each fix was found to remove, by the fix it is.</summary>
     private readonly Dictionary<string, IReadOnlyList<CodeFindingPlace>> _removedByFix = [];
-    private readonly Dictionary<string, Verification> _verified = [];
+
+    /// <summary>What else each fix was measured to do to its file - the problems it brings and the complexity it changes - by the fix it is.</summary>
+    private readonly Dictionary<string, FixImpact> _impactOfFix = [];
+
+    /// <summary>One costly step started for one fix: the finding it was started for, what it gives, and how to stop it.</summary>
+    private sealed record FixStepRun<T>(Finding For, Task<T?> Result, CancellationTokenSource Stop) where T : class;
+
+    /// <summary>What reading a fix's file again with the fix made found: the other findings it removes, and what else it does.</summary>
+    private sealed record FollowedFix(IReadOnlyList<CodeFindingPlace> Removed, FixImpact Impact);
 
     /// <summary>Set for a check of the code alone, which compiles and runs nothing.</summary>
     private bool _codeOnly;
@@ -96,13 +214,29 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private IReadOnlyList<Analysis.Dynamic.InputTried> _tried = [];
     private IReadOnlyList<Analysis.Recognition.AlgorithmSeen> _recognised = [];
 
+    /// <summary>The most complex functions of the file checked, in words, worked out from the same reading of the code.</summary>
+    private IReadOnlyList<string> _complexity = [];
+
     /// <summary>How the program's own files use each other, in words, read when its files are found.</summary>
     private IReadOnlyList<string> _fileMap = [];
+
+    /// <summary>What came of running each failing input kept from an earlier check of the program again, in words.</summary>
+    private IReadOnlyList<string> _ranAgain = [];
+    private IReadOnlyList<string> _whatIf = [];
+
+    /// <summary>What formal verification made of each property the code states.</summary>
+    private IReadOnlyList<Analysis.Proofs.PropertyProof> _proofs = [];
 
     /// <summary>Whether the program built, once the syntax lane knows: true when it did, false when it did not or was not built.</summary>
     private Task<bool> _built = Task.FromResult(false);
 
     public CodeLanguage Language { get; init; } = CodeLanguage.Any;
+
+    /// <summary>
+    /// How many times the check takes each of its costly steps - running failing inputs, and running, comparing and following
+    /// fixes - each of which builds, runs or reads the program again: the standard limits unless a deep check is asked for.
+    /// </summary>
+    public CheckLimits Limits { get; init; } = CheckLimits.Standard;
 
     public ExpectedBehaviour? Expected { get; init; }
 
@@ -118,6 +252,19 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// </summary>
     public AnalysisCache? Cache { get; init; }
 
+    /// <summary>
+    /// Axiom's earlier checks of the program, as the window keeps them, for its historical risk: how often they found
+    /// problems, and which findings came back. Empty from the command line, which keeps none.
+    /// </summary>
+    public IReadOnlyList<CheckRecord> PastChecks { get; init; } = [];
+
+    /// <summary>
+    /// The failing inputs kept from earlier checks - the counterexample library - as the window keeps it while it keeps the
+    /// history: each kept for the program is run again, each call this check sees fail as worked out is kept, and each that
+    /// now runs to its end is no longer kept. Null runs and keeps none, as from the command line.
+    /// </summary>
+    public FailureLibrary? Failures { get; init; }
+
     public event Action<IReadOnlyList<Finding>>? FindingsChanged;
     public event Action<CheckLane, string>? Progress;
     public event Action<CheckLane, string>? LaneFinished;
@@ -127,6 +274,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     public async Task<CheckReport> CheckAsync(LaunchPlan launch, CancellationToken cancellationToken = default)
     {
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be run."], "Not checked", "Not checked", null);
+
+        // A web page or a stylesheet has nothing to run: it is read as it was saved, as the quick check reads any program.
+        if (launch.OnlyRead) return await CheckCodeAsync(launch, cancellationToken);
 
         using var programsJdk = UseTheProgramsJdk(launch);
         var found = launch.ChosenFile is { } chosen ? ProgramFiles.Read(chosen) : null;
@@ -146,6 +296,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         try
         {
+            // A first choice of the fixes to try, from what the lane that finished first found, so they are tried beside the other.
+            await Task.WhenAny(syntax, logic);
+            ChooseFixSteps();
             await Task.WhenAll(syntax, logic);
         }
         finally
@@ -154,14 +307,33 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
 
         var (syntaxSummary, run) = syntax.Result;
+        KeepWhatRunningShowed(launch, syntaxSummary, run);
 
-        // Both of these run in the background while the report fills in; the report waits for them so that what it
-        // finally says about a fix is what was actually established, not what had been established so far.
+        // A deep check of a Python program that ran runs a copy of it once more, with each function's calls counted, while
+        // the fixes below are still being tried: how much each function runs, for its criticality.
+        var countingCalls = Limits.CountsCalls && run is not null && CallCounts.CanCount(launch)
+            ? Task.Run(() => CallCounts.CountAsync(launch, cancellationToken), CancellationToken.None)
+            : null;
+
+        // These run in the background while the report fills in; the report waits for them so that what it finally says
+        // about a fix is what was actually established, not what had been established so far.
+        await SettleFixStepsAsync();
         Task[] finishing;
-        lock (_gate) finishing = [.. _comparing.Values, .. _verifying.Values, .. _explainingWhyTheLineRan, .. _following.Values];
+        lock (_gate) finishing = [.. _runningInCopies];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
+        LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
+        var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
+        var started = countingCalls is null ? null : await countingCalls;
+        var runtimeNotMeasuredBecause =
+            run is null ? Analysis.Measures.Criticality.ProgramNotRun
+            : countingCalls is null ? CallCounts.WhyNotCounted(launch, Limits)
+            : started is null ? CallCounts.RunNotFinished
+            : null;
+        var (criticality, criticalityOutOf, criticalityByFile, scored) =
+            CriticalityNow(changeHistory, launch.ChosenFile, ran: run is not null, started, runtimeNotMeasuredBecause);
+        var (priority, priorityOutOf, criticalityMap) = PriorityAndHeatMapNow(changeHistory, launch.ChosenFile, ran: run is not null, scored);
 
         // Code that needs a later version of its language than the one it ran with: said once, so its errors are not read as mistakes.
         bool hadErrors;
@@ -191,17 +363,34 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run)) { Tried = _tried, Recognised = _recognised, FileMap = _fileMap };
+            return new CheckReport(Sorted(_findings), [.. _notes], syntaxSummary, logicSummary, AsPrinted(run))
+            {
+                HistoricalRisk = HistoricalRiskNow(changeHistory, launch.ChosenFile, ran: run is not null),
+                Tried = _tried, Recognised = _recognised, FileMap = _fileMap, RanAgain = _ranAgain, WhatIf = _whatIf, Proofs = _proofs, Complexity = _complexity, Coverage = CoverageNow(),
+                ReliedOn = _reliedOn, OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
+                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
+                Escalation = EscalationNow(launch.ChosenFile), Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
+            };
         }
+    }
+
+    /// <summary>The program's size: its files and lines as read, and its classes and functions when its code was read into them.</summary>
+    private ProgramSize? SizeOf(IReadOnlyList<string> files)
+    {
+        lock (_gate) return ProgramSize.Of(files, _callGraph?.Program);
     }
 
     /// <summary>
     /// How many of the findings reported are mistakes in the code: found by its patterns and its analyses, or by calling a
     /// sort or a search it was recognised to be.
     /// </summary>
-    private int FoundInTheCode() =>
-        _findings.Count(f => f.RuleId.StartsWith("logic-", StringComparison.Ordinal) || f.RuleId.StartsWith("analysis-", StringComparison.Ordinal) ||
-                             f.RuleId.StartsWith("algorithm-", StringComparison.Ordinal));
+    private int FoundInTheCode() => _findings.Count(finding => FoundInTheCodePrefixes.Any(prefix => finding.RuleId.StartsWith(prefix, StringComparison.Ordinal)));
+
+    /// <summary>
+    /// The checks whose findings are found in the code itself: the logic checks and the analyses, and the checks of a page, a
+    /// stylesheet - a Sass one too - JSX and React's components, which are read as they were saved.
+    /// </summary>
+    private static readonly string[] FoundInTheCodePrefixes = ["logic-", "analysis-", "algorithm-", "html-", "css-", "web-", "scss-", "jsx-", "react-"];
 
     /// <summary>
     /// A line the program printed, as it is shown: for a notebook's code, with each place in the script its cells were run
@@ -235,7 +424,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             // What javac says of FixFinder's own JUnit launcher is FixFinder's to answer for, never a mistake in the code.
             var fromLauncher = report.Errors.Concat(report.Warnings).Where(FromTestLauncher).ToList();
             if (fromLauncher.Count > 0)
-                Note($"FixFinder's launcher for JUnit could not be built with the JUnit here, so the tests were not run: {fromLauncher[0].Summary}.");
+                Note($"Axiom's launcher for JUnit could not be built with the JUnit here, so the tests were not run: {fromLauncher[0].Summary}.");
 
             // Errors that only say a library is not here are said once, as that, rather than as mistakes in the code.
             var sorted = LibraryErrors.Sort(report.Errors.Where(error => !FromTestLauncher(error)).ToList(), chosen);
@@ -326,7 +515,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         try
         {
             var outcome = report.Build is { } build
-                ? await session.RunAsync(spec, null, cancellationToken, launch.SourceFolder, build.Lines, session.SanitizerFor(launch))
+                ? await session.RunAsync(spec, null, cancellationToken, launch.SourceFolder, build.Lines, session.SanitizerFor(launch), session.CrashReportFor(launch))
                 : await session.RunAsync(launch with { Spec = spec }, null, cancellationToken);
 
             RecordRun(outcome, launch);
@@ -337,7 +526,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             await MeasureTestsAsync(outcome, launch, cancellationToken);
             await RepairAssertAsync(outcome, launch, cancellationToken);
             await TraceMissingValueAsync(outcome, launch, cancellationToken);
-            lock (_gate) _explainingWhyTheLineRan.Add(Task.Run(() => ExplainWhyTheLineRanAsync(outcome, launch, cancellationToken), CancellationToken.None));
+            lock (_gate)
+            {
+                _runningInCopies.Add(Task.Run(() => ExplainWhyTheLineRanAsync(outcome, launch, cancellationToken), CancellationToken.None));
+                if (windowNote is null) _runningInCopies.Add(Task.Run(() => AskWhatIfAsync(outcome, launch, cancellationToken), CancellationToken.None));
+            }
+
             return outcome;
         }
         finally
@@ -447,7 +641,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 if (_findings[other].RuleId != "test-failed") continue;
                 _findings[other] = _findings[other] with
                 {
-                    SuggestedFix = $"{_findings[other].SuggestedFix} The change FixFinder found for {fixedFirst} makes this test pass too.",
+                    SuggestedFix = $"{_findings[other].SuggestedFix} The change Axiom found for {fixedFirst} makes this test pass too.",
                 };
             }
 
@@ -554,15 +748,22 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 "python" => await FollowNoneAsync(launch, run, error, frame, chosen, message, crashLine, cancellationToken),
                 "java" => await FollowNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
+                "scala" => await FollowScalaNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "node" => await FollowUndefinedAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "csharp" => await FollowCSharpNullAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "go" => await FollowGoNilAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
+                "gcc" => await FollowCNullAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "php" => await FollowPhpNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "dart" => await FollowDartNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "lua" => await FollowLuaNilAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "ruby" => await FollowRubyNilAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
+                "elixir" => await FollowElixirNilAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
+                "fsharp" => await FollowFSharpNoneAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
+                "erlang" => await FollowErlangUndefinedAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
+                "ocaml" => await FollowOCamlNoneAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "perl" => await FollowPerlUndefAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "rust" => await FollowRustNoneAsync(frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
+                "powershell" => await FollowPowerShellNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 _ => null,
             };
         }
@@ -602,7 +803,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         if (cause is not null && traced.Fix is null && guard is not null)
         {
-            var verified = await FixRun.CheckAsync(Verification.NotTested, source, guard, error, Expected, cancellationToken, chosen, spec.StandardInput);
+            var verified = await FixRun.CheckAsync(Verification.NotTested, source, guard, error, Expected, cancellationToken, chosen, spec.StandardInput, stopped.CarriedOn);
 
             // Kept only when a copy with the check in it ran without the error: a check that moves the crash somewhere else is no fix.
             if (verified.ResultOf(VerificationStage.Ran) == StageResult.Passed)
@@ -635,9 +836,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Why the line a Java, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby or Perl program stopped on ran: the ifs,
-    /// else ifs, elses and whiles around it and what their conditions read, from a copy of the program that prints them, put on
-    /// the finding for where it stopped. A Python program's come from the run that records its variables.
+    /// Why the line a Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl or C program stopped on ran, or
+    /// the line a PowerShell script printed its error on: the ifs, else ifs, elses and whiles around it and what their
+    /// conditions read, from a copy of the program that prints them, put on the finding for that line. A Python program's
+    /// come from the run that records its variables.
     /// </summary>
     private async Task ExplainWhyTheLineRanAsync(SessionOutcome outcome, LaunchPlan launch, CancellationToken cancellationToken)
     {
@@ -651,11 +853,19 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         lock (_gate) stopped = StoppedAt(crashLine, file);
         if (stopped is null || stopped.Branches.Count > 0) return;
 
+        // A C copy is built with Axiom's crash report, which words a crash as Windows does, not as AddressSanitizer did when it
+        // found the program's: the same crash is the same exception, through NULL or not.
+        bool StoppedTheSameWay(ParsedError copy) =>
+            copy.LanguageId == error.LanguageId && dialect.SameKind(copy, error) &&
+            (dialect.BuildsTheCopyWithACrashReport
+                ? Analysis.Dynamic.CNullOrigin.ReadsThroughNull(copy) == Analysis.Dynamic.CNullOrigin.ReadsThroughNull(error)
+                : copy.Message == error.Message);
+
         IReadOnlyList<BranchTaken>? branches;
         try
         {
             branches = await Analysis.Dynamic.BraceBranches.TraceAsync(dialect, chosen, source, spec.StandardInput, crashLine,
-                copy => copy.LanguageId == error.LanguageId && copy.ShortExceptionType == error.ShortExceptionType && copy.Message == error.Message, cancellationToken);
+                StoppedTheSameWay, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
@@ -675,6 +885,28 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
 
         FindingsChanged?.Invoke(snapshot);
+    }
+
+    /// <summary>
+    /// What a program in a language other than Python does when a function of its own that can give back nothing - null,
+    /// undefined, nil, None - does so: asked of one that ran to its end without an error, on its own and with no arguments. A
+    /// Python program is asked while the values are followed through its code, which its interpreter is found for.
+    /// </summary>
+    private async Task AskWhatIfAsync(SessionOutcome outcome, LaunchPlan launch, CancellationToken cancellationToken)
+    {
+        if (outcome.Run is not { Outcome: RunOutcome.ExitedClean, Error: null } run || outcome.Error is not null) return;
+        if (launch.ChosenFile is not { } chosen || launch.Spec is not { ProgramArguments.Length: 0 } spec || !Analysis.Dynamic.WhatIfMissing.CanAsk(chosen)) return;
+        if (NotebookScript.Of(chosen) is not null || RunsUntilStoppedOf(chosen) is not null || TestReport.ResultsIn(run.Lines.Select(line => line.Text)).Count > 0) return;
+
+        try
+        {
+            var said = await Analysis.Dynamic.WhatIfMissing.TryAsync(chosen, spec.StandardInput, cancellationToken);
+            lock (_gate) _whatIf = said;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log?.Invoke($"Running the program with nothing in place of what its functions gave back stopped early: {ex.Message}");
+        }
     }
 
     /// <summary>The finding the run that stopped on that line of that file made, before another the run confirmed on the same line.</summary>
@@ -715,21 +947,45 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static async Task<Followed?> FollowNullAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed,
         string message, int crashLine, CancellationToken cancellationToken)
     {
-        if (error.ShortExceptionType != "NullPointerException" || frame.File is not { } named) return null;
-        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
-        if (SourceFile.Read(file) is not { } source) return null;
-
-        // The line it was called from, when the call was made in the same file: what gave a parameter its null.
-        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
-        var calledFrom = below is { Line: { } line, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
-            ? line
-            : (int?)null;
-
+        if (error.ShortExceptionType != "NullPointerException" || JvmFileStoppedIn(error, frame, chosen) is not var (file, source, calledFrom)) return null;
         if (await Analysis.Dynamic.JavaNullOrigin.TraceAsync(chosen, file, typed, message, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
         if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
 
         var doing = string.Format(Analysis.Dynamic.JavaNullOrigin.DoingIn(message), cause.Name);
         return new Followed(cause, source, Analysis.Dynamic.JavaNullOrigin.GuardFor(cause, source, doing), traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where a Scala program's null came from, and the change that skips it on the line it stopped on. Scala runs on the JVM,
+    /// so its trace and message are Java's.
+    /// </summary>
+    private static async Task<Followed?> FollowScalaNullAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed,
+        string message, int crashLine, CancellationToken cancellationToken)
+    {
+        if (error.ShortExceptionType != "NullPointerException" || JvmFileStoppedIn(error, frame, chosen) is not var (file, source, calledFrom)) return null;
+        if (await Analysis.Dynamic.ScalaNullOrigin.TraceAsync(chosen, file, typed, message, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        var doing = string.Format(Analysis.Dynamic.JavaNullOrigin.DoingIn(message), cause.Name);
+        return new Followed(cause, source, Analysis.Dynamic.ScalaNullOrigin.GuardFor(cause, source, doing), traced.Timeline);
+    }
+
+    /// <summary>
+    /// The program's own file a JVM program stopped in - its trace names a file by its name alone, so the program's one file
+    /// of that name - and the line of that file the method it stopped in was called from, when the call was made there: what
+    /// gave a parameter its null. Null when no one file of the program has that name.
+    /// </summary>
+    private static (string File, SourceFile Source, int? CalledFrom)? JvmFileStoppedIn(ParsedError error, ErrorFrame frame, string chosen)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } line, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? line
+            : (int?)null;
+        return (file, source, calledFrom);
     }
 
     /// <summary>
@@ -777,6 +1033,30 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
+    /// Where a C program's NULL came from, and the change that skips it on the line it stopped on - for a crash on an address
+    /// in the first page of memory, which AddressSanitizer or Axiom's crash report names, in a .c file of the program. What
+    /// was NULL is the one pointer the line reads through that the program sets or is given.
+    /// </summary>
+    private static async Task<Followed?> FollowCNullAsync(ParsedError error, ErrorFrame frame,
+        string chosen, string? typed, int crashLine, CancellationToken cancellationToken)
+    {
+        if (!Analysis.Dynamic.CNullOrigin.ReadsThroughNull(error) || frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFullPath(file), Path.GetFullPath(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (!string.Equals(Path.GetExtension(file), ".c", StringComparison.OrdinalIgnoreCase)) return null;
+        if (SourceFile.Read(file) is not { } source || Analysis.Dynamic.CNullOrigin.Read(source, crashLine) is not var (_, doing)) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFullPath(callerFile), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.CNullOrigin.TraceAsync(chosen, file, typed, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        return new Followed(cause, source, Analysis.Dynamic.CNullOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
+    }
+
+    /// <summary>
     /// Where a Rust program's None came from, and the change that skips it on the line it stopped on. Rust's panic gives the
     /// column of the unwrap, so what held None is the name - or the call - just before it.
     /// </summary>
@@ -810,6 +1090,94 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
 
         return new Followed(cause, source, Analysis.Dynamic.PerlUndefOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where an Elixir program's nil came from, and the change that skips it on the line it stopped on. Elixir's error says
+    /// what was done with nil - a map read, a sum, an argument - so what held it is the one name on the line that fits.
+    /// </summary>
+    private static async Task<Followed?> FollowElixirNilAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed, int crashLine,
+        CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source || source.Line(crashLine) is not { } line) return null;
+        if (Analysis.Dynamic.ElixirNilOrigin.Read(error.ExceptionType, error.Message, error.RawText, line) is not var (doing, _, _)) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.ElixirNilOrigin.TraceAsync(chosen, file, typed, error, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        return new Followed(cause, source, Analysis.Dynamic.ElixirNilOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where an F# script's None came from. F# says only that Option.get was given None, or that .Value was read from null, so
+    /// what held it is the one name on the line Option.get or .Value is used on - or the one call of the script's own whose
+    /// result Option.get is given. No change is worked out: the line that stopped is most often a let, whose name the lines
+    /// after it need.
+    /// </summary>
+    private static async Task<Followed?> FollowFSharpNoneAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed, int crashLine,
+        CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.FSharpNoneOrigin.TraceAsync(chosen, file, typed, error, crashLine, calledFrom, cancellationToken) is not { Cause: { } cause } traced) return null;
+        return new Followed(cause, source, null, traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where an OCaml program's None given to Option.get came from: what held it is the one name on the line Option.get is
+    /// given - or the one call of the program's own whose result it is given. No change is worked out: the line that stopped is
+    /// most often a let, whose name the lines after it need.
+    /// </summary>
+    private static async Task<Followed?> FollowOCamlNoneAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed, int crashLine,
+        CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.OCamlNoneOrigin.TraceAsync(chosen, file, typed, error, crashLine, calledFrom, cancellationToken) is not { Cause: { } cause } traced) return null;
+        return new Followed(cause, source, null, traced.Timeline);
+    }
+
+    /// <summary>
+    /// Where an Erlang program's undefined came from - or the false, none or error Erlang/OTP's functions give back for nothing
+    /// found. Erlang names the value, not what held it, so the copy prints where each variable the line uses was given its
+    /// value, and the one that held it is followed. No change is worked out: Erlang has no one way to skip a value, and the line
+    /// that stopped is most often an =, whose variable the lines after it need.
+    /// </summary>
+    private static async Task<Followed?> FollowErlangUndefinedAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed, int crashLine,
+        CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named) return null;
+        if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFileName(file), Path.GetFileName(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
+        if (SourceFile.Read(file) is not { } source) return null;
+
+        var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();
+        var calledFrom = below is { Line: { } called, File: { } callerFile } && string.Equals(Path.GetFileName(callerFile), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)
+            ? called
+            : (int?)null;
+
+        if (await Analysis.Dynamic.ErlangUndefinedOrigin.TraceAsync(chosen, file, typed, error, crashLine, frame.Symbol, calledFrom, cancellationToken) is not { Cause: { } cause } traced) return null;
+        return new Followed(cause, source, null, traced.Timeline);
     }
 
     /// <summary>
@@ -888,6 +1256,23 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// Where a PHP program's null came from, and the change that skips it on the line it stopped on. PHP's message names the
     /// method called on null, or the property set on it, so what held null is the variable the line uses it on.
     /// </summary>
+    /// <summary>
+    /// Where a PowerShell script's $null came from, and the change that skips it on the line it printed the error on - for a
+    /// line of the script that is run, which is the one the copy changes.
+    /// </summary>
+    private static async Task<Followed?> FollowPowerShellNullAsync(ParsedError error, ErrorFrame frame,
+        string chosen, string? typed, string message, int crashLine, CancellationToken cancellationToken)
+    {
+        if (frame.File is not { } named || !string.Equals(Path.GetFullPath(named), Path.GetFullPath(chosen), StringComparison.OrdinalIgnoreCase)) return null;
+        if (SourceFile.Read(chosen) is not { } source || source.Line(crashLine) is not { } line) return null;
+        if (Analysis.Dynamic.PowerShellNullOrigin.Read(error.ErrorCode, message, line, CodeText.MaskAll(source.Lines, Syntax.PowerShell)[crashLine - 1]) is not var (doing, _, _)) return null;
+
+        if (await Analysis.Dynamic.PowerShellNullOrigin.TraceAsync(chosen, typed, error.ErrorCode, message, crashLine, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        return new Followed(cause, source, Analysis.Dynamic.PowerShellNullOrigin.GuardFor(cause, source, string.Format(doing, cause.Name)), traced.Timeline);
+    }
+
     private static async Task<Followed?> FollowPhpNullAsync(ParsedError error, ErrorFrame frame,
         string chosen, string? typed, string message, int crashLine, CancellationToken cancellationToken)
     {
@@ -957,6 +1342,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Add(FindingFactory.FromError(warning, FindingKind.Runtime, Severity.Warning, Confidence.Certain, chosen, fix) with
             {
                 Title = $"It printed {CarriedOnPast.WhatItWas(warning) ?? "a warning"} and carried on: {warning.Message ?? FindingFactory.TitleOf(warning)}",
+                CarriedOn = true,
             });
         }
     }
@@ -1100,7 +1486,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var name = Path.GetFileName(launch.ShownFile ?? chosen);
         return (launch.Spec!.WithTimeout(Timeout.InfiniteTimeSpan),
             $"{name} is {window.Is}, so it ran until its window was closed, as chosen, rather than for the time a run is given. What it " +
-            "printed and how it ended were checked; the copies FixFinder runs to try changes are still given that time, as nobody is " +
+            "printed and how it ended were checked; the copies Axiom runs to try changes are still given that time, as nobody is " +
             "there to close their windows.");
     }
 
@@ -1244,7 +1630,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
 
         return $"Java would not start {Path.GetFileName(chosen)}: its class extends javafx.application.Application, which this java starts only with " +
-               "JavaFX's modules, and none are among the program's libraries - FixFinder looks in its pom.xml or build.gradle, its IDE's " +
+               "JavaFX's modules, and none are among the program's libraries - Axiom looks in its pom.xml or build.gradle, its IDE's " +
                "library settings and its lib folder. Naming JavaFX in one of those lets it run. The code was still read for mistakes.";
     }
 
@@ -1260,7 +1646,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             var package = SourceFile.Read(chosen)?.Lines.Select(line => GoPackageLine().Match(line)).FirstOrDefault(found => found.Success)?.Groups["name"].Value;
             var ownTests = Path.ChangeExtension(chosen, null) + "_test.go";
-            var tests = File.Exists(ownTests) ? $" - such as its tests in {Path.GetFileName(ownTests)}, which go test runs and FixFinder does not" : "";
+            var tests = File.Exists(ownTests) ? $" - such as its tests in {Path.GetFileName(ownTests)}, which go test runs and Axiom does not" : "";
 
             return $"{Path.GetFileName(chosen)} is part of {(package is { Length: > 0 } ? $"the Go package {package}" : "a Go package")}, not a program, so " +
                    $"there is nothing in it to run: Go runs only package main, starting at its func main(). Its functions are there for other code to call{tests}. " +
@@ -1290,7 +1676,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (JavaTests.FrameworkOf(chosen) is var framework and not JavaTests.Framework.None)
         {
             var runner = JavaTests.RunnerFor(framework, JavaLibraries.For(chosen).ClassPath, JavaLibraries.CurrentStores);
-            return $"{Path.GetFileName(chosen)} is a class of JUnit {(framework == JavaTests.Framework.JUnit4 ? "4" : "5")} tests, which FixFinder runs with " +
+            return $"{Path.GetFileName(chosen)} is a class of JUnit {(framework == JavaTests.Framework.JUnit4 ? "4" : "5")} tests, which Axiom runs with " +
                    $"JUnit itself - and could not run here: {runner.CannotRun ?? "JUnit did not start"}. The code in this file was still read for mistakes.";
         }
 
@@ -1602,7 +1988,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return $"{beside}. Or run {Path.GetFileName(chosen)} as a module, started in {folder}, where Python then looks too: python -m {asModule}";
         }
 
-        var moveIt = $"{beside}, or into a folder above it - which FixFinder looks in, and so does python -m pytest started there.";
+        var moveIt = $"{beside}, or into a folder above it - which Axiom looks in, and so does python -m pytest started there.";
         if (framework != PythonTests.Framework.Pytest) return moveIt;
 
         var holdingBoth = ProgramCopy.FolderHoldingAll([Path.GetDirectoryName(importing)!, folder]);
@@ -1664,7 +2050,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 // Said in full: what stopped it is the part that explains it, and where in FixFinder's launcher is no help to anyone.
                 var said = error.Message is { Length: > 0 } message ? $"{error.ShortExceptionType ?? error.ExceptionType}: {message}" : error.Summary;
-                Note($"FixFinder's launcher for {TestFrameworkOf(chosen)} could not finish, so whether the tests pass is not known: {said}.");
+                Note($"Axiom's launcher for {TestFrameworkOf(chosen)} could not finish, so whether the tests pass is not known: {said}.");
                 return;
             }
 
@@ -1683,7 +2069,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     Title = RunTitle(error, outcome.Run),
                     Explanation = withoutLibraries,
                     SuggestedFix = "Open the project in its IDE, or build it once with its build tool, so that what it names is downloaded, then check " +
-                                   "it again - a check never downloads anything, and FixFinder does not restore a Java project's libraries.",
+                                   "it again - a check never downloads anything, and Axiom does not restore a Java project's libraries.",
                     CorrectedExample = "",
                 });
                 return;
@@ -1744,6 +2130,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Add(FindingFactory.FromError(error, kind, finishedNormally ? Severity.Warning : Severity.Error, Confidence.Certain, chosen, local) with
             {
                 Title = kind != FindingKind.Runtime ? FindingFactory.TitleOf(error) : RunTitle(error, outcome.Run),
+                CarriedOn = finishedNormally && error.ExceptionType != JavaStackTraceParser.LauncherError,
                 RanWith = kind == FindingKind.Runtime && launch.Spec is { } spec
                     ? new RunGiven(Path.GetFileName(launch.ShownFile ?? chosen), spec.ProgramArguments, spec.StandardInput)
                     : null,
@@ -1808,8 +2195,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     File = chosen,
                     Title = "It was still running when the time ran out",
                     Explanation = outcome.Spec is { } spec
-                        ? $"It was still running after {spec.Timeout.TotalSeconds:0.#} seconds, when FixFinder stopped it, and had printed no error."
-                        : "It was still running when FixFinder stopped it, and had printed no error.",
+                        ? $"It was still running after {spec.Timeout.TotalSeconds:0.#} seconds, when Axiom stopped it, and had printed no error."
+                        : "It was still running when Axiom stopped it, and had printed no error.",
                     WhyItMatters = "A program that is meant to finish but never does has a loop that cannot end, or is waiting for input nobody gave it.",
                     SuggestedFix = "If it asks questions, type the answers into the input box. Otherwise look for a loop whose condition never changes.",
                     CorrectedExample = "",
@@ -1929,13 +2316,18 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             var found = await CodeFindingsAsync(launch, files, cancellationToken);
 
             if (Expected is not { IsEmpty: false } expected || launch.ChosenFile is not { } chosen)
+            {
+                NotLookedFor(CoveragePart.Output, "Whether it prints the right answers: no expected output was given, so a wrong answer was looked for only " +
+                                                  "in the code itself and in the functions Axiom could call with inputs of its own.");
                 return found == 0 ? "No logic mistakes found in the code" : $"{Count(found, "possible mistake")} in the code";
+            }
 
             Progress?.Invoke(CheckLane.Logic, "Waiting for it to build before checking what it prints...");
 
             if (!await builds)
             {
                 Note("What it prints was not checked, because it has to build first. Fix the errors that stop it building, then check it again.");
+                NotLookedFor(CoveragePart.Output, "What it prints, against what you said it should print: not compared, as it does not build.");
                 return found == 0 ? "Output not checked - it does not build yet" : $"{Count(found, "possible mistake")}; output not checked";
             }
 
@@ -1945,11 +2337,18 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             var result = await repair.RunAsync(chosen, expected, launch.Spec!.Timeout, cancellationToken);
 
-            if (result is null) return found == 0 ? "It printed what you expected" : $"Printed what you expected; {Count(found, "possible mistake")} in the code";
+            if (result is null)
+            {
+                LookedFor(CoveragePart.Output, "What it printed, against what you said it should print: the same.");
+                return found == 0 ? "It printed what you expected" : $"Printed what you expected; {Count(found, "possible mistake")} in the code";
+            }
 
             foreach (var note in result.Notes) Note(note);
 
             var stopped = result.Mismatch.Ending != RunEnding.Finished;
+            LookedFor(CoveragePart.Output, "What it printed, against what you said it should print: " +
+                                           (stopped ? "it stopped before printing it" : "something else") +
+                                           (result.Fix is not null ? ", and Axiom found the change that fixes it." : "."));
 
             if (stopped && result.Fix is null && SameRunAsTheCheck(expected.Runs[result.FailingRun - 1], launch))
             {
@@ -1963,9 +2362,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             return (stopped, result.Fix is not null) switch
             {
-                (true, true) => "It stopped before printing what you expected - FixFinder found the change that fixes it",
+                (true, true) => "It stopped before printing what you expected - Axiom found the change that fixes it",
                 (true, false) => "It stopped before printing what you expected",
-                (false, true) => "Wrong output - FixFinder found the change that fixes it",
+                (false, true) => "Wrong output - Axiom found the change that fixes it",
                 _ => "Wrong output",
             };
         }
@@ -1998,22 +2397,31 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         _launch = launch;
         _cancellation = cancellationToken;
         _codeOnly = true;
+        if (!launch.OnlyRead)
+            NotLookedFor(CoveragePart.Running, "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
         NoteWhatANotebookIsCheckedAs();
         NoteFilesLeftOut(found, launch);
 
         try
         {
             await CodeFindingsAsync(launch, files, cancellationToken);
+            if (launch.OnlyRead) await DrawThePageAsync(launch, cancellationToken);
         }
         finally
         {
             LaneFinished?.Invoke(CheckLane.Logic, "done");
         }
 
+        await SettleFixStepsAsync();
         Task[] finishing;
-        lock (_gate) finishing = [.. _comparing.Values, .. _verifying.Values, .. _explainingWhyTheLineRan, .. _following.Values];
+        lock (_gate) finishing = [.. _runningInCopies];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
+        LinkWhatCallsEachFinding();
+        var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
+        var (criticality, criticalityOutOf, criticalityByFile, scored) =
+            CriticalityNow(changeHistory, launch.ChosenFile, ran: false, started: null, Analysis.Measures.Criticality.ProgramNotRun);
+        var (priority, priorityOutOf, criticalityMap) = PriorityAndHeatMapNow(changeHistory, launch.ChosenFile, ran: false, scored);
 
         lock (_gate)
         {
@@ -2022,7 +2430,17 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            return new CheckReport(Sorted(_findings), [.. _notes], "Not compiled or run - read as it was saved", logicSummary, null) { Recognised = _recognised, FileMap = _fileMap };
+            var readAs = !launch.OnlyRead ? "Not compiled or run - read as it was saved"
+                : _pageDrawn ? "Drawn in a browser at four sizes - nothing fetched from the internet"
+                : "Not opened in a browser - read as it was saved";
+            return new CheckReport(Sorted(_findings), [.. _notes], readAs, logicSummary, null)
+            {
+                Recognised = _recognised, FileMap = _fileMap, Proofs = _proofs, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
+                OftenChanged = changeHistory?.Said ?? [], Criticality = criticality, CriticalityOutOf = criticalityOutOf,
+                CriticalityByFile = criticalityByFile, CriticalityMap = criticalityMap, Suspicion = SuspicionNow(launch.ChosenFile),
+                Escalation = EscalationNow(launch.ChosenFile), Priority = priority, PriorityOutOf = priorityOutOf, Size = SizeOf(files),
+                VisualChanges = _visualChanges,
+            };
         }
     }
 
@@ -2032,10 +2450,50 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var found = 0;
         NoteFilesTooLargeToRead(files);
         var sourcesRead = files.Select(SourceFile.Read).OfType<SourceFile>().ToList();
-        var patterns = sourcesRead.SelectMany(source => LogicPatterns.Scan(source, Log).Select(finding => (Source: source, Finding: finding))).ToList();
+        var scans = sourcesRead.Select(source => (Source: source, Scan: LogicPatterns.ScanCounted(source, Log))).ToList();
+        KeepLogicScans(scans);
+        var patterns = scans.SelectMany(scanned => scanned.Scan.Findings.Select(finding => (Source: scanned.Source, Finding: finding))).ToList();
 
         var analysed = AnalyseAsync(launch, files, cancellationToken);
         var importsInACircle = ImportsInACircleAsync(launch, files, cancellationToken);
+
+        // A site's pages and stylesheets read together: an address naming a file that is not there, a class no page uses.
+        foreach (var acrossFiles in Web.SiteChecks.Check(sourcesRead))
+        {
+            Add(FindingFactory.FromAnalysis(acrossFiles));
+            Interlocked.Increment(ref found);
+        }
+
+        // An app's components read together: React components written twice, files importing each other in a circle, and
+        // Angular components given one selector.
+        foreach (var acrossComponents in Web.ComponentChecks.Check(sourcesRead))
+        {
+            Add(FindingFactory.FromAnalysis(acrossComponents));
+            Interlocked.Increment(ref found);
+        }
+
+        // How someone moves through the site the page checked is in, from its pages' links.
+        if (launch.ChosenFile is { } chosenPage && Web.WebSources.IsHtml(chosenPage))
+        {
+            var navigation = Web.SiteNavigation.Check(chosenPage);
+            foreach (var navigationFinding in navigation.Findings)
+            {
+                Add(FindingFactory.FromAnalysis(navigationFinding));
+                Interlocked.Increment(ref found);
+            }
+
+            var siteFolder = string.Equals(navigation.SiteFolder, Path.GetDirectoryName(Path.GetFullPath(chosenPage)), StringComparison.OrdinalIgnoreCase)
+                ? "its folder"
+                : $"`{Path.GetFileName(navigation.SiteFolder)}`, the folder holding the pages it links to,";
+            LookedFor(CoveragePart.LogicChecks, $"How the site is moved through: the links of {navigation.PagesRead} {(navigation.PagesRead == 1 ? "page" : "pages")} in {siteFolder} " +
+                                                $"read, from `{Path.GetFileName(navigation.StartPage)}` - pages no link reaches, pages {Web.SiteNavigation.DeepFrom} clicks deep or more, " +
+                                                "links to a missing part, links and forms that go nowhere, pages named differently in its navigation, and pages with no link out." +
+                                                (navigation.PagesLeftOut ? $" Only the first {Web.SiteNavigation.MostPages} pages were read." : ""));
+            NotLookedFor(CoveragePart.LogicChecks, "Links a script makes, or pages a script moves to: only links written in the pages were read.");
+        }
+
+        if (Web.SiteChecks.ColoursCounted(sourcesRead) is { } coloursCounted) Note(coloursCounted);
+        foreach (var designValuesCounted in Web.SiteChecks.DesignValuesCounted(sourcesRead)) Note(designValuesCounted);
 
         await ForEachAsync(patterns, async item =>
         {
@@ -2044,6 +2502,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Interlocked.Increment(ref found);
         }, cancellationToken);
 
+        // A first choice of the fixes to try, while the analyses go on: what it starts is kept only if the last one is the same.
+        ChooseFixSteps();
         return found + await analysed + await importsInACircle;
     }
 
@@ -2129,8 +2589,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             }
 
             if (size <= SourceFile.LargestRead) continue;
-            Note($"{Path.GetFileName(file)} is {size / 1048576.0:0.0} MB, more than the {SourceFile.LargestRead / 1048576} MB of code FixFinder reads in one " +
+            Note($"{Path.GetFileName(file)} is {size / 1048576.0:0.0} MB, more than the {SourceFile.LargestRead / 1048576} MB of code Axiom reads in one " +
                  "file, so the logic checks did not read it and no fix can be worked out in it.");
+            NotLookedFor(CoveragePart.Files, $"{Path.GetFileName(file)}: {size / 1048576.0:0.0} MB, more than the {SourceFile.LargestRead / 1048576} MB of code " +
+                                             "Axiom reads in one file, so no logic check read it.");
         }
     }
 
@@ -2142,7 +2604,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         try
         {
             var reading = ReadProgramAsync(launch, files, cancellationToken);
-            if (reading is null) return 0;
+            if (reading is null)
+            {
+                NotLookedFor(CoveragePart.Values, NoValueReaderFor(files));
+                return 0;
+            }
 
             Progress?.Invoke(CheckLane.Logic, "Following every value through the code...");
             var program = await reading;
@@ -2150,11 +2616,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             // A reader that could not run read nothing, so finding no mistake there says nothing about the code.
             if (program.NotRead is { } notRead)
             {
-                Note($"FixFinder could not follow the values through the code, so it was checked against the logic patterns alone: {notRead.TrimEnd('.')}.");
+                Note($"Axiom could not follow the values through the code, so it was checked against the logic patterns alone: {notRead.TrimEnd('.')}.");
+                NotLookedFor(CoveragePart.Values, $"Following every value through the code: it could not be read - {notRead.TrimEnd('.')}.");
                 return 0;
             }
 
             foreach (var problem in program.Problems) Log?.Invoke($"Following the values skipped {problem}");
+            KeepCallGraph(program, launch.ChosenFile);
+            if (program.Problems.Count > 0)
+                NotLookedFor(CoveragePart.Values, $"Following every value through the code: {(program.Problems.Count == 1 ? "a part of it" : $"{program.Problems.Count} parts of it")} " +
+                                                  $"could not be read, so {(program.Problems.Count == 1 ? "was" : "were")} not followed - {program.Problems[0].TrimEnd('.')}.");
 
             // A full check compiles or runs the program and reports such a problem with its fix; reading the code alone
             // would otherwise just find nothing in the part it could not read.
@@ -2164,7 +2635,25 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                      "Check it with its language to compile or run it, which reports the mistake with a fix.");
             }
 
-            var findings = AbstractChecks.Run(program, new SourceText(), Cache);
+            // The contracts the program declares explicitly - icontract, deal, JML, Code Contracts - read once: every call is
+            // checked against their requirements, and every property they state is proven or broken below.
+            var programText = new SourceText();
+            var declared = Analysis.Proofs.ExplicitContracts.Read(program, programText);
+            var following = new PathFollowing();
+            var findings = AbstractChecks.Run(program, programText, Cache, following, declared);
+            if (following.AnythingLeft)
+                NotLookedFor(CoveragePart.Values, Coverage.PathsNotFollowedSaid(following.Functions, following.NotFollowedForWork, following.NotFollowedForTime,
+                    following.SearchesStoppedForTime, following.MostWork));
+            if (Analysis.Proofs.OutsideCalls.Said(Analysis.Proofs.OutsideCalls.Of(program)) is { } outside) NotLookedFor(CoveragePart.Values, outside);
+
+            // Formal verification: each assert, and each property a declared contract states, proven, broken with inputs that
+            // show it, or said to be neither - with what it rests on, and every question the solver was asked.
+            Progress?.Invoke(CheckLane.Logic, "Checking the properties the code states...");
+            var proven = Analysis.Proofs.PropertyProver.Prove(program, programText, declared, Analysis.Proofs.ExternalSolver.OnThisComputer,
+                Analysis.Measures.Escalation.FunctionsAtProofBeforeAnyRun(program, findings));
+            lock (_gate) _proofs = proven.Proofs;
+            findings = [.. findings, .. proven.Findings];
+            LookedFor(CoveragePart.Proofs, Analysis.Proofs.PropertyProver.CoverageSaid(proven));
 
             // Functions written twice - the same lines but for their own names - with one in the file that was chosen; and
             // classes of 250 methods or more in it.
@@ -2172,6 +2661,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             // What the code looks like it is meant to do, read from the same code: a binary search, a bubble sort.
             _recognised = Analysis.Recognition.AlgorithmRecognition.Of(program);
+
+            // How complex each function of the file checked is, from the same reading: its ifs, loops, cases and the rest.
+            _complexity = Analysis.Measures.Complexity.MostComplex(program, launch.ChosenFile);
             if (Cache is { LastRun: { Reused: > 0 } run })
             {
                 Log?.Invoke($"{Count(run.Reused, "function")} had not changed since the last check, so what was found in them then was used again; " +
@@ -2180,31 +2672,60 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _analysedFunctions = run.Analysed;
             }
 
-            // One input for each way through the program that what is typed decides, run to show what each way does - for a
-            // program run on its own, not one with a window or a server, which a run that waits for nobody would not show.
-            // A Java or C# program is tried once it has built - the syntax lane builds it while this one reads it.
+            // One input for each way through the program that what is typed decides, run to show what each way does, and one at
+            // each edge between two ways - one below or above an answer, where the way changes - for a program run on its own,
+            // not one with a window or a server, which a run that waits for nobody would not show. A Java or C# program is tried
+            // once it has built - the syntax lane builds it while this one reads it.
             if (!_codeOnly && program.Language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp && launch.ChosenFile is { } chosen && launch.Spec is { } spec &&
                 NotebookScript.Of(chosen) is null && RunsUntilStoppedOf(chosen) is null &&
-                Analysis.Dynamic.InputsToTry.AnswersFor(program, chosen) is { Count: > 0 } answerSets &&
+                Analysis.Dynamic.InputsToTry.WaysAndEdgesFor(program, chosen) is { Ways.Count: > 0 } waysAndEdges &&
                 (program.Language == SourceLanguage.Python || await _built))
             {
                 Progress?.Invoke(CheckLane.Logic, "Trying an input for each way through the program...");
-                _tried = await Analysis.Dynamic.InputsToTry.TryAsync(spec, answerSets, cancellationToken);
+                _tried = await Analysis.Dynamic.InputsToTry.TryAsync(spec, waysAndEdges.Ways, cancellationToken, waysAndEdges.Edges);
+            }
+
+            // The failing inputs kept from earlier checks of the program are run again, each to see whether the mistake a run
+            // once showed is still there, before this check's own runs add to them.
+            var ranAgain = Array.Empty<RanAgain>();
+            if (!_codeOnly && program.Language == SourceLanguage.Python && Failures is { } library && launch.ChosenFile is { } keptFor &&
+                PythonInterpreter(launch) is { } keptRunner && library.Of(keptFor) is { Count: > 0 } keptBefore)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Running the failing inputs kept from earlier checks again...");
+                ranAgain = await RunsAtOnce.EachAsync(keptBefore, kept => Confirmation.RunAgainAsync(kept, program, keptRunner, cancellationToken), cancellationToken);
+                _ranAgain = [.. ranAgain.Select(again => again.Said)];
             }
 
             // Confirming runs the program's own functions, which a check of the code alone never does.
+            var failedNow = new List<KeptFailure>();
             if (!_codeOnly && program.Language == SourceLanguage.Python && PythonInterpreter(launch) is { } python && findings.Any(f => f.WitnessValues is { Count: > 0 }))
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken);
+                var (runFirst, mostRuns) = RunsFor(program, findings, Confirmation.Runnable);
+                findings = await Confirmation.ConfirmAsync(findings, python, cancellationToken, runFirst, mostRuns,
+                    keep: failed => failedNow.Add(failed with { Program = launch.ChosenFile ?? failed.File }));
             }
+
+            // What if a function that can give back None did: the program is run again with one of its values made None, for a
+            // program run on its own, not one with a window or a server, nor one given arguments, which the run would not have.
+            if (!_codeOnly && program.Language == SourceLanguage.Python && launch.ChosenFile is { } triedFile && launch.Spec is { ProgramArguments.Length: 0 } triedSpec &&
+                NotebookScript.Of(triedFile) is null && RunsUntilStoppedOf(triedFile) is null && PythonInterpreter(launch) is { } triedPython)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Running the program with None in place of what its functions gave back...");
+                _whatIf = await WhatIfNone.TryAsync(triedPython, triedFile, triedSpec.StandardInput ?? "", cancellationToken);
+            }
+
+            var nowRunToTheirEnd = ranAgain.Where(again => again.Outcome == RunAgainOutcome.RunsToItsEnd).Select(again => again.Kept).ToList();
+            if (Failures is { } keeping && (failedNow.Count > 0 || nowRunToTheirEnd.Count > 0)) keeping.Update(failedNow, nowRunToTheirEnd);
 
             // A Java method is called the same way, from a small class compiled beside a copy of its file.
             if (!_codeOnly && program.Language == SourceLanguage.Java && findings.Any(f => f.WitnessValues is { Count: > 0 }) &&
                 Analysis.Frontends.JavaFrontend.FindTools(launch.ChosenFile) is { } javaTools)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Analysis.Dynamic.JavaConfirmation.ConfirmAsync(findings, program, javaTools.Javac, javaTools.Java, cancellationToken);
+                var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.JavaConfirmation.Runnable);
+                findings = await Analysis.Dynamic.JavaConfirmation.ConfirmAsync(findings, program, javaTools.Javac, javaTools.Java, cancellationToken,
+                    runFirst, mostRuns);
             }
 
             // A Go function is called from a small file built beside a copy of its own, its panic recovered.
@@ -2212,14 +2733,17 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 launch.ChosenFile is { } goFile && Analysis.Frontends.GoFrontend.FindGo(goFile) is { } go)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Analysis.Dynamic.GoConfirmation.ConfirmAsync(findings, program, go, cancellationToken);
+                var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.GoConfirmation.Runnable);
+                findings = await Analysis.Dynamic.GoConfirmation.ConfirmAsync(findings, program, go, cancellationToken, runFirst, mostRuns);
             }
 
             // A JavaScript function is called from the end of a copy of its file that keeps only the file's definitions.
             if (!_codeOnly && program.Language == SourceLanguage.JavaScript && findings.Any(f => f.WitnessValues is { Count: > 0 }) && NodeOf(launch) is { } node)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
-                findings = await Analysis.Dynamic.JavaScriptConfirmation.ConfirmAsync(findings, program, node, cancellationToken);
+                var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.JavaScriptConfirmation.Runnable);
+                findings = await Analysis.Dynamic.JavaScriptConfirmation.ConfirmAsync(findings, program, node, cancellationToken, runFirst,
+                    mostRuns);
             }
 
             // A sort or a search recognised in a Python, JavaScript or Java program is called on lists of FixFinder's own, to see it do what it should.
@@ -2236,9 +2760,29 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Progress?.Invoke(CheckLane.Logic, "Calling the sorts and searches it recognised...");
                 var tried = await Analysis.Recognition.AlgorithmTrial.TryAsync(_recognised, program, runtime, cancellationToken, trialJdk?.Java);
-                _recognised = tried.Seen;
+
+                // A Python sort the trials found right is called again, its comparisons counted, to say how its work grows.
+                _recognised = program.Language == SourceLanguage.Python
+                    ? await Analysis.Recognition.AlgorithmTrial.CountComparisonsAsync(tried, program, runtime, cancellationToken)
+                    : tried.Seen;
                 foreach (var wrong in tried.Findings) Add(wrong);
                 triedWrong = tried.Findings.Count;
+                KeepTrials(tried.Seen, tried.Findings.Count);
+            }
+            else if (_recognised.Count > 0)
+            {
+                KeepTrials(_recognised, 0);
+            }
+
+            // A Python or JavaScript function that may work out the same answers again and again is called with numbers of
+            // FixFinder's own, each call counted, as it is and with each answer kept once it is worked out.
+            if (!_codeOnly && Analysis.Recognition.AlgorithmTrial.RepeatedCallCandidates(program, launch.ChosenFile).Count > 0 &&
+                (program.Language == SourceLanguage.JavaScript ? NodeOf(launch) : PythonInterpreter(launch)) is { } repeatedCallsRuntime)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Counting the calls of functions that call themselves...");
+                var repeatedCalls = await Analysis.Recognition.AlgorithmTrial.TryRepeatedCallsAsync(program, launch.ChosenFile, repeatedCallsRuntime, cancellationToken);
+                foreach (var repeated in repeatedCalls) Add(repeated);
+                KeepRepeatedCalls(Analysis.Recognition.AlgorithmTrial.RepeatedCallCandidates(program, launch.ChosenFile).Count, repeatedCalls.Count);
             }
 
             foreach (var finding in findings)
@@ -2255,11 +2799,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 }
             }
 
+            KeepValuesFollowed(program, findings.Count);
             return findings.Count + triedWrong;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Following the values through the code stopped early: {ex.Message}");
+            NotLookedFor(CoveragePart.Values, $"Following every value through the code: it stopped early - {ex.Message.TrimEnd('.')}.");
             return 0;
         }
     }
@@ -2304,7 +2850,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (AllEndIn(".go"))
             return GoFrontend.FindGo(launch.ChosenFile ?? files[0]) is { } go ? GoFrontend.ReadAsync(files, go, cancellationToken) : null;
 
-        if (AllEndIn(".js", ".mjs", ".cjs")) return JavaScriptFrontend.ReadAsync(files, cancellationToken);
+        // JavaScript with JSX in it is not read - JSX is no JavaScript until a build tool has turned it into some.
+        if (AllEndIn(".js", ".mjs", ".cjs"))
+            return files.Any(Analysis.Frontends.JsxReader.HoldsJsx) ? null : JavaScriptFrontend.ReadAsync(files, cancellationToken);
 
         if (AllEndIn(".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh")) return CFrontend.ReadAsync(files, cancellationToken);
 
@@ -2327,7 +2875,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (!CompileCheck.CanCheck(source.Path))
         {
             return (null, true, Verification.NotTested.With(
-                VerificationStage.Compiled, StageResult.Skipped, "This language is not compiled before it runs."));
+                VerificationStage.Compiled, StageResult.Skipped, Analysis.Frontends.JsxReader.HoldsJsx(source.Path)
+                    ? "JSX is turned into JavaScript by a build tool before it runs, and Axiom builds none, so the change was not compiled."
+                    : "This language is not compiled before it runs."));
         }
 
         var after = await CompileCheck.RunAsync(source, changed, null, cancellationToken);
@@ -2408,60 +2958,236 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 finding = Joined(better, other) with { Confidence = surest };
             }
 
-            if (finding.Fix is { } fix && _fixChanges.TryGetValue(FixKey(fix), out var changes)) finding = finding with { FixChanges = changes };
-            if (finding.Fix is { } tried && _verified.TryGetValue(FixKey(tried), out var already)) finding = finding with { Verified = already };
-
             _findings.Add(finding);
             snapshot = Sorted(_findings);
         }
 
         FindingsChanged?.Invoke(snapshot);
-        CompareFix(finding);
-        VerifyFix(finding);
-        FollowFix(finding);
     }
 
     /// <summary>
-    /// Starts reading the fix's file again with the fix made, beside the file as it is, to find which of the other mistakes
-    /// in it the fix removes as well - for the first few fixes, since each reading runs the language's parser again.
+    /// Gives the first fixes, in <see cref="InFixOrder"/> among the findings in so far, the costly steps a fix is given -
+    /// comparing it with the code as it is, running it in a copy, and reading its file again with it made - up to each step's
+    /// limit, and stops each step started for a fix that is no longer among them. Made while the checks that find the
+    /// mistakes are still going, it is a first choice, so that the steps run beside them; <see cref="SettleFixStepsAsync"/>
+    /// makes it once more when every finding is in, and only what that last choice keeps is reported. The checks run side by
+    /// side and finish in any order, so a fix given a step as its finding came in was one the order of finishing chose, and the
+    /// same code could have a different fix followed from one check to the next.
     /// </summary>
-    private void FollowFix(Finding finding)
+    private void ChooseFixSteps()
     {
-        if (finding.Fix is not { } fix || _launch is not { } launch || NotebookScript.Of(fix.File) is not null) return;
-        if (SourceFile.Read(fix.File) is not { } source || fix.ApplyTo(source) is not { } withTheFix) return;
-
-        var key = FixKey(fix);
-        Task<IrProgram>? ReadWithItsParser(IReadOnlyList<string> files) => ReadProgramAsync(launch, files, _cancellation);
-
-        lock (_gate)
+        lock (_choosing)
         {
-            if (_following.ContainsKey(key) || _following.Count >= MostFixesFollowed) return;
+            List<Finding> inOrder;
+            lock (_gate) inOrder = InFixOrder(_findings);
 
-            if (!_readAsItIs.TryGetValue(source.Path, out var asItIs))
+            List<(string Key, Finding For)> compare = [], verify = [], follow = [];
+            foreach (var finding in inOrder)
             {
-                asItIs = Task.Run(() => FixEffects.ReadAsync(source, source.Lines, ReadWithItsParser, _cancellation), CancellationToken.None);
-                _readAsItIs[source.Path] = asItIs;
+                if (compare.Count >= Limits.FixesCompared && verify.Count >= Limits.FixesVerified && follow.Count >= Limits.FixesFollowed) break;
+                if (finding.Fix is not { } fix) continue;
+
+                var key = FixKey(fix);
+                if (compare.Count < Limits.FixesCompared && compare.All(chosen => chosen.Key != key) && CanCompare(fix)) compare.Add((key, finding));
+                if (verify.Count < Limits.FixesVerified && verify.All(chosen => chosen.Key != key) && CanVerify(finding, fix)) verify.Add((key, finding));
+                if (follow.Count < Limits.FixesFollowed && follow.All(chosen => chosen.Key != key) && CanFollow(fix)) follow.Add((key, finding));
             }
 
-            _following[key] = Task.Run(() => FollowFixAsync(fix, source, withTheFix, asItIs, ReadWithItsParser, key), CancellationToken.None);
+            List<CancellationTokenSource> stopping = [];
+            lock (_gate)
+            {
+                Keep(_comparing, compare, CompareFixAsync, (_, _) => true, stopping);
+                // A copy is run to see whether the failure its finding says stops, so a finding joined with its twin since,
+                // with another failure, is run again.
+                Keep(_verifying, verify, VerifyFixAsync, (was, now) => ReferenceEquals(was.Error, now.Error) && was.Verified == now.Verified, stopping);
+                Keep(_following, follow, FollowFixAsync, (_, _) => true, stopping);
+            }
+
+            // Stopped once the gate is let go: what a stopped step does next can run at once, on this thread.
+            foreach (var stop in stopping) stop.Cancel();
+            Log?.Invoke($"Fixes chosen to try, with {Count(inOrder.Count, "finding")} in so far: {compare.Count} to compare, {verify.Count} to run in a copy, " +
+                        $"{follow.Count} to read again" + (stopping.Count > 0 ? $"; {stopping.Count} started before stopped, as no longer among the first." : "."));
         }
     }
 
-    private async Task FollowFixAsync(
-        LocalFix fix, SourceFile source, IReadOnlyList<string> withTheFix, Task<CodeReading?> asItIs, Func<IReadOnlyList<string>, Task<IrProgram>?> readWithItsParser, string key)
+    /// <summary>
+    /// Starts <paramref name="step"/> for each fix chosen for it that it is not running for already - or is running for a
+    /// finding that has changed since in a way that matters to it, by <paramref name="same"/> - and stops it for each fix no
+    /// longer chosen, adding what stops it to <paramref name="stopping"/>.
+    /// </summary>
+    private void Keep<T>(Dictionary<string, FixStepRun<T>> running, List<(string Key, Finding For)> chosen,
+        Func<Finding, CancellationToken, Task<T?>> step, Func<Finding, Finding, bool> same, List<CancellationTokenSource> stopping) where T : class
     {
+        foreach (var key in running.Keys.Where(key => chosen.All(kept => kept.Key != key)).ToList())
+        {
+            Stopped(running[key]);
+            running.Remove(key);
+        }
+
+        foreach (var (key, finding) in chosen)
+        {
+            if (running.TryGetValue(key, out var run))
+            {
+                if (same(run.For, finding)) continue;
+                Stopped(run);
+            }
+
+            var stop = CancellationTokenSource.CreateLinkedTokenSource(_cancellation);
+            running[key] = new FixStepRun<T>(finding, Task.Run(() => step(finding, stop.Token), CancellationToken.None), stop);
+        }
+
+        void Stopped(FixStepRun<T> run)
+        {
+            stopping.Add(run.Stop);
+            _stoppedSteps.Add((run.Result, run.Stop));
+        }
+    }
+
+    /// <summary>
+    /// Once every finding is in, makes the last choice of the fixes given each step (<see cref="ChooseFixSteps"/>), waits for
+    /// those steps - and for each a first choice started and this one stopped - and gives every finding what its fix's
+    /// comparison and run in a copy found; what reading its file again found is given out by <see cref="LinkWhatFixesRemove"/>.
+    /// </summary>
+    private async Task SettleFixStepsAsync()
+    {
+        ChooseFixSteps();
+
+        Task[] kept, leftOver;
+        lock (_gate)
+        {
+            kept = [.. _comparing.Values.Select(run => run.Result), .. _verifying.Values.Select(run => run.Result), .. _following.Values.Select(run => run.Result)];
+            leftOver = [.. _stoppedSteps.Select(run => run.Done), .. _readAsItIs.Values];
+        }
+
         try
         {
-            // Nothing found in the file as it is leaves nothing for the fix to remove, and no reason to read it again.
-            if (await asItIs is not { Found.Count: > 0 } before) return;
-            if (await FixEffects.ReadAsync(source, withTheFix, readWithItsParser, _cancellation) is not { } after) return;
+            await Task.WhenAll(kept);
+        }
+        finally
+        {
+            // A stopped step, and a file's reading that only stopped steps wanted, end as they will: nothing they found is used.
+            await Task.WhenAll(leftOver.Select(async task =>
+            {
+                try
+                {
+                    await task;
+                }
+                catch (Exception)
+                {
+                    // Stopped, or failed on the way: either way it is not reported.
+                }
+            }));
 
-            var removed = FixEffects.RemovedBy(fix, source, before, after);
-            lock (_gate) _removedByFix[key] = removed;
+            lock (_gate)
+            {
+                foreach (var run in _stoppedSteps) run.Stop.Dispose();
+                foreach (var run in _comparing.Values) run.Stop.Dispose();
+                foreach (var run in _verifying.Values) run.Stop.Dispose();
+                foreach (var run in _following.Values) run.Stop.Dispose();
+            }
+        }
+
+        IReadOnlyList<Finding> snapshot;
+
+        lock (_gate)
+        {
+            foreach (var (key, run) in _following)
+            {
+                if (run.Result.Result is not { } followed) continue;
+                _removedByFix[key] = followed.Removed;
+                _impactOfFix[key] = followed.Impact;
+            }
+
+            for (var index = 0; index < _findings.Count; index++)
+            {
+                if (_findings[index].Fix is not { } fix) continue;
+                var key = FixKey(fix);
+                if (_comparing.TryGetValue(key, out var compared) && compared.Result.Result is { } changes) _findings[index] = _findings[index] with { FixChanges = changes };
+                if (_verifying.TryGetValue(key, out var tried) && tried.Result.Result is { } verified) _findings[index] = _findings[index] with { Verified = verified };
+            }
+
+            snapshot = Sorted(_findings);
+        }
+
+        FindingsChanged?.Invoke(snapshot);
+    }
+
+    private bool CanCompare(LocalFix fix) => FixDiffs.Supports(fix.File) && _launch is not null;
+
+    /// <summary>
+    /// A copy is only worth running when there is something for it to settle: a failure that might stop, or output the
+    /// person said the program should print - and not for a fix a copy already showed does not compile.
+    /// </summary>
+    private bool CanVerify(Finding finding, LocalFix fix) =>
+        finding.Verified.ResultOf(VerificationStage.Compiled) != StageResult.Failed && (finding.Error is not null || Expected is { IsEmpty: false }) &&
+        FixFile(fix.File) is not null;
+
+    private bool CanFollow(LocalFix fix) =>
+        _launch is not null && NotebookScript.Of(fix.File) is null && FixFile(fix.File) is { } source && fix.ApplyTo(source) is not null;
+
+    /// <summary>The file a fix is in, read once for every fix in it: null when it cannot be read.</summary>
+    private SourceFile? FixFile(string path)
+    {
+        lock (_fixFiles)
+        {
+            if (!_fixFiles.TryGetValue(path, out var source)) _fixFiles[path] = source = SourceFile.Read(path);
+            return source;
+        }
+    }
+
+    /// <summary>
+    /// The order findings' fixes are given the costly steps in: the order the report lists the findings - the most severe
+    /// first, then by file and line - and then by rule and by the fix itself, so that no two findings are left in the order
+    /// they came in.
+    /// </summary>
+    internal static List<Finding> InFixOrder(IEnumerable<Finding> findings) =>
+    [
+        .. findings
+            .OrderBy(f => f.Severity)
+            .ThenBy(f => f.File, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(f => f.Line ?? 0)
+            .ThenBy(f => f.RuleId, StringComparer.Ordinal)
+            .ThenBy(f => f.Fix is { } fix ? FixKey(fix) : "", StringComparer.Ordinal)
+            .ThenBy(f => f.Title, StringComparer.Ordinal),
+    ];
+
+    /// <summary>
+    /// Reads the fix's file again with the fix made, beside the file as it is, to find which of the other mistakes in it the
+    /// fix removes as well, and what else it does - for the first few fixes in <see cref="InFixOrder"/>, since each reading
+    /// runs the language's parser again.
+    /// </summary>
+    private async Task<FollowedFix?> FollowFixAsync(Finding finding, CancellationToken stop)
+    {
+        var fix = finding.Fix!;
+        var launch = _launch!;
+        var source = FixFile(fix.File)!;
+        var withTheFix = fix.ApplyTo(source)!;
+        Task<CodeReading?> asItIs;
+
+        // Read once for every fix in the file, so not stopped with any one of them.
+        lock (_gate)
+        {
+            if (!_readAsItIs.TryGetValue(source.Path, out var read))
+            {
+                _readAsItIs[source.Path] = read = Task.Run(
+                    () => FixEffects.ReadAsync(source, source.Lines, files => ReadProgramAsync(launch, files, _cancellation), _cancellation), CancellationToken.None);
+            }
+
+            asItIs = read;
+        }
+
+        try
+        {
+            // Read again even when nothing was found as it is: a fix can bring a problem of its own, or change how complex
+            // its function is, whatever it removes.
+            if (await asItIs is not { } before) return null;
+            if (await FixEffects.ReadAsync(source, withTheFix, files => ReadProgramAsync(launch, files, stop), stop) is not { } after) return null;
+            return new FollowedFix(FixEffects.RemovedBy(fix, source, before, after), FixEffects.ImpactOf(fix, source, before, after));
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Reading the code again with a fix made stopped early: {ex.Message}");
+            return null;
         }
     }
 
@@ -2471,7 +3197,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// from, so every link is one step from a root; another finding with the same fix is the same mistake, not one it removes.
     /// A fix that a copy showed does not work - it did not build, or the copy still failed - is not a fix to follow. A link
     /// RootCauses makes of its own - one name missing in several places, a value a run showed was made on another finding's
-    /// line - says more than this one, so a finding it links, either way, is left for it.
+    /// line - says more than this one, so a finding it links, either way, is left for it. Every finding whose fix was read
+    /// again is given what else that fix was measured to do (<see cref="FixImpact"/>).
     /// </summary>
     private void LinkWhatFixesRemove()
     {
@@ -2501,109 +3228,55 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     _findings[index] = other with { CausedBy = new Relation(root.Id, RelationKind.RemovedByItsFix, Confidence.Certain) };
                 }
             }
+
+            // What else each fix was measured to do goes with every finding it is the fix of.
+            for (var index = 0; index < _findings.Count; index++)
+            {
+                if (_findings[index].Fix is { } fix && _impactOfFix.TryGetValue(FixKey(fix), out var impact))
+                    _findings[index] = _findings[index] with { FixImpact = impact };
+            }
         }
     }
 
     /// <summary>
-    /// Starts running a copy of the program with the fix in it, to find out whether the failure stops happening.
+    /// Runs a copy of the program with the fix in it, to find out whether the failure stops happening.
     /// </summary>
     /// <remarks>
-    /// Only worth the run when there is something for it to settle: a failure that might stop, or output the person
-    /// said the program should print. Bounded the same way the fix comparison is, because each one of these runs the
-    /// program again and a report full of fixes would otherwise run it a dozen times.
+    /// Only worth the run when there is something for it to settle (<see cref="CanVerify"/>). Bounded the same way the fix
+    /// comparison is, because each one of these runs the program again and a report full of fixes would otherwise run it a
+    /// dozen times.
     /// </remarks>
-    private void VerifyFix(Finding finding)
+    private async Task<Verification?> VerifyFixAsync(Finding finding, CancellationToken stop)
     {
-        if (finding.Fix is not { } fix || finding.Verified.ResultOf(VerificationStage.Compiled) == StageResult.Failed) return;
-        if (finding.Error is null && Expected is not { IsEmpty: false }) return;
-        if (SourceFile.Read(fix.File) is not { } source) return;
-
-        var key = FixKey(fix);
-
-        lock (_gate)
-        {
-            if (_verifying.ContainsKey(key) || _verifying.Count >= MostFixesVerified) return;
-            _verifying[key] = Task.Run(() => VerifyFixAsync(finding, source, fix, key), CancellationToken.None);
-        }
-    }
-
-    private async Task VerifyFixAsync(Finding finding, SourceFile source, LocalFix fix, string key)
-    {
-        Verification verified;
-
         try
         {
             // The copy runs from the file the program was run from, whichever of its files the fix is in.
-            verified = await FixRun.CheckAsync(finding.Verified, source, fix, finding.Error, Expected, _cancellation, _launch?.ChosenFile, _launch?.Spec?.StandardInput);
+            var verified = await FixRun.CheckAsync(finding.Verified, FixFile(finding.Fix!.File)!, finding.Fix, finding.Error, Expected, stop,
+                _launch?.ChosenFile, _launch?.Spec?.StandardInput, finding.CarriedOn);
+            return verified.WasTested ? verified : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Trying a fix out stopped early: {ex.Message}");
-            return;
-        }
-
-        if (!verified.WasTested) return;
-
-        IReadOnlyList<Finding> snapshot;
-
-        lock (_gate)
-        {
-            _verified[key] = verified;
-            for (var i = 0; i < _findings.Count; i++)
-            {
-                if (_findings[i].Fix is { } other && FixKey(other) == key) _findings[i] = _findings[i] with { Verified = verified };
-            }
-
-            snapshot = Sorted(_findings);
-        }
-
-        FindingsChanged?.Invoke(snapshot);
-    }
-
-    /// <summary>Starts working out what a finding's fix changes in what the program does - semantic diffing of the fix.</summary>
-    private void CompareFix(Finding finding)
-    {
-        if (finding.Fix is not { } fix || !FixDiffs.Supports(fix.File) || _launch is not { } launch) return;
-
-        var key = FixKey(fix);
-        lock (_gate)
-        {
-            if (_comparing.ContainsKey(key) || _comparing.Count >= MostFixesCompared) return;
-            _comparing[key] = Task.Run(() => CompareFixAsync(fix, key, launch), CancellationToken.None);
+            return null;
         }
     }
 
-    private async Task CompareFixAsync(LocalFix fix, string key, LaunchPlan launch)
+    /// <summary>Works out what a finding's fix changes in what the program does - semantic diffing of the fix.</summary>
+    private async Task<IReadOnlyList<string>?> CompareFixAsync(Finding finding, CancellationToken stop)
     {
-        IReadOnlyList<string>? changes;
+        var fix = finding.Fix!;
 
         try
         {
-            var python = Path.GetExtension(fix.File).Equals(".py", StringComparison.OrdinalIgnoreCase) ? PythonInterpreter(launch) : null;
-            changes = await FixDiffs.DescribeAsync(fix, python, _cancellation);
+            var python = Path.GetExtension(fix.File).Equals(".py", StringComparison.OrdinalIgnoreCase) ? PythonInterpreter(_launch!) : null;
+            return await FixDiffs.DescribeAsync(fix, python, stop) is { Count: > 0 } changes ? changes : null;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             Log?.Invoke($"Comparing a fix with the original stopped early: {ex.Message}");
-            return;
+            return null;
         }
-
-        if (changes is not { Count: > 0 }) return;
-
-        IReadOnlyList<Finding> snapshot;
-
-        lock (_gate)
-        {
-            _fixChanges[key] = changes;
-            for (var i = 0; i < _findings.Count; i++)
-            {
-                if (_findings[i].Fix is { } other && FixKey(other) == key) _findings[i] = _findings[i] with { FixChanges = changes };
-            }
-
-            snapshot = Sorted(_findings);
-        }
-
-        FindingsChanged?.Invoke(snapshot);
     }
 
     private static string FixKey(LocalFix fix) =>
@@ -2662,11 +3335,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static Finding Joined(Finding better, Finding other) => better with
     {
         Error = better.Error ?? other.Error,
+        CarriedOn = better.Error is not null ? better.CarriedOn : other.CarriedOn,
         RanWith = better.RanWith ?? other.RanWith,
         FoundBy = better.FoundBy ?? other.FoundBy,
         Witness = better.Witness ?? other.Witness,
         Slice = better.Slice ?? other.Slice,
         Confirmation = better.Confirmation ?? other.Confirmation,
+        // A run held against inputs goes with the inputs it was given, from whichever of the two they are kept from.
+        Contested = better.Witness is not null ? better.Contested : other.Contested,
         State = better.State ?? other.State,
         RootCause = better.RootCause ?? other.RootCause,
         Timeline = better.Timeline.Count > 0 ? better.Timeline : other.Timeline,
@@ -2709,9 +3385,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (found is not { LeftOut: > 0 } || launch.ShownFile is not { } shown) return;
 
         var atLeast = found.LeftOutAtLeast ? "at least " : "";
-        Note($"The program has {atLeast}{found.Files.Count + found.LeftOut} source files, more than the {ProgramFiles.MostFiles} FixFinder reads its " +
+        Note($"The program has {atLeast}{found.Files.Count + found.LeftOut} source files, more than the {ProgramFiles.MostFiles} Axiom reads its " +
              $"code from for logic mistakes: it read {Path.GetFileName(shown)} and the files its code uses first, and left out " +
              $"{(found.LeftOutAtLeast ? $"at least {found.LeftOut} others" : $"the other {found.LeftOut}")}, so a mistake only in those was not looked for.");
+        NotLookedFor(CoveragePart.Files, $"{(found.LeftOutAtLeast ? "At least " : "")}{found.LeftOut} of its source files: more than the {ProgramFiles.MostFiles} " +
+                                         "Axiom reads the code of, so a mistake only in those was not looked for.");
     }
 
     /// <summary>
@@ -2733,7 +3411,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var named = notCarriedOut.Take(mostNamed).Select(command => $"\"{command.Command}\" (cell {command.Cell}, line {command.Line})");
         var more = notCarriedOut.Count > mostNamed ? $", and {notCarriedOut.Count - mostNamed} more" : "";
 
-        Note($"{name} has IPython commands FixFinder does not carry out: {string.Join(", ", named)}{more}. Whatever they would have " +
+        Note($"{name} has IPython commands Axiom does not carry out: {string.Join(", ", named)}{more}. Whatever they would have " +
              "done - fetched or written a file, defined a name - is missing when the cells after them run, and a failure that follows " +
              "from that is not a mistake in the notebook's code.");
     }

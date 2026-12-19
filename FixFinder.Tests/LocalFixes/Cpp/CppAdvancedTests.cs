@@ -93,6 +93,8 @@ public class CppAdvancedTests : IDisposable
     [InlineData("cpp-const-member-initialiser", "msvc", "C2789", "'Circle::radius': an object of const-qualified type must be initialized", ConstMember, 4, "    Circle(double r) : radius(r) {")]
     [InlineData("cpp-index-empty-vector", "gcc", null, "access-violation on unknown address 0x000000000000 (a null pointer)", "#include <vector>\nint main() {\n    std::vector<int> values;\n    values[0] = 5;\n    return values[0];\n}\n", 4, "    values.push_back(5);")]
     [InlineData("cpp-index-empty-vector", "gcc", null, "access-violation on unknown address 0x000000000000 (a null pointer)", "#include <vector>\nint main() {\n    std::vector<int> values;\n    values[0] = 5;\n    values[1] = 6;\n    return values[0];\n}\n", 4, null)]
+    [InlineData("cpp-index-empty-vector", "gcc", null, "access violation (0xC0000005) writing address 0x0 (a null pointer)", "#include <vector>\nint main() {\n    std::vector<int> values;\n    values[0] = 5;\n    return values[0];\n}\n", 4, "    values.push_back(5);")]
+    [InlineData("cpp-index-empty-vector", "gcc", null, "access violation (0xC0000005) writing address 0x7ff6a1b21000", "#include <vector>\nint main() {\n    std::vector<int> values;\n    values[0] = 5;\n    return values[0];\n}\n", 4, null)]
     public void EachConstructGetsItsFixOrARefusal(string rule, string language, string? code, string message, string source, int line, string? expected)
     {
         var file = Write("app.cpp", source);

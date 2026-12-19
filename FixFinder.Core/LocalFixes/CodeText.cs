@@ -43,6 +43,26 @@ public enum Syntax
     /// whose backslashes are only backslashes. (*) is the multiplication operator, not the start of a comment.
     /// </summary>
     FSharp,
+
+    /// <summary>
+    /// PowerShell's: # to the end of a line and &lt;# #&gt; comments over as many lines as they need; text in single quotes, where
+    /// '' is a quote, and in double quotes, where a backtick escapes the next character and $( ) holds code with quotes of its
+    /// own; and here-strings, @" or @' ending a line, which run on until "@ or '@ starts one.
+    /// </summary>
+    PowerShell,
+}
+
+/// <summary>What the text between two backticks is in a language written as C is.</summary>
+public enum Backticks
+{
+    /// <summary>Nothing of its own: most languages write nothing between backticks.</summary>
+    NotText,
+
+    /// <summary>JavaScript's and TypeScript's template string, over as many lines as it needs, with code in each ${...}.</summary>
+    TemplateStrings,
+
+    /// <summary>Go's raw string, over as many lines as it needs, in which a backslash is a backslash.</summary>
+    RawStrings,
 }
 
 /// <summary>Small, exact readings of source lines, shared by every rule.</summary>
@@ -64,7 +84,19 @@ public static partial class CodeText
         {
             if (open is { } delimiter)
             {
-                var close = delimiter switch { "/*" => "*/", "(*" => "*)", _ => delimiter };
+                // A PowerShell here-string ends only where "@ or '@ starts a line.
+                if (delimiter is "@\"" or "@'")
+                {
+                    var hereStringEnds = i == 0 && line.StartsWith(delimiter[1] + "@", StringComparison.Ordinal);
+                    var hereStringStop = hereStringEnds ? 2 : chars.Length;
+                    for (var k = i; k < hereStringStop; k++) chars[k] = ' ';
+
+                    if (hereStringEnds) open = null;
+                    i = hereStringStop;
+                    continue;
+                }
+
+                var close = delimiter switch { "/*" => "*/", "(*" => "*)", "<#" => "#>", _ => delimiter };
                 var at = line.IndexOf(close, i, StringComparison.Ordinal);
                 var stop = at < 0 ? chars.Length : at + close.Length;
 
@@ -98,6 +130,22 @@ public static partial class CodeText
                     for (var k = i; k < chars.Length; k++) chars[k] = ' ';
                     break;
                 }
+            }
+
+            if (syntax == Syntax.PowerShell)
+            {
+                if (PowerShellCommentOrText(line, i) is not { } part)
+                {
+                    // A backtick outside text escapes the character after it, which is then code: `" is a quote, not text.
+                    i += c == '`' ? 2 : 1;
+                    continue;
+                }
+
+                for (var k = part.Start; k < Math.Min(part.End, chars.Length); k++) chars[k] = ' ';
+
+                open = part.OpensOver;
+                i = Math.Min(part.End + (part.Kind == PowerShellPart.Text ? 1 : 0), chars.Length);
+                continue;
             }
 
             // An Erlang character - $a, $%, $", $\n - is code, whatever character it is.
@@ -224,6 +272,77 @@ public static partial class CodeText
         syntax is Syntax.OCaml or Syntax.FSharp && line[at] == '(' && at + 1 < line.Length && line[at + 1] == '*' &&
         !(syntax == Syntax.FSharp && at + 2 < line.Length && line[at + 2] == ')');
 
+    private enum PowerShellPart
+    {
+        Comment,
+        Text,
+    }
+
+    /// <summary>
+    /// The PowerShell comment or text that starts at <paramref name="at"/>, as where it is blanked from and to - its quotes
+    /// left - and, for one that runs on to the next line, what opens it: &lt;# or a here-string's @" or @'. Null when neither
+    /// starts there.
+    /// </summary>
+    private static (PowerShellPart Kind, int Start, int End, string? OpensOver)? PowerShellCommentOrText(string line, int at)
+    {
+        var c = line[at];
+        var next = at + 1 < line.Length ? line[at + 1] : '\0';
+
+        if (c == '<' && next == '#')
+        {
+            var closing = line.IndexOf("#>", at + 2, StringComparison.Ordinal);
+            return closing < 0 ? (PowerShellPart.Comment, at, line.Length, "<#") : (PowerShellPart.Comment, at, closing + 2, null);
+        }
+
+        // A # starts a comment where a word cannot go on through it: Write-Output a#b prints a#b.
+        if (c == '#' && (at == 0 || char.IsWhiteSpace(line[at - 1]) || line[at - 1] is ';' or '{' or '}' or '(' or ')' or '|' or '=' or ','))
+            return (PowerShellPart.Comment, at, line.Length, null);
+
+        if (c == '@' && next is '"' or '\'' && line[(at + 2)..].Trim().Length == 0)
+            return (PowerShellPart.Text, at + 2, line.Length, "@" + next);
+
+        if (c == '\'')
+        {
+            var end = at + 1;
+            while (end < line.Length && !(line[end] == '\'' && (end + 1 >= line.Length || line[end + 1] != '\''))) end += line[end] == '\'' ? 2 : 1;
+            return (PowerShellPart.Text, at + 1, end, null);
+        }
+
+        if (c == '"')
+        {
+            var (end, depth) = (at + 1, 0);
+            while (end < line.Length)
+            {
+                var inside = line[end];
+                if (inside == '`')
+                {
+                    end += 2;
+                    continue;
+                }
+
+                if (depth == 0 && inside == '"')
+                {
+                    if (end + 1 < line.Length && line[end + 1] == '"')
+                    {
+                        end += 2;
+                        continue;
+                    }
+
+                    break;
+                }
+
+                if (inside == '$' && end + 1 < line.Length && line[end + 1] == '(') (depth, end) = (depth + 1, end + 1);
+                else if (depth > 0 && inside == '(') depth++;
+                else if (depth > 0 && inside == ')') depth--;
+                end++;
+            }
+
+            return (PowerShellPart.Text, at + 1, end, null);
+        }
+
+        return null;
+    }
+
     /// <summary>Whether the # at <paramref name="at"/> starts a Perl comment, rather than being the # of $#marks.</summary>
     private static bool IsPerlComment(string line, int at) => line[at] == '#' && (at == 0 || line[at - 1] != '$');
 
@@ -231,6 +350,206 @@ public static partial class CodeText
     {
         string? open = null;
         return Mask(line, syntax, ref open);
+    }
+
+    /// <param name="backticks">
+    /// What text between backticks is in the lines' language. In JavaScript and TypeScript a template string is text, but for the
+    /// code in each ${...} in it - and so is a regular expression, between its slashes; in Go a raw string is, all of it.
+    /// </param>
+    public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax, Backticks backticks) => MaskAll(backticks switch
+    {
+        Backticks.TemplateStrings when syntax == Syntax.CLike && lines.Any(line => line.Contains('`') || line.Contains('/')) => WithTemplatesAndPatternsBlanked(lines),
+        Backticks.RawStrings when lines.Any(line => line.Contains('`')) => WithRawStringsBlanked(lines),
+        _ => lines,
+    }, syntax);
+
+    /// <summary>
+    /// The lines with the text of every raw string of Go's replaced by spaces, its backticks kept, so a quote or the start of a
+    /// comment written in one - the /* of a pattern such as `^/[/*]` - is not read as code. A backtick in a comment, or between
+    /// quotes, starts nothing.
+    /// </summary>
+    private static IReadOnlyList<string> WithRawStringsBlanked(IReadOnlyList<string> lines)
+    {
+        var (inRawString, inBlockComment) = (false, false);
+        var blanked = new string[lines.Count];
+
+        for (var lineIndex = 0; lineIndex < lines.Count; lineIndex++)
+        {
+            var line = lines[lineIndex];
+            var characters = line.ToCharArray();
+
+            for (var at = 0; at < line.Length; at++)
+            {
+                if (inRawString)
+                {
+                    if (line[at] == '`') inRawString = false;
+                    else characters[at] = ' ';
+                }
+                else if (inBlockComment)
+                {
+                    if (string.CompareOrdinal(line, at, "*/", 0, 2) != 0) continue;
+                    inBlockComment = false;
+                    at++;
+                }
+                else if (string.CompareOrdinal(line, at, "//", 0, 2) == 0) break;
+                else if (string.CompareOrdinal(line, at, "/*", 0, 2) == 0)
+                {
+                    inBlockComment = true;
+                    at++;
+                }
+                else if (line[at] is '"' or '\'')
+                {
+                    var quote = line[at];
+                    for (at++; at < line.Length && line[at] != quote; at++)
+                        if (line[at] == '\\') at++;
+                }
+                else inRawString = line[at] == '`';
+            }
+
+            blanked[lineIndex] = new string(characters);
+        }
+
+        return blanked;
+    }
+
+    /// <summary>What JavaScript writes before a value: after one of these words a / starts a regular expression, and after any other it divides.</summary>
+    [GeneratedRegex(@"(?<![\w$.])(?:return|typeof|case|in|of|do|else|void|delete|throw|new|instanceof|yield|await)$")]
+    private static partial Regex WordBeforeAValue();
+
+    /// <summary>
+    /// Where the regular expression starting at a / ends - past its closing / and its flags - or null when the / divides: the code
+    /// before it, which ends at <paramref name="codeEnd"/> in a line, ends with a value, or no / closes it on its line.
+    /// </summary>
+    private static int? PatternEnd(string line, int start, string lineBefore, int codeEnd)
+    {
+        // The longest of the words, instanceof, and the character before it: all that is read of a line that may be a whole program.
+        const int ReadBefore = 12;
+        var before = lineBefore.AsSpan(Math.Max(0, codeEnd - ReadBefore), Math.Min(codeEnd, ReadBefore));
+        var valueIsDue = before.Length == 0 || before.EndsWith("=>") || WordBeforeAValue().IsMatch(before) ||
+                         before[^1] is '(' or ',' or '=' or ':' or '[' or '!' or '&' or '|' or '?' or '{' or ';' or '~' or '%' or '^' or '*' ||
+                         before[^1] is '+' or '-' && !(before.Length > 1 && before[^2] == before[^1]);
+        if (!valueIsDue) return null;
+
+        var inBrackets = false;
+        for (var at = start + 1; at < line.Length; at++)
+        {
+            if (line[at] == '\\') at++;
+            else if (line[at] == '[') inBrackets = true;
+            else if (line[at] == ']') inBrackets = false;
+            else if (line[at] == '/' && !inBrackets)
+            {
+                at++;
+                while (at < line.Length && char.IsAsciiLetter(line[at])) at++;
+                return at;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// The lines with the text of every JavaScript template string replaced by spaces - its backticks and the ${ and } around the
+    /// code in it kept, and the code itself - and that of every regular expression, its slashes kept, so a quote, a // or a word
+    /// written in either is not read as code. A backtick in a comment or between quotes starts nothing.
+    /// </summary>
+    private static IReadOnlyList<string> WithTemplatesAndPatternsBlanked(IReadOnlyList<string> lines)
+    {
+        // The last line before this one with code on it, up to where its code ends: what a / starting a line comes after.
+        var (lineAbove, codeAboveEnd) = ("", 0);
+        const int InTemplateText = -1;
+        // One entry for each template open: InTemplateText, or how many braces deep the code of its ${...} is.
+        var openTemplates = new Stack<int>();
+        var inBlockComment = false;
+        var blanked = new string[lines.Count];
+
+        for (var lineIndex = 0; lineIndex < lines.Count; lineIndex++)
+        {
+            var line = lines[lineIndex];
+            var characters = line.ToCharArray();
+            var at = 0;
+            var codeEnd = 0;
+
+            while (at < line.Length)
+            {
+                var character = line[at];
+                var next = at + 1 < line.Length ? line[at + 1] : '\0';
+
+                if (inBlockComment)
+                {
+                    var commentEnd = line.IndexOf("*/", at, StringComparison.Ordinal);
+                    if (commentEnd < 0) break;
+                    inBlockComment = false;
+                    at = commentEnd + 2;
+                    continue;
+                }
+
+                if (openTemplates.TryPeek(out var innermost) && innermost == InTemplateText)
+                {
+                    if (character == '`')
+                    {
+                        openTemplates.Pop();
+                        codeEnd = ++at;
+                    }
+                    else if (character == '$' && next == '{')
+                    {
+                        openTemplates.Pop();
+                        openTemplates.Push(0);
+                        codeEnd = at += 2;
+                    }
+                    else
+                    {
+                        // A backslash escapes what follows it - \` is a backtick in the text - and both are text.
+                        var textLength = character == '\\' && at + 1 < line.Length ? 2 : 1;
+                        for (var blank = at; blank < at + textLength; blank++) characters[blank] = ' ';
+                        at += textLength;
+                    }
+
+                    continue;
+                }
+
+                if (character == '/' && next == '/') break;
+                if (character == '/' && next == '*')
+                {
+                    inBlockComment = true;
+                    at += 2;
+                    continue;
+                }
+
+                if (character is '"' or '\'')
+                {
+                    var closing = at + 1;
+                    while (closing < line.Length && line[closing] != character) closing += line[closing] == '\\' ? 2 : 1;
+                    at = closing + 1;
+                    codeEnd = Math.Min(at, line.Length);
+                    continue;
+                }
+
+                if (character == '/' && (codeEnd > 0 ? PatternEnd(line, at, line, codeEnd) : PatternEnd(line, at, lineAbove, codeAboveEnd)) is { } patternEnd)
+                {
+                    var closingSlash = line.LastIndexOf('/', patternEnd - 1);
+                    for (var blank = at + 1; blank < patternEnd; blank++)
+                        if (blank != closingSlash) characters[blank] = ' ';
+                    codeEnd = at = patternEnd;
+                    continue;
+                }
+
+                if (character == '`') openTemplates.Push(InTemplateText);
+                else if (character == '{' && openTemplates.Count > 0) openTemplates.Push(openTemplates.Pop() + 1);
+                else if (character == '}' && openTemplates.Count > 0)
+                {
+                    var depth = openTemplates.Pop();
+                    openTemplates.Push(depth == 0 ? InTemplateText : depth - 1);
+                }
+
+                at++;
+                if (!char.IsWhiteSpace(character)) codeEnd = at;
+            }
+
+            if (codeEnd > 0) (lineAbove, codeAboveEnd) = (line, codeEnd);
+            blanked[lineIndex] = new string(characters);
+        }
+
+        return blanked;
     }
 
     public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax)
@@ -256,6 +575,19 @@ public static partial class CodeText
         for (var i = 0; i < line.Length; i++)
         {
             var c = line[i];
+
+            if (syntax == Syntax.PowerShell)
+            {
+                if (PowerShellCommentOrText(line, i) is not { } part)
+                {
+                    if (c == '`') i++;
+                    continue;
+                }
+
+                if (part.Kind == PowerShellPart.Comment) return i;
+                i = part.End;
+                continue;
+            }
 
             if (syntax is Syntax.OCaml or Syntax.FSharp && c == '\'')
             {

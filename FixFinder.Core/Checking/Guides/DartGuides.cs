@@ -115,7 +115,8 @@ internal static class DartGuides
         Analyzed("argument_type_not_assignable",
             "A function, or an operator such as +, was given a value of a type it does not take - a number where text was wanted, " +
             "say. Dart does not change one into the other by itself.",
-            "Turn the value into the type wanted: toString() makes a number into text, or write it inside the text: \"Total: $total\".",
+            "Turn the value into the type wanted: toString() makes a number into text, or write it inside the text with $ before its " +
+            "name.",
             """
             void main() {
               var total = 12;
@@ -140,7 +141,7 @@ internal static class DartGuides
         Analyzed("body_might_complete_normally",
             "The function says it gives back a value, but it can reach its end without a return - and then it would give back null, " +
             "which its type does not allow.",
-            "Return the value on every way through the function: return n * 2;.",
+            "Return the value on every way through the function, with a return at the end of each.",
             """
             int doubled(int n) {
               return n * 2;
@@ -186,7 +187,7 @@ internal static class DartGuides
 
         Analyzed("unchecked_use_of_nullable_value",
             "This value's type ends in ?, so it may be null - and Dart will not use something that may be null as if it were there.",
-            "Check it is not null first, or give a value to use instead: (name ?? '').length.",
+            "Check it is not null first, or give a value to use instead with ??.",
             """
             void main() {
               String? name;
@@ -255,7 +256,7 @@ internal static class DartGuides
         Thrown(null, @"^Invalid value: Not in inclusive range|^Index out of range",
             "This asks a list for a position it does not have. Positions start at 0, so the last is length - 1, and a loop that runs " +
             "while i <= length takes one step too many.",
-            "Loop while i < list.length, or go through the items themselves: for (var mark in marks).",
+            "Stop the loop below the list's length, or go through the items themselves with a for-in loop.",
             """
             void main() {
               var marks = [70, 80, 90];
@@ -301,7 +302,7 @@ internal static class DartGuides
 
         Thrown(null, @"^Bad state: No element",
             "first, last or single was asked of a list with nothing in it.",
-            "Check the list is not empty first: marks.isEmpty.",
+            "Check the list is not empty first, with isEmpty.",
             """
             void main() {
               var marks = <int>[];

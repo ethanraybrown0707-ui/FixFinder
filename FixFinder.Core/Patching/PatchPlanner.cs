@@ -101,7 +101,7 @@ public sealed class PatchPlanner
         {
             return ApplyPlan.Refused(ApplyOutcome.RejectedUnrelatedToCrash,
                 "this error names no source file, so there is no way to tell whether the patch " +
-                "has anything to do with it. It is shown for you to read, but FixFinder will not " +
+                "has anything to do with it. It is shown for you to read, but Axiom will not " +
                 "apply a change it cannot connect to the problem.",
                 plans);
         }
@@ -115,7 +115,7 @@ public sealed class PatchPlanner
         {
             return ApplyPlan.Refused(ApplyOutcome.RejectedUnrelatedToCrash,
                 "none of the files this patch changes appeared in the crash. It may be a " +
-                "perfectly good patch for a different problem, but FixFinder will not write " +
+                "perfectly good patch for a different problem, but Axiom will not write " +
                 "a change that has no connection to the error you are looking at.",
                 plans);
         }
@@ -150,7 +150,7 @@ public sealed class PatchPlanner
         if (patch.IsDeletion)
         {
             return new FilePlan(patch, mapped, [], ApplyOutcome.RejectedUnsafeFile,
-                "this patch deletes the file, which FixFinder will not do on your behalf");
+                "this patch deletes the file, which Axiom will not do on your behalf");
         }
 
         if (mapped.Outcome == MapOutcome.WouldCreate)
@@ -277,7 +277,7 @@ public sealed class PatchPlanner
 
         if (info.Length > MaximumFileBytes)
         {
-            why = $"the file is {info.Length / 1024} KB, which is past anything FixFinder will rewrite";
+            why = $"the file is {info.Length / 1024} KB, which is past anything Axiom will rewrite";
             return true;
         }
 

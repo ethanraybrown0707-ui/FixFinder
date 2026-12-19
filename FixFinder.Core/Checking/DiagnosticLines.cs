@@ -71,8 +71,11 @@ public static class DiagnosticLines
         };
     }
 
-    /// <summary>Every finding, with everything it says, as JSON.</summary>
-    public static string Json(IEnumerable<Finding> findings) =>
+    /// <summary>
+    /// Every finding, with everything it says, as JSON - and, given the check's evidence register, the evidence each rests
+    /// on, under the ids the command line lists it by.
+    /// </summary>
+    public static string Json(IEnumerable<Finding> findings, EvidenceRegister? register = null) =>
         JsonSerializer.Serialize(findings.Select(finding =>
         {
             var further = Teaching.FurtherExplanation.For(finding);
@@ -129,6 +132,8 @@ public static class DiagnosticLines
                 nextTime = further.NextTime,
                 verified = finding.Verified.Summary,
                 cwe = finding.Weakness is { } weakness ? $"CWE-{weakness.Id}" : null,
+                restsOn = register is null ? null : Reporting.FindingText.RestsOn(register, finding),
+                evidence = register?.CitedBy(finding).Select(seen => new { id = seen.Id, source = seen.Source, said = seen.Said, against = seen.Against }),
             };
         }), Engine.JsonOptions.Default);
 

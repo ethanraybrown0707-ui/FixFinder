@@ -447,7 +447,7 @@ internal sealed partial class CMakeProject
         var cpp = sources.Any(NativeFileKinds.IsCpp);
 
         if (sources.Count == 0) cannotBeBuilt ??= $"no C or C++ file is among what CMakeLists.txt builds {program.Name} from";
-        if (cpp && sources.Any(NativeFileKinds.IsC)) cannotBeBuilt ??= "it is built from C and C++ files together, which FixFinder does not build as one program";
+        if (cpp && sources.Any(NativeFileKinds.IsC)) cannotBeBuilt ??= "it is built from C and C++ files together, which Axiom does not build as one program";
 
         // What reaches the compiler: the program's own, then what each library it links passes on.
         IEnumerable<string> Reaching(string property) =>
@@ -461,8 +461,8 @@ internal sealed partial class CMakeProject
             if (Unknowable.IsIn(folder))
             {
                 notFollowed.Add(_generatedFiles.Count > 0
-                    ? $"it looks for headers in the folder CMake builds in as well, where CMake writes {string.Join(" and ", _generatedFiles.Order(StringComparer.OrdinalIgnoreCase))} - which FixFinder does not write"
-                    : "it looks for headers in the folder CMake builds in as well, which FixFinder does not make");
+                    ? $"it looks for headers in the folder CMake builds in as well, where CMake writes {string.Join(" and ", _generatedFiles.Order(StringComparer.OrdinalIgnoreCase))} - which Axiom does not write"
+                    : "it looks for headers in the folder CMake builds in as well, which Axiom does not make");
                 continue;
             }
 
@@ -523,7 +523,7 @@ internal sealed partial class CMakeProject
 
                 if (Unknowable.IsIn(evaluated))
                 {
-                    cannotBeBuilt ??= $"it builds {program.Name} from {string.Join(" and ", Unknowable.SourcesIn(evaluated))}, which FixFinder does not know";
+                    cannotBeBuilt ??= $"it builds {program.Name} from {string.Join(" and ", Unknowable.SourcesIn(evaluated))}, which Axiom does not know";
                     continue;
                 }
 
@@ -531,7 +531,7 @@ internal sealed partial class CMakeProject
 
                 if (NativeFileKinds.IsAssembly(path))
                 {
-                    cannotBeBuilt ??= $"it is built from assembly as well ({Path.GetFileName(path)}), which FixFinder does not build";
+                    cannotBeBuilt ??= $"it is built from assembly as well ({Path.GetFileName(path)}), which Axiom does not build";
                 }
                 else if (NativeFileKinds.IsSource(path))
                 {
@@ -543,7 +543,7 @@ internal sealed partial class CMakeProject
                     else
                     {
                         cannotBeBuilt ??= _generatedFiles.Contains(Path.GetFileName(path))
-                            ? $"it builds {program.Name} from {Path.GetFileName(path)}, which CMake makes while it builds, and FixFinder does not"
+                            ? $"it builds {program.Name} from {Path.GetFileName(path)}, which CMake makes while it builds, and Axiom does not"
                             : $"{Path.GetFileName(path)}, which CMakeLists.txt builds {program.Name} from, is not there";
                     }
                 }
@@ -569,14 +569,14 @@ internal sealed partial class CMakeProject
 
             if (location is not null && File.Exists(location)) linkedFiles.Add(Path.GetFullPath(location));
             else if (!imported.Has("INTERFACE_INCLUDE_DIRECTORIES") && !imported.Has("INTERFACE_LINK_LIBRARIES"))
-                notFollowed.Add($"it links {imported.Name}, which a package or a library outside the project gives, and FixFinder does not look for it");
+                notFollowed.Add($"it links {imported.Name}, which a package or a library outside the project gives, and Axiom does not look for it");
         }
 
         foreach (var item in linkItems)
         {
             if (Unknowable.IsIn(item))
             {
-                notFollowed.Add($"it also links {string.Join(" and ", Unknowable.SourcesIn(item))}, which FixFinder does not know");
+                notFollowed.Add($"it also links {string.Join(" and ", Unknowable.SourcesIn(item))}, which Axiom does not know");
             }
             else if (item == "-pthread")
             {
@@ -596,7 +596,7 @@ internal sealed partial class CMakeProject
             }
             else if (item.Contains("::", StringComparison.Ordinal))
             {
-                notFollowed.Add($"it links {item}, which a package FixFinder does not look for would give");
+                notFollowed.Add($"it links {item}, which a package Axiom does not look for would give");
             }
             else if (item.Contains('/') || item.Contains('\\') || NativeFileKinds.IsArchive(item) || item.EndsWith(".so", StringComparison.OrdinalIgnoreCase) || item.EndsWith(".dll", StringComparison.OrdinalIgnoreCase))
             {

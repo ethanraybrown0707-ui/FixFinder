@@ -71,7 +71,7 @@ public sealed partial record JavaSetup(Jdk Jdk, int? Release, bool StrictRelease
                 $"{name} is Java, which has to be compiled before it can run, and no JDK was found.\n\n" +
                 "Install one - for example:\n" +
                 "  winget install Microsoft.OpenJDK.25\n\n" +
-                "FixFinder looks on PATH, in JAVA_HOME, where JDK installers put one, among the JDKs IntelliJ and Gradle download, " +
+                "Axiom looks on PATH, in JAVA_HOME, where JDK installers put one, among the JDKs IntelliJ and Gradle download, " +
                 "and in an Eclipse's own Java, so it does not need to be on PATH.");
         }
 

@@ -71,7 +71,40 @@ public sealed record CodeLanguage(
     /// </summary>
     public static CodeLanguage TypeScript { get; } = new("TypeScript", [".ts", ".mts", ".cts"], ["node"], ["js-", "ts-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript];
+    /// <summary>
+    /// HTML: a web page, read as saved and never opened in a browser - its tags, as the HTML standard says a browser reads them,
+    /// the CSS in it, and the files it names.
+    /// </summary>
+    public static CodeLanguage Html { get; } = new("HTML", [".html", ".htm"], ["html"], ["html-"]);
+
+    /// <summary>CSS: a stylesheet, read as saved and never opened in a browser - its rules, as CSS Syntax Level 3 says a browser reads them.</summary>
+    public static CodeLanguage Css { get; } = new("CSS", [".css"], ["css"], ["css-"]);
+
+    /// <summary>
+    /// SCSS: a Sass stylesheet, read as saved and never compiled - its variables, mixins, @extends and the stylesheets it loads,
+    /// as Dart Sass reads them, and its properties.
+    /// </summary>
+    public static CodeLanguage Scss { get; } = new("SCSS", [".scss"], ["scss"], ["scss-"]);
+
+    /// <summary>
+    /// JSX: JavaScript - or, in a .tsx file, TypeScript - with JSX's elements in it, read as saved and never built or run: its
+    /// JSX, as TypeScript's compiler reads it, and the JavaScript it is written as, by JavaScript's checks or TypeScript's.
+    /// </summary>
+    public static CodeLanguage Jsx { get; } = new("JSX", [".jsx", ".tsx"], ["node"], ["js-", "ts-", "jsx-"]);
+
+    /// <summary>
+    /// Vue: a single-file component, read as saved and never compiled - its template as HTML, its scripts as JavaScript or
+    /// TypeScript and its styles as CSS or SCSS, each by the checks of its language, and the component by Vue's own.
+    /// </summary>
+    public static CodeLanguage Vue { get; } = new("Vue", [".vue"], ["node"], ["js-", "ts-", "vue-"]);
+
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
+
+    /// <summary>
+    /// Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run: a
+    /// JSX file too, which a build tool turns into JavaScript before anything runs it, and a Vue component, which Vue's compiler does.
+    /// </summary>
+    public bool IsOnlyRead => this == Html || this == Css || this == Scss || this == Jsx || this == Vue;
 
     public bool IsAny => ParserIds.Count == 0;
 

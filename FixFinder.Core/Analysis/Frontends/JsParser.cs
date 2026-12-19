@@ -72,7 +72,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         if (Problem is not null) return false;
         if (++_steps <= 4_000_000) return true;
 
-        Problem = $"line {Current.Line}: FixFinder could not read this file";
+        Problem = $"line {Current.Line}: Axiom could not read this file";
         return false;
     }
 
@@ -137,14 +137,18 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         _taken.UnionWith(_scopes[0].Values);
     }
 
-    /// <summary>Gives a name declared again inside a block a name of its own, so the outer one keeps its value.</summary>
+    /// <summary>
+    /// Gives a name declared again inside a block a name of its own, so the outer one keeps its value: the name with a mark
+    /// for each name of it already taken, options' and then options''. What is shown takes the marks away again - see
+    /// <see cref="IrText.AsWritten(string)"/>.
+    /// </summary>
     private string Declare(string name)
     {
         if (name == "_") return name;
         if (_scopes[^1].TryGetValue(name, out var already)) return already;
 
         var ir = name;
-        while (!_taken.Add(ir)) ir += "'";
+        while (!_taken.Add(ir)) ir += IrText.DeclaredAgain;
 
         _scopes[^1][name] = ir;
         return ir;
@@ -224,7 +228,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             case "var" or "let" or "const" when start.Kind == JsTokenKind.Keyword || start.Text == "var":
                 if (start.Text == "let" && !(At(1) is { Kind: JsTokenKind.Identifier or JsTokenKind.Keyword } || IsAhead(1, "[") || IsAhead(1, "{"))) break;
                 _at++;
-                var declarations = Declarations(span, constant: start.Text == "const");
+                var declarations = Declarations(span, constant: start.Text == "const", wholeFunction: start.Text == "var");
                 EndStatement();
                 return declarations;
 
@@ -511,7 +515,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         return IsPunctuator(at, "}") ? keys : null;
     }
 
-    private List<Stmt> Declarations(SourceSpan span, bool constant)
+    private List<Stmt> Declarations(SourceSpan span, bool constant, bool wholeFunction = false)
     {
         var statements = new List<Stmt>();
 
@@ -536,8 +540,8 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             if (Current.Kind is not (JsTokenKind.Identifier or JsTokenKind.Keyword)) break;
 
             var declared = Declare(Take().Text);
-            var initial = Eat("=") ? Assignment() : new Literal(From(start), LiteralKind.Null, null);
-            statements.Add(new Declare(From(start), declared, IrType.Unknown, initial));
+            var initial = Eat("=") ? Assignment() : new Literal(From(start), LiteralKind.Null, NothingKind.Undefined);
+            statements.Add(new Declare(From(start), declared, IrType.Unknown, initial) { WholeFunction = wholeFunction, Constant = constant });
             if (constant && AtTopLevel && Required(initial) is (var specifier, var part)) _imports.Add(new ModuleImport(declared, specifier, part));
             if (_at == mark) _at++;
         }
@@ -609,7 +613,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             }
 
             _at = save;
-            setup.AddRange(declaring ? Declarations(span, constant: start.Text == "const") : [new Evaluate(span, Expression())]);
+            setup.AddRange(declaring ? Declarations(span, constant: start.Text == "const", wholeFunction: start.Text == "var") : [new Evaluate(span, Expression())]);
         }
 
         Expect(";");
@@ -1051,7 +1055,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 _ => (BinaryOperator?)null,
             };
 
-            left = known is { } binary ? new Binary(span, binary, left, right) : Opaque.Of(span, op, left, right);
+            left = known is { } binary ? new Binary(span, binary, left, right) { Strict = op is "===" or "!==" } : Opaque.Of(span, op, left, right);
         }
 
         return left;
@@ -1081,6 +1085,9 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 case "typeof" or "void" or "delete":
                     var what = Take().Text;
                     var examined = Unary();
+
+                    // void 0 is how compiled JavaScript writes undefined, which a program can hide behind a variable of its own.
+                    if (what == "void" && examined is Literal) return new Literal(From(start), LiteralKind.Null, NothingKind.Undefined);
                     return Opaque.Of(From(start), what, examined);
                 case "await":
                     _at++;
@@ -1194,11 +1201,11 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 reached = new Member(From(start), again, member);
             }
 
-            // a?.b.c is nothing when a is nothing: the whole rest of the chain is skipped, not just the next step.
+            // a?.b.c is undefined when a is nothing: the whole rest of the chain is skipped, not just the next step.
             var rest = Following(reached, start);
             var span = From(start);
             return new Conditional(span, new Binary(span, BinaryOperator.NotEqual, first, new Literal(span, LiteralKind.Null, null)), rest,
-                new Literal(span, LiteralKind.Null, null));
+                new Literal(span, LiteralKind.Null, NothingKind.Undefined));
         }
 
         if (Eat("."))
@@ -1348,8 +1355,8 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 return new Literal(span, LiteralKind.Boolean, false);
 
             case "null" or "undefined":
-                _at++;
-                return new Literal(span, LiteralKind.Null, null);
+                var nothing = Take().Text == "null" ? NothingKind.Null : NothingKind.Undefined;
+                return new Literal(span, LiteralKind.Null, nothing);
 
             case "new":
                 return New();
@@ -1361,7 +1368,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             return new Name(span, Resolve(start.Text));
         }
 
-        Problem ??= $"line {start.Line}: FixFinder cannot read `{start.Text}` here";
+        Problem ??= $"line {start.Line}: Axiom cannot read `{start.Text}` here";
         _at++;
         return Opaque.Of(span, "value");
     }

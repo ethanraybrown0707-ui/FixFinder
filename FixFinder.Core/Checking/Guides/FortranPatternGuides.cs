@@ -14,7 +14,7 @@ internal static class FortranPatternGuides
             "When both sides of / are whole numbers, Fortran works the answer out as a whole number, dropping the fraction - and only " +
             "then keeps it in the real on the left. 7 / 2 gives 3, kept as 3.0.",
             "The average, or whatever the division works out, is wrong without any error.",
-            "Turn one side into a real before dividing: real(total) / count.",
+            "Turn one side into a real before dividing, with real( ).",
             """
             program marks
               implicit none
@@ -45,7 +45,7 @@ internal static class FortranPatternGuides
             "Fortran gives a variable no starting value of its own: until it is given one, it holds whatever was in that memory. A " +
             "total that is only ever added to starts from that.",
             "The total can be right by chance, when the memory happened to hold 0, and wrong on another run or another computer.",
-            "Give the total its starting value before the loop: total = 0.",
+            "Give the total its starting value before the loop.",
             """
             program marks
               implicit none
@@ -62,7 +62,7 @@ internal static class FortranPatternGuides
             "Decimals are stored in binary, which holds most of them only nearly: in double precision 0.1d0 + 0.2d0 is " +
             "0.30000000000000004, not 0.3.",
             "== asks for an exact match, so a total worked out by arithmetic can fail to equal the decimal it should.",
-            "Compare within a tiny tolerance: abs(total - 0.3d0) < 1d-9.",
+            "Compare within a tiny tolerance: abs of the difference below 1d-9, with each decimal written as a double, d0 after it.",
             """
             program marks
               implicit none
@@ -80,7 +80,7 @@ internal static class FortranPatternGuides
             "enough either: two whole numbers divide to a whole number in Fortran, so 1 / 3 is 0, and 27.0 ** (1 / 3) is 1.0.",
             "The program works out half of the number - or a third, for 1/3 - instead of its root, and gfortran -Wall says nothing " +
             "of it.",
-            "Raise it to a decimal fraction: side ** 0.5, or side ** (1.0 / 3) for a cube root - or use sqrt(side).",
+            "Raise it to a decimal fraction: ** 0.5, or ** (1.0 / 3) for a cube root - or use sqrt.",
             """
             program roots
               implicit none
@@ -94,7 +94,7 @@ internal static class FortranPatternGuides
             "In Fortran, / of two integers gives an integer - the part below 1 is thrown away. In score / total * 100 the division " +
             "comes first, so for 45 out of 60 it is 0, and 0 * 100 is 0.",
             "Every score below the total comes out as 0%, and gfortran -Wall says nothing of it.",
-            "Multiply first - score * 100 / total - so only the last division drops a fraction: 45 * 100 / 60 is 75.",
+            "Multiply by 100 first, then divide, so only the last division drops a fraction: 45 * 100 / 60 is 75.",
             """
             program marks
               implicit none
@@ -111,7 +111,7 @@ internal static class FortranPatternGuides
             "0.10000000149011612, not 0.1.",
             "The double holds a less exact value than written, which shows in the later digits of every sum, and gfortran -Wall " +
             "says nothing of it.",
-            "Write the decimal as a double, with d0 after it: rate = 0.1d0.",
+            "Write the decimal as a double, with d0 after it - 0.1d0, not 0.1.",
             """
             program marks
               implicit none
@@ -125,8 +125,8 @@ internal static class FortranPatternGuides
             "mod gives what is left over after dividing, and it keeps the sign of the number divided: mod(7, 2) is 1, but mod(-7, 2) is " +
             "-1. So mod(n, 2) == 1 is true only for odd numbers above 0 - a negative odd number leaves -1, and is taken for even.",
             "The program is right until it meets a negative odd number, which it treats as even, and gfortran -Wall says nothing.",
-            "Ask whether anything is left over: mod(n, 2) /= 0 is true for every odd number, negative or not. modulo, which takes the " +
-            "sign of the number divided by, gives 1 for both, so modulo(n, 2) == 1 is right too.",
+            "Ask whether anything is left over: mod of the number and 2 /= 0 is true for every odd number, negative or not. modulo, " +
+            "which takes the sign of the number divided by, gives 1 for both, so modulo of the number and 2 == 1 is right too.",
             """
             program parity
               implicit none
@@ -144,7 +144,7 @@ internal static class FortranPatternGuides
             "ended.",
             "The second call starts from where the first left off - a counter set to 0 this way printed 1 and then 2 - and gfortran -Wall " +
             "says nothing.",
-            "Declare it without a value, and give it its value as the first thing the subroutine does: integer :: count, then count = 0.",
+            "Declare it without a value, and give it its value as the first thing the subroutine does.",
             """
             program calls
               implicit none
@@ -164,7 +164,7 @@ internal static class FortranPatternGuides
             "A character(len=10) name always holds ten characters: the text given to it, and spaces after it up to ten. Printed with " +
             "more after it, those spaces are printed too.",
             "print *, 'Hello ', name, '!' printed \"Hello Ada       !\", with no error.",
-            "Print it without its spaces: trim(name).",
+            "Print it without its spaces, with trim.",
             """
             program greeting
               implicit none
@@ -178,7 +178,7 @@ internal static class FortranPatternGuides
             "len(name) is the length name was declared with - always 10 for a character(len=10) - not the length of the text in it, as " +
             "name holds spaces after its text up to that length.",
             "A count of the text's characters comes out as the declared length: 10 for Ada.",
-            "Count the text with len_trim(name), which stops at the last character that is not a space.",
+            "Count the text with len_trim, which stops at the last character that is not a space.",
             """
             program lengths
               implicit none
@@ -192,7 +192,7 @@ internal static class FortranPatternGuides
             "An if - else if chain takes the first branch whose test passes. If an earlier test lets through every value a later one " +
             "does - score >= 50 before score >= 70 - the later branch never gets a value.",
             "That branch never runs, so no input can test it - a score of 75 got C, not B - and gfortran -Wall says nothing.",
-            "Put the strictest test first: score >= 70, then score >= 50.",
+            "Put the strictest test first - for a ladder of >=, the highest first.",
             """
             program grades
               implicit none
@@ -229,7 +229,7 @@ internal static class FortranPatternGuides
             "A do loop counts up by 1 unless it is given a step: do i = 10, 1 starts at 10, which is already past 1, so it runs no times at " +
             "all. gfortran -Wall says it \"will be executed zero times\".",
             "Nothing in the loop ever runs, so it cannot be tested.",
-            "Give it a step of -1: do i = 10, 1, -1.",
+            "Give it a step of -1, as a third number after the end.",
             """
             program countdown
               implicit none

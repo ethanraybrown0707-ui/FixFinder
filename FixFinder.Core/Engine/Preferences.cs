@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Execution.Libraries;
 
@@ -68,6 +69,15 @@ public sealed class Preferences
     /// </summary>
     public RestoreChoice RestoreLibraries { get; set; } = RestoreChoice.Never;
 
+    /// <summary>How far a check goes - quick, standard or deep - as chosen on the overview or in Settings: standard unless chosen.</summary>
+    public CheckDepth Depth { get; set; } = CheckDepth.Standard;
+
+    /// <summary>
+    /// Whether each check is written to the history the overview, the projects and the reports are made from: kept unless
+    /// turned off. Turned off, a check is remembered only until the window closes.
+    /// </summary>
+    public bool KeepHistory { get; set; } = true;
+
     /// <summary>
     /// The preferences written down last time. What earlier versions of FixFinder wrote and this one no longer asks - a
     /// depth of explanation, a version of each language - is passed over, as each program's version is now worked out
@@ -85,12 +95,29 @@ public sealed class Preferences
 
             // A choice this version has no name for is taken as never, so nothing is downloaded that nobody chose.
             if (!Enum.IsDefined(loaded.RestoreLibraries)) loaded.RestoreLibraries = RestoreChoice.Never;
+            if (!Enum.IsDefined(loaded.Depth)) loaded.Depth = CheckDepth.Standard;
             return loaded;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
         {
             return new Preferences();
         }
+    }
+
+    /// <summary>
+    /// Puts every choice back to what Axiom does when nobody has chosen. The history, the keys for searching online and the
+    /// cache are not preferences, and are left as they are.
+    /// </summary>
+    public void ResetToDefaults()
+    {
+        var defaults = new Preferences();
+        Appearance = defaults.Appearance;
+        Mode = defaults.Mode;
+        RunSeconds = defaults.RunSeconds;
+        WindowsRunUntilClosed = defaults.WindowsRunUntilClosed;
+        RestoreLibraries = defaults.RestoreLibraries;
+        Depth = defaults.Depth;
+        KeepHistory = defaults.KeepHistory;
     }
 
     /// <summary>Writes the preferences, and says whether it managed to - saving one is never worth an error dialog.</summary>

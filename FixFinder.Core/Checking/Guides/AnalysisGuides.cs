@@ -23,7 +23,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts - so Python gives up rather than answer. FixFinder followed the values along one route through the code and found the number on the bottom of the division can be 0 by the time this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts - so Python gives up rather than answer. Axiom followed the values along one route through the code and found the number on the bottom of the division can be 0 by the time this line runs.",
             "Dividing by zero stops the program with an error, often only for the inputs nobody tried, like an empty list.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -33,7 +33,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-null-used"], "Using something that can be None",
-            "None is Python's way of saying there is nothing here - it is what a search gives back when it found no match. It has no attributes and no items, so asking it for one stops the program. FixFinder found a route through the code where the value is still None when this line uses it.",
+            "None is Python's way of saying there is nothing here - it is what a search gives back when it found no match. It has no attributes and no items, so asking it for one stops the program. Axiom found a route through the code where the value is still None when this line uses it.",
             "Reading an attribute of None, calling a method on it or taking an item from it stops the program with an error.",
             "Check for None before using it, or make sure every way through the code gives it a real value.",
             """
@@ -44,15 +44,15 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-type-mismatch"], "Combining values of the wrong types",
-            "Some values just do not go together: you cannot add a number to a piece of text, or ask a number how long it is. FixFinder followed the values through the code and found that at this line they are certainly of kinds that cannot be combined this way.",
+            "Some values just do not go together: you cannot add a number to a piece of text, or ask a number how long it is. Axiom followed the values through the code and found that at this line they are certainly of kinds that cannot be combined this way.",
             "Python stops with a TypeError as soon as the line runs.",
-            "Convert one side first: str(number) to join it to text, or int(text) to calculate with it.",
+            "Convert one side first: str() to join a number to text, or int() to calculate with text.",
             """
             print("Age: " + str(age))
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Counting positions starts at 0, not 1, so a list of four things has positions 0, 1, 2 and 3 - there is no position 4. FixFinder knows how long this list is at this point in the code, and the position being asked for is past its last one.",
+            "Counting positions starts at 0, not 1, so a list of four things has positions 0, 1, 2 and 3 - there is no position 4. Axiom knows how long this list is at this point in the code, and the position being asked for is past its last one.",
             "Positions run from 0 to length - 1, so this stops the program with an IndexError.",
             "Use a position inside the list, such as -1 for the last item.",
             """
@@ -78,7 +78,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. FixFinder followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
             "The code it guards never runs, so whatever it was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
@@ -119,7 +119,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-assert-always-fails"], "An assert that always fails",
-            "assert checks that something is true, and stops the program if it is not. FixFinder followed the values to this line and found the condition is false every time it is reached - so the program always stops here.",
+            "assert checks that something is true, and stops the program if it is not. Axiom followed the values to this line and found the condition is false every time it is reached - so the program always stops here.",
             "The program stops with an AssertionError here every time.",
             "Check the condition; if it describes what should be true, the code before it is setting the value wrongly.",
             """
@@ -195,7 +195,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-lock-cycle"], "Locks taken round a circle",
-            "Picture people round a table, each holding one fork and waiting for the fork of the person beside them. Nobody lets go, so nobody ever eats. FixFinder found places in the program that take locks in an order that goes all the way round like that: each one holds a lock the next one is waiting for.",
+            "Picture people round a table, each holding one fork and waiting for the fork of the person beside them. Nobody lets go, so nobody ever eats. Axiom found places in the program that take locks in an order that goes all the way round like that: each one holds a lock the next one is waiting for.",
             "The program freezes - a deadlock - and only when the threads' timing lines up, so it can pass every test and still hang.",
             "Give the locks one order and take them in that order everywhere - for example, always the lower-numbered one first.",
             """
@@ -214,9 +214,9 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
-            "A loop ends when its variables move far enough - lo and hi meeting, say. Here there is a situation where going round once leaves them exactly where they were, so the next time round is the same as the last, and so is every one after it. FixFinder made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
+            "A loop ends when its variables move far enough - lo and hi meeting, say. Here there is a situation where going round once leaves them exactly where they were, so the next time round is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item list in a binary search.",
-            "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
+            "Make every way through the loop move its variables closer to the end - one past the middle, rather than onto it.",
             """
             while lo < hi:
                 mid = (lo + hi) // 2
@@ -304,7 +304,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-changed-while-looping"], "A collection changed while a loop walks over it",
             "A for loop walks through a list one position at a time. Taking an item out moves everything after it back one place, so the loop steps over the item that moved into the gap - and here the change is made under another name for the same list, or inside a function the loop calls, where it is easy to miss.",
             "Items are missed without any error, or the loop stops with RuntimeError part-way through.",
-            "Loop over a copy - for item in list(items): - or collect what to change and change it after the loop.",
+            "Loop over a copy, made with list(), or collect what to change and change it after the loop.",
             """
             for mark in list(marks):
                 if mark < 50:
@@ -342,7 +342,10 @@ internal static class AnalysisGuides
         GuideFor(["analysis-list-front-in-loop"], "Taking from or adding to the front of a list in a loop",
             "A list keeps its items one after another from the very start, with no gaps. Taking out the first item leaves a gap at the front, so every other item moves along one place to fill it; putting an item in front means every item moves along one place to make room. Inside a loop that happens on every pass, so a list of ten thousand items means ten thousand moves each time round.",
             "It gives the right answer either way, and is quick while the list is short. A queue that grows to thousands of items - a breadth-first search of a big graph, say - makes it the slowest line in the program.",
-            "Use a collections.deque for a list taken from at the front: popleft() takes the first item and appendleft(x) puts one in front, without moving the rest. A deque has no slices and prints as deque([...]), so check what else the program does with the list first. If the loop only ever adds to the front and nothing reads the list until the loop is done, add to the end instead and reverse the list once afterwards.",
+            "Use a collections.deque for a list taken from at the front: popleft() takes the first item and appendleft puts one in " +
+            "front, without moving the rest. A deque has no slices and prints as deque([...]), so check what else the program does with " +
+            "the list first. If the loop only ever adds to the front and nothing reads the list until the loop is done, add to the end " +
+            "instead and reverse the list once afterwards.",
             """
             from collections import deque
 
@@ -350,6 +353,16 @@ internal static class AnalysisGuides
             while queue:
                 node = queue.popleft()
                 print(node)
+            """),
+
+        GuideFor(["analysis-sort-in-loop"], "Sorting the same list again on every pass of a loop",
+            "sorted() makes a new list and sorts it every time it is called. Called inside a loop on a list the loop never changes, it sorts the same items into the same order on every pass, and throws the sorted list away until the next pass makes it again.",
+            "It gives the right answer, and is quick while the list is short. With a long list and many passes, sorting it again each time is most of what the loop does.",
+            "Sort the list once, before the loop, keep the sorted list in a name, and read that name inside the loop. If something inside the loop does change the list, sort it again only after that.",
+            """
+            ranked = sorted(scores)
+            for name in names:
+                print(name, ranked[-1])
             """),
 
         GuideFor(["analysis-connection-used-after-close"], "Using a connection after it is closed",
@@ -368,7 +381,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-connection-not-closed"], "A connection that is never closed",
             "A database connection or a socket holds on to something outside the program - the database file, or a connection over the network - until it is closed. On this way out of the function nothing closes it. with sqlite3.connect(...) does not either: its with block commits, and leaves the connection open.",
             "It stays open until Python gets round to tidying it up - CPython does when the last name for it goes, other Pythons may not - and until then it keeps hold of the file or the connection.",
-            "Close it in a finally, or open it with contextlib.closing(sqlite3.connect(...)), which closes it however the function ends; make a socket with with socket.socket() as s:.",
+            "Close it in a finally, or open it with contextlib.closing(sqlite3.connect(...)), which closes it however the function ends; " +
+            "make a socket in a with statement, which closes it at the statement's end.",
             """
             import contextlib
             import sqlite3
@@ -382,7 +396,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-used-before-connect"], "Sending on a socket before connecting it",
             "socket.socket() makes a socket that is not connected to anything. It has to be connected - s.connect((host, port)) - before anything can be sent on it or received from it.",
             "Sending or receiving on a socket that is not connected stops the program with OSError.",
-            "Connect it first, or make it connected with socket.create_connection((host, port)).",
+            "Connect it first, or make it connected with socket.create_connection, given the host and port.",
             """
             import socket
 
@@ -393,7 +407,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A function that never stops calling itself",
             "A function that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a function that calls it back, so each call makes another.",
             "The calls never end: Python stops the program with RecursionError: maximum recursion depth exceeded, once a thousand calls are waiting.",
-            "Give it a stopping point before the call - if n <= 0: return 0 - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             def countdown(n):
                 if n <= 0:
@@ -412,6 +427,54 @@ internal static class AnalysisGuides
                 return result
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            def discounted(price):
+                reduced = price * 0.9
+                return reduced
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            def order_total(prices):
+                total = 0
+                for price in prices:
+                    total += price
+                return total
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            def labels(rows):
+                found = []
+                for row in rows:
+                    for part in row.split(","):
+                        found.append(part)
+                    print(row)
+                return found
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "def swap(a, b) that gives a the value of b and b the value of a leaves the caller's variables as they were: x, y = 1, 2 then swap(x, y) still prints 1 2. text = text.strip() in a function that never gives text back leaves the caller's text with its spaces on.",
+            "Give the new value back with return and assign it where the function is called.",
+            """
+            def tidy(text):
+                return text.strip()
+
+
+            name = tidy(" Ann ")
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -426,7 +489,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             found = False
             for mark in marks:
@@ -446,13 +509,120 @@ internal static class AnalysisGuides
                     quantity = 1
                 return price * quantity
             """),
+        GuideFor(["analysis-property-broken"], "An assert or contract that can fail",
+            "An assert - or a contract such as icontract's @ensure - is a promise the code makes about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which the promise does not hold. The finding gives them, so you can run the function with them and see for yourself.",
+            "With those inputs the program stops with AssertionError, or the contract library's own error - and when Python runs with -O, asserts are left out, so the wrong value carries on unnoticed.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            def clamp(value, low, high):
+                if low > high:
+                    raise ValueError("low is above high")
+                result = min(max(value, low), high)
+                assert low <= result <= high
+                return result
+            """),
+
+        GuideFor(["analysis-contract-impossible"], "Requirements no call can meet",
+            "A requirement - icontract's @require, or deal's @pre - says what a function needs from whoever calls it. Axiom found that this function's requirements contradict each other: no values meet all of them at once.",
+            "Every call breaks the contract, so the contract library refuses every call and the function never runs.",
+            "Compare the requirements with each other - one is usually written the wrong way round, or names the wrong value - and keep only what it really needs.",
+            """
+            @icontract.require(lambda count: count > 0)
+            @icontract.require(lambda count: count < 100)
+            def take(count):
+                return count
+            """),
+
+        GuideFor(["analysis-contract-strengthened"], "An override that asks more than the method it replaces",
+            "Code written for a base class calls its methods knowing only what the base class's contracts ask. When a subclass overrides a method and asks for more - a stronger @require - code that keeps every rule of the base class can still give the override values it says it cannot take.",
+            "Code that was right for the base class goes wrong when it is given a subclass object, because the override refuses the call - and in a class built on icontract.DBC, where the method overridden requires nothing, icontract raises TypeError as soon as the class is defined.",
+            "Make the override ask no more than the method it overrides, and handle the extra values inside it - or, if it really cannot take them, it should not be a subclass that stands in for the base class.",
+            """
+            class Account:
+                @icontract.require(lambda self, amount: amount > 0)
+                def withdraw(self, amount):
+                    return amount
+
+            class Savings(Account):
+                @icontract.require(lambda self, amount: amount > 0)
+                def withdraw(self, amount):
+                    return amount
+            """),
+
+        GuideFor(["analysis-contract-weakened"], "An override that promises less than the method it replaces",
+            "Code written for a base class relies on what its methods promise - an @ensure about the result, say. When a subclass overrides a method with a weaker promise, it allows results the base class's promise rules out, so code relying on that promise can no longer count on it once it is given a subclass object.",
+            "Code that was right for the base class can go wrong when it is given a subclass object, because a result it relied on is no longer promised.",
+            "Make the override promise at least what the method it overrides promises, and make sure it keeps that promise.",
+            """
+            class Account:
+                @icontract.ensure(lambda self, result: result >= 0)
+                def fee(self, amount):
+                    return abs(amount)
+
+            class Premium(Account):
+                @icontract.ensure(lambda self, result: result >= 0)
+                def fee(self, amount):
+                    return abs(amount) // 2
+            """),
+
+        GuideFor(["analysis-lock-released-twice"], "Releasing a lock that is not held",
+            "A lock is taken with acquire() and given back with release(), once each. Here every way to this release() has already given the lock back, and nothing took it again, so there is nothing left to release.",
+            "Python's threading raises RuntimeError - release unlocked lock for a Lock, cannot release un-acquired lock for an RLock - and the program stops there unless something catches it.",
+            "Release the lock exactly once for each time it is taken - a with block does both for you.",
+            """
+            with lock:
+                total += amount
+            """),
+
+        GuideFor(["analysis-override-breaks-call"], "An override the base class calls the wrong way",
+            "A method in the base class calls another method on self, and a subclass replaces that method with one that takes different arguments. When the base class's method runs on a subclass object, self is that object, so the replacement is the one called - with the arguments written for the base class's version.",
+            "Python stops with TypeError as soon as the base class's method runs on a subclass object, because the arguments do not fit the replacement.",
+            "Give the replacement the same parameters as the method it replaces - an extra one can have a default value - or give it a name of its own, so it no longer replaces it.",
+            """
+            class Shape:
+                def describe(self):
+                    return "area " + str(self.area())
+
+                def area(self):
+                    return 0
+
+            class Square(Shape):
+                def __init__(self, side):
+                    self.side = side
+
+                def area(self):
+                    return self.side * self.side
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, raising an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            def withdraw(self, amount):
+                remaining = self.balance - amount
+                if remaining < 0:
+                    raise ValueError("not enough money")
+                self.balance = remaining
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for None everywhere but here",
+            "Most places that call this function check whether it gave back None before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the function does give back None, using the result here stops the program with AttributeError or TypeError - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            user = find_user(name)
+            if user is None:
+                return "unknown"
+            return user.email
+            """),
     ];
 
     /// <summary>What Go does when a program goes wrong, in Go's own words and code.</summary>
     public static IReadOnlyList<GuideEntry> Go { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero panics with `integer divide by zero`, often only for the inputs nobody tried, like an empty slice.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -474,9 +644,9 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Positions in a slice start at 0, so a slice of three things has positions 0, 1 and 2. FixFinder knows how long this slice is here, and the position asked for is past its last one.",
+            "Positions in a slice start at 0, so a slice of three things has positions 0, 1 and 2. Axiom knows how long this slice is here, and the position asked for is past its last one.",
             "Positions run from 0 to len(x)-1, so this panics with `index out of range`.",
-            "Use a position inside the slice, such as len(x)-1 for the last item.",
+            "Use a position inside the slice - its length less one for the last item.",
             """
             if len(points) > 0 {
                 last := points[len(points)-1]
@@ -508,7 +678,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A function that never stops calling itself",
             "A function that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a function that calls it back, so each call makes another.",
             "The calls never end: Go stops the program with fatal error: stack overflow.",
-            "Give it a stopping point before the call - if n <= 0 { return 0 } - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             func countdown(n int) int {
             	if n <= 0 {
@@ -522,7 +693,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int32",
             "An int32 holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on int32s is worked out as an int32, so a result past those limits does not fit: Go wraps it round, starting again from the other end, and gives no error.",
             "The number is wrong, and nothing says so: days * 24 * 60 * 60 * 1000, with days an int32 of 365, gave 1471228928, not 31536000000 - and neither go vet nor go build said anything.",
-            "Work it out as an int64 from its first number - int64(days) * 24 * 60 * 60 * 1000 - or make days an int, which is 64 bits on a 64-bit computer.",
+            "Work it out as an int64 from its first number, turning that number into an int64 before multiplying - or make it an int, " +
+            "which is 64 bits on a 64-bit computer.",
             """
             package main
 
@@ -546,6 +718,71 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            func discounted(price float64) float64 {
+            	reduced := price * 0.9
+            	return reduced
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            func orderTotal(prices []int) int {
+            	total := 0
+            	for _, price := range prices {
+            		total += price
+            	}
+            	return total
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            func pairs(count int) int {
+            	total := 0
+            	for i := 0; i < count; i++ {
+            		for j := 0; j < count; j++ {
+            			total++
+            		}
+            	}
+            	return total
+            }
+            """),
+
+        GuideFor(["analysis-declaration-hides-outer"], "A variable declared again inside a block",
+            "A line inside a block declares a variable with the name of one outside it, so it makes a new variable instead of giving the outer one a value. The new one is gone when the block ends, and the lines after the block read the outer one, which never changed.",
+            "total := total + price inside a loop makes a new total each time round, worked out from the outer total, which stays 0: given 3, 4 and 5 the loop prints 3, 4 and 5, and the line after it prints 0, not 12.",
+            "Give the outer variable its value with = in place of := on the line inside the block; when := also declares a new name there, declare that name first with var.",
+            """
+            func sum(prices []int) int {
+            	total := 0
+            	for _, price := range prices {
+            		total = total + price
+            	}
+            	return total
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "A function that gives its int parameter a new value changes only its own copy: the caller's variable still holds what it held before the call.",
+            "Give the new value back with return and assign it where the function is called, or take a pointer and set what it points to.",
+            """
+            func reset(count *int) {
+            	*count = 0
+            }
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -562,7 +799,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             found := false
             for _, mark := range marks {
@@ -587,11 +824,35 @@ internal static class AnalysisGuides
                 return price * quantity
             }
             """),
+        GuideFor(["analysis-lock-released-twice"], "Unlocking a mutex that is not locked",
+            "A sync.Mutex is locked with Lock() and unlocked with Unlock(), once each. Here every way to this Unlock() has already unlocked it, and nothing locked it again, so there is nothing left to unlock.",
+            "Go stops the whole program with fatal error: sync: unlock of unlocked mutex (RUnlock of unlocked RWMutex for a read lock) - a fatal error, which recover cannot catch.",
+            "Unlock exactly once for each Lock() - writing defer with Unlock() straight after Lock() makes sure of it.",
+            """
+            mu.Lock()
+            defer mu.Unlock()
+            total += amount
+            """),
     ];
 
     /// <summary>What JavaScript does when a program goes wrong, in JavaScript's own words and code.</summary>
     public static IReadOnlyList<GuideEntry> JavaScript { get; } =
     [
+        GuideFor(["efficiency-repeated-calls"], "Working out the same answer again and again",
+            "A function that calls itself twice - fib(n - 1) + fib(n - 2) - calls itself again from each of those calls, and so on down, and most of those calls are of numbers it has already worked out: the same answer is worked out over and over, and the calls grow faster than the number does.",
+            "It gives the right answer, but each step up in the number multiplies the calls, so a number only a little bigger takes far longer - long enough, soon, that the program seems to hang.",
+            "Keep each answer the first time it is worked out, and give that back when the same number comes again: a Map made once, outside the function, that the function looks in first. That is right only for a function that gives back the same answer for the same number every time and changes nothing else.",
+            """
+            const kept = new Map();
+
+            function fib(n) {
+                if (kept.has(n)) return kept.get(n);
+                const answer = n < 2 ? n : fib(n - 1) + fib(n - 2);
+                kept.set(n, answer);
+                return answer;
+            }
+            """),
+
         GuideFor(["analysis-circular-import"], "Requires that go round in a circle",
             "Node runs a module's top level the first time it is required, and while it is part way through, the module is already there for others to require - handing over its exports object as it stands, holding only what its lines so far have put in it. When two modules require each other, one of them gets the other's exports before the other has exported what it needs. A const that takes a name out of them - const { TAX_RATE } = require(\"./shop\") - holds undefined from then on; a const that keeps the whole object sees what is put in it later, unless the module replaces it with module.exports = ..., which leaves the object it kept behind. The file that is run is never started again. Node says only Accessing non-existent property, as a warning, and the program goes on - printing NaN, or failing later with is not a function.",
             "Nothing stops the program, so it gives a wrong answer - NaN, undefined - or fails somewhere far from the require that caused it.",
@@ -633,7 +894,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A function that never stops calling itself",
             "A function that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a function that calls it back, so each call makes another.",
             "The calls never end: Node.js stops the program with RangeError: Maximum call stack size exceeded.",
-            "Give it a stopping point before the call - if (n <= 0) return 0; - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             function countdown(n) {
               if (n <= 0) {
@@ -655,6 +917,73 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            function discounted(price) {
+                const reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            function orderTotal(prices) {
+                let total = 0;
+                for (const price of prices) {
+                    total += price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            function pairs(count) {
+                let total = 0;
+                for (var i = 0; i < count; i++) {
+                    for (var j = 0; j < count; j++) {
+                        total++;
+                    }
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-declaration-hides-outer"], "A variable declared again inside a block",
+            "A line inside a block declares a variable with the name of one outside it, so it makes a new variable instead of giving the outer one a value. The new one is gone when the block ends, and the lines after the block read the outer one, which never changed.",
+            "let total = 0 before a loop and let total = ... inside it are two variables, so the one read after the loop is still 0. When the inner declaration reads its own name - let total = total + price - the line throws ReferenceError: Cannot access 'total' before initialization.",
+            "Take let or const off the line inside the block, so it gives the outer variable its value.",
+            """
+            function sum(prices) {
+                let total = 0;
+                for (const price of prices) {
+                    total = total + price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "A function that gives its parameter a new value changes only its own copy: let clicks = 4; reset(clicks) still leaves clicks at 4.",
+            "Give the new value back with return and assign it where the function is called.",
+            """
+            function reset(count) {
+                return 0;
+            }
+
+            let clicks = reset(4);
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -671,7 +1000,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             let found = false;
             for (const mark of marks) {
@@ -696,13 +1025,47 @@ internal static class AnalysisGuides
               return price * quantity;
             }
             """),
+        GuideFor(["analysis-property-broken"], "An assertion that can fail",
+            "console.assert - or Node's assert - states something the code promises about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which it does not hold. The finding gives them, so you can call the function with them and see for yourself.",
+            "console.assert only prints \"Assertion failed\" and the program carries on with the wrong value; Node's assert throws AssertionError and stops it.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            function clamp(value, low, high) {
+                if (low > high) throw new RangeError("low is above high");
+                const result = Math.min(Math.max(value, low), high);
+                console.assert(low <= result && result <= high);
+                return result;
+            }
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, throwing an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            withdraw(amount) {
+                const remaining = this.balance - amount;
+                if (remaining < 0) throw new Error("not enough money");
+                this.balance = remaining;
+            }
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+            "Most places that call this function check whether it gave back null or undefined before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the function does give back null or undefined, using the result here throws TypeError - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            const user = findUser(name);
+            if (user === null) return "unknown";
+            return user.email;
+            """),
     ];
 
     /// <summary>What C and C++ do when a program goes wrong, and what the memory checks find.</summary>
     public static IReadOnlyList<GuideEntry> Native { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero is undefined behaviour: on most machines it stops the program with a floating point exception.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -725,7 +1088,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "An array of three places has positions 0, 1 and 2. FixFinder knows this array's size here, and the position asked for is past the end - and C does not stop you: it just reads or writes whatever memory lies beyond.",
+            "An array of three places has positions 0, 1 and 2. Axiom knows this array's size here, and the position asked for is past the end - and C does not stop you: it just reads or writes whatever memory lies beyond.",
             "C does not check positions, so this reads or writes memory that belongs to something else - undefined behaviour, and often a crash or a security hole.",
             "Use a position inside the array, such as size - 1 for the last item.",
             """
@@ -787,7 +1150,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int",
             "An int holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on ints is worked out as an int, so a result past those limits does not fit. Storing it in a long long afterwards does not help, as it was worked out as an int first.",
             "C and C++ leave what happens then undefined, and nothing says so: days * 24 * 60 * 60 * 1000, with days 365, gave 1471228928 built with gcc, not 31536000000, with no warning.",
-            "Make the arithmetic a long long from its first number - (long long) days * 24 * 60 * 60 * 1000, or 365LL * 24 * ... - so every step after it is worked out as a long long. A long is not enough on Windows, where it is 32 bits, like an int: (long) days gave 1471228928 too.",
+            "Make the arithmetic a long long from its first number - (long long) before it, or LL after a number written out - so every " +
+            "step after it is worked out as a long long. A long is not enough on Windows, where it is 32 bits, like an int.",
             """
             int days = 365;
             long long millis = (long long) days * 24 * 60 * 60 * 1000;
@@ -802,6 +1166,83 @@ internal static class AnalysisGuides
             int area(int width, int height) {
                 int result = width * height;
                 return result;
+            }
+            """),
+
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            double discounted(double price) {
+                double reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            int order_total(const int *prices, int count) {
+                int total = 0;
+                for (int i = 0; i < count; i++) {
+                    total += prices[i];
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            int pairs(int count) {
+                int i, j, total = 0;
+                for (i = 0; i < count; i++) {
+                    for (j = 0; j < count; j++) {
+                        total++;
+                    }
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-declaration-hides-outer"], "A variable declared again inside a block",
+            "A line inside a block declares a variable with the name of one outside it, so it makes a new variable instead of giving the outer one a value. The new one is gone when the block ends, and the lines after the block read the outer one, which never changed.",
+            "int i = 0; followed by for (int i = 0; i < count; i++) leaves the outer i at 0, so a line after the loop that reads i to see where the loop stopped always reads 0. A declaration that reads its own name - int total = total + price; - reads a variable that has no value yet.",
+            "Take the type off the line inside the block, so it gives the outer variable its value.",
+            """
+            int first_pass(const int *marks, int count) {
+                int i = 0;
+                for (i = 0; i < count; i++) {
+                    if (marks[i] > 70) break;
+                }
+                return i;
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "void swap(int a, int b) swaps its own copies, so after swap(x, y) the caller's x and y are as they were and print 1 2.",
+            "Take a pointer, set what it points to, and pass the variable's address - or, in C++, take the parameter by reference.",
+            """
+            void swap(int *a, int *b) {
+                int held = *a;
+                *a = *b;
+                *b = held;
+            }
+            """),
+
+        GuideFor(["analysis-contract-broken"], "A call that breaks what the function checks for",
+            "Some functions start by checking what they have been given - with assert, or in C++ by throwing an exception - and refuse anything wrong. This call gives the function something its own check refuses, so the check certainly fails.",
+            "A failed assert prints the condition and stops the program (unless NDEBUG is defined, which leaves asserts out); a C++ exception nothing catches ends the program too.",
+            "Give the function an argument it accepts, or check the value before calling it.",
+            """
+            if (count > 0) {
+                printf("%d\n", halve(count));
             }
             """),
 
@@ -821,7 +1262,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             int found = 0;
             for (int index = 0; index < count; index++) {
@@ -846,12 +1287,23 @@ internal static class AnalysisGuides
                 return price * quantity;
             }
             """),
+        GuideFor(["analysis-property-broken"], "An assert that can fail",
+            "assert states something the code promises about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which it does not hold. The finding gives them, so you can call the function with them and see for yourself.",
+            "With those inputs assert prints the condition that failed and stops the program with abort() - unless NDEBUG is defined, which leaves asserts out, so the wrong value carries on.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            int clamp(int value, int low, int high) {
+                int result = value < low ? low : value > high ? high : value;
+                assert(low > high || (low <= result && result <= high));
+                return result;
+            }
+            """),
     ];
 
     public static IReadOnlyList<GuideEntry> Java { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero stops the program with an ArithmeticException, often only for the inputs nobody tried, like an empty array.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -874,7 +1326,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Positions in an array or a list start at 0, so one of three things has positions 0, 1 and 2. FixFinder knows how many things there are here, and the position asked for is past the last one.",
+            "Positions in an array or a list start at 0, so one of three things has positions 0, 1 and 2. Axiom knows how many things there are here, and the position asked for is past the last one.",
             "Positions run from 0 to length - 1, so this stops the program with an IndexOutOfBoundsException - an ArrayIndexOutOfBoundsException for an array.",
             "Use a position inside it, such as length - 1 - or size() - 1 for a list - for the last item.",
             """
@@ -904,7 +1356,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. FixFinder followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
             "The code it guards never runs, so whatever it was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
@@ -1034,9 +1486,9 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
-            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. FixFinder made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
+            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item array in a binary search.",
-            "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
+            "Make every way through the loop move its variables closer to the end - one past the middle, rather than onto it.",
             """
             while (lo < hi) {
                 int mid = (lo + hi) / 2;
@@ -1111,7 +1563,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-changed-while-looping"], "A collection changed while a loop walks over it",
             "A for-each loop walks through a collection with a hidden helper that remembers where it is. Here the collection is changed while the loop is going - under another name for the same collection, or in a method the loop calls - so Java stops the loop.",
             "The loop can stop with a ConcurrentModificationException, often only for some data.",
-            "Loop over a copy, or remove through the iterator with it.remove(), or collect what to remove and call removeAll after the loop.",
+            "Loop over a copy, or remove through the iterator with its remove(), or collect what to remove and call removeAll after the " +
+            "loop.",
             """
             for (String item : new ArrayList<>(items)) {
                 discard(item);
@@ -1184,7 +1637,9 @@ internal static class AnalysisGuides
         GuideFor(["analysis-list-front-in-loop"], "Taking from or adding to the front of a list in a loop",
             "An ArrayList keeps its items one after another in a block of memory, with no gaps. remove(0) takes out the first item and then moves every other item along one place to fill the gap; add(0, x) moves every item along one place to make room. Inside a loop that happens on every pass, so a list of ten thousand items means ten thousand moves each time round.",
             "It gives the right answer either way, and is quick while the list is short. A queue that grows to thousands of items - a breadth-first search of a big graph, say - makes it the slowest line in the program.",
-            "Use an ArrayDeque for a list taken from at the front: poll() takes the first item and addFirst(x) puts one in front, without moving the rest, and add(x) still adds to the end. An ArrayDeque cannot hold null and cannot be read by position with get(i), so check what else the program does with the list first.",
+            "Use an ArrayDeque for a list taken from at the front: poll() takes the first item and addFirst puts one in front, without " +
+            "moving the rest, and add still adds to the end. An ArrayDeque cannot hold null and cannot be read by position with get, so " +
+            "check what else the program does with the list first.",
             """
             Deque<Integer> queue = new ArrayDeque<>();
             queue.add(start);
@@ -1233,7 +1688,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-used-before-connect"], "Using a socket before connecting it",
             "new Socket() makes a socket that is not connected to anything. It has to be connected - socket.connect(new InetSocketAddress(host, port)) - before its streams can be used.",
             "getOutputStream() or getInputStream() on a socket that is not connected throws a SocketException: Socket is not connected.",
-            "Connect it first, or make it connected: new Socket(host, port).",
+            "Connect it first, or make it connected by giving new Socket the host and port.",
             """
             import java.io.IOException;
             import java.net.InetSocketAddress;
@@ -1252,7 +1707,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A method that never stops calling itself",
             "A method that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a method that calls it back, so each call makes another.",
             "The calls never end: Java stops the program with a StackOverflowError.",
-            "Give it a stopping point before the call - if (n <= 0) return 0; - and make each call get closer to it: countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             public class Countdown {
                 static int countdown(int n) {
@@ -1268,7 +1724,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int",
             "An int holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on ints is worked out as an int, so a result past those limits does not fit: it wraps round, starting again from the other end. Storing it in a long afterwards does not help, as it has wrapped already.",
             "The number is wrong, with no error: days * 24 * 60 * 60 * 1000, with days 365, gave 1471228928, not 31536000000.",
-            "Make the arithmetic a long from its first number - (long) days * 24 * 60 * 60 * 1000, or 365L * 24 * ... - so every step after it is worked out as a long.",
+            "Make the arithmetic a long from its first number - (long) before it, or an L after a number written out - so every step " +
+            "after it is worked out as a long.",
             """
             public class Year {
                 public static void main(String[] args) {
@@ -1292,6 +1749,59 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            static double discounted(double price) {
+                double reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            static int orderTotal(int[] prices) {
+                int total = 0;
+                for (int price : prices) {
+                    total += price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            static int pairs(int count) {
+                int i, j, total = 0;
+                for (i = 0; i < count; i++) {
+                    for (j = 0; j < count; j++) {
+                        total++;
+                    }
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "Java passes a copy of each int, double or reference, so a static void swap(int a, int b) leaves the caller's variables as they were: after swap(x, y) they still print 1 2.",
+            "Give the new value back with return and assign it where the method is called, or keep the values in an array and change its elements.",
+            """
+            static void swap(int[] pair) {
+                int held = pair[0];
+                pair[0] = pair[1];
+                pair[1] = held;
+            }
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -1307,7 +1817,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             boolean found = false;
             for (int mark : marks) {
@@ -1332,12 +1842,71 @@ internal static class AnalysisGuides
                 return price * quantity;
             }
             """),
+        GuideFor(["analysis-property-broken"], "An assert or JML contract that can fail",
+            "An assert - or a JML clause such as ensures - is a promise the code makes about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which the promise does not hold. The finding gives them, so you can call the method with them and see for yourself.",
+            "With those inputs an assert throws AssertionError when Java runs with -ea; without -ea Java skips asserts, so the wrong value carries on unnoticed. javac treats JML as comments, so a broken JML clause stops the run only under a JML tool such as OpenJML's runtime checking.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            static int clamp(int value, int low, int high) {
+                if (low > high) throw new IllegalArgumentException("low is above high");
+                int result = Math.min(Math.max(value, low), high);
+                assert low <= result && result <= high;
+                return result;
+            }
+            """),
+
+        GuideFor(["analysis-contract-impossible"], "Requirements no call can meet",
+            "A JML requires clause says what a method needs from whoever calls it. Axiom found that this method's requires clauses contradict each other: no values meet all of them at once.",
+            "No call can keep the contract. javac treats JML as comments, so the mistake goes unnoticed until a JML tool such as OpenJML checks it - and then every call breaks it.",
+            "Compare the requirements with each other - one is usually written the wrong way round, or names the wrong value - and keep only what it really needs.",
+            """
+            //@ requires count > 0;
+            //@ requires count < 100;
+            static int take(int count) {
+                return count;
+            }
+            """),
+
+        GuideFor(["analysis-lock-released-twice"], "Unlocking a lock that is not held",
+            "A lock such as ReentrantLock is taken with lock() and given back with unlock(), once each. Here every way to this unlock() has already given the lock back, and nothing took it again, so there is nothing left to give back.",
+            "unlock() on a lock the thread does not hold throws IllegalMonitorStateException.",
+            "Unlock exactly once for each lock() - the usual shape is lock() followed by try, with unlock() in its finally block.",
+            """
+            lock.lock();
+            try {
+                total += amount;
+            } finally {
+                lock.unlock();
+            }
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, throwing an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            void withdraw(int amount) {
+                int remaining = balance - amount;
+                if (remaining < 0) throw new IllegalArgumentException("not enough money");
+                balance = remaining;
+            }
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+            "Most places that call this function check whether it gave back null before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the method does give back null, using the result here throws NullPointerException - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            User user = findUser(name);
+            if (user == null) return "unknown";
+            return user.email();
+            """),
     ];
 
     public static IReadOnlyList<GuideEntry> CSharp { get; } =
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
-            "Dividing splits something into equal parts, and there is no way to split something into zero parts. FixFinder followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
+            "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
             "Dividing a whole number by zero stops the program with a DivideByZeroException, often only for the inputs nobody tried, like an empty list.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
@@ -1357,7 +1926,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-index-out-of-range"], "Asking for a position that does not exist",
-            "Positions start at 0, so a collection of three things has positions 0, 1 and 2. FixFinder knows this one's length here, and the position asked for is past its last one.",
+            "Positions start at 0, so a collection of three things has positions 0, 1 and 2. Axiom knows this one's length here, and the position asked for is past its last one.",
             "Positions run from 0 to Length - 1, so this stops the program with an IndexOutOfRangeException (ArgumentOutOfRangeException for a List).",
             "Use a position inside the collection, such as ^1 for the last item.",
             """
@@ -1384,7 +1953,7 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. FixFinder followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
             "The code it guards never runs, so whatever it was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
@@ -1496,9 +2065,9 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-loop-can-get-stuck"], "A loop that can come back round with nothing changed",
-            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. FixFinder made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
+            "A loop ends when its variables move far enough - lo and hi meeting, say. There is a situation where going round once leaves them exactly where they were, so the next pass is the same as the last, and so is every one after it. Axiom made sure that situation can really happen: it fits everything the loop's own code always keeps true.",
             "The program hangs - often only for particular inputs, such as a two-item array in a binary search.",
-            "Make every way through the loop move its variables closer to the end - lo = mid + 1 rather than lo = mid.",
+            "Make every way through the loop move its variables closer to the end - one past the middle, rather than onto it.",
             """
             while (lo < hi)
             {
@@ -1624,7 +2193,9 @@ internal static class AnalysisGuides
         GuideFor(["analysis-list-front-in-loop"], "Taking from or adding to the front of a list in a loop",
             "A List keeps its items one after another in a block of memory, with no gaps. RemoveAt(0) takes out the first item and then moves every other item along one place to fill the gap; Insert(0, x) moves every item along one place to make room. Inside a loop that happens on every pass, so a list of ten thousand items means ten thousand moves each time round.",
             "It gives the right answer either way, and is quick while the list is short. A queue that grows to thousands of items - a breadth-first search of a big graph, say - makes it the slowest line in the program.",
-            "Use a Queue<T> for a list taken from at the front: Dequeue() takes the first item without moving the rest, and Enqueue(x) adds to the end. To put items in front, a LinkedList<T> does it with AddFirst(x). Neither can be read by position with [i], so check what else the program does with the list first.",
+            "Use a Queue<T> for a list taken from at the front: Dequeue() takes the first item without moving the rest, and Enqueue adds " +
+            "one to the end. To put items in front, a LinkedList<T> does it with AddFirst. Neither can be read by position with [ ], so " +
+            "check what else the program does with the list first.",
             """
             var queue = new Queue<int>();
             queue.Enqueue(start);
@@ -1665,7 +2236,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-used-before-connect"], "Using a socket before connecting it",
             "new TcpClient() and new Socket(...) make a socket that is not connected to anything. It has to be connected - client.Connect(host, port) - before anything can be sent or received on it.",
             "GetStream() on a TcpClient that is not connected throws an InvalidOperationException, and Send or Receive on a Socket that is not, a SocketException.",
-            "Connect it first, or make it connected: new TcpClient(host, port).",
+            "Connect it first, or make it connected by giving new TcpClient the host and port.",
             """
             using System.Net.Sockets;
             using System.Text;
@@ -1678,7 +2249,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-recursion-never-ends"], "A method that never stops calling itself",
             "A method that calls itself - recursion - needs a stopping point: a way through it that returns without calling itself again, and calls that get closer to it. This one has no such way: every way through it calls itself again, or calls a method that calls it back, so each call makes another.",
             "The calls never end: .NET ends the whole program with Stack overflow. - a try and catch around the call does not catch it.",
-            "Give it a stopping point before the call - if (n <= 0) return 0; - and make each call get closer to it: Countdown(n - 1).",
+            "Give it a stopping point before the call, where it gives back an answer without calling itself, and make each call get " +
+            "closer to it.",
             """
             static int Countdown(int n)
             {
@@ -1694,7 +2266,8 @@ internal static class AnalysisGuides
         GuideFor(["analysis-integer-overflow"], "A sum too big for an int",
             "An int holds whole numbers from -2,147,483,648 to 2,147,483,647. Arithmetic on ints is worked out as an int, so a result past those limits does not fit: it wraps round, starting again from the other end. Storing it in a long afterwards does not help, as it has wrapped already.",
             "The number is wrong, with no error: days * 24 * 60 * 60 * 1000, with days 365, gave 1471228928, not 31536000000.",
-            "Make the arithmetic a long from its first number - (long)days * 24 * 60 * 60 * 1000 - so every step after it is worked out as a long. Or put it in a checked block, which throws an OverflowException instead of wrapping.",
+            "Make the arithmetic a long from its first number - (long) before it, or an L after a number written out - so every step " +
+            "after it is worked out as a long. Or put it in a checked block, which throws an OverflowException instead of wrapping.",
             """
             int days = 365;
             long millis = (long)days * 24 * 60 * 60 * 1000;
@@ -1716,6 +2289,64 @@ internal static class AnalysisGuides
             }
             """),
 
+        GuideFor(["analysis-value-never-read"], "A value nothing reads",
+            "A variable is only useful when something reads it. Here the variable is given a value - or is only ever added to - but no line after it reads it before the function ends, so the work done for it changes nothing the function gives back or does. Most often the line that should use it uses another name, or the value was meant to be given back or shown.",
+            "Nothing stops: the program runs, but whatever the value was worked out for does not happen - a total is added up and never given back, or a reduced price is worked out and the full one returned.",
+            "Use the value where it was meant to be used - give it back, show it, or pass it on - or take out the line when it is not needed. When a call is kept only for what it does, call it without giving what it gives back a name.",
+            """
+            static double Discounted(double price)
+            {
+                double reduced = price * 0.9;
+                return reduced;
+            }
+            """),
+
+        GuideFor(["analysis-total-replaced-each-time"], "A total replaced each time round instead of added to",
+            "A total starts at 0 and is meant to collect something from every time round a loop. Here the loop gives it a new value with = each time, without using the value it had, so each time round throws the last one away.",
+            "After the loop it holds only what the last time round gave - for 3, 4 and 5 it is 5, not 12 - and 0 when the loop never runs.",
+            "Add to it each time round with +=, so every time round counts.",
+            """
+            static int OrderTotal(int[] prices)
+            {
+                int total = 0;
+                foreach (int price in prices)
+                {
+                    total += price;
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-inner-loop-shares-counter"], "An inner loop that counts with the outer loop's variable",
+            "Two loops, one inside the other, are meant to count apart, but both use the same variable. The inner loop starts it again and leaves it wherever it stops, so the outer loop - or the lines after the inner loop - sees the inner loop's value, not its own.",
+            "A counted outer loop carries on from where the inner loop stopped: for (i = 0; i < 3; i++) holding for (i = 0; i < 2; i++) runs its body once, not 3 times, and with i < 5 it never ends. In a loop over items, the lines after the inner loop read the inner loop's last value in place of the item.",
+            "Give the inner loop a variable of its own - j for a counter, another name for an item - and use it inside the inner loop.",
+            """
+            static int Pairs(int count)
+            {
+                int i, j, total = 0;
+                for (i = 0; i < count; i++)
+                {
+                    for (j = 0; j < count; j++)
+                    {
+                        total++;
+                    }
+                }
+                return total;
+            }
+            """),
+
+        GuideFor(["analysis-parameter-change-lost"], "A change to a parameter that the caller never sees",
+            "A parameter holds a copy of what the caller passes. Giving it a new value inside the function changes only that copy, so when nothing in the function reads it afterwards, the change is lost as soon as the function returns.",
+            "C# passes a copy of each parameter that is not ref or out, so a Reset(int count) that sets count = 0 leaves the caller's variable as it was.",
+            "Give the new value back with return and assign it where the method is called, or make the parameter ref and pass the variable with ref.",
+            """
+            static void Reset(ref int count)
+            {
+                count = 0;
+            }
+            """),
+
         GuideFor(["analysis-count-out-of-step"], "A count left out of step",
             "A class keeps a list and a number saying how many it holds. One method changes both - push puts an item in and adds 1 - but this one changes only one of them, so afterwards the number no longer says how many items there are.",
             "Whatever trusts the number - a size, a test for empty, a loop over that many items - is wrong after this method runs: three pushes and a pop say 3 items where there are 2.",
@@ -1733,7 +2364,7 @@ internal static class AnalysisGuides
         GuideFor(["analysis-flag-never-set"], "A flag a loop never sets",
             "A flag such as found starts false, and a loop is meant to set it when it finds what it looks for. Here nothing in the loop - or anywhere after it - sets it, so it is still false when the if after the loop tests it.",
             "The test after the loop decides nothing: if found never runs its branch, and if not found always does, so the program says it did not find what is there.",
-            "Set the flag where the loop finds what it looks for - found = True inside the loop's if - or test what the loop worked out instead.",
+            "Set the flag where the loop finds what it looks for - inside the loop's if - or test what the loop worked out instead.",
             """
             bool found = false;
             foreach (var mark in marks)
@@ -1762,6 +2393,66 @@ internal static class AnalysisGuides
                 }
                 return price * quantity;
             }
+            """),
+        GuideFor(["analysis-property-broken"], "An assert or contract that can fail",
+            "Debug.Assert - or a Code Contracts clause such as Contract.Ensures - is a promise the code makes about its values at that point. Axiom worked through every way to it exactly, the way a proof does, and found inputs for which the promise does not hold. The finding gives them, so you can call the method with them and see for yourself.",
+            "Debug.Assert is checked only in a Debug build - a Release build leaves it out, so the wrong value carries on unnoticed - while Trace.Assert is checked in both. Code Contracts' clauses are checked as the program runs only once the Code Contracts rewriter, ccrewrite, has processed it.",
+            "Run it with the inputs the finding gives. Then decide which is wrong: the code, which should keep the promise for those inputs, or the promise, which claims more than the code does - and change that one, or refuse those inputs where it starts.",
+            """
+            static int Clamp(int value, int low, int high)
+            {
+                if (low > high) throw new ArgumentException("low is above high");
+                int result = Math.Min(Math.Max(value, low), high);
+                Debug.Assert(low <= result && result <= high);
+                return result;
+            }
+            """),
+
+        GuideFor(["analysis-contract-impossible"], "Requirements no call can meet",
+            "Contract.Requires says what a method needs from whoever calls it. Axiom found that this method's requirements contradict each other: no values meet all of them at once.",
+            "No call can keep the contract - and nothing says so while the program runs unless the Code Contracts rewriter, ccrewrite, has processed it.",
+            "Compare the requirements with each other - one is usually written the wrong way round, or names the wrong value - and keep only what it really needs.",
+            """
+            static int Take(int count)
+            {
+                Contract.Requires(count > 0);
+                Contract.Requires(count < 100);
+                return count;
+            }
+            """),
+
+        GuideFor(["analysis-lock-released-twice"], "Exiting a lock that is not held",
+            "Monitor.Enter takes a lock and Monitor.Exit gives it back, once each. Here every way to this Monitor.Exit has already given the lock back, and nothing took it again, so there is nothing left to give back.",
+            "Monitor.Exit on a lock the thread does not hold throws SynchronizationLockException.",
+            "Give the lock back exactly once for each time it is taken - a lock block does both for you, even when an exception is thrown.",
+            """
+            lock (gate)
+            {
+                total += amount;
+            }
+            """),
+
+        GuideFor(["analysis-changed-before-refusing"], "Changing an object, then refusing the call",
+            "This method changes one of the object's fields, and only afterwards checks whether the call was allowed, throwing an error if not. The error says the call was refused - but by then the field has already been changed, and nothing puts it back.",
+            "A caller that catches the error carries on with an object left half-changed - an amount already taken away, a count already moved - so what it does next works from a wrong value.",
+            "Check first, then change: work the new value out in a local variable, test whether the call is allowed with it, and store it in the field only once the check has passed.",
+            """
+            void Withdraw(int amount)
+            {
+                int remaining = balance - amount;
+                if (remaining < 0) throw new InvalidOperationException("not enough money");
+                balance = remaining;
+            }
+            """),
+
+        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+            "Most places that call this function check whether it gave back null before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
+            "When the method does give back null, using the result here throws NullReferenceException - in a case the rest of the program knew could happen.",
+            "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
+            """
+            User user = FindUser(name);
+            if (user == null) return "unknown";
+            return user.Email;
             """),
     ];
 }

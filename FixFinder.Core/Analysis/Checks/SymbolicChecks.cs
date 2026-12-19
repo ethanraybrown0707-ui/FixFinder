@@ -22,7 +22,9 @@ public static class SymbolicChecks
         "analysis-division-by-zero", "analysis-null-used", "analysis-index-out-of-range", "analysis-empty-collection",
     };
 
-    public static IEnumerable<AnalysisFinding> Refine(ControlFlowGraph graph, Evaluator evaluator, IReadOnlyList<AnalysisFinding> found, SourceText source)
+    /// <param name="following">What following paths has come to so far in this check of the program, to add this search to.</param>
+    public static IEnumerable<AnalysisFinding> Refine(ControlFlowGraph graph, Evaluator evaluator, IReadOnlyList<AnalysisFinding> found, SourceText source,
+        PathFollowing? following = null)
     {
         var report = new SymbolicExecutor(graph, evaluator.Language, evaluator.Locals ?? new HashSet<string>(), evaluator.Volatile, evaluator.DeclaredTypes)
         {
@@ -30,6 +32,7 @@ public static class SymbolicChecks
             OwnTypes = evaluator.OwnTypes,
             Addresses = evaluator.Addresses,
         }.Explore();
+        following?.Add(report);
         var refined = new List<AnalysisFinding>();
 
         foreach (var finding in found)
@@ -51,7 +54,7 @@ public static class SymbolicChecks
                         ? finding with
                         {
                             Message = finding.Confidence == Confidence.Possible ? Message(finding.CheckId, finding.Span, outcome, evaluator.Language, source) : finding.Message,
-                            Witness = witness.ToString(), WitnessValues = witness.Values, FoundBy = Confirmed,
+                            Witness = witness.ToString(), WitnessValues = witness.Values, WitnessIsComplete = witness.IsComplete, FoundBy = Confirmed,
                         }
                         : finding);
                 else if (!(mayDrop && !outcome.Unsure))
@@ -75,6 +78,7 @@ public static class SymbolicChecks
             {
                 Witness = outcome.Witness is { Facts.Count: > 0 } witness ? witness.ToString() : null,
                 WitnessValues = outcome.Witness?.Values,
+                WitnessIsComplete = outcome.Witness is { Facts.Count: > 0, IsComplete: true },
             });
         }
 
@@ -90,9 +94,10 @@ public static class SymbolicChecks
     /// </summary>
     private static string SharedWith(Outcome outcome)
     {
-        if (outcome.Collection is not { } name || outcome.SharedWith.Count == 0) return "";
+        if (outcome.Collection is not { } collection || outcome.SharedWith.Count == 0) return "";
 
-        var named = string.Join(" and ", outcome.SharedWith.Select(other => $"`{other}`"));
+        var name = IrText.AsWritten(collection);
+        var named = string.Join(" and ", outcome.SharedWith.Select(other => $"`{IrText.AsWritten(other)}`"));
         return outcome.SharedWith.Count == 1
             ? $". {named} is the same list as `{name}`, so a change made through {named} is made to `{name}` too"
             : $". {named} are the same list as `{name}`, so a change made through any of them is made to `{name}` too";
@@ -100,11 +105,11 @@ public static class SymbolicChecks
 
     private static string Failing(string check, SourceSpan span, Outcome outcome, SourceLanguage language, SourceText source)
     {
-        string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.Of(expression);
+        string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
         var whole = source.Of(span) is { Length: > 0 } text ? text : "this";
         var culprit = outcome.Culprit is { } value ? Quote(value) : "the value";
-        var none = Failures.Nothing(language);
+        var none = Failures.Nothing(language, outcome.Nothing ?? NothingKind.NullOrUndefined);
 
         if (!outcome.Forced)
         {
@@ -117,7 +122,7 @@ public static class SymbolicChecks
                 "analysis-null-used" => $"`{culprit}` is {none} when {when}, so `{whole}` fails with {Failure(language, "null")}",
                 _ => $"`{culprit}` is empty when {when}, so `{whole}` fails with {Failure(language, "empty")}",
             };
-            return unfollowed is { Count: > 0 } tested ? $"{failing} - FixFinder cannot tell what {ListsOf(tested, Quote)} by then, so this may never happen" : failing;
+            return unfollowed is { Count: > 0 } tested ? $"{failing} - Axiom cannot tell what {ListsOf(tested, Quote)} by then, so this may never happen" : failing;
         }
 
         // The way through that is certain to fail, with an input that takes the program down it when one is known. The input

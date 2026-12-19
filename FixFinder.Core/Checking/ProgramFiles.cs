@@ -52,7 +52,8 @@ public static partial class ProgramFiles
         var (files, lookedAtAll) = Path.GetExtension(path).ToLowerInvariant() switch
         {
             ".py" or ".pyw" or ".ipynb" => Follow(path, PythonNeighbours),
-            ".js" or ".mjs" or ".cjs" => Follow(path, JavaScriptNeighbours),
+            // JavaScript with JSX in it is put together by a build tool, which finds an import as it does a JSX file's.
+            ".js" or ".mjs" or ".cjs" => Follow(path, Analysis.Frontends.JsxReader.HoldsJsx(path) ? JsxNeighbours : JavaScriptNeighbours),
             ".rb" => Follow(path, RubyNeighbours),
             ".php" => Follow(path, PhpNeighbours),
             ".lua" => Follow(path, file => LuaNeighbours(file, Path.GetDirectoryName(path)!)),
@@ -62,6 +63,12 @@ public static partial class ProgramFiles
             ".exs" or ".ex" => Follow(path, file => ElixirNeighbours(file, Path.GetDirectoryName(path)!)),
             ".fsx" => Follow(path, FSharpScript.Loaded),
             ".ts" or ".mts" or ".cts" => Follow(path, TypeScriptNeighbours),
+            ".jsx" or ".tsx" => Follow(path, JsxNeighbours),
+            // A Vue component's scripts import as a JSX file's do: a build tool finds each, a .vue component among them.
+            ".vue" => Follow(path, JsxNeighbours),
+            ".html" or ".htm" => Follow(path, Web.WebSources.LinkedWebFiles),
+            ".css" => Follow(path, file => Web.WebSources.LinkedWebFiles(file).Concat(file == path ? PagesLoading(path) : [])),
+            ".scss" => Follow(path, Logic.SassLogicPatterns.LoadedFiles),
             ".java" => JavaFiles(path),
             ".cs" => CSharpFiles(path),
             ".go" => (ProgramLayout.GoPackageOf(path).Files, true),
@@ -98,6 +105,7 @@ public static partial class ProgramFiles
                 ".py" or ".pyw" or ".ipynb" => (PythonCodeOf(file), Syntax.Python, text => PythonImportsOf(file, text)),
                 ".js" or ".mjs" or ".cjs" => (TextOf(file), Syntax.CLike, text => JavaScriptImportsOf(file, text)),
                 ".ts" or ".mts" or ".cts" => (TextOf(file), Syntax.CLike, text => TypeScriptImportsOf(file, text)),
+                ".jsx" or ".tsx" or ".vue" => (TextOf(file), Syntax.CLike, text => JsxImportsOf(file, text)),
                 _ => (null, Syntax.CLike, null),
             };
             if (read is not { Text: { } code, Imports: { } importsOf }) continue;
@@ -153,6 +161,18 @@ public static partial class ProgramFiles
     }
 
     /// <summary>The chosen file and those it imports, and so on, nearest first - and whether every one was reached.</summary>
+    /// <summary>The pages beside a stylesheet that load it - read with it, as what they use of it is part of what it is for.</summary>
+    private static IEnumerable<string> PagesLoading(string stylesheet)
+    {
+        var folder = Path.GetDirectoryName(stylesheet)!;
+        var parent = Path.GetDirectoryName(folder);
+        var near = Directory.EnumerateFiles(folder).Concat(parent is null ? [] : Directory.EnumerateFiles(parent));
+
+        foreach (var page in near.Where(Web.WebSources.IsHtml).Take(MostFilesLookedAt))
+            if (Web.WebSources.LinkedWebFiles(page).Contains(stylesheet, StringComparer.OrdinalIgnoreCase))
+                yield return page;
+    }
+
     private static (IReadOnlyList<string> Files, bool LookedAtAll) Follow(string chosen, Func<string, IEnumerable<string>> neighbours)
     {
         var found = new List<string> { chosen };
@@ -368,6 +388,36 @@ public static partial class ProgramFiles
         {
             var target = Path.GetFullPath(Path.Combine(folder, import.Groups["path"].Value.Replace('/', Path.DirectorySeparatorChar)));
             if (File.Exists(target) && Path.GetExtension(target).ToLowerInvariant() is ".ts" or ".mts" or ".cts" or ".js" or ".mjs" or ".cjs") yield return (import, target);
+        }
+    }
+
+    private static IEnumerable<string> JsxNeighbours(string file) =>
+        TextOf(file) is { } text ? JsxImportsOf(file, text).Select(imported => imported.File) : [];
+
+    /// <summary>
+    /// The endings a build tool tries after an import's address, in Vite's order - its resolve.extensions as it comes - and
+    /// then, for a folder, its index file with each: import Button from "./Button" finds Button.jsx. A Vue component is found
+    /// by its whole name, import Card from "./Card.vue".
+    /// </summary>
+    private static readonly string[] BuildToolEndings = [".mjs", ".js", ".mts", ".ts", ".jsx", ".tsx", ".vue"];
+
+    /// <summary>
+    /// Each import or require in a JSX file that names a file of code that is there, with that file - as a build tool, which
+    /// turns the JSX into JavaScript, finds it: by its whole name, or with one of the endings it tries.
+    /// </summary>
+    private static IEnumerable<(Match Import, string File)> JsxImportsOf(string file, string text)
+    {
+        var folder = Path.GetDirectoryName(file)!;
+
+        foreach (Match import in JavaScriptImport().Matches(text))
+        {
+            var target = Path.GetFullPath(Path.Combine(folder, import.Groups["path"].Value.Replace('/', Path.DirectorySeparatorChar)));
+            var candidates = new[] { target }
+                .Concat(BuildToolEndings.Select(ending => target + ending))
+                .Concat(BuildToolEndings.Select(ending => Path.Combine(target, "index" + ending)));
+
+            if (candidates.FirstOrDefault(candidate => File.Exists(candidate) && BuildToolEndings.Contains(Path.GetExtension(candidate).ToLowerInvariant())) is { } found)
+                yield return (import, found);
         }
     }
 

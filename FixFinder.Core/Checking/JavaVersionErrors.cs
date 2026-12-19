@@ -157,7 +157,7 @@ public static partial class JavaVersionErrors
         if (StillPreview.Contains(feature))
             return start + "are a preview feature in every Java up to 27, so javac builds them only when it is told to with --enable-preview, " +
                    "for the JDK's own Java. A project turns that on in its build - maven-compiler-plugin's enablePreview, or --enable-preview " +
-                   "among Gradle's options.compilerArgs - and FixFinder turns it on with it.";
+                   "among Gradle's options.compilerArgs - and Axiom turns it on with it.";
 
         if (!StandardSince.TryGetValue(feature, out var standard))
             return start + $"is a preview feature in {built}, which javac builds only when told to with --enable-preview.";

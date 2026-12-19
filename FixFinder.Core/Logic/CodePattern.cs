@@ -19,7 +19,7 @@ internal sealed class CodePattern(
     public IReadOnlySet<string> Extensions => extensions;
 
     public IEnumerable<LogicFinding> Find(SourceFile source) =>
-        (LogicLines.Of(source) is { } lines ? find(id, source, CodeText.MaskAll(lines, syntax)) : [])
+        (LogicLines.Of(source) is { } lines ? find(id, source, LogicLines.Masked(lines, syntax, LogicLines.BackticksIn(source))) : [])
             .Select(finding => finding with
             {
                 Severity = finding.Severity == Severity.Warning ? severity : finding.Severity,
@@ -41,6 +41,28 @@ internal static class LogicLines
     /// </summary>
     public static IReadOnlyList<string>? Of(SourceFile source) =>
         TypeScriptCheck.IsTypeScript(source.Path) ? TypeScriptCheck.StrippedLines(source.Lines) : source.Lines;
+
+    /// <summary>The lines masked last on this thread: every check of a file's language reads the same ones, one after another.</summary>
+    [ThreadStatic]
+    private static (IReadOnlyList<string> Lines, Syntax Syntax, Backticks Backticks, IReadOnlyList<string> Masked)? _maskedLast;
+
+    /// <summary>The lines with their text and comments blanked, worked out once for all the checks that read them in turn.</summary>
+    public static IReadOnlyList<string> Masked(IReadOnlyList<string> lines, Syntax syntax, Backticks backticks)
+    {
+        if (_maskedLast is { } last && ReferenceEquals(last.Lines, lines) && last.Syntax == syntax && last.Backticks == backticks) return last.Masked;
+
+        var masked = CodeText.MaskAll(lines, syntax, backticks);
+        _maskedLast = (lines, syntax, backticks, masked);
+        return masked;
+    }
+
+    /// <summary>What text between backticks is in the file: a template string in JavaScript and TypeScript, a raw string in Go.</summary>
+    public static Backticks BackticksIn(SourceFile source) => Path.GetExtension(source.Path).ToLowerInvariant() switch
+    {
+        ".js" or ".mjs" or ".cjs" => Backticks.TemplateStrings,
+        ".go" => Backticks.RawStrings,
+        _ => TypeScriptCheck.IsTypeScript(source.Path) ? Backticks.TemplateStrings : Backticks.NotText,
+    };
 }
 
 /// <summary>Reading Python's indented blocks from masked lines.</summary>

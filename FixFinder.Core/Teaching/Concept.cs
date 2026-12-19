@@ -1,17 +1,17 @@
 namespace FixFinder.Core.Teaching;
 
 /// <summary>
-/// One idea behind a kind of mistake - dividing by zero, a position that does not exist - which a lesson teaches and every
-/// finding of that kind is an example of, whatever language it is in.
+/// One idea behind a kind of mistake - dividing by zero, a position that does not exist - which every finding of that kind
+/// is an example of, whatever language it is in.
 /// </summary>
 /// <param name="Code">
-/// Its short name in a problem code: DIVZERO in FF-PY-DIVZERO-K7Q2MX. A code is how FixFinder Learn finds the lesson, so a
-/// concept's code is never changed once given out - a code copied from an older FixFinder must still open its lesson.
+/// Its short name - DIVZERO - which the history of checks keeps for each finding, to tell the kinds of mistake that keep
+/// turning up. A concept's code is never changed once given out: a history kept by an older FixFinder must still name it.
 /// </param>
-/// <param name="Title">What the lesson is called.</param>
+/// <param name="Title">What the idea is called.</param>
 /// <param name="Idea">
 /// The idea in plain words for someone new to programming. It holds for every language FixFinder checks; where languages
-/// differ, it says they do, and each language's lesson shows what that language does by running an example of it.
+/// differ, it says they do.
 /// </param>
 public sealed record Concept(string Code, string Title, string Idea);
 
@@ -32,7 +32,7 @@ public static class Concepts
         "has - a field, a method, an item - is a mistake the program usually stops on.");
 
     public static Concept PositionOutOfRange { get; } = new("INDEX", "A position that does not exist",
-        "The items in a list, an array or a piece of text are numbered by position, and in every language FixFinder checks " +
+        "The items in a list, an array or a piece of text are numbered by position, and in every language Axiom checks " +
         "the first position is 0, not 1. So a list of 3 items has positions 0, 1 and 2, and there is no position 3. Asking " +
         "for a position past the end is asking for an item that is not there.");
 
@@ -152,7 +152,7 @@ public static class Concepts
     public static Concept NeverUsed { get; } = new("UNUSED", "Something made and never used",
         "A variable that is given a value nobody reads, or an import nothing uses, does no harm on its own - but it is often " +
         "a sign of a mistake nearby, such as a result stored under one name and then read from another. Go refuses to build " +
-        "a program with an unused variable or import, and the C# compiler - and gcc and clang, with the warnings FixFinder " +
+        "a program with an unused variable or import, and the C# compiler - and gcc and clang, with the warnings Axiom " +
         "turns on - warn about one.");
 
     /// <summary>The concept for a finding that is none of the others: how to read what went wrong.</summary>
@@ -161,7 +161,7 @@ public static class Concepts
         "problem. Reading the message from the line it names - and the line before it, as a missing bracket or quote is often " +
         "reported one line late - is the fastest way to the mistake.");
 
-    /// <summary>Every concept, in the order FixFinder Learn lists them.</summary>
+    /// <summary>Every concept, in the order kinds of mistake made as often as each other are said in.</summary>
     public static IReadOnlyList<Concept> All { get; } =
     [
         DivisionByZero, NothingThere, PositionOutOfRange, MissingKey, UndefinedName, ReadBeforeSet, WrongType, Blocks,

@@ -16,31 +16,46 @@ public static partial class AbstractChecks
 {
     public const string FoundBy = "abstract interpretation";
 
-    /// <summary>How long following paths may add to checking one program; functions past it keep what abstract interpretation found.</summary>
-    private static readonly TimeSpan SymbolicBudget = TimeSpan.FromSeconds(5);
-
     /// <summary>How many times the functions' summaries are worked out again from each other's; enough for a chain of calls.</summary>
-    private const int SummaryRounds = 3;
+    internal const int SummaryRounds = 3;
 
     /// <param name="cache">
     /// What earlier checks found in each function. A function whose code, and the code it depends on, is unchanged keeps
     /// what was found in it before; the rest are analysed afresh, and the checks across the whole program always run.
     /// </param>
-    public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null)
+    /// <param name="following">
+    /// The limits on following each function's paths in this check, and what it came to: the work done, and the functions
+    /// left at what abstract interpretation found. The usual limits when not given.
+    /// </param>
+    /// <param name="declared">
+    /// The contracts the program declares explicitly - icontract, deal, JML, Code Contracts - whose requirements every call is
+    /// checked against too; read from the program when not given.
+    /// </param>
+    public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null, PathFollowing? following = null,
+        Proofs.ExplicitContracts? declared = null)
     {
         var findings = new List<AnalysisFinding>();
         var keys = cache is null ? null : AnalysisCache.KeysFor(program, source);
-        var symbolic = System.Diagnostics.Stopwatch.StartNew();
+        var checking = System.Diagnostics.Stopwatch.StartNew();
+        following ??= new PathFollowing();
         var targets = new CallTargets(program);
         var effects = new Effects(program, targets);
         var ownTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal);
         var summaries = new Dictionary<IrFunction, AbstractValue>(ReferenceEqualityComparer.Instance);
+        var promises = new Dictionary<IrFunction, Promise>(ReferenceEqualityComparer.Instance);
         var contracts = new Dictionary<IrFunction, IReadOnlyList<Precondition>>(ReferenceEqualityComparer.Instance);
-        IReadOnlyList<Precondition> ContractsOf(IrFunction callee) => contracts.TryGetValue(callee, out var known) ? known : contracts[callee] = Contracts.Of(callee);
+        declared ??= Proofs.ExplicitContracts.Read(program, source);
+        IReadOnlyList<Precondition> ContractsOf(IrFunction callee) => contracts.TryGetValue(callee, out var known) ? known : contracts[callee] = Contracts.Of(callee, declared);
 
         // Built once for the program: which functions are written inside which is a fact about the whole program, and
         // working it out for each function separately reads the whole program once per function.
         var nesting = new Nesting(program);
+
+        // The program's own functions that give back a file they have just opened, so a call to one opens a file at the caller.
+        var openers = program.AllFunctions
+            .Select(function => (Function: function, Opener: Protocols.OpenerOf(function, program.Language)))
+            .Where(each => each.Opener is not null)
+            .ToDictionary(each => each.Function, each => each.Opener!, (IEqualityComparer<IrFunction>)ReferenceEqualityComparer.Instance);
 
         var functions = program.AllFunctions.Select(function =>
         {
@@ -63,16 +78,17 @@ public static partial class AbstractChecks
 
         // Summaries are only needed to analyse a function afresh; when every function was analysed before with the same
         // code, there is nothing to work them out for.
-        var allKnown = keys is not null && functions.All(f => cache!.TryGet(keys[f.Function], canRefine: true, out _));
+        var allKnown = keys is not null && functions.All(f => cache!.TryGet(keys[f.Function], canRefine: true, out _, out _));
 
         for (var round = 0; round < SummaryRounds && !allKnown; round++)
         {
             var changed = false;
             foreach (var (function, evaluator, graph) in functions.Where(f => Summarised(f.Function)))
             {
-                var returned = Returned(graph, Fixpoint.Run(graph, evaluator, StartOf(function, evaluator)), evaluator);
-                if (returned is null || summaries.TryGetValue(function, out var known) && known == returned) continue;
-                summaries[function] = returned;
+                var promised = Promised(graph, Fixpoint.Run(graph, evaluator, StartOf(function, evaluator)), evaluator);
+                if (promised is null || summaries.TryGetValue(function, out var known) && known == promised.Summary) continue;
+                summaries[function] = promised.Summary;
+                promises[function] = promised;
                 changed = true;
             }
 
@@ -80,23 +96,32 @@ public static partial class AbstractChecks
         }
 
         var (reused, analysed) = (0, 0);
+        following.Functions = functions.Count;
 
         foreach (var (function, evaluator, graph) in functions)
         {
-            var canRefine = symbolic.Elapsed < SymbolicBudget;
-            if (keys is not null && cache!.TryGet(keys[function], canRefine, out var before))
+            var canRefine = following.CanFollow(checking.Elapsed);
+            if (keys is not null && cache!.TryGet(keys[function], canRefine, out var before, out var refinedBefore))
             {
                 findings.AddRange(before);
+                if (!refinedBefore) following.NotFollowed(checking.Elapsed);
                 reused++;
                 continue;
             }
 
+            if (!canRefine) following.NotFollowed(checking.Elapsed);
+
             var fixpoint = Fixpoint.Run(graph, evaluator, StartOf(function, evaluator));
 
             var local = new List<AnalysisFinding>();
-            new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf).Run();
+            new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf)
+            {
+                PromiseOf = promises.GetValueOrDefault,
+                FollowedThoughDecorated = declared.OnlyContractDecorators,
+                Openers = openers,
+            }.Run();
 
-            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source) : local;
+            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source, following) : local;
             var uncaught = CaughtFailures.Uncaught(refined, function, program, evaluator.DeclaredTypes).ToList();
 
             var found = WithSlices(graph, uncaught).Select(finding => finding with { Function = function.FullName }).ToList();
@@ -118,10 +143,20 @@ public static partial class AbstractChecks
             functions.Select(f => (f.Function, f.Graph, f.Evaluator.Locals ?? (IReadOnlySet<string>)new HashSet<string>())),
             source, "following each value a variable is given to where it is read"));
 
+        findings.AddRange(ReplacedEachTimeRound.Find(program, source, "following what each loop gives a variable that starts at 0"));
+        findings.AddRange(InnerLoopSharesCounter.Find(program, "following which variable each loop counts with"));
+        findings.AddRange(DeclarationHidesOuter.Find(program, nesting, source, "following which variable each name means in each block"));
+
         findings.AddRange(FlagNeverSet.Find(program, functions.Select(f => f.Function), source,
             "following each flag from where it is set to where it is tested"));
 
         findings.AddRange(CountOutOfStep.Find(program, "comparing what each of a class's methods does to its fields"));
+
+        findings.AddRange(OverrideBreaksBaseCall.Find(program, "following each call a class makes through self into the classes made from it"));
+
+        findings.AddRange(ChangedBeforeRefusing.Find(program, "following what each method changes before it refuses"));
+
+        findings.AddRange(CallerBeliefs.Find(program, "counting how the program's own callers use what each call gives back"));
 
         findings.AddRange(SameAnswerAlways.Find(program, functions.Select(f => f.Function), "reading every answer a yes-or-no function gives back"));
 
@@ -273,12 +308,15 @@ public static partial class AbstractChecks
         function.ReturnType.Name != IrType.Nothing.Name;
 
     /// <summary>
-    /// What a function can return, joined over every way out. A Python function that runs off its end returns None - unless
-    /// the last thing it does is a call, which may well be one that always raises.
+    /// What a function promises it gives back: what it can return, joined over every way out, and the lines it returns on. A
+    /// Python function that runs off its end returns None - unless the last thing it does is a call, which may well be one
+    /// that always raises.
     /// </summary>
-    private static AbstractValue? Returned(ControlFlowGraph graph, Fixpoint fixpoint, Evaluator evaluator)
+    private static Promise? Promised(ControlFlowGraph graph, Fixpoint fixpoint, Evaluator evaluator)
     {
         AbstractValue? joined = null;
+        var returnLines = new SortedSet<int>();
+        var (everyWayOutGivesAValue, returnsWithoutAValue) = (true, false);
 
         foreach (var block in graph.Blocks)
         {
@@ -294,17 +332,38 @@ public static partial class AbstractChecks
             if (!state.IsReachable) continue;
 
             AbstractValue value;
-            if (leave.Value is { } returned) value = evaluator.Evaluate(returned, state);
-            else if (evaluator.Language == SourceLanguage.Python && !MayNotReturn(block.Instructions.LastOrDefault())) value = AbstractValue.Null;
-            else continue;
+            if (leave.Value is { } returned)
+            {
+                value = evaluator.Evaluate(returned, state);
+                returnLines.Add(returned.Span.Line);
+            }
+            else if (evaluator.Language == SourceLanguage.Python && !MayNotReturn(block.Instructions.LastOrDefault()))
+            {
+                value = AbstractValue.Null;
+                returnsWithoutAValue = true;
+            }
+            else
+            {
+                // A way out that gives nothing the analysis can see - JavaScript's undefined, or a last call that may come
+                // back after all - leaves what it gives open.
+                everyWayOutGivesAValue = false;
+                continue;
+            }
 
             joined = joined is null ? value : joined.Join(value);
         }
 
         if (joined is not { IsImpossible: false, IsUnknown: false }) return null;
 
+        // Whether it can give back nothing is decided by its own returns, before what it declares: a value each way out of it
+        // gives that is known not to be nothing is a promise its callers can rely on. Anything less - a value whose
+        // nothingness is not known, a way out that gives no value, a decorator that may change what calling it gives -
+        // leaves it open, so a caller's own test for nothing can still succeed.
+        var givesNothingNever = everyWayOutGivesAValue && joined.NullnessKnown && !joined.MayBeNull && !graph.Function.IsDecorated;
+
         joined = evaluator.AsDeclared(joined, graph.Function.ReturnType);
-        return joined.IsNull ? joined : joined.WithoutNull() with { NullnessKnown = false };
+        var summary = joined.IsNull ? joined : joined.WithoutNull() with { NullnessKnown = givesNothingNever };
+        return new Promise(joined, summary, givesNothingNever, returnLines.ToList(), returnsWithoutAValue);
     }
 
     /// <summary>A last call that may never come back: a function of the program's that could always raise, or exit.</summary>
@@ -405,6 +464,24 @@ public static partial class AbstractChecks
     {
         private readonly Dictionary<SourceSpan, (bool CanBeTrue, bool CanBeFalse, BasicBlock Block, Branch Branch)> _conditions = [];
 
+        /// <summary>
+        /// For each condition, the promise of one of the program's own functions that alone decides it, said - null where some
+        /// way to the condition is not decided by one.
+        /// </summary>
+        private readonly Dictionary<SourceSpan, string?> _promisesBehind = [];
+
+        /// <summary>What each of the program's own functions promises to give back, where that was worked out.</summary>
+        public Func<IrFunction, Promise?>? PromiseOf { get; init; }
+
+        /// <summary>
+        /// Decorated functions a call is followed into all the same: those whose decorators only check the call - a contract
+        /// library's - and change nothing it does. Any other decorator can, so a call to its function is not followed.
+        /// </summary>
+        public Func<IrFunction, bool>? FollowedThoughDecorated { get; init; }
+
+        /// <summary>The program's own functions that give back a file they have just opened, which the caller must then close.</summary>
+        public IReadOnlyDictionary<IrFunction, Protocols.Opener>? Openers { get; init; }
+
         /// <summary>Told of each call to one of the program's own functions, with what its parameters get from here - null when that cannot be told.</summary>
         public Action<CallTarget, Dictionary<string, AbstractValue>?>? CallMade { get; init; }
 
@@ -420,6 +497,13 @@ public static partial class AbstractChecks
             .ToHashSet(StringComparer.Ordinal);
 
         private HashSet<string>? _threadClasses;
+
+        /// <summary>The opener a call runs, when it certainly runs one: a top-level or static function, not a method a class made from its own could replace.</summary>
+        private Protocols.Opener? OpenerCalled(Call call) =>
+            Openers is { Count: > 0 } known && targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is { Overridable: false } target &&
+            known.TryGetValue(target.Function, out var opener)
+                ? opener
+                : null;
 
         public void Run()
         {
@@ -461,7 +545,7 @@ public static partial class AbstractChecks
             ReportEndlessLoops();
             new ChangedWhileLooping(graph, evaluator, before, targets, effects, Quote, findings.Add).Check();
             new Protocols(graph, evaluator.Language, Quote, (id, span, message, severity, confidence) => Report(id, span, message, severity, confidence, FindingKind.Logic),
-                ThreadClasses).Check();
+                ThreadClasses, OpenerCalled).Check();
             new ExceptionFlow(graph.Function, evaluator.Language, findings.Add).Check();
             new LoopReasoning(graph.Function, evaluator.Language, findings.Add).Check();
             new MemorySafety(graph, evaluator.Language, Quote, (id, span, message, severity, confidence) => Report(id, span, message, severity, confidence)).Check();
@@ -481,7 +565,7 @@ public static partial class AbstractChecks
                 var entry = fixpoint.EntryOf(head.Id);
                 if (!entry.IsReachable || !evaluator.Assume(entry, condition, true).IsReachable) continue;
 
-                var names = string.Join(" or ", IrWalk.Names(condition).Where(locals.Contains).Distinct().Select(n => $"`{n}`"));
+                var names = string.Join(" or ", IrWalk.Names(condition).Where(locals.Contains).Select(IrText.AsWritten).Distinct().Select(n => $"`{n}`"));
                 Report("analysis-loop-never-ends", condition.Span, $"Nothing inside the loop changes {names}, so once `{Quote(condition)}` is true the loop never ends",
                     Severity.Error, Confidence.Likely, FindingKind.Logic);
             }
@@ -532,7 +616,7 @@ public static partial class AbstractChecks
             IReadOnlyList<string>? raises = null) =>
             findings.Add(new AnalysisFinding(id, span, message, severity, confidence, kind, FoundBy) { Raises = raises });
 
-        private string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.Of(expression);
+        private string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
         /// <param name="asCallee">Whether this is what a call runs, which some languages allow on nothing.</param>
         private void Inspect(Expr expression, AbstractState state, bool asCallee = false)
@@ -553,6 +637,17 @@ public static partial class AbstractChecks
                     Inspect(choice.Test, state);
                     Inspect(choice.WhenTrue, evaluator.Assume(state, choice.Test, true));
                     Inspect(choice.WhenFalse, evaluator.Assume(state, choice.Test, false));
+                    return;
+
+                // A comma list works out one value after another, so each is read as the assignments before it left the
+                // variables: in (entry = {}, entry.hits = 0), entry is something by the time .hits is written.
+                case Opaque { What: "one value then another", Parts.Count: 2 } list:
+                    foreach (var value in OneAfterAnother(list))
+                    {
+                        Inspect(value, state);
+                        state = evaluator.AfterAssignmentsIn(state, value);
+                    }
+
                     return;
 
                 case Binary binary:
@@ -584,6 +679,25 @@ public static partial class AbstractChecks
 
             foreach (var child in Children(expression))
                 Inspect(child, state, asCallee: expression is Call call && ReferenceEquals(child, call.Callee));
+        }
+
+        /// <summary>
+        /// The values of a comma list in the order they are worked out. a, b, c is read as (a, b), c, so the list is taken
+        /// apart from the left, which keeps the work to one pass over a long list.
+        /// </summary>
+        private static List<Expr> OneAfterAnother(Opaque list)
+        {
+            var values = new List<Expr>();
+            Expr earlier = list;
+            while (earlier is Opaque { What: "one value then another", Parts: [var before, var after] })
+            {
+                values.Add(after);
+                earlier = before;
+            }
+
+            values.Add(earlier);
+            values.Reverse();
+            return values;
         }
 
         private static bool IsSpecialName(string name) => name.Length > 4 && name.StartsWith("__", StringComparison.Ordinal) && name.EndsWith("__", StringComparison.Ordinal);
@@ -645,8 +759,8 @@ public static partial class AbstractChecks
             // C and C++ leave what an int does past its limits undefined: what gcc, building as FixFinder does, was seen to do is said as that.
             var then = evaluator.Language switch
             {
-                SourceLanguage.C => $"C leaves what happens then undefined, and gcc, building it as FixFinder does, wraps it round to {Number(wrapped)}, with no error or warning",
-                SourceLanguage.Cpp => $"C++ leaves what happens then undefined, and g++, building it as FixFinder does, wraps it round to {Number(wrapped)}, with no error or warning",
+                SourceLanguage.C => $"C leaves what happens then undefined, and gcc, building it as Axiom does, wraps it round to {Number(wrapped)}, with no error or warning",
+                SourceLanguage.Cpp => $"C++ leaves what happens then undefined, and g++, building it as Axiom does, wraps it round to {Number(wrapped)}, with no error or warning",
                 _ => $"so it wraps round to {Number(wrapped)}, with no error",
             };
 
@@ -840,7 +954,7 @@ public static partial class AbstractChecks
             if (use is ElementAccess && Failures.NothingCanBeIndexed(evaluator.Language)) return;
 
             var value = evaluator.Evaluate(target, state);
-            var none = Failures.Nothing(evaluator.Language);
+            var none = Failures.Nothing(evaluator.Language, value.NothingIs);
             var failure = Failures.UsingNothing(evaluator.Language, takingAnItem: use is ElementAccess);
 
             if (value.IsNull)
@@ -880,15 +994,17 @@ public static partial class AbstractChecks
             var others = state.AliasesOf(name).Where(other => !other.StartsWith('$')).Order(StringComparer.Ordinal).ToList();
             if (others.Count == 0) return "";
 
-            var named = string.Join(" and ", others.Select(other => $"`{other}`"));
+            var named = string.Join(" and ", others.Select(other => $"`{IrText.AsWritten(other)}`"));
+            var shown = IrText.AsWritten(name);
             return others.Count == 1
-                ? $". {named} is the same list as `{name}`, so a change made through {named} is made to `{name}` too"
-                : $". {named} are the same list as `{name}`, so a change made through any of them is made to `{name}` too";
+                ? $". {named} is the same list as `{shown}`, so a change made through {named} is made to `{shown}` too"
+                : $". {named} are the same list as `{shown}`, so a change made through any of them is made to `{shown}` too";
         }
 
         private void CheckCall(Call call, AbstractState state)
         {
-            if (targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is { Function.IsDecorated: false } target &&
+            if (targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is { } target &&
+                (!target.Function.IsDecorated || FollowedThoughDecorated?.Invoke(target.Function) == true) &&
                 !(target.Function.Name.StartsWith("__", StringComparison.Ordinal) && target.Function.Name != "__init__"))
             {
                 if (IsPython) CheckArguments(call, target);
@@ -950,7 +1066,7 @@ public static partial class AbstractChecks
         private static string NotRead(NumberText.Reading reading, Call call) => reading switch
         {
             NumberText.Reading.NotWhole => "is not a whole number",
-            NumberText.Reading.WrittenOtherwise => $"is not written the way `{IrText.Of(call.Callee)}` reads a whole number",
+            NumberText.Reading.WrittenOtherwise => $"is not written the way `{IrText.AsWritten(call.Callee)}` reads a whole number",
             _ => "is not a number",
         };
 
@@ -1019,7 +1135,7 @@ public static partial class AbstractChecks
             }
 
             var missing = ordered.Skip(positional).Concat(parameters.Where(p => p.Kind == ParameterKind.KeywordOnly))
-                .Where(p => p.Default is null && !named.Contains(p.Name)).Select(p => $"`{p.Name}`").ToList();
+                .Where(p => p.Default is null && !named.Contains(p.Name)).Select(p => $"`{IrText.AsWritten(p.Name)}`").ToList();
             if (missing.Count > 0)
                 Report("analysis-wrong-arguments", call.Span, $"`{shown}` leaves out {string.Join(" and ", missing)}, which `{name}` needs", Severity.Error, Confidence.Certain);
         }
@@ -1069,8 +1185,27 @@ public static partial class AbstractChecks
             {
                 if (callee.Assume(state, precondition.Failure, false).IsReachable) continue;
 
+                if (precondition is { DeclaredBy: { } declaredBy, Written: { } written })
+                {
+                    Report("analysis-contract-broken", call.Span,
+                        $"`{Quote(call)}` breaks what `{CalledName(target)}` requires: `{written}` ({declaredBy}) cannot hold for what it is given, {precondition.Consequence}",
+                        Severity.Error, Confidence.Certain, precondition.RaisedWhenRun ? FindingKind.Runtime : FindingKind.Logic,
+                        raises: precondition.RaisedWhenRun ? [precondition.Raises] : null);
+                    return;
+                }
+
+                var refused = precondition.Asserted is { } asserted ? $"when `{Quote(asserted)}` does not hold," : $"when `{Quote(precondition.Failure)}`";
+                if (precondition.StopsTheProgram)
+                {
+                    Report("analysis-contract-broken", call.Span,
+                        $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} its assert stops the program " +
+                        $"({Places.Line(precondition.Span, call.Span)}, unless NDEBUG is defined, which leaves asserts out)",
+                        Severity.Error, Confidence.Certain, FindingKind.Runtime);
+                    return;
+                }
+
                 Report("analysis-contract-broken", call.Span,
-                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: when `{Quote(precondition.Failure)}` it raises {precondition.Raises} ({Places.Line(precondition.Span, call.Span)})",
+                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it raises {precondition.Raises} ({Places.Line(precondition.Span, call.Span)})",
                     Severity.Error, Confidence.Certain, raises: [precondition.Raises]);
                 return;
             }
@@ -1087,7 +1222,7 @@ public static partial class AbstractChecks
                 if (Clashes(value, parameter.Type) is { } what)
                 {
                     Report("analysis-type-hint-broken", call.Span,
-                        $"`{Quote(call)}` passes {what} for `{parameter.Name}`, which `{CalledName(target)}` says is `{parameter.Type}`", Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                        $"`{Quote(call)}` passes {what} for `{IrText.AsWritten(parameter.Name)}`, which `{CalledName(target)}` says is `{parameter.Type}`", Severity.Warning, Confidence.Likely, FindingKind.Logic);
                     return;
                 }
             }
@@ -1160,6 +1295,77 @@ public static partial class AbstractChecks
             _conditions[branch.Span] = _conditions.TryGetValue(branch.Span, out var seen)
                 ? (seen.CanBeTrue || canBeTrue, seen.CanBeFalse || canBeFalse, seen.Block, seen.Branch)
                 : (canBeTrue, canBeFalse, block, branch);
+
+            var behind = PromiseBehind(branch.Condition, state);
+            _promisesBehind[branch.Span] = _promisesBehind.TryGetValue(branch.Span, out var saidBefore) && saidBefore != behind ? null : behind;
+        }
+
+        /// <summary>
+        /// Why a test of what one of the program's own functions gave back comes out one way only, when the function's promise
+        /// alone decides it: the test compares a value written out with the call itself, or with a variable the function sets
+        /// once, from the call, and that still holds just what the call gave. Null for any other test.
+        /// </summary>
+        private string? PromiseBehind(Expr condition, AbstractState state)
+        {
+            while (condition is Unary { Operator: UnaryOperator.Not, Operand: var negated }) condition = negated;
+            if (PromiseOf is null || condition is not Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Is or
+                    BinaryOperator.IsNot or BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual } comparison)
+                return null;
+
+            var tested = IsWrittenOut(comparison.Right) ? comparison.Left : IsWrittenOut(comparison.Left) ? comparison.Right : null;
+            var (call, setOn) = tested switch
+            {
+                Call direct => (direct, (int?)null),
+                Name { Identifier: var name } when OnlySetting(name) is { } setting => (setting.Call, setting.Line),
+                _ => (null, null),
+            };
+
+            if (call is null || targets.Resolve(call, graph.Function, evaluator.Locals ?? new HashSet<string>()) is not { Overridable: false } target ||
+                PromiseOf(target.Function) is not { } promise || evaluator.Evaluate(tested!, state) != promise.Summary ||
+                promise.Said(evaluator.Language) is not { } gives || promise.WhereSaid(evaluator.Language) is not { } where)
+                return null;
+
+            var callee = target.Function.Name;
+            var promised = $"`{callee}` gives back {gives} - {where}";
+            return setOn is { } line ? $"`{Quote(tested!)}` is what `{callee}` gave back on line {line}, and {promised}" : promised;
+        }
+
+        /// <summary>A value written out: a number, a text, true or false, None or null - or a number with a minus sign.</summary>
+        private static bool IsWrittenOut(Expr expression) =>
+            expression is Literal or Unary { Operator: UnaryOperator.Negate, Operand: Literal { Kind: LiteralKind.Integer or LiteralKind.Real } };
+
+        /// <summary>
+        /// The one statement in this function that sets a variable, when it sets it to what a call gives back: none of the
+        /// function's parameters, loops, handlers, nor any other statement or function, sets it.
+        /// </summary>
+        private (Call Call, int Line)? OnlySetting(string name)
+        {
+            var function = graph.Function;
+            if (function.Parameters.Any(parameter => parameter.Name == name) || evaluator.Volatile.Contains(name)) return null;
+
+            var settings = IrWalk.Statements(function.Body).Where(statement => Sets(statement, name)).Take(2).ToList();
+            return settings switch
+            {
+                [Assign { Target: Name, Value: Call call, Compound: null } setting] => (call, setting.Span.Line),
+                [Declare { Initial: Call call } setting] => (call, setting.Span.Line),
+                _ => null,
+            };
+        }
+
+        private static bool Sets(Stmt statement, string name)
+        {
+            var bound = statement switch
+            {
+                Assign assign => IrWalk.Binds(assign.Target, name),
+                Declare declare => declare.Variable == name,
+                ForEach loop => IrWalk.Binds(loop.Target, name),
+                Using { Variable: { } variable } => IrWalk.Binds(variable, name),
+                Try attempt => attempt.Handlers.Any(handler => handler.Variable == name),
+                OpaqueStmt opaque => opaque.MayAssign.Contains(name),
+                _ => false,
+            };
+
+            return bound || IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<AssignValue>().Any(assigned => IrWalk.Binds(assigned.Target, name));
         }
 
         private void ReportConditions()
@@ -1189,9 +1395,11 @@ public static partial class AbstractChecks
 
                 if (branch.Condition is MoreItems) continue;
 
+                // A loop's first test is the whole of its condition only where failing it leaves the loop: the a of a || b,
+                // failing, goes on to test b, so a never true leaves the loop free to run.
                 if (block.IsLoopHead)
                 {
-                    if (!canBeTrue)
+                    if (!canBeTrue && fixpoint.WayOutOf(block.Id)?.Target == unguarded)
                         Report("analysis-loop-never-runs", span, $"`{text}` is already false when the loop is reached, so the loop never runs",
                             Severity.Warning, Confidence.Likely, FindingKind.Logic);
                     continue;
@@ -1199,11 +1407,12 @@ public static partial class AbstractChecks
 
                 if (!canBeTrue && OnlyThrows(guarded) || canBeTrue && branch.TestsACase) continue;
 
+                var because = _promisesBehind.GetValueOrDefault(span) is { } promise ? $": {promise}" : "";
                 if (!canBeTrue)
-                    Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs",
+                    Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs{because}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic);
                 else
-                    Report("analysis-always-true", span, $"`{text}` is always true here, so checking it changes nothing",
+                    Report("analysis-always-true", span, $"`{text}` is always true here, so checking it changes nothing{because}",
                         Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
             }
         }

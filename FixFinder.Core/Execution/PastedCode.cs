@@ -172,12 +172,45 @@ public static partial class PastedCode
         (CodeLanguage.FSharp, [
             new(@"\bprintfn\s+[$@]?"""), new(@"^\s*let\s+mutable\s+\w+", RegexOptions.Multiline), new(@"\b(?:List|Seq|Array)\.(?:sum|average|max|min|sumBy)\b"),
             new(@"^\s*#load\s+""", RegexOptions.Multiline), new(@"^\s*open\s+System\b", RegexOptions.Multiline), new(@"\[<EntryPoint>\]")]),
+        // HTML: a doctype, and the tags only a page has. A <style> in a page holds CSS too, which these outnumber.
+        (CodeLanguage.Html, [
+            new(@"<!DOCTYPE\s+html", RegexOptions.IgnoreCase), new(@"<html[\s>]", RegexOptions.IgnoreCase), new(@"</(?:head|body)>", RegexOptions.IgnoreCase),
+            new(@"</(?:div|p|span|a|li|ul|ol|h[1-6]|button|form|table|section|nav|header|footer|main)>", RegexOptions.IgnoreCase),
+            new(@"<(?:meta|link)\s+[^>]*(?:charset|name|rel)\s*=", RegexOptions.IgnoreCase)]),
+        // CSS: a rule for a class, an id or an element of a page on a line ending in {, a declaration of a property every page
+        // uses on a line of its own, and the at-rules only CSS has. A line class Main { is Java's, so a selector is counted only
+        // when it starts with . or # or names an element; and TypeScript writes name: type; too, so a declaration only with a
+        // property's name.
+        (CodeLanguage.Css, [
+            new(@"^\s*(?:[.#][A-Za-z][\w-]*|(?:body|html|h[1-6]|p|a|ul|ol|li|div|span|img|table|nav|header|footer|main|section|button|input|form)\b)[^{};()=\n]*\{\s*$", RegexOptions.Multiline),
+            new(@"^\s*(?:color|background(?:-color)?|margin|padding|font-(?:size|family|weight)|display|border|text-align|line-height)\s*:\s*[^;{}\n]+;\s*$", RegexOptions.Multiline),
+            new(@"^\s*@(?:media|font-face|keyframes|import|supports)\b", RegexOptions.Multiline)]),
+        // SCSS: a variable defined on a line of its own, and the at-rules only Sass has - CSS has none of them, and all CSS is
+        // SCSS too. CSS nests rules with & now, so & is no mark of Sass's.
+        (CodeLanguage.Scss, [
+            new(@"^\s*\$[A-Za-z_][\w-]*\s*:[^;{}\n]+;", RegexOptions.Multiline), new(@"^\s*@(?:mixin|include|extend)\s+[%.\w-]", RegexOptions.Multiline),
+            new(@"^\s*@(?:use|forward)\s+[""']", RegexOptions.Multiline), new(@"^\s*@(?:each|function|return)\s", RegexOptions.Multiline)]),
+        // JSX: a function giving back an element, className where a page writes class, an event given code - onClick={...} -
+        // a component's tag closing itself, and React's hooks. JSX is JavaScript with a page's elements in it, so it is taken
+        // over JavaScript and over HTML.
+        (CodeLanguage.Jsx, [
+            new(@"\breturn\s*\(?\s*<[A-Za-z>]"), new(@"=>\s*\(?\s*<[A-Za-z>]"), new(@"\bclassName\s*=\s*[{""']"), new(@"\bon[A-Z]\w*\s*=\s*\{"),
+            new(@"<[A-Z]\w*(?:\.\w+)*(?:\s+[\w-]+(?:=(?:""[^""\n]*""|\{[^{}\n]*\}))?)*\s*/>"),
+            new(@"\buse(?:State|Effect|Ref|Context|Memo|Callback|Reducer)\s*\(")]),
+        // Vue: a single-file component's template and script setup blocks, Vue's directives - v-if, v-for, v-model - an event
+        // written @click, and defineProps. A component holds HTML and JavaScript, so it is taken over both, and over JSX.
+        (CodeLanguage.Vue, [
+            new(@"^\s*<template\b[^>]*>\s*$", RegexOptions.Multiline), new(@"^\s*<script\s+setup\b", RegexOptions.Multiline),
+            new(@"\sv-(?:if|else-if|for|model|show|bind|on|html|text)(?::[\w-]+)?(?:\.\w+)*\s*="), new(@"\s@[a-z][\w-]*(?:\.\w+)*\s*="),
+            new(@"\bdefine(?:Props|Emits|Model)\s*[(<]")]),
     ];
 
     /// <summary>
     /// The language code looks to be written in, from marks only one language writes - or null when it has none, or as many
     /// of another's: then the person says which, rather than FixFinder guessing. C++ is taken over C when it has a mark of
-    /// its own, since most C is C++ too - and TypeScript over JavaScript, since all JavaScript is TypeScript.
+    /// its own, since most C is C++ too - TypeScript over JavaScript, since all JavaScript is TypeScript - SCSS over CSS,
+    /// since all CSS is SCSS - JSX over JavaScript and HTML, as it is JavaScript with a page's elements in it - and a Vue
+    /// component over HTML, JavaScript and JSX, as it holds a page's template and the script of the page.
     /// </summary>
     public static CodeLanguage? LanguageOf(string code)
     {
@@ -188,6 +221,11 @@ public static partial class PastedCode
 
         if (counted.Any(entry => entry.Language == CodeLanguage.Cpp)) counted.RemoveAll(entry => entry.Language == CodeLanguage.C);
         if (counted.Any(entry => entry.Language == CodeLanguage.TypeScript)) counted.RemoveAll(entry => entry.Language == CodeLanguage.JavaScript);
+        if (counted.Any(entry => entry.Language == CodeLanguage.Scss)) counted.RemoveAll(entry => entry.Language == CodeLanguage.Css);
+        if (counted.Any(entry => entry.Language == CodeLanguage.Jsx)) counted.RemoveAll(entry => entry.Language == CodeLanguage.JavaScript || entry.Language == CodeLanguage.Html);
+        if (counted.Any(entry => entry.Language == CodeLanguage.Vue))
+            counted.RemoveAll(entry => entry.Language == CodeLanguage.JavaScript || entry.Language == CodeLanguage.TypeScript || entry.Language == CodeLanguage.Html ||
+                                       entry.Language == CodeLanguage.Jsx || entry.Language == CodeLanguage.Css);
         if (counted.Count == 0) return null;
 
         var most = counted.Max(entry => entry.Count);

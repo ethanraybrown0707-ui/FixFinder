@@ -116,7 +116,7 @@ public sealed class PatchHarvester(FixFinderHttpClient http)
         if (!AllowedHosts.Contains(uri.Host, StringComparer.OrdinalIgnoreCase))
         {
             return new FetchedPatch(url, ParsedPatch.Refused("refused"), false,
-                $"{uri.Host} is not a host FixFinder fetches patches from");
+                $"{uri.Host} is not a host Axiom fetches patches from");
         }
 
         var result = await http.GetAsync(url, GitHubFixSource.RawBucket, cacheMode, ct: ct);

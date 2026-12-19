@@ -69,8 +69,8 @@ public static partial class ScalaSetup
         if (cached.Count == 0)
         {
             return (null,
-                $"{name} is Scala, and no version of Scala is in Scala CLI's cache on this computer, so it cannot be built here: FixFinder never " +
-                "downloads anything. Building it once with Scala CLI while online - scala-cli compile . in its folder - downloads Scala, and FixFinder builds it after that.");
+                $"{name} is Scala, and no version of Scala is in Scala CLI's cache on this computer, so it cannot be built here: Axiom never " +
+                "downloads anything. Building it once with Scala CLI while online - scala-cli compile . in its folder - downloads Scala, and Axiom builds it after that.");
         }
 
         var jdk = Jdks.Default;
@@ -97,7 +97,7 @@ public static partial class ScalaSetup
             return (null,
                 $"{name} needs Scala {wanted}, as {asked.By} asks for it, and no Scala {series} is in Scala CLI's cache on this computer - only " +
                 $"{string.Join(", ", cached.Select(version => version.Version))}. A check never downloads anything: building the program once while online, with sbt " +
-                "or with scala-cli compile . in its folder, downloads it, and FixFinder builds it after that.");
+                "or with scala-cli compile . in its folder, downloads it, and Axiom builds it after that.");
         }
 
         if (RememberedFor(original) is { } remembered && cached.FirstOrDefault(version => version.Version == remembered) is { } found)
@@ -124,7 +124,7 @@ public static partial class ScalaSetup
 
         var named = sbt.Libraries.Count == 0 ? ""
             : $", with the {(sbt.Libraries.Count == 1 ? "library" : "libraries")} its build.sbt names ({string.Join(", ", sbt.Libraries)})";
-        var notRead = sbt.NotRead.Count == 0 ? "" : $" - what its build.sbt names that FixFinder could not read: {string.Join("; ", sbt.NotRead)}";
+        var notRead = sbt.NotRead.Count == 0 ? "" : $" - what its build.sbt names that Axiom could not read: {string.Join("; ", sbt.NotRead)}";
 
         return setup with { Libraries = sbt.Libraries, Explained = setup.Explained + named + notRead };
     }

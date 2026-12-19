@@ -214,7 +214,7 @@ internal sealed class ProgramNames(IrProgram program, SourceText source)
     };
 
     /// <summary>How the source writes an expression, or the IR's own rendering where the source is not to hand.</summary>
-    public string Shown(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.Of(expression);
+    public string Shown(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
     /// <summary>The name, inside a method, of the object it runs on - its this or self - or null for code that has none.</summary>
     public string? ThisOf(IrFunction function)

@@ -132,6 +132,11 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("$total = 10\n$count = 0\n$total / $count\n", "PowerShell")]
     [InlineData("$mark = [int]\"abc\"\n", "PowerShell")]
     [InlineData("$word = \"abc\"\n$word.Size()\n", "PowerShell")]
+    // A page's tags and a stylesheet's rules are written in no other language.
+    [InlineData("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <title>Marks</title>\n</head>\n<body>\n  <p>70</p>\n</body>\n</html>\n", "HTML")]
+    [InlineData("<div class=\"card\">\n  <h2>Marks</h2>\n  <p>70</p>\n</div>\n", "HTML")]
+    [InlineData(".card {\n  color: navy;\n  padding: 10px;\n}\n", "CSS")]
+    [InlineData("body {\n  margin: 0;\n}\n\n@media (max-width: 600px) {\n  .menu {\n    display: none;\n  }\n}\n", "CSS")]
     public void TheLanguageIsWorkedOutFromWhatOnlyItWrites(string code, string expected) =>
         Assert.Equal(expected, PastedCode.LanguageOf(code)?.Name);
 

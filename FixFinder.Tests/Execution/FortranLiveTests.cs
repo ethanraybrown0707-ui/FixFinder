@@ -175,18 +175,43 @@ public class FortranLiveTests(ITestOutputHelper output) : IDisposable
         if (await RunAsync(gfortran, Changed(code, loop), $"bounds{code.Length}") is { } printed) Assert.Equal("70\n80\n90", printed);
     }
 
-    [Fact]
-    public async Task AWholeNumberDividedByZeroStopsTheProgramWithNoLineNamed()
-    {
-        if (Gfortran() is null) return;
+    private const string StatsModule =
+        "module stats\n  implicit none\ncontains\n  subroutine show_average(marks)\n    integer, intent(in) :: marks(:)\n" +
+        "    print *, 'Average:', sum(marks) / size(marks)\n  end subroutine show_average\nend module stats\n";
 
-        var report = await CheckAsync(Write(Path.Combine("divided", "main.f90"),
-            Head + "  integer :: total, count\n  total = 70\n  count = 0\n  print *, total / count\nend program marks\n"));
+    /// <summary>
+    /// A whole number divided by zero stops the program with SIGFPE, whose message names no line: the line is read from the
+    /// backtrace printed after it - in the program, in a function it holds, and in a module it uses - and the statement there
+    /// is put inside an if that a copy with it proves.
+    /// </summary>
+    [Theory]
+    [InlineData("main.f90", Head + "  integer :: total, count\n  total = 70\n  count = 0\n  print *, total / count\nend program marks\n",
+        "", "main.f90:6", "  if (count == 0) then|    print *, 0|  else|    print *, total / count|  end if")]
+    [InlineData("main.f90", Head + "  integer :: total, count\n  total = 210\n  count = 0\n  print *, 'Average:', average(total, count)\ncontains\n" +
+        "  integer function average(total, count)\n    integer, intent(in) :: total, count\n    average = total / count\n  end function average\nend program marks\n",
+        "", "main.f90:10|main.f90:6", "    if (count == 0) then|      average = 0|    else|      average = total / count|    end if")]
+    [InlineData("stats.f90", "program marks\n  use stats\n  implicit none\n  integer, allocatable :: scores(:)\n  allocate(scores(0))\n  call show_average(scores)\nend program marks\n",
+        StatsModule, "stats.f90:6|main.f90:6",
+        "    if (size(marks) == 0) then|      print *, 'Average:', 0|    else|      print *, 'Average:', sum(marks) / size(marks)|    end if")]
+    public async Task AWholeNumberDividedByZeroIsFoundAtItsLineAndGuarded(string stoppedIn, string program, string module, string frames, string changedTo)
+    {
+        if (Gfortran() is not { } gfortran) return;
+
+        var folder = $"divided{program.Length}";
+        if (module.Length > 0) Write(Path.Combine(folder, "stats.f90"), module);
+        var report = await CheckAsync(Write(Path.Combine(folder, "main.f90"), program));
         if (report.Run?.Run is { } run && ApplicationControl.Refused(run)) return;
 
         var stopped = Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Runtime);
         Assert.Equal("SIGFPE", stopped.Error?.ExceptionType);
-        Assert.Null(stopped.Line);
+        Assert.Equal(frames, string.Join("|", stopped.Error!.Frames.Select(frame => $"{Path.GetFileName(frame.File)}:{frame.Line}")));
+        Assert.Equal((stoppedIn, frames.Split('|')[0].Split(':')[1]), (Path.GetFileName(stopped.File), stopped.Line.ToString()));
+        Assert.Equal("fortran-division-guard", stopped.Fix?.RuleId);
+        Assert.Equal(changedTo.Split('|'), stopped.Fix!.NewLines);
+        Assert.True(stopped.Verified.IsVerified, stopped.Verified.Summary);
+
+        // The change builds with -Wall, warning of nothing, and the program runs to its end.
+        if (module.Length == 0) await RunAsync(gfortran, Changed(program, stopped), $"guarded{program.Length}");
     }
 
     [Theory]

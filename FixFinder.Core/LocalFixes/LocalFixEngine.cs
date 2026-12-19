@@ -282,6 +282,7 @@ public static partial class LocalFixEngine
         new GoMethodCase(),
         new GoIndexLoop(),
         new GoNilMap(),
+        new GoDivisionGuard(),
         new GoChannelDeadlock(),
         new ScalaDidYouMean(),
         new ScalaValToVar(),
@@ -377,6 +378,7 @@ public static partial class LocalFixEngine
         new FortranCloseBracket(),
         new FortranCloseUnits(),
         new FortranConcatenateNumber(),
+        new FortranDivisionGuard(),
         new PowerShellElseIf(),
         new PowerShellComparisonWords(),
         new PowerShellMissingDollar(),
@@ -552,6 +554,7 @@ public static partial class LocalFixEngine
         new CIostreamInC(),
         new CCoutInC(),
         new CDoubleFree(),
+        new CDivisionGuard(),
         new CGets(),
         new CStringTooLong(),
         new CReturnLocalAddress(),
@@ -861,7 +864,7 @@ public static partial class LocalFixEngine
 
     public static FixCandidate CandidateFor(LocalFix fix, SourceFile source, string diff, string howChecked, string? explanation = null) =>
         Build(fix, source, diff, explanation ?? fix.Explanation,
-            $"FixFinder made this change to a copy of {Path.GetFileName(source.Path)}, outside your project, and ran it. {howChecked}",
+            $"Axiom made this change to a copy of {Path.GetFileName(source.Path)}, outside your project, and ran it. {howChecked}",
             "the changed copy was run, and printed what was expected");
 
     private static FixCandidate ToCandidate(LocalFixContext context, LocalFix fix, SourceFile source, string diff)
@@ -901,7 +904,7 @@ public static partial class LocalFixEngine
                 : "the error is gone.";
 
         return Build(fix, source, diff, fix.Explanation,
-            $"FixFinder made this change to a copy of {Path.GetFileName(source.Path)}, outside your project, and {how}: {outcome}",
+            $"Axiom made this change to a copy of {Path.GetFileName(source.Path)}, outside your project, and {how}: {outcome}",
             $"a copy with this change was compiled - {outcome.TrimEnd('.')}");
     }
 
