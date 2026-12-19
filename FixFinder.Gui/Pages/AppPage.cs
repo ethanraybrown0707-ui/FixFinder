@@ -14,8 +14,14 @@ public enum AppPage
     Settings,
     Help,
 
-    /// <summary>One program: its health, its size, its code, its actions and its report. Opened from Overview, Projects, Reports or an action.</summary>
+    /// <summary>
+    /// One program's overview: its health, its size, its facts, its recommended actions and its code. Opened from Overview,
+    /// Projects or an action.
+    /// </summary>
     Project,
+
+    /// <summary>One program's report: what its analysis found. Opened by an analysis, from Reports, from Issues or from the program's overview.</summary>
+    ProjectReport,
 
     /// <summary>One action in full. Opened from Actions or from a program's page.</summary>
     Action,

@@ -335,10 +335,11 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Opens a program's page: its analysis of this session in full when one is held, and otherwise what the history keeps of
-    /// it. While one program is being analysed, only its own page opens.
+    /// Opens a program's page - its overview, or its report when <paramref name="part"/> says so: its analysis of this session
+    /// in full when one is held, and otherwise what the history keeps of it. While one program is being analysed, only its own
+    /// page opens.
     /// </summary>
-    private void OpenProject(string file)
+    private void OpenProject(string file, AppPage part = AppPage.Project)
     {
         if (_cancellation is not null && !SameFile(file, _chosenPath))
         {
@@ -375,7 +376,7 @@ public partial class MainWindow
         }
 
         FillProjectPage(file);
-        ShowPage(AppPage.Project);
+        ShowPage(part);
     }
 
     /// <summary>Fills a program's page around its report: its header, its measures, its facts, its first actions and its code.</summary>
@@ -508,12 +509,15 @@ public partial class MainWindow
         if (e.Key == Key.Enter && CodeExplorer.SelectedItem is ExplorerEntry { IsFolder: false } entry) ShowCode(entry.Path, 0);
     }
 
-    /// <summary>Shows a file of the program over its report, read-only, with its lines numbered and <paramref name="line"/> selected when it is above 0.</summary>
+    /// <summary>
+    /// Shows a file of the program beside its code explorer, read-only, with its lines numbered and <paramref name="line"/>
+    /// selected when it is above 0.
+    /// </summary>
     private void ShowCode(string path, int line)
     {
         CodeViewerTitle.Text = Path.GetFileName(path);
         CodeViewerTitle.ToolTip = path;
-        ReportColumn.Visibility = Visibility.Collapsed;
+        CodeViewerHint.Visibility = Visibility.Collapsed;
         CodeViewer.Visibility = Visibility.Visible;
 
         string[] lines;
@@ -564,7 +568,7 @@ public partial class MainWindow
     private void CloseCodeViewer()
     {
         CodeViewer.Visibility = Visibility.Collapsed;
-        ReportColumn.Visibility = Visibility.Visible;
+        CodeViewerHint.Visibility = Visibility.Visible;
     }
 
     private void ProjectAction_Click(object sender, RoutedEventArgs e)
@@ -594,8 +598,8 @@ public partial class MainWindow
     /// <summary>Opens the program a finding is in, with the finding opened and scrolled to - or the program alone, for one fixed since.</summary>
     private void OpenIssue(string file, Finding finding)
     {
-        OpenProject(file);
-        if (_pageShown != AppPage.Project || !SameFile(_chosenPath, file)) return;
+        OpenProject(file, AppPage.ProjectReport);
+        if (_pageShown != AppPage.ProjectReport || !SameFile(_chosenPath, file)) return;
         if (_findings.FirstOrDefault(row => row.Finding.Id == finding.Id) is not { } shownRow) return;
 
         if (IsEfficiency(shownRow)) EfficiencyTab.IsChecked = true;

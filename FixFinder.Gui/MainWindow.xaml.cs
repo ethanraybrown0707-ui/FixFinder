@@ -168,6 +168,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         Theme.FollowInTitleBar(this);
         ScreenFit.Apply(this);
+        KeyboardScrolling.Apply(this);
 
         OutputListBox.ItemsSource = _output;
         ExtraRunsList.ItemsSource = _extraRuns;
@@ -594,10 +595,10 @@ public partial class MainWindow : Window
         _checkDepth = _preferences.Depth;
         var quick = _checkDepth == CheckDepth.Quick;
 
-        // The analysis is shown on the program's own page, whichever page it was started from.
+        // The analysis is shown in the program's report, whichever page it was started from.
         CloseCodeViewer();
         FillProjectPage(_chosenPath!);
-        ShowPage(AppPage.Project);
+        ShowPage(AppPage.ProjectReport);
 
         // Before the program is set up to run, as a restore can make the environment it runs in. A quick analysis builds and
         // runs nothing, so the libraries it would need are left as they are.
