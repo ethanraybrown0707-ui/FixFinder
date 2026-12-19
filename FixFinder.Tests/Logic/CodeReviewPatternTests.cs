@@ -108,6 +108,10 @@ public class CodeReviewPatternTests : IDisposable
     [InlineData("logic-python-range-len-loop", "for i in range(len(names)):\n    names[i] = names[i].upper()\n", null)]
     [InlineData("logic-python-file-not-closed", "f = open(\"out.txt\", \"w\")\nf.write(\"hi\")\n", Found)]
     [InlineData("logic-python-file-not-closed", "f = open(\"out.txt\", \"w\")\nf.write(\"hi\")\nf.close()\n", null)]
+    // Passed to a function that only uses it, or read from in a return, the file is still the code's own to close.
+    [InlineData("logic-python-file-not-closed", "def save(path, data):\n    f = open(path, \"w\")\n    json.dump(data, f)\n", Found)]
+    [InlineData("logic-python-file-not-closed", "def load(path):\n    f = open(path)\n    return json.load(f)\n", Found)]
+    [InlineData("logic-python-file-not-closed", "def first(path):\n    f = open(path)\n    return f.readline()\n", Found)]
     [InlineData("logic-python-shadowed-builtin", "list = [3, 1]\nlist.append(2)\nprint(list((1, 2)))\n", "items = [3, 1]¦items.append(2)¦print(list((1, 2)))")]
     [InlineData("logic-python-shared-class-list", "class Basket:\n    items = []\n\n    def add(self, x):\n        self.items.append(x)\n", "    def __init__(self):¦        self.items = []")]
     [InlineData("logic-python-returns-nothing-sometimes", "def grade(s):\n    if s >= 50:\n        return 'pass'\n    elif s >= 0:\n        print('fail')\n", Found)]
@@ -131,6 +135,12 @@ public class CodeReviewPatternTests : IDisposable
     [InlineData("logic-python-statement-has-no-effect", "def f():\n    return -1\n")]
     [InlineData("logic-python-method-not-called", "print(basket.items)\n")]
     [InlineData("logic-python-file-not-closed", "text = open(\"a.txt\").read()\n")]
+    // Handed to other code, which owns it from then on: returned, returned inside an object of a class, kept on an object, kept in a list.
+    [InlineData("logic-python-file-not-closed", "def opener(path):\n    f = open(path)\n    return f\n")]
+    [InlineData("logic-python-file-not-closed", "def opener(path):\n    f = open(path)\n    return Proxy(f)\n")]
+    [InlineData("logic-python-file-not-closed", "def opener(path):\n    f = open(path)\n    return (f, path)\n")]
+    [InlineData("logic-python-file-not-closed", "class Log:\n    def __init__(self, path):\n        f = open(path, \"a\")\n        self.file = f\n")]
+    [InlineData("logic-python-file-not-closed", "def gather(paths):\n    files = []\n    for path in paths:\n        f = open(path)\n        files.append(f)\n    return files\n")]
     [InlineData("logic-python-missing-f-prefix", "name = 1\ncode = 'JSON.parse(\"{name: \\'Ada\\'}\")'\n")]
     [InlineData("logic-python-print-instead-of-return", "def main():\n    await asyncio.sleep(1)\n    print(\"done\")\n\nasyncio.run(main())\n")]
     [InlineData("logic-python-unreachable-code", "def total(values):\nreturn sum(values)\n\nprint(total([1]))\n")]

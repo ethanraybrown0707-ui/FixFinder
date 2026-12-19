@@ -3178,6 +3178,13 @@ before as a file never closed. Over the 81 real files tried that open a file - 2
 57 Python standard-library modules - throws reported nothing; one report left is `tarfile`'s, where Axiom takes any
 call inside a `try` as one that may raise what its `except` catches.
 
+Python also has a logic check that reads the code as text for a file opened into a variable and never closed. It leaves
+alone a file handed on the same ways: returned or yielded - alone, in a tuple, list or dictionary, or inside a call to a
+class, which PEP 8 names in CapWords - given whole to another name, an attribute or an item, as `self.file = f`, or added
+to a collection. A file passed to a function that only uses it, as `json.dump(data, f)` or `return json.load(f)`, is
+still reported. Over the 57 standard-library modules it reported one file fewer, in `os`'s `fwalk`, which puts the file
+it opens on a stack beside the function that closes it, and yields it.
+
 **Aliasing** is followed: after `b = a`, both names hold the one list until either is given another value, so `b.clear()`
 empties `a` too - and a finding about `a` says that `b` is the same list. Where two ways through the code meet, two names
 share a list only if they do on both.

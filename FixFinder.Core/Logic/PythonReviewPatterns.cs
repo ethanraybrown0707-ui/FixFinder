@@ -1053,10 +1053,67 @@ public static partial class PythonReviewPatterns
 
             var name = Regex.Escape(opened.Groups["name"].Value);
             if (masked.Any(l => Regex.IsMatch(l, $@"(?<![\w.]){name}\s*\.\s*close\s*\(|\bwith\s+{name}\b"))) continue;
+            if (FileHandedOn(masked, i, name)) continue;
 
             yield return new LogicFinding(id, i + 1,
                 $"`{opened.Groups["name"].Value}` is opened and never closed, so what was written may not be saved and the file stays locked",
                 null);
         }
+    }
+
+    /// <summary>
+    /// Whether a file opened into a variable is handed to other code, which owns it from then on: returned or yielded -
+    /// alone, in a tuple, list or dictionary, or inside a call to a class, which PEP 8 names in CapWords, as the standard
+    /// library's mailbox returns _ProxyFile(f) - given whole to another name, an attribute or an item, as self.file = f,
+    /// or added to a collection. Passed to a function that only uses it, as json.dump(data, f), it is still the code's
+    /// own to close.
+    /// </summary>
+    /// <param name="escapedName">The variable's name, escaped for a regular expression.</param>
+    private static bool FileHandedOn(IReadOnlyList<string> masked, int openedOn, string escapedName)
+    {
+        for (var lineIndex = 0; lineIndex < masked.Count; lineIndex++)
+        {
+            if (lineIndex == openedOn) continue;
+            var line = masked[lineIndex];
+
+            if (Regex.IsMatch(line, $@"(?<![=!<>])=\s*{escapedName}\s*$")) return true;
+            if (Regex.IsMatch(line, $@"\.(?:append|appendleft|add|insert|extend|put|push)\((?:[^()]*,)?\s*{escapedName}\s*\)")) return true;
+
+            if (Regex.Match(line, @"^\s*(?:return|yield)\b(?<returned>.*)$") is not { Success: true } statement) continue;
+            var returned = statement.Groups["returned"].Value;
+            foreach (Match use in Regex.Matches(returned, $@"(?<![\w.]){escapedName}\b(?!\s*[.\[(])"))
+                if (ReturnedWhole(returned, use.Index)) return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>The words that can stand before a bracket in a Python expression without calling anything.</summary>
+    private static readonly IReadOnlySet<string> WordsBeforeAGroup = new HashSet<string>(StringComparer.Ordinal) { "and", "or", "not", "in", "is", "if", "else", "lambda", "await" };
+
+    /// <summary>
+    /// Whether the name at a place in what a return gives back is given back itself - alone, or in a tuple, list,
+    /// dictionary or object of a class around it - rather than passed to a function or used as an index.
+    /// </summary>
+    private static bool ReturnedWhole(string returned, int nameAt)
+    {
+        var bracketsSkipped = 0;
+        for (var position = nameAt - 1; position >= 0; position--)
+        {
+            var character = returned[position];
+            if (character is ')' or ']' or '}') { bracketsSkipped++; continue; }
+            if (character is not ('(' or '[' or '{')) continue;
+            if (bracketsSkipped > 0) { bracketsSkipped--; continue; }
+
+            var before = returned[..position];
+            if (character == '[' && Regex.IsMatch(before, @"[\w)\]]\s*$")) return false;
+            if (character != '(' || Regex.Match(before, @"(?<callee>[A-Za-z_][\w.]*)\s*$") is not { Success: true } called) continue;
+
+            var calleeName = called.Groups["callee"].Value.Split('.')[^1];
+            if (WordsBeforeAGroup.Contains(calleeName)) continue;
+            if (!Regex.IsMatch(calleeName, @"^_*[A-Z]")) return false;
+        }
+
+        return true;
     }
 }
