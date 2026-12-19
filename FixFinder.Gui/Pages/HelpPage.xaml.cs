@@ -42,7 +42,8 @@ public partial class HelpPage : UserControl
         new(1, "Analyse a project",
             "On the overview, drop a file or a folder, choose one, clone a repository or paste code, and choose how far the analysis goes.", AppPage.Overview),
         new(2, "Understand your results",
-            "A program's page has its health, its size, its code and every finding, each with its cause, its fix and why Axiom thinks it.", AppPage.Projects),
+            "A program's page has two parts: Overview, with its health, its size, its recommended actions and its code, and Report, with every " +
+            "finding, each with its cause, its fix and why Axiom thinks it.", AppPage.Projects),
         new(3, "Work with actions",
             "Each action is one fix for every finding one rule made, listed by the health it would give back.", AppPage.Actions),
         new(4, "Track improvements",
@@ -55,6 +56,9 @@ public partial class HelpPage : UserControl
         new("Ctrl+R", "Analyse the program open again"),
         new("Ctrl+E", "Export the report open as a web page"),
         new("Ctrl+K", "Search projects, files and issues"),
+        new("Up / Down", "Scroll the page a few lines"),
+        new("Page Up / Page Down", "Scroll the page a screenful"),
+        new("Home / End", "Go to the top or the bottom of the page"),
     ];
 
     public static readonly IReadOnlyList<HelpQuestion> Questions =

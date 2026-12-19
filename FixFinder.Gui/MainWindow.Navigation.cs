@@ -28,6 +28,9 @@ public partial class MainWindow
     /// <summary>Set while the sidebar is marked from code, so marking it is not taken for somebody choosing a page.</summary>
     private bool _markingSidebar;
 
+    /// <summary>Set while a program's Overview or Report tab is marked from code, so marking it is not taken for a click on it.</summary>
+    private bool _markingProjectPart;
+
     /// <summary>Hooks each page's requests to what the window does, and opens on the overview.</summary>
     private void WireUpPages()
     {
@@ -46,7 +49,7 @@ public partial class MainWindow
         ActionPageView.MarkedDoneChanged += MarkActionDone;
         ActionPageView.OpenAddressRequested += Open;
         IssuesPageView.OpenRequested += row => OpenIssue(row.ProjectFile, row.Finding);
-        ReportsPageView.OpenRequested += row => OpenProject(row.Check.File);
+        ReportsPageView.OpenRequested += row => OpenProject(row.Check.File, AppPage.ProjectReport);
         ReportsPageView.ExportRequested += ExportReport;
         ReportsPageView.ExportHistoryRequested += ExportHistory;
         SettingsPageView.PreferencesChanged += PreferencesChanged;
@@ -57,25 +60,28 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Shows one page and hides the rest, marks its item in the sidebar - for a program's page, Projects, and for an
-    /// action's, Actions - and fills it with what is known now.
+    /// Shows one page and hides the rest, marks its item in the sidebar - for a program's overview or report, Projects, and
+    /// for an action's page, Actions - and fills it with what is known now.
     /// </summary>
     private void ShowPage(AppPage page)
     {
         _pageShown = page;
         SearchPopup.IsOpen = false;
 
+        // A program's overview and its report are the two parts of one page.
+        var pageHolding = page == AppPage.ProjectReport ? AppPage.Project : page;
         (UIElement Element, AppPage ShownOn)[] pages =
         [
             (OverviewPage, AppPage.Overview), (ProjectPage, AppPage.Project), (ProjectsPageView, AppPage.Projects),
             (ActionsPageView, AppPage.Actions), (ActionPageView, AppPage.Action), (IssuesPageView, AppPage.Issues),
             (ReportsPageView, AppPage.Reports), (SettingsPageView, AppPage.Settings), (HelpPageView, AppPage.Help),
         ];
-        foreach (var (element, shownOn) in pages) element.Visibility = shownOn == page ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (element, shownOn) in pages) element.Visibility = shownOn == pageHolding ? Visibility.Visible : Visibility.Collapsed;
+        if (pageHolding == AppPage.Project) ShowProjectPart(page);
 
         var sidebarItem = page switch
         {
-            AppPage.Project or AppPage.Projects => ProjectsNav,
+            AppPage.Project or AppPage.ProjectReport or AppPage.Projects => ProjectsNav,
             AppPage.Action or AppPage.Actions => ActionsNav,
             AppPage.Issues => IssuesNav,
             AppPage.Reports => ReportsNav,
@@ -110,6 +116,24 @@ public partial class MainWindow
         }
     }
 
+    /// <summary>Shows a program's overview or its report, and marks its tab.</summary>
+    private void ShowProjectPart(AppPage part)
+    {
+        var showingReport = part == AppPage.ProjectReport;
+        ProjectOverviewPart.Visibility = showingReport ? Visibility.Collapsed : Visibility.Visible;
+        ProjectReportPart.Visibility = showingReport ? Visibility.Visible : Visibility.Collapsed;
+
+        _markingProjectPart = true;
+        (showingReport ? ProjectReportTab : ProjectOverviewTab).IsChecked = true;
+        _markingProjectPart = false;
+    }
+
+    /// <summary>A program's Overview or Report tab clicked.</summary>
+    private void ProjectPart_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_markingProjectPart) ShowPage(sender == ProjectReportTab ? AppPage.ProjectReport : AppPage.Project);
+    }
+
     /// <summary>A page chosen in the sidebar - every click, so the item already marked still goes back to its own page.</summary>
     private void Nav_Click(object sender, RoutedEventArgs e)
     {
@@ -140,7 +164,6 @@ public partial class MainWindow
                 e.Handled = true;
                 break;
             case Key.R when IsFree && _chosenPath is not null:
-                ShowPage(AppPage.Project);
                 _ = CheckAsync();
                 e.Handled = true;
                 break;

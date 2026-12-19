@@ -29,6 +29,7 @@ public partial class FixFoundWindow : Window
         InitializeComponent();
         Theme.FollowInTitleBar(this);
         ScreenFit.Apply(this);
+        KeyboardScrolling.Apply(this);
 
         _context = context;
         ContentListBox.ItemsSource = _rows;

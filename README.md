@@ -1851,7 +1851,10 @@ now, and **…**, a menu to open a file or choose a folder to analyse, export th
 of the last analysis or open Axiom's data folder. Every page is one click from every other. **Ctrl+K** goes to the
 search, which finds pages, programs analysed, the files of the folder last explored, actions and issues by their names;
 **Ctrl+O** opens a file to analyse, **Ctrl+R** analyses the program open again and **Ctrl+E** exports its report as a
-web page.
+web page. On every page, and in the search-online window, **Up** and **Down** scroll three lines, **Page Up** and **Page
+Down** a screenful, and **Home** and **End** go to the top and the bottom, wherever the focus is - after a click on the
+menu, or on nothing, as much as inside the page - except in a text box, a list, a tree or a drop-down, which keep those
+keys for their caret or their choice.
 
 - **Overview** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
   **Paste code** - beside the **Analysis mode**. Under them are the average health, the issues and the recommended
@@ -1873,14 +1876,16 @@ web page.
   left waiting for a password typed at a prompt - and given 10 minutes; then its folder is analysed. **Cancel** stops it,
   and git may leave a part-cloned folder behind.
 - **Projects** lists every program in the history, the most recently analysed first, with when it was last analysed,
-  its health, issues and actions. Opening one shows its page: its health, its size - its own files, classes and named
-  functions as Axiom's reader of its language reads them, and its lines that are not blank - its issues and actions; its
-  language, how it runs, the package managers found beside it, when it was last analysed, in which mode, and how many
-  analyses the history keeps of it; its top three recommended actions; and a **Code explorer** of the files Axiom can
-  analyse in its folder - build output, dependencies and caches are left out - each opening in a read-only viewer with
-  its lines numbered. Beside them is its report: the findings first, then each further analysis in a fold. A program
-  analysed before Axiom was last opened shows what the history kept of it - its counts, never its findings - and is
-  analysed again for a full report.
+  its health, issues and actions. Opening one shows its page, in two parts. **Overview** has its health, its size - its
+  own files, classes and named functions as Axiom's reader of its language reads them, and its lines that are not blank -
+  its issues and actions; its language, how it runs, the package managers found beside it, when it was last analysed, in
+  which mode, and how many analyses the history keeps of it; its top three recommended actions; and a **Code explorer** of
+  the files Axiom can analyse in its folder - build output, dependencies and caches are left out - each opening beside it
+  in a read-only viewer with its lines numbered. **Report** has the findings: the two checks, the health and what changed
+  since the last analysis, which scroll away with them, then the findings, then each further analysis in a fold. An
+  analysis, an issue or a report opened from **Reports** shows the **Report**; opening the program from anywhere else, its
+  **Overview**. A program analysed before Axiom was last opened shows what the history kept of it - its counts, never its
+  findings - and is analysed again for a full report.
 - **Actions** lists what to do to the programs analysed since Axiom was opened, the action that gives most of the health
   score back first. An action is every finding one rule made - the same mistake wherever it is - fixed together, with the
   findings shown to follow from one of them. Each gives its impact - an error is high, a warning medium and a suggestion
@@ -3912,7 +3917,7 @@ code page is, and axiom does not change that code page.
 |---|---|
 | `FixFinder.Core` | Everything but the windows. `net10.0`, so the tests run without a desktop. |
 | `FixFinder.Gui` | Axiom's window: each page in `Pages`, and the window's own code split by what it does - `MainWindow.Navigation.cs` the menu, search and shortcuts, `MainWindow.Overview.cs` the overview and cloning, `MainWindow.Project.cs` a program's page, its actions and issues, and the exports. |
-| `FixFinder.Desktop` | The look of Axiom's windows: the styles, the light and dark themes - the title bar included, coloured as the menu down the window's left side - code shown in text, and fitting a window to its screen. |
+| `FixFinder.Desktop` | The look of Axiom's windows: the styles, the light and dark themes - the title bar included, coloured as the menu down the window's left side - code shown in text, fitting a window to its screen, and the keys that scroll its pages. |
 | `FixFinder.Cli` | `axiom`, the same check from a terminal or an editor. All of it is `Core/Engine/CommandLine.cs`; this only hands it the console. |
 | `FixFinder.Tests` | xUnit tests, in folders that mirror `FixFinder.Core`. |
 | `TestTargets` | Small programs that crash, hang or print the wrong thing, to point Axiom at. |
