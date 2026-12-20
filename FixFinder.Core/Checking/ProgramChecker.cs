@@ -157,6 +157,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     private readonly object _gate = new();
     private readonly List<Finding> _findings = [];
+
+    /// <summary>
+    /// Where a missing value came from, waiting for a finding on the line the program stopped on: the second run can end before
+    /// the analysis that finds the same mistake there has finished, when the crash itself has been joined with the finding for
+    /// the line that made the value - the same change fixes both - so nothing was on that line yet to say it on.
+    /// </summary>
+    private AwaitedRootCause? _rootCauseAwaited;
     private readonly List<string> _notes = [];
 
     /// <summary>The fixes being compared with the code as it is - what each changes in what the program does - by the fix it is.</summary>
@@ -777,63 +784,77 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         var branches = followed.Branches;
 
         Finding? stopped;
-        lock (_gate)
-        {
-            // The finding the error itself made, before another the run confirmed on the same line.
-            stopped = _findings
-                .Where(finding => finding.Kind == FindingKind.Runtime && finding.Line == crashLine &&
-                                  string.Equals(Path.GetFileName(finding.File), Path.GetFileName(source.Path), StringComparison.OrdinalIgnoreCase))
-                .OrderBy(finding => finding.Error is null)
-                .FirstOrDefault();
-        }
+        lock (_gate) stopped = StoppedAt(crashLine, source.Path);
 
-        if (stopped is null) return;
-
-        var traced = cause is null ? stopped with { Timeline = timeline, Branches = branches } : stopped with
-        {
-            Branches = branches,
-            Title = $"{cause.Name} is {cause.Value} on line {cause.CrashLine}" +
-                    (cause.IntroducedLine != cause.CrashLine ? $" - it was made {cause.Value} on line {cause.IntroducedLine}" : ""),
-            Found = cause.Cause,
-            Explanation = string.IsNullOrWhiteSpace(stopped.Explanation) ? cause.Cause : $"{cause.Cause} {stopped.Explanation}",
-            SuggestedFix = stopped.Fix is null ? cause.WhatToDo : stopped.SuggestedFix,
-            RootCause = cause,
-            Timeline = timeline,
-        };
-
-        if (cause is not null && traced.Fix is null && guard is not null)
+        // Kept only when a copy with the check in it ran without the error: a check that moves the crash somewhere else is no fix.
+        // With no finding on that line yet there is no run of the program to carry on from, so none is tried.
+        Verification? guardRanClean = null;
+        if (stopped is not null && cause is not null && stopped.Fix is null && guard is not null)
         {
             var verified = await FixRun.CheckAsync(Verification.NotTested, source, guard, error, Expected, cancellationToken, chosen, spec.StandardInput, stopped.CarriedOn);
+            if (verified.ResultOf(VerificationStage.Ran) == StageResult.Passed) guardRanClean = verified;
+        }
 
-            // Kept only when a copy with the check in it ran without the error: a check that moves the crash somewhere else is no fix.
-            if (verified.ResultOf(VerificationStage.Ran) == StageResult.Passed)
+        Finding Traced(Finding finding)
+        {
+            var traced = (cause is null ? finding : WithRootCause(finding, cause)) with { Timeline = timeline, Branches = branches };
+            if (guardRanClean is null || traced.Fix is not null) return traced;
+
+            return traced with
             {
-                traced = traced with
-                {
-                    SuggestedFix = $"{guard.Title}. {guard.Explanation}",
-                    CorrectedExample = CorrectedCode.From(guard, source),
-                    ExampleIsFromYourCode = true,
-                    FixCheckedBy = verified.Summary,
-                    Fix = guard,
-                    Change = CodeChange.From(guard, source),
-                    CameFrom = FixOrigin.OwnRule(guard.RuleId),
-                    Verified = verified,
-                };
-            }
+                SuggestedFix = $"{guard!.Title}. {guard.Explanation}",
+                CorrectedExample = CorrectedCode.From(guard, source),
+                ExampleIsFromYourCode = true,
+                FixCheckedBy = guardRanClean.Summary,
+                Fix = guard,
+                Change = CodeChange.From(guard, source),
+                CameFrom = FixOrigin.OwnRule(guard.RuleId),
+                Verified = guardRanClean,
+            };
         }
 
         IReadOnlyList<Finding> snapshot;
         lock (_gate)
         {
-            var index = _findings.IndexOf(stopped);
-            if (index < 0) return;
+            // Found again: an analysis may have found the same mistake while the second run went on, and been joined with it.
+            if (StoppedAt(crashLine, source.Path) is not { } now)
+            {
+                _rootCauseAwaited = new AwaitedRootCause(crashLine, source.Path, Traced);
+                return;
+            }
 
-            _findings[index] = traced;
+            _findings[_findings.IndexOf(now)] = Traced(now);
             snapshot = Sorted(_findings);
         }
 
         FindingsChanged?.Invoke(snapshot);
     }
+
+    /// <summary>
+    /// Where a missing value came from, kept until a finding arrives on the line the program stopped on, in the file it stopped
+    /// in, to be said on - one that holds the run's error, or that is about the run, as <see cref="StoppedAmong"/> finds.
+    /// </summary>
+    /// <param name="SayOn">Puts where the value came from, what each variable held and the decisions around the line on a finding.</param>
+    internal sealed record AwaitedRootCause(int CrashLine, string File, Func<Finding, Finding> SayOn)
+    {
+        public bool IsFor(Finding finding) => IsWhereItStopped(finding, CrashLine, File);
+    }
+
+    /// <summary>
+    /// A finding said by where its missing value came from: titled by the variable, the line it stopped on and the line it was
+    /// made missing on, with how it got there first in what was found and why, and what to do when it has no change of its own.
+    /// </summary>
+    internal static Finding WithRootCause(Finding finding, RootCause cause) => finding with
+    {
+        Title = $"{cause.Name} is {cause.Value} on line {cause.CrashLine}" +
+                (cause.IntroducedLine != cause.CrashLine ? $" - it was made {cause.Value} on line {cause.IntroducedLine}" : ""),
+        Found = cause.Cause,
+        Explanation = string.IsNullOrWhiteSpace(finding.Explanation) ? cause.Cause
+            : finding.Explanation.StartsWith(cause.Cause, StringComparison.Ordinal) ? finding.Explanation
+            : $"{cause.Cause} {finding.Explanation}",
+        SuggestedFix = finding.Fix is null ? cause.WhatToDo : finding.SuggestedFix,
+        RootCause = cause,
+    };
 
     /// <summary>
     /// Why the line a Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl or C program stopped on ran, or
@@ -909,13 +930,24 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
     }
 
-    /// <summary>The finding the run that stopped on that line of that file made, before another the run confirmed on the same line.</summary>
-    private Finding? StoppedAt(int crashLine, string file) =>
-        _findings
-            .Where(finding => finding.Kind == FindingKind.Runtime && finding.Line == crashLine &&
-                              string.Equals(Path.GetFileName(finding.File), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase))
+    /// <summary>
+    /// The finding the run that stopped on that line of that file made, before another the run confirmed on the same line - or
+    /// the analysis's finding it was joined with, which holds the run's error as its own: an analysis that finds the same
+    /// mistake can finish before or after the run, and either way the error is on the one finding kept.
+    /// </summary>
+    private Finding? StoppedAt(int crashLine, string file) => StoppedAmong(_findings, crashLine, file);
+
+    /// <inheritdoc cref="StoppedAt"/>
+    internal static Finding? StoppedAmong(IEnumerable<Finding> findings, int crashLine, string file) =>
+        findings
+            .Where(finding => IsWhereItStopped(finding, crashLine, file))
             .OrderBy(finding => finding.Error is null)
             .FirstOrDefault();
+
+    /// <summary>Whether a finding is about the run that stopped on that line of that file, or holds its error.</summary>
+    internal static bool IsWhereItStopped(Finding finding, int crashLine, string file) =>
+        (finding.Kind == FindingKind.Runtime || finding.Error is not null) && finding.Line == crashLine &&
+        string.Equals(Path.GetFileName(finding.File), Path.GetFileName(file), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// What each variable of a Python program held where it stopped, from a second run - and, when it stopped on None, where
@@ -2958,6 +2990,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 finding = Joined(better, other) with { Confidence = surest };
             }
 
+            if (_rootCauseAwaited is { } awaited && awaited.IsFor(finding))
+            {
+                finding = awaited.SayOn(finding);
+                _rootCauseAwaited = null;
+            }
+
             _findings.Add(finding);
             snapshot = Sorted(_findings);
         }
@@ -3330,25 +3368,32 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>
     /// One finding of a mistake two ways of looking found: the better of the two, with what only the other knows - the inputs
     /// that make it fail, the lines that decide it, the run that confirmed it and how it was found, from an analysis; and
-    /// what the language itself said, from the run that crashed.
+    /// what the language itself said, from the run that crashed. When only the other knew where a missing value came from, the
+    /// one kept is said by it too, so an analysis that finishes after the second run, and is kept for saying why, does not take
+    /// the way the value went out of its title.
     /// </summary>
-    private static Finding Joined(Finding better, Finding other) => better with
+    internal static Finding Joined(Finding better, Finding other)
     {
-        Error = better.Error ?? other.Error,
-        CarriedOn = better.Error is not null ? better.CarriedOn : other.CarriedOn,
-        RanWith = better.RanWith ?? other.RanWith,
-        FoundBy = better.FoundBy ?? other.FoundBy,
-        Witness = better.Witness ?? other.Witness,
-        Slice = better.Slice ?? other.Slice,
-        Confirmation = better.Confirmation ?? other.Confirmation,
-        // A run held against inputs goes with the inputs it was given, from whichever of the two they are kept from.
-        Contested = better.Witness is not null ? better.Contested : other.Contested,
-        State = better.State ?? other.State,
-        RootCause = better.RootCause ?? other.RootCause,
-        Timeline = better.Timeline.Count > 0 ? better.Timeline : other.Timeline,
-        CallPath = better.CallPath.Count > 0 ? better.CallPath : other.CallPath,
-        Branches = better.Branches.Count > 0 ? better.Branches : other.Branches,
-    };
+        var joined = better with
+        {
+            Error = better.Error ?? other.Error,
+            CarriedOn = better.Error is not null ? better.CarriedOn : other.CarriedOn,
+            RanWith = better.RanWith ?? other.RanWith,
+            FoundBy = better.FoundBy ?? other.FoundBy,
+            Witness = better.Witness ?? other.Witness,
+            Slice = better.Slice ?? other.Slice,
+            Confirmation = better.Confirmation ?? other.Confirmation,
+            // A run held against inputs goes with the inputs it was given, from whichever of the two they are kept from.
+            Contested = better.Witness is not null ? better.Contested : other.Contested,
+            State = better.State ?? other.State,
+            RootCause = better.RootCause ?? other.RootCause,
+            Timeline = better.Timeline.Count > 0 ? better.Timeline : other.Timeline,
+            CallPath = better.CallPath.Count > 0 ? better.CallPath : other.CallPath,
+            Branches = better.Branches.Count > 0 ? better.Branches : other.Branches,
+        };
+
+        return better.RootCause is null && other.RootCause is { } cause ? WithRootCause(joined, cause) : joined;
+    }
 
     /// <summary>
     /// What following a missing value back found: where it came from, the file it is in, the change that skips it on the line it

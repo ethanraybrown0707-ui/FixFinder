@@ -56,7 +56,7 @@ public partial class HelpPage : UserControl
         new("Ctrl+R", "Analyse the program open again"),
         new("Ctrl+E", "Export the report open as a web page"),
         new("Ctrl+K", "Search projects, files and issues"),
-        new("Up / Down", "Scroll the page a few lines"),
+        new("Up / Down", "Scroll the page smoothly - hold to keep it moving"),
         new("Page Up / Page Down", "Scroll the page a screenful"),
         new("Home / End", "Go to the top or the bottom of the page"),
     ];

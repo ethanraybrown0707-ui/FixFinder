@@ -86,9 +86,19 @@ public static class FindingLayout
         if (finding.Kind == FindingKind.Syntax) return $"The compiler refused the code {Where(finding)}: {said}";
 
         return finding.CarriedOn
-            ? $"The program printed this{(Where(finding) is { Length: > 0 } where ? " " + where : "")}, and carried on: {said}"
-            : $"The program stopped {Where(finding)} with {said}";
+            ? $"The program printed this{(WhereItStopped(finding) is { Length: > 0 } where ? " " + where : "")}, and carried on: {said}"
+            : $"The program stopped {WhereItStopped(finding)} with {said}";
     }
+
+    /// <summary>
+    /// Where the run stopped: the line of the program's own its error names, when that is in the finding's file - a crash joined
+    /// with the finding for the line that made the value it stopped on stopped on a later line than that finding is on.
+    /// </summary>
+    private static string WhereItStopped(Finding finding) =>
+        finding is { InNotebook: null, Error: { } error } && LocalFixes.LocalFixContext.OwnFrame(error) is { Line: { } line, File: { } file } &&
+        string.Equals(System.IO.Path.GetFileName(file), System.IO.Path.GetFileName(finding.File), StringComparison.OrdinalIgnoreCase)
+            ? $"on line {line}"
+            : Where(finding);
 
     /// <summary>
     /// What this kind of mistake is, in general - the explanation without the part <see cref="Cause"/> already said, or

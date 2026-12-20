@@ -1851,10 +1851,12 @@ now, and **…**, a menu to open a file or choose a folder to analyse, export th
 of the last analysis or open Axiom's data folder. Every page is one click from every other. **Ctrl+K** goes to the
 search, which finds pages, programs analysed, the files of the folder last explored, actions and issues by their names;
 **Ctrl+O** opens a file to analyse, **Ctrl+R** analyses the program open again and **Ctrl+E** exports its report as a
-web page. On every page, and in the search-online window, **Up** and **Down** scroll three lines, **Page Up** and **Page
-Down** a screenful, and **Home** and **End** go to the top and the bottom, wherever the focus is - after a click on the
-menu, or on nothing, as much as inside the page - except in a text box, a list, a tree or a drop-down, which keep those
-keys for their caret or their choice.
+web page. On every page, and in the search-online window, **Up** and **Down** scroll 40 pixels a press - and, held down, 20
+more at each of Windows' key repeats, about 600 pixels a second at its usual rate - **Page Up** and **Page Down** a
+screenful, and **Home** and **End** go to the top and the bottom, wherever the focus is - after a click on the menu, or on
+nothing, as much as inside the page - except in a text box, a list, a tree or a drop-down, which keep those keys for their
+caret or their choice. Each glides there rather than jumping, unless **Animation effects** is switched off in Windows'
+settings, and stops where it is at a turn of the mouse wheel, a click or any other key.
 
 - **Overview** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
   **Paste code** - beside the **Analysis mode**. Under them are the average health, the issues and the recommended
