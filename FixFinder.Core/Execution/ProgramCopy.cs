@@ -134,6 +134,28 @@ public static class ProgramCopy
 
     public static bool TryCopyWhole(string root, string destination)
     {
+        var (files, tooLarge) = FilesToCopy(root);
+        if (tooLarge is not null) return false;
+
+        foreach (var file in files)
+        {
+            var target = Path.Combine(destination, Path.GetRelativePath(root, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+            File.Copy(file, target, overwrite: true);
+        }
+
+        if (Directory.EnumerateFiles(root, "*.csproj").Any()) KeepDotnetSdkChoice(root, destination);
+
+        Remember(destination, root);
+        return true;
+    }
+
+    /// <summary>Why a folder is too large to be copied whole, in words, or null when it is not.</summary>
+    public static string? TooLargeToCopy(string root) => FilesToCopy(root).TooLarge;
+
+    /// <summary>The files a whole copy of a folder takes, or why it takes none: more than <see cref="MostFiles"/> files, or <see cref="MostBytes"/> bytes.</summary>
+    private static (List<string> Files, string? TooLarge) FilesToCopy(string root)
+    {
         var files = new List<string>();
         var pending = new Stack<string>([root]);
         long bytes = 0;
@@ -149,21 +171,12 @@ public static class ProgramCopy
             {
                 files.Add(file);
                 bytes += new FileInfo(file).Length;
-                if (files.Count > MostFiles || bytes > MostBytes) return false;
+                if (files.Count > MostFiles) return ([], $"{Path.GetFileName(root)} holds more than {MostFiles} files, more than Axiom copies to run in");
+                if (bytes > MostBytes) return ([], $"{Path.GetFileName(root)} holds more than {MostBytes / (1024 * 1024)} MB, more than Axiom copies to run in");
             }
         }
 
-        foreach (var file in files)
-        {
-            var target = Path.Combine(destination, Path.GetRelativePath(root, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
-        }
-
-        if (Directory.EnumerateFiles(root, "*.csproj").Any()) KeepDotnetSdkChoice(root, destination);
-
-        Remember(destination, root);
-        return true;
+        return (files, null);
     }
 
     /// <summary>

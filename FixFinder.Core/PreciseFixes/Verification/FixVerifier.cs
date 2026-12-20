@@ -313,7 +313,7 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
     private async Task<FixVerificationRecord> ExistingTestsAsync(FixVerificationRecord record, IReadOnlyList<ChangedFile> files, CancellationToken cancellationToken)
     {
         var root = ProgramCopy.RootOf(inputs.RunFrom ?? files[0].Source.Path);
-        var testFiles = ProgramTests.Of(root, [.. files.Select(file => file.Source.Path)]);
+        var testFiles = ProgramTests.Of(ProgramTests.SearchRootOf(root), [.. files.Select(file => file.Source.Path)]);
         if (testFiles.Count == 0)
             return record.With(FixStage.ExistingTests, VerificationStatus.NotRun, $"no file of tests Axiom can run uses {Names(files)}");
         if (inputs.CodeOnly) return record.With(FixStage.ExistingTests, VerificationStatus.NotRun, "a check of the code alone runs nothing");
@@ -322,7 +322,7 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
         var changed = files.Select(file => (file.Source.Path, file.Source.Render(file.Changed))).ToList();
         var compared = new List<TestComparison>();
         foreach (var testFile in testFiles)
-            compared.Add(await ProgramTests.CompareAsync(root, testFile, changed, TestRunTimeout, _testsAsItIs, cancellationToken));
+            compared.Add(await ProgramTests.CompareAsync(ProgramTests.RunRootOf(testFile, root), testFile, changed, TestRunTimeout, _testsAsItIs, cancellationToken));
 
         var said = string.Join("; ", compared.Select(comparison => comparison.Said));
         var status = compared.Any(comparison => comparison.Status == VerificationStatus.Failed) ? VerificationStatus.Failed

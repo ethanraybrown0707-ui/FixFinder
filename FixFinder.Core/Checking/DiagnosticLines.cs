@@ -134,6 +134,7 @@ public static class DiagnosticLines
                 cwe = finding.Weakness is { } weakness ? $"CWE-{weakness.Id}" : null,
                 restsOn = register is null ? null : Reporting.FindingText.RestsOn(register, finding),
                 evidence = register?.CitedBy(finding).Select(seen => new { id = seen.Id, source = seen.Source, said = seen.Said, against = seen.Against }),
+                fixEngine = finding.Precise is { } precise ? Reporting.ReportPage.PreciseFixElement(precise) : (JsonElement?)null,
             };
         }), Engine.JsonOptions.Default);
 

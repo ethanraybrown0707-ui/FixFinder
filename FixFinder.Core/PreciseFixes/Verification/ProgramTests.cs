@@ -32,6 +32,16 @@ public static partial class ProgramTests
         "node_modules", ".git", ".venv", "venv", "env", "__pycache__", "build", "target", "bin", "obj", "dist", ".idea", ".vs", ".gradle", "site-packages",
     };
 
+    /// <summary>How many folders above the program's own are looked through for the project's own folder.</summary>
+    private const int MostFoldersUp = 3;
+
+    /// <summary>What marks a project's own folder: its tests may be in a folder beside the program's, such as tests/ beside src/.</summary>
+    private static readonly string[] ProjectMarkers =
+    [
+        ".git", ".idea", ".vscode", "pyproject.toml", "setup.py", "setup.cfg", "requirements.txt", "Pipfile", "tox.ini", "pytest.ini", "conftest.py",
+        "package.json", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
+    ];
+
     [GeneratedRegex(@"^\s*(?:from\s+(?:[\w.]*\.)?(?<module>\w+)\s+import\b|import\s+(?<modules>[\w.]+(?:\s*,\s*[\w.]+)*))", RegexOptions.Multiline)]
     private static partial Regex PythonImport();
 
@@ -60,6 +70,26 @@ public static partial class ProgramTests
 
         return [.. found.OrderBy(file => file.Count(character => character is '\\' or '/')).ThenBy(file => file, StringComparer.OrdinalIgnoreCase).Take(MostTestFiles)];
     }
+
+    /// <summary>
+    /// Where a program's tests are looked for: the nearest folder at or above the program's own, at most
+    /// <see cref="MostFoldersUp"/> up, that marks a project - so tests/ beside src/ is found - or the program's own
+    /// folder when none does, so a lone program's tests are never looked for across the folders around it.
+    /// </summary>
+    public static string SearchRootOf(string programRoot)
+    {
+        var folder = new DirectoryInfo(Path.GetFullPath(programRoot));
+        for (var up = 0; up <= MostFoldersUp && folder is not null; up++, folder = folder.Parent)
+        {
+            if (ProjectMarkers.Any(marker => Path.Exists(Path.Combine(folder.FullName, marker)))) return folder.FullName;
+        }
+
+        return Path.GetFullPath(programRoot);
+    }
+
+    /// <summary>The folder a file of tests is run in a copy of: the innermost one holding the folder it runs from and the program's.</summary>
+    public static string RunRootOf(string testFile, string programRoot) =>
+        ProgramCopy.FolderHoldingAll([ProgramCopy.RootOf(testFile), programRoot]);
 
     /// <summary>Whether a file is one of the tests Axiom can run: a unittest or pytest file, a JUnit class, or Node's tests.</summary>
     public static bool IsTestFile(string file) => Path.GetExtension(file).ToLowerInvariant() switch
@@ -113,8 +143,22 @@ public static partial class ProgramTests
     {
         var name = Path.GetFileName(testFile);
         var before = await asItIs.GetOrAdd(testFile, _ => RunAsync(root, testFile, [], perRun, cancellationToken));
-        if (before is null) return NotRun(testFile, $"the tests in {name} could not be run in a copy of the program as it is");
-        if (before.TimedOut) return NotSettled(testFile, $"the tests in {name} were still running after {perRun.TotalSeconds:0} seconds in a copy as it is");
+        if (before is null)
+            return NotRun(testFile, ProgramCopy.TooLargeToCopy(root) is { } tooLarge
+                ? $"the tests in {name} were not run: {tooLarge}"
+                : $"the tests in {name} could not be run in a copy of the program as it is");
+        if (before.TimedOut)
+        {
+            // Every test passing with the change cannot have broken one that passed without it, so that much is settled.
+            var withChange = await RunAsync(root, testFile, changed, perRun, cancellationToken);
+            var stillRunning = $"the tests in {name} were still running after {perRun.TotalSeconds:0} seconds in a copy as it is";
+            if (withChange is not { TimedOut: false, BuildFailed: false, Results.Count: > 0 } || withChange.Results.Any(test => test.Status != "SUCCESSFUL"))
+                return NotSettled(testFile, stillRunning);
+            var passedWithChange = Ids(withChange.Results, "SUCCESSFUL").Count;
+            return new TestComparison(testFile, 0, 0, passedWithChange, 0, [], [], VerificationStatus.Passed,
+                $"{stillRunning}; with the change all {Count(passedWithChange, "test")} passed");
+        }
+
         if (before.Results.Count == 0) return NotRun(testFile, $"running {name} in a copy as it is reported no tests Axiom could read");
 
         var after = await RunAsync(root, testFile, changed, perRun, cancellationToken);
@@ -136,6 +180,12 @@ public static partial class ProgramTests
         if (broken.Count > 0)
             return new TestComparison(testFile, passedBefore.Count, failedBefore.Count, passedAfter.Count, failedAfter.Count, broken, mended, VerificationStatus.Failed,
                 $"{counts} - {Count(broken.Count, "test")} that passed no longer {(broken.Count == 1 ? "does" : "do")}: {string.Join(", ", broken.Take(3).Select(Shown))}");
+
+        // Tests still failing with the change break nothing that passed, but they are not met either: they do not settle it.
+        if (failedAfter.Count > 0)
+            return new TestComparison(testFile, passedBefore.Count, failedBefore.Count, passedAfter.Count, failedAfter.Count, broken, mended, VerificationStatus.Inconclusive,
+                counts + (mended.Count > 0 ? $" - {Count(mended.Count, "test")} that failed now {(mended.Count == 1 ? "passes" : "pass")}," : " -") +
+                $" but {Count(failedAfter.Count, "test")} still {(failedAfter.Count == 1 ? "fails" : "fail")}: {string.Join(", ", failedAfter.Order(StringComparer.Ordinal).Take(3).Select(Shown))}");
 
         return new TestComparison(testFile, passedBefore.Count, failedBefore.Count, passedAfter.Count, failedAfter.Count, broken, mended, VerificationStatus.Passed,
             counts + (mended.Count > 0 ? $" - {Count(mended.Count, "test")} that failed now {(mended.Count == 1 ? "passes" : "pass")}" : " - no test that passed fails"));

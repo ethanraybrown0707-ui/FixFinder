@@ -491,6 +491,107 @@ public class PreciseFixEngineTests : IDisposable
         Assert.Equal([tests], ProgramTests.Of(_temp.Path, [stats]));
     }
 
+    [Fact]
+    public void TestsInAFolderBesideTheProgramsAreFoundFromTheProjectsFolder()
+    {
+        Write("pyproject.toml", "[project]\nname = \"shop\"\n");
+        var basket = Write(Path.Combine("src", "basket.py"), "def total(prices):\n    return sum(prices)\n");
+        var tests = Write(Path.Combine("tests", "test_basket.py"), "import unittest\nfrom src.basket import total\n\n\nclass TotalTests(unittest.TestCase):\n    def test_total(self):\n        self.assertEqual(total([1, 2]), 3)\n");
+        var programFolder = Path.GetDirectoryName(basket)!;
+
+        Assert.Empty(ProgramTests.Of(programFolder, [basket]));
+        Assert.Equal(_temp.Path, ProgramTests.SearchRootOf(programFolder));
+        Assert.Equal([tests], ProgramTests.Of(ProgramTests.SearchRootOf(programFolder), [basket]));
+        Assert.Equal(_temp.Path, ProgramTests.RunRootOf(tests, programFolder));
+    }
+
+    [Fact]
+    public void ALoneProgramsTestsAreLookedForOnlyInItsOwnFolder()
+    {
+        var marks = Write(Path.Combine("week3", "marks.py"), "def best(marks):\n    return max(marks)\n");
+
+        Assert.Equal(Path.GetDirectoryName(marks), ProgramTests.SearchRootOf(Path.GetDirectoryName(marks)!));
+    }
+
+    [Fact]
+    public void AFolderTooLargeToCopySaysWhy()
+    {
+        var small = Path.Combine(_temp.Path, "small");
+        var large = Path.Combine(_temp.Path, "large");
+        Write(Path.Combine("small", "a.py"), "print(1)\n");
+        for (var fileNumber = 0; fileNumber <= ProgramCopy.MostFiles; fileNumber++) Write(Path.Combine("large", $"part{fileNumber}.txt"), "x");
+
+        Assert.Null(ProgramCopy.TooLargeToCopy(small));
+        Assert.Equal($"large holds more than {ProgramCopy.MostFiles} files, more than Axiom copies to run in", ProgramCopy.TooLargeToCopy(large));
+    }
+
+    private const string CalculatorTests =
+        "import unittest\nimport calc\n\n\nclass CalcTests(unittest.TestCase):\n    def test_add(self):\n        self.assertEqual(calc.add(2, 3), 5)\n\n" +
+        "    def test_mul(self):\n        self.assertEqual(calc.mul(2, 3), 6)\n";
+
+    /// <summary>Compares the calculator's tests as it is and with calc.py written as given, once, with its own record of the run as it is.</summary>
+    private async Task<TestComparison> CompareCalculator(string calculatorAsItIs, string calculatorWithFix, int secondsPerRun = 20)
+    {
+        var calc = Write("calc.py", calculatorAsItIs);
+        var tests = Write("test_calc.py", CalculatorTests);
+        return await ProgramTests.CompareAsync(_temp.Path, tests, [(calc, Encoding.UTF8.GetBytes(calculatorWithFix))], TimeSpan.FromSeconds(secondsPerRun),
+            new System.Collections.Concurrent.ConcurrentDictionary<string, Task<ProgramTests.TestRunSeen?>>(), CancellationToken.None);
+    }
+
+    [Fact]
+    public async Task TestsThatStillFailWithTheFixDoNotSettleIt()
+    {
+        if (PythonFrontend.FindInterpreter() is null) return;
+
+        var comparison = await CompareCalculator(
+            "def add(a, b):\n    return a - b\n\n\ndef mul(a, b):\n    return a + b\n",
+            "def add(a, b):\n    return a + b\n\n\ndef mul(a, b):\n    return a + b\n");
+
+        Assert.Equal(VerificationStatus.Inconclusive, comparison.Status);
+        Assert.Equal((0, 2, 1, 1), (comparison.PassedBefore, comparison.FailedBefore, comparison.PassedAfter, comparison.FailedAfter));
+        Assert.Contains("1 test that failed now passes, but 1 test still fails", comparison.Said);
+    }
+
+    [Fact]
+    public async Task TestsThatAllPassWithTheFixSettleIt()
+    {
+        if (PythonFrontend.FindInterpreter() is null) return;
+
+        var comparison = await CompareCalculator(
+            "def add(a, b):\n    return a - b\n\n\ndef mul(a, b):\n    return a * b\n",
+            "def add(a, b):\n    return a + b\n\n\ndef mul(a, b):\n    return a * b\n");
+
+        Assert.Equal(VerificationStatus.Passed, comparison.Status);
+        Assert.Equal((1, 1, 2, 0), (comparison.PassedBefore, comparison.FailedBefore, comparison.PassedAfter, comparison.FailedAfter));
+    }
+
+    [Fact]
+    public async Task TestsThatNeverEndAsItIsAreSettledWhenEveryTestPassesWithTheFix()
+    {
+        if (PythonFrontend.FindInterpreter() is null) return;
+
+        var comparison = await CompareCalculator(
+            "def add(a, b):\n    while True:\n        pass\n\n\ndef mul(a, b):\n    return a * b\n",
+            "def add(a, b):\n    return a + b\n\n\ndef mul(a, b):\n    return a * b\n",
+            secondsPerRun: 8);
+
+        Assert.Equal(VerificationStatus.Passed, comparison.Status);
+        Assert.Contains("were still running after 8 seconds in a copy as it is; with the change all 2 tests passed", comparison.Said);
+    }
+
+    [Fact]
+    public async Task TestsThatNeverEndAsItIsAndStillFailWithTheFixAreNotSettled()
+    {
+        if (PythonFrontend.FindInterpreter() is null) return;
+
+        var comparison = await CompareCalculator(
+            "def add(a, b):\n    while True:\n        pass\n\n\ndef mul(a, b):\n    return a + b\n",
+            "def add(a, b):\n    return a + b\n\n\ndef mul(a, b):\n    return a + b\n",
+            secondsPerRun: 8);
+
+        Assert.Equal(VerificationStatus.Inconclusive, comparison.Status);
+    }
+
     // ---- The division guard, in each language ----
 
     /// <summary>The guard's change to the line the analysis reported, as the line reads with it, and the candidate.</summary>
@@ -639,6 +740,49 @@ public class PreciseFixEngineTests : IDisposable
         Assert.Equal(Confidence.Possible, certainty.Level);
         Assert.EndsWith("but the reason", certainty.Because, StringComparison.Ordinal);
         Assert.NotNull(OneClickFix.WhyNot(finding));
+    }
+
+    /// <summary>The finding with the fix engine's one candidate made its own fix, checked by the stages given, and its own check's steps.</summary>
+    private Finding OwnFixChecked(FixVerificationRecord record, params VerificationStep[] ownSteps)
+    {
+        var path = Write("mean.py", "def mean(total, count):\n    return total / count\n");
+        var finding = WithPrecise(path, FixStatus.VerifiedAgainstAvailableRequirements, record);
+        var own = finding.Precise!.Candidates[0] with { IsTheFindingsOwn = true };
+        return finding with { Precise = finding.Precise with { Candidates = [own] }, Fix = own.Candidate.Main, Verified = new Verification { Steps = ownSteps } };
+    }
+
+    [Fact]
+    public void TheProgramsOwnTestsAllPassingWithTheFixMakeItLikely()
+    {
+        var finding = OwnFixChecked(
+            Stages((FixStage.Compiles, VerificationStatus.Passed), (FixStage.ExistingTests, VerificationStatus.Passed)),
+            new VerificationStep(VerificationStage.Compiled, StageResult.Passed, "builds"));
+
+        var certainty = FindingLayout.FixConfidence(finding)!;
+        Assert.Equal(Confidence.Likely, certainty.Level);
+        Assert.Equal("a copy with the change ran the program's own tests, and none failed", certainty.Because);
+    }
+
+    [Theory]
+    [InlineData(VerificationStatus.Inconclusive)]
+    [InlineData(VerificationStatus.NotRun)]
+    public void TheProgramsOwnTestsNotAllPassingLeaveTheFixAsItsOwnCheckSaid(VerificationStatus testsStatus)
+    {
+        var finding = OwnFixChecked(
+            Stages((FixStage.Compiles, VerificationStatus.Passed), (FixStage.ExistingTests, testsStatus)),
+            new VerificationStep(VerificationStage.Compiled, StageResult.Passed, "builds"));
+
+        Assert.Equal(new FixCertainty(Confidence.Possible, "a copy with the change builds, but was not run"), FindingLayout.FixConfidence(finding));
+    }
+
+    [Fact]
+    public void AFixThatDidNotBuildIsNotMadeLikelyByTheTests()
+    {
+        var finding = OwnFixChecked(
+            Stages((FixStage.ExistingTests, VerificationStatus.Passed)),
+            new VerificationStep(VerificationStage.Compiled, StageResult.Failed, "did not build"));
+
+        Assert.Equal(Confidence.Possible, FindingLayout.FixConfidence(finding)!.Level);
     }
 
     // ---- The whole way through ----

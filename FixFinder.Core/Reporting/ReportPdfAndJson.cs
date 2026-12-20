@@ -331,6 +331,21 @@ public sealed partial record ReportPage
         json.WriteEndObject();
     }
 
+    /// <summary>What the fix engine found for a finding, as the saved report's JSON says it, for the command line's JSON to hold as it is.</summary>
+    public static JsonElement PreciseFixElement(PreciseFixes.PreciseFix precise)
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            WritePreciseFix(json, precise);
+            json.WriteEndObject();
+        }
+
+        using var written = JsonDocument.Parse(buffer.ToArray());
+        return written.RootElement.GetProperty("fixEngine").Clone();
+    }
+
     /// <summary>
     /// What the fix engine found for a finding: what found it and its stable id, and every fix considered - the best first - with
     /// what proposed it, its status and why, what it assumes, its exact changes and every stage that checked it.

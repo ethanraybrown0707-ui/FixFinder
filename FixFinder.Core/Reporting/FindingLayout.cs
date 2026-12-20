@@ -148,6 +148,13 @@ public static class FindingLayout
             },
         };
 
+        // The fix engine running the program's own tests on a copy with the change, every one of them passing, is a run of it
+        // too - and more of one than going to the end - where nothing else ran it or built it and failed.
+        if (verified.ResultOf(VerificationStage.MatchedExpectedOutput) is null && verified.ResultOf(VerificationStage.Ran) is null &&
+            verified.ResultOf(VerificationStage.Compiled) != StageResult.Failed &&
+            PreciseFixes.PreciseFixShown.Shown(finding)?.Verification.StatusOf(PreciseFixes.Verification.FixStage.ExistingTests) == PreciseFixes.Verification.VerificationStatus.Passed)
+            certainty = new FixCertainty(Confidence.Likely, "a copy with the change ran the program's own tests, and none failed");
+
         // A change that only stops the failure is never more than possible, however well it ran: what should happen instead
         // is the program writer's to decide. Nor is one for a failure a run given every value it was worked out for did not
         // show: the code as it is went to its end with them too.

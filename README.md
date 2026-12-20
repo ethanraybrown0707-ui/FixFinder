@@ -2006,7 +2006,14 @@ exact change, takes each through the same checks, and ranks them:
    - *Problem no longer found* - a copy of the program with the change run again, for a failure; for a problem found by
      reading the code, the same checks reading the changed file.
    - *Program's own tests* - up to 2 test files that use the changed file, run before and after; a test that passed
-     before and fails after, or tests that no longer build, fail the fix. Axiom never changes a test to make it pass.
+     before and fails after, or tests that no longer build, fail the fix. Tests that still fail with the change leave
+     this stage inconclusive: they break nothing, but they are not met. When the tests never finish as the program is,
+     the stage passes only if every test passes with the change. The tests are looked for from the project's folder -
+     the nearest folder at most 3 above the program's that holds a `.git`, `pyproject.toml`, `conftest.py`,
+     `package.json`, `pom.xml` or another project file - so `tests/` beside `src/` is found; a program in no project is
+     looked at only in its own folder. Each file of tests is run in a copy of the folder that holds both it and the
+     program, and a folder of more than 300 files or 50 MB is not copied - the stage says so. Axiom never changes a test
+     to make it pass.
    - *Axiom's own tests* - for a recognised algorithm, the inputs Axiom gives it run again.
    - *Breaking inputs run again* - in Python, up to 3 calls that broke the function called again with the change made.
    - *Contracts and asserts* - the function's stated properties proved again with the change made.
@@ -3958,7 +3965,7 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 |---|---|
 | `--format msbuild` | The default. The format Visual Studio and Rider use, and the one VS Code's built-in `$msCompile` reads - checked against that matcher's pattern, copied from VS Code's source, in `CommandLineTests`. |
 | `--format gcc` | `file:line:column: error: message`, for tools that expect gcc's form, Eclipse among them. A suggestion is a `note`, since gcc's form has no word for it. |
-| `--format json` | Everything each finding says, for another program to use. |
+| `--format json` | Everything each finding says, for another program to use - with `fixEngine`, every fix considered, its exact changes and each stage that checked it, as the saved JSON report has them. |
 | `--expect` | What the program should print, so a program that runs but gives the wrong answer is caught too. |
 | `--html` | A file to save the whole report in as a web page as well, as **Save report…** saves it. |
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
