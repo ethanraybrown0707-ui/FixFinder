@@ -49,6 +49,11 @@ public static class CommandLine
                                       deep runs 4 times as many failing inputs and fixes as
                                       standard (default: your setting, else standard)
 
+        usage: axiom --fix-rules
+
+          lists the rules Axiom works fixes out with: how many read each language and
+          each kind of mistake, and the fix engine's own rules with what each answers
+
         At standard or deep, the program is compiled and run, exactly as the Axiom window does it.
         Exit code: 0 nothing wrong, 1 at least one error, 2 it could not be checked.
         """;
@@ -56,6 +61,12 @@ public static class CommandLine
     public static async Task<int> RunAsync(
         IReadOnlyList<string> args, TextWriter output, TextWriter errors, CancellationToken cancellationToken = default)
     {
+        if (args.Count == 1 && args[0] == "--fix-rules")
+        {
+            foreach (var line in FixRulesSaid()) await output.WriteLineAsync(line);
+            return NothingWrong;
+        }
+
         if (Read(args) is not { } asked)
         {
             await errors.WriteLineAsync(Usage);
@@ -150,8 +161,14 @@ public static class CommandLine
         foreach (var seen in register.Observations) await errors.WriteLineAsync($"evidence: {Reporting.FindingText.Observed(seen)}");
         foreach (var finding in report.Findings)
         {
+            var place = $"{Path.GetFileName(finding.File)}:{finding.Line}";
             foreach (var brought in Reporting.FindingText.WhatTheFixBrings(finding))
-                await errors.WriteLineAsync($"fix brings: {Path.GetFileName(finding.File)}:{finding.Line}: {brought}");
+                await errors.WriteLineAsync($"fix brings: {place}: {brought}");
+            if (Reporting.FindingLayout.FixStatus(finding) is { } fixStatus) await errors.WriteLineAsync($"fix status: {place}: {fixStatus}");
+            foreach (var stage in Reporting.FindingLayout.HowTheFixWasChecked(finding))
+                await errors.WriteLineAsync($"fix check: {place}: {Reporting.FindingText.Mark(stage.Mark)} {stage.Text}");
+            foreach (var assumption in Reporting.FindingLayout.FixAssumptions(finding)) await errors.WriteLineAsync($"fix assumes: {place}: {assumption}");
+            foreach (var other in Reporting.FindingLayout.OtherFixesConsidered(finding)) await errors.WriteLineAsync($"other fix: {place}: {other}");
         }
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
         await errors.WriteLineAsync($"logic:  {report.LogicSummary}");
@@ -221,6 +238,37 @@ public static class CommandLine
             await errors.WriteLineAsync($"axiom: the report could not be saved to {path}: {ex.Message}");
             return false;
         }
+    }
+
+    /// <summary>
+    /// The catalogue of the rules Axiom works fixes out with, as `axiom --fix-rules` prints it: how many there are, how many
+    /// read each language and each kind of mistake, and each of the fix engine's own rules with what it answers.
+    /// </summary>
+    public static IReadOnlyList<string> FixRulesSaid()
+    {
+        var catalogue = PreciseFixes.Rules.FixRuleRegistry.Catalogue;
+        var lines = new List<string>
+        {
+            $"{catalogue.Count} rules: {catalogue.Count(entry => entry.Kind == "error rule")} that read an error, " +
+            $"{catalogue.Count(entry => entry.Kind == "logic check")} logic checks that recognise a mistake in the code, and " +
+            $"{catalogue.Count(entry => entry.Kind == "fix-engine rule")} of the fix engine's own.",
+            "",
+            "By language (a rule can read more than one):",
+        };
+        lines.AddRange(PreciseFixes.Rules.FixRuleRegistry.CountByLanguage().Select(language => $"  {language.Language,-12} {language.Rules}"));
+        lines.Add("");
+        lines.Add("By kind of mistake, read from the words in each rule's name:");
+        lines.AddRange(PreciseFixes.Rules.FixRuleRegistry.CountByCategory().Select(category => $"  {category.Category,-12} {category.Rules}"));
+        lines.Add("");
+        lines.Add("The fix engine's own rules:");
+        foreach (var rule in PreciseFixes.Rules.FixRuleRegistry.PreciseRules)
+        {
+            var metadata = rule.Metadata;
+            lines.Add($"  {metadata.RuleId}: answers {string.Join(", ", metadata.Answers)} in {string.Join(", ", metadata.Languages.Order(StringComparer.Ordinal))}");
+            lines.Add($"    checked by: {metadata.Validation}");
+        }
+
+        return lines;
     }
 
     /// <summary>"2 files, 140 lines, 3 classes, 12 functions" - the classes and functions left out where they were not counted.</summary>

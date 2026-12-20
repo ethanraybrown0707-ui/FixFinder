@@ -20,7 +20,14 @@ public static class OneClickFix
     public const int MostLines = 3;
 
     /// <summary>A fix written into its file: where, and where the file as it was is kept.</summary>
-    public sealed record Applied(string File, int Line, string KeptAt);
+    public sealed record Applied(string File, int Line, string KeptAt)
+    {
+        /// <summary>What was written, kept so the fix can be undone; null when it could not be written down.</summary>
+        public PreciseFixes.Patching.PatchJournal? Journal { get; init; }
+
+        /// <summary>Whether the file had changed since the check, and the change was found again by the code round it.</summary>
+        public bool FoundAgain { get; init; }
+    }
 
     /// <summary>
     /// Why the finding's fix cannot be applied with one click, in words for the person; null when it can. FixFinder is
@@ -35,6 +42,8 @@ public static class OneClickFix
         if (FindingLayout.FixConfidence(finding) is not { Level: Confidence.Certain })
             return "Axiom is not certain its fix solves it: it is, only when a copy of the program with the fix prints what you said the program should print.";
         if (fix.RemoveCount > MostLines || fix.NewLines.Count > MostLines) return $"Its change is more than {MostLines} lines.";
+        if (PreciseFixes.PreciseFixShown.Shown(finding) is { IsTheFindingsOwn: true, Status: PreciseFixes.Ranking.FixStatus.Rejected } rejected)
+            return $"Axiom's checks of the fix rejected it: {rejected.StatusBecause}.";
         if (!File.Exists(fix.File)) return "Its file is not there to change.";
         return null;
     }
@@ -52,33 +61,36 @@ public static class OneClickFix
         if (WhyNot(finding) is { } refused) return (null, refused);
         var fix = finding.Fix!;
 
-        if (File.GetLastWriteTimeUtc(fix.File) > checkedAt.ToUniversalTime())
-            return (null, "The file has been changed since it was checked, so the lines this fix was worked out from may have moved. Check it again first.");
-
-        if (SourceFile.Read(fix.File) is not { } source || fix.ApplyTo(source) is not { } changed)
-            return (null, "The file could not be read as it was when it was checked.");
-
-        string? keptAt = null;
-        try
+        // The exact change worked out when the program was checked, when the fix engine made one: it is found again in the
+        // file by the code round it, even when lines above it have moved since. Without one, the file must be as it was.
+        var patch = PreciseFixes.PreciseFixShown.Shown(finding) is { IsTheFindingsOwn: true, Candidate.Patch: { } made } ? made : null;
+        if (patch is null)
         {
-            Directory.CreateDirectory(keepIn);
+            if (File.GetLastWriteTimeUtc(fix.File) > checkedAt.ToUniversalTime())
+                return (null, "The file has been changed since it was checked, so the lines this fix was worked out from may have moved. Check it again first.");
 
-            // A second fix to the same file in the same second is kept beside the first, never over it.
-            var stamp = $"{DateTime.Now:yyyy-MM-dd-HHmmss}-{Path.GetFileName(fix.File)}";
-            var keepAt = Path.Combine(keepIn, stamp);
-            for (var again = 2; File.Exists(keepAt); again++) keepAt = Path.Combine(keepIn, $"{again}-{stamp}");
+            if (SourceFile.Read(fix.File) is not { } source || fix.ApplyTo(source) is null ||
+                PreciseFixes.Transformations.SourceEdits.PatchOf([(fix, source)], "reading the file's lines") is not { } fromNow)
+                return (null, "The file could not be read as it was when it was checked.");
+            patch = fromNow;
+        }
 
-            File.Copy(fix.File, keepAt);
-            keptAt = keepAt;
-            File.WriteAllBytes(fix.File, source.Render(changed));
-            return (new Applied(fix.File, fix.StartLine, keptAt), null);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            // Once the file as it was is kept, a write that stopped part way has it to go back to, so where it is is said.
-            return (null, keptAt is null
-                ? $"The file could not be written: {ex.Message}"
-                : $"The file could not be written: {ex.Message} The file as it was is kept at {keptAt}.");
-        }
+        // Written as one change: the file as it was is kept first, and the file is written beside itself and moved over itself.
+        var outcome = PreciseFixes.Patching.PatchTransaction.Apply(patch, fix.Title, keepIn);
+        if (outcome.Done is not { } journal) return (null, outcome.WhyNot);
+
+        var keptAt = journal.Files.FirstOrDefault(file => string.Equals(file.File, Path.GetFullPath(fix.File), StringComparison.OrdinalIgnoreCase))?.KeptAt ?? journal.Files[0].KeptAt;
+        return (new Applied(fix.File, fix.StartLine, keptAt) { Journal = journal, FoundAgain = outcome.ChangedSinceChecked.Count > 0 }, null);
+    }
+
+    /// <summary>
+    /// Undoes the last fix applied from the window: every file it wrote put back as it was, only when each is still as the
+    /// fix left it. Null, with why, when it is not undone.
+    /// </summary>
+    public static (PreciseFixes.Patching.PatchJournal? Undone, string? WhyNot) UndoLast(string keepIn)
+    {
+        if (PreciseFixes.Patching.PatchTransaction.LastApplied(keepIn) is not { } last) return (null, "No fix applied from Axiom is left to undo.");
+        var outcome = PreciseFixes.Patching.PatchTransaction.Undo(last, keepIn);
+        return (outcome.Done, outcome.WhyNot);
     }
 }

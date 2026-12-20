@@ -61,8 +61,12 @@ project's libraries writes, when you turn that on.
    without the error is only likely, as the program may still go wrong after it - and that takes out 3 lines or fewer
    and puts in 3 or fewer. Not for pasted code or a notebook, nor for a change that only stops the failure.
    The file is written as the copy that worked was, with its own line endings; first, the file as it was is kept in
-   Axiom's data folder, under `backups\fixes`, and a file changed since the check began is left alone. The program
-   is then checked again, and the notes say what was applied and where the old file is kept. Under it, the idea
+   Axiom's data folder, under `backups\fixes`. Where the fix engine made the exact change when the program was checked,
+   a file changed since then is still fixed if the change's own code is found again round it - moved by lines added
+   above, say - and otherwise left alone; without one, a file changed since the check began is left alone. The program
+   is then checked again, and the notes say what was applied and where the old file is kept. **Undo last fix**, beside
+   **Copy report**, puts every file the last applied fix wrote back as it was - only while each is still as the fix
+   left it - and checks the program again. Under it, the idea
    behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, what
    calls the function it is in, how the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow,
    and in the official Python, Microsoft and Java documentation, and **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
@@ -1932,6 +1936,9 @@ settings, and stops where it is at a turn of the mouse wheel, a click or any oth
 | **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
 | **Most likely fix** | What to change. Where a run traced the value a program stopped on, and the only change worked out makes the line skip that value, this is what the trace says to decide instead. |
 | **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
+| **How this fix was checked** | For a finding whose fix the fix engine took through its checks: the fix's status, and each stage with its mark - ✓ passed, ✗ failed, ? inconclusive, – not run - and what was done at it. See [How a fix is checked](#how-a-fix-is-checked). |
+| **What this fix assumes** | What has to be true for the fix to be right that Axiom cannot check - for a guard against dividing by 0, that 0 is what the line should give then. |
+| **Other fixes considered** | The other changes the fix engine worked out for the finding, each with its status and why. |
 | **Why Axiom thinks this** | What it saw, a line each, marked ✓ or ✕: what the run that traced the value recorded, or what stands behind the finding; what goes against it - a call given every value it was worked out to fail with that went to its end; then how each stage of trying the fix went. Under it, the ids of the evidence it rests on, from the check's Evidence. |
 | **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust, C and PowerShell the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Elixir as its `inspect` writes it, `%{name: "Ada", age: 36}`; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug; in Scala as its own `toString` writes it, `List(40, 55)` or `Map(Ada -> a)`, with text in quotes and an array as its items, `Array(3, 4, 5)`; in C as a whole number, a number with a point, a letter or text in quotes, true or false, or an address - NULL when it is one - with a struct, or a type the file names for itself, not shown; and in PowerShell as JSON on one line, as `ConvertTo-Json -Compress` writes it, `{"Ada":"a"}`. In a saved report, each variable is a fold to open. |
 | **What this kind of mistake is** | Under **Learn more**: the explanation for someone new to programming, with the idea behind it spelled out in plain words - after what happened in this program, never before it. |
@@ -1977,6 +1984,66 @@ complexity changed and no new problem was found. This is read again even
 when nothing else was found in the file, and a fix after which the file reads less well is said to have been compared
 for nothing. The V14 plan's gains in reliability, maintainability, scalability and architecture, its hours, its return
 on investment and its fix priority have nothing Axiom could measure them by, so they are not given.
+
+### How a fix is checked
+
+Every fix Axiom shows is worked out by a rule, by the language's own compiler or by trying changes; none is guessed,
+and there is no AI in any of it. For the first findings in the order the report lists them - 3, or 12 in Deep - the
+**fix engine** gathers every fix there is for the finding - its own, and one from each of the fix engine's rules that
+answers it; for a Python finding with no fix of its own whose function was called with inputs that broke it, and where
+no fix passed, the small changes Axiom tries on the line, one at a time, until one lets those calls end - makes each an
+exact change, takes each through the same checks, and ranks them:
+
+1. **Exact change.** Each fix is written as the characters it replaces, where they start and end in the file, the text
+   it expects to find there and the file's hash when it was read. A change that would overlap another, or runs into a
+   line the file does not have, is refused. In Python, a change that would write a line mixing tabs and spaces in its
+   indentation, or indenting with tabs where the file indents with spaces or the other way round, is refused.
+2. **The checks.** Ten stages, each passed, failed, inconclusive or not run - never a percentage:
+   - *Patch applies* - the change fits the file as it is now.
+   - *Reads as its language* - Roslyn's parser for C#, counting syntax errors before and after; Axiom's own reader for
+     Python, Java, C, C++, JavaScript and Go, which must read as much of the file with the change as without it.
+   - *Builds* - the compiler on the changed file, as the fix's own check builds it.
+   - *Problem no longer found* - a copy of the program with the change run again, for a failure; for a problem found by
+     reading the code, the same checks reading the changed file.
+   - *Program's own tests* - up to 2 test files that use the changed file, run before and after; a test that passed
+     before and fails after, or tests that no longer build, fail the fix. Axiom never changes a test to make it pass.
+   - *Axiom's own tests* - for a recognised algorithm, the inputs Axiom gives it run again.
+   - *Breaking inputs run again* - in Python, up to 3 calls that broke the function called again with the change made.
+   - *Contracts and asserts* - the function's stated properties proved again with the change made.
+   - *Nothing new found* - no problem found with the change that was not found without it.
+   - *Prints what it should* - when you said what the program should print, a copy with the change run on your input.
+3. **The status.** Read off the stages, with what it rests on:
+   - **Verified against the available requirements** - the problem is gone, a check of what the program should do - its
+     tests, Axiom's own tests, contracts or the output you gave - passed, and nothing failed or was inconclusive. The
+     breaking inputs ending without the error is not one: it shows only that the problem is gone, not that what the
+     program gives instead is right.
+   - **Validated against the available checks** - the problem is gone and the change builds or reads, but nothing that
+     checks what the program should do could run, or not all of it passed.
+   - **Inconclusive** - whether the problem is gone could not be told.
+   - **Suggested** - the change only stops the failure, leaving what should happen instead to you; or what is printed
+     is still wrong; or it was not taken far enough to say more.
+   - **Rejected** - it does not fit the file, does not read or build, leaves the problem, breaks a test, still breaks
+     on an input, breaks a contract or brings a new problem. A rejected fix is never applied with one click.
+4. **The order.** By status, then how many checks of what the program should do passed, how few new problems, how often the rule's fixes
+   passed before on this computer (counted only while **Save analysis history** is on, kept in `fix-rules.json` in the
+   data folder, and shown only once a rule has been tried 3 times), how few lines and files it changes, and then which
+   way it was worked out, the finding's own fix first.
+
+A finding's own fix stays its fix; a fix from the fix engine is shown only for a finding that had none, and only when it
+reads and builds. The others are listed under **Other fixes considered**. Where a finding's fix renames one name a line
+reaches through a module or class - `helpers.avreage` to `helpers.average`, where the error said `helpers` has no
+`avreage` - the same rename in each of the program's other files of its language that write `helpers.avreage` in their
+code, not in a comment or a string, up to 10 files, is worked out as one further change across them all and checked as one; it is
+listed with the others, and not applied with one click. Each finding's evidence record lists what was examined: the
+function, the names it reads and writes, and which rules were consulted and which gave a fix.
+
+The fix engine's own rules are listed by `axiom --fix-rules`, with how many of Axiom's rules read each language and each
+kind of mistake. There is one so far: **precise-division-guard**, which answers a division a value that can be 0
+divides by - in Python, Java, C#, C, C++ and Go - with a guard written in the language's own way, `(total / count if
+count != 0 else 0)` in Python and `(count != 0 ? total / count : 0)` in the others, and in Go an `if count == 0 { return
+0 }` before the return, for a function that gives back one number. It assumes 0 is what the line should give then, and
+says so. Roslyn's own code fixes for C#, which come in a package Axiom does not have, are not used; C# fixes are read
+with Roslyn's parser only.
 
 ### Where a missing value came from
 
@@ -2369,7 +2436,8 @@ failure.
 ## What Axiom keeps on this computer
 
 Everything Axiom keeps on this computer - the history of checks, the failing inputs kept from them, the preferences,
-its builds, its cache, a saved sign-in and each file as it was before **Apply this fix** changed it - is in
+its builds, its cache, a saved sign-in, each file as it was before **Apply this fix** changed it with a record of what
+each fix wrote, for **Undo last fix**, and how each fix rule's fixes did in earlier checks - is in
 `%LOCALAPPDATA%\Axiom`, or in the folder the `AXIOM_DATA_FOLDER` environment variable names when it is set: a way to
 try Axiom without the checks made going into your own history. Until version 6.3 Axiom was called FixFinder, and kept
 these in `%LOCALAPPDATA%\FixFinder`; the first time Axiom starts, it copies the history, the preferences, the saved
@@ -3896,10 +3964,12 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
 | `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing. |
+| `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
 
 At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only
 findings go to standard output; what it says about the run goes to standard error, so an editor never mistakes it for a
-problem. It exits with 0 when nothing is wrong, 1 when there is at least one error - so a build step can stop on it - and
+problem - among it, for each fix the fix engine checked, `fix status:`, `fix check:` (a line a stage), `fix assumes:` and
+`other fix:` lines. It exits with 0 when nothing is wrong, 1 when there is at least one error - so a build step can stop on it - and
 2 when the program could not be checked at all.
 
 Output sent to a file or a pipe is UTF-8, so the symbols in its messages - the × in a size such as `1920×1080`, the → in a

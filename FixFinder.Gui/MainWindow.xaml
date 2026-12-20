@@ -266,6 +266,50 @@
                             </StackPanel>
                         </StackPanel>
 
+                        <!-- How the fix engine checked the fix: its status, each stage with its mark, what it assumes, and the other fixes it considered. -->
+                        <StackPanel Visibility="{Binding HasFixStatus, Converter={StaticResource Visible}}" AutomationProperties.AutomationId="FixChecks">
+                            <TextBlock Text="HOW THIS FIX WAS CHECKED" Style="{StaticResource Label}"/>
+                            <TextBlock desktop:InlineCode.Text="{Binding FixStatusText}" Style="{StaticResource Body}" FontWeight="SemiBold"
+                                       AutomationProperties.AutomationId="FixStatus"/>
+                            <ItemsControl ItemsSource="{Binding FixStages}" Focusable="False" Margin="0,4,0,0"
+                                          AutomationProperties.AutomationId="FixStages" AutomationProperties.Name="How this fix was checked">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel Margin="0,2,0,2">
+                                            <TextBlock x:Name="Mark" Text="{Binding Mark}" Width="20" FontSize="13" FontWeight="SemiBold"
+                                                       VerticalAlignment="Top" Foreground="{DynamicResource SuccessBrush}"/>
+                                            <TextBlock desktop:InlineCode.Text="{Binding Text}" Style="{StaticResource Body}"/>
+                                        </DockPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Failed}" Value="True">
+                                                <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource ErrorBrush}"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <StackPanel Visibility="{Binding HasFixAssumptions, Converter={StaticResource Visible}}">
+                                <TextBlock Text="WHAT THIS FIX ASSUMES" Style="{StaticResource Label}"/>
+                                <ItemsControl ItemsSource="{Binding FixAssumptions}" Focusable="False" AutomationProperties.AutomationId="FixAssumptions">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock desktop:InlineCode.Text="{Binding}" Style="{StaticResource Body}" Margin="0,2,0,2"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <StackPanel Visibility="{Binding HasOtherFixes, Converter={StaticResource Visible}}">
+                                <TextBlock Text="OTHER FIXES CONSIDERED" Style="{StaticResource Label}"/>
+                                <ItemsControl ItemsSource="{Binding OtherFixes}" Focusable="False" AutomationProperties.AutomationId="OtherFixes">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock desktop:InlineCode.Text="{Binding}" Style="{StaticResource Body}" Margin="0,2,0,2"/>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </StackPanel>
+
                         <!-- 5 Why FixFinder thinks this: what was seen, and how trying the fix went, each with its mark. -->
                         <TextBlock Text="WHY AXIOM THINKS THIS" Style="{StaticResource Label}"/>
                         <ItemsControl ItemsSource="{Binding Reasons}" Focusable="False"
@@ -1397,6 +1441,13 @@
                                 </StackPanel>
 
 
+                                <Button x:Name="UndoFixButton" AutomationProperties.AutomationId="UndoFixButton"
+                                        Style="{StaticResource QuietButton}" Visibility="Collapsed" Click="UndoFix_Click" Margin="0,0,6,0">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" FontSize="13" Margin="0,0,8,0"/>
+                                        <TextBlock Text="Undo last fix"/>
+                                    </StackPanel>
+                                </Button>
                                 <Button x:Name="CopyReportButton" AutomationProperties.AutomationId="CopyReportButton"
                                         Style="{StaticResource QuietButton}" IsEnabled="False" Click="CopyReportButton_Click"
                                         ToolTip="Copies every finding as plain text.">

@@ -536,6 +536,30 @@ public sealed partial record ReportPage
                 .Append(finding.CameFrom is { HasLink: true, Url: { } originUrl } ? Link(origin, originUrl) : Prose(origin)).Append("</p>\n");
         }
 
+        // How the fix engine checked the fix, what it assumes, and the other fixes it considered.
+        if (FindingLayout.FixStatus(finding) is { } fixStatus)
+        {
+            page.Append("<h4>How this fix was checked</h4>\n<p class=\"certainty\">").Append(Prose(fixStatus)).Append("</p>\n<ul class=\"steps\">\n");
+            foreach (var stage in FindingLayout.HowTheFixWasChecked(finding))
+                page.Append("<li class=\"").Append(stage.Mark.ToString().ToLowerInvariant()).Append("\">")
+                    .Append(Text(FindingText.Mark(stage.Mark))).Append(' ').Append(Prose(stage.Text)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
+        if (FindingLayout.FixAssumptions(finding) is { Count: > 0 } assumptions)
+        {
+            page.Append("<h4>What this fix assumes</h4>\n<ul>\n");
+            foreach (var assumption in assumptions) page.Append("<li>").Append(Prose(assumption)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
+        if (FindingLayout.OtherFixesConsidered(finding) is { Count: > 0 } others)
+        {
+            page.Append("<h4>Other fixes considered</h4>\n<ul>\n");
+            foreach (var other in others) page.Append("<li>").Append(Prose(other)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
         // 5 Why FixFinder thinks this: what was seen, and how trying the fix went.
         page.Append("<h4>Why Axiom thinks this</h4>\n<ul class=\"steps\">\n");
         foreach (var reason in FindingLayout.WhyItThinksThis(finding))

@@ -124,6 +124,9 @@ public partial class MainWindow : Window
     /// <summary>The failing inputs kept from earlier checks, run again by each check while the history is kept.</summary>
     private readonly FailureLibrary _failures = FailureLibrary.Load();
 
+    /// <summary>How each fix rule's fixes did in earlier checks on this computer, kept beside the history while the history is kept.</summary>
+    private readonly Core.PreciseFixes.Ranking.RuleHistory _fixRuleHistory = Core.PreciseFixes.Ranking.RuleHistory.Load();
+
     /// <summary>The most complex functions of the file checked, as the last check said them, for the saved report.</summary>
     private IReadOnlyList<string> _complexity = [];
 
@@ -207,6 +210,7 @@ public partial class MainWindow : Window
         _sources.Add(javaDocumentation);
 
         WireUpPages();
+        ShowUndoForLastFix();
 
         if (!string.IsNullOrWhiteSpace(initialFile)) Loaded += (_, _) => Choose(initialFile);
     }
@@ -642,6 +646,8 @@ public partial class MainWindow : Window
             Cache = _analysisCache,
             PastChecks = _chosenPath is { Length: > 0 } chosenFile ? _history.ChecksOf(chosenFile) : [],
             Failures = _preferences.KeepHistory ? _failures : null,
+            FixRuleHistory = _preferences.KeepHistory ? _fixRuleHistory : null,
+            SaveFixRuleHistory = _preferences.KeepHistory,
             WindowsRunUntilClosed = _preferences.WindowsRunUntilClosed,
             NotesFirst = libraries.Note is { } librariesNote ? [librariesNote] : [],
             Limits = CheckLimits.For(_checkDepth),
@@ -1390,8 +1396,42 @@ public partial class MainWindow : Window
         }
 
         _afterApplying = $"The fix for \"{row.Finding.Title}\" was applied to line {applied.Line} of {Path.GetFileName(applied.File)}, " +
+                         (applied.FoundAgain ? "where it was found again by the code round it, as the file had changed since the check, " : "") +
                          $"and the program checked again. The file as it was is kept at {applied.KeptAt}.";
+        ShowUndoForLastFix();
         await CheckAsync();
+    }
+
+    /// <summary>
+    /// Puts back every file the last fix applied from Axiom wrote, as each was before it - only when each is still as the fix
+    /// left it - and checks the program again. Not while a check is running.
+    /// </summary>
+    private async void UndoFix_Click(object sender, RoutedEventArgs e)
+    {
+        if (!IsFree) return;
+
+        var (undone, whyNot) = OneClickFix.UndoLast(OneClickFix.KeptIn);
+        ShowUndoForLastFix();
+        if (undone is null)
+        {
+            _notes.Insert(0, $"The last fix was not undone: {whyNot}");
+            return;
+        }
+
+        _afterApplying = $"The fix \"{undone.Title}\" was undone: {string.Join(", ", undone.Files.Select(file => Path.GetFileName(file.File)))} " +
+                         "put back as before it, and the program checked again.";
+        if (_chosenPath is not null) await CheckAsync();
+        else _notes.Insert(0, _afterApplying);
+    }
+
+    /// <summary>Shows Undo last fix while a fix applied from Axiom is left that has not been undone, saying which.</summary>
+    private void ShowUndoForLastFix()
+    {
+        var last = Core.PreciseFixes.Patching.PatchTransaction.LastApplied(OneClickFix.KeptIn);
+        UndoFixButton.Visibility = last is null ? Visibility.Collapsed : Visibility.Visible;
+        UndoFixButton.ToolTip = last is null ? null
+            : $"Puts back {string.Join(", ", last.Files.Select(file => Path.GetFileName(file.File)))} as before the fix \"{last.Title}\", applied {last.When:d MMMM HH:mm}. " +
+              "Only when each file is still as the fix left it.";
     }
 
     private void CopyReportButton_Click(object sender, RoutedEventArgs e)

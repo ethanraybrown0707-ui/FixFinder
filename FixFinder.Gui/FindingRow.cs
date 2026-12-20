@@ -124,6 +124,23 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
     public IReadOnlyList<MarkedReason> Reasons =>
         FindingLayout.WhyItThinksThis(Finding).Select(reason => new MarkedReason(FindingText.Mark(reason.Mark), reason.Text, reason.Mark == StageResult.Failed)).ToList();
 
+    /// <summary>The fix engine's status for the fix shown, and what it rests on.</summary>
+    public string FixStatusText => FindingLayout.FixStatus(Finding) ?? "";
+
+    public bool HasFixStatus => FindingLayout.FixStatus(Finding) is not null;
+
+    /// <summary>Each stage the fix engine took the fix through, with its mark.</summary>
+    public IReadOnlyList<MarkedReason> FixStages =>
+        [.. FindingLayout.HowTheFixWasChecked(Finding).Select(stage => new MarkedReason(FindingText.Mark(stage.Mark), stage.Text, stage.Mark == StageResult.Failed))];
+
+    public IReadOnlyList<string> FixAssumptions => FindingLayout.FixAssumptions(Finding);
+
+    public bool HasFixAssumptions => FixAssumptions.Count > 0;
+
+    public IReadOnlyList<string> OtherFixes => FindingLayout.OtherFixesConsidered(Finding);
+
+    public bool HasOtherFixes => OtherFixes.Count > 0;
+
     /// <summary>Whether a run recorded what the variables held where the program stopped.</summary>
     public bool HasTimeline => Finding.Timeline.Count > 0;
 
@@ -426,6 +443,24 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
         {
             lines.Add("What the fix brings:");
             lines.AddRange(FixBrings.Select(brought => "    " + brought));
+        }
+
+        if (HasFixStatus)
+        {
+            lines.Add($"How this fix was checked: {FixStatusText}");
+            lines.AddRange(FixStages.Select(stage => $"    {stage.Mark} {stage.Text}"));
+        }
+
+        if (HasFixAssumptions)
+        {
+            lines.Add("What this fix assumes:");
+            lines.AddRange(FixAssumptions.Select(assumption => "    " + assumption));
+        }
+
+        if (HasOtherFixes)
+        {
+            lines.Add("Other fixes considered:");
+            lines.AddRange(OtherFixes.Select(other => "    " + other));
         }
 
         if (HasCheck) lines.Add($"Checked: {CheckedText}");

@@ -187,6 +187,12 @@ public sealed record Finding
     public FixImpact? FixImpact { get; init; }
 
     /// <summary>
+    /// What the fix engine found for it: every fix considered - its own, and any the engine's rules worked out - each with the
+    /// stages that checked it and the status that comes to, and why each was proposed. Null when the engine did not look at it.
+    /// </summary>
+    public PreciseFixes.PreciseFix? Precise { get; init; }
+
+    /// <summary>
     /// The user's own lines beside the lines the fix would leave them as, built from the fix rather than described.
     /// Null whenever there is no fix, so nothing is ever shown as a change that FixFinder did not actually work out.
     /// </summary>

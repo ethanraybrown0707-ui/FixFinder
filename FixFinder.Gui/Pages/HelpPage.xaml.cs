@@ -90,6 +90,14 @@ public partial class HelpPage : UserControl
             "on a finding with an error - an answer on GitHub or Stack Overflow, or a page of the official Python, Microsoft or Java documentation. A " +
             "finding also points to further reading in its language's documentation: the Python, Oracle Java, Microsoft Learn and Go documentation, " +
             "MDN Web Docs or cppreference. An action's page lists each of these with its link."),
+        new("How is a fix checked?",
+            "For the first findings in the report's order - 3, or 12 in Deep - Axiom's fix engine gathers every fix there is for the finding, makes " +
+            "each an exact change to your file, and takes each through up to ten checks: the change fits the file, reads as its language, builds, " +
+            "the problem is gone, your tests that passed still pass, Axiom's own tests and the inputs that broke it run again, the function's " +
+            "contracts still hold, nothing new is found, and it prints what you said it should. Each is marked passed, failed, inconclusive or not " +
+            "run - never a percentage. From them the fix is Verified against the available requirements, Validated against the available checks, " +
+            "Inconclusive, Suggested or Rejected, shown under How this fix was checked with what it assumes and the other fixes considered. A " +
+            "rejected fix is never applied with one click, and Undo last fix puts back every file the last applied fix wrote."),
         new("Does Axiom work on private repositories?",
             "Yes, when git on this computer can already reach them. Clone runs your own git, which uses your own credentials - its credential helper " +
             "or your SSH key - as it would if you cloned the repository yourself. git is told not to ask for a password at the terminal, and Axiom never " +

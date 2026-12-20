@@ -47,9 +47,25 @@ public static class FixRun
         bool carriedOn = false)
     {
         if (fix.ApplyTo(source) is not { } changed) return sofar;
+        return await CheckFilesAsync(sofar, [(source, changed)], original, expected, cancellationToken, program ?? source.Path, typed, carriedOn);
+    }
 
+    /// <summary>
+    /// Tries a change to one or more of the program's files for real - a copy of the program made once, every changed file
+    /// written into it - and records what that showed, leaving <paramref name="sofar"/> as it was if it could not be tried.
+    /// </summary>
+    /// <param name="runFrom">The file the program is run from, whichever of its files are changed.</param>
+    public static async Task<Verification> CheckFilesAsync(
+        Verification sofar,
+        IReadOnlyList<(SourceFile Source, IReadOnlyList<string> Changed)> files,
+        ParsedError? original,
+        ExpectedBehaviour? expected,
+        CancellationToken cancellationToken,
+        string runFrom,
+        string? typed = null,
+        bool carriedOn = false)
+    {
         var folder = Path.Combine(Root, Guid.NewGuid().ToString("N")[..12]);
-        var runFrom = program ?? source.Path;
         string? copy = null;
 
         try
@@ -58,11 +74,14 @@ public static class FixRun
 
             (copy, var copiedWhole) = CopyProgram(runFrom, folder);
 
-            var fixedCopy = Path.GetFullPath(source.Path).Equals(Path.GetFullPath(runFrom), StringComparison.OrdinalIgnoreCase) ? copy
-                : copiedWhole ? ProgramCopy.InCopy(ProgramCopy.RootOf(runFrom), source.Path, folder)
-                : Path.Combine(folder, Path.GetFileName(source.Path));
+            foreach (var (source, changed) in files)
+            {
+                var fixedCopy = Path.GetFullPath(source.Path).Equals(Path.GetFullPath(runFrom), StringComparison.OrdinalIgnoreCase) ? copy
+                    : copiedWhole ? ProgramCopy.InCopy(ProgramCopy.RootOf(runFrom), source.Path, folder)
+                    : Path.Combine(folder, Path.GetFileName(source.Path));
 
-            await File.WriteAllBytesAsync(fixedCopy, source.Render(changed), cancellationToken);
+                await File.WriteAllBytesAsync(fixedCopy, source.Render(changed), cancellationToken);
+            }
 
             var plan = TargetFactory.FromFile(copy);
             if (!plan.Ok || plan.Spec is null)

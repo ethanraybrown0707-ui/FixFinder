@@ -234,6 +234,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>What formal verification made of each property the code states.</summary>
     private IReadOnlyList<Analysis.Proofs.PropertyProof> _proofs = [];
 
+    /// <summary>The calls this check made with values worked out to break the code, that failed: the fix engine makes them again with each fix.</summary>
+    private IReadOnlyList<KeptFailure> _failedNow = [];
+
     /// <summary>Whether the program built, once the syntax lane knows: true when it did, false when it did not or was not built.</summary>
     private Task<bool> _built = Task.FromResult(false);
 
@@ -271,6 +274,15 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// now runs to its end is no longer kept. Null runs and keeps none, as from the command line.
     /// </summary>
     public FailureLibrary? Failures { get; init; }
+
+    /// <summary>
+    /// How each fix rule's fixes did in earlier checks, as the window keeps it while it keeps the history: what this check's
+    /// fixes come to is added to it. Null keeps no record, as from the command line.
+    /// </summary>
+    public PreciseFixes.Ranking.RuleHistory? FixRuleHistory { get; init; }
+
+    /// <summary>Whether what this check's fixes came to is written into <see cref="FixRuleHistory"/>'s file, or kept for the session only.</summary>
+    public bool SaveFixRuleHistory { get; init; }
 
     public event Action<IReadOnlyList<Finding>>? FindingsChanged;
     public event Action<CheckLane, string>? Progress;
@@ -329,6 +341,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         lock (_gate) finishing = [.. _runningInCopies];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
+        await FindPreciseFixesAsync(files);
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
@@ -2449,6 +2462,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         lock (_gate) finishing = [.. _runningInCopies];
         await Task.WhenAll(finishing);
         LinkWhatFixesRemove();
+        await FindPreciseFixesAsync(files);
         LinkWhatCallsEachFinding();
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
         var (criticality, criticalityOutOf, criticalityByFile, scored) =
@@ -2747,6 +2761,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _whatIf = await WhatIfNone.TryAsync(triedPython, triedFile, triedSpec.StandardInput ?? "", cancellationToken);
             }
 
+            lock (_gate) _failedNow = [.. failedNow];
             var nowRunToTheirEnd = ranAgain.Where(again => again.Outcome == RunAgainOutcome.RunsToItsEnd).Select(again => again.Kept).ToList();
             if (Failures is { } keeping && (failedNow.Count > 0 || nowRunToTheirEnd.Count > 0)) keeping.Update(failedNow, nowRunToTheirEnd);
 
@@ -3274,6 +3289,95 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     _findings[index] = _findings[index] with { FixImpact = impact };
             }
         }
+    }
+
+    /// <summary>
+    /// The fix engine, once every fix step is settled: for the first findings in the report's order it works out every
+    /// candidate fix that applies, makes each exact, takes each through every check that applies - using what the steps above
+    /// already found of a finding's own fix - and gives each finding what it found. A finding with no fix of its own whose best
+    /// candidate no check rejected, and whose change reads - and builds, where it is built - is given that change as its fix,
+    /// said as the fix engine's and checked as the report says.
+    /// </summary>
+    private async Task FindPreciseFixesAsync(IReadOnlyList<string> programFiles)
+    {
+        if (_launch is not { } launch) return;
+
+        List<Finding> inOrder;
+        IrProgram? program;
+        lock (_gate)
+        {
+            inOrder = InFixOrder(_findings);
+            program = _callGraph?.Program;
+        }
+
+        var language = program?.Language;
+        var inputs = new PreciseFixes.PreciseFixInputs
+        {
+            Findings = inOrder,
+            Program = program,
+            ProgramFiles = programFiles,
+            RunFrom = launch.ChosenFile,
+            Typed = launch.Spec?.StandardInput,
+            Expected = Expected,
+            CodeOnly = _codeOnly,
+            ReadProgram = (files, stop) => ReadProgramAsync(launch, files, stop),
+            ReadAsItIs = source =>
+            {
+                lock (_gate)
+                {
+                    if (!_readAsItIs.TryGetValue(source.Path, out var read))
+                        _readAsItIs[source.Path] = read = Task.Run(
+                            () => FixEffects.ReadAsync(source, source.Lines, files => ReadProgramAsync(launch, files, _cancellation), _cancellation), CancellationToken.None);
+                    return read;
+                }
+            },
+            Compile = async (source, fix, stop) => (await CheckPatternFixAsync(source, fix, stop)).Verified,
+            FileOf = FixFile,
+            PythonInterpreter = PythonInterpreter(launch),
+            FailedNow = _failedNow,
+            Proofs = _proofs,
+            AlgorithmRuntime = language switch
+            {
+                SourceLanguage.Python => PythonInterpreter(launch),
+                SourceLanguage.JavaScript => NodeOf(launch),
+                SourceLanguage.Java => Analysis.Frontends.JavaFrontend.FindTools(launch.ChosenFile)?.Javac,
+                _ => null,
+            },
+            Java = language == SourceLanguage.Java ? Analysis.Frontends.JavaFrontend.FindTools(launch.ChosenFile)?.Java : null,
+            MostFindings = Limits.FixesFollowed,
+            MostRuns = Limits.FixesVerified,
+            History = FixRuleHistory,
+            SaveHistory = SaveFixRuleHistory,
+            Log = Log,
+        };
+
+        IReadOnlyDictionary<string, PreciseFixes.PreciseFix> found;
+        try
+        {
+            Progress?.Invoke(CheckLane.Logic, "Checking the fixes...");
+            found = await PreciseFixes.PreciseFixEngine.RunAsync(inputs, _cancellation);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            Log?.Invoke($"Checking the fixes stopped early: {ex.Message}");
+            return;
+        }
+
+        if (found.Count == 0) return;
+        IReadOnlyList<Finding> snapshot;
+        lock (_gate)
+        {
+            for (var index = 0; index < _findings.Count; index++)
+            {
+                if (!found.TryGetValue(_findings[index].Id, out var precise)) continue;
+                _findings[index] = PreciseFixes.PreciseFixShown.WithFixFound(_findings[index] with { Precise = precise }, FixFile(_findings[index].File));
+            }
+
+            snapshot = Sorted(_findings);
+        }
+
+        Log?.Invoke($"The fix engine checked fixes for {Count(found.Count, "finding")}.");
+        FindingsChanged?.Invoke(snapshot);
     }
 
     /// <summary>
