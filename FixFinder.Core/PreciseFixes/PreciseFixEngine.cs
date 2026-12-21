@@ -73,6 +73,18 @@ public sealed class PreciseFixInputs
     /// <summary>The calls this check made with values worked out to break the code, that failed.</summary>
     public IReadOnlyList<KeptFailure> FailedNow { get; init; } = [];
 
+    /// <summary>
+    /// The findings of a Java, Go or JavaScript program this check made certain by calling their function with the values
+    /// worked out to break it, and seeing it fail as predicted: those calls are made again with a fix.
+    /// </summary>
+    public IReadOnlyList<Analysis.Checks.AnalysisFinding> ConfirmedByRunning { get; init; } = [];
+
+    /// <summary>
+    /// Makes a confirmed finding's call again in a copy of its file with the changes given written in, with the language's own
+    /// tools as the check found them; null when the check runs nothing or has no tools for the language.
+    /// </summary>
+    public Func<Analysis.Checks.AnalysisFinding, IReadOnlyList<LocalFix>, CancellationToken, Task<Analysis.Dynamic.CalledAgain?>>? CallAgain { get; init; }
+
     /// <summary>What this check proved, broke or could not settle of the properties the code states.</summary>
     public IReadOnlyList<PropertyProof> Proofs { get; init; } = [];
 
@@ -119,15 +131,17 @@ public static class PreciseFixEngine
 
             var request = FixIntake.From(finding, source, inputs.Program);
             var preciseRules = FixRuleRegistry.RulesFor(request);
-            var canSearch = !inputs.CodeOnly && request.Language == "Python" && inputs.PythonInterpreter is not null && inputs.RunFrom is not null &&
-                            finding.Fix is null && CounterexampleReplay.For(finding, inputs.FailedNow).Count > 0;
-            if (finding.Fix is null && preciseRules.Count == 0 && !canSearch) continue;
+            var canSearch = !inputs.CodeOnly && finding.Fix is null && verifier.CanReplay(finding, request.Language);
+            if (finding.Fix is null && preciseRules.Count == 0 && !canSearch && !RoslynCodeFixes.Applies(finding)) continue;
             examined++;
 
             try
             {
                 var context = FixContext.Of(request, finding, source, inputs.Program, inputs.ProgramFiles);
-                var candidates = CandidateGeneration.For(context).Select(candidate => LanguageFixAdapters.MadeExact(candidate, context)).ToList();
+                var generated = CandidateGeneration.For(context).ToList();
+                foreach (var offered in await RoslynFixesAsync(context, cancellationToken))
+                    if (generated.All(existing => existing.CandidateId != offered.CandidateId)) generated.Add(offered);
+                var candidates = generated.Select(candidate => LanguageFixAdapters.MadeExact(candidate, context)).ToList();
                 var evidence = new List<FixEvidence>();
                 foreach (var candidate in candidates)
                     evidence.Add(await verifier.CheckAsync(candidate, context, isTheFindingsOwn: finding.Fix is not null && ReferenceEquals(candidate, candidates[0]),
@@ -161,6 +175,22 @@ public static class PreciseFixEngine
         if (inputs.History is { } history && found.Count > 0)
             history.Count(found.Values.SelectMany(fix => fix.Candidates), save: inputs.SaveHistory);
         return found;
+
+        // Roslyn's own fixes for a C# compile error: none when Roslyn's libraries cannot be loaded or a fix of its throws,
+        // which leaves the finding's other candidates as they are.
+        async Task<IReadOnlyList<RepairCandidate>> RoslynFixesAsync(FixContext context, CancellationToken stop)
+        {
+            if (!RoslynCodeFixes.Applies(context.Finding)) return [];
+            try
+            {
+                return await RoslynCodeFixes.ForAsync(context, stop);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                inputs.Log?.Invoke($"Roslyn's fixes for {Path.GetFileName(context.Finding.File)}:{context.Finding.Line} could not be asked for: {ex.Message}");
+                return [];
+            }
+        }
     }
 
     /// <summary>The code looked at, said for the evidence: "lines 4-12 of stats.py, the function `mean`".</summary>
@@ -169,7 +199,12 @@ public static class PreciseFixEngine
         var (first, last) = context.LinesExamined;
         var lines = first == last ? $"line {first}" : $"lines {first}-{last}";
         return $"{lines} of {Path.GetFileName(context.Source.Path)}" +
-               (context.Function is { } function ? $", the function `{IrText.AsWritten(function.FullName)}`" : "") +
+               (context.Function switch
+               {
+                   { Name: IrFunction.ModuleBody } => ", the file's top-level code",
+                   { } function => $", the function `{IrText.AsWritten(function.FullName)}`",
+                   null => "",
+               }) +
                (context.Names.Count > 0 ? $", and what is known of {string.Join(", ", context.Names.Take(4).Select(name => $"`{name.Name}` ({name.Role})"))}" : "");
     }
 }

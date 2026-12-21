@@ -66,7 +66,9 @@ project's libraries writes, when you turn that on.
    above, say - and otherwise left alone; without one, a file changed since the check began is left alone. The program
    is then checked again, and the notes say what was applied and where the old file is kept. **Undo last fix**, beside
    **Copy report**, puts every file the last applied fix wrote back as it was - only while each is still as the fix
-   left it - and checks the program again. Under it, the idea
+   left it - and checks the program again. Where the same misspelt name is written in more of the program's files,
+   **Apply it in all N files** changes every one together, once that change was checked in a copy of the whole program -
+   see [How a fix is checked](#how-a-fix-is-checked). Under it, the idea
    behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, what
    calls the function it is in, how the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow,
    and in the official Python, Microsoft and Java documentation, and **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
@@ -1989,10 +1991,11 @@ on investment and its fix priority have nothing Axiom could measure them by, so 
 
 Every fix Axiom shows is worked out by a rule, by the language's own compiler or by trying changes; none is guessed,
 and there is no AI in any of it. For the first findings in the order the report lists them - 3, or 12 in Deep - the
-**fix engine** gathers every fix there is for the finding - its own, and one from each of the fix engine's rules that
-answers it; for a Python finding with no fix of its own whose function was called with inputs that broke it, and where
-no fix passed, the small changes Axiom tries on the line, one at a time, until one lets those calls end - makes each an
-exact change, takes each through the same checks, and ranks them:
+**fix engine** gathers every fix there is for the finding - its own, one from each of the fix engine's rules that
+answers it, and for a C# compile error the fixes Roslyn, the C# compiler, offers for it; for a Python, Java, Go or
+JavaScript finding with no fix of its own whose function was called with inputs that broke it, and where no fix passed,
+the small changes Axiom tries on the line, one at a time, until one lets those calls end - makes each an exact change,
+takes each through the same checks, and ranks them:
 
 1. **Exact change.** Each fix is written as the characters it replaces, where they start and end in the file, the text
    it expects to find there and the file's hash when it was read. A change that would overlap another, or runs into a
@@ -2012,10 +2015,15 @@ exact change, takes each through the same checks, and ranks them:
      the nearest folder at most 3 above the program's that holds a `.git`, `pyproject.toml`, `conftest.py`,
      `package.json`, `pom.xml` or another project file - so `tests/` beside `src/` is found; a program in no project is
      looked at only in its own folder. Each file of tests is run in a copy of the folder that holds both it and the
-     program, and a folder of more than 300 files or 50 MB is not copied - the stage says so. Axiom never changes a test
-     to make it pass.
+     program, and a folder of more than 1,000 files or 50 MB is not copied - the stage says so. (A program's own runs
+     copy at most 300 files; its tests get more, as a project with its tests beside it - QuixBugs is 410 files - is more
+     than a program's worth.) Axiom never changes a test to make it pass.
    - *Axiom's own tests* - for a recognised algorithm, the inputs Axiom gives it run again.
-   - *Breaking inputs run again* - in Python, up to 3 calls that broke the function called again with the change made.
+   - *Breaking inputs run again* - in Python, up to 3 calls that broke the function called again with the change made;
+     in Java, Go and JavaScript, the call that made the finding certain - `average(new int[0])` - made again from the
+     same small harness, beside a copy of the file with the change written in. Still failing the same way fails the fix;
+     ending without failing passes the stage; failing another way leaves it inconclusive. A JavaScript change is tried
+     only inside the definitions the harness keeps: one to a line of the file's own top-level code is not run.
    - *Contracts and asserts* - the function's stated properties proved again with the change made.
    - *Nothing new found* - no problem found with the change that was not found without it.
    - *Prints what it should* - when you said what the program should print, a copy with the change run on your input.
@@ -2041,16 +2049,47 @@ reads and builds. The others are listed under **Other fixes considered**. Where 
 reaches through a module or class - `helpers.avreage` to `helpers.average`, where the error said `helpers` has no
 `avreage` - the same rename in each of the program's other files of its language that write `helpers.avreage` in their
 code, not in a comment or a string, up to 10 files, is worked out as one further change across them all and checked as one; it is
-listed with the others, and not applied with one click. Each finding's evidence record lists what was examined: the
-function, the names it reads and writes, and which rules were consulted and which gave a fix.
+listed with the others. When the finding's own fix can be applied with one click, and the change in every file was
+checked in a copy of the whole program - verified or validated, with nothing failed or inconclusive - and changes at most
+3 lines in each file, **Apply it in all N files** writes every file as one change, all of them or none, each kept first,
+and **Undo last fix** puts all of them back. Each finding's evidence record lists what was examined: the
+function - or for a script's own lines, the file's top-level code - the names it reads and writes, and which rules were
+consulted and which gave a fix.
 
 The fix engine's own rules are listed by `axiom --fix-rules`, with how many of Axiom's rules read each language and each
-kind of mistake. There is one so far: **precise-division-guard**, which answers a division a value that can be 0
-divides by - in Python, Java, C#, C, C++ and Go - with a guard written in the language's own way, `(total / count if
-count != 0 else 0)` in Python and `(count != 0 ? total / count : 0)` in the others, and in Go an `if count == 0 { return
-0 }` before the return, for a function that gives back one number. It assumes 0 is what the line should give then, and
-says so. Roslyn's own code fixes for C#, which come in a package Axiom does not have, are not used; C# fixes are read
-with Roslyn's parser only.
+kind of mistake. Each answers one kind of finding the analyses make with no fix of their own, rewrites only what the
+program's reading says is there, exactly as it is written, and says what it assumes:
+
+- **precise-division-guard** answers a division a value that can be 0 divides by - in Python, Java, C#, C, C++ and Go -
+  with a guard written in the language's own way, `(total / count if count != 0 else 0)` in Python and
+  `(count != 0 ? total / count : 0)` in the others, and in Go an `if count == 0 { return 0 }` before the return, for a
+  function that gives back one number. It assumes 0 is what the line should give then. It only stops the failure.
+- **precise-loop-bound** answers a loop that reads one position past the end of a list on its last time round, or one
+  before the start on its first, by moving the loop's own end by one: `i <= n` becomes `i < n`,
+  `range(len(values) + 1)` becomes `range(len(values))`, `int i = 0` becomes `int i = 1` - in Python, Java, C#, C, C++,
+  JavaScript, TypeScript and Go, only for a counter that moves by one and an end written on the loop's line. It assumes
+  the loop, not the position it reads, is what is one out.
+- **precise-total-added** answers a total a loop gives a new value each time round - `total = price` - with `total +=
+  price`, as the finding itself says, in Python, Java, C#, C, C++, JavaScript, TypeScript, Go, Dart, Rust and Ruby.
+- **precise-thread-start** answers a thread's code run here with `worker.run()` with `worker.start()`, in Java and
+  Python. It says that code after the line that needs what the thread did then has to wait for it (`join`).
+- **precise-wait-in-loop** answers a wait that is the whole of an `if` with no `else` - `if (!full) wait();` - by making
+  the `if` a `while`, so the condition is tested again each time the wait wakes, in Java, C# and Python.
+- **precise-null-guard** answers a value that can be None, null or undefined where it is used - not one that always is,
+  which is another mistake - by using it only when it is there: `user?.name` in C#, JavaScript and TypeScript;
+  `(user.name if user is not None else None)` in Python and `(user != null ? user.getName() : null)` in Java; and a use
+  that is the whole line, `user.close()`, written `if user is not None: user.close()`. It only stops the failure, so it is
+  never more than suggested.
+
+For a C# compile error, Roslyn - the C# compiler, in its Features library - is asked for the fixes Visual Studio shows
+under its light bulb, on the program's own files with the installed SDK's reference assemblies and, for a project with
+ImplicitUsings on, its global usings: the misspelt `Conosle` changed to `Console`, a missing `using
+System.Collections.Generic;` put at the top, an explicit `(int)` cast where a double is given to an int. Only ten of
+Roslyn's fixes are asked - spelling, adding a using, writing the full name, an explicit cast, an alias for an ambiguous
+type, `partial` added or put in order, `$@` for `@$`, the record keyword's place and brackets round a `?:` in an
+interpolated string - and never one that makes up code of its own: a field, method or class for a name that is nowhere,
+interface methods that each throw NotImplementedException, a parameter added that callers do not pass, or a method made
+async and renamed. Up to 3 of Roslyn's fixes are taken for an error, each checked as every other fix is.
 
 ### Where a missing value came from
 

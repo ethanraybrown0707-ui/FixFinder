@@ -144,7 +144,7 @@ public static partial class ProgramTests
         var name = Path.GetFileName(testFile);
         var before = await asItIs.GetOrAdd(testFile, _ => RunAsync(root, testFile, [], perRun, cancellationToken));
         if (before is null)
-            return NotRun(testFile, ProgramCopy.TooLargeToCopy(root) is { } tooLarge
+            return NotRun(testFile, ProgramCopy.TooLargeToCopy(root, ProgramCopy.MostFilesForTests) is { } tooLarge
                 ? $"the tests in {name} were not run: {tooLarge}"
                 : $"the tests in {name} could not be run in a copy of the program as it is");
         if (before.TimedOut)
@@ -198,7 +198,7 @@ public static partial class ProgramTests
     private static async Task<TestRunSeen?> RunAsync(
         string root, string testFile, IReadOnlyList<(string File, byte[] Bytes)> changed, TimeSpan perRun, CancellationToken cancellationToken)
     {
-        using var workspace = new LogicRepair.Workspace(root, testFile);
+        using var workspace = new LogicRepair.Workspace(root, testFile, ProgramCopy.MostFilesForTests);
         if (!workspace.Create()) return null;
 
         try

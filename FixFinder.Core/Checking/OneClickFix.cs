@@ -84,6 +84,56 @@ public static class OneClickFix
     }
 
     /// <summary>
+    /// The finding's fix carried to every other file of the program that writes the same mistake - a misspelt name reached
+    /// through a module, written in more files than the one that stopped - when the fix engine made one; null otherwise.
+    /// </summary>
+    public static PreciseFixes.Ranking.FixEvidence? Everywhere(Finding finding) =>
+        finding.Precise?.Candidates.FirstOrDefault(candidate => candidate.Candidate.Generator == PreciseFixes.Generation.CandidateGenerator.MultiFile);
+
+    /// <summary>
+    /// Why the finding's fix cannot be applied with one click in every file that needs it, in words for the person; null when
+    /// it can. The same bar as for one file - the finding's own fix is one Axiom is certain of, of at most <see cref="MostLines"/>
+    /// lines - and the change in every file must have been checked in a copy of the whole program: it read and built there, the
+    /// problem was no longer found, and no check failed.
+    /// </summary>
+    public static string? WhyNotEverywhere(Finding finding)
+    {
+        if (WhyNot(finding) is { } refused) return refused;
+        if (Everywhere(finding) is not { } carried) return "Its change is not needed in any other file.";
+        if (carried.Status is not (PreciseFixes.Ranking.FixStatus.VerifiedAgainstAvailableRequirements or PreciseFixes.Ranking.FixStatus.Validated))
+            return $"Axiom's checks of the change in every file did not settle it: {carried.StatusBecause}.";
+        if (carried.Candidate.Changes.Any(change => change.RemoveCount > MostLines || change.NewLines.Count > MostLines))
+            return $"Its change in one of the files is more than {MostLines} lines.";
+        if (carried.Candidate.Patch is null) return "Its change in every file could not be made exact.";
+        if (carried.Candidate.Changes.FirstOrDefault(change => !File.Exists(change.File)) is { } missing)
+            return $"{Path.GetFileName(missing.File)} is not there to change.";
+        return null;
+    }
+
+    /// <summary>The finding's fix written into every file that needs it: the files, and what was written, kept so it can be undone.</summary>
+    public sealed record AppliedEverywhere(IReadOnlyList<string> Files, PreciseFixes.Patching.PatchJournal Journal)
+    {
+        /// <summary>Whether a file had changed since the check, and its change was found again by the code round it.</summary>
+        public bool FoundAgain { get; init; }
+    }
+
+    /// <summary>
+    /// Writes the finding's fix into every file that needs it, as one change - every file or none - keeping each file as it was
+    /// first, in <paramref name="keepIn"/>, so Undo last fix puts all of them back. Null, with why, when nothing is written.
+    /// </summary>
+    public static (AppliedEverywhere? Done, string? WhyNot) ApplyEverywhere(Finding finding, string keepIn)
+    {
+        if (WhyNotEverywhere(finding) is { } refused) return (null, refused);
+        var carried = Everywhere(finding)!.Candidate;
+
+        var outcome = PreciseFixes.Patching.PatchTransaction.Apply(carried.Patch!, carried.Title, keepIn);
+        if (outcome.Done is not { } journal) return (null, outcome.WhyNot);
+
+        var files = carried.Changes.Select(change => change.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        return (new AppliedEverywhere(files, journal) { FoundAgain = outcome.ChangedSinceChecked.Count > 0 }, null);
+    }
+
+    /// <summary>
     /// Undoes the last fix applied from the window: every file it wrote put back as it was, only when each is still as the
     /// fix left it. Null, with why, when it is not undone.
     /// </summary>

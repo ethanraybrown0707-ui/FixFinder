@@ -6,6 +6,7 @@ using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Symbolic;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
+using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Analysis.Dynamic;
 
@@ -81,6 +82,44 @@ public static partial class JavaConfirmation
     private static async Task<(string? Confirmed, string? WentToItsEnd)?> TryAsync(AnalysisFinding finding, IrProgram program, string javac, string java,
         CancellationToken cancellationToken)
     {
+        if (await RunHarnessAsync(finding, program, [], javac, java, cancellationToken) is not var (call, outcome)) return null;
+
+        // The harness's own line once the call returned, nothing thrown, from a call given the whole witness.
+        if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList))
+            return (null, Contest.WentToItsEnd(call, finding.Span.Line, lineRan: null));
+
+        if (outcome?[Said.Length..].Split('|', 3) is not [var thrown, var lineText, var message] ||
+            !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
+            line != finding.Span.Line || !Expected(finding.CheckId).Contains(thrown)) return null;
+
+        return ($"Running {call} stopped with {Named(thrown, message)} on line {line}.", null);
+    }
+
+    /// <summary>
+    /// Calls the method again with the values that broke it - the call that confirmed <paramref name="finding"/> - from the same
+    /// small class, compiled beside a copy of its file with <paramref name="changes"/> written in: what a fix does to the failure.
+    /// Null when the call cannot be made, as for a finding no run confirmed.
+    /// </summary>
+    public static async Task<CalledAgain?> CallAgainAsync(AnalysisFinding finding, IrProgram program, IReadOnlyList<LocalFix> changes, string javac, string java,
+        CancellationToken cancellationToken)
+    {
+        if (!Runnable(finding)) return null;
+        if (await RunHarnessAsync(finding, program, changes, javac, java, cancellationToken) is not var (call, outcome))
+            return new CalledAgain(RunAgainOutcome.NotRun, $"the call that broke line {finding.Span.Line} could not be compiled again in a copy with the change");
+        return CalledAgain.Read(call, outcome, NothingThrown, Said, thrown => Expected(finding.CheckId).Contains(thrown), Named, RunTimeout);
+    }
+
+    /// <summary>What was thrown, as the report says it: its name, and Java's message when it has one.</summary>
+    private static string Named(string thrown, string message) => message.Length > 0 && message != "null" ? $"{thrown}: {message}" : thrown;
+
+    /// <summary>
+    /// Compiles the small class beside a copy of the method's file - with <paramref name="changes"/> written in, when there are
+    /// any - runs it, and gives back the call as the report writes it and the harness's own line, null when it printed none.
+    /// Null when the call cannot be written down or the copy did not compile.
+    /// </summary>
+    private static async Task<(string Call, string? Outcome)?> RunHarnessAsync(AnalysisFinding finding, IrProgram program, IReadOnlyList<LocalFix> changes,
+        string javac, string java, CancellationToken cancellationToken)
+    {
         var method = program.AllFunctions.FirstOrDefault(function => function.FullName == finding.Function &&
                                                                     string.Equals(Path.GetFullPath(function.Span.File), Path.GetFullPath(finding.Span.File), StringComparison.OrdinalIgnoreCase));
         if (method is not { IsStatic: true, Owner: { } owner } || finding.WitnessValues!.Any(value => value.TypedAt is not null)) return null;
@@ -99,7 +138,10 @@ public static partial class JavaConfirmation
         {
             Directory.CreateDirectory(folder);
             var copy = Path.Combine(folder, Path.GetFileName(finding.Span.File));
-            File.Copy(finding.Span.File, copy);
+            if (changes.Count == 0) File.Copy(finding.Span.File, copy);
+            else if (SourceFile.Read(finding.Span.File) is not { } original || CalledAgain.WithChanges(original.Lines, changes) is not { } changedLines) return null;
+            else await File.WriteAllBytesAsync(copy, original.Render(changedLines), cancellationToken);
+
             var source = await File.ReadAllTextAsync(copy, cancellationToken);
             var qualified = (Package().Match(source) is { Success: true } package ? package.Groups["name"].Value + "." : "") + owner.Replace('.', '$');
             var harness = Path.Combine(folder, HarnessName + ".java");
@@ -126,18 +168,7 @@ public static partial class JavaConfirmation
             }, cancellationToken);
 
             var outcome = ran.Lines.Select(line => line.Text).LastOrDefault(text => text.StartsWith(Said, StringComparison.Ordinal));
-            var call = $"`{method.Name}({string.Join(", ", arguments.Select(argument => argument.Value))})`";
-
-            // The harness's own line once the call returned, nothing thrown, from a call given the whole witness.
-            if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList))
-                return (null, Contest.WentToItsEnd(call, finding.Span.Line, lineRan: null));
-
-            if (outcome?[Said.Length..].Split('|', 3) is not [var thrown, var lineText, var message] ||
-                !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
-                line != finding.Span.Line || !Expected(finding.CheckId).Contains(thrown)) return null;
-
-            var stopped = message.Length > 0 && message != "null" ? $"{thrown}: {message}" : thrown;
-            return ($"Running {call} stopped with {stopped} on line {line}.", null);
+            return ($"`{method.Name}({string.Join(", ", arguments.Select(argument => argument.Value))})`", outcome);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -7,6 +7,7 @@ using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Symbolic;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
+using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Analysis.Dynamic;
 
@@ -78,6 +79,42 @@ public static partial class JavaScriptConfirmation
     private static async Task<(string? Confirmed, string? WentToItsEnd)?> TryAsync(AnalysisFinding finding, IrProgram program, string node,
         CancellationToken cancellationToken)
     {
+        if (await RunHarnessAsync(finding, program, [], node, cancellationToken) is not var (called, outcome, parameterNames)) return null;
+
+        // The harness's own line once the call returned, nothing thrown, from a call given the whole witness.
+        if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList) && Contest.GivesEveryParameter(finding, parameterNames))
+            return (null, Contest.WentToItsEnd(called, finding.Span.Line, lineRan: null));
+
+        if (outcome?[Said.Length..].Split('|', 3) is not [var error, var lineText, var message] ||
+            !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
+            line != finding.Span.Line || error != ExpectedError) return null;
+
+        return ($"Running {called} stopped with {error}: {message} on line {line}.", null);
+    }
+
+    /// <summary>
+    /// Calls the function again with the values that broke it - the call that confirmed <paramref name="finding"/> - from the end
+    /// of the same copy of its file with only its definitions kept, with <paramref name="changes"/> written in: what a fix does
+    /// to the failure. Only changes inside what is kept: one to a statement left out would run where it never ran. Null when
+    /// the call cannot be made, as for a finding no run confirmed.
+    /// </summary>
+    public static async Task<CalledAgain?> CallAgainAsync(AnalysisFinding finding, IrProgram program, IReadOnlyList<LocalFix> changes, string node,
+        CancellationToken cancellationToken)
+    {
+        if (!Runnable(finding)) return null;
+        if (await RunHarnessAsync(finding, program, changes, node, cancellationToken) is not var (called, outcome, _))
+            return new CalledAgain(RunAgainOutcome.NotRun, $"the call that broke line {finding.Span.Line} could not be made again in a copy with the change");
+        return CalledAgain.Read(called, outcome, NothingThrown, Said, error => error == ExpectedError, (error, message) => $"{error}: {message}", RunTimeout);
+    }
+
+    /// <summary>
+    /// Runs the function from the end of a copy of its file that keeps only the file's definitions - with <paramref name="changes"/>
+    /// written in, when there are any - and gives back the call as the report writes it, the harness's own line, null when it
+    /// printed none, and the parameters' names. Null when the call cannot be written down, or a change is not inside what is kept.
+    /// </summary>
+    private static async Task<(string Called, string? Outcome, IReadOnlyList<string> ParameterNames)?> RunHarnessAsync(AnalysisFinding finding, IrProgram program,
+        IReadOnlyList<LocalFix> changes, string node, CancellationToken cancellationToken)
+    {
         var file = Path.GetFullPath(finding.Span.File);
         bool InThisFile(IrFunction function) => string.Equals(Path.GetFullPath(function.Span.File), file, StringComparison.OrdinalIgnoreCase);
 
@@ -100,6 +137,13 @@ public static partial class JavaScriptConfirmation
         }
 
         if (await DefinitionsOfAsync(file, program, cancellationToken) is not { } kept) return null;
+        IReadOnlyList<string> written = kept;
+        if (changes.Count > 0)
+        {
+            if (SourceFile.Read(file) is not { } original || !InsideWhatIsKept(changes, kept, original.Lines) ||
+                CalledAgain.WithChanges(kept, changes) is not { } changedKept) return null;
+            written = changedKept;
+        }
 
         var called = $"{function.Name}({string.Join(", ", arguments)})";
         var folder = Path.Combine(Path.GetTempPath(), "FixFinder-confirm", Guid.NewGuid().ToString("N")[..12]);
@@ -107,7 +151,7 @@ public static partial class JavaScriptConfirmation
         {
             Directory.CreateDirectory(folder);
             var copy = Path.Combine(folder, CopyFile);
-            await File.WriteAllTextAsync(copy, string.Join("\n", kept) + "\n" + CallAtTheEnd(called, file), new UTF8Encoding(false), cancellationToken);
+            await File.WriteAllTextAsync(copy, string.Join("\n", written) + "\n" + CallAtTheEnd(called, file), new UTF8Encoding(false), cancellationToken);
             await File.WriteAllTextAsync(Path.Combine(folder, LoaderFile), Loader, new UTF8Encoding(false), cancellationToken);
 
             var ran = await new TargetRunner().RunAsync(new TargetSpec
@@ -120,16 +164,7 @@ public static partial class JavaScriptConfirmation
             }, cancellationToken);
 
             var outcome = ran.Lines.Select(line => line.Text).LastOrDefault(text => text.StartsWith(Said, StringComparison.Ordinal));
-            // The harness's own line once the call returned, nothing thrown, from a call given the whole witness.
-            if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList) &&
-                Contest.GivesEveryParameter(finding, function.Parameters.Select(parameter => parameter.Name)))
-                return (null, Contest.WentToItsEnd($"`{called}`", finding.Span.Line, lineRan: null));
-
-            if (outcome?[Said.Length..].Split('|', 3) is not [var error, var lineText, var message] ||
-                !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
-                line != finding.Span.Line || error != ExpectedError) return null;
-
-            return ($"Running `{called}` stopped with {error}: {message} on line {line}.", null);
+            return ($"`{called}`", outcome, [.. function.Parameters.Select(parameter => parameter.Name)]);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -139,6 +174,22 @@ public static partial class JavaScriptConfirmation
         {
             try { Directory.Delete(folder, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
+    }
+
+    /// <summary>
+    /// Whether every change is to lines the copy keeps as they are - code, not a statement left as empty lines - so the change
+    /// lands inside a definition: each line it takes out, and the line it puts new lines above.
+    /// </summary>
+    private static bool InsideWhatIsKept(IReadOnlyList<LocalFix> changes, IReadOnlyList<string> kept, IReadOnlyList<string> original)
+    {
+        foreach (var change in changes)
+        {
+            var touched = Enumerable.Range(change.StartLine, Math.Max(change.RemoveCount, 1)).ToList();
+            if (touched.Any(line => line < 1 || line > kept.Count || line > original.Count || kept[line - 1] != original[line - 1])) return false;
+            if (touched.All(line => original[line - 1].Trim().Length == 0)) return false;
+        }
+
+        return true;
     }
 
     /// <summary>

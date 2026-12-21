@@ -40,14 +40,52 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
 
     private string NoRunsLeft => $"not run: the {inputs.MostRuns} runs a check of this depth gives to trying fixes were used up";
 
+    /// <summary>
+    /// The finding of a Java, Go or JavaScript program this check made certain by calling its function with the values worked
+    /// out to break it: the same check, file and line, with a confirmation from that call. Null when there is none.
+    /// </summary>
+    internal Analysis.Checks.AnalysisFinding? ConfirmedCallOf(Finding finding) =>
+        inputs.ConfirmedByRunning.FirstOrDefault(confirmed => confirmed.CheckId == finding.RuleId && confirmed.Span.Line == finding.Line &&
+                                                             confirmed.Confirmation?.StartsWith("Running ", StringComparison.Ordinal) == true &&
+                                                             string.Equals(Path.GetFullPath(confirmed.Span.File), Path.GetFullPath(finding.File), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Whether the calls that broke the finding's line can be made again with a fix: a Python function's calls this check kept,
+    /// or the call that made a Java, Go or JavaScript finding certain.
+    /// </summary>
+    public bool CanReplay(Finding finding, string language) =>
+        language == "Python"
+            ? inputs.PythonInterpreter is not null && inputs.RunFrom is not null && CounterexampleReplay.For(finding, inputs.FailedNow).Count > 0
+            : inputs.CallAgain is not null && ConfirmedCallOf(finding) is not null;
+
     /// <summary>Makes the calls that broke the finding's line again in a copy with the candidate; the run is taken by the caller.</summary>
     public async Task<(VerificationStatus Status, string Said)?> ReplayAsync(RepairCandidate candidate, FixContext context, CancellationToken cancellationToken)
     {
-        if (inputs.PythonInterpreter is not { } python || inputs.RunFrom is not { } runFrom || FilesOf(candidate, context) is not { } files) return null;
-        var failures = CounterexampleReplay.For(context.Finding, inputs.FailedNow);
-        var (status, said, _) = await CounterexampleReplay.RunAsync(failures, runFrom, [.. files.Select(file => (file.Source, file.Changed))], python, cancellationToken);
-        _replayed[candidate.CandidateId] = (status, said);
-        return (status, said);
+        (VerificationStatus Status, string Said)? outcome = null;
+        if (context.Request.Language == "Python")
+        {
+            if (inputs.PythonInterpreter is not { } python || inputs.RunFrom is not { } runFrom || FilesOf(candidate, context) is not { } files) return null;
+            var failures = CounterexampleReplay.For(context.Finding, inputs.FailedNow);
+            var (status, said, _) = await CounterexampleReplay.RunAsync(failures, runFrom, [.. files.Select(file => (file.Source, file.Changed))], python, cancellationToken);
+            outcome = (status, said);
+        }
+        else if (inputs.CallAgain is { } callAgain && ConfirmedCallOf(context.Finding) is { } confirmed)
+        {
+            // The call is made from a copy of the finding's own file: the changes to it are written there.
+            var inItsFile = candidate.Changes.Where(change => string.Equals(Path.GetFullPath(change.File), Path.GetFullPath(context.Finding.File), StringComparison.OrdinalIgnoreCase)).ToList();
+            if (inItsFile.Count == 0) return null;
+            outcome = await callAgain(confirmed, inItsFile, cancellationToken) switch
+            {
+                { Outcome: Analysis.Dynamic.RunAgainOutcome.StillFails } called => (VerificationStatus.Failed, called.Said),
+                { Outcome: Analysis.Dynamic.RunAgainOutcome.RunsToItsEnd } called => (VerificationStatus.Passed, called.Said),
+                { Outcome: Analysis.Dynamic.RunAgainOutcome.FailsOtherwise } called => (VerificationStatus.Inconclusive, called.Said),
+                { } called => (VerificationStatus.NotRun, called.Said),
+                null => null,
+            };
+        }
+
+        if (outcome is { } settled) _replayed[candidate.CandidateId] = settled;
+        return outcome;
     }
 
     public async Task<FixEvidence> CheckAsync(
@@ -179,23 +217,25 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
 
         // 8. The calls that broke the line in this check, made again with the change.
         var failures = CounterexampleReplay.For(finding, inputs.FailedNow);
+        var languageName = context.Request.Language;
         if (replayAlreadyRun && _replayed.TryGetValue(candidate.CandidateId, out var replayed))
         {
             record = record.With(FixStage.CounterexampleReplayed, replayed.Status, replayed.Said);
         }
-        else if (failures.Count > 0)
+        else if (failures.Count > 0 || ConfirmedCallOf(finding) is not null)
         {
-            if (inputs.CodeOnly || inputs.PythonInterpreter is null || inputs.RunFrom is null)
+            if (inputs.CodeOnly || !CanReplay(finding, languageName))
                 record = record.With(FixStage.CounterexampleReplayed, VerificationStatus.NotRun, "a check of the code alone runs nothing");
             else if (!TakeRun())
                 record = record.With(FixStage.CounterexampleReplayed, VerificationStatus.NotRun, NoRunsLeft);
             else if (await ReplayAsync(candidate, context, cancellationToken) is { } outcome)
                 record = record.With(FixStage.CounterexampleReplayed, outcome.Status, outcome.Said);
         }
-        else if (finding.Witness is { Length: > 0 } && context.Request.Language != "Python")
+        else if (finding.Witness is { Length: > 0 })
         {
-            record = record.With(FixStage.CounterexampleReplayed, VerificationStatus.NotRun,
-                "Axiom keeps the calls that broke the code, to make again, only for Python functions");
+            record = record.With(FixStage.CounterexampleReplayed, VerificationStatus.NotRun, languageName is "Python" or "Java" or "Go" or "JavaScript"
+                ? "no call with the values worked out to break this line failed when this check ran it, so none is made again"
+                : $"Axiom makes the calls that broke the code again only for Python, Java, Go and JavaScript functions, not {languageName}");
         }
 
         // 9. The contracts and asserts of the function it changes, proven again with the change.

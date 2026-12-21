@@ -245,6 +245,12 @@
                                         Visibility="{Binding CanApplyFix, Converter={StaticResource Visible}}"
                                         ToolTip="Writes this change into the file. Axiom is certain of it - a copy of the program with it printed what you said it should - and it changes 3 lines or fewer. The file as it was is kept first, and the program is then checked again."/>
 
+                                <!-- The same change in every file that writes the same mistake: only when it was checked in a copy of the whole program. -->
+                                <Button Content="{Binding ApplyEverywhereText}" Style="{StaticResource SmallButton}" Tag="{Binding}" HorizontalAlignment="Left"
+                                        Margin="0,6,0,0" Click="ApplyFixEverywhere_Click" AutomationProperties.AutomationId="ApplyFixEverywhereButton"
+                                        Visibility="{Binding CanApplyEverywhere, Converter={StaticResource Visible}}"
+                                        ToolTip="Writes the same change into every file of the program that has the same mistake, as one change: all of them or none. It was checked in a copy of the whole program with every file changed. Each file as it was is kept first, Undo last fix puts all of them back, and the program is then checked again."/>
+
                                 <StackPanel Visibility="{Binding HasExample, Converter={StaticResource Visible}}">
                                     <TextBlock Text="{Binding ExampleLabel}" Style="{StaticResource Label}"/>
                                     <TextBox Text="{Binding CorrectedExample, Mode=OneWay}" Style="{StaticResource CodeBlock}"

@@ -237,6 +237,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>The calls this check made with values worked out to break the code, that failed: the fix engine makes them again with each fix.</summary>
     private IReadOnlyList<KeptFailure> _failedNow = [];
 
+    /// <summary>The findings of a Java, Go or JavaScript program made certain by calling their function with the values that break it.</summary>
+    private IReadOnlyList<Analysis.Checks.AnalysisFinding> _confirmedByRunning = [];
+
+    /// <summary>Makes one of those calls again in a copy of its file with a fix's changes, with the tools the check found; null when there are none.</summary>
+    private Func<Analysis.Checks.AnalysisFinding, IReadOnlyList<LocalFix>, CancellationToken, Task<Analysis.Dynamic.CalledAgain?>>? _callAgain;
+
     /// <summary>Whether the program built, once the syntax lane knows: true when it did, false when it did not or was not built.</summary>
     private Task<bool> _built = Task.FromResult(false);
 
@@ -2773,6 +2779,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.JavaConfirmation.Runnable);
                 findings = await Analysis.Dynamic.JavaConfirmation.ConfirmAsync(findings, program, javaTools.Javac, javaTools.Java, cancellationToken,
                     runFirst, mostRuns);
+                var confirmedIn = program;
+                lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.JavaConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, javaTools.Javac, javaTools.Java, stop);
             }
 
             // A Go function is called from a small file built beside a copy of its own, its panic recovered.
@@ -2782,6 +2790,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
                 var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.GoConfirmation.Runnable);
                 findings = await Analysis.Dynamic.GoConfirmation.ConfirmAsync(findings, program, go, cancellationToken, runFirst, mostRuns);
+                var confirmedIn = program;
+                lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.GoConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, go, stop);
             }
 
             // A JavaScript function is called from the end of a copy of its file that keeps only the file's definitions.
@@ -2791,6 +2801,15 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.JavaScriptConfirmation.Runnable);
                 findings = await Analysis.Dynamic.JavaScriptConfirmation.ConfirmAsync(findings, program, node, cancellationToken, runFirst,
                     mostRuns);
+                var confirmedIn = program;
+                lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.JavaScriptConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, node, stop);
+            }
+
+            // What those runs made certain, kept for the fix engine to make the same calls again with each fix.
+            if (program.Language is SourceLanguage.Java or SourceLanguage.Go or SourceLanguage.JavaScript)
+            {
+                var certainByRunning = findings.Where(found => found.Confidence == Confidence.Certain && found.Confirmation?.StartsWith("Running ", StringComparison.Ordinal) == true).ToList();
+                lock (_gate) _confirmedByRunning = certainByRunning;
             }
 
             // A sort or a search recognised in a Python, JavaScript or Java program is called on lists of FixFinder's own, to see it do what it should.
@@ -3335,6 +3354,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             FileOf = FixFile,
             PythonInterpreter = PythonInterpreter(launch),
             FailedNow = _failedNow,
+            ConfirmedByRunning = _confirmedByRunning,
+            CallAgain = _codeOnly ? null : _callAgain,
             Proofs = _proofs,
             AlgorithmRuntime = language switch
             {

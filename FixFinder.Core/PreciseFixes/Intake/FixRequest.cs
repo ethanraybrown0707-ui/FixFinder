@@ -194,6 +194,14 @@ public static class IrFunctions
             .OrderByDescending(function => function.Span.Line)
             .FirstOrDefault();
 
+    /// <summary>
+    /// The code at the top of the file - a script's own lines, outside every function - when one of its statements is on
+    /// <paramref name="line"/>; null otherwise.
+    /// </summary>
+    public static IrFunction? TopLevelHolding(IrProgram program, string file, int line) =>
+        program.AllFunctions.FirstOrDefault(function => function.Name == IrFunction.ModuleBody && SameFile(function.Span.File, file) &&
+                                                        IrWalk.Statements(function.Body).Any(statement => statement.Span.Line == line));
+
     /// <summary>The last line a function's code is on: its span's end, or the last line any of its statements is on.</summary>
     public static int LastLine(IrFunction function)
     {

@@ -254,7 +254,7 @@ public class PreciseFixEngineTests : IDisposable
         var rules = FixRuleRegistry.RulesFor(RequestFor("analysis-division-by-zero", language));
 
         Assert.Equal(found, rules.Any(rule => rule.Id == "precise-division-guard"));
-        Assert.Empty(FixRuleRegistry.RulesFor(RequestFor("analysis-null-used", language)));
+        Assert.Empty(FixRuleRegistry.RulesFor(RequestFor("analysis-value-never-read", language)));
     }
 
     [Fact]

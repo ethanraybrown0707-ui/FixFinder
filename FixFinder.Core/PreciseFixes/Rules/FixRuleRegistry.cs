@@ -2,6 +2,10 @@ using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
 using FixFinder.Core.PreciseFixes.Intake;
 using FixFinder.Core.PreciseFixes.Rules.Arithmetic;
+using FixFinder.Core.PreciseFixes.Rules.Concurrency;
+using FixFinder.Core.PreciseFixes.Rules.Loops;
+using FixFinder.Core.PreciseFixes.Rules.Objects;
+using FixFinder.Core.PreciseFixes.Rules.Variables;
 
 namespace FixFinder.Core.PreciseFixes.Rules;
 
@@ -25,6 +29,11 @@ public static class FixRuleRegistry
     public static IReadOnlyList<IPreciseFixRule> PreciseRules { get; } =
     [
         new DivisionGuardRule(),
+        new LoopBoundRule(),
+        new TotalAddedRule(),
+        new ThreadStartRule(),
+        new WaitInLoopRule(),
+        new NullGuardRule(),
     ];
 
     private static readonly Lazy<IReadOnlyDictionary<(string Language, string Answers), IReadOnlyList<IPreciseFixRule>>> Index = new(() =>

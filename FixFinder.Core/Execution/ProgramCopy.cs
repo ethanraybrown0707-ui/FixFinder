@@ -26,6 +26,12 @@ public static class ProgramCopy
     /// <summary>More files than this is more than a program's worth - a whole Documents folder, say - and is not copied.</summary>
     public const int MostFiles = 300;
 
+    /// <summary>
+    /// The most files copied to run a program's own tests in: a project with its tests beside it - a folder of programs and a
+    /// folder of their tests, as QuixBugs has, 410 files - is more than a program's worth, and the tests cannot be run without it.
+    /// </summary>
+    public const int MostFilesForTests = 1000;
+
     public const long MostBytes = 50 * 1024 * 1024;
 
     /// <summary>
@@ -132,9 +138,9 @@ public static class ProgramCopy
         return originalPath;
     }
 
-    public static bool TryCopyWhole(string root, string destination)
+    public static bool TryCopyWhole(string root, string destination, int mostFiles = MostFiles)
     {
-        var (files, tooLarge) = FilesToCopy(root);
+        var (files, tooLarge) = FilesToCopy(root, mostFiles);
         if (tooLarge is not null) return false;
 
         foreach (var file in files)
@@ -151,10 +157,10 @@ public static class ProgramCopy
     }
 
     /// <summary>Why a folder is too large to be copied whole, in words, or null when it is not.</summary>
-    public static string? TooLargeToCopy(string root) => FilesToCopy(root).TooLarge;
+    public static string? TooLargeToCopy(string root, int mostFiles = MostFiles) => FilesToCopy(root, mostFiles).TooLarge;
 
-    /// <summary>The files a whole copy of a folder takes, or why it takes none: more than <see cref="MostFiles"/> files, or <see cref="MostBytes"/> bytes.</summary>
-    private static (List<string> Files, string? TooLarge) FilesToCopy(string root)
+    /// <summary>The files a whole copy of a folder takes, or why it takes none: more than <paramref name="mostFiles"/> files, or <see cref="MostBytes"/> bytes.</summary>
+    private static (List<string> Files, string? TooLarge) FilesToCopy(string root, int mostFiles)
     {
         var files = new List<string>();
         var pending = new Stack<string>([root]);
@@ -171,7 +177,7 @@ public static class ProgramCopy
             {
                 files.Add(file);
                 bytes += new FileInfo(file).Length;
-                if (files.Count > MostFiles) return ([], $"{Path.GetFileName(root)} holds more than {MostFiles} files, more than Axiom copies to run in");
+                if (files.Count > mostFiles) return ([], $"{Path.GetFileName(root)} holds more than {mostFiles} files, more than Axiom copies to run in");
                 if (bytes > MostBytes) return ([], $"{Path.GetFileName(root)} holds more than {MostBytes / (1024 * 1024)} MB, more than Axiom copies to run in");
             }
         }

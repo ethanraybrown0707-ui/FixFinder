@@ -106,7 +106,10 @@ public sealed class FixContext
     /// <summary>The context of a finding, read from its file, the program's reading and the program's files.</summary>
     public static FixContext Of(FixRequest request, Finding finding, SourceFile source, IrProgram? program, IReadOnlyList<string>? programFiles = null)
     {
-        var function = program is not null && request.Line is { } line ? IrFunctions.Around(program, source.Path, line) : null;
+        // The function round the line, or for a script's own lines outside every function, the file's top-level code.
+        var function = program is not null && request.Line is { } line
+            ? IrFunctions.Around(program, source.Path, line) ?? IrFunctions.TopLevelHolding(program, source.Path, line)
+            : null;
         var statement = function is not null && request.Line is { } at
             ? IrWalk.Statements(function.Body).Where(candidate => candidate.Span.Line == at).LastOrDefault()
             : null;

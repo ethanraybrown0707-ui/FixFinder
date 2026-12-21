@@ -412,8 +412,8 @@ public sealed partial record ReportPage
         }
 
         page.Append("<footer>\n<p>").Append(Text($"Made by Axiom {Version}. There is no AI in it: every finding comes from a compiler, a run of " +
-                                                  "the program, a rule or an analysis, as each one says. Axiom changes a program's code only when Apply this fix is " +
-                                                  "pressed on a finding in its window; every other fix is for you to make."))
+                                                  "the program, a rule or an analysis, as each one says. Axiom changes a program's code only when Apply this fix, or " +
+                                                  "Apply it in all its files, is pressed on a finding in its window; every other fix is for you to make."))
             .Append("</p>\n</footer>\n</main>\n</body>\n</html>\n");
 
         return page.ToString();

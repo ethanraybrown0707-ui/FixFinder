@@ -87,37 +87,13 @@ public sealed class DivisionGuardRule : IPreciseFixRule
         foreach (var division in IrWalk.Expressions(context.Statement).SelectMany(IrWalk.Within).OfType<Binary>())
         {
             if (division.Operator is not (BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo) || division.Right is Literal) continue;
-            if (Slice(text, division.Span, line) is not { } whole || Slice(text, division.Right.Span, line) is not { } divisor) continue;
+            if (RuleText.Slice(text, division.Span, line) is not { } whole || RuleText.Slice(text, division.Right.Span, line) is not { } divisor) continue;
             if (!said.Contains($"`{divisor}` can still be 0", StringComparison.Ordinal) && !said.Contains($"`{divisor}` is 0 when", StringComparison.Ordinal)) continue;
-            if (!Balanced(whole) || !Balanced(divisor)) continue;
+            if (!RuleText.Balanced(whole) || !RuleText.Balanced(divisor)) continue;
 
             return ((division.Span.Column, division.Span.EndColumn), whole, divisor);
         }
 
         return null;
-    }
-
-    /// <summary>The code a span covers on the line, when the span says exactly where it starts and ends and both are on this line.</summary>
-    private static string? Slice(string text, SourceSpan span, int line) =>
-        span.Line == line && (span.EndLine == 0 || span.EndLine == line) && span.EndColumn > span.Column && span.EndColumn <= text.Length
-            ? text[span.Column..span.EndColumn]
-            : null;
-
-    /// <summary>Whether every bracket the code opens it closes, in order.</summary>
-    private static bool Balanced(string code)
-    {
-        var open = new Stack<char>();
-        foreach (var character in code)
-        {
-            if (character is '(' or '[' or '{') open.Push(character);
-            else if (character is ')' or ']' or '}')
-            {
-                if (open.Count == 0) return false;
-                var opened = open.Pop();
-                if (opened == '(' && character != ')' || opened == '[' && character != ']' || opened == '{' && character != '}') return false;
-            }
-        }
-
-        return open.Count == 0;
     }
 }

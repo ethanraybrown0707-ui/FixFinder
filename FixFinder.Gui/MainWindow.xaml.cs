@@ -1024,6 +1024,7 @@ public partial class MainWindow : Window
             Status = _comparison?.StatusOf(f),
             Streak = _comparison?.StreakOf(f),
             CanApplyFix = _offerOneClickFixes && OneClickFix.WhyNot(f) is null,
+            CanApplyEverywhere = _offerOneClickFixes && OneClickFix.WhyNotEverywhere(f) is null,
             RestsOnText = FindingText.RestsOn(register, f),
         }).ToList();
 
@@ -1398,6 +1399,28 @@ public partial class MainWindow : Window
         _afterApplying = $"The fix for \"{row.Finding.Title}\" was applied to line {applied.Line} of {Path.GetFileName(applied.File)}, " +
                          (applied.FoundAgain ? "where it was found again by the code round it, as the file had changed since the check, " : "") +
                          $"and the program checked again. The file as it was is kept at {applied.KeptAt}.";
+        ShowUndoForLastFix();
+        await CheckAsync();
+    }
+
+    /// <summary>
+    /// Writes a finding's fix into every file of the program that has the same mistake, as one change, keeping each file as it
+    /// was first, and then checks the program again. Not while a check is running.
+    /// </summary>
+    private async void ApplyFixEverywhere_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not FindingRow row || !IsFree || _chosenPath is null) return;
+
+        var (applied, whyNot) = OneClickFix.ApplyEverywhere(row.Finding, OneClickFix.KeptIn);
+        if (applied is null)
+        {
+            _notes.Insert(0, $"The fix for \"{row.Finding.Title}\" was not applied: {whyNot}");
+            return;
+        }
+
+        _afterApplying = $"The fix for \"{row.Finding.Title}\" was applied to {applied.Files.Count} files - {string.Join(", ", applied.Files.Select(Path.GetFileName))} - " +
+                         (applied.FoundAgain ? "where each change was found again by the code round it, as a file had changed since the check, " : "") +
+                         $"and the program checked again. Each file as it was is kept in {Path.GetDirectoryName(applied.Journal.Files[0].KeptAt)}.";
         ShowUndoForLastFix();
         await CheckAsync();
     }

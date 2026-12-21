@@ -257,6 +257,15 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
     /// </summary>
     public bool CanApplyFix { get; init; }
 
+    /// <summary>
+    /// Whether the fix is also offered in every file that has the same mistake: when OneClickFix allows it in one file, and the
+    /// change in every file was checked in a copy of the whole program.
+    /// </summary>
+    public bool CanApplyEverywhere { get; init; }
+
+    /// <summary>The button's words: "Apply it in all 3 files".</summary>
+    public string ApplyEverywhereText => OneClickFix.Everywhere(Finding) is { } carried ? $"Apply it in all {carried.Candidate.FilesChanged} files" : "";
+
     public string CorrectionToggleText => CorrectionShown
         ? "Hide the corrected code"
         : Finding.ExampleIsFromYourCode || HasChange ? "Show the corrected code" : "Show a small example of the fix";

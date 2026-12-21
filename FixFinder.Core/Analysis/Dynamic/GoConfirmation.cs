@@ -6,6 +6,7 @@ using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Symbolic;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
+using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Analysis.Dynamic;
 
@@ -81,6 +82,45 @@ public static partial class GoConfirmation
     private static async Task<(string? Confirmed, string? WentToItsEnd)?> TryAsync(AnalysisFinding finding, IrProgram program, string go,
         CancellationToken cancellationToken)
     {
+        if (await RunHarnessAsync(finding, program, [], go, cancellationToken) is not var (call, outcome, parameterNames)) return null;
+
+        // The harness's own line once the call returned, no panic, from a call given the whole witness.
+        if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList) && Contest.GivesEveryParameter(finding, parameterNames))
+            return (null, Contest.WentToItsEnd(call, finding.Span.Line, lineRan: null));
+
+        if (outcome?[Said.Length..].Split('|', 3) is not [var panicked, var lineText, _] ||
+            !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
+            line != finding.Span.Line || !panicked.Contains(Expected(finding.CheckId)!, StringComparison.Ordinal)) return null;
+
+        return ($"Running {call} stopped with a panic - {panicked} - on line {line}.", null);
+    }
+
+    /// <summary>
+    /// Calls the function again with the values that broke it - the call that confirmed <paramref name="finding"/> - from the
+    /// same small file, built beside a copy of its file with <paramref name="changes"/> written in: what a fix does to the panic.
+    /// Null when the call cannot be made, as for a finding no run confirmed.
+    /// </summary>
+    public static async Task<CalledAgain?> CallAgainAsync(AnalysisFinding finding, IrProgram program, IReadOnlyList<LocalFix> changes, string go,
+        CancellationToken cancellationToken)
+    {
+        if (!Runnable(finding)) return null;
+        if (await RunHarnessAsync(finding, program, changes, go, cancellationToken) is not var (call, outcome, _))
+            return new CalledAgain(RunAgainOutcome.NotRun, $"the call that broke line {finding.Span.Line} could not be made again in a copy with the change");
+
+        // A copy with the change that does not build prints no line of the harness's: Go's own errors say so, which the build check reports.
+        return CalledAgain.Read(call, outcome, NothingThrown, Said, panicked => panicked.Contains(Expected(finding.CheckId)!, StringComparison.Ordinal),
+            (panicked, _) => $"a panic - {panicked}", RunTimeout);
+    }
+
+    /// <summary>
+    /// Builds and runs the small file beside a copy of the function's file - with <paramref name="changes"/> written in, when there
+    /// are any - and gives back the call as the report writes it, the harness's own line, null when it printed none, and the
+    /// parameters' names. The parameters are read from the file as it is: a change inside the function leaves them as they are.
+    /// Null when the call cannot be written down.
+    /// </summary>
+    private static async Task<(string Call, string? Outcome, IReadOnlyList<string> ParameterNames)?> RunHarnessAsync(AnalysisFinding finding, IrProgram program,
+        IReadOnlyList<LocalFix> changes, string go, CancellationToken cancellationToken)
+    {
         var function = program.AllFunctions.FirstOrDefault(each => each.FullName == finding.Function && each.Owner is null &&
                                                                    string.Equals(Path.GetFullPath(each.Span.File), Path.GetFullPath(finding.Span.File), StringComparison.OrdinalIgnoreCase));
         if (function is null || finding.WitnessValues!.Any(value => value.TypedAt is not null)) return null;
@@ -111,6 +151,13 @@ public static partial class GoConfirmation
         var fileName = Path.GetFileName(finding.Span.File);
         if (fileName.Equals(HarnessFile, StringComparison.OrdinalIgnoreCase)) return null;
 
+        if (changes.Count > 0)
+        {
+            var lines = source.Replace("\r\n", "\n").Split('\n');
+            if (CalledAgain.WithChanges(lines, changes) is not { } changedLines) return null;
+            source = string.Join("\n", changedLines);
+        }
+
         var folder = Path.Combine(Path.GetTempPath(), "FixFinder-confirm", Guid.NewGuid().ToString("N")[..12]);
         try
         {
@@ -129,18 +176,7 @@ public static partial class GoConfirmation
             }, cancellationToken);
 
             var outcome = ran.Lines.Select(line => line.Text).LastOrDefault(text => text.StartsWith(Said, StringComparison.Ordinal));
-            var call = $"`{function.Name}({string.Join(", ", arguments)})`";
-
-            // The harness's own line once the call returned, no panic, from a call given the whole witness.
-            if (outcome == NothingThrown && Contest.CanBeContested(finding, LongestList) &&
-                Contest.GivesEveryParameter(finding, parameters.Select(parameter => parameter.Name)))
-                return (null, Contest.WentToItsEnd(call, finding.Span.Line, lineRan: null));
-
-            if (outcome?[Said.Length..].Split('|', 3) is not [var panicked, var lineText, _] ||
-                !int.TryParse(lineText, NumberStyles.Integer, CultureInfo.InvariantCulture, out var line) ||
-                line != finding.Span.Line || !panicked.Contains(Expected(finding.CheckId)!, StringComparison.Ordinal)) return null;
-
-            return ($"Running {call} stopped with a panic - {panicked} - on line {line}.", null);
+            return ($"`{function.Name}({string.Join(", ", arguments)})`", outcome, [.. parameters.Select(parameter => parameter.Name)]);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
