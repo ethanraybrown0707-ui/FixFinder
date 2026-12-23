@@ -1871,12 +1871,15 @@ settings, and stops where it is at a turn of the mouse wheel, a click or any oth
   **—**, and its note says why.
 - The **analysis mode** says how far an analysis goes. **Quick** reads the code as it was saved - the logic checks and
   every analysis - and builds and runs nothing, restores no library, and says in the report that a mistake only a run
-  shows was not looked for; its health leaves out what only a run finds. **Standard**, Axiom's default, builds and runs
-  the program, runs up to 6 failing inputs the analysis works out, runs up to 3 fixes in a copy of the program, compares
-  5 and follows 3. **Deep** takes each of those steps 4 times as often - up to 24 failing inputs, 12 fixes run in a copy,
-  20 compared and 12 followed - and runs a Python program once more, in a copy, with each function's calls counted, for
-  how much each function runs, so it takes longer. The mode chosen is kept for next time, as **Default analysis mode**
-  in **Settings**; from the command line, `--depth quick|standard|deep` chooses it for one analysis.
+  shows was not looked for; its health leaves out what only a run finds. A program of a compiled language that cannot
+  be built here - its compiler was not found, or none here builds it - is read in Quick mode all the same, and the
+  report says why it was not built; Standard and Deep build it, so they refuse it with that reason. **Standard**,
+  Axiom's default, builds and runs the program, runs up to 6 failing inputs the analysis works out, runs up to 3 fixes
+  in a copy of the program, compares 5 and follows 3. **Deep** takes each of those steps 4 times as often - up to 24
+  failing inputs, 12 fixes run in a copy, 20 compared and 12 followed - and runs a Python program once more, in a copy,
+  with each function's calls counted, for how much each function runs, so it takes longer. The mode chosen is kept for
+  next time, as **Default analysis mode** in **Settings**; from the command line, `--depth quick|standard|deep` chooses
+  it for one analysis.
 - **Clone…** takes a repository's address - one starting `https://`, as the **Code** button on GitHub shows it, a
   `git@` address, or a folder on this computer - and the folder to clone it into, your Documents unless you choose
   another. Plain `http` is refused, as what it downloads can be changed on its way, and so is every other form git takes.
@@ -4009,7 +4012,7 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--html` | A file to save the whole report in as a web page as well, as **Save report…** saves it. |
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
-| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing. |
+| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler is not here is still read. |
 | `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
 
 At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only

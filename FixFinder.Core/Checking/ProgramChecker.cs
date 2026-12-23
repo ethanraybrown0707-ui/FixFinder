@@ -300,6 +300,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be run."], "Not checked", "Not checked", null);
 
+        // A program that cannot be built here is refused with why, even given the plan that only reads its code.
+        if (launch.NotBuiltBecause is { } notBuilt) return new CheckReport([], [notBuilt], "Not checked", "Not checked", null);
+
         // A web page or a stylesheet has nothing to run: it is read as it was saved, as the quick check reads any program.
         if (launch.OnlyRead) return await CheckCodeAsync(launch, cancellationToken);
 
@@ -2439,6 +2442,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (launch.PickedFile is { } picked && launch.ChosenFile is { } script && NotebookScript.Of(script) is not null)
             launch = TargetFactory.FromFile(picked, launch.Spec?.Timeout);
 
+        // Reading the code builds nothing, so a program that cannot be built here - its compiler was not found - is read all the same.
+        launch = launch.ForReadingTheCode;
+
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be read."], "Not checked", "Not checked", null);
 
         using var programsJdk = UseTheProgramsJdk(launch);
@@ -2448,7 +2454,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         _launch = launch;
         _cancellation = cancellationToken;
         _codeOnly = true;
-        if (!launch.OnlyRead)
+        if (launch.NotBuiltBecause is { } notBuilt)
+            SayWhyItWasNotBuilt(notBuilt);
+        else if (!launch.OnlyRead)
             NotLookedFor(CoveragePart.Running, "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
         NoteWhatANotebookIsCheckedAs();
         NoteFilesLeftOut(found, launch);
@@ -2482,7 +2490,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            var readAs = !launch.OnlyRead ? "Not compiled or run - read as it was saved"
+            var readAs = launch.NotBuiltBecause is not null ? "Not compiled or run - it could not be built and run here, so it was read as it was saved"
+                : !launch.OnlyRead ? "Not compiled or run - read as it was saved"
                 : _pageDrawn ? "Drawn in a browser at four sizes - nothing fetched from the internet"
                 : "Not opened in a browser - read as it was saved";
             return new CheckReport(Sorted(_findings), [.. _notes], readAs, logicSummary, null)

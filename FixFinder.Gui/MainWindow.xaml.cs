@@ -359,7 +359,8 @@ public partial class MainWindow : Window
         var quick = depth == CheckDepth.Quick;
         var libraries = quick ? null : await LibrariesForFolderProgramAsync(file, cancellation);
 
-        var launch = TargetFactory.FromFile(file);
+        var planned = TargetFactory.FromFile(file);
+        var launch = quick ? planned.ForReadingTheCode : planned;
         if (!launch.Ok) return null;
 
         var checker = new ProgramChecker(_http, _sources)
@@ -609,7 +610,9 @@ public partial class MainWindow : Window
         (bool Stopped, string? Note) libraries = quick ? (false, null) : await LibrariesBeforeCheckingAsync(_chosenPath!);
         if (libraries.Stopped) return;
 
-        _launch = TargetFactory.FromFile(_chosenPath!);
+        // A quick analysis reads a program that cannot be built here - its compiler was not found - all the same.
+        var planned = TargetFactory.FromFile(_chosenPath!);
+        _launch = quick ? planned.ForReadingTheCode : planned;
 
         if (!_launch.Ok || _launch.Spec is null)
         {
@@ -635,7 +638,7 @@ public partial class MainWindow : Window
         _logger.WriteSection("Check");
         _logger.Write($"language: {_language.Name}");
         if (launch.Compile is { } compile) _logger.Write($"build: {compile.DisplayCommandLine}");
-        _logger.Write(launch.OnlyRead ? $"read: {launch.ChosenFile}" : $"run: {launch.Spec!.DisplayCommandLine}");
+        _logger.Write(launch.OnlyRead || launch.NotBuiltBecause is not null ? $"read: {launch.ChosenFile}" : $"run: {launch.Spec!.DisplayCommandLine}");
 
         _cancellation = new CancellationTokenSource();
 
@@ -1159,7 +1162,7 @@ public partial class MainWindow : Window
     private async Task CheckCodeAgainAsync()
     {
         // A full check is already reading the code, and more besides.
-        if (_cancellation is not null || _launch is not { Ok: true } launch) return;
+        if (_cancellation is not null || _launch?.ForReadingTheCode is not { Ok: true } launch) return;
         _offerOneClickFixes = false;
 
         _codeCheck?.Cancel();

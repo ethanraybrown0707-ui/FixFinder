@@ -23,6 +23,22 @@ public sealed record LaunchPlan(TargetSpec? Spec, string? Problem, string Explan
     /// <summary>Whether the file is only read - a web page or a stylesheet - and never built, run or opened in a browser.</summary>
     public bool OnlyRead { get; init; }
 
+    /// <summary>
+    /// For a plan that only reads a program which has to be built, why it is not built: the problem a check that builds it is
+    /// refused with - its compiler was not found, as a rule. Null for any other plan.
+    /// </summary>
+    public string? NotBuiltBecause { get; init; }
+
+    /// <summary>
+    /// For a program that has to be built and cannot be here, the plan that reads its code as it was saved, for a check of the
+    /// code alone, which builds and runs nothing; null otherwise. This plan itself stays failed, so a check that builds and
+    /// runs the program is refused as before.
+    /// </summary>
+    public LaunchPlan? ReadWithoutBuilding { get; init; }
+
+    /// <summary>The plan a check of the code alone reads the program by: this one, or the one that reads a program that cannot be built here.</summary>
+    public LaunchPlan ForReadingTheCode => !Ok && ReadWithoutBuilding is { } readWithoutBuilding ? readWithoutBuilding : this;
+
     public bool Ok => Spec is not null;
 
     public static LaunchPlan Failed(string problem) => new(null, problem, "");
@@ -171,7 +187,7 @@ public static class TargetFactory
         {
             var (built, problem) = CompiledLanguages.Prepare(full, timeout ?? RunTimeLimit);
 
-            if (built is null) return LaunchPlan.Failed(problem!);
+            if (built is null) return NotBuilt(full, problem!, workingDirectory, timeout);
 
             return new LaunchPlan(built.Runnable, null, built.Explanation)
             {
@@ -386,6 +402,23 @@ public static class TargetFactory
 
         return new LaunchPlan(spec, null, how) { ChosenFile = full, SourceFolder = workingDirectory };
     }
+
+    /// <summary>
+    /// A program of a compiled language that cannot be built here - its compiler was not found, or none here builds it -
+    /// refused as a program that cannot be built is, with its code left to be read as it was saved by a check of the code
+    /// alone, which builds and runs nothing.
+    /// </summary>
+    private static LaunchPlan NotBuilt(string full, string problem, string workingDirectory, TimeSpan? timeout) =>
+        LaunchPlan.Failed(problem) with
+        {
+            ReadWithoutBuilding = new LaunchPlan(
+                Build(full, "", workingDirectory, launchViaDotnet: false, timeout),
+                null,
+                $"Reading {Path.GetFileName(full)} as it was saved, without building or running it.")
+            {
+                ChosenFile = full, SourceFolder = workingDirectory, NotBuiltBecause = problem,
+            },
+        };
 
     /// <summary>Whether an Elixir file calls Mix.install - outside its comments and text - to install the packages it uses.</summary>
     private static bool InstallsElixirPackages(string file)

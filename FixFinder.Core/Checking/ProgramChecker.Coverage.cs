@@ -70,6 +70,19 @@ public sealed partial class ProgramChecker
         }
     }
 
+    /// <summary>
+    /// For a program read because it cannot be built here, why not - the problem a check that builds it is refused with, said
+    /// whole as a note, its advice on what to install with it - and that nothing building or running it shows was looked for.
+    /// </summary>
+    private void SayWhyItWasNotBuilt(string problem)
+    {
+        var whatStopsIt = problem.Split("\n\n", 2)[0].Trim();
+
+        Note(problem);
+        NotLookedFor(CoveragePart.Running, $"Building and running it: {whatStopsIt} So it was not built or run: it was read as it was saved, " +
+                                           "and a mistake only building or running it shows was not looked for.");
+    }
+
     /// <summary>What the logic checks did with these files, kept for the report.</summary>
     private void KeepLogicScans(IEnumerable<(SourceFile Source, LogicScan Scan)> scans)
     {
