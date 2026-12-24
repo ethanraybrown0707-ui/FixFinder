@@ -100,11 +100,12 @@ public sealed partial class ProgramChecker
 
     /// <summary>
     /// The language whose logic checks read a file, by name: JavaScript's for TypeScript, which they read once its types
-    /// are taken out.
+    /// are taken out - and TypeScript's own, when they could not be taken out and only TypeScript's checks read it.
     /// </summary>
-    private static string LogicChecksLanguageOf(string file) =>
+    private static string LogicChecksLanguageOf(string file, LogicScan scan) =>
         Analysis.Frontends.JsxReader.HoldsJsx(file) ? CodeLanguage.Jsx.Name
-        : TypeScriptCheck.IsTypeScript(file) ? "JavaScript" : CodeLanguage.Of(file)?.Name ?? Path.GetExtension(file);
+        : TypeScriptCheck.IsTypeScript(file) ? (scan.NotRead is null ? "JavaScript" : CodeLanguage.TypeScript.Name)
+        : CodeLanguage.Of(file)?.Name ?? Path.GetExtension(file);
 
     /// <summary>
     /// Why the values could not be followed through these files: the languages they can be followed in, or the program
@@ -169,7 +170,7 @@ public sealed partial class ProgramChecker
         {
             var lookedFor = new List<(CoveragePart Part, string Said)>(_lookedFor);
 
-            foreach (var byLanguage in _logicScans.GroupBy(scanned => (Language: LogicChecksLanguageOf(scanned.File), scanned.Scan.ChecksRun)))
+            foreach (var byLanguage in _logicScans.GroupBy(scanned => (Language: LogicChecksLanguageOf(scanned.File, scanned.Scan), scanned.Scan.ChecksRun)))
             {
                 var found = byLanguage.SelectMany(scanned => scanned.Scan.Findings.Select(finding => finding.PatternId)).ToHashSet(StringComparer.Ordinal);
                 var gaveUp = byLanguage.SelectMany(scanned => scanned.Scan.GaveUp).Where(check => !found.Contains(check)).Distinct(StringComparer.Ordinal).Count();

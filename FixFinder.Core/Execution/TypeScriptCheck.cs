@@ -70,55 +70,202 @@ public static class TypeScriptCheck
     }
 
     /// <summary>
-    /// Takes the types out of one file after another, each asked for and answered on a line of its own, in JSON - with null for
-    /// one it cannot read - until there is nothing more to read.
+    /// Takes the types out of one file after another, each asked for and answered on a line of its own, in JSON: the file with
+    /// its types taken out - or, for one it cannot read, what Node.js said of it, with the line its error names when it names
+    /// one - until there is nothing more to read.
     /// </summary>
     private const string StripSource = """
         const { stripTypeScriptTypes } = require("node:module");
         const { createInterface } = require("node:readline");
 
         createInterface({ input: process.stdin }).on("line", (asked) => {
-          let stripped = null;
+          let answer;
           try {
-            stripped = stripTypeScriptTypes(JSON.parse(asked));
-          } catch {}
-          process.stdout.write(JSON.stringify(stripped) + "\n");
+            answer = { stripped: stripTypeScriptTypes(JSON.parse(asked)) };
+          } catch (error) {
+            const at = /^:(\d+)\r?\n/.exec(String(error?.stack ?? ""));
+            answer = { refused: String(error?.message ?? error), line: at ? Number(at[1]) : null };
+          }
+          process.stdout.write(JSON.stringify(answer) + "\n");
         });
         """;
 
-    private static readonly AnsweringProgram TypeStripper = new();
+    /// <summary>
+    /// What taking the types out of TypeScript came to: its lines as the JavaScript Node.js runs - every type replaced by spaces,
+    /// so each line and column is where it was - or, when there are none, why, said of what was to read them: "they read
+    /// TypeScript once Node.js has taken its types out, and no Node.js was found to take them out".
+    /// </summary>
+    public sealed record StrippedTypeScript(IReadOnlyList<string>? Lines, string? WhyNot);
 
-    private static readonly ConcurrentDictionary<string, IReadOnlyList<string>?> Stripped = new(StringComparer.Ordinal);
+    private const string ReadOnceTypesAreOut = "they read TypeScript once Node.js has taken its types out";
+
+    private static readonly StrippedTypeScript NoNodeFound = new(null, $"{ReadOnceTypesAreOut}, and no Node.js was found to take them out");
 
     /// <summary>
-    /// A TypeScript file's lines with their types taken out by Node.js itself - each type replaced by spaces, so every line and
-    /// column is where it was - as the JavaScript Node runs. Null when no Node.js here runs TypeScript, or Node cannot read
-    /// the file; worked out once for each text.
+    /// A Node.js to take the types out with, as a report names it to begin a clause - "the Node.js on PATH - Node.js 24.19.0 -" -
+    /// and whether it strips types; its Node is null when none was found.
     /// </summary>
-    public static IReadOnlyList<string>? StrippedLines(IReadOnlyList<string> lines)
-    {
-        var text = string.Join("\n", lines);
-        var key = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+    private sealed record Stripper(string? Node, string Named, bool StripsTypes);
 
-        return Stripped.GetOrAdd(key, _ => Strip(text, lines.Count));
+    /// <summary>
+    /// One reading of a file by its logic checks: the Node.js that takes the types out, looked for once, when first needed - and
+    /// whether it gave no answer, after which it is not asked again in this reading, as starting it again for each of the checks
+    /// that follow would give each of them none too.
+    /// </summary>
+    private sealed class Reading
+    {
+        public Lazy<Stripper> Stripper { get; } = new(StripperNow);
+
+        public bool GaveNoAnswer { get; set; }
     }
 
-    private static IReadOnlyList<string>? Strip(string text, int lineCount)
+    private static readonly AsyncLocal<NodeSetup?> ProgramsNode = new();
+
+    private static readonly AsyncLocal<Reading?> ReadingNow = new();
+
+    /// <summary>
+    /// The Node.js the program being checked runs with takes the types out of its TypeScript, for the work that follows until
+    /// disposed - so the logic checks read the JavaScript that Node.js runs. Elsewhere, the Node.js on PATH takes them out.
+    /// </summary>
+    public static IDisposable TakingTypesOutWith(NodeSetup programsNode)
     {
-        if (TargetFactory.FindOnPath("node") is not { } node || !NodeRunsTypeScript(node)) return null;
+        var before = ProgramsNode.Value;
+        ProgramsNode.Value = programsNode;
+        return new Restored(() => ProgramsNode.Value = before);
+    }
+
+    /// <summary>
+    /// The Node.js that takes the types out is looked for once, when first needed, for all the reading that follows until
+    /// disposed - each of a file's hundred or so logic checks reads its lines in turn - rather than once for each.
+    /// </summary>
+    public static IDisposable OneNodeForAllTheReading()
+    {
+        var before = ReadingNow.Value;
+        ReadingNow.Value = new Reading();
+        return new Restored(() => ReadingNow.Value = before);
+    }
+
+    private sealed class Restored(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
+    }
+
+    /// <summary>The Node.js that takes the types out now: the program's own, during a check of it, else the one on PATH - or none.</summary>
+    private static Stripper StripperNow()
+    {
+        if (ProgramsNode.Value is { } programs)
+        {
+            return new Stripper(programs.Node, $"the Node.js the program runs with - Node.js {programs.Toolchain.VersionText} ({programs.Toolchain.FoundIn}) -",
+                NodeRunsTypeScript(programs.Node));
+        }
+
+        if (TargetFactory.FindOnPath("node") is not { } onPath) return new Stripper(null, "", false);
+
+        var named = Nodes.At(onPath, "on PATH") is { } versioned ? $"Node.js {versioned.VersionText}" : onPath;
+        return new Stripper(onPath, $"the Node.js on PATH - {named} -", NodeRunsTypeScript(onPath));
+    }
+
+    /// <summary>One Node.js kept running for each Node.js that takes the types out: the program's own, and the one on PATH.</summary>
+    private static readonly ConcurrentDictionary<string, AnsweringProgram> TypeStrippers = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>What a Node.js answered when asked to take the types out of a text: its lines, or what it said against them and the line it named.</summary>
+    private sealed record Answer(IReadOnlyList<string>? Lines, string? Refused, int? Line);
+
+    /// <summary>What each Node.js answered for each text - never that it gave no answer, which it is asked again for the next time.</summary>
+    private static readonly ConcurrentDictionary<(string Node, string Text), Answer> Answered = new();
+
+    /// <summary>The lines a Node.js answered for last on this thread, with which Node.js and its answer: every check of a file reads the same ones in turn.</summary>
+    [ThreadStatic]
+    private static (IReadOnlyList<string> Lines, string Node, Answer Answer)? _answeredLast;
+
+    /// <summary>
+    /// A TypeScript file's lines with their types taken out by Node.js itself - the program's own during a check of it, else
+    /// the one on PATH - as the JavaScript Node runs; or why there are none: no Node.js was found, the one found does not strip
+    /// types, it could not take them out of this file, or it gave no answer. What a Node.js answers is kept for each text, and
+    /// the last answer on each thread is found again by its lines alone, so a file's hundred or so checks ask for it once.
+    /// </summary>
+    public static StrippedTypeScript TakeTypesOut(IReadOnlyList<string> lines)
+    {
+        var reading = ReadingNow.Value;
+        var stripper = reading?.Stripper.Value ?? StripperNow();
+        if (stripper.Node is not { } node) return NoNodeFound;
+        if (!stripper.StripsTypes)
+            return new StrippedTypeScript(null, $"{ReadOnceTypesAreOut}, and {stripper.Named} does not strip TypeScript's types, as its process.features.typescript says");
+
+        var answer = _answeredLast is { } last && ReferenceEquals(last.Lines, lines) && last.Node == node ? last.Answer : null;
+        if (answer is null)
+        {
+            if (reading is { GaveNoAnswer: true }) return NoAnswerFrom(stripper);
+
+            var text = string.Join("\n", lines);
+            var key = (node, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))));
+            if (!Answered.TryGetValue(key, out answer))
+            {
+                if (AnswerFrom(node, text, lines.Count) is not { } given)
+                {
+                    if (reading is not null) reading.GaveNoAnswer = true;
+                    return NoAnswerFrom(stripper);
+                }
+
+                answer = Answered[key] = given;
+            }
+
+            _answeredLast = (lines, node, answer);
+        }
+
+        return answer.Lines is { } stripped
+            ? new StrippedTypeScript(stripped, null)
+            : new StrippedTypeScript(null, Refused(stripper, answer.Refused ?? "", answer.Line));
+    }
+
+    /// <summary>A TypeScript file's lines with their types taken out by Node.js itself, as <see cref="TakeTypesOut"/> gives them; null when there are none.</summary>
+    public static IReadOnlyList<string>? StrippedLines(IReadOnlyList<string> lines) => TakeTypesOut(lines).Lines;
+
+    /// <summary>Asks the Node.js kept running for it to take the types out of a text: its answer, or null when it gave none.</summary>
+    private static Answer? AnswerFrom(string node, string text, int lineCount)
+    {
+        var typeStripper = TypeStrippers.GetOrAdd(node, _ => new AnsweringProgram());
 
         try
         {
-            var answer = TypeStripper.Ask(node, $"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"", JsonSerializer.Serialize(text));
-            var strippedLines = answer is null ? null : JsonSerializer.Deserialize<string>(answer)?.Split('\n');
-            if (strippedLines is null) TypeStripper.Stop();
-            return strippedLines?.Length == lineCount ? strippedLines : null;
+            if (typeStripper.Ask(node, $"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"", JsonSerializer.Serialize(text)) is { } said)
+            {
+                using var read = JsonDocument.Parse(said);
+                var answer = read.RootElement;
+
+                if (answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("stripped", out var stripped) && stripped.ValueKind == JsonValueKind.String &&
+                    stripped.GetString()!.Split('\n') is { } strippedLines && strippedLines.Length == lineCount)
+                {
+                    return new Answer(strippedLines, null, null);
+                }
+
+                if (answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.String)
+                    return new Answer(null, refused.GetString(), LineNamed(answer, lineCount));
+            }
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or JsonException)
         {
-            TypeStripper.Stop();
-            return null;
+            // It gave no answer it could be read by.
         }
+
+        typeStripper.Stop();
+        return null;
+    }
+
+    private static StrippedTypeScript NoAnswerFrom(Stripper stripper) =>
+        new(null, $"{stripper.Named} did not give back its lines with the types taken out");
+
+    /// <summary>The line of the file Node's error names, when it names one of them.</summary>
+    private static int? LineNamed(JsonElement answer, int lineCount) =>
+        answer.TryGetProperty("line", out var line) && line.ValueKind == JsonValueKind.Number && line.TryGetInt32(out var at) && at >= 1 && at <= lineCount ? at : null;
+
+    /// <summary>Why a Node.js could not take the types out of a file: the first line of what it said, and the line it said it of.</summary>
+    private static string Refused(Stripper stripper, string said, int? line)
+    {
+        var firstLine = said.Split('\n').Select(part => part.Trim()).FirstOrDefault(part => part.Length > 0);
+        if (firstLine is null) return $"{stripper.Named} could not take its types out";
+
+        return $"{stripper.Named} could not take its types out, and says {(line is { } at ? $"of line {at} " : "")}\"{firstLine}\"";
     }
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, bool RunsTypeScript)> Asked = new(StringComparer.OrdinalIgnoreCase);

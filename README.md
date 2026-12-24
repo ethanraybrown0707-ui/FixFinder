@@ -451,8 +451,9 @@ looked for*: a program read as it was saved and not built or run, or one that di
 file too large to read, or the files past the 200 it reads; a language whose values it does not follow - Ruby, PHP,
 TypeScript and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
 read; functions not followed one path at a time, or only part of the way, because the work or time a check gives that
-ran out first; a logic check that gave up reading a file; functions it recognised but did not call; and, with no
-expected output given, whether the program prints the right answers. It is closed until opened, and in a saved report
+ran out first; a logic check that gave up reading a file; JavaScript's checks kept out of a TypeScript file whose types
+Node.js could not take out, with why; functions it recognised but did not call; and, with no expected output given,
+whether the program prints the right answers. It is closed until opened, and in a saved report
 and on the command line, as `looked for:` and `not looked for:` lines, too.
 
 **Evidence**, under the notes as well, numbers everything the check saw that a finding can rest on, once each: what the
@@ -1084,13 +1085,17 @@ crash is read as JavaScript's, at the lines of the `.ts` file as written, in a f
 rules are TypeScript's: a misspelt name, a `const` given a new value, and an import without its extension -
 `'./helpers'` for `'./helpers.ts'`, which Node finds only by its whole name - become fixes, and so do a bracket, a
 closing brace or a quote left open, a `)` missing before a block's `{`, and a comma missing between two items; each
-change is checked in a copy - by the same check - and run. JavaScript's 39 logic checks read it too, in the JavaScript
+change is checked in a copy - by the same check - and run. JavaScript's 100 logic checks read it too, in the JavaScript
 Node runs - its lines with every type replaced by spaces, by Node's own `stripTypeScriptTypes`, so each line and column
 is where it was - and a check's change is made to the lines as written, types and all: `for (let i: number = 0; i <=
-names.length; i++)` becomes `for (let i: number = 0; i < names.length; i++)`. One Node.js is kept running to take the
-types out of file after file, and ends 10 seconds after the last: on this project's own computer the checks of 1,930 `.ts`
-files took a median of 21 ms each, where starting Node.js for every file took 134 ms. TypeScript is tested with Node.js
-24.19 and TypeScript 7.0.2.
+names.length; i++)` becomes `for (let i: number = 0; i < names.length; i++)`. The Node.js the program runs with takes
+the types out; a JSX file's and a Vue component's, which no Node.js runs, the one on PATH. When no Node.js is found,
+when that one does not strip types, or when it cannot take them out of a file - an `enum`, say - JavaScript's checks
+read none of that file: the report says so, and why - for a file it could not read, in Node's own words and at the line
+it names - and counts only the checks that did read it. Each Node.js that takes the types out is kept running to take
+them out of file after file, and ends 10 seconds after the last: on this project's own computer the checks of 1,930
+`.ts` files took a median of 21 ms each, where starting Node.js for every file took 134 ms. TypeScript is tested with
+Node.js 24.19 and TypeScript 7.0.2.
 
 None of these versions is chosen by hand: each program's is worked out from its project and its own code, every time it
 is checked, and how it ran says which version that was and why.
@@ -1732,7 +1737,9 @@ When the JSX has none of them, **JavaScript's logic checks read the file** - Typ
 JavaScript its JSX is written as: each element made a list of the code in it, `{...}`, and the components it names, at
 the line and column it was, so every finding is at the line as written. A change is offered only for a line with no JSX
 on it; a finding on a line with JSX is said without one. When the JSX has a mistake, the report says JavaScript's checks
-read none of the file until it is mended. The page is never drawn, and a mistake in the JavaScript inside `{...}` that
+read none of the file until it is mended; when a `.tsx` file's types could not be taken out, as described for TypeScript,
+that neither JavaScript's checks nor React's - which read the same JavaScript - read any of it, and why. The page is
+never drawn, and a mistake in the JavaScript inside `{...}` that
 stops it being built - a bracket never closed - is not looked for: TypeScript's compiler reports one.
 
 **A component written in a `.js` file** - as Create React App writes them, `src/App.js` - is read as a JSX file is,
@@ -1812,8 +1819,9 @@ for components written the same: those 6 were read by hand.
 
 A **Vue component**, a `.vue` file, is read as it was saved and never compiled or run: its template is read as a page's
 elements are - by the checks of images with no `alt`, controls with no label, buttons and links with nothing to say,
-ARIA, `tabindex` and clicks with no keyboard - its scripts by JavaScript's or TypeScript's checks and its styles by CSS's or
-Sass's, every finding at its line in the component. Vue's own checks say:
+ARIA, `tabindex` and clicks with no keyboard - its scripts by JavaScript's or TypeScript's checks - TypeScript once
+Node.js has taken its types out, as described for TypeScript - and its styles by CSS's or Sass's, every finding at its
+line in the component. Vue's own checks say:
 
 - an element in the template never closed, or a closing tag that closes nothing, which stops Vue's compiler;
 - a `v-for` with no `:key`;

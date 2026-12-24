@@ -307,6 +307,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (launch.OnlyRead) return await CheckCodeAsync(launch, cancellationToken);
 
         using var programsJdk = UseTheProgramsJdk(launch);
+        using var programsNode = UseTheProgramsNode(launch);
         var found = launch.ChosenFile is { } chosen ? ProgramFiles.Read(chosen) : null;
         var files = found?.Files ?? [];
         _fileMap = found is not null && launch.ChosenFile is { } mapped ? ProgramFiles.UsesSaid(ProgramFiles.Uses(found), mapped) : [];
@@ -2451,6 +2452,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be read."], "Not checked", "Not checked", null);
 
         using var programsJdk = UseTheProgramsJdk(launch);
+        using var programsNode = UseTheProgramsNode(launch);
         var found = launch.ChosenFile is { } chosen ? ProgramFiles.Read(chosen) : null;
         var files = found?.Files ?? [];
         _fileMap = found is not null && launch.ChosenFile is { } mapped ? ProgramFiles.UsesSaid(ProgramFiles.Uses(found), mapped) : [];
@@ -2913,6 +2915,17 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static IDisposable? UseTheProgramsJdk(LaunchPlan launch) =>
         launch.ChosenFile is { } chosen && chosen.EndsWith(".java", StringComparison.OrdinalIgnoreCase) && JavaSetup.For(chosen).Setup is { } setup
             ? Jdks.Using(setup.Jdk)
+            : null;
+
+    /// <summary>
+    /// For a program Node.js runs - JavaScript or TypeScript - the Node.js it runs with is the one that takes the types out of its
+    /// TypeScript for the logic checks, until the check ends, so they read the JavaScript it runs; nothing for any other file -
+    /// a JSX file, a Vue component - whose TypeScript the Node.js on PATH takes the types out of, as no Node.js runs it.
+    /// </summary>
+    private static IDisposable? UseTheProgramsNode(LaunchPlan launch) =>
+        launch is { OnlyRead: false, ChosenFile: { } chosen } &&
+        (Path.GetExtension(chosen).ToLowerInvariant() is ".js" or ".mjs" or ".cjs" || TypeScriptCheck.IsTypeScript(chosen)) && NodeSetup.For(chosen) is { } setup
+            ? TypeScriptCheck.TakingTypesOutWith(setup)
             : null;
 
     /// <summary>Reads the program with its own language's parser, or returns null when that language cannot be read yet.</summary>
