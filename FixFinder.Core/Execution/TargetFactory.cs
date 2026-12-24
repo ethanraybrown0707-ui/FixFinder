@@ -25,14 +25,16 @@ public sealed record LaunchPlan(TargetSpec? Spec, string? Problem, string Explan
 
     /// <summary>
     /// For a plan that only reads a program which cannot be run here, why not: the problem a check that runs it is refused
-    /// with - its compiler or its interpreter was not found, as a rule. Null for any other plan.
+    /// with - its compiler or its interpreter was not found, as a rule, or the Node.js that would run its TypeScript does not
+    /// strip types. Null for any other plan.
     /// </summary>
     public string? NotRunBecause { get; init; }
 
     /// <summary>
-    /// For a program that cannot be run here - its compiler or its interpreter was not found, or none here builds it - the
-    /// plan that reads its code as it was saved, for a check of the code alone, which builds and runs nothing; null otherwise.
-    /// This plan itself stays failed, so a check that builds and runs the program is refused as before.
+    /// For a program that cannot be run here - its compiler or its interpreter was not found, none here builds it, or the
+    /// Node.js that would run its TypeScript does not strip types - the plan that reads its code as it was saved, for a check
+    /// of the code alone, which builds and runs nothing; null otherwise. This plan itself stays failed, so a check that builds
+    /// and runs the program is refused as before.
     /// </summary>
     public LaunchPlan? ReadWithoutRunning { get; init; }
 
@@ -268,12 +270,15 @@ public static class TargetFactory
                 workingDirectory, timeout);
         }
 
+        // A Node.js that does not strip types does not run TypeScript, and a check never downloads tsx to run it; a check of the
+        // code alone runs nothing, so it reads the program all the same.
         if (TypeScriptCheck.IsTypeScript(full) && !TypeScriptCheck.NodeRunsTypeScript(found))
         {
-            return LaunchPlan.Failed(
+            return CannotRunHere(full,
                 $"{Path.GetFileName(full)} is TypeScript, which Axiom runs with Node.js itself, and the Node.js that would run it - " +
                 $"{found} - does not run TypeScript: its process.features.typescript says it cannot strip types. Axiom never " +
-                "downloads a package such as tsx to run it.\n\nA newer Node.js runs TypeScript itself.");
+                "downloads a package such as tsx to run it.\n\nA newer Node.js runs TypeScript itself.",
+                workingDirectory, timeout);
         }
 
         var viaDotnet =
@@ -411,9 +416,9 @@ public static class TargetFactory
     }
 
     /// <summary>
-    /// A program that cannot be run here - its compiler or its interpreter was not found, or none here builds it - refused
-    /// with the problem that stops it, with its code left to be read as it was saved by a check of the code alone, which
-    /// builds and runs nothing.
+    /// A program that cannot be run here - its compiler or its interpreter was not found, none here builds it, or the Node.js
+    /// that would run its TypeScript does not strip types - refused with the problem that stops it, with its code left to be
+    /// read as it was saved by a check of the code alone, which builds and runs nothing.
     /// </summary>
     private static LaunchPlan CannotRunHere(string full, string problem, string workingDirectory, TimeSpan? timeout) =>
         LaunchPlan.Failed(problem) with

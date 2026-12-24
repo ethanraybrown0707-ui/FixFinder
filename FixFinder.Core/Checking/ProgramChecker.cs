@@ -2446,7 +2446,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (launch.PickedFile is { } picked && launch.ChosenFile is { } script && NotebookScript.Of(script) is not null)
             launch = TargetFactory.FromFile(picked, launch.Spec?.Timeout);
 
-        // Reading the code runs nothing, so a program that cannot be run here - its compiler or its interpreter was not found - is read all the same.
+        // Reading the code runs nothing, so a program that cannot be run here - its compiler or its interpreter was not found, or
+        // its Node.js does not run TypeScript - is read all the same.
         launch = launch.ForReadingTheCode;
 
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be read."], "Not checked", "Not checked", null);

@@ -1063,7 +1063,8 @@ A **TypeScript** program - a `.ts`, `.mts` or `.cts` file - is run by Node.js it
 its types out, with the Node.js the program's project and code ask for. It is not run with `npx tsx`: npm installs a
 package it does not have, and with no one at a terminal to ask it says yes by itself, and a check never downloads; a
 Node.js that does not run TypeScript itself - its `process.features.typescript` says so - is said to be one, and the
-program is not run. Its **types are checked by TypeScript's own compiler, `tsc`**, when this computer has one already -
+program is not run, though in Quick mode it is read all the same, and the report says why it was not run. Its
+**types are checked by TypeScript's own compiler, `tsc`**, when this computer has one already -
 the project's own, in a `node_modules` above the program, or else one installed with npm for every project. A check
 never downloads one: with none here, a note says the types were not checked. A program with a `tsconfig.json` - in its
 folder, or one above it up to its project's - is checked as the project says. A file on its own is checked the way
@@ -1880,8 +1881,9 @@ settings, and stops where it is at a turn of the mouse wheel, a click or any oth
 - The **analysis mode** says how far an analysis goes. **Quick** reads the code as it was saved - the logic checks and
   every analysis - and builds and runs nothing, restores no library, and says in the report that a mistake only a run
   shows was not looked for; its health leaves out what only a run finds. A program that cannot be run here - its
-  compiler or its interpreter was not found, or none here builds it - is read in Quick mode all the same, and the
-  report says why it was not run; Standard and Deep run it, so they refuse it with that reason. **Standard**,
+  compiler or its interpreter was not found, none here builds it, or it is TypeScript and its Node.js does not strip
+  types - is read in Quick mode all the same, and the report says why it was not run; Standard and Deep run it, so
+  they refuse it with that reason. **Standard**,
   Axiom's default, builds and runs the program, runs up to 6 failing inputs the analysis works out, runs up to 3 fixes
   in a copy of the program, compares 5 and follows 3. **Deep** takes each of those steps 4 times as often - up to 24
   failing inputs, 12 fixes run in a copy, 20 compared and 12 followed - and runs a Python program once more, in a copy,
@@ -4020,7 +4022,7 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--html` | A file to save the whole report in as a web page as well, as **Save report…** saves it. |
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
-| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here is still read. |
+| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here, or TypeScript whose Node.js does not strip types, is still read. |
 | `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
 
 At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only
