@@ -124,6 +124,9 @@ public partial class MainWindow : Window
     /// <summary>The failing inputs kept from earlier checks, run again by each check while the history is kept.</summary>
     private readonly FailureLibrary _failures = FailureLibrary.Load();
 
+    /// <summary>How each fix rule's fixes did in earlier checks on this computer, kept beside the history while the history is kept.</summary>
+    private readonly Core.PreciseFixes.Ranking.RuleHistory _fixRuleHistory = Core.PreciseFixes.Ranking.RuleHistory.Load();
+
     /// <summary>The most complex functions of the file checked, as the last check said them, for the saved report.</summary>
     private IReadOnlyList<string> _complexity = [];
 
@@ -207,6 +210,7 @@ public partial class MainWindow : Window
         _sources.Add(javaDocumentation);
 
         WireUpPages();
+        ShowUndoForLastFix();
 
         if (!string.IsNullOrWhiteSpace(initialFile)) Loaded += (_, _) => Choose(initialFile);
     }
@@ -355,7 +359,8 @@ public partial class MainWindow : Window
         var quick = depth == CheckDepth.Quick;
         var libraries = quick ? null : await LibrariesForFolderProgramAsync(file, cancellation);
 
-        var launch = TargetFactory.FromFile(file);
+        var planned = TargetFactory.FromFile(file);
+        var launch = quick ? planned.ForReadingTheCode : planned;
         if (!launch.Ok) return null;
 
         var checker = new ProgramChecker(_http, _sources)
@@ -605,7 +610,10 @@ public partial class MainWindow : Window
         (bool Stopped, string? Note) libraries = quick ? (false, null) : await LibrariesBeforeCheckingAsync(_chosenPath!);
         if (libraries.Stopped) return;
 
-        _launch = TargetFactory.FromFile(_chosenPath!);
+        // A quick analysis reads a program that cannot be run here - its compiler or its interpreter was not found, or its Node.js
+        // does not run TypeScript - all the same.
+        var planned = TargetFactory.FromFile(_chosenPath!);
+        _launch = quick ? planned.ForReadingTheCode : planned;
 
         if (!_launch.Ok || _launch.Spec is null)
         {
@@ -631,7 +639,7 @@ public partial class MainWindow : Window
         _logger.WriteSection("Check");
         _logger.Write($"language: {_language.Name}");
         if (launch.Compile is { } compile) _logger.Write($"build: {compile.DisplayCommandLine}");
-        _logger.Write(launch.OnlyRead ? $"read: {launch.ChosenFile}" : $"run: {launch.Spec!.DisplayCommandLine}");
+        _logger.Write(launch.ReadsWithoutRunning ? $"read: {launch.ChosenFile}" : $"run: {launch.Spec!.DisplayCommandLine}");
 
         _cancellation = new CancellationTokenSource();
 
@@ -642,6 +650,8 @@ public partial class MainWindow : Window
             Cache = _analysisCache,
             PastChecks = _chosenPath is { Length: > 0 } chosenFile ? _history.ChecksOf(chosenFile) : [],
             Failures = _preferences.KeepHistory ? _failures : null,
+            FixRuleHistory = _preferences.KeepHistory ? _fixRuleHistory : null,
+            SaveFixRuleHistory = _preferences.KeepHistory,
             WindowsRunUntilClosed = _preferences.WindowsRunUntilClosed,
             NotesFirst = libraries.Note is { } librariesNote ? [librariesNote] : [],
             Limits = CheckLimits.For(_checkDepth),
@@ -1018,6 +1028,7 @@ public partial class MainWindow : Window
             Status = _comparison?.StatusOf(f),
             Streak = _comparison?.StreakOf(f),
             CanApplyFix = _offerOneClickFixes && OneClickFix.WhyNot(f) is null,
+            CanApplyEverywhere = _offerOneClickFixes && OneClickFix.WhyNotEverywhere(f) is null,
             RestsOnText = FindingText.RestsOn(register, f),
         }).ToList();
 
@@ -1152,7 +1163,7 @@ public partial class MainWindow : Window
     private async Task CheckCodeAgainAsync()
     {
         // A full check is already reading the code, and more besides.
-        if (_cancellation is not null || _launch is not { Ok: true } launch) return;
+        if (_cancellation is not null || _launch?.ForReadingTheCode is not { Ok: true } launch) return;
         _offerOneClickFixes = false;
 
         _codeCheck?.Cancel();
@@ -1390,8 +1401,64 @@ public partial class MainWindow : Window
         }
 
         _afterApplying = $"The fix for \"{row.Finding.Title}\" was applied to line {applied.Line} of {Path.GetFileName(applied.File)}, " +
+                         (applied.FoundAgain ? "where it was found again by the code round it, as the file had changed since the check, " : "") +
                          $"and the program checked again. The file as it was is kept at {applied.KeptAt}.";
+        ShowUndoForLastFix();
         await CheckAsync();
+    }
+
+    /// <summary>
+    /// Writes a finding's fix into every file of the program that has the same mistake, as one change, keeping each file as it
+    /// was first, and then checks the program again. Not while a check is running.
+    /// </summary>
+    private async void ApplyFixEverywhere_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not FindingRow row || !IsFree || _chosenPath is null) return;
+
+        var (applied, whyNot) = OneClickFix.ApplyEverywhere(row.Finding, OneClickFix.KeptIn);
+        if (applied is null)
+        {
+            _notes.Insert(0, $"The fix for \"{row.Finding.Title}\" was not applied: {whyNot}");
+            return;
+        }
+
+        _afterApplying = $"The fix for \"{row.Finding.Title}\" was applied to {applied.Files.Count} files - {string.Join(", ", applied.Files.Select(Path.GetFileName))} - " +
+                         (applied.FoundAgain ? "where each change was found again by the code round it, as a file had changed since the check, " : "") +
+                         $"and the program checked again. Each file as it was is kept in {Path.GetDirectoryName(applied.Journal.Files[0].KeptAt)}.";
+        ShowUndoForLastFix();
+        await CheckAsync();
+    }
+
+    /// <summary>
+    /// Puts back every file the last fix applied from Axiom wrote, as each was before it - only when each is still as the fix
+    /// left it - and checks the program again. Not while a check is running.
+    /// </summary>
+    private async void UndoFix_Click(object sender, RoutedEventArgs e)
+    {
+        if (!IsFree) return;
+
+        var (undone, whyNot) = OneClickFix.UndoLast(OneClickFix.KeptIn);
+        ShowUndoForLastFix();
+        if (undone is null)
+        {
+            _notes.Insert(0, $"The last fix was not undone: {whyNot}");
+            return;
+        }
+
+        _afterApplying = $"The fix \"{undone.Title}\" was undone: {string.Join(", ", undone.Files.Select(file => Path.GetFileName(file.File)))} " +
+                         "put back as before it, and the program checked again.";
+        if (_chosenPath is not null) await CheckAsync();
+        else _notes.Insert(0, _afterApplying);
+    }
+
+    /// <summary>Shows Undo last fix while a fix applied from Axiom is left that has not been undone, saying which.</summary>
+    private void ShowUndoForLastFix()
+    {
+        var last = Core.PreciseFixes.Patching.PatchTransaction.LastApplied(OneClickFix.KeptIn);
+        UndoFixButton.Visibility = last is null ? Visibility.Collapsed : Visibility.Visible;
+        UndoFixButton.ToolTip = last is null ? null
+            : $"Puts back {string.Join(", ", last.Files.Select(file => Path.GetFileName(file.File)))} as before the fix \"{last.Title}\", applied {last.When:d MMMM HH:mm}. " +
+              "Only when each file is still as the fix left it.";
     }
 
     private void CopyReportButton_Click(object sender, RoutedEventArgs e)

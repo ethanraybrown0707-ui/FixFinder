@@ -386,13 +386,13 @@ public sealed class LogicRepair
     internal static bool WorthTryingAgainForTime(IReadOnlyList<TimeSpan> triedBeside, TimeSpan perRun) =>
         triedBeside.Count == 0 || triedBeside.All(took => took >= perRun / 5);
 
-    internal sealed class Workspace(string root, string chosen) : IDisposable
+    internal sealed class Workspace(string root, string chosen, int mostFiles = ProgramCopy.MostFiles) : IDisposable
     {
         public string Folder { get; } = Path.Combine(Path.GetTempPath(), "FixFinder-logic", Guid.NewGuid().ToString("N")[..12]);
 
         public string File => ProgramCopy.InCopy(root, chosen, Folder);
 
-        public bool Create() => ProgramCopy.TryCopyWhole(root, Folder);
+        public bool Create() => ProgramCopy.TryCopyWhole(root, Folder, mostFiles);
 
         /// <summary>
         /// Takes away the bytecode Python saved in the copy when it last ran there, before a run with another change. Python

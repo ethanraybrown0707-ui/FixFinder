@@ -369,7 +369,7 @@ public partial class MainWindow
                 ShowHeld(held);
 
                 // Saves are followed for a program analysed on its own; a folder's programs were each analysed once, as they were.
-                if (held.CheckedAlone && !held.Pasted && _launch is { Ok: true }) WatchForSaves();
+                if (held.CheckedAlone && !held.Pasted && _launch?.ForReadingTheCode is { Ok: true }) WatchForSaves();
             }
 
             if (ChosenPanel.Visibility == Visibility.Visible) ShowChosenOnOverview();

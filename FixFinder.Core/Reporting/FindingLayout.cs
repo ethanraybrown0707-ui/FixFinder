@@ -148,15 +148,59 @@ public static class FindingLayout
             },
         };
 
+        // The fix engine running the program's own tests on a copy with the change, every one of them passing, is a run of it
+        // too - and more of one than going to the end - where nothing else ran it or built it and failed.
+        if (verified.ResultOf(VerificationStage.MatchedExpectedOutput) is null && verified.ResultOf(VerificationStage.Ran) is null &&
+            verified.ResultOf(VerificationStage.Compiled) != StageResult.Failed &&
+            PreciseFixes.PreciseFixShown.Shown(finding)?.Verification.StatusOf(PreciseFixes.Verification.FixStage.ExistingTests) == PreciseFixes.Verification.VerificationStatus.Passed)
+            certainty = new FixCertainty(Confidence.Likely, "a copy with the change ran the program's own tests, and none failed");
+
         // A change that only stops the failure is never more than possible, however well it ran: what should happen instead
         // is the program writer's to decide. Nor is one for a failure a run given every value it was worked out for did not
         // show: the code as it is went to its end with them too.
         if (fix.OnlyStopsTheFailure && certainty.Level != Confidence.Possible)
             return new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the change only stops the failure: what should happen instead is yours to decide");
-        return finding.Contested is not null && certainty.Level != Confidence.Possible
-            ? new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the code as it is went to its end too, given the values it was worked out to fail with")
+        if (finding.Contested is not null && certainty.Level != Confidence.Possible)
+            return new FixCertainty(Confidence.Possible, $"{certainty.Because}, but the code as it is went to its end too, given the values it was worked out to fail with");
+
+        // A fix the fix engine's checks rejected - one that makes a passing test fail, say - is never more than possible.
+        return PreciseFixes.PreciseFixShown.Shown(finding) is { Status: PreciseFixes.Ranking.FixStatus.Rejected } rejected && certainty.Level != Confidence.Possible
+            ? new FixCertainty(Confidence.Possible, $"{certainty.Because}, but {LowerFirst(rejected.StatusBecause)}")
             : certainty;
     }
+
+    /// <summary>The fix engine's status for the fix the report shows, and what it rests on; null when the engine did not look at it.</summary>
+    public static string? FixStatus(Finding finding) =>
+        PreciseFixes.PreciseFixShown.Shown(finding) is { } shown ? PreciseFixes.PreciseFixShown.StatusLine(shown) : null;
+
+    /// <summary>How the fix the report shows was checked: each stage, marked, with what was done.</summary>
+    public static IReadOnlyList<Reason> HowTheFixWasChecked(Finding finding) =>
+        PreciseFixes.PreciseFixShown.Shown(finding) is { } shown
+            ? [.. PreciseFixes.PreciseFixShown.StagesSaid(shown).Select(stage => new Reason(MarkOf(stage.Status), stage.Text))]
+            : [];
+
+    /// <summary>What has to be true for the fix the report shows to be right that Axiom cannot check.</summary>
+    public static IReadOnlyList<string> FixAssumptions(Finding finding) =>
+        PreciseFixes.PreciseFixShown.Shown(finding)?.Candidate.Assumptions ?? [];
+
+    /// <summary>The other fixes the fix engine considered, each in a line with its status and why.</summary>
+    public static IReadOnlyList<string> OtherFixesConsidered(Finding finding) =>
+        finding.Precise is { } precise ? [.. precise.Others.Select(PreciseFixes.PreciseFixShown.OtherSaid)] : [];
+
+    /// <summary>Why each fix was proposed and what checked it, one fact a line.</summary>
+    public static IReadOnlyList<string> FixEvidence(Finding finding) =>
+        finding.Precise is { } precise ? precise.Evidence.Lines(precise.Candidates) : [];
+
+    /// <summary>A fix engine stage's status as the report's marks show it: passed, failed, inconclusive, or not run as skipped.</summary>
+    private static StageResult MarkOf(PreciseFixes.Verification.VerificationStatus status) => status switch
+    {
+        PreciseFixes.Verification.VerificationStatus.Passed => StageResult.Passed,
+        PreciseFixes.Verification.VerificationStatus.Failed => StageResult.Failed,
+        PreciseFixes.Verification.VerificationStatus.Inconclusive => StageResult.Inconclusive,
+        _ => StageResult.Skipped,
+    };
+
+    private static string LowerFirst(string text) => text.Length > 1 && char.IsUpper(text[0]) && !char.IsUpper(text[1]) ? char.ToLowerInvariant(text[0]) + text[1..] : text;
 
     /// <summary>
     /// What FixFinder saw that makes it say so: what the run that traced the value recorded, or what stands behind the finding;

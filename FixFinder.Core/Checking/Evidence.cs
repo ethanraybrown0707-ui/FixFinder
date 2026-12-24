@@ -72,8 +72,9 @@ public static class Evidence
             parts.Add("the program's imports were played out from the file that is run, in the order " +
                       (Path.GetExtension(finding.File).ToLowerInvariant() is ".py" or ".pyw" ? "Python" : "Node") + " runs them");
         }
-        else if (finding.FoundBy is { } readTogether && ReadTogether.Contains(readTogether))
+        else if (finding.FoundBy is { } readTogether && Web.FrontendChecks.IsAFamilysFoundBy(readTogether))
         {
+            // A site's or an app's files read together, or the page drawn: said as it is, as no values were followed.
             parts.Add($"{readTogether} showed it");
         }
         else if (finding.FoundBy is { Length: > 0 } technique)
@@ -108,7 +109,9 @@ public static class Evidence
     /// strongest first: a run that broke as the analysis said it would; the program crashing, or printing the wrong thing,
     /// when it ran; the compiler refusing it; an input that fails, worked out from the code - which can still depend on what
     /// is typed in, so it is not called proof - or one that a run given it in full went to its end with; a Python program's
-    /// imports followed from the file that is run; the values followed through the code; or the way the code is written alone.
+    /// imports followed from the file that is run; the page drawn and measured, or a site's or an app's files read together,
+    /// by one of <see cref="Web.FrontendChecks"/>' families; the values followed through the code; or the way the code is
+    /// written alone.
     /// </summary>
     public static string Source(Finding finding) => finding switch
     {
@@ -123,18 +126,9 @@ public static class Evidence
         { RuleId: Analysis.Recognition.AlgorithmTrial.RepeatedCallsRule } => "calls counted",
         { RuleId: "analysis-same-answer-always" } => "every return read",
         { FoundBy: Web.Rendering.DrawnPageChecks.FoundByDrawing } => "page drawn and measured",
-        { FoundBy: { } readTogether } when ReadTogether.Contains(readTogether) => "files read together",
+        { FoundBy: { } readTogether } when Web.FrontendChecks.IsAFamilysFoundBy(readTogether) => "files read together",
         { FoundBy.Length: > 0 } => "values followed through the code",
         _ => "pattern only",
-    };
-
-    /// <summary>
-    /// What finds a mistake by reading files together, or a page drawn in a browser, rather than by following values through
-    /// the code: a site's pages and stylesheets, its links, an app's components, and a page drawn and measured.
-    /// </summary>
-    private static readonly HashSet<string> ReadTogether = new(StringComparer.Ordinal)
-    {
-        Web.SiteChecks.FoundBy, Web.SiteNavigation.FoundBy, Web.ComponentChecks.FoundBy, Web.Rendering.DrawnPageChecks.FoundByDrawing,
     };
 
     /// <summary>The confidence word with where it comes from: "Certain (seen when it ran)".</summary>

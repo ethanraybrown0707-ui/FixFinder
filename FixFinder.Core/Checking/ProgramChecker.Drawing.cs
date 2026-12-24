@@ -124,7 +124,7 @@ public sealed partial class ProgramChecker
                 var drawnSource = isTheChosenPage ? source : SourceFile.Read(drawn.Page);
                 if (drawnSource is null) continue;
 
-                foreach (var found in DrawnPageChecks.Check(drawn, drawnSource).Where(found => !SaidFromTheHtml(found))) Add(FindingFactory.FromAnalysis(found));
+                foreach (var found in DrawnPageChecks.Check(drawn, drawnSource).Where(found => !SaidFromTheHtml(found))) AddFoundInTheCode(FindingFactory.FromAnalysis(found));
 
                 var keptIn = drawn.Sizes.Any(size => size.FirstScreen is not null) ? Snapshots.Keep(drawn, DateTimeOffset.Now, SnapshotFolder) : null;
                 // A linked page's notes are said with its name, unless a note starts with it already.

@@ -141,6 +141,25 @@ public sealed partial record ReportPage
         if (FindingText.Origin(finding) is { } origin)
             AddPart(paragraphs, "Where this fix came from", finding.CameFrom is { HasLink: true, Url: { } url } ? $"{origin} - {url}" : origin);
 
+        if (FindingLayout.FixStatus(finding) is { } fixStatus)
+        {
+            paragraphs.Add(new("How this fix was checked", PdfTextStyle.Label, Indent: 1));
+            paragraphs.Add(new(fixStatus, PdfTextStyle.Body, Indent: 1));
+            paragraphs.AddRange(FindingLayout.HowTheFixWasChecked(finding).Select(stage => new PdfParagraph($"{FindingText.Mark(stage.Mark)} {stage.Text}", PdfTextStyle.Body, Indent: 1)));
+        }
+
+        if (FindingLayout.FixAssumptions(finding) is { Count: > 0 } assumptions)
+        {
+            paragraphs.Add(new("What this fix assumes", PdfTextStyle.Label, Indent: 1));
+            paragraphs.AddRange(assumptions.Select(assumption => new PdfParagraph(assumption, PdfTextStyle.Body, Indent: 1)));
+        }
+
+        if (FindingLayout.OtherFixesConsidered(finding) is { Count: > 0 } others)
+        {
+            paragraphs.Add(new("Other fixes considered", PdfTextStyle.Label, Indent: 1));
+            paragraphs.AddRange(others.Select(other => new PdfParagraph(other, PdfTextStyle.Body, Indent: 1)));
+        }
+
         AddPart(paragraphs, "Why it matters", finding.WhyItMatters);
     }
 
@@ -307,6 +326,80 @@ public sealed partial record ReportPage
             json.WriteEndObject();
         }
 
+        if (finding.Precise is { } precise) WritePreciseFix(json, precise);
+
+        json.WriteEndObject();
+    }
+
+    /// <summary>What the fix engine found for a finding, as the saved report's JSON says it, for the command line's JSON to hold as it is.</summary>
+    public static JsonElement PreciseFixElement(PreciseFixes.PreciseFix precise)
+    {
+        using var buffer = new MemoryStream();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            WritePreciseFix(json, precise);
+            json.WriteEndObject();
+        }
+
+        using var written = JsonDocument.Parse(buffer.ToArray());
+        return written.RootElement.GetProperty("fixEngine").Clone();
+    }
+
+    /// <summary>
+    /// What the fix engine found for a finding: what found it and its stable id, and every fix considered - the best first - with
+    /// what proposed it, its status and why, what it assumes, its exact changes and every stage that checked it.
+    /// </summary>
+    private static void WritePreciseFix(Utf8JsonWriter json, PreciseFixes.PreciseFix precise)
+    {
+        json.WriteStartObject("fixEngine");
+        json.WriteString("stableId", precise.Request.StableId);
+        json.WriteString("foundBy", precise.Evidence.SourceSaid);
+        json.WriteString("examined", precise.Evidence.Examined);
+        json.WriteStartArray("candidates");
+        foreach (var candidate in precise.Candidates)
+        {
+            json.WriteStartObject();
+            json.WriteString("id", candidate.Candidate.CandidateId);
+            json.WriteString("title", candidate.Candidate.Title);
+            json.WriteString("rule", candidate.Candidate.RuleId);
+            json.WriteString("proposedBy", candidate.Candidate.GeneratorSaid);
+            json.WriteBoolean("findingsOwnFix", candidate.IsTheFindingsOwn);
+            json.WriteString("status", candidate.StatusSaid);
+            json.WriteString("because", candidate.StatusBecause);
+            json.WriteStartArray("assumptions");
+            foreach (var assumption in candidate.Candidate.Assumptions) json.WriteStringValue(assumption);
+            json.WriteEndArray();
+            if (candidate.Candidate.Patch is { } patch)
+            {
+                json.WriteStartArray("edits");
+                foreach (var edit in patch.Edits)
+                {
+                    json.WriteStartObject();
+                    json.WriteString("file", edit.FilePath);
+                    json.WriteNumber("startOffset", edit.StartOffset);
+                    json.WriteNumber("endOffset", edit.EndOffset);
+                    json.WriteString("expectedOriginalText", edit.ExpectedOriginalText);
+                    json.WriteString("replacementText", edit.ReplacementText);
+                    json.WriteEndObject();
+                }
+                json.WriteEndArray();
+                json.WriteString("madeBy", patch.MadeBy);
+            }
+
+            json.WriteStartArray("stages");
+            foreach (var stage in candidate.Verification.Stages)
+            {
+                json.WriteStartObject();
+                json.WriteString("stage", PreciseFixes.Verification.FixVerificationRecord.Named(stage.Stage));
+                json.WriteString("status", PreciseFixes.Verification.FixVerificationRecord.Said(stage.Status));
+                json.WriteString("detail", stage.Detail);
+                json.WriteEndObject();
+            }
+            json.WriteEndArray();
+            json.WriteEndObject();
+        }
+        json.WriteEndArray();
         json.WriteEndObject();
     }
 

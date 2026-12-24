@@ -26,9 +26,12 @@
     <!-- DPAPI (ProtectedData) is not in the net10.0 BCL, and Security\TokenStore uses it to
          encrypt the GitHub PAT / Stack Exchange key at rest under the current user.
          Roslyn (Microsoft.CodeAnalysis.CSharp) is the C# compiler's own parser, which
-         Analysis\Frontends\CSharpFrontend reads C# with. Everything else is in-box. -->
+         Analysis\Frontends\CSharpFrontend reads C# with. Its Features library holds the compiler's
+         own code fixes - the ones Visual Studio offers for an error - which PreciseFixes\Generation\
+         RoslynCodeFixes asks for a C# program's compile errors. Everything else is in-box. -->
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Features" Version="4.14.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="9.0.0" />
   </ItemGroup>
 
   <!-- Self-sign the Debug build so this machine's Application Control policy lets `dotnet`

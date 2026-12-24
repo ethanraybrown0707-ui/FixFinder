@@ -78,15 +78,19 @@ public static class ScriptLanguages
 
     /// <summary>How a file is checked: the checker, its arguments with the file's name, in the file's folder.</summary>
     public static TargetSpec? CheckOf(ScriptLanguage language, string file, TimeSpan timeout) =>
-        CheckerOf(language) is { } checker
-            ? new TargetSpec
-            {
-                ExecutablePath = checker,
-                Arguments = $"{language.CheckArguments} \"{Path.GetFileName(file)}\"",
-                WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(file))!,
-                Timeout = timeout,
-            }
-            : null;
+        CheckerOf(language) is { } checker ? CheckOf(language, file, timeout, checker) : null;
+
+    /// <summary>
+    /// How a file is checked by the checker given - one chosen for the program, such as the Node.js it runs with, in place of
+    /// the one on PATH: its arguments with the file's name, in the file's folder.
+    /// </summary>
+    public static TargetSpec CheckOf(ScriptLanguage language, string file, TimeSpan timeout, string checker) => new()
+    {
+        ExecutablePath = checker,
+        Arguments = $"{language.CheckArguments} \"{Path.GetFileName(file)}\"",
+        WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(file))!,
+        Timeout = timeout,
+    };
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, string? Version)> Asked = new(StringComparer.OrdinalIgnoreCase);
 

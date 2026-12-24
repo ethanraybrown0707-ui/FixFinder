@@ -412,8 +412,8 @@ public sealed partial record ReportPage
         }
 
         page.Append("<footer>\n<p>").Append(Text($"Made by Axiom {Version}. There is no AI in it: every finding comes from a compiler, a run of " +
-                                                  "the program, a rule or an analysis, as each one says. Axiom changes a program's code only when Apply this fix is " +
-                                                  "pressed on a finding in its window; every other fix is for you to make."))
+                                                  "the program, a rule or an analysis, as each one says. Axiom changes a program's code only when Apply this fix, or " +
+                                                  "Apply it in all its files, is pressed on a finding in its window; every other fix is for you to make."))
             .Append("</p>\n</footer>\n</main>\n</body>\n</html>\n");
 
         return page.ToString();
@@ -534,6 +534,30 @@ public sealed partial record ReportPage
         {
             page.Append("<h4>Where this fix came from</h4>\n<p>")
                 .Append(finding.CameFrom is { HasLink: true, Url: { } originUrl } ? Link(origin, originUrl) : Prose(origin)).Append("</p>\n");
+        }
+
+        // How the fix engine checked the fix, what it assumes, and the other fixes it considered.
+        if (FindingLayout.FixStatus(finding) is { } fixStatus)
+        {
+            page.Append("<h4>How this fix was checked</h4>\n<p class=\"certainty\">").Append(Prose(fixStatus)).Append("</p>\n<ul class=\"steps\">\n");
+            foreach (var stage in FindingLayout.HowTheFixWasChecked(finding))
+                page.Append("<li class=\"").Append(stage.Mark.ToString().ToLowerInvariant()).Append("\">")
+                    .Append(Text(FindingText.Mark(stage.Mark))).Append(' ').Append(Prose(stage.Text)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
+        if (FindingLayout.FixAssumptions(finding) is { Count: > 0 } assumptions)
+        {
+            page.Append("<h4>What this fix assumes</h4>\n<ul>\n");
+            foreach (var assumption in assumptions) page.Append("<li>").Append(Prose(assumption)).Append("</li>\n");
+            page.Append("</ul>\n");
+        }
+
+        if (FindingLayout.OtherFixesConsidered(finding) is { Count: > 0 } others)
+        {
+            page.Append("<h4>Other fixes considered</h4>\n<ul>\n");
+            foreach (var other in others) page.Append("<li>").Append(Prose(other)).Append("</li>\n");
+            page.Append("</ul>\n");
         }
 
         // 5 Why FixFinder thinks this: what was seen, and how trying the fix went.

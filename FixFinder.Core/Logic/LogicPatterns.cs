@@ -17,7 +17,10 @@ public sealed record LogicFinding(string PatternId, int Line, string Message, Lo
 /// What the logic checks of a file's language found in it, how many of them read it, and the ids of those that gave up
 /// reading it - which looked for nothing there.
 /// </summary>
-/// <param name="NotRead">Why some of the language's checks read none of the file - a JSX file whose JSX could not be turned into JavaScript.</param>
+/// <param name="NotRead">
+/// Why some of the language's checks read none of the file - a JSX file whose JSX could not be turned into JavaScript, or
+/// TypeScript Node.js could not take the types out of, which JavaScript's checks then read none of, and are not counted as reading.
+/// </param>
 public sealed record LogicScan(IReadOnlyList<LogicFinding> Findings, int ChecksRun, IReadOnlyList<string> GaveUp, string? NotRead = null);
 
 /// <summary>A shape of code that is a logic mistake wherever it appears, whatever the program was for.</summary>
@@ -158,14 +161,35 @@ public static class LogicPatterns
     /// <summary>Every logic check of the file's language read over it: what they found, how many read it, and which gave up.</summary>
     public static LogicScan ScanCounted(SourceFile source, Action<string>? log = null)
     {
-        // TypeScript is read by JavaScript's checks, in the JavaScript Node.js runs once it has taken the types out.
+        // The Node.js that takes TypeScript's types out is looked for once, for all the checks that read the file in turn.
+        using var oneNode = TypeScriptCheck.OneNodeForAllTheReading();
+        var name = Path.GetFileName(source.Path);
+        var notRead = new List<string>();
+
+        // TypeScript is read by JavaScript's checks, in the JavaScript Node.js runs once it has taken the types out - and when it
+        // cannot take them out, by none of them, so none is counted as reading it.
+        var typesTakenOut = TypeScriptCheck.IsTypeScript(source.Path) ? TypeScriptCheck.TakeTypesOut(source.Lines) : null;
+        if (typesTakenOut is { WhyNot: { } whyNotTakenOut }) notRead.Add($"JavaScript's logic checks read none of {name}: {whyNotTakenOut}.");
+
         var extension = TypeScriptCheck.IsTypeScript(source.Path) ? ".js" : Path.GetExtension(source.Path).ToLowerInvariant();
         // JavaScript with JSX in it - as Create React App writes a component - is read as a .jsx file is.
         if (extension is ".js" or ".mjs" or ".cjs" && JsxLogicPatterns.HoldsJsx(source)) extension = ".jsx";
-        var checksOfTheLanguage = All.Where(p => p.Extensions.Contains(extension)).ToList();
+        List<ILogicPattern> checksOfTheLanguage = typesTakenOut is { Lines: null } ? [] : [.. All.Where(p => p.Extensions.Contains(extension))];
         // TypeScript's own checks - Angular's of a component's decorator - read the file as TypeScript.
         if (TypeScriptCheck.IsTypeScript(source.Path))
             checksOfTheLanguage.AddRange(All.Where(pattern => pattern.Extensions.Contains(".ts") && !pattern.Extensions.Contains(".js")));
+
+        // A JSX file is read by JavaScript's checks, and by React's, in the JavaScript its JSX is written as - TypeScript still, for a
+        // .tsx file: when Node.js cannot take its types out, neither reads any of it, and neither is counted as reading it.
+        var jsxAsJavaScript = extension is ".jsx" or ".tsx" ? JsxLogicPatterns.AsJavaScript(source) : null;
+        if (jsxAsJavaScript is not null && TypeScriptCheck.IsTypeScript(jsxAsJavaScript.Path) &&
+            TypeScriptCheck.TakeTypesOut(jsxAsJavaScript.Lines) is { WhyNot: { } whyNotTakenOutOfJsx })
+        {
+            notRead.Add($"JavaScript's logic checks and React's read none of {name}: {whyNotTakenOutOfJsx}.");
+            checksOfTheLanguage.RemoveAll(pattern => ReactLogicPatterns.All.Contains(pattern));
+            jsxAsJavaScript = null;
+        }
+
         var findings = new List<LogicFinding>();
         var gaveUp = new List<string>();
 
@@ -186,10 +210,10 @@ public static class LogicPatterns
 
         // A .jsx file is read by JavaScript's checks - a .tsx by TypeScript's - in the JavaScript its JSX is written as, every
         // line and column where it was; when its JSX cannot be read, only the JSX checks above read it.
-        if (extension is ".jsx" or ".tsx" && JsxLogicPatterns.AsJavaScript(source) is { } javaScript)
+        if (jsxAsJavaScript is not null)
         {
             var javaScriptChecks = All.Where(pattern => pattern.Extensions.Contains(".js")).ToList();
-            foreach (var pattern in javaScriptChecks) Run(pattern, javaScript, finding => JsxLogicPatterns.AsWritten(finding, source));
+            foreach (var pattern in javaScriptChecks) Run(pattern, jsxAsJavaScript, finding => JsxLogicPatterns.AsWritten(finding, source));
             checksOfTheLanguage.AddRange(javaScriptChecks);
         }
 
@@ -207,15 +231,25 @@ public static class LogicPatterns
 
             if (Web.VueFile.TemplateOf(source) is { } template)
                 RunBlock(All.Where(pattern => VueLogicPatterns.TemplateChecks.Contains(pattern.Id)), template);
-            foreach (var (_, script) in Web.VueFile.ScriptsOf(source))
+            foreach (var (block, script) in Web.VueFile.ScriptsOf(source))
+            {
+                // A script in TypeScript is read once Node.js has taken its types out - by none of JavaScript's checks when it cannot.
+                if (TypeScriptCheck.IsTypeScript(script.Path) && TypeScriptCheck.TakeTypesOut(script.Lines) is { WhyNot: { } whyNotTakenOutOfScript })
+                {
+                    notRead.Add($"JavaScript's logic checks read none of the script on line {block.TagLine} of {name}: {whyNotTakenOutOfScript}.");
+                    continue;
+                }
+
                 RunBlock(All.Where(pattern => pattern.Extensions.Contains(".js")), script);
+            }
+
             foreach (var (_, style) in Web.VueFile.StylesOf(source))
                 RunBlock(All.Where(pattern => pattern.Extensions.Contains(Path.GetExtension(style.Path))), style);
         }
 
-        var notRead = extension is ".jsx" or ".tsx" ? JsxLogicPatterns.WhyJavaScriptNotRead(source) : null;
+        if (extension is ".jsx" or ".tsx" && JsxLogicPatterns.WhyJavaScriptNotRead(source) is { } jsxNotRead) notRead.Insert(0, jsxNotRead);
         return new LogicScan(findings.OrderBy(finding => finding.Line).ThenBy(finding => finding.PatternId, StringComparer.Ordinal).ToList(),
-            checksOfTheLanguage.Select(pattern => pattern.Id).Distinct().Count(), gaveUp, notRead);
+            checksOfTheLanguage.Select(pattern => pattern.Id).Distinct().Count(), gaveUp, notRead.Count == 0 ? null : string.Join(" ", notRead));
     }
 
     public static ParsedError ToError(LogicFinding finding, SourceFile source) => new()

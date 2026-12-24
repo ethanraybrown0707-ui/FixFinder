@@ -23,6 +23,30 @@ public sealed record LaunchPlan(TargetSpec? Spec, string? Problem, string Explan
     /// <summary>Whether the file is only read - a web page or a stylesheet - and never built, run or opened in a browser.</summary>
     public bool OnlyRead { get; init; }
 
+    /// <summary>
+    /// For a plan that only reads a program which cannot be run here, why not: the problem a check that runs it is refused
+    /// with - its compiler or its interpreter was not found, as a rule, or the Node.js that would run its TypeScript does not
+    /// strip types. Null for any other plan.
+    /// </summary>
+    public string? NotRunBecause { get; init; }
+
+    /// <summary>
+    /// For a program that cannot be run here - its compiler or its interpreter was not found, none here builds it, or the
+    /// Node.js that would run its TypeScript does not strip types - the plan that reads its code as it was saved, for a check
+    /// of the code alone, which builds and runs nothing; null otherwise. This plan itself stays failed, so a check that builds
+    /// and runs the program is refused as before.
+    /// </summary>
+    public LaunchPlan? ReadWithoutRunning { get; init; }
+
+    /// <summary>The plan a check of the code alone reads the program by: this one, or the one that reads a program that cannot be run here.</summary>
+    public LaunchPlan ForReadingTheCode => !Ok && ReadWithoutRunning is { } readWithoutRunning ? readWithoutRunning : this;
+
+    /// <summary>
+    /// Whether the plan reads the file as it was saved and runs nothing - a web page, or a program that cannot be run here -
+    /// so that its <see cref="Spec"/> names the file itself, not a program that runs it.
+    /// </summary>
+    public bool ReadsWithoutRunning => OnlyRead || NotRunBecause is not null;
+
     public bool Ok => Spec is not null;
 
     public static LaunchPlan Failed(string problem) => new(null, problem, "");
@@ -171,7 +195,7 @@ public static class TargetFactory
         {
             var (built, problem) = CompiledLanguages.Prepare(full, timeout ?? RunTimeLimit);
 
-            if (built is null) return LaunchPlan.Failed(problem!);
+            if (built is null) return CannotRunHere(full, problem!, workingDirectory, timeout);
 
             return new LaunchPlan(built.Runnable, null, built.Explanation)
             {
@@ -239,18 +263,22 @@ public static class TargetFactory
         {
             var names = string.Join(" or ", new[] { runner.Interpreter }.Concat(runner.Alternatives).Distinct());
 
-            return LaunchPlan.Failed(
+            return CannotRunHere(full,
                 $"{Path.GetFileName(full)} needs {names} to run it, and that is not installed - " +
                 $"or at least not on this account's PATH.\n\n" +
-                $"Install it, or pick a program that runs on its own such as an .exe.");
+                $"Install it, or pick a program that runs on its own such as an .exe.",
+                workingDirectory, timeout);
         }
 
+        // A Node.js that does not strip types does not run TypeScript, and a check never downloads tsx to run it; a check of the
+        // code alone runs nothing, so it reads the program all the same.
         if (TypeScriptCheck.IsTypeScript(full) && !TypeScriptCheck.NodeRunsTypeScript(found))
         {
-            return LaunchPlan.Failed(
+            return CannotRunHere(full,
                 $"{Path.GetFileName(full)} is TypeScript, which Axiom runs with Node.js itself, and the Node.js that would run it - " +
                 $"{found} - does not run TypeScript: its process.features.typescript says it cannot strip types. Axiom never " +
-                "downloads a package such as tsx to run it.\n\nA newer Node.js runs TypeScript itself.");
+                "downloads a package such as tsx to run it.\n\nA newer Node.js runs TypeScript itself.",
+                workingDirectory, timeout);
         }
 
         var viaDotnet =
@@ -387,6 +415,23 @@ public static class TargetFactory
         return new LaunchPlan(spec, null, how) { ChosenFile = full, SourceFolder = workingDirectory };
     }
 
+    /// <summary>
+    /// A program that cannot be run here - its compiler or its interpreter was not found, none here builds it, or the Node.js
+    /// that would run its TypeScript does not strip types - refused with the problem that stops it, with its code left to be
+    /// read as it was saved by a check of the code alone, which builds and runs nothing.
+    /// </summary>
+    private static LaunchPlan CannotRunHere(string full, string problem, string workingDirectory, TimeSpan? timeout) =>
+        LaunchPlan.Failed(problem) with
+        {
+            ReadWithoutRunning = new LaunchPlan(
+                Build(full, "", workingDirectory, launchViaDotnet: false, timeout),
+                null,
+                $"Reading {Path.GetFileName(full)} as it was saved, without building or running it.")
+            {
+                ChosenFile = full, SourceFolder = workingDirectory, NotRunBecause = problem,
+            },
+        };
+
     /// <summary>Whether an Elixir file calls Mix.install - outside its comments and text - to install the packages it uses.</summary>
     private static bool InstallsElixirPackages(string file)
     {
@@ -410,7 +455,10 @@ public static class TargetFactory
         if (written is null) return LaunchPlan.Failed(problem!);
 
         var plan = NotebookCode(written.Script, timeout);
-        return plan.Ok ? plan with { PickedFile = notebook } : plan;
+        if (plan.Ok) return plan with { PickedFile = notebook };
+
+        // A notebook that cannot be run here is read as the script its cells were written out to, named as the notebook.
+        return plan.ReadWithoutRunning is { } readWithoutRunning ? plan with { ReadWithoutRunning = readWithoutRunning with { PickedFile = notebook } } : plan;
     }
 
     /// <summary>
@@ -434,9 +482,10 @@ public static class TargetFactory
 
         if (python is null)
         {
-            return LaunchPlan.Failed(
+            return CannotRunHere(script,
                 $"{notebookName} is a notebook of Python, which needs python to run it, and that is not installed - " +
-                "or at least not on this account's PATH.");
+                "or at least not on this account's PATH.",
+                folder, timeout);
         }
 
         var modulePath = Environment.GetEnvironmentVariable("PYTHONPATH") is { Length: > 0 } modulesAlready
@@ -516,6 +565,24 @@ public static class TargetFactory
         };
     }
 
+    private static readonly AsyncLocal<string?> PathGivenByATest = new();
+
+    /// <summary>
+    /// Looks for programs on the PATH given - its folders separated as PATH separates them - in place of this account's, until
+    /// disposed: for a test, which cannot uninstall a program to see what a computer without it does.
+    /// </summary>
+    public static IDisposable LookingOnPath(string path)
+    {
+        var before = PathGivenByATest.Value;
+        PathGivenByATest.Value = path;
+        return new Restored(() => PathGivenByATest.Value = before);
+    }
+
+    private sealed class Restored(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
+    }
+
     public static string? FindOnPath(string name)
     {
         if (Path.IsPathRooted(name)) return File.Exists(name) ? name : null;
@@ -523,7 +590,7 @@ public static class TargetFactory
         var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT")
             .Split(';', StringSplitOptions.RemoveEmptyEntries);
 
-        var directories = (Environment.GetEnvironmentVariable("PATH") ?? "")
+        var directories = (PathGivenByATest.Value ?? Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
 
         foreach (var directory in directories)

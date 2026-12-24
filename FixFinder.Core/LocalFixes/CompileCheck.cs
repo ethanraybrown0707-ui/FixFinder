@@ -509,8 +509,12 @@ public static class CompileCheck
                 return ScriptLanguages.CheckOf(ScriptLanguages.Elixir, copy, Timeout);
 
             case ".ts" or ".mts" or ".cts":
-                // Node.js strips the copy's types and compiles what is left, and runs none of it.
-                return ScriptLanguages.CheckOf(ScriptLanguages.TypeScript, copy, Timeout);
+                // Node.js strips the copy's types and compiles what is left, and runs none of it: the Node.js the program runs with,
+                // as a fix is checked for what it will run on - and only one that strips types, as given one that does not, the
+                // check says it cannot strip them and exits 0, and a copy nothing read would be called one that compiles.
+                if (NodeSetup.For(original) is not { Node: var programsNode } || !TypeScriptCheck.NodeRunsTypeScript(programsNode)) return null;
+
+                return ScriptLanguages.CheckOf(ScriptLanguages.TypeScript, copy, Timeout, checker: programsNode);
 
             case ".fsx":
             {

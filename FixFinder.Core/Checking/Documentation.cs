@@ -61,22 +61,19 @@ public static class Documentation
     private static readonly HashSet<string> OnlyWhatIsLookedUp = new(StringComparer.OrdinalIgnoreCase) { ".scss" };
 
     /// <summary>
-    /// A framework's own checks - JSX's, React's, Vue's, Angular's and Tailwind's, and those reading an app's components
-    /// together - get no link: MDN documents the HTML, CSS and JavaScript the other findings in their files are about, and the
-    /// frameworks' own sites have no search address to send anybody to - react.dev/search?q= is not there, and vuejs.org,
-    /// angular.dev and tailwindcss.com search in the page.
+    /// Whether a finding is a framework's own check - JSX's, React's, Vue's, Angular's or Tailwind's, or one reading an app's
+    /// components together, as <see cref="Web.FrontendChecks"/> says - which gets no link: MDN documents the HTML, CSS and
+    /// JavaScript the other findings in their files are about, and the frameworks' own sites have no search address to send
+    /// anybody to - react.dev/search?q= is not there, and vuejs.org, angular.dev and tailwindcss.com search in the page.
     /// </summary>
-    private static readonly string[] FrameworkPrefixes = ["jsx-", "react-", "vue-", "angular-", "tailwind-", "frontend-"];
-
-    private static bool IsJsxsOwn(Finding finding) =>
-        FrameworkPrefixes.Any(prefix => finding.RuleId.StartsWith(prefix, StringComparison.Ordinal));
+    private static bool IsAFrameworksOwn(Finding finding) => Web.FrontendChecks.IsFrameworksOwn(finding.RuleId);
 
     /// <summary>Where to read more about this finding, or null when there is nowhere reliable to send anybody.</summary>
     public static FurtherReading? For(Finding finding)
     {
         if (!ByExtension.TryGetValue(Path.GetExtension(finding.File), out var site)) return null;
         if (OnlyWhatIsLookedUp.Contains(Path.GetExtension(finding.File)) && !LookedUpAs.ContainsKey((finding.RuleId, Guides.Guidebook.LanguageName(finding.File)))) return null;
-        if (IsJsxsOwn(finding)) return null;
+        if (IsAFrameworksOwn(finding)) return null;
         if (Subject(finding) is not { Length: > 0 } term) return null;
 
         return new FurtherReading(site.Name, term, site.Before + Uri.EscapeDataString(term) + site.After);
