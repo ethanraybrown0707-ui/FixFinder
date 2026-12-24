@@ -1095,8 +1095,11 @@ when that one does not strip types, or when it cannot take them out of a file - 
 read none of that file: the report says so, and why - for a file it could not read, in Node's own words and at the line
 it names - and counts only the checks that did read it. Each Node.js that takes the types out is kept running to take
 them out of file after file, and ends 10 seconds after the last: on this project's own computer the checks of 1,930
-`.ts` files took a median of 21 ms each, where starting Node.js for every file took 134 ms. TypeScript is tested with
-Node.js 24.19 and TypeScript 7.0.2.
+`.ts` files took a median of 21 ms each, where starting Node.js for every file took 134 ms. A Node.js whose stripper
+fails on a file - code nested 2,000 deep makes Node's fail, and then fail on every file after it while that Node.js
+runs - is ended there: the file is given once more to a Node.js started afresh, and when that one fails too,
+JavaScript's checks are said to read none of it, in Node's own words, while the next file goes to a fresh Node.js.
+TypeScript is tested with Node.js 24.19 and TypeScript 7.0.2.
 
 None of these versions is chosen by hand: each program's is worked out from its project and its own code, every time it
 is checked, and how it ran says which version that was and why.

@@ -71,20 +71,29 @@ public static class TypeScriptCheck
 
     /// <summary>
     /// Takes the types out of one file after another, each asked for and answered on a line of its own, in JSON: the file with
-    /// its types taken out - or, for one it cannot read, what Node.js said of it, with the line its error names when it names
-    /// one - until there is nothing more to read.
+    /// its types taken out - or, for one it refuses, what Node.js said of it, with the line its error names when it names one -
+    /// until there is nothing more to read. Node.js refuses TypeScript it cannot read, or does not strip, with an error of its
+    /// own for each; any other error is its stripper failing, answered as that: code nested 2,000 deep makes it fail - "memory
+    /// access out of bounds", in Node.js 22.24 and 24.19 - and then fail on every file after it, for as long as that Node.js runs.
     /// </summary>
     private const string StripSource = """
         const { stripTypeScriptTypes } = require("node:module");
         const { createInterface } = require("node:readline");
+
+        const refusals = new Set(["ERR_INVALID_TYPESCRIPT_SYNTAX", "ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX"]);
 
         createInterface({ input: process.stdin }).on("line", (asked) => {
           let answer;
           try {
             answer = { stripped: stripTypeScriptTypes(JSON.parse(asked)) };
           } catch (error) {
-            const at = /^:(\d+)\r?\n/.exec(String(error?.stack ?? ""));
-            answer = { refused: String(error?.message ?? error), line: at ? Number(at[1]) : null };
+            const said = String(error?.message ?? error);
+            if (refusals.has(error?.code)) {
+              const at = /^:(\d+)\r?\n/.exec(String(error?.stack ?? ""));
+              answer = { refused: said, line: at ? Number(at[1]) : null };
+            } else {
+              answer = { failed: said };
+            }
           }
           process.stdout.write(JSON.stringify(answer) + "\n");
         });
@@ -168,8 +177,11 @@ public static class TypeScriptCheck
     /// <summary>One Node.js kept running for each Node.js that takes the types out: the program's own, and the one on PATH.</summary>
     private static readonly ConcurrentDictionary<string, AnsweringProgram> TypeStrippers = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>What a Node.js answered when asked to take the types out of a text: its lines, or what it said against them and the line it named.</summary>
-    private sealed record Answer(IReadOnlyList<string>? Lines, string? Refused, int? Line);
+    /// <summary>
+    /// What a Node.js answered when asked to take the types out of a text: its lines, or what it said against them and the line it
+    /// named - or, Failed, what it said when its stripper failed on the text, as it did again in a Node.js started afresh.
+    /// </summary>
+    private sealed record Answer(IReadOnlyList<string>? Lines, string? Refused, int? Line, bool Failed = false);
 
     /// <summary>What each Node.js answered for each text - never that it gave no answer, which it is asked again for the next time.</summary>
     private static readonly ConcurrentDictionary<(string Node, string Text), Answer> Answered = new();
@@ -215,41 +227,69 @@ public static class TypeScriptCheck
 
         return answer.Lines is { } stripped
             ? new StrippedTypeScript(stripped, null)
-            : new StrippedTypeScript(null, Refused(stripper, answer.Refused ?? "", answer.Line));
+            : new StrippedTypeScript(null, answer.Failed ? FailedOn(stripper, answer.Refused ?? "") : Refused(stripper, answer.Refused ?? "", answer.Line));
     }
 
     /// <summary>A TypeScript file's lines with their types taken out by Node.js itself, as <see cref="TakeTypesOut"/> gives them; null when there are none.</summary>
     public static IReadOnlyList<string>? StrippedLines(IReadOnlyList<string> lines) => TakeTypesOut(lines).Lines;
 
-    /// <summary>Asks the Node.js kept running for it to take the types out of a text: its answer, or null when it gave none.</summary>
+    /// <summary>
+    /// Asks the Node.js kept running for it to take the types out of a text: its answer, or null when it gave none. A Node.js whose
+    /// stripper failed is ended before anything more is asked of it, as it would fail on every file after, and the text is given
+    /// once more, to a Node.js started afresh: a failure there too is the text's own.
+    /// </summary>
     private static Answer? AnswerFrom(string node, string text, int lineCount)
     {
         var typeStripper = TypeStrippers.GetOrAdd(node, _ => new AnsweringProgram());
+        var arguments = $"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"";
+        var question = JsonSerializer.Serialize(text);
 
+        var answer = AnswerOnce(typeStripper, node, arguments, question, lineCount);
+        return answer is { Failed: true } ? AnswerOnce(typeStripper, node, arguments, question, lineCount) : answer;
+    }
+
+    /// <summary>
+    /// One answer from the Node.js kept running, started when it is not: its answer, or null when it gave none it could be read by.
+    /// One whose stripper failed, or that gave no answer it could be read by, is ended there, before another question can be asked
+    /// of it; the next is asked of one started afresh.
+    /// </summary>
+    private static Answer? AnswerOnce(AnsweringProgram typeStripper, string node, string arguments, string question, int lineCount)
+    {
+        Answer? answer = null;
         try
         {
-            if (typeStripper.Ask(node, $"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"", JsonSerializer.Serialize(text)) is { } said)
-            {
-                using var read = JsonDocument.Parse(said);
-                var answer = read.RootElement;
-
-                if (answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("stripped", out var stripped) && stripped.ValueKind == JsonValueKind.String &&
-                    stripped.GetString()!.Split('\n') is { } strippedLines && strippedLines.Length == lineCount)
-                {
-                    return new Answer(strippedLines, null, null);
-                }
-
-                if (answer.ValueKind == JsonValueKind.Object && answer.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.String)
-                    return new Answer(null, refused.GetString(), LineNamed(answer, lineCount));
-            }
+            return typeStripper.Ask(node, arguments, question, endsIt: said => (answer = AnswerIn(said, lineCount)) is not { Failed: false }) is null ? null : answer;
         }
-        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException or JsonException)
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)
         {
-            // It gave no answer it could be read by.
+            // It could not be started, or ended before it answered.
+            return null;
         }
+    }
 
-        typeStripper.Stop();
-        return null;
+    /// <summary>What a line a Node.js answered says - its lines with the types out, its refusal, or its stripper's failure - or null when it says none of them.</summary>
+    private static Answer? AnswerIn(string said, int lineCount)
+    {
+        try
+        {
+            using var read = JsonDocument.Parse(said);
+            var answer = read.RootElement;
+            if (answer.ValueKind != JsonValueKind.Object) return null;
+
+            if (answer.TryGetProperty("stripped", out var stripped) && stripped.ValueKind == JsonValueKind.String)
+                return stripped.GetString()!.Split('\n') is { } strippedLines && strippedLines.Length == lineCount ? new Answer(strippedLines, null, null) : null;
+
+            if (answer.TryGetProperty("refused", out var refused) && refused.ValueKind == JsonValueKind.String)
+                return new Answer(null, refused.GetString(), LineNamed(answer, lineCount));
+
+            return answer.TryGetProperty("failed", out var failed) && failed.ValueKind == JsonValueKind.String
+                ? new Answer(null, failed.GetString(), null, Failed: true)
+                : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     private static StrippedTypeScript NoAnswerFrom(Stripper stripper) =>
@@ -258,6 +298,18 @@ public static class TypeScriptCheck
     /// <summary>The line of the file Node's error names, when it names one of them.</summary>
     private static int? LineNamed(JsonElement answer, int lineCount) =>
         answer.TryGetProperty("line", out var line) && line.ValueKind == JsonValueKind.Number && line.TryGetInt32(out var at) && at >= 1 && at <= lineCount ? at : null;
+
+    /// <summary>
+    /// Why a Node.js gave no lines for a file its stripper failed on, and failed on again when started afresh: the first line of
+    /// what it said.
+    /// </summary>
+    private static string FailedOn(Stripper stripper, string said)
+    {
+        var firstLine = said.Split('\n').Select(part => part.Trim()).FirstOrDefault(part => part.Length > 0);
+        return firstLine is null
+            ? $"{stripper.Named} failed while taking its types out, and again when started afresh"
+            : $"{stripper.Named} failed while taking its types out, and again when started afresh, saying \"{firstLine}\"";
+    }
 
     /// <summary>Why a Node.js could not take the types out of a file: the first line of what it said, and the line it said it of.</summary>
     private static string Refused(Stripper stripper, string said, int? line)

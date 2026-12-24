@@ -383,4 +383,130 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
         Assert.Null(scan.NotRead);
         Assert.Equal(8, Assert.Single(scan.Findings, finding => finding.PatternId == "logic-off-by-one-length").Line);
     }
+
+    /// <summary>
+    /// Code nested 2,000 blocks deep: Node's own type stripper fails on it - "memory access out of bounds", in Node.js 22.24 and
+    /// 24.19 - and then on every file after it, for as long as that Node.js runs. Its first line makes it the test's own.
+    /// </summary>
+    private static string NestedTwoThousandDeep() => $"// {Guid.NewGuid():N}\n" + string.Concat(Enumerable.Repeat("{\n", 2_000));
+
+    /// <summary>
+    /// A Node.js that strips types - the real one here - which writes a line to started.txt beside itself each time it is started
+    /// to take types out.
+    /// </summary>
+    private static string NodeThatSaysWhenItStartsAndHandsEverythingTo(string realNode) => $"""
+        @echo off
+        if "%~1"=="-p" (
+          echo strip
+          exit /b 0
+        )
+        if "%~1"=="--no-warnings" echo started>> "%~dp0started.txt"
+        "{realNode}" %*
+        """;
+
+    /// <summary>
+    /// A file Node's type stripper fails on leaves the files after it read: the Node.js it failed in is asked nothing more, and
+    /// the next file goes to a Node.js started afresh - where the Node.js it failed in would have refused it, as it refused every
+    /// file after the nested one while it ran on.
+    /// </summary>
+    [Fact]
+    public void AFileNodesTypeStripperFailsOnLeavesTheFilesAfterItRead()
+    {
+        if (RealNodeThatStripsTypes() is not { } realNode) return;
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatHandsEverythingTo(realNode)));
+
+        var nested = TypeScriptCheck.TakeTypesOut(NestedTwoThousandDeep().Split('\n'));
+        var next = TypeScriptCheck.TakeTypesOut(["let total: number = 0;", $"// {Guid.NewGuid():N}", ""]);
+        output.WriteLine($"nested: {nested.WhyNot ?? "(stripped)"}");
+        output.WriteLine($"next: {next.WhyNot ?? "(stripped)"}");
+
+        Assert.Null(nested.Lines);
+        Assert.Null(next.WhyNot);
+        Assert.Equal("let total         = 0;", Assert.IsAssignableFrom<IReadOnlyList<string>>(next.Lines)[0]);
+    }
+
+    /// <summary>
+    /// JavaScript's checks still read a TypeScript file after one Node's type stripper failed on, and find its mistake; and the
+    /// file it failed on is said to be read by none of them - in Node's words, failing again in a Node.js started afresh.
+    /// </summary>
+    [Fact]
+    public void JavaScriptsChecksFindTheMistakeInAFileAfterOneNodesTypeStripperFailedOn()
+    {
+        if (RealNodeThatStripsTypes() is not { } realNode) return;
+        var nested = Written("nested.ts", NestedTwoThousandDeep());
+        var names = Written("names.ts", OffByOne);
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatHandsEverythingTo(realNode)));
+
+        var nestedScan = LogicPatterns.ScanCounted(SourceFile.Read(nested)!);
+        var namesScan = LogicPatterns.ScanCounted(SourceFile.Read(names)!);
+        output.WriteLine(nestedScan.NotRead ?? "(nothing said of nested.ts)");
+        output.WriteLine(namesScan.NotRead ?? "(nothing said of names.ts)");
+
+        Assert.StartsWith("JavaScript's logic checks read none of nested.ts: the Node.js on PATH - ", nestedScan.NotRead, StringComparison.Ordinal);
+        Assert.Contains(" - failed while taking its types out, and again when started afresh, saying \"", nestedScan.NotRead, StringComparison.Ordinal);
+        Assert.Equal(TypeScriptsOwnChecks, nestedScan.ChecksRun);
+        Assert.Null(namesScan.NotRead);
+        Assert.Equal(2, Assert.Single(namesScan.Findings, finding => finding.PatternId == "logic-off-by-one-length").Line);
+    }
+
+    /// <summary>
+    /// A file Node.js refuses - an enum, which it does not strip - is its refusal, not its stripper failing: the same Node.js
+    /// takes the types out of the next file, started once for both.
+    /// </summary>
+    [Fact]
+    public void ANodeThatRefusesAFileIsNotStartedAgainForTheNext()
+    {
+        if (RealNodeThatStripsTypes() is not { } realNode) return;
+        var node = ProgramCalled("node-on-path", "node.cmd", NodeThatSaysWhenItStartsAndHandsEverythingTo(realNode));
+        using var onPath = OnPathAlone(node);
+
+        var refused = TypeScriptCheck.TakeTypesOut(["let total: number = 0;", "enum Grade { Pass, Fail }", $"// {Guid.NewGuid():N}", ""]);
+        var next = TypeScriptCheck.TakeTypesOut(["let total: number = 0;", $"// {Guid.NewGuid():N}", ""]);
+        output.WriteLine($"refused: {refused.WhyNot ?? "(stripped)"}");
+
+        Assert.Contains(" could not take its types out, and says of line 2 \"", refused.WhyNot, StringComparison.Ordinal);
+        Assert.NotNull(next.Lines);
+        Assert.Single(File.ReadAllLines(Path.Combine(Path.GetDirectoryName(node)!, "started.txt")));
+    }
+
+    /// <summary>
+    /// A Node.js that strips types, and answers every file it is given as Node's stripper answers once it has failed - in "memory
+    /// access out of bounds" - writing, each time it is started, a line to started.txt beside itself.
+    /// </summary>
+    private const string NodeWhoseStripperHasFailed = """
+        @echo off
+        if "%~1"=="-p" (
+          echo strip
+          exit /b 0
+        )
+        echo started>> "%~dp0started.txt"
+        :next
+        set "asked="
+        set /p asked=
+        if not defined asked exit /b 0
+        echo {"failed":"memory access out of bounds"}
+        goto next
+        """;
+
+    /// <summary>
+    /// A Node.js whose stripper fails on a file is ended, and the file asked once more of a Node.js started afresh; that one failing
+    /// too is said in Node's own words. The next file is asked of a Node.js started afresh, not of the one that failed: two starts
+    /// for each file, whatever Node.js it is and whatever file made its stripper fail.
+    /// </summary>
+    [Fact]
+    public void ANodeWhoseStripperFailedIsStartedAfreshForTheFileAndForTheNext()
+    {
+        var node = ProgramCalled("node-24.19", "node.cmd", NodeWhoseStripperHasFailed);
+        using var onPath = OnPathAlone(node);
+        using var versions = ProgramRunsWith(node, "24.19.0");
+
+        var first = TypeScriptCheck.TakeTypesOut(["let total: number = 0;", $"// {Guid.NewGuid():N}", ""]);
+        var next = TypeScriptCheck.TakeTypesOut(["let count: number = 1;", $"// {Guid.NewGuid():N}", ""]);
+
+        Assert.Null(first.Lines);
+        Assert.Equal("the Node.js on PATH - Node.js 24.19.0 - failed while taking its types out, and again when started afresh, saying " +
+                     "\"memory access out of bounds\"", first.WhyNot);
+        Assert.Null(next.Lines);
+        Assert.Equal(4, File.ReadAllLines(Path.Combine(Path.GetDirectoryName(node)!, "started.txt")).Length);
+    }
 }
