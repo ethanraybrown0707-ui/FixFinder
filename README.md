@@ -3656,7 +3656,7 @@ Python, Java and C# are checked most thoroughly.
 | C# | 53 | 91 | 49 |
 | C | 47 | 69 | 39 |
 | C++ | 46 | 85 | 39 |
-| JavaScript | 45 | 95 | 16 |
+| JavaScript | 45 | 100 | 16 |
 | Go | 39 | 67 | 18 |
 | Scala | 7 | 68 | 28 |
 | OCaml | 6 | 28 | 26 |
@@ -3671,7 +3671,7 @@ Python, Java and C# are checked most thoroughly.
 | Elixir | 15 | 38 | 29 |
 | Erlang | 13 | 29 | 23 |
 | F# | 17 | 42 | 33 |
-| TypeScript | 49 | 100 | 26 |
+| TypeScript | 49 | 101 | 26 |
 
 A guide is the explanation, the reason it matters and the example shown for one kind of mistake. Every logic check has
 one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
@@ -3729,9 +3729,9 @@ A check of a program does all of this, as far as its language allows - Python, J
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
 2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 556 fix rules across the languages; an error
    past the twelfth is listed without one.
-3. **Reads the code for logic mistakes** with 1,223 logic checks, each written for one language or several - the table
-   above counts each language's - over at most 200 of the program's files, and says which of a Python, JavaScript or
-   TypeScript program's own files use which.
+3. **Reads the code for logic mistakes** with 1,303 logic checks, each written for one language or several - the table
+   above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
+   program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
 4. **Follows every value through the code** with 54 analyses, for Python, Java, C#, JavaScript, Go, C and C++, each read
    by its own language's parser, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
