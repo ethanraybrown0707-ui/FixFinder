@@ -147,6 +147,53 @@ public class CoverageTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("1 possible mistake in the code", report.LogicSummary);
     }
 
+    /// <summary>An Angular component whose decorator names a template that is not there, on line 5: Angular's compiler stops there.</summary>
+    internal const string ComponentWithoutItsTemplate =
+        "import { Component } from '@angular/core';\n\n@Component({\n  selector: 'app-list',\n  templateUrl: './list.component.html',\n})\n" +
+        "export class ListComponent {\n  tasks: string[] = [];\n}\n";
+
+    /// <summary>A Vue component drawing a list with v-for and no :key, on line 3.</summary>
+    private const string ListWithoutKeys =
+        "<template>\n  <ul>\n    <li v-for=\"item in items\">{{ item }}</li>\n  </ul>\n</template>\n\n<script setup>\ndefineProps({ items: Array });\n</script>\n";
+
+    /// <summary>Part of a page that loads Tailwind, two of whose classes set the same padding on line 2.</summary>
+    private const string ClassesThatClash = "<script src=\"https://cdn.tailwindcss.com\"></script>\n<div class=\"p-4 p-8\">Welcome</div>\n";
+
+    /// <summary>
+    /// A framework's own checks are counted as the mistakes found in the code, as every logic check's are - Angular's of a
+    /// component's decorator, Vue's of its lists and Tailwind's of a page's classes - whatever their ids start with.
+    /// </summary>
+    [Theory]
+    [InlineData("list.component.ts", ComponentWithoutItsTemplate, "angular-file-not-there", 5)]
+    [InlineData("Card.vue", ListWithoutKeys, "vue-for-without-key", 3)]
+    [InlineData("index.html", ClassesThatClash, "tailwind-classes-clash", 2)]
+    public async Task AFrameworksOwnCheckIsCountedInTheCode(string name, string code, string checkId, int line)
+    {
+        var report = await CheckAsync(name, code, codeOnly: true);
+        if (report.Coverage.IsEmpty) return;
+
+        var found = Assert.Single(report.Findings);
+        Assert.Equal((checkId, line), (found.RuleId, found.Line));
+        Assert.Equal("1 possible mistake in the code", report.LogicSummary);
+    }
+
+    /// <summary>
+    /// The checks that read an app's components together are counted as well: two components importing each other, which
+    /// no check of one file finds.
+    /// </summary>
+    [Fact]
+    public async Task ComponentsImportingEachOtherAreCountedInTheCode()
+    {
+        await File.WriteAllTextAsync(Path.Combine(_temp.Path, "Footer.jsx"),
+            "import { title } from './Header.jsx';\n\nexport const year = 2026;\n\nexport function Footer() {\n  return <p>{title}, {year}</p>;\n}\n");
+        var report = await CheckAsync("Header.jsx",
+            "import { year } from './Footer.jsx';\n\nexport const title = 'Marks';\n\nexport function Header() {\n  return <h1>{title} {year}</h1>;\n}\n", codeOnly: true);
+        if (report.Coverage.IsEmpty) return;
+
+        Assert.Equal(Core.Web.ComponentChecks.ImportsInACircle, Assert.Single(report.Findings).RuleId);
+        Assert.Equal("1 possible mistake in the code", report.LogicSummary);
+    }
+
     /// <summary>The saved page and the command line give the same lines the report holds, under their own headings.</summary>
     [Fact]
     public void TheSavedPageSaysWhatWasLookedForAndWhatWasNot()
@@ -213,5 +260,25 @@ public class CoverageLiveTests(ITestOutputHelper output) : IDisposable
         Assert.Contains("Following every value through 1 function and the code at the top of the file, in grades.py: nothing found.", report.Coverage.LookedFor);
         Assert.Contains("Whether it prints the right answers: no expected output was given, so a wrong answer was looked for only in the code itself " +
                         "and in the functions Axiom could call with inputs of its own.", report.Coverage.NotLookedFor);
+    }
+
+    /// <summary>
+    /// A check that runs the program counts a framework's check as one that only reads it does: an Angular component run on its
+    /// own by Node.js has its decorator's mistake counted as found in the code, and not what running it showed.
+    /// </summary>
+    [Fact]
+    public async Task AFrameworksOwnCheckIsCountedInTheCodeWhenTheProgramIsRun()
+    {
+        var path = Path.Combine(_temp.Path, "list.component.ts");
+        await File.WriteAllTextAsync(path, CoverageTests.ComponentWithoutItsTemplate);
+
+        using var http = new FixFinderHttpClient();
+        var launch = TargetFactory.FromFile(path);
+        if (!launch.Ok) return;
+        var report = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Of(path)! }.CheckAsync(launch);
+
+        foreach (var finding in report.Findings) output.WriteLine($"finding: {finding.RuleId} at line {finding.Line}");
+        Assert.Contains(report.Findings, finding => finding.RuleId == "angular-file-not-there");
+        Assert.Equal("1 possible mistake in the code", report.LogicSummary);
     }
 }

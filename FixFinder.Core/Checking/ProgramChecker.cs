@@ -159,6 +159,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private readonly List<Finding> _findings = [];
 
     /// <summary>
+    /// The rules of the findings the code's own checks made - its logic checks and its analyses, the trials calling its functions
+    /// with values of Axiom's own, the checks reading a site's or an app's files together, and drawing its page: the findings the
+    /// summary counts as found in the code, whatever their rule's id starts with.
+    /// </summary>
+    private readonly HashSet<string> _rulesFoundInTheCode = new(StringComparer.Ordinal);
+
+    /// <summary>
     /// Where a missing value came from, waiting for a finding on the line the program stopped on: the second run can end before
     /// the analysis that finds the same mistake there has finished, when the crash itself has been joined with the finding for
     /// the line that made the value - the same change fixes both - so nothing was on that line yet to say it on.
@@ -411,16 +418,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// How many of the findings reported are mistakes in the code: found by its patterns and its analyses, or by calling a
-    /// sort or a search it was recognised to be.
+    /// How many of the findings reported are mistakes in the code: those of a rule one of the code's own checks found, added by
+    /// <see cref="AddFoundInTheCode"/> - so every logic check's are counted, a framework's added later too - and not what building,
+    /// running or testing the program showed.
     /// </summary>
-    private int FoundInTheCode() => _findings.Count(finding => FoundInTheCodePrefixes.Any(prefix => finding.RuleId.StartsWith(prefix, StringComparison.Ordinal)));
-
-    /// <summary>
-    /// The checks whose findings are found in the code itself: the logic checks and the analyses, and the checks of a page, a
-    /// stylesheet - a Sass one too - JSX and React's components, which are read as they were saved.
-    /// </summary>
-    private static readonly string[] FoundInTheCodePrefixes = ["logic-", "analysis-", "algorithm-", "html-", "css-", "web-", "scss-", "jsx-", "react-"];
+    private int FoundInTheCode() => _findings.Count(finding => _rulesFoundInTheCode.Contains(finding.RuleId));
 
     /// <summary>
     /// A line the program printed, as it is shown: for a notebook's code, with each place in the script its cells were run
@@ -2527,7 +2529,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         // A site's pages and stylesheets read together: an address naming a file that is not there, a class no page uses.
         foreach (var acrossFiles in Web.SiteChecks.Check(sourcesRead))
         {
-            Add(FindingFactory.FromAnalysis(acrossFiles));
+            AddFoundInTheCode(FindingFactory.FromAnalysis(acrossFiles));
             Interlocked.Increment(ref found);
         }
 
@@ -2535,7 +2537,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         // Angular components given one selector.
         foreach (var acrossComponents in Web.ComponentChecks.Check(sourcesRead))
         {
-            Add(FindingFactory.FromAnalysis(acrossComponents));
+            AddFoundInTheCode(FindingFactory.FromAnalysis(acrossComponents));
             Interlocked.Increment(ref found);
         }
 
@@ -2545,7 +2547,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             var navigation = Web.SiteNavigation.Check(chosenPage);
             foreach (var navigationFinding in navigation.Findings)
             {
-                Add(FindingFactory.FromAnalysis(navigationFinding));
+                AddFoundInTheCode(FindingFactory.FromAnalysis(navigationFinding));
                 Interlocked.Increment(ref found);
             }
 
@@ -2565,7 +2567,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         await ForEachAsync(patterns, async item =>
         {
             var (checkedBy, compiles, verified) = await CheckPatternFixAsync(item.Source, item.Finding.Fix, cancellationToken);
-            Add(FindingFactory.FromPattern(item.Finding, item.Source, checkedBy, compiles) with { Verified = verified });
+            AddFoundInTheCode(FindingFactory.FromPattern(item.Finding, item.Source, checkedBy, compiles) with { Verified = verified });
             Interlocked.Increment(ref found);
         }, cancellationToken);
 
@@ -2596,7 +2598,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 inACircle = await JavaScriptRequireOrder.CheckAsync(runFile, files, cancellationToken);
 
             if (inACircle is null) return 0;
-            Add(FindingFactory.FromAnalysis(inACircle));
+            AddFoundInTheCode(FindingFactory.FromAnalysis(inACircle));
             return 1;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -2846,7 +2848,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _recognised = program.Language == SourceLanguage.Python
                     ? await Analysis.Recognition.AlgorithmTrial.CountComparisonsAsync(tried, program, runtime, cancellationToken)
                     : tried.Seen;
-                foreach (var wrong in tried.Findings) Add(wrong);
+                foreach (var wrong in tried.Findings) AddFoundInTheCode(wrong);
                 triedWrong = tried.Findings.Count;
                 KeepTrials(tried.Seen, tried.Findings.Count);
             }
@@ -2862,7 +2864,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Progress?.Invoke(CheckLane.Logic, "Counting the calls of functions that call themselves...");
                 var repeatedCalls = await Analysis.Recognition.AlgorithmTrial.TryRepeatedCallsAsync(program, launch.ChosenFile, repeatedCallsRuntime, cancellationToken);
-                foreach (var repeated in repeatedCalls) Add(repeated);
+                foreach (var repeated in repeatedCalls) AddFoundInTheCode(repeated);
                 KeepRepeatedCalls(Analysis.Recognition.AlgorithmTrial.RepeatedCallCandidates(program, launch.ChosenFile).Count, repeatedCalls.Count);
             }
 
@@ -2872,11 +2874,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 if (finding.Fix is { } fix && SourceFile.Read(fix.File) is { } source)
                 {
                     var (checkedBy, compiles, verified) = await CheckPatternFixAsync(source, fix, cancellationToken);
-                    Add(FindingFactory.FromAnalysis(finding, source, checkedBy, compiles) with { Verified = verified });
+                    AddFoundInTheCode(FindingFactory.FromAnalysis(finding, source, checkedBy, compiles) with { Verified = verified });
                 }
                 else
                 {
-                    Add(FindingFactory.FromAnalysis(finding));
+                    AddFoundInTheCode(FindingFactory.FromAnalysis(finding));
                 }
             }
 
@@ -3019,6 +3021,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         "logic-python-statement-has-no-effect", "logic-python-result-discarded", "logic-python-comparison-statement",
     };
+
+    /// <summary>
+    /// Adds a finding one of the code's own checks made - a logic check, an analysis, a trial calling its functions, a check of a
+    /// site's or an app's files together, or drawing its page - and keeps its rule as one <see cref="FoundInTheCode"/> counts.
+    /// </summary>
+    private void AddFoundInTheCode(Finding finding)
+    {
+        lock (_gate) _rulesFoundInTheCode.Add(finding.RuleId);
+        Add(finding);
+    }
 
     private void Add(Finding finding)
     {
