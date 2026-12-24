@@ -1075,8 +1075,8 @@ number = "ten"` is found, and still prints `ten1`. tsc's own "Did you mean" for 
 so does a `const` given a new value, which becomes `let` - the changes Node's own errors get when the program reaches
 those lines, so each such mistake is one finding. When Node's own type definitions, `@types/node`, are not here, what
 tsc says only of them - `process`, `require`, `node:readline` - is left out of the findings and named in the note, as
-not type-checked; when they are, tsc is given them. Before it runs, every file of the program is checked by a small
-check of Axiom's that runs none of it: Node's own `stripTypeScriptTypes` takes the types out - failing, in Node's
+not type-checked; when they are, tsc is given them. Before it runs, its Node.js checks every file of the program with a
+small check of Axiom's that runs none of it: Node's own `stripTypeScriptTypes` takes the types out - failing, in Node's
 words and at the line it names, on TypeScript it cannot read, such as a bracket left open, or cannot run with its types
 taken out, such as an `enum`, a `namespace` or a parameter property - and what is left is compiled as a module, which
 finds JavaScript's own errors, such as a name declared twice. Once its types are out the program is JavaScript, so a

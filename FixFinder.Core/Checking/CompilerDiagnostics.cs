@@ -88,16 +88,16 @@ public static partial class CompilerDiagnostics
     }
 
     /// <summary>
-    /// A program in a language run straight from the source - Ruby, PHP, Perl, Lua, Dart, PowerShell, Elixir and F# - checked a
-    /// file at a time by the language's own check, which runs none of it: its errors, and the warnings it gives. An F# script
-    /// is checked whole, as the one file it is: F# Interactive checks the files it loads with it.
+    /// A program in a language run straight from the source - Ruby, PHP, Perl, Lua, Dart, PowerShell, Elixir, F# and TypeScript -
+    /// checked a file at a time by the language's own check, which runs none of it: its errors, and the warnings it gives. An F#
+    /// script is checked whole, as the one file it is: F# Interactive checks the files it loads with it.
     /// </summary>
     private static async Task<CompilerReport> ScriptAsync(
         ScriptLanguages.ScriptLanguage script, string chosen, IReadOnlyList<string> files, CodeLanguage language, Action<string>? log,
         CancellationToken cancellationToken)
     {
-        if (ScriptLanguages.CheckerOf(script) is null)
-            return CompilerReport.NotChecked($"{script.Checker} was not found on PATH, so the code could not be checked before it ran.");
+        var (checker, whyNotChecked) = CheckerFor(script, chosen);
+        if (checker is null) return CompilerReport.NotChecked(whyNotChecked);
 
         var registry = language.IsAny ? new ParserRegistry(new ParserRegistry().Parsers.Where(p => p.LanguageId == script.LanguageId)) : language.Parsers();
         var errors = new List<ParsedError>();
@@ -110,7 +110,7 @@ public static partial class CompilerDiagnostics
 
         foreach (var file in checkedOnTheirOwn)
         {
-            if (ScriptLanguages.CheckOf(script, file, Timeout) is not { } check) continue;
+            var check = ScriptLanguages.CheckOf(script, file, Timeout, checker);
 
             var run = await RunAsync(check, log, cancellationToken);
             output.AddRange(run.Lines);
@@ -132,7 +132,7 @@ public static partial class CompilerDiagnostics
         string? typesNote = null;
         if (script == ScriptLanguages.TypeScript && errors.Count == 0)
         {
-            var typed = await TypeScriptTypesAsync(chosen, log, cancellationToken);
+            var typed = await TypeScriptTypesAsync(chosen, checker, log, cancellationToken);
             warnings.AddRange(typed.Errors);
             output.AddRange(typed.Output);
             typesNote = typed.Note;
@@ -142,12 +142,37 @@ public static partial class CompilerDiagnostics
     }
 
     /// <summary>
-    /// A TypeScript program's types, checked by tsc - the project's own, or one npm installed - when there is one: its type
-    /// errors, what tsc wrote, and a note of which tsc checked them, and how - or of why they were not checked. What only says
-    /// Node's own type definitions are not here is left out of the errors, and named in the note.
+    /// The program that checks a script's files - its language's checker on PATH - or, when there is none, why the code could not
+    /// be checked before it ran. TypeScript is checked by the Node.js the program runs with, as the check is of what it will run
+    /// on, and only by one that strips TypeScript's types: given any other, Axiom's check says it cannot strip them and exits 0,
+    /// and code nothing read would be called checked.
+    /// </summary>
+    private static (string? Checker, string? WhyNotChecked) CheckerFor(ScriptLanguages.ScriptLanguage script, string chosen)
+    {
+        if (script != ScriptLanguages.TypeScript)
+        {
+            return ScriptLanguages.CheckerOf(script) is { } onPath
+                ? (onPath, null)
+                : (null, $"{script.Checker} was not found on PATH, so the code could not be checked before it ran.");
+        }
+
+        if (NodeSetup.For(chosen) is not { } programsNode)
+            return (null, "No Node.js was found to check it with, so the code could not be checked before it ran.");
+
+        return TypeScriptCheck.NodeRunsTypeScript(programsNode.Node)
+            ? (programsNode.Node, null)
+            : (null, $"The Node.js the program runs with - Node.js {programsNode.Toolchain.VersionText} ({programsNode.Toolchain.FoundIn}) - does not " +
+                     "strip TypeScript's types, as its process.features.typescript says, so the code could not be checked before it ran.");
+    }
+
+    /// <summary>
+    /// A TypeScript program's types, checked by tsc - the project's own, or one npm installed - when there is one, run by the
+    /// Node.js given, the one the program runs with: its type errors, what tsc wrote, and a note of which tsc checked them, and
+    /// how - or of why they were not checked. What only says Node's own type definitions are not here is left out of the
+    /// errors, and named in the note.
     /// </summary>
     private static async Task<(IReadOnlyList<ParsedError> Errors, IReadOnlyList<CapturedLine> Output, string Note)> TypeScriptTypesAsync(
-        string chosen, Action<string>? log, CancellationToken cancellationToken)
+        string chosen, string node, Action<string>? log, CancellationToken cancellationToken)
     {
         const string NotChecked = "The types were not checked";
 
@@ -158,8 +183,6 @@ public static partial class CompilerDiagnostics
         if (!compiler.ChecksAsNodeRuns)
             return ([], [], $"{NotChecked}: the TypeScript compiler here, {compiler.Description}, is older than 5.0, the first to allow an import " +
                             "of a .ts file with its extension, as Node.js needs.");
-
-        if (TargetFactory.FindOnPath("node") is not { } node) return ([], [], $"{NotChecked}: no Node.js was found to run tsc.");
 
         var check = TypeScriptCompiler.CheckOf(compiler, node, chosen, Timeout);
         var run = await RunAsync(check.Spec, log, cancellationToken);

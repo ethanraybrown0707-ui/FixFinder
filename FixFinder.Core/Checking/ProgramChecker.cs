@@ -2263,7 +2263,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static string Summarise(SessionOutcome outcome, CompilerReport report, string chosen)
     {
         var warnings = report.Warnings.Count > 0 ? $", with {Count(report.Warnings.Count, "warning")}" : "";
-        var reads = Path.GetExtension(chosen).ToLowerInvariant() is ".py" or ".pyw" or ".js" or ".mjs" or ".cjs" ? "No syntax errors" : "It builds";
+        // Code its language's own check could not read before it ran - a note says why - is never said to build, or to have no
+        // syntax error.
+        var reads = report is { Checked: false, Problem: not null } ? "Not checked before it ran"
+            : Path.GetExtension(chosen).ToLowerInvariant() is ".py" or ".pyw" or ".js" or ".mjs" or ".cjs" ? "No syntax errors" : "It builds";
 
         var lines = outcome.Run?.Lines.Select(line => line.Text).ToList() ?? [];
         var tests = TestReport.ResultsIn(lines);
