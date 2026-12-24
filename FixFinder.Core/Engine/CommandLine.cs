@@ -260,7 +260,7 @@ public static class CommandLine
         };
         lines.AddRange(PreciseFixes.Rules.FixRuleRegistry.CountByLanguage().Select(language => $"  {language.Language,-12} {language.Rules}"));
         lines.Add("");
-        lines.Add("By kind of mistake, read from the words in each rule's name:");
+        lines.Add("By kind of mistake - Frontend for the checks of a page, a stylesheet or an app's components, the rest read from the words in each rule's name:");
         lines.AddRange(PreciseFixes.Rules.FixRuleRegistry.CountByCategory().Select(category => $"  {category.Category,-12} {category.Rules}"));
         lines.Add("");
         lines.Add("The fix engine's own rules:");

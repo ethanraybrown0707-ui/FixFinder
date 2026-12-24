@@ -681,7 +681,10 @@ public static partial class Colours
     }
 }
 
-/// <summary>A check of a web page's or a stylesheet's files, rated once for everything it finds.</summary>
+/// <summary>
+/// A check of a web page's or a stylesheet's files, rated once for everything it finds. Every one is a frontend check, of one of
+/// <see cref="Web.FrontendChecks"/>' families: FrontendChecksTests fails on one that is in none.
+/// </summary>
 internal sealed class WebPattern(
     string id, IReadOnlySet<string> extensions, Func<string, SourceFile, IEnumerable<LogicFinding>> find, Severity severity, Confidence confidence) : ILogicPattern
 {

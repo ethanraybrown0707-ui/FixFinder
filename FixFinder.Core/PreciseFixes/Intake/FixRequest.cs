@@ -34,7 +34,7 @@ public enum FindingSource
     /// <summary>A sort or search Axiom recognised gave a wrong answer when it was called.</summary>
     Algorithm,
 
-    /// <summary>A check of a page's HTML, CSS or components.</summary>
+    /// <summary>A check of a page, a stylesheet or an app's components: one of <see cref="Web.FrontendChecks"/>' families.</summary>
     Frontend,
 
     /// <summary>Work the program does more times than it needs to.</summary>
@@ -136,15 +136,13 @@ public static class FixIntake
         { RuleId: var id } when id.StartsWith("analysis-", StringComparison.Ordinal) => FindingSource.StaticAnalysis,
         { RuleId: var id } when id.StartsWith("algorithm-", StringComparison.Ordinal) => FindingSource.Algorithm,
         { Kind: FindingKind.Performance } => FindingSource.Performance,
-        { RuleId: var id } when FrontendPrefixes.Any(prefix => id.StartsWith(prefix, StringComparison.Ordinal)) => FindingSource.Frontend,
+        { RuleId: var id } when Web.FrontendChecks.IsFrontend(id) => FindingSource.Frontend,
         { Error: not null, Kind: FindingKind.Syntax } => FindingSource.CompilerError,
         { Error: not null } => FindingSource.RuntimeError,
         { RuleId: var id } when id.StartsWith("logic-", StringComparison.Ordinal) => FindingSource.LogicCheck,
         { Kind: FindingKind.Syntax } => FindingSource.CompilerError,
         _ => FindingSource.Other,
     };
-
-    private static readonly string[] FrontendPrefixes = ["css-", "html-", "scss-", "react-", "jsx-", "vue-", "angular-", "visual-", "site-"];
 
     /// <summary>Where a line's code starts and ends in the file's text: after its spacing, and before any at its end.</summary>
     public static (int Start, int End) OffsetsOf(SourceFile source, int line)

@@ -17,6 +17,9 @@ public static partial class SiteChecks
     public const string CapitalsDiffer = "web-capitals-differ";
     public const string ClassUnused = "web-class-unused";
 
+    /// <summary>Every check of a site's pages and stylesheets read together: this file's, and SiteChecks.Variables'.</summary>
+    public static readonly IReadOnlyList<string> All = [MissingFile, CapitalsDiffer, ClassUnused, VariableNotDefined, ColourNearAVariable];
+
     public const string FoundBy = "reading the site's pages and stylesheets together";
 
     /// <summary>Every finding of the site checks over the program's files - its pages and stylesheets; the rest are passed over.</summary>

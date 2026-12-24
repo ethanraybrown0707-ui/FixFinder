@@ -26,7 +26,7 @@ public sealed record FixEvidenceRecord(
         FindingSource.Contract => "a contract or type hint the code states",
         FindingSource.FailedTest => "the program's own tests",
         FindingSource.Algorithm => "calling a recognised algorithm on Axiom's own lists",
-        FindingSource.Frontend => "a check of the page or stylesheet",
+        FindingSource.Frontend => "a check of a page, a stylesheet or an app's components",
         FindingSource.Performance => "a check of how much work the code does",
         _ => "another of Axiom's checks",
     };

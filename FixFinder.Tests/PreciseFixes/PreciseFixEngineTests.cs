@@ -271,11 +271,39 @@ public class PreciseFixEngineTests : IDisposable
     [Theory]
     [InlineData("precise-division-guard", FixRuleCategory.Arithmetic)]
     [InlineData("python-missing-import", FixRuleCategory.Imports)]
-    [InlineData("css-unknown-property", FixRuleCategory.Frontend)]
     [InlineData("java-null-pointer", FixRuleCategory.Objects)]
     [InlineData("nothing-matches-here", FixRuleCategory.Other)]
     public void ARulesCategoryIsReadFromTheWordsInItsName(string ruleId, FixRuleCategory category) =>
         Assert.Equal(category, FixRuleRegistry.CategoryOf(ruleId));
+
+    /// <summary>
+    /// A check of a page, a stylesheet or an app's components is Frontend, whatever other words its name holds: Tailwind's checks
+    /// of classes, a class no page uses, a page no page links to, components importing each other.
+    /// </summary>
+    [Theory]
+    [InlineData("css-unknown-property")]
+    [InlineData("tailwind-classes-clash")]
+    [InlineData("tailwind-space-in-value")]
+    [InlineData("tailwind-class-built-from-parts")]
+    [InlineData("web-class-unused")]
+    [InlineData("web-page-orphaned")]
+    [InlineData("frontend-imports-in-a-circle")]
+    public void ACheckOfAPageAStylesheetOrAnAppsComponentsIsFrontend(string ruleId) =>
+        Assert.Equal(FixRuleCategory.Frontend, FixRuleRegistry.CategoryOf(ruleId));
+
+    /// <summary>A Tailwind finding's fix evidence says it was found by a check of the page, as the report's JSON says in foundBy.</summary>
+    [Fact]
+    public void ATailwindFindingIsSaidToBeFoundByACheckOfThePage()
+    {
+        var page = Write("index.html", "<script src=\"https://cdn.tailwindcss.com\"></script>\n<div class=\"p-4 p-8\">Welcome</div>\n");
+        var source = SourceFile.Read(page)!;
+        var clash = Assert.Single(LogicPatterns.Scan(source), finding => finding.PatternId == "tailwind-classes-clash");
+        var request = FixIntake.From(FindingFactory.FromPattern(clash, source, fixCheckedBy: null, fixCompiles: false), source);
+        var evidence = new FixEvidenceRecord(request.FindingId, request.StableId, request.Source, "line 2", [], 0);
+
+        Assert.Equal(FindingSource.Frontend, request.Source);
+        Assert.Equal("Found by a check of a page, a stylesheet or an app's components.", evidence.Lines([])[0]);
+    }
 
     [Fact]
     public void TheCommandLineListsTheCatalogue()

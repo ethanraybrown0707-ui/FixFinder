@@ -18,6 +18,8 @@ public static partial class ComponentChecks
     public const string ImportsInACircle = "frontend-imports-in-a-circle";
     public const string SelectorUsedTwice = "angular-selector-used-twice";
 
+    public static readonly IReadOnlyList<string> All = [ComponentWrittenTwice, ImportsInACircle, SelectorUsedTwice];
+
     public const string FoundBy = "reading the app's components together";
 
     /// <summary>The endings a build tool tries after an import's address, in Vite's order, with a Vue component's.</summary>

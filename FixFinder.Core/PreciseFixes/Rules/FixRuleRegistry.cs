@@ -21,7 +21,8 @@ public sealed record CatalogueEntry(FixRuleMetadata Metadata, string Kind);
 /// <remarks>
 /// The error rules and logic checks keep their own way of being chosen - by the language selected, and by the file's
 /// extension - which this catalogue only describes; the fix engine's own rules are chosen through <see cref="RulesFor"/>.
-/// A rule's category is read from the words in its id, as it has no other: "python-forgotten-import" is about imports.
+/// A check of a page, a stylesheet or an app's components is Frontend, by the family <see cref="Web.FrontendChecks"/> has it in;
+/// any other rule's category is read from the words in its id, as it has no other: "python-forgotten-import" is about imports.
 /// </remarks>
 public static class FixRuleRegistry
 {
@@ -111,14 +112,14 @@ public static class FixRuleRegistry
     };
 
     /// <summary>
-    /// A rule's category, read from the words in its id, the first that fits in this order: a page's checks are frontend;
+    /// A rule's category: Frontend for a check of a page, a stylesheet or an app's components, by the family
+    /// <see cref="Web.FrontendChecks"/> has it in; otherwise read from the words in its id, the first that fits in this order -
     /// words about tests, threads, security, speed, imports, syntax, loops, arithmetic, text, collections, objects, methods,
-    /// conditions, exceptions, names and types follow; anything else is other.
+    /// conditions, exceptions, names, types and algorithms; anything else is other.
     /// </summary>
     public static FixRuleCategory CategoryOf(string id)
     {
-        if (new[] { "css-", "html-", "scss-", "react-", "jsx-", "vue-", "angular-", "visual-", "site-" }.Any(prefix => id.StartsWith(prefix, StringComparison.Ordinal)))
-            return FixRuleCategory.Frontend;
+        if (Web.FrontendChecks.IsFrontend(id)) return FixRuleCategory.Frontend;
 
         foreach (var (category, words) in CategoryWords)
         {
