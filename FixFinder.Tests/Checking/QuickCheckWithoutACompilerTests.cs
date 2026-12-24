@@ -32,9 +32,9 @@ public class QuickCheckWithoutACompilerTests(ITestOutputHelper output) : IDispos
     private const string NoOCamlFound =
         "main.ml is OCaml, which has to be compiled before it can run, and no OCaml was found - not on PATH, nor in opam's current switch.";
 
-    private const string NotBuiltSummary = "Not compiled or run - it could not be built and run here, so it was read as it was saved";
+    private const string NotRunSummary = "Not compiled or run - it could not be run here, so it was read as it was saved";
 
-    private static string NotBuiltSaid(string whatStopsIt) =>
+    private static string NotRunSaid(string whatStopsIt) =>
         $"Building and running it: {whatStopsIt} So it was not built or run: it was read as it was saved, and a mistake only building or running it shows was not looked for.";
 
     private string Written(string name, string code)
@@ -70,31 +70,37 @@ public class QuickCheckWithoutACompilerTests(ITestOutputHelper output) : IDispos
         Assert.False(plan.Ok);
         Assert.StartsWith(NoOCamlFound + "\n\nInstall OCaml with opam", plan.Problem, StringComparison.Ordinal);
 
-        var reading = plan.ReadWithoutBuilding;
+        var reading = plan.ReadWithoutRunning;
         Assert.NotNull(reading);
         Assert.Same(reading, plan.ForReadingTheCode);
         Assert.Same(reading, reading.ForReadingTheCode);
         Assert.True(reading.Ok);
         Assert.False(reading.OnlyRead);
+        Assert.True(reading.ReadsWithoutRunning);
         Assert.False(reading.NeedsCompiling);
         Assert.Equal(file, reading.ChosenFile);
-        Assert.Equal(plan.Problem, reading.NotBuiltBecause);
+        Assert.Equal(plan.Problem, reading.NotRunBecause);
         Assert.Equal("Reading main.ml as it was saved, without building or running it.", reading.Explanation);
     }
 
-    /// <summary>A plan that runs, and a refusal that is no compiler's, are what they were: nothing else is read in their place.</summary>
+    /// <summary>
+    /// A web page's plan, which reads it and runs nothing, and a refusal for a file that is not there, are what they were:
+    /// nothing else is read in their place.
+    /// </summary>
     [Fact]
-    public void OnlyAProgramThatCannotBeBuiltHereHasItsCodeReadInstead()
+    public void OnlyAProgramThatCannotBeRunHereHasItsCodeReadInstead()
     {
         var page = TargetFactory.FromFile(Written("page.html", "<p>Marks</p>\n"));
         Assert.True(page.Ok);
-        Assert.Null(page.ReadWithoutBuilding);
-        Assert.Null(page.NotBuiltBecause);
+        Assert.True(page.ReadsWithoutRunning);
+        Assert.Null(page.ReadWithoutRunning);
+        Assert.Null(page.NotRunBecause);
         Assert.Same(page, page.ForReadingTheCode);
 
         var missing = TargetFactory.FromFile(Path.Combine(_temp.Path, "missing.ml"));
         Assert.False(missing.Ok);
-        Assert.Null(missing.ReadWithoutBuilding);
+        Assert.False(missing.ReadsWithoutRunning);
+        Assert.Null(missing.ReadWithoutRunning);
         Assert.Same(missing, missing.ForReadingTheCode);
     }
 
@@ -107,7 +113,7 @@ public class QuickCheckWithoutACompilerTests(ITestOutputHelper output) : IDispos
         var plan = TargetFactory.FromFile(file);
 
         using var http = new FixFinderHttpClient();
-        foreach (var given in new[] { plan, plan.ReadWithoutBuilding! })
+        foreach (var given in new[] { plan, plan.ReadWithoutRunning! })
         {
             var report = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.OCaml }.CheckAsync(given);
 
@@ -136,11 +142,11 @@ public class QuickCheckWithoutACompilerTests(ITestOutputHelper output) : IDispos
         Assert.Equal(StageResult.Skipped, loop.Verified.ResultOf(VerificationStage.Compiled));
 
         Assert.Equal(plan.Problem, report.Notes[0]);
-        Assert.Equal(NotBuiltSaid(NoOCamlFound), report.Coverage.NotLookedFor[0]);
+        Assert.Equal(NotRunSaid(NoOCamlFound), report.Coverage.NotLookedFor[0]);
         Assert.DoesNotContain(report.Coverage.NotLookedFor, said => said.StartsWith("Building and running it: it was read as it was saved", StringComparison.Ordinal));
         var ocamlChecks = LogicPatterns.All.Count(check => check.Extensions.Contains(".ml"));
         Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith($"The {ocamlChecks} logic checks for OCaml read main.ml: ", StringComparison.Ordinal));
-        Assert.Equal(NotBuiltSummary, report.SyntaxSummary);
+        Assert.Equal(NotRunSummary, report.SyntaxSummary);
         Assert.Null(report.Run);
     }
 
@@ -157,9 +163,9 @@ public class QuickCheckWithoutACompilerTests(ITestOutputHelper output) : IDispos
 
         var noRustcFound = @"main.rs is Rust, which has to be compiled before it can run, and no rustc was found - not on PATH, nor in the .cargo\bin folder rustup installs into.";
         Assert.Equal(plan.Problem, report.Notes[0]);
-        Assert.Equal(NotBuiltSaid(noRustcFound), report.Coverage.NotLookedFor[0]);
+        Assert.Equal(NotRunSaid(noRustcFound), report.Coverage.NotLookedFor[0]);
         Assert.Contains(report.Coverage.LookedFor, said => said.Contains(" logic checks for Rust read main.rs: ", StringComparison.Ordinal));
-        Assert.Equal(NotBuiltSummary, report.SyntaxSummary);
+        Assert.Equal(NotRunSummary, report.SyntaxSummary);
     }
 
     /// <summary>From the command line: quick reads it and prints what it found; standard is refused with why, as before.</summary>
@@ -176,8 +182,8 @@ public class QuickCheckWithoutACompilerTests(ITestOutputHelper output) : IDispos
 
         Assert.Equal(CommandLine.FoundErrors, quickExit);
         var quickLines = quickErrors.ToString().Split('\n').Select(line => line.TrimEnd('\r')).ToList();
-        Assert.Contains($"not looked for: {NotBuiltSaid(NoOCamlFound)}", quickLines);
-        Assert.Contains($"syntax: {NotBuiltSummary}", quickLines);
+        Assert.Contains($"not looked for: {NotRunSaid(NoOCamlFound)}", quickLines);
+        Assert.Contains($"syntax: {NotRunSummary}", quickLines);
         Assert.Contains(quickFindings.ToString().Split('\n'), line => line.StartsWith($"{file}(3): error ", StringComparison.Ordinal) &&
                                                                        line.TrimEnd('\r').EndsWith("[logic-ocaml-for-to-length]", StringComparison.Ordinal));
 

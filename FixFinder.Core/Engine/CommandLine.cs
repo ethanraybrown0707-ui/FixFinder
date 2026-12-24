@@ -109,7 +109,7 @@ public static class CommandLine
             : await LibraryRestore.PrepareAsync(asked.File!, restore, plan => AskAtTheTerminalAsync(plan, errors),
                 plan => errors.WriteLine($"restoring: {string.Join(" && ", plan.Steps.Select(step => step.Shown))}"), cancellationToken);
 
-        // A quick check builds and runs nothing, so a program that cannot be built here - its compiler was not found - is read all the same.
+        // A quick check builds and runs nothing, so a program that cannot be run here - its compiler or its interpreter was not found - is read all the same.
         var planned = TargetFactory.FromFile(asked.File!);
         var launch = depth == CheckDepth.Quick ? planned.ForReadingTheCode : planned;
         if (!launch.Ok)

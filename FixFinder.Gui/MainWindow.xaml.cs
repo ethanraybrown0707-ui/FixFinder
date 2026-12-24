@@ -610,7 +610,7 @@ public partial class MainWindow : Window
         (bool Stopped, string? Note) libraries = quick ? (false, null) : await LibrariesBeforeCheckingAsync(_chosenPath!);
         if (libraries.Stopped) return;
 
-        // A quick analysis reads a program that cannot be built here - its compiler was not found - all the same.
+        // A quick analysis reads a program that cannot be run here - its compiler or its interpreter was not found - all the same.
         var planned = TargetFactory.FromFile(_chosenPath!);
         _launch = quick ? planned.ForReadingTheCode : planned;
 
@@ -638,7 +638,7 @@ public partial class MainWindow : Window
         _logger.WriteSection("Check");
         _logger.Write($"language: {_language.Name}");
         if (launch.Compile is { } compile) _logger.Write($"build: {compile.DisplayCommandLine}");
-        _logger.Write(launch.OnlyRead || launch.NotBuiltBecause is not null ? $"read: {launch.ChosenFile}" : $"run: {launch.Spec!.DisplayCommandLine}");
+        _logger.Write(launch.ReadsWithoutRunning ? $"read: {launch.ChosenFile}" : $"run: {launch.Spec!.DisplayCommandLine}");
 
         _cancellation = new CancellationTokenSource();
 

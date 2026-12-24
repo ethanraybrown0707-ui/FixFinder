@@ -1871,9 +1871,9 @@ settings, and stops where it is at a turn of the mouse wheel, a click or any oth
   **—**, and its note says why.
 - The **analysis mode** says how far an analysis goes. **Quick** reads the code as it was saved - the logic checks and
   every analysis - and builds and runs nothing, restores no library, and says in the report that a mistake only a run
-  shows was not looked for; its health leaves out what only a run finds. A program of a compiled language that cannot
-  be built here - its compiler was not found, or none here builds it - is read in Quick mode all the same, and the
-  report says why it was not built; Standard and Deep build it, so they refuse it with that reason. **Standard**,
+  shows was not looked for; its health leaves out what only a run finds. A program that cannot be run here - its
+  compiler or its interpreter was not found, or none here builds it - is read in Quick mode all the same, and the
+  report says why it was not run; Standard and Deep run it, so they refuse it with that reason. **Standard**,
   Axiom's default, builds and runs the program, runs up to 6 failing inputs the analysis works out, runs up to 3 fixes
   in a copy of the program, compares 5 and follows 3. **Deep** takes each of those steps 4 times as often - up to 24
   failing inputs, 12 fixes run in a copy, 20 compared and 12 followed - and runs a Python program once more, in a copy,
@@ -4012,7 +4012,7 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--html` | A file to save the whole report in as a web page as well, as **Save report…** saves it. |
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
-| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler is not here is still read. |
+| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here is still read. |
 | `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
 
 At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only

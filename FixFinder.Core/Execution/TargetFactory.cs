@@ -24,20 +24,26 @@ public sealed record LaunchPlan(TargetSpec? Spec, string? Problem, string Explan
     public bool OnlyRead { get; init; }
 
     /// <summary>
-    /// For a plan that only reads a program which has to be built, why it is not built: the problem a check that builds it is
-    /// refused with - its compiler was not found, as a rule. Null for any other plan.
+    /// For a plan that only reads a program which cannot be run here, why not: the problem a check that runs it is refused
+    /// with - its compiler or its interpreter was not found, as a rule. Null for any other plan.
     /// </summary>
-    public string? NotBuiltBecause { get; init; }
+    public string? NotRunBecause { get; init; }
 
     /// <summary>
-    /// For a program that has to be built and cannot be here, the plan that reads its code as it was saved, for a check of the
-    /// code alone, which builds and runs nothing; null otherwise. This plan itself stays failed, so a check that builds and
-    /// runs the program is refused as before.
+    /// For a program that cannot be run here - its compiler or its interpreter was not found, or none here builds it - the
+    /// plan that reads its code as it was saved, for a check of the code alone, which builds and runs nothing; null otherwise.
+    /// This plan itself stays failed, so a check that builds and runs the program is refused as before.
     /// </summary>
-    public LaunchPlan? ReadWithoutBuilding { get; init; }
+    public LaunchPlan? ReadWithoutRunning { get; init; }
 
-    /// <summary>The plan a check of the code alone reads the program by: this one, or the one that reads a program that cannot be built here.</summary>
-    public LaunchPlan ForReadingTheCode => !Ok && ReadWithoutBuilding is { } readWithoutBuilding ? readWithoutBuilding : this;
+    /// <summary>The plan a check of the code alone reads the program by: this one, or the one that reads a program that cannot be run here.</summary>
+    public LaunchPlan ForReadingTheCode => !Ok && ReadWithoutRunning is { } readWithoutRunning ? readWithoutRunning : this;
+
+    /// <summary>
+    /// Whether the plan reads the file as it was saved and runs nothing - a web page, or a program that cannot be run here -
+    /// so that its <see cref="Spec"/> names the file itself, not a program that runs it.
+    /// </summary>
+    public bool ReadsWithoutRunning => OnlyRead || NotRunBecause is not null;
 
     public bool Ok => Spec is not null;
 
@@ -187,7 +193,7 @@ public static class TargetFactory
         {
             var (built, problem) = CompiledLanguages.Prepare(full, timeout ?? RunTimeLimit);
 
-            if (built is null) return NotBuilt(full, problem!, workingDirectory, timeout);
+            if (built is null) return CannotRunHere(full, problem!, workingDirectory, timeout);
 
             return new LaunchPlan(built.Runnable, null, built.Explanation)
             {
@@ -255,10 +261,11 @@ public static class TargetFactory
         {
             var names = string.Join(" or ", new[] { runner.Interpreter }.Concat(runner.Alternatives).Distinct());
 
-            return LaunchPlan.Failed(
+            return CannotRunHere(full,
                 $"{Path.GetFileName(full)} needs {names} to run it, and that is not installed - " +
                 $"or at least not on this account's PATH.\n\n" +
-                $"Install it, or pick a program that runs on its own such as an .exe.");
+                $"Install it, or pick a program that runs on its own such as an .exe.",
+                workingDirectory, timeout);
         }
 
         if (TypeScriptCheck.IsTypeScript(full) && !TypeScriptCheck.NodeRunsTypeScript(found))
@@ -404,19 +411,19 @@ public static class TargetFactory
     }
 
     /// <summary>
-    /// A program of a compiled language that cannot be built here - its compiler was not found, or none here builds it -
-    /// refused as a program that cannot be built is, with its code left to be read as it was saved by a check of the code
-    /// alone, which builds and runs nothing.
+    /// A program that cannot be run here - its compiler or its interpreter was not found, or none here builds it - refused
+    /// with the problem that stops it, with its code left to be read as it was saved by a check of the code alone, which
+    /// builds and runs nothing.
     /// </summary>
-    private static LaunchPlan NotBuilt(string full, string problem, string workingDirectory, TimeSpan? timeout) =>
+    private static LaunchPlan CannotRunHere(string full, string problem, string workingDirectory, TimeSpan? timeout) =>
         LaunchPlan.Failed(problem) with
         {
-            ReadWithoutBuilding = new LaunchPlan(
+            ReadWithoutRunning = new LaunchPlan(
                 Build(full, "", workingDirectory, launchViaDotnet: false, timeout),
                 null,
                 $"Reading {Path.GetFileName(full)} as it was saved, without building or running it.")
             {
-                ChosenFile = full, SourceFolder = workingDirectory, NotBuiltBecause = problem,
+                ChosenFile = full, SourceFolder = workingDirectory, NotRunBecause = problem,
             },
         };
 
@@ -443,7 +450,10 @@ public static class TargetFactory
         if (written is null) return LaunchPlan.Failed(problem!);
 
         var plan = NotebookCode(written.Script, timeout);
-        return plan.Ok ? plan with { PickedFile = notebook } : plan;
+        if (plan.Ok) return plan with { PickedFile = notebook };
+
+        // A notebook that cannot be run here is read as the script its cells were written out to, named as the notebook.
+        return plan.ReadWithoutRunning is { } readWithoutRunning ? plan with { ReadWithoutRunning = readWithoutRunning with { PickedFile = notebook } } : plan;
     }
 
     /// <summary>
@@ -467,9 +477,10 @@ public static class TargetFactory
 
         if (python is null)
         {
-            return LaunchPlan.Failed(
+            return CannotRunHere(script,
                 $"{notebookName} is a notebook of Python, which needs python to run it, and that is not installed - " +
-                "or at least not on this account's PATH.");
+                "or at least not on this account's PATH.",
+                folder, timeout);
         }
 
         var modulePath = Environment.GetEnvironmentVariable("PYTHONPATH") is { Length: > 0 } modulesAlready
@@ -549,6 +560,24 @@ public static class TargetFactory
         };
     }
 
+    private static readonly AsyncLocal<string?> PathGivenByATest = new();
+
+    /// <summary>
+    /// Looks for programs on the PATH given - its folders separated as PATH separates them - in place of this account's, until
+    /// disposed: for a test, which cannot uninstall a program to see what a computer without it does.
+    /// </summary>
+    public static IDisposable LookingOnPath(string path)
+    {
+        var before = PathGivenByATest.Value;
+        PathGivenByATest.Value = path;
+        return new Restored(() => PathGivenByATest.Value = before);
+    }
+
+    private sealed class Restored(Action restore) : IDisposable
+    {
+        public void Dispose() => restore();
+    }
+
     public static string? FindOnPath(string name)
     {
         if (Path.IsPathRooted(name)) return File.Exists(name) ? name : null;
@@ -556,7 +585,7 @@ public static class TargetFactory
         var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT")
             .Split(';', StringSplitOptions.RemoveEmptyEntries);
 
-        var directories = (Environment.GetEnvironmentVariable("PATH") ?? "")
+        var directories = (PathGivenByATest.Value ?? Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
 
         foreach (var directory in directories)

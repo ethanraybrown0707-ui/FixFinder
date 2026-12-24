@@ -300,8 +300,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be run."], "Not checked", "Not checked", null);
 
-        // A program that cannot be built here is refused with why, even given the plan that only reads its code.
-        if (launch.NotBuiltBecause is { } notBuilt) return new CheckReport([], [notBuilt], "Not checked", "Not checked", null);
+        // A program that cannot be run here is refused with why, even given the plan that only reads its code.
+        if (launch.NotRunBecause is { } notRun) return new CheckReport([], [notRun], "Not checked", "Not checked", null);
 
         // A web page or a stylesheet has nothing to run: it is read as it was saved, as the quick check reads any program.
         if (launch.OnlyRead) return await CheckCodeAsync(launch, cancellationToken);
@@ -2442,7 +2442,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (launch.PickedFile is { } picked && launch.ChosenFile is { } script && NotebookScript.Of(script) is not null)
             launch = TargetFactory.FromFile(picked, launch.Spec?.Timeout);
 
-        // Reading the code builds nothing, so a program that cannot be built here - its compiler was not found - is read all the same.
+        // Reading the code runs nothing, so a program that cannot be run here - its compiler or its interpreter was not found - is read all the same.
         launch = launch.ForReadingTheCode;
 
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be read."], "Not checked", "Not checked", null);
@@ -2454,8 +2454,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         _launch = launch;
         _cancellation = cancellationToken;
         _codeOnly = true;
-        if (launch.NotBuiltBecause is { } notBuilt)
-            SayWhyItWasNotBuilt(notBuilt);
+        if (launch.NotRunBecause is { } notRun)
+            SayWhyItWasNotRun(notRun);
         else if (!launch.OnlyRead)
             NotLookedFor(CoveragePart.Running, "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
         NoteWhatANotebookIsCheckedAs();
@@ -2490,7 +2490,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            var readAs = launch.NotBuiltBecause is not null ? "Not compiled or run - it could not be built and run here, so it was read as it was saved"
+            var readAs = launch.NotRunBecause is not null ? "Not compiled or run - it could not be run here, so it was read as it was saved"
                 : !launch.OnlyRead ? "Not compiled or run - read as it was saved"
                 : _pageDrawn ? "Drawn in a browser at four sizes - nothing fetched from the internet"
                 : "Not opened in a browser - read as it was saved";
@@ -2885,15 +2885,21 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
     }
 
-    /// <summary>The Node the program runs with, or the one on the PATH.</summary>
+    /// <summary>
+    /// The Node the program runs with, or the one on the PATH. A plan that runs nothing names the file itself - node.js, say -
+    /// so it never names the Node.
+    /// </summary>
     private static string? NodeOf(LaunchPlan launch) =>
-        launch.Spec is { } spec && Path.GetFileNameWithoutExtension(spec.ExecutablePath).Equals("node", StringComparison.OrdinalIgnoreCase)
+        launch is { ReadsWithoutRunning: false, Spec: { } spec } && Path.GetFileNameWithoutExtension(spec.ExecutablePath).Equals("node", StringComparison.OrdinalIgnoreCase)
             ? spec.ExecutablePath
             : TargetFactory.FindOnPath("node");
 
-    /// <summary>The Python the program runs with, or any Python on this computer.</summary>
+    /// <summary>
+    /// The Python the program runs with, or any Python on this computer. A plan that runs nothing names the file itself -
+    /// pyramid.py, say - so it never names the Python.
+    /// </summary>
     private static string? PythonInterpreter(LaunchPlan launch) =>
-        launch.Spec is { } spec && Path.GetFileNameWithoutExtension(spec.ExecutablePath).StartsWith("py", StringComparison.OrdinalIgnoreCase)
+        launch is { ReadsWithoutRunning: false, Spec: { } spec } && Path.GetFileNameWithoutExtension(spec.ExecutablePath).StartsWith("py", StringComparison.OrdinalIgnoreCase)
             ? spec.ExecutablePath
             : PythonFrontend.FindInterpreter();
 
