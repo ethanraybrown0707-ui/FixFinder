@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace FixFinder.Core.Execution;
@@ -166,20 +164,13 @@ public static partial class ErlangBuild
     public static string CompileArguments(string outputFolder, IEnumerable<string> files) =>
         $"-Wall -o \"{outputFolder}\" " + string.Join(" ", files.Select(file => $"\"{file}\""));
 
-    /// <summary>Writes FixFinder's starting module where erlc can read it - the temp folder - named for its own text, and says where.</summary>
-    public static string Runner()
-    {
-        var folder = Path.Combine(Path.GetTempPath(), "FixFinder-tests", $"erlang_run_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(RunnerSource)))[..12].ToLowerInvariant()}");
-        var runner = Path.Combine(folder, RunnerModule + ".erl");
-
-        if (!File.Exists(runner))
-        {
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(runner, RunnerSource, new UTF8Encoding(false));
-        }
-
-        return runner;
-    }
+    /// <summary>
+    /// Writes FixFinder's starting module where erlc can read it - a folder of the temp folder named for its own text, as erlc
+    /// wants a module's file named for the module - and says where; whole before it is given its name, so a build started at
+    /// the same moment never reads it half written.
+    /// </summary>
+    public static string Runner() =>
+        TempScripts.Written(Path.Combine(TempScripts.PathOf("FixFinder-tests", "erlang_run", RunnerSource, ""), RunnerModule + ".erl"), RunnerSource);
 
     private static string? TextOf(string file)
     {

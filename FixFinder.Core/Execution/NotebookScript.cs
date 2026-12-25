@@ -578,20 +578,12 @@ public sealed partial class NotebookScript
             exec(code, main.__dict__)
         """;
 
-    /// <summary>Writes the runner where every Python can read it, named for its own text, and says where.</summary>
-    public static string WriteRunner()
-    {
-        var name = $"{RunnerPrefix}_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(RunnerSource)))[..12].ToLowerInvariant()}.py";
-        var runner = Path.Combine(Path.GetTempPath(), "FixFinder-notebooks", name);
-
-        if (!File.Exists(runner))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(runner)!);
-            File.WriteAllText(runner, RunnerSource, new UTF8Encoding(false));
-        }
-
-        return runner;
-    }
+    /// <summary>
+    /// Writes the runner where every Python can read it, named for its own text, and says where - whole before it is given its
+    /// name, so a notebook started at the same moment never reads it half written.
+    /// </summary>
+    public static string WriteRunner() =>
+        TempScripts.Written(TempScripts.PathOf("FixFinder-notebooks", RunnerPrefix, RunnerSource, ".py"), RunnerSource);
 
     /// <summary>
     /// An IPython command that changes what the cells after it see, as the Python that does the same - %cd, %env and a plain

@@ -98,6 +98,12 @@ public static partial class CompilerDiagnostics
     {
         var (checker, whyNotChecked) = CheckerFor(script, chosen);
         if (checker is null) return CompilerReport.NotChecked(whyNotChecked);
+        if (ScriptLanguages.WhyCheckScriptNotWritten(script) is { } whyNotWritten)
+        {
+            return CompilerReport.NotChecked(
+                $"Axiom's script that checks {script.Name} code could not be written to the temp folder, so the code could not be checked " +
+                $"before it ran: {whyNotWritten}");
+        }
 
         var registry = language.IsAny ? new ParserRegistry(new ParserRegistry().Parsers.Where(p => p.LanguageId == script.LanguageId)) : language.Parsers();
         var errors = new List<ParsedError>();

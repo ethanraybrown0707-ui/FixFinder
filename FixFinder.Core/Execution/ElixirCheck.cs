@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-
 namespace FixFinder.Core.Execution;
 
 /// <summary>
@@ -45,21 +42,13 @@ public static class ElixirCheck
         end
         """;
 
-    /// <summary>The arguments that run the check, before the file's name: the check's own file, written once where it is read from.</summary>
-    public static string Arguments => $"\"{Written()}\"";
+    /// <summary>
+    /// Where the check is kept - the temp folder, where Elixir can read it, named for its own text - and its text. Nothing is
+    /// written by saying where: the check that needs it writes it first.
+    /// </summary>
+    internal static (string File, string Source) Script =>
+        (TempScripts.PathOf("FixFinder-tests", "fixfinder_compile", CheckSource, ".exs"), CheckSource);
 
-    /// <summary>Writes the check where Elixir can read it - the temp folder - named for its own text, and says where.</summary>
-    private static string Written()
-    {
-        var name = $"fixfinder_compile_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(CheckSource)))[..12].ToLowerInvariant()}.exs";
-        var check = Path.Combine(Path.GetTempPath(), "FixFinder-tests", name);
-
-        if (!File.Exists(check))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(check)!);
-            File.WriteAllText(check, CheckSource, new UTF8Encoding(false));
-        }
-
-        return check;
-    }
+    /// <summary>The arguments that run the check, before the file's name: the check's own file, where it is kept.</summary>
+    public static string Arguments => $"\"{Script.File}\"";
 }
