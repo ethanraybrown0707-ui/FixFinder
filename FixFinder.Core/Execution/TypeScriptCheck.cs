@@ -54,8 +54,12 @@ public static class TypeScriptCheck
     /// </summary>
     public static string Arguments => $"--no-warnings --experimental-vm-modules \"{Written("fixfinder_typescript_check", CheckSource)}\"";
 
-    /// <summary>Writes a script of FixFinder's where Node.js can read it - the temp folder - named for its own text, and says where.</summary>
-    private static string Written(string name, string source)
+    /// <summary>
+    /// Writes a script of FixFinder's where Node.js can read it - the temp folder - named for its own text, and says where. It is
+    /// written whole under a name of its own and then moved to its name, so no one is told where it is while it is half written,
+    /// and two writing it at once do not clash: when another moved it there first, theirs is the same text, and is kept.
+    /// </summary>
+    internal static string Written(string name, string source)
     {
         var file = Path.Combine(Path.GetTempPath(), "FixFinder-tests",
             $"{name}_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..12].ToLowerInvariant()}.cjs");
@@ -63,7 +67,16 @@ public static class TypeScriptCheck
         if (!File.Exists(file))
         {
             Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            File.WriteAllText(file, source, new UTF8Encoding(false));
+            var beingWritten = $"{file}.{Guid.NewGuid():N}.part";
+            File.WriteAllText(beingWritten, source, new UTF8Encoding(false));
+            try
+            {
+                File.Move(beingWritten, file);
+            }
+            catch (IOException) when (File.Exists(file))
+            {
+                File.Delete(beingWritten);
+            }
         }
 
         return file;
@@ -193,7 +206,8 @@ public static class TypeScriptCheck
     /// <summary>
     /// A TypeScript file's lines with their types taken out by Node.js itself - the program's own during a check of it, else
     /// the one on PATH - as the JavaScript Node runs; or why there are none: no Node.js was found, the one found does not strip
-    /// types, it could not take them out of this file, or it gave no answer. What a Node.js answers is kept for each text, and
+    /// types, the script it takes them out with could not be written, it could not take them out of this file, or it gave no
+    /// answer. What a Node.js answers is kept for each text, and
     /// the last answer on each thread is found again by its lines alone, so a file's hundred or so checks ask for it once.
     /// </summary>
     public static StrippedTypeScript TakeTypesOut(IReadOnlyList<string> lines)
@@ -213,7 +227,11 @@ public static class TypeScriptCheck
             var key = (node, Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text))));
             if (!Answered.TryGetValue(key, out answer))
             {
-                if (AnswerFrom(node, text, lines.Count) is not { } given)
+                var (arguments, whyNotWritten) = StripArguments();
+                if (arguments is null)
+                    return new StrippedTypeScript(null, $"{ReadOnceTypesAreOut}, and the script that has Node.js take them out could not be written to the temp folder: {whyNotWritten}");
+
+                if (AnswerFrom(node, arguments, text, lines.Count) is not { } given)
                 {
                     if (reading is not null) reading.GaveNoAnswer = true;
                     return NoAnswerFrom(stripper);
@@ -234,14 +252,30 @@ public static class TypeScriptCheck
     public static IReadOnlyList<string>? StrippedLines(IReadOnlyList<string> lines) => TakeTypesOut(lines).Lines;
 
     /// <summary>
+    /// The arguments that start the script Node.js takes the types out with - Node's warnings left out - once it is written where
+    /// Node.js reads it; or, when it could not be written, why, in the words of the error: the file is then read by none of
+    /// JavaScript's checks, and the check of the rest goes on.
+    /// </summary>
+    private static (string? Arguments, string? WhyNotWritten) StripArguments()
+    {
+        try
+        {
+            return ($"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"", null);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return (null, ex.Message);
+        }
+    }
+
+    /// <summary>
     /// Asks the Node.js kept running for it to take the types out of a text: its answer, or null when it gave none. A Node.js whose
     /// stripper failed is ended before anything more is asked of it, as it would fail on every file after, and the text is given
     /// once more, to a Node.js started afresh: a failure there too is the text's own.
     /// </summary>
-    private static Answer? AnswerFrom(string node, string text, int lineCount)
+    private static Answer? AnswerFrom(string node, string arguments, string text, int lineCount)
     {
         var typeStripper = TypeStrippers.GetOrAdd(node, _ => new AnsweringProgram());
-        var arguments = $"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"";
         var question = JsonSerializer.Serialize(text);
 
         var answer = AnswerOnce(typeStripper, node, arguments, question, lineCount);
