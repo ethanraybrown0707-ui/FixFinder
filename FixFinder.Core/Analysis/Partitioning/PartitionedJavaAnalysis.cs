@@ -217,10 +217,12 @@ public static partial class PartitionedJavaAnalysis
                 await slots.WaitAsync(stop);
                 while (true)
                 {
-                    var busy = running.Count(task => !task.IsCompleted);
-                    var allowed = governor.AllowedNow(busy);
-                    if (busy == 0 || busy < allowed) break;
-                    await Task.WhenAny(running.Where(task => !task.IsCompleted)).WaitAsync(stop);
+                    // The runs going now, taken once: a run gives its turn back just before it ends, so one counted here may
+                    // have ended by the time it is waited for - which a list taken once still holds, and is waited for at once.
+                    var going = running.Where(task => !task.IsCompleted).ToList();
+                    var allowed = governor.AllowedNow(going.Count);
+                    if (going.Count == 0 || going.Count < allowed) break;
+                    await Task.WhenAny(going).WaitAsync(stop);
                 }
             }
 

@@ -290,25 +290,35 @@ public sealed class PartitionedAnalysisTests : IDisposable
         Assert.Contains(report.Coverage.NotLookedFor, said => said.StartsWith("What each fix in Orders.java changes, and which other mistakes it removes", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// The pace changes how many parts are read at once, never what is found: every pace - the Custom one too - finds the same
+    /// mistakes at the same lines, in the same order, each with the same change.
+    /// </summary>
     [Fact]
     public async Task EveryPaceFindsTheSameMistakesAtTheSameLines()
     {
         if (JavaFrontend.FindTools() is not { } tools) return;
         var file = Path.Combine(_folder, "Orders.java");
-        await File.WriteAllTextAsync(file, ManyMethods(2_000, out _));
+        // Strings compared with == at the end, a mistake whose finding comes with its change.
+        await File.WriteAllTextAsync(file, ManyMethods(2_000, out _)[..^"}\n".Length] +
+                                           "    static boolean same(String typed) {\n        return typed == \"yes\";\n    }\n}\n");
 
         var findingsByPace = new Dictionary<ResourceProfile, List<string>>();
-        foreach (var pace in new[] { ResourceProfile.Eco, ResourceProfile.Balanced, ResourceProfile.Performance })
+        foreach (var pace in new[] { ResourceProfile.Eco, ResourceProfile.Balanced, ResourceProfile.Performance, ResourceProfile.Custom })
         {
-            var read = await PartitionedJavaAnalysis.ReadAsync(file, new LargeFileBudget { Profile = pace, LinesPerPart = 1_000 }, tools, null,
-                PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
-            Assert.Contains($"({pace}", read.PlanSaid, StringComparison.Ordinal);
-            findingsByPace[pace] = read.Findings.Select(finding => $"{finding.RuleId} at {finding.Line}").Order(StringComparer.Ordinal).ToList();
+            var budget = new LargeFileBudget { Profile = pace, LinesPerPart = 1_000, PartsAtOnce = 3 };
+            var read = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+            Assert.Contains(pace == ResourceProfile.Custom ? "as chosen in Settings" : $"({pace}", read.PlanSaid, StringComparison.Ordinal);
+            findingsByPace[pace] = read.Findings
+                .Select(finding => $"{finding.RuleId} at {finding.Line}, changing line {finding.Fix?.StartLine} to {string.Join(" / ", finding.Fix?.NewLines ?? [])}")
+                .ToList();
         }
 
         Assert.NotEmpty(findingsByPace[ResourceProfile.Eco]);
+        Assert.Contains(findingsByPace[ResourceProfile.Eco], said => !said.EndsWith("changing line  to ", StringComparison.Ordinal));
         Assert.Equal(findingsByPace[ResourceProfile.Eco], findingsByPace[ResourceProfile.Balanced]);
         Assert.Equal(findingsByPace[ResourceProfile.Eco], findingsByPace[ResourceProfile.Performance]);
+        Assert.Equal(findingsByPace[ResourceProfile.Eco], findingsByPace[ResourceProfile.Custom]);
     }
 
     [Fact]
