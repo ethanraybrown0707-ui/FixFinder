@@ -610,6 +610,16 @@ public static partial class AbstractChecks
         private readonly Dictionary<SourceSpan, (bool CanBeTrue, bool CanBeFalse, Conditional Choice)> _choices = [];
 
         /// <summary>
+        /// Each test written as a value - given back, stored or passed on - that AnswerForEveryValue can work out, by its span,
+        /// with whether every name it reads held only whole numbers, or for a name tested alone only true or false, wherever the
+        /// test was reached.
+        /// </summary>
+        private readonly Dictionary<SourceSpan, (Expr Test, bool NamesFit)> _testsWrittenAsValues = [];
+
+        /// <summary>The spans of the tests written as values said to give one answer for every value their names can have.</summary>
+        private readonly HashSet<SourceSpan> _testsSaidAnswerForEveryValue = [];
+
+        /// <summary>
         /// For each condition, the promise of one of the program's own functions that alone decides it, said - null where some
         /// way to the condition is not decided by one.
         /// </summary>
@@ -663,6 +673,8 @@ public static partial class AbstractChecks
                 foreach (var instruction in block.Instructions)
                 {
                     before.TryAdd(instruction.Span, state);
+                    if (instruction switch { AssignInstruction assign => assign.Value, EvaluateInstruction evaluate => evaluate.Value, _ => null } is { } value)
+                        RecordTestsWrittenAsValues(value, state);
                     foreach (var expression in ExpressionsOf(instruction)) Inspect(expression, state);
                     state = evaluator.Apply(state, instruction);
                     if (!state.IsReachable) break;
@@ -677,6 +689,7 @@ public static partial class AbstractChecks
                         RecordCondition(block, branch, state);
                         break;
                     case Leave { Value: { } returned }:
+                        RecordTestsWrittenAsValues(returned, state);
                         Inspect(returned, state);
                         CheckReturnHint(returned, state);
                         break;
@@ -1529,12 +1542,75 @@ public static partial class AbstractChecks
             return bound || IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<AssignValue>().Any(assigned => IrWalk.Binds(assigned.Target, name));
         }
 
+        /// <summary>
+        /// Keeps each test written as a value that AnswerForEveryValue can work out, with whether its names fit here. A choice's
+        /// test is left to RecordChoice, and an if's or a loop's condition is a branch of its own, so neither is kept here.
+        /// </summary>
+        private void RecordTestsWrittenAsValues(Expr expression, AbstractState state)
+        {
+            switch (expression)
+            {
+                case Conditional choice:
+                    RecordTestsWrittenAsValues(choice.WhenTrue, state);
+                    RecordTestsWrittenAsValues(choice.WhenFalse, state);
+                    return;
+
+                case Binary { Operator: BinaryOperator.And or BinaryOperator.Or or BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less
+                        or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual }
+                    or Unary { Operator: UnaryOperator.Not } when AnswerForEveryValue.NamesRead(expression) is { } read:
+                    var (numbers, truthValues) = read;
+                    // A whole number cannot be NaN, nor change between two reads of one test unless something else changes it.
+                    var fit = numbers.Concat(truthValues).All(name => !evaluator.Volatile.Contains(name) && !Switches.Contains(name) &&
+                                                                      !IsConstantName(name)) &&
+                              numbers.All(name => state[name].IsOnly(ValueKind.Integer | ValueKind.Boolean)) &&
+                              truthValues.All(name => state[name].IsOnly(ValueKind.Boolean));
+                    _testsWrittenAsValues[expression.Span] = _testsWrittenAsValues.TryGetValue(expression.Span, out var seen)
+                        ? (seen.Test, seen.NamesFit && fit)
+                        : (expression, fit);
+                    return;
+            }
+
+            foreach (var child in Children(expression)) RecordTestsWrittenAsValues(child, state);
+        }
+
+        /// <summary>
+        /// Says each test written as a value that gives one answer for every value its names can have - n > 0 || n < 10 given
+        /// back is true whatever n is - on the line it is written on, where the mistake is: an or meant as an and, or the
+        /// other way round, more often than not.
+        /// </summary>
+        private void ReportTestsWrittenAsValues()
+        {
+            foreach (var (span, (test, namesFit)) in _testsWrittenAsValues)
+            {
+                if (!namesFit || AnswerForEveryValue.Answer(test) is not { } answer || AnswerForEveryValue.NamesRead(test) is not { } read) continue;
+
+                var (numbers, truthValues) = read;
+
+                var names = numbers.Concat(truthValues).Select(name => $"`{IrText.AsWritten(name)}`").ToList();
+                var named = names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+                _testsSaidAnswerForEveryValue.Add(span);
+
+                if (answer)
+                    Report("analysis-always-true", span, $"`{Quote(test)}` is true for every value {named} can have, so it never gives false",
+                        Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                else
+                    Report("analysis-never-true", span, $"`{Quote(test)}` is false for every value {named} can have, so it never gives true",
+                        Severity.Warning, Confidence.Likely, FindingKind.Logic);
+            }
+        }
+
+        /// <summary>Whether a variable tested holds a test already said to give one answer for every value - said once, where it is written.</summary>
+        private bool HoldsATestAlreadySaid(Expr condition) => TestHeld(condition) is { } held && _testsSaidAnswerForEveryValue.Contains(held.Test.Span);
+
         private void ReportConditions()
         {
+            ReportTestsWrittenAsValues();
+
             foreach (var (span, (testedCanBeTrue, testedCanBeFalse, block, branch)) in _conditions)
             {
                 if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) ||
-                    branch.Condition is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(branch.Condition)) continue;
+                    branch.Condition is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(branch.Condition) ||
+                    HoldsATestAlreadySaid(branch.Condition)) continue;
 
                 // if not marks: is tested as marks, the two ways swapped; what is said is said of not marks, as written, and of
                 // the code written under it - not of marks, and of the code after the if.
@@ -1580,7 +1656,8 @@ public static partial class AbstractChecks
             foreach (var (span, (canBeTrue, canBeFalse, choice)) in _choices)
             {
                 if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) ||
-                    choice.Test is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(choice.Test)) continue;
+                    choice.Test is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(choice.Test) ||
+                    HoldsATestAlreadySaid(choice.Test)) continue;
 
                 var text = Quote(choice.Test);
                 var because = TestHeldSaid(choice.Test) is { } reason ? $": {reason}" : "";
@@ -1597,7 +1674,11 @@ public static partial class AbstractChecks
         /// What a variable tested holds, when the one statement in the function that sets it sets it to a test of its own -
         /// "it holds `n > 0 || n < 10`, from line 12" - so a finding about the variable says where its value was decided.
         /// </summary>
-        private string? TestHeldSaid(Expr condition)
+        private string? TestHeldSaid(Expr condition) =>
+            TestHeld(condition) is { } held ? $"`{IrText.AsWritten(((Name)condition).Identifier)}` holds `{Quote(held.Test)}`, from line {held.Line}" : null;
+
+        /// <summary>The test a variable tested holds, and the line that sets it, when the one statement in the function that sets it sets it to a test.</summary>
+        private (Expr Test, int Line)? TestHeld(Expr condition)
         {
             if (condition is not Name { Identifier: var name } || graph.Function.Parameters.Any(parameter => parameter.Name == name) ||
                 evaluator.Volatile.Contains(name))
@@ -1616,7 +1697,7 @@ public static partial class AbstractChecks
                 Operator: BinaryOperator.And or BinaryOperator.Or or BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less
                 or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual,
             };
-            return isATest ? $"`{IrText.AsWritten(name)}` holds `{Quote(held!)}`, from line {line}" : null;
+            return isATest ? (held!, line) : null;
         }
 
         /// <summary>Whether a branch does nothing but throw - a guard against the impossible, written on purpose.</summary>
@@ -1627,10 +1708,13 @@ public static partial class AbstractChecks
             return target.Terminator is Raise && target.Instructions.All(i => i is AssignInstruction or EvaluateInstruction { Value: NewObject or Call });
         }
 
+        /// <summary>A name written all in capitals - DEBUG, MAX_TRIES - which holds a value chosen on purpose.</summary>
+        private static bool IsConstantName(string name) => name.Length > 1 && name.All(c => char.IsUpper(c) || c == '_' || char.IsDigit(c));
+
         private static bool IsDeliberateConstant(Expr condition) => condition switch
         {
             Literal => true,
-            Name { Identifier: var name } => name.Length > 1 && name.All(c => char.IsUpper(c) || c == '_' || char.IsDigit(c)),
+            Name { Identifier: var name } => IsConstantName(name),
             Unary { Operand: var inner } => IsDeliberateConstant(inner),
             _ => false,
         };

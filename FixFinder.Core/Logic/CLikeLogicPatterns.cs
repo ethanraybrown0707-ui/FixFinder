@@ -84,17 +84,37 @@ public static partial class CLikeLogicPatterns
     [GeneratedRegex(@"\b(?:double|float|Double|Float|decimal)\s+(?<rest>[^;(){}]+)")]
     private static partial Regex RealDeclaration();
 
-    private static HashSet<string> Declared(IReadOnlyList<string> masked, Regex declaration) =>
-        masked.SelectMany(l => declaration.Matches(l))
-            .SelectMany(m => m.Groups["rest"].Value.Split(','))
-            .Select(part => Regex.Match(part.Trim(), @"^(?:\*\s*)?(?<name>[A-Za-z_]\w*)").Groups["name"].Value)
-            .Where(name => name.Length > 0)
-            .ToHashSet(StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> WholeTypeWords = Set("int", "long", "short", "unsigned", "signed", "size_t", "byte", "Integer", "Long");
+    private static readonly IReadOnlySet<string> RealTypeWords = Set("double", "float", "Double", "Float", "decimal");
+    private static readonly IReadOnlySet<string> DeclarationModifiers = Set("final", "const", "static", "volatile", "register");
+
+    /// <summary>
+    /// The names declared with one of the types a declaration starts with. Each part between commas declares one name: after
+    /// the type - int count = 0, total - or as a parameter of a type of its own - (int part, int whole) - whose name is the
+    /// last word before any =, counted only when its own type is one of those types too.
+    /// </summary>
+    private static HashSet<string> Declared(IReadOnlyList<string> masked, Regex declaration, IReadOnlySet<string> typeWords)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in masked)
+        foreach (Match match in declaration.Matches(line))
+        foreach (var part in match.Groups["rest"].Value.Split(','))
+        {
+            var words = part.Split('=')[0].Split([' ', '\t', '*', '&'], StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0) continue;
+
+            var name = Regex.Replace(words[^1], @"\[.*$", "");
+            if (!Regex.IsMatch(name, @"^[A-Za-z_]\w*$") || words[..^1].Any(word => !typeWords.Contains(word) && !DeclarationModifiers.Contains(word))) continue;
+            names.Add(name);
+        }
+
+        return names;
+    }
 
     private static IEnumerable<LogicFinding> IntegerDivision(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var whole = Declared(masked, WholeDeclaration());
-        var real = Declared(masked, RealDeclaration());
+        var whole = Declared(masked, WholeDeclaration(), WholeTypeWords);
+        var real = Declared(masked, RealDeclaration(), RealTypeWords);
         var operand = @"[A-Za-z_]\w*(?:\s*\.\s*(?:size\(\s*\)|length\(\s*\)|length|Length|Count)(?![\w(]))?|\d+(?![.\w])";
 
         bool IsWhole(string text) =>

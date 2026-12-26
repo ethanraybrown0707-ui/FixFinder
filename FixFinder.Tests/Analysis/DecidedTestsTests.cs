@@ -101,14 +101,95 @@ public class DecidedTestsTests : IDisposable
         NoneDecided(await CSharp($"class Tally\n{{\n    static int Pick(double count)\n    {{\n        if ({test}) return 1;\n        return 0;\n    }}\n}}\n"));
 
     [Fact]
-    public async Task ATestKeptInAVariableThatAnyNumberPassesIsSaidWhereItIsChecked()
+    public async Task ATestKeptInAVariableThatAnyNumberPassesIsSaidOnceWhereItIsWritten()
     {
         var findings = await CSharp("class Gate\n{\n    static int Let(int n)\n    {\n        var total = 0;\n" +
                                     "        bool allowed = n > 0 || n < 10;\n        if (allowed) total++;\n        return total;\n    }\n}\n");
 
         var always = Decided(findings);
+        Assert.Equal(("analysis-always-true", 6), (always.CheckId, always.Span.Line));
+        Assert.Equal("`n > 0 || n < 10` is true for every value `n` can have, so it never gives false", always.Message);
+    }
+
+    [Fact]
+    public async Task AKeptTestOnlyTheCodeBeforeDecidesIsSaidWhereItIsCheckedWithWhatItHolds()
+    {
+        var findings = await CSharp("class Gate\n{\n    static int Let(int n)\n    {\n        if (n < 5) return 0;\n" +
+                                    "        bool big = n > 0;\n        if (big) return 1;\n        return 2;\n    }\n}\n");
+
+        var always = Decided(findings);
         Assert.Equal(("analysis-always-true", 7), (always.CheckId, always.Span.Line));
-        Assert.Equal("`allowed` is always true here, so checking it changes nothing: `allowed` holds `n > 0 || n < 10`, from line 6", always.Message);
+        Assert.Equal("`big` is always true here, so checking it changes nothing: `big` holds `n > 0`, from line 6", always.Message);
+    }
+
+    [Theory]
+    [InlineData("n > 0 || n < 10", "analysis-always-true")]
+    [InlineData("0 < n || n < 10", "analysis-always-true")]
+    [InlineData("n >= -5 || n <= -5", "analysis-always-true")]
+    [InlineData("n != 3 || n != 4", "analysis-always-true")]
+    [InlineData("flag || !flag", "analysis-always-true")]
+    [InlineData("n < 0 && n > 10", "analysis-never-true")]
+    [InlineData("!(n <= 7 || n > 7)", "analysis-never-true")]
+    public async Task ATestGivenBackThatGivesOneAnswerForEveryValueIsSaidOnItsLine(string test, string found)
+    {
+        var findings = await CSharp($"class Gate\n{{\n    static bool Test(int n, int m, bool flag)\n    {{\n        return {test};\n    }}\n}}\n");
+
+        var decided = Decided(findings);
+        Assert.Equal((found, 5), (decided.CheckId, decided.Span.Line));
+    }
+
+    [Fact]
+    public async Task ATestGivenBackIsSaidWithEveryNameItReads()
+    {
+        var findings = await CSharp("class Gate\n{\n    static bool InRange(int low, int high)\n    {\n        return low > 0 || low < 10 || high == 2;\n    }\n}\n");
+
+        Assert.Equal("`low > 0 || low < 10 || high == 2` is true for every value `low` and `high` can have, so it never gives false", Decided(findings).Message);
+    }
+
+    [Fact]
+    public async Task ATestPassedOnThatGivesOneAnswerForEveryValueIsSaid()
+    {
+        var findings = await CSharp("class Gate\n{\n    static void Show(bool shown) { }\n\n    static void Run(int n)\n    {\n" +
+                                    "        Show(n < 1 && n > 1);\n    }\n}\n");
+
+        var never = Decided(findings);
+        Assert.Equal(("analysis-never-true", 7), (never.CheckId, never.Span.Line));
+    }
+
+    [Theory]
+    [InlineData("int n, int m", "n > 0 || n < 0")]
+    [InlineData("int n, int m", "n > 0 && m > 0")]
+    [InlineData("int n, int m", "n == 3 || m != 3")]
+    [InlineData("double n, int m", "n > 0 || n < 10")]
+    [InlineData("long n, int m", "n > Size() || n < 10")]
+    public async Task ATestGivenBackThatSomeValuesPassAndSomeFailIsLeftAlone(string parameters, string test) =>
+        // A real number can be NaN, which is neither above 0 nor below 10; a call's answer is not one of the numbers worked with.
+        NoneDecided(await CSharp($"class Gate\n{{\n    static int Size() => 4;\n\n    static bool Test({parameters})\n    {{\n        return {test};\n    }}\n}}\n"));
+
+    [Fact]
+    public async Task ATestGivenBackOnlyTheCodeBeforeItDecidesIsLeftAlone() =>
+        NoneDecided(await CSharp("class Gate\n{\n    static bool Test(int n)\n    {\n        if (n < 5) return false;\n        return n > 0;\n    }\n}\n"));
+
+    [Fact]
+    public async Task ATestOfANameWrittenInCapitalsIsLeftAlone() =>
+        NoneDecided(await CSharp("class Gate\n{\n    static bool Test(bool DEBUG)\n    {\n        return DEBUG || !DEBUG;\n    }\n}\n"));
+
+    [Fact]
+    public async Task JavasTestGivenBackIsFoundOnItsLine()
+    {
+        if (await Java("public class App {\n    static boolean inRange(int n) {\n        return n > 0 || n < 10;\n    }\n}\n") is not { } findings) return;
+
+        var always = Decided(findings);
+        Assert.Equal(("analysis-always-true", 3), (always.CheckId, always.Span.Line));
+    }
+
+    [Fact]
+    public async Task PythonsTestGivenBackOfAWholeNumberIsFoundOnItsLine()
+    {
+        if (await Python("def in_range():\n    n = int(input())\n    return n > 0 or n < 10\n") is not { } findings) return;
+
+        var always = Decided(findings);
+        Assert.Equal(("analysis-always-true", 3), (always.CheckId, always.Span.Line));
     }
 
     [Fact]
