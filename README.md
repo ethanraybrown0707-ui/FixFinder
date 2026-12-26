@@ -4093,22 +4093,30 @@ computer's memory and processors, not from these figures.
 Axiom does all its work on the processor, and a graphics card would not make it faster. A graphics card is built to do
 the same arithmetic on many values at once; profiling shows where a check's time goes, and none of it is work of that
 kind. A check of the 1,500,000-line file of `benchmarks/java-monster-1500k` with `--profile`, at standard depth with the
-Release build on 2026-12-25, spent its time - each stage summed over the parts that ran side by side - on:
+Release build on v5.1 as of 3a173b1, on 2026-12-26, took 111 seconds and spent its time - each stage summed over the
+parts that ran side by side - on:
 
 | Stage | Time | What it is |
 |---|---:|---|
-| Compiling the fixes of the 25 string comparisons, each in a copy of the whole file, one after another | 363 s | javac, a program of its own |
-| Logic checks | 300 s | patterns matched against the code's lines, a different one for each check |
-| Following values | 180 s | going from statement to statement, through each branch, with what each variable can hold |
-| Java's parser | 55 s | a program of its own |
-| Turning its trees into Axiom's form | 34 s | building Axiom's own form of each method, node by node |
+| Logic checks | 335 s | patterns matched against the code's lines, a different one for each check |
+| Reporting the findings | 302 s | mostly showing each fix compiles - javac, a program of its own - one type at a time where that stands for the whole file |
+| Following values | 294 s | going from statement to statement, through each branch, with what each variable can hold |
+| Java's parser | 69 s | a program of its own |
+| Waiting for a turn to read parts | 67 s | at most 3 runs of parts are read at once, so the memory they hold stays inside the budget |
+| Turning its trees into Axiom's form | 39 s | building Axiom's own form of each method, node by node |
 
-Two of these are other programs, which Axiom cannot move onto a graphics card, and the rest branch at every step on
-what the code says. Nor was the processor the limit: over the 408 seconds the check took, Axiom's own process used 376
-seconds of processor time - the compiles and Java's parser, programs of their own, are not counted in it - 6% of what
-the laptop's 16 logical processors could give. What is left to speed up is doing more at
-once on the processors already there - the 25 compiles, one after another, took most of the time - not moving work
-onto a graphics card.
+Two of these are other programs, which Axiom cannot move onto a graphics card. The rest, sampled while Axiom's own
+threads were busy - the same check run again under `dotnet-trace` with its sampling profiler - went 36% to following
+values and walking Axiom's form of the code, 33% to matching regular expressions, 17% to the rest of the logic checks,
+6% to reading Java's parser's output and 8% to everything else: work that branches at every step on what the code says
+and goes from one object to the next, where a graphics card's way of working does not help. Nor was the processor the
+limit: Axiom's own process used 297 seconds of processor time in the 111 seconds - the compiles and Java's parser,
+programs of their own, are not counted in it - 17% of what the laptop's 16 logical processors could give. Its threads
+were waiting four-fifths of the time they were sampled: for a turn to read parts, for Java's parser, for javac. This
+laptop has two graphics processors, an NVIDIA GeForce RTX 5060 Laptop GPU and the AMD Radeon 780M built into its
+processor, and Axiom uses neither. A version of any of these stages on a graphics card would have to give exactly the
+findings the processor gives, checked against it, and be faster end to end, the copying to and from the card included;
+nothing in these figures points to one that would. What is left to speed up is the waiting, not the arithmetic.
 
 ### On an older computer
 
