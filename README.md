@@ -3948,6 +3948,15 @@ found the same 536 things on the same lines. Most of what is left is the 25 stri
 in a copy of the whole file one after another - 10 to 26 seconds each, 363 in all - while every other part had been
 read by 75 seconds.
 
+The fix engine, which works out every candidate fix for the first findings in the report's order, has no reading of the
+whole file when it is read in parts. So each part keeps its reading of the method round each of its findings - that
+method and what is written inside it - and the check holds on to it for the findings that come first in the report's
+order, as many as a deep check's fix engine examines, four times over for those it passes by; the rest are let go of.
+The fix engine is given that method, and says what it examined as it does for a file read whole: the method, and what is
+known of the names the line uses. The 150,000-line file of `benchmarks/java-mega-150k` was checked whole and in parts of
+20,000 lines on 2026-12-26: the same 61 findings in the same order, every part of each the same but the file's path,
+in 104 seconds whole and 28 seconds in parts.
+
 How many parts are read at once is the pace chosen in Settings:
 
 | Pace | Parts at once |
@@ -3969,9 +3978,8 @@ The memory free is read again before each run of parts starts, as the rest of th
 programs start and end during a long reading. With every pace but Custom, when one more run - a run of Java's parser and
 Axiom's share of the four parts it reads, 759 MB by the figures above - would not fit in what is free past the room left
 for everything else, the next run waits for one of those going to finish reading its parts, however many the pace
-allowed. Once two more
-would fit, one more run is allowed again, up to what the pace allowed, so memory free between the two leaves the number
-where it is rather than moving it up and down with every small change. A run already going is never stopped, every part
+allowed. Once two more would fit, one more run is allowed again, up to what the pace allowed, so memory free between the
+two leaves the number where it is rather than moving it up and down with every small change. A run already going is never stopped, every part
 is still read, and the report says when there were fewer runs at once, how few and how little memory was free.
 
 A finding's change in a file of 64 MB or less is compiled in a copy of the whole file, and the findings of every part

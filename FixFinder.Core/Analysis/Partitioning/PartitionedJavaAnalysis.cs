@@ -13,6 +13,7 @@ using FixFinder.Core.Analysis.ResourceBudgets;
 using FixFinder.Core.Checking;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
+using FixFinder.Core.PreciseFixes.Intake;
 
 namespace FixFinder.Core.Analysis.Partitioning;
 
@@ -522,12 +523,56 @@ public static partial class PartitionedJavaAnalysis
             }
         }
 
+        // The method round each finding is kept with it while the part's reading is at hand, for the fix engine; the rest of
+        // the reading is let go of with the part.
+        if (program is { NotRead: null })
+        {
+            var methods = MethodsOf(program, part.File);
+            var codeOfEachMethod = new Dictionary<IrFunction, IrProgram>(ReferenceEqualityComparer.Instance);
+            for (var index = 0; index < toReport.Count; index++)
+            {
+                var line = toReport[index].Logic?.Line ?? toReport[index].Analysis!.Span.Line;
+                toReport[index] = toReport[index] with { CodeAround = CodeAround(program, methods, line, codeOfEachMethod) };
+            }
+        }
+
         return new PartAnalysed(new PartOutcome
         {
             Number = part.Number, FirstLine = part.FirstLine, LastLine = part.LastLine, Findings = [], Problems = problems,
             Recognised = recognised, MostComplex = mostComplex,
             Tally = tally with { LeftOutForWrittenLines = leftOut, NotRead = notRead },
         }, toReport);
+    }
+
+    /// <summary>A method of a part's reading, with the file's lines it starts and ends on.</summary>
+    private sealed record MethodLines(IrFunction Method, int FirstLine, int LastLine);
+
+    /// <summary>Every method and function of the part's reading written in the file, with its lines, worked out once for the part.</summary>
+    private static IReadOnlyList<MethodLines> MethodsOf(IrProgram program, string file) =>
+    [
+        .. program.AllFunctions
+            .Where(function => function.Name != IrFunction.ModuleBody && string.Equals(function.Span.File, file, StringComparison.OrdinalIgnoreCase))
+            .Select(function => new MethodLines(function, function.Span.Line, IrFunctions.LastLine(function))),
+    ];
+
+    /// <summary>
+    /// The outermost method round a line, with every function written inside it, in its class - a program of that method
+    /// alone, made once for each method - or null when no method of the part is round the line.
+    /// </summary>
+    private static IrProgram? CodeAround(IrProgram program, IReadOnlyList<MethodLines> methods, int line, Dictionary<IrFunction, IrProgram> codeOfEachMethod)
+    {
+        var outermost = methods.Where(method => method.FirstLine <= line && method.LastLine >= line)
+            .OrderBy(method => method.FirstLine).ThenByDescending(method => method.LastLine).FirstOrDefault();
+        if (outermost is null) return null;
+        if (codeOfEachMethod.TryGetValue(outermost.Method, out var made)) return made;
+
+        var inside = methods.Where(method => method.FirstLine >= outermost.FirstLine && method.LastLine <= outermost.LastLine)
+            .Select(method => method.Method).ToHashSet(ReferenceEqualityComparer.Instance);
+        var classes = program.Classes
+            .Where(owner => owner.Methods.Any(inside.Contains))
+            .Select(owner => owner with { Methods = [.. owner.Methods.Where(inside.Contains)] })
+            .ToList();
+        return codeOfEachMethod[outermost.Method] = new IrProgram(program.Language, program.Files, classes, [.. program.Functions.Where(inside.Contains)], []);
     }
 
     /// <summary>Each problem Java's parser said of a part - "line 12: ';' expected; line 40: ..." - with its line in the part.</summary>

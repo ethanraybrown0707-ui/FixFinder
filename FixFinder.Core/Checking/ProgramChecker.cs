@@ -2781,16 +2781,57 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         if (SourceFile.Read(found.Part.File) is not { } whole) return await Analysis.Partitioning.PartitionedJavaAnalysis.ReportedUncompiled(found, cancellationToken);
 
+        Finding made;
         if (found.Logic is { } logic)
         {
             var (checkedBy, compiles, verified) = await CheckPatternFixAsync(whole, logic.Fix, cancellationToken);
-            return FindingFactory.FromPattern(logic, whole, checkedBy, compiles) with { Verified = verified };
+            made = FindingFactory.FromPattern(logic, whole, checkedBy, compiles) with { Verified = verified };
+        }
+        else if (found.Analysis!.Fix is not { } fix)
+        {
+            made = FindingFactory.FromAnalysis(found.Analysis, whole);
+        }
+        else
+        {
+            var (fixCheckedBy, fixCompiles, fixVerified) = await CheckPatternFixAsync(whole, fix, cancellationToken);
+            made = FindingFactory.FromAnalysis(found.Analysis, whole, fixCheckedBy, fixCompiles) with { Verified = fixVerified };
         }
 
-        var analysis = found.Analysis!;
-        if (analysis.Fix is not { } fix) return FindingFactory.FromAnalysis(analysis, whole);
-        var (fixCheckedBy, fixCompiles, fixVerified) = await CheckPatternFixAsync(whole, fix, cancellationToken);
-        return FindingFactory.FromAnalysis(analysis, whole, fixCheckedBy, fixCompiles) with { Verified = fixVerified };
+        KeepCodeAround(made, found.CodeAround);
+        return made;
+    }
+
+    /// <summary>
+    /// The part's reading of the method round each of the findings of files read in parts that the fix engine could come to
+    /// first, by their ids: in the report's order - the most serious, then the earliest - as many as a deep check's fix engine
+    /// examines, four times over for those it passes by. The rest are let go of, so the memory they take has a limit.
+    /// </summary>
+    private readonly List<(Finding Finding, IrProgram Code)> _codeAroundFirst = [];
+
+    private int MostCodeAroundKept => CheckLimits.Deep.FixesFollowed * CheckLimits.DeepMultiple;
+
+    private void KeepCodeAround(Finding finding, IrProgram? code)
+    {
+        if (code is null) return;
+        lock (_gate)
+        {
+            _codeAroundFirst.Add((finding, code));
+            if (_codeAroundFirst.Count <= 2 * MostCodeAroundKept) return;
+
+            var first = InFixOrder(_codeAroundFirst.Select(kept => kept.Finding)).Take(MostCodeAroundKept).Select(kept => kept.Id).ToHashSet(StringComparer.Ordinal);
+            _codeAroundFirst.RemoveAll(kept => !first.Contains(kept.Finding.Id));
+        }
+    }
+
+    /// <summary>The kept reading of the method round a finding of a file read in parts; null for any other.</summary>
+    private IrProgram? CodeAroundOf(Finding finding)
+    {
+        lock (_gate)
+        {
+            foreach (var (keptFinding, code) in _codeAroundFirst)
+                if (keptFinding.Id == finding.Id) return code;
+            return null;
+        }
     }
 
     /// <summary>A mistake Java's parser found in a part of a file, at the file's own line, said as javac says it and read as the syntax lane reads javac.</summary>
@@ -3709,6 +3750,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             Findings = inOrder,
             Program = program,
+            CodeAround = CodeAroundOf,
             ProgramFiles = programFiles,
             RunFrom = launch.ChosenFile,
             Typed = launch.Spec?.StandardInput,

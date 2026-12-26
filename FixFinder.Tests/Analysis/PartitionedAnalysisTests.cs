@@ -291,6 +291,38 @@ public sealed class PartitionedAnalysisTests : IDisposable
     }
 
     /// <summary>
+    /// The fix engine is given the part's reading of the method round a finding of a file read in parts, as it is given the
+    /// whole file's reading of one read whole: what it examined names the method and what is known of the names the line uses,
+    /// not just the lines round it.
+    /// </summary>
+    [Fact]
+    public async Task TheFixEngineSeesTheMethodRoundAFindingOfAFileReadInParts()
+    {
+        if (JavaFrontend.FindTools() is null) return;
+        var file = Path.Combine(_folder, "Orders.java");
+        await File.WriteAllTextAsync(file, ManyMethods(14_000, out var divisionByZeroLine));
+        Assert.True(new FileInfo(file).Length > 1024 * 1024);
+        var launch = TargetFactory.FromFile(file);
+        Assert.True(launch.Ok, launch.Problem);
+
+        using var http = new FixFinderHttpClient();
+        var checker = new ProgramChecker(http, new FixSourceRegistry())
+        {
+            Language = CodeLanguage.Of(file)!,
+            LargeFiles = new LargeFileBudget { Profile = ResourceProfile.Custom, ReadInPartsFromMB = 1, LinesPerPart = 20_000, PartsAtOnce = 2 },
+        };
+        var report = await checker.CheckCodeAsync(launch);
+
+        Assert.Contains(report.Notes, note => note.StartsWith("Orders.java was read in ", StringComparison.Ordinal));
+        var division = Assert.Single(report.Findings, finding => finding.RuleId == "analysis-division-by-zero");
+        Assert.Equal(divisionByZeroLine, division.Line);
+        var examined = Assert.IsType<string>(division.Precise?.Evidence.Examined);
+        Assert.Contains($"the function `Orders.work{14_000 * 3 / 4}`", examined, StringComparison.Ordinal);
+        Assert.Contains("what is known of", examined, StringComparison.Ordinal);
+        Assert.Contains("`zero`", examined, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The pace changes how many parts are read at once, never what is found: every pace - the Custom one too - finds the same
     /// mistakes at the same lines, in the same order, each with the same change.
     /// </summary>

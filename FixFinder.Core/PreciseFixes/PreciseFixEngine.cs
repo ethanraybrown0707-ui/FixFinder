@@ -44,6 +44,12 @@ public sealed class PreciseFixInputs
 
     public IrProgram? Program { get; init; }
 
+    /// <summary>
+    /// The reading of the code round a finding where the whole program has none - a file read in parts, whose part's reading
+    /// of the finding's method was kept - or null, when <see cref="Program"/> is the one to use.
+    /// </summary>
+    public Func<Finding, IrProgram?>? CodeAround { get; init; }
+
     public IReadOnlyList<string> ProgramFiles { get; init; } = [];
 
     /// <summary>The file the program is run from; null when the check runs nothing.</summary>
@@ -132,7 +138,8 @@ public static class PreciseFixEngine
             if (finding.Line is null || finding.InNotebook is not null || found.ContainsKey(finding.Id)) continue;
             if (inputs.FileOf(finding.File) is not { } source) continue;
 
-            var request = FixIntake.From(finding, source, inputs.Program);
+            var program = inputs.CodeAround?.Invoke(finding) ?? inputs.Program;
+            var request = FixIntake.From(finding, source, program);
             var preciseRules = FixRuleRegistry.RulesFor(request);
             var canSearch = !inputs.CodeOnly && finding.Fix is null && verifier.CanReplay(finding, request.Language);
             if (finding.Fix is null && preciseRules.Count == 0 && !canSearch && !RoslynCodeFixes.Applies(finding)) continue;
@@ -140,7 +147,7 @@ public static class PreciseFixEngine
 
             try
             {
-                var context = FixContext.Of(request, finding, source, inputs.Program, inputs.ProgramFiles);
+                var context = FixContext.Of(request, finding, source, program, inputs.ProgramFiles);
                 var generated = CandidateGeneration.For(context).ToList();
                 foreach (var offered in await RoslynFixesAsync(context, cancellationToken))
                     if (generated.All(existing => existing.CandidateId != offered.CandidateId)) generated.Add(offered);

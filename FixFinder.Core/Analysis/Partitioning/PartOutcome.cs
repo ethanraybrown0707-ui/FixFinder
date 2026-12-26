@@ -1,4 +1,5 @@
 using FixFinder.Core.Analysis.Checks;
+using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Recognition;
 using FixFinder.Core.Checking;
 using FixFinder.Core.LocalFixes;
@@ -15,6 +16,13 @@ public sealed record PartFinding(FilePart Part, SourceFile Window, LogicFinding?
 {
     /// <summary>Whether it comes with a change, which its report compiles in a copy of the whole file; one without is said as it was found.</summary>
     public bool ComesWithAChange => Logic?.Fix is not null || Analysis?.Fix is not null;
+
+    /// <summary>
+    /// The part's reading of the method round the finding's line - that method and what is written inside it, in its class -
+    /// for the fix engine, which has no reading of the whole file when it is read in parts; null outside every method, or
+    /// when Java's parser could not read the part.
+    /// </summary>
+    public IrProgram? CodeAround { get; init; }
 }
 
 /// <summary>
