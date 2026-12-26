@@ -1,0 +1,222 @@
+<UserControl x:Class="FixFinder.Gui.Pages.BenchmarksPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:pages="clr-namespace:FixFinder.Gui.Pages">
+    <ScrollViewer x:Name="PageScroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel>
+            <StackPanel Margin="0,0,0,18">
+                <TextBlock Style="{StaticResource PageSubtitle}"
+                           Text="How accurately Axiom finds the mistakes of a dataset whose mistakes are known - precision, recall and the fixes - measured on this computer, run against run."/>
+            </StackPanel>
+
+            <!-- Choosing a dataset and running it. -->
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock Text="Run a benchmark" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
+
+                    <DockPanel Style="{StaticResource SettingRow}">
+                        <Button DockPanel.Dock="Right" Content="Choose a manifest..." Style="{StaticResource SmallButton}" Margin="8,0,0,0"
+                                AutomationProperties.AutomationId="ChooseManifestButton" Click="ChooseManifest_Click"/>
+                        <ComboBox x:Name="DatasetBox" Style="{StaticResource SettingChoice}" Width="360" AutomationProperties.AutomationId="DatasetBox"
+                                  AutomationProperties.Name="Dataset" SelectionChanged="Dataset_Changed"/>
+                        <TextBlock Text="Dataset" Style="{StaticResource SettingName}"/>
+                    </DockPanel>
+                    <TextBlock x:Name="DatasetSaidText" Style="{StaticResource Hint}" Margin="0,-4,0,12" AutomationProperties.AutomationId="DatasetSaidText"/>
+
+                    <DockPanel Style="{StaticResource SettingRow}">
+                        <ComboBox x:Name="BenchmarkDepthBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="BenchmarkDepthBox"
+                                  AutomationProperties.Name="Depth to check at">
+                            <ComboBoxItem Content="As the dataset says"/>
+                            <ComboBoxItem Content="Quick"/>
+                            <ComboBoxItem Content="Standard"/>
+                            <ComboBoxItem Content="Deep"/>
+                        </ComboBox>
+                        <TextBlock Text="Depth" Style="{StaticResource SettingName}"/>
+                    </DockPanel>
+
+                    <DockPanel Style="{StaticResource SettingRow}">
+                        <Button DockPanel.Dock="Right" Content="Choose a folder..." Style="{StaticResource SmallButton}" Margin="8,0,0,0"
+                                AutomationProperties.AutomationId="ChooseDatasetFolderButton" Click="ChooseDatasetFolder_Click"/>
+                        <TextBlock x:Name="DatasetFolderText" DockPanel.Dock="Right" Style="{StaticResource Hint}" VerticalAlignment="Center" Margin="0"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="320" AutomationProperties.AutomationId="DatasetFolderText"/>
+                        <TextBlock Text="Dataset folder, for one outside the repository" Style="{StaticResource SettingName}"/>
+                    </DockPanel>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button x:Name="RunBenchmarkButton" Content="Run the benchmark" Style="{StaticResource PrimaryButton}"
+                                AutomationProperties.AutomationId="RunBenchmarkButton" Click="RunBenchmark_Click"/>
+                        <Button x:Name="StopBenchmarkButton" Content="Stop" Style="{StaticResource SmallButton}" Margin="10,0,0,0" IsEnabled="False"
+                                AutomationProperties.AutomationId="StopBenchmarkButton" Click="StopBenchmark_Click"/>
+                        <CheckBox x:Name="HoldToGateBox" Content="Hold it to the dataset's gate" Margin="16,0,0,0" VerticalAlignment="Center"
+                                  AutomationProperties.AutomationId="HoldToGateBox" IsChecked="True"/>
+                    </StackPanel>
+                    <TextBlock x:Name="BenchmarkProgressText" Style="{StaticResource Hint}" Margin="0,10,0,0" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="BenchmarkProgressText"/>
+                </StackPanel>
+            </Border>
+
+            <!-- The run shown: its headline numbers, each a measurement of this run. -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button x:Name="OpenReportButton" Content="Open the full report" Style="{StaticResource SmallButton}" IsEnabled="False"
+                                    AutomationProperties.AutomationId="OpenBenchmarkReportButton" Click="OpenReport_Click"/>
+                            <Button Content="Open the results folder" Style="{StaticResource SmallButton}" Margin="8,0,0,0"
+                                    AutomationProperties.AutomationId="OpenResultsFolderButton" Click="OpenResultsFolder_Click"/>
+                        </StackPanel>
+                        <TextBlock x:Name="ResultTitleText" Text="No run yet" Style="{StaticResource SectionTitle}" AutomationProperties.AutomationId="BenchmarkResultTitle"/>
+                    </DockPanel>
+                    <TextBlock x:Name="ResultSaidText" Style="{StaticResource Hint}" Margin="0,0,0,12" TextWrapping="Wrap" AutomationProperties.AutomationId="BenchmarkResultSaid"
+                               Text="Run a dataset, or open one of the runs below, and its numbers are shown here."/>
+
+                    <UniformGrid Columns="4" Margin="0,0,-12,0">
+                        <Border Style="{StaticResource MetricCard}">
+                            <StackPanel>
+                                <TextBlock Text="Recall" Style="{StaticResource MetricLabel}"/>
+                                <TextBlock x:Name="RecallValue" Style="{StaticResource MetricValue}" Text="—" AutomationProperties.AutomationId="BenchmarkRecallValue"/>
+                                <TextBlock x:Name="RecallNote" Style="{StaticResource MetricNote}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource MetricCard}">
+                            <StackPanel>
+                                <TextBlock Text="Precision" Style="{StaticResource MetricLabel}"/>
+                                <TextBlock x:Name="PrecisionValue" Style="{StaticResource MetricValue}" Text="—" AutomationProperties.AutomationId="BenchmarkPrecisionValue"/>
+                                <TextBlock x:Name="PrecisionNote" Style="{StaticResource MetricNote}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource MetricCard}">
+                            <StackPanel>
+                                <TextBlock Text="Fixes" Style="{StaticResource MetricLabel}"/>
+                                <TextBlock x:Name="FixesValue" Style="{StaticResource MetricValue}" Text="—" AutomationProperties.AutomationId="BenchmarkFixesValue"/>
+                                <TextBlock x:Name="FixesNote" Style="{StaticResource MetricNote}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Style="{StaticResource MetricCard}">
+                            <StackPanel>
+                                <TextBlock Text="Time and memory" Style="{StaticResource MetricLabel}"/>
+                                <TextBlock x:Name="TimeValue" Style="{StaticResource MetricValue}" Text="—" AutomationProperties.AutomationId="BenchmarkTimeValue"/>
+                                <TextBlock x:Name="TimeNote" Style="{StaticResource MetricNote}"/>
+                            </StackPanel>
+                        </Border>
+                    </UniformGrid>
+                    <TextBlock x:Name="ComparisonText" Style="{StaticResource Body}" Margin="0,12,0,0" TextWrapping="Wrap" AutomationProperties.AutomationId="BenchmarkComparisonText"/>
+                    <TextBlock x:Name="GateText" Style="{StaticResource Body}" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.AutomationId="BenchmarkGateText"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Each kind of known mistake, found and missed. -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="6,14,6,8">
+                <StackPanel>
+                    <TextBlock Text="By kind of mistake" Style="{StaticResource SectionTitle}" Margin="12,0,12,10"/>
+                    <Grid Margin="12,0,12,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="90"/>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="90"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Kind" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="1" Text="Known" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="2" Text="Found" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="3" Text="Place only" Style="{StaticResource ColumnHeader}"
+                                   ToolTip="Found at the place, by a check that does not count as finding this kind of mistake."/>
+                        <TextBlock Grid.Column="4" Text="Missed" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="5" Text="Recall" Style="{StaticResource ColumnHeader}"/>
+                    </Grid>
+                    <ItemsControl x:Name="KindRows" AutomationProperties.AutomationId="BenchmarkKindRows" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type pages:BenchmarkKindRow}">
+                                <Border Style="{StaticResource TableRow}">
+                                    <Grid Margin="12,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="90"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Kind}" Style="{StaticResource CellText}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Known}" Style="{StaticResource CellText}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Found}" Style="{StaticResource CellText}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding PlaceOnly}" Style="{StaticResource CellText}"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding Missed}" Style="{StaticResource CellText}"/>
+                                        <TextBlock Grid.Column="5" Text="{Binding Recall}" Style="{StaticResource CellText}"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- What was missed, and what no known mistake explains. -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock Text="Missed" Style="{StaticResource SectionTitle}" Margin="0,0,0,8"/>
+                    <TextBlock x:Name="MissedText" Style="{StaticResource Body}" TextWrapping="Wrap" AutomationProperties.AutomationId="BenchmarkMissedText" Text="—"/>
+                    <TextBlock Text="Findings no known mistake explains" Style="{StaticResource SectionTitle}" Margin="0,16,0,8"/>
+                    <TextBlock x:Name="UnmatchedText" Style="{StaticResource Body}" TextWrapping="Wrap" AutomationProperties.AutomationId="BenchmarkUnmatchedText" Text="—"/>
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" TextWrapping="Wrap"
+                               Text="A finding nobody has reviewed is not counted as a false positive: it may be a real mistake the dataset does not list. On a dataset of programs known to be correct, every finding is one."/>
+                </StackPanel>
+            </Border>
+
+            <!-- Every run kept, the newest first. -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0" Padding="6,14,6,8">
+                <StackPanel>
+                    <TextBlock Text="Runs" Style="{StaticResource SectionTitle}" Margin="12,0,12,10"/>
+                    <Grid Margin="12,0,12,6">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="130"/>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="90"/>
+                            <ColumnDefinition Width="80"/>
+                            <ColumnDefinition Width="70"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Dataset" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="1" Text="Date" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="2" Text="Axiom" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="3" Text="Recall" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="4" Text="Precision" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="5" Text="Time" Style="{StaticResource ColumnHeader}"/>
+                    </Grid>
+                    <ItemsControl x:Name="RunRows" AutomationProperties.AutomationId="BenchmarkRunRows" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type pages:BenchmarkRunRow}">
+                                <Border Style="{StaticResource TableRow}">
+                                    <Grid Margin="12,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="130"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="90"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="70"/>
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Dataset}" ToolTip="{Binding Path}" Style="{StaticResource CellText}" FontWeight="SemiBold"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Date}" Style="{StaticResource CellText}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <TextBlock Grid.Column="2" Text="{Binding Axiom}" Style="{StaticResource CellText}" Foreground="{DynamicResource SecondaryTextBrush}"/>
+                                        <TextBlock Grid.Column="3" Text="{Binding Recall}" Style="{StaticResource CellText}"/>
+                                        <TextBlock Grid.Column="4" Text="{Binding Precision}" Style="{StaticResource CellText}"/>
+                                        <TextBlock Grid.Column="5" Text="{Binding Time}" Style="{StaticResource CellText}"/>
+                                        <Button Grid.Column="6" Content="Show" Style="{StaticResource SmallButton}" Margin="0" HorizontalAlignment="Right"
+                                                AutomationProperties.Name="{Binding Dataset, StringFormat=Show the run of {0}}" Tag="{Binding}" Click="ShowRun_Click"/>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock x:Name="NoRunsText" Style="{StaticResource Hint}" Margin="12,10,12,4" AutomationProperties.AutomationId="BenchmarkNoRunsText"
+                               Text="No runs yet. Each run is kept in Axiom's data folder, as JSON and as a web page."/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

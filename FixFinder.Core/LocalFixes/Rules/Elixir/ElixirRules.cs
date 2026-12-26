@@ -37,7 +37,7 @@ public sealed partial class ElixirNearestVariable : ILocalFixRule
     /// <summary>
     /// A name the code gives a value to: on the left of an =, a function's or an fn's parameters, and a for's variable.
     /// </summary>
-    [GeneratedRegex(@"^\s*(?<assigned>[a-z_]\w*)\s*=(?![=~>])|\bdefp?\s+[a-z_]\w*[?!]?\((?<parameters>[^)]*)\)|\bfn\s+(?<fnParameters>[a-z_][\w\s,]*?)\s*->|\b(?<generated>[a-z_]\w*)\s*<-", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*(?<assigned>[a-z_]\w*)\s*=(?![=~>])|\bdefp?\s+[a-z_]\w*[?!]?\((?<parameters>[^)]*)\)|\bfn\s+(?<fnParameters>[a-z_][\w\s,]*?)\s*->|\b(?<generated>[a-z_]\w*)\s*<-", RegexOptions.Multiline)]
     private static partial Regex GivenAValue();
 
     public LocalFix? Propose(LocalFixContext context)
@@ -119,7 +119,7 @@ public sealed partial class ElixirDidYouMeanFunction : ILocalFixRule
     [GeneratedRegex(@"^function (?<module>[A-Z][\w.]*)\.(?<name>[a-z_]\w*[?!]?)/(?<arity>\d+) is undefined or private\. Did you mean:")]
     private static partial Regex Message();
 
-    [GeneratedRegex(@"^\s*\* (?<name>[a-z_]\w*[?!]?)/\d+\s*$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*\* (?<name>[a-z_]\w*[?!]?)/\d+\s*$", RegexOptions.Multiline)]
     private static partial Regex Suggestion();
 
     public LocalFix? Propose(LocalFixContext context)
@@ -153,7 +153,7 @@ public sealed partial class ElixirDidYouMeanKey : ILocalFixRule
     [GeneratedRegex(@"^key :(?<name>\w+) not found")]
     private static partial Regex Message();
 
-    [GeneratedRegex(@"^\s*\* :(?<name>\w+)\s*$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*\* :(?<name>\w+)\s*$", RegexOptions.Multiline)]
     private static partial Regex Suggestion();
 
     public LocalFix? Propose(LocalFixContext context)

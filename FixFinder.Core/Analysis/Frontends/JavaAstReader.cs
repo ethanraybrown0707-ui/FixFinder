@@ -3,8 +3,12 @@ using FixFinder.Core.Analysis.Ir;
 
 namespace FixFinder.Core.Analysis.Frontends;
 
-/// <summary>Turns one file's javac syntax tree, as JSON from <see cref="JavaAstScript"/>, into the IR.</summary>
-internal sealed class JavaAstReader(string file)
+/// <summary>
+/// Turns one file's javac syntax tree, as JSON from <see cref="JavaAstScript"/>, into the IR - for a part of a file too large
+/// to read whole, with each line given the number it has in that file by <paramref name="fileLineOf"/>, so all that is found
+/// in the part is said at the file's own lines.
+/// </summary>
+internal sealed class JavaAstReader(string file, Func<int, int, int>? fileLineOf = null)
 {
     private readonly List<IrFunction> _functions = [];
     private readonly List<IrClass> _classes = [];
@@ -44,8 +48,16 @@ internal sealed class JavaAstReader(string file)
     private static int Number(JsonElement node, string name) =>
         Field(node, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt32(out var number) ? number : 0;
 
-    private SourceSpan Span(JsonElement node) =>
-        new(file, Number(node, "line"), Number(node, "column"), Number(node, "endLine"), Number(node, "endColumn"));
+    /// <summary>Where the node is, from its <c>"at":[line,column,endLine,endColumn]</c>; 0 for what javac does not know, as for a node written without one.</summary>
+    private SourceSpan Span(JsonElement node)
+    {
+        if (Field(node, "at") is not { ValueKind: JsonValueKind.Array } at || at.GetArrayLength() != 4) return new(file, 0, 0, 0, 0);
+        int line = at[0].GetInt32(), column = at[1].GetInt32(), endLine = at[2].GetInt32(), endColumn = at[3].GetInt32();
+        return new(file, FileLine(line, column), column, FileLine(endLine, endColumn), endColumn);
+    }
+
+    /// <summary>A line's number in the file read: the same, unless what was read is a part of a file, where its column tells which piece of Axiom's header line it is in.</summary>
+    private int FileLine(int lineRead, int column) => fileLineOf is null || lineRead <= 0 ? lineRead : fileLineOf(lineRead, column);
 
     private static bool IsTypeDeclaration(JsonElement node) => Kind(node) is "CLASS" or "INTERFACE" or "ENUM" or "RECORD";
 

@@ -62,6 +62,9 @@ public sealed class PreciseFixInputs
     /// <summary>The check's own reading of a file as it is, read once for every fix in it.</summary>
     public Func<SourceFile, Task<CodeReading?>>? ReadAsItIs { get; init; }
 
+    /// <summary>What a large file's reading with a fix made waits for: the check's own reading of the program.</summary>
+    public Task? LargeReadingsWaitFor { get; init; }
+
     /// <summary>Compiles a copy of a file with a change, as the check compiles a logic check's fix.</summary>
     public Func<SourceFile, LocalFix, CancellationToken, Task<Checking.Verification>>? Compile { get; init; }
 

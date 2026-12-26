@@ -131,7 +131,11 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
         if (inputs.ReadAsItIs is { } readAsItIs && inputs.ReadProgram is { } readProgram)
         {
             before = await readAsItIs(main.Source);
-            after = await FixEffects.ReadAsync(main.Source, main.Changed, files2 => readProgram(files2, cancellationToken), cancellationToken);
+
+            // The reading with the change is only ever set beside the one without it, so it is not made when there is none -
+            // as for a file read in parts, which reading whole would need the memory reading it in parts saves.
+            if (before is not null)
+                after = await FixEffects.ReadAsync(main.Source, main.Changed, files2 => readProgram(files2, cancellationToken), cancellationToken, inputs.LargeReadingsWaitFor);
         }
 
         var parsed = files.Select(file => LanguageFixAdapters.For(file.Source.Path).Parse(SourceEdits.TextOf(file.Source), SourceEdits.TextOf(file.Source, file.Changed)))

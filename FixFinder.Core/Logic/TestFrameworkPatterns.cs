@@ -426,12 +426,21 @@ public static partial class TestFrameworkPatterns
         }
     }
 
+    /// <summary><c>import unittest</c>, on a line of its own.</summary>
+    [GeneratedRegex(@"^\s*import\s+unittest\b")]
+    private static partial Regex UnittestImported();
+
+    /// <summary><c>from unittest import TestCase</c>, among the names it imports, on a line of its own.</summary>
+    [GeneratedRegex(@"^\s*from\s+unittest\s+import\s+.*\bTestCase\b")]
+    private static partial Regex TestCaseImported();
+
     private static IEnumerable<LogicFinding> PythonClassNotTestCase(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         var classes = PythonClasses(masked);
-        var code = string.Join("\n", masked);
-        var importsModule = Regex.IsMatch(code, @"(?m)^\s*import\s+unittest\b");
-        var importsName = Regex.IsMatch(code, @"(?m)^\s*from\s+unittest\s+import\s+.*\bTestCase\b");
+        // Line by line: over the lines joined, a line's leading space would run on through every blank line after it - as a
+        // block of comments is, once masked - and be tried again from each, which in a file of 30,000 such lines never ended.
+        var importsModule = masked.Any(line => UnittestImported().IsMatch(line));
+        var importsName = masked.Any(line => TestCaseImported().IsMatch(line));
         if (!importsModule && !importsName) yield break;
 
         foreach (var type in classes)

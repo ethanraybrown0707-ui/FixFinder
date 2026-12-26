@@ -48,7 +48,7 @@ public static partial class PowerShellNullOrigin
     /// scope's name, ${...}, the commands that set a variable by its name, a variable named for a command to fill in, a
     /// [ref], a script dot-sourced or text run as code.
     /// </summary>
-    [GeneratedRegex(@"\$(?:script|global|local|private|using):|\$\{|\b(?:Set|New|Remove|Clear)-Variable\b|-(?:OutVariable|ov|PipelineVariable|pv|ErrorVariable|ev|WarningVariable|wv|InformationVariable|iv)\b|\[ref\]|\bInvoke-Expression\b|\biex\b|^\s*\.\s+\S", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
+    [GeneratedRegex(@"\$(?:script|global|local|private|using):|\$\{|\b(?:Set|New|Remove|Clear)-Variable\b|-(?:OutVariable|ov|PipelineVariable|pv|ErrorVariable|ev|WarningVariable|wv|InformationVariable|iv)\b|\[ref\]|\bInvoke-Expression\b|\biex\b|^[ \t]*\.\s+\S", RegexOptions.IgnoreCase | RegexOptions.Multiline)]
     private static partial Regex SetOutOfSight();
 
     /// <summary>PowerShell's own variables, which the script does not set.</summary>

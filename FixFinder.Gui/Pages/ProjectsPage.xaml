@@ -4,18 +4,10 @@
              xmlns:pages="clr-namespace:FixFinder.Gui.Pages">
     <DockPanel>
         <DockPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <Button DockPanel.Dock="Right" x:Name="NewAnalysisButton" AutomationProperties.AutomationId="NewAnalysisButton"
-                    Style="{StaticResource PrimaryButton}" VerticalAlignment="Top" Click="NewAnalysis_Click"
-                    ToolTip="Goes to the overview, where a file, a folder, a repository or pasted code is given to Axiom.">
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" Margin="0,0,8,0"/>
-                    <TextBlock Text="New analysis"/>
-                </StackPanel>
-            </Button>
             <StackPanel>
-                <TextBlock Text="Projects" Style="{StaticResource PageTitle}"/>
+                <TextBlock Text="Programs analysed" Style="{StaticResource SectionTitle}"/>
                 <TextBlock x:Name="SubtitleText" Style="{StaticResource PageSubtitle}"
-                           Text="Every program Axiom has analysed, the most recently analysed first. Open one to see its report, its code and its actions."/>
+                           Text="Every program Axiom has analysed, the most recently analysed first. Open one to see its findings in Findings."/>
             </StackPanel>
         </DockPanel>
 

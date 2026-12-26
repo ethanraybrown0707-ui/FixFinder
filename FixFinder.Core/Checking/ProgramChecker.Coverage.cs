@@ -83,6 +83,25 @@ public sealed partial class ProgramChecker
                                            "and a mistake only building or running it shows was not looked for.");
     }
 
+    /// <summary>
+    /// How a large file's logic checks went: read whole, several at a time, each with a time of its own - and which ran past
+    /// it, so that a mistake none of the rest look for is not taken as looked for.
+    /// </summary>
+    private void LargeFileScanSaid(SourceFile source, LogicScan scan)
+    {
+        var name = Path.GetFileName(source.Path);
+        var size = $"{source.ByteLength / 1048576.0:0.0} MB, {source.Count:N0} lines";
+        var finished = scan.ChecksRun - scan.OutOfTime.Count - scan.GaveUp.Count;
+        LookedFor(CoveragePart.LogicChecks, $"{name} is large ({size}), so its {scan.ChecksRun} logic checks each read the whole file " +
+                                            $"{(LargeFiles.MaxConcurrentUnits == 1 ? "one at a time" : $"up to {LargeFiles.MaxConcurrentUnits} at a time")}, " +
+                                            $"each given {LargeFiles.MaxUnitTimeSeconds} seconds: {finished} of {scan.ChecksRun} finished.");
+        if (scan.OutOfTime.Count > 0)
+            NotLookedFor(CoveragePart.LogicChecks, $"{Coverage.FilesSaid(scan.OutOfTime)} {(scan.OutOfTime.Count == 1 ? "was" : "were")} still reading {name} when " +
+                                                   $"{(scan.OutOfTime.Count == 1 ? "its" : "their")} {LargeFiles.MaxUnitTimeSeconds} seconds ran out, so what " +
+                                                   $"{(scan.OutOfTime.Count == 1 ? "it" : "they")} would have found is not in this report. A longer time for each check, " +
+                                                   "in Settings, gives them longer.");
+    }
+
     /// <summary>What the logic checks did with these files, kept for the report.</summary>
     private void KeepLogicScans(IEnumerable<(SourceFile Source, LogicScan Scan)> scans)
     {
@@ -94,6 +113,7 @@ public sealed partial class ProgramChecker
                 foreach (var check in scan.GaveUp)
                     NotLookedFor(CoveragePart.LogicChecks, $"The logic check {check} gave up reading {Path.GetFileName(source.Path)}, so it looked for nothing there.");
                 if (scan.NotRead is { } notRead) NotLookedFor(CoveragePart.LogicChecks, notRead);
+                if (scan.Large) LargeFileScanSaid(source, scan);
             }
         }
     }

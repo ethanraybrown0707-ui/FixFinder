@@ -27,30 +27,34 @@ public static partial class PythonFeaturesUsed
 
     private static LanguageVersion Python(int minor) => new(3, minor);
 
-    /// <summary>What each Python added, newest first, so the first one found is the one that decides.</summary>
+    /// <summary>
+    /// What each Python added, newest first, so the first one found is the one that decides. A line's start is followed by
+    /// [ \t]*, its own indentation: \s* would run on through every blank line after it - a block of comments is blank once
+    /// masked - and be tried again from each, which on 30,000 lines of comments took minutes before the check had started.
+    /// </summary>
     private static readonly Feature[] Features =
     [
         new(Python(14), "uses a template string, t\"...\"", new(@"(?<![\w.'""])(?:[tT][rR]?|[rR][tT])(?=[""'])", Compiled)),
-        new(Python(14), "uses annotationlib, compression.zstd, concurrent.interpreters or string.templatelib", new(@"^\s*(?:import|from)\s+(?:annotationlib|compression\.zstd|concurrent\.interpreters|string\.templatelib)\b", Compiled), Library: true),
+        new(Python(14), "uses annotationlib, compression.zstd, concurrent.interpreters or string.templatelib", new(@"^[ \t]*(?:import|from)\s+(?:annotationlib|compression\.zstd|concurrent\.interpreters|string\.templatelib)\b", Compiled), Library: true),
         new(Python(14), "uses a max-heap function of heapq, map(..., strict=...) or Path.copy", new(@"\bheapq\s*\.\s*(?:heapify_max|heappush_max|heappop_max|heapreplace_max|heappushpop_max)\s*\(|\bmap\s*\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\bstrict\s*=|\.\s*(?:copy_into|move_into)\s*\(", Compiled), Library: true),
         new(Python(13), "gives a type parameter a default", new(@"\b(?:def|class|type)\s+[A-Za-z_]\w*\s*\[[^\]\n]*=", Compiled)),
-        new(Python(13), "uses copy.replace, warnings.deprecated, math.fma, typing.ReadOnly or typing.TypeIs", new(@"\bcopy\s*\.\s*replace\s*\(|\bwarnings\s*\.\s*deprecated\b|^\s*from\s+warnings\s+import\s+[^\n]*\bdeprecated\b|\bmath\s*\.\s*fma\s*\(|\btyping\s*\.\s*(?:ReadOnly|TypeIs)\b|^\s*from\s+typing\s+import\s+[^\n]*\b(?:ReadOnly|TypeIs)\b|\bbase64\s*\.\s*z85(?:en|de)code\s*\(|^\s*(?:import|from)\s+dbm\.sqlite3\b", Compiled), Library: true),
+        new(Python(13), "uses copy.replace, warnings.deprecated, math.fma, typing.ReadOnly or typing.TypeIs", new(@"\bcopy\s*\.\s*replace\s*\(|\bwarnings\s*\.\s*deprecated\b|^[ \t]*from\s+warnings\s+import\s+[^\n]*\bdeprecated\b|\bmath\s*\.\s*fma\s*\(|\btyping\s*\.\s*(?:ReadOnly|TypeIs)\b|^[ \t]*from\s+typing\s+import\s+[^\n]*\b(?:ReadOnly|TypeIs)\b|\bbase64\s*\.\s*z85(?:en|de)code\s*\(|^[ \t]*(?:import|from)\s+dbm\.sqlite3\b", Compiled), Library: true),
         new(Python(12), "uses a type statement", new(@"^[ \t]*type\s+[A-Za-z_]\w*\s*(?:\[[^\]\n]*\])?\s*=", Compiled)),
         new(Python(12), "declares a type parameter in brackets", new(@"^[ \t]*(?:async\s+)?def\s+[A-Za-z_]\w*\s*\[|^[ \t]*class\s+[A-Za-z_]\w*\s*\[", Compiled)),
-        new(Python(12), "uses itertools.batched, typing.override or calendar.Month", new(@"\bitertools\s*\.\s*batched\s*\(|^\s*from\s+itertools\s+import\s+[^\n]*\bbatched\b|\btyping\s*\.\s*override\b|^\s*from\s+typing\s+import\s+[^\n]*\boverride\b|\bcalendar\s*\.\s*(?:Month|Day)\b", Compiled), Library: true),
+        new(Python(12), "uses itertools.batched, typing.override or calendar.Month", new(@"\bitertools\s*\.\s*batched\s*\(|^[ \t]*from\s+itertools\s+import\s+[^\n]*\bbatched\b|\btyping\s*\.\s*override\b|^[ \t]*from\s+typing\s+import\s+[^\n]*\boverride\b|\bcalendar\s*\.\s*(?:Month|Day)\b", Compiled), Library: true),
         new(Python(11), "uses except*", new(@"\bexcept\s*\*", Compiled)),
-        new(Python(11), "uses tomllib, ExceptionGroup, typing.Self, asyncio.TaskGroup or datetime.UTC", new(@"^\s*(?:import|from)\s+tomllib\b|\bExceptionGroup\b|\btyping\s*\.\s*(?:Self|Never|LiteralString)\b|^\s*from\s+typing\s+import\s+[^\n]*\b(?:Self|Never|LiteralString)\b|\basyncio\s*\.\s*(?:TaskGroup|timeout)\b|\bdatetime\s*\.\s*UTC\b|^\s*from\s+datetime\s+import\s+[^\n]*\bUTC\b|\benum\s*\.\s*StrEnum\b|^\s*from\s+enum\s+import\s+[^\n]*\bStrEnum\b|\bhashlib\s*\.\s*file_digest\s*\(", Compiled), Library: true),
+        new(Python(11), "uses tomllib, ExceptionGroup, typing.Self, asyncio.TaskGroup or datetime.UTC", new(@"^[ \t]*(?:import|from)\s+tomllib\b|\bExceptionGroup\b|\btyping\s*\.\s*(?:Self|Never|LiteralString)\b|^[ \t]*from\s+typing\s+import\s+[^\n]*\b(?:Self|Never|LiteralString)\b|\basyncio\s*\.\s*(?:TaskGroup|timeout)\b|\bdatetime\s*\.\s*UTC\b|^[ \t]*from\s+datetime\s+import\s+[^\n]*\bUTC\b|\benum\s*\.\s*StrEnum\b|^[ \t]*from\s+enum\s+import\s+[^\n]*\bStrEnum\b|\bhashlib\s*\.\s*file_digest\s*\(", Compiled), Library: true),
         new(Python(10), "uses a match statement", new(@"^(?<indent>[ \t]*)match\b[^\n=]*:[ \t]*\n(?:[ \t]*(?:#[^\n]*)?\n)*\k<indent>[ \t]+case\b", Compiled)),
         new(Python(10), "writes a union of types with |", new(@"\bisinstance\s*\([^,\n]+,\s*[A-Za-z_][\w.]*\s*\|\s*[A-Za-z_]", Compiled)),
         new(Python(10), "writes a union of types with | in an annotation", new(@"\bdef\s+\w+\s*\([^)]*:\s*[A-Za-z_][\w.\[\], ]*\|\s*[A-Za-z_]|->\s*[A-Za-z_][\w.\[\], ]*\|\s*[A-Za-z_]", Compiled), UnlessPostponedAnnotations: true),
-        new(Python(10), "uses itertools.pairwise, zip(..., strict=...), int.bit_count or a dataclass with slots or kw_only", new(@"\bitertools\s*\.\s*pairwise\s*\(|^\s*from\s+itertools\s+import\s+[^\n]*\bpairwise\b|\bzip\s*\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\bstrict\s*=|\.\s*bit_count\s*\(\s*\)|@\s*(?:dataclasses\s*\.\s*)?dataclass\s*\([^)]*\b(?:slots|kw_only)\s*=", Compiled), Library: true),
+        new(Python(10), "uses itertools.pairwise, zip(..., strict=...), int.bit_count or a dataclass with slots or kw_only", new(@"\bitertools\s*\.\s*pairwise\s*\(|^[ \t]*from\s+itertools\s+import\s+[^\n]*\bpairwise\b|\bzip\s*\([^()\n]*(?:\([^()\n]*\)[^()\n]*)*\bstrict\s*=|\.\s*bit_count\s*\(\s*\)|@\s*(?:dataclasses\s*\.\s*)?dataclass\s*\([^)]*\b(?:slots|kw_only)\s*=", Compiled), Library: true),
         new(Python(9), "uses a built-in collection as a generic in an annotation, such as list[int]", new(@"(?:\bdef\s+\w+\s*\([^)]*:\s*|->\s*)(?:list|dict|set|frozenset|tuple|type)\s*\[", Compiled), UnlessPostponedAnnotations: true),
-        new(Python(9), "uses str.removeprefix or removesuffix, zoneinfo, graphlib or math.lcm", new(@"\.\s*remove(?:prefix|suffix)\s*\(|^\s*(?:import|from)\s+(?:zoneinfo|graphlib)\b|\bmath\s*\.\s*lcm\s*\(", Compiled), Library: true),
+        new(Python(9), "uses str.removeprefix or removesuffix, zoneinfo, graphlib or math.lcm", new(@"\.\s*remove(?:prefix|suffix)\s*\(|^[ \t]*(?:import|from)\s+(?:zoneinfo|graphlib)\b|\bmath\s*\.\s*lcm\s*\(", Compiled), Library: true),
         new(Python(8), "uses :=", new(@":=", Compiled)),
         new(Python(8), "declares positional-only parameters with /", new(@"\bdef\s+\w+\s*\((?:[^()]|\([^()]*\))*?[,(]\s*/\s*[,)]", Compiled)),
     ];
 
-    [GeneratedRegex(@"^\s*from\s+__future__\s+import\s+[^\n]*\bannotations\b", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*from\s+__future__\s+import\s+[^\n]*\bannotations\b", RegexOptions.Multiline)]
     private static partial Regex PostponedAnnotations();
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, IReadOnlyList<(LanguageVersion Since, string Because)> Needs)> Remembered =

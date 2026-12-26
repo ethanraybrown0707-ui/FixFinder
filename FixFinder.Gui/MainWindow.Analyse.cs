@@ -9,59 +9,17 @@ using Microsoft.Win32;
 
 namespace FixFinder.Gui;
 
-/// <summary>The overview: a program to analyse, how far to go, the totals over every program analysed, and the latest of them.</summary>
+/// <summary>Analyse: a program to analyse - a file, a folder, a repository or pasted code - and how deep to go.</summary>
 public partial class MainWindow
 {
-    /// <summary>How many programs the overview lists, the most recently analysed first.</summary>
-    private const int RecentProjectsShown = 5;
-
     /// <summary>Set while the depth choices are marked from the preferences, so marking them saves nothing.</summary>
     private bool _showingDepth;
 
     /// <summary>The folder a repository is cloned into: Documents, until another is chosen.</summary>
     private string _cloneInto = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
-    /// <summary>The clone running, if one is; Stop and Back end it.</summary>
+    /// <summary>The clone running, if one is; Stop and Cancel end it.</summary>
     private CancellationTokenSource? _cloning;
-
-    /// <summary>Every program analysed, by its last analysis, the most recent first: those the history keeps, and those of this session it was told not to.</summary>
-    private IReadOnlyList<CheckedProject> Projects() => ProjectList.Of(_history.All);
-
-    /// <summary>Fills the overview with what the history says now: the totals over every program's last analysis, and the latest programs.</summary>
-    private void RefreshOverview()
-    {
-        var projects = Projects();
-        var totals = ProjectList.TotalsOf(projects, DateTimeOffset.Now);
-
-        WelcomeText.Text = projects.Count == 0 ? "Welcome to Axiom" : "Welcome back";
-
-        AverageHealthValue.Text = totals.AverageHealth?.ToString() ?? Shown.NotKept;
-        AverageHealthValueBar.Value = totals.AverageHealth ?? 0;
-        AverageHealthValueBar.Tag = Shown.BandOf(totals.AverageHealth);
-        AverageHealthNote.Text = totals.Projects == 0 ? "Nothing analysed yet"
-            : totals.HealthMeasured == 0 ? "Not kept: every program was last analysed before Axiom kept a health score"
-            : totals.HealthMeasured < totals.Projects
-                ? $"Over {totals.HealthMeasured} of {Shown.Counted(totals.Projects, "program", "programs")}: the rest were last analysed before Axiom kept a health score"
-                : $"Out of 100, over the last analysis of {Shown.Counted(totals.Projects, "program", "programs")}";
-
-        TotalIssuesValue.Text = totals.Projects == 0 ? Shown.NotKept : totals.Issues.ToString();
-        TotalIssuesNote.Text = totals.Projects == 0 ? "Nothing analysed yet"
-            : $"{Shown.Counted(totals.Errors, "error", "errors")}, {Shown.Counted(totals.Warnings, "warning", "warnings")} and " +
-              $"{Shown.Counted(totals.Issues - totals.Errors - totals.Warnings, "suggestion", "suggestions")}";
-
-        TotalActionsValue.Text = totals.Actions?.ToString() ?? Shown.NotKept;
-        TotalActionsNote.Text = totals.Projects == 0 ? "Nothing analysed yet"
-            : totals.ActionsMeasured == 0 ? "Not kept: every program was last analysed before Axiom counted actions"
-            : totals.ActionsMeasured < totals.Projects
-                ? $"Over {totals.ActionsMeasured} of {Shown.Counted(totals.Projects, "program", "programs")}: the rest were last analysed before Axiom counted actions"
-                : "Each one fix for every finding one rule made";
-
-        ProjectsAnalysedValue.Text = totals.Projects.ToString();
-        ProjectsAnalysedNote.Text = totals.Projects == 0 ? "Nothing analysed yet"
-            : $"{totals.CheckedInTheLastWeek} analysed in the last 7 days" + (_preferences.KeepHistory ? "" : " - the history is not being saved");
-
-        RecentProjectsTable.Show(projects, RecentProjectsShown);
-    }
 
     /// <summary>Says what each depth does, from the limits themselves, and marks the one the preferences hold.</summary>
     private void ShowDepthChoices()

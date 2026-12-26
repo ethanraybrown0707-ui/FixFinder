@@ -13,10 +13,10 @@ public static partial class PastedCode
     /// <summary>The folder pasted code is saved in, for this run of FixFinder: one of its own in the temp folder.</summary>
     public static string NewFolder() => Path.Combine(Path.GetTempPath(), "FixFinder-pasted", Guid.NewGuid().ToString("N")[..12]);
 
-    [GeneratedRegex(@"^\s*package\s+(?<name>[A-Za-z_][\w]*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*package\s+(?<name>[A-Za-z_][\w]*(?:\s*\.\s*[A-Za-z_]\w*)*)\s*;", RegexOptions.Multiline)]
     private static partial Regex JavaPackage();
 
-    [GeneratedRegex(@"^\s*-module\(\s*(?<name>[a-z]\w*)\s*\)\s*\.", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*-module\(\s*(?<name>[a-z]\w*)\s*\)\s*\.", RegexOptions.Multiline)]
     private static partial Regex ErlangModule();
 
     /// <summary>A class, interface, enum or record declared in Java, and whether it is public.</summary>
@@ -80,98 +80,98 @@ public static partial class PastedCode
     [
         (CodeLanguage.Java, [
             new(@"\bpublic\s+static\s+void\s+main\s*\(\s*(?:final\s+)?String"), new(@"\bSystem\.(?:out|err)\.print"),
-            new(@"^\s*import\s+java(?:x)?\.[\w.*]+\s*;", RegexOptions.Multiline), new(@"\bnew\s+Scanner\s*\(\s*System\.in\s*\)")]),
+            new(@"^[ \t]*import\s+java(?:x)?\.[\w.*]+\s*;", RegexOptions.Multiline), new(@"\bnew\s+Scanner\s*\(\s*System\.in\s*\)")]),
         (CodeLanguage.CSharp, [
-            new(@"\bConsole\.(?:Write|WriteLine|ReadLine|Read)\s*\("), new(@"^\s*using\s+System(?:\.[\w.]+)?\s*;", RegexOptions.Multiline),
+            new(@"\bConsole\.(?:Write|WriteLine|ReadLine|Read)\s*\("), new(@"^[ \t]*using\s+System(?:\.[\w.]+)?\s*;", RegexOptions.Multiline),
             new(@"\bstatic\s+(?:async\s+)?(?:void|int|Task)\s+Main\s*\(")]),
         (CodeLanguage.Python, [
-            new(@"^\s*def\s+\w+\s*\([^)]*\)\s*(?:->\s*[^:]+)?:\s*(?:#.*)?$", RegexOptions.Multiline),
-            new(@"^\s*if\s+__name__\s*==\s*['""]__main__['""]\s*:", RegexOptions.Multiline),
-            new(@"^\s*print\s*\(.*\)\s*$", RegexOptions.Multiline),
-            new(@"^\s*(?:elif\s.*|except\b.*|else\s*):\s*$", RegexOptions.Multiline),
-            new(@"^\s*(?:from\s+[\w.]+\s+)?import\s+[\w.]+(?:\s+as\s+\w+)?(?:\s*,\s*[\w.]+(?:\s+as\s+\w+)?)*\s*$", RegexOptions.Multiline)]),
+            new(@"^[ \t]*def\s+\w+\s*\([^)]*\)\s*(?:->\s*[^:]+)?:\s*(?:#.*)?$", RegexOptions.Multiline),
+            new(@"^[ \t]*if\s+__name__\s*==\s*['""]__main__['""]\s*:", RegexOptions.Multiline),
+            new(@"^[ \t]*print\s*\(.*\)\s*$", RegexOptions.Multiline),
+            new(@"^[ \t]*(?:elif\s.*|except\b.*|else\s*):\s*$", RegexOptions.Multiline),
+            new(@"^[ \t]*(?:from\s+[\w.]+\s+)?import\s+[\w.]+(?:\s+as\s+\w+)?(?:\s*,\s*[\w.]+(?:\s+as\s+\w+)?)*\s*$", RegexOptions.Multiline)]),
         (CodeLanguage.Cpp, [
-            new(@"^\s*#\s*include\s*<(?:iostream|vector|string|map|unordered_map|algorithm|memory|fstream|sstream)>", RegexOptions.Multiline),
-            new(@"\bstd::"), new(@"\b(?:cout|cin|cerr)\s*(?:<<|>>)"), new(@"^\s*using\s+namespace\s+std\s*;", RegexOptions.Multiline)]),
+            new(@"^[ \t]*#\s*include\s*<(?:iostream|vector|string|map|unordered_map|algorithm|memory|fstream|sstream)>", RegexOptions.Multiline),
+            new(@"\bstd::"), new(@"\b(?:cout|cin|cerr)\s*(?:<<|>>)"), new(@"^[ \t]*using\s+namespace\s+std\s*;", RegexOptions.Multiline)]),
         (CodeLanguage.C, [
-            new(@"^\s*#\s*include\s*<(?:stdio|stdlib|string|math|ctype|stdbool)\.h>", RegexOptions.Multiline),
+            new(@"^[ \t]*#\s*include\s*<(?:stdio|stdlib|string|math|ctype|stdbool)\.h>", RegexOptions.Multiline),
             // Not as a method - Java's System.out.printf is not C's.
             new(@"(?<![.\w])(?:printf|scanf|malloc|free)\s*\(")]),
         // let x = 120 is F#'s and OCaml's as much as JavaScript's: a let is counted when its line ends with a semicolon.
         (CodeLanguage.JavaScript, [
             new(@"\bconsole\.(?:log|error|warn)\s*\("), new(@"\brequire\s*\(\s*['""][^'""]+['""]\s*\)"),
-            new(@"^\s*const\s+\w+\s*=|^\s*let\s+\w+\s*=.*;\s*$", RegexOptions.Multiline), new(@"\bfunction\s+\w+\s*\([^)]*\)\s*\{")]),
+            new(@"^[ \t]*const\s+\w+\s*=|^[ \t]*let\s+\w+\s*=.*;\s*$", RegexOptions.Multiline), new(@"\bfunction\s+\w+\s*\([^)]*\)\s*\{")]),
         (CodeLanguage.Go, [
-            new(@"^\s*package\s+main\s*$", RegexOptions.Multiline), new(@"^\s*func\s+\w+\s*\(", RegexOptions.Multiline),
+            new(@"^[ \t]*package\s+main\s*$", RegexOptions.Multiline), new(@"^[ \t]*func\s+\w+\s*\(", RegexOptions.Multiline),
             new(@"\bfmt\.(?:Print|Sprint|Fprint|Scan)")]),
         (CodeLanguage.Scala, [
-            new(@"\bdef\s+main\s*\(\s*\w+\s*:\s*Array\s*\[\s*String\s*\]\s*\)"), new(@"^\s*@main\s+def\b", RegexOptions.Multiline),
-            new(@"^\s*object\s+\w+\s+extends\s+App\b", RegexOptions.Multiline), new(@"^\s*(?:lazy\s+)?val\s+\w+(?:\s*:\s*[^=\n]+)?\s*=", RegexOptions.Multiline),
-            new(@"^\s*import\s+scala\.", RegexOptions.Multiline)]),
+            new(@"\bdef\s+main\s*\(\s*\w+\s*:\s*Array\s*\[\s*String\s*\]\s*\)"), new(@"^[ \t]*@main\s+def\b", RegexOptions.Multiline),
+            new(@"^[ \t]*object\s+\w+\s+extends\s+App\b", RegexOptions.Multiline), new(@"^[ \t]*(?:lazy\s+)?val\s+\w+(?:\s*:\s*[^=\n]+)?\s*=", RegexOptions.Multiline),
+            new(@"^[ \t]*import\s+scala\.", RegexOptions.Multiline)]),
         (CodeLanguage.OCaml, [
-            new(@"^\s*let\s+\(\)\s*=", RegexOptions.Multiline), new(@"^\s*let\s+rec\s+\w+", RegexOptions.Multiline),
+            new(@"^[ \t]*let\s+\(\)\s*=", RegexOptions.Multiline), new(@"^[ \t]*let\s+rec\s+\w+", RegexOptions.Multiline),
             new(@"\bprint_(?:endline|string|int|float|newline)\b"), new(@"\bPrintf\.printf\b"),
             new(@"\bmatch\b[^\n]*\bwith\s*$", RegexOptions.Multiline), new(@";;\s*$", RegexOptions.Multiline)]),
         (CodeLanguage.Rust, [
-            new(@"^\s*(?:pub\s+)?fn\s+\w+\s*(?:<[^>]*>)?\s*\(", RegexOptions.Multiline), new(@"\b(?:println|print|format|vec|panic)!\s*[(\[]"),
-            new(@"^\s*let\s+mut\s+\w+", RegexOptions.Multiline), new(@"^\s*use\s+std::", RegexOptions.Multiline),
+            new(@"^[ \t]*(?:pub\s+)?fn\s+\w+\s*(?:<[^>]*>)?\s*\(", RegexOptions.Multiline), new(@"\b(?:println|print|format|vec|panic)!\s*[(\[]"),
+            new(@"^[ \t]*let\s+mut\s+\w+", RegexOptions.Multiline), new(@"^[ \t]*use\s+std::", RegexOptions.Multiline),
             new(@"\b(?:Vec|String|HashMap)::(?:new|from)\s*\(")]),
         // A def line with neither do nor a colon after it is Ruby's: Elixir's needs do, and Python's a colon.
         (CodeLanguage.Ruby, [
-            new(@"^\s*puts\b", RegexOptions.Multiline), new(@"^\s*end\s*$", RegexOptions.Multiline), new(@"\.each\s+do\s*\|"),
-            new(@"^\s*require(?:_relative)?\s+['""]", RegexOptions.Multiline), new(@"\b(?:elsif|unless)\b"), new(@"#\{[^}]*\}"),
-            new(@"^\s*def\s+\w+[?!]?(?:\([^)]*\))?[ \t]*$", RegexOptions.Multiline)]),
+            new(@"^[ \t]*puts\b", RegexOptions.Multiline), new(@"^[ \t]*end\s*$", RegexOptions.Multiline), new(@"\.each\s+do\s*\|"),
+            new(@"^[ \t]*require(?:_relative)?\s+['""]", RegexOptions.Multiline), new(@"\b(?:elsif|unless)\b"), new(@"#\{[^}]*\}"),
+            new(@"^[ \t]*def\s+\w+[?!]?(?:\([^)]*\))?[ \t]*$", RegexOptions.Multiline)]),
         // A line $total = 10 is PowerShell's as much as PHP's, but PHP ends each statement with a semicolon and PowerShell needs none.
         (CodeLanguage.Php, [
-            new(@"<\?php\b"), new(@"^\s*\$\w+\s*=(?!=).*;\s*$", RegexOptions.Multiline), new(@"^\s*echo\s", RegexOptions.Multiline),
+            new(@"<\?php\b"), new(@"^[ \t]*\$\w+\s*=(?!=).*;\s*$", RegexOptions.Multiline), new(@"^[ \t]*echo\s", RegexOptions.Multiline),
             new(@"\bfunction\s+\w+\s*\([^)]*\$\w+")]),
         (CodeLanguage.Lua, [
-            new(@"^\s*local\s+(?:function\s+)?[A-Za-z_]\w*", RegexOptions.Multiline), new(@"\b(?:ipairs|pairs)\s*\("),
+            new(@"^[ \t]*local\s+(?:function\s+)?[A-Za-z_]\w*", RegexOptions.Multiline), new(@"\b(?:ipairs|pairs)\s*\("),
             new(@"\bthen\s*(?:--.*)?$", RegexOptions.Multiline), new(@"~="), new(@"[""']\s*\.\.\s|\s\.\.\s*[""']"),
-            new(@"^\s*--(?:\s|\[\[)", RegexOptions.Multiline)]),
+            new(@"^[ \t]*--(?:\s|\[\[)", RegexOptions.Multiline)]),
         (CodeLanguage.Perl, [
-            new(@"^\s*use\s+(?:strict|warnings)\s*;", RegexOptions.Multiline), new(@"^\s*my\s+[$@%]\w+", RegexOptions.Multiline),
-            new(@"^\s*sub\s+\w+\s*\{", RegexOptions.Multiline), new(@"\$#\w+|@_\b|\bchomp\b"), new(@"<STDIN>")]),
+            new(@"^[ \t]*use\s+(?:strict|warnings)\s*;", RegexOptions.Multiline), new(@"^[ \t]*my\s+[$@%]\w+", RegexOptions.Multiline),
+            new(@"^[ \t]*sub\s+\w+\s*\{", RegexOptions.Multiline), new(@"\$#\w+|@_\b|\bchomp\b"), new(@"<STDIN>")]),
         (CodeLanguage.Dart, [
-            new(@"^\s*import\s+['""](?:dart|package):", RegexOptions.Multiline), new(@"\bvoid\s+main\s*\(\s*\)\s*(?:\{|=>)"),
+            new(@"^[ \t]*import\s+['""](?:dart|package):", RegexOptions.Multiline), new(@"\bvoid\s+main\s*\(\s*\)\s*(?:\{|=>)"),
             // Text in single quotes with a $name in it: Dart's way, as PHP and Perl put nothing into single-quoted text.
-            new(@"'[^'\n]*\$\{?[A-Za-z_]"), new(@"^\s*(?:late|final)\s+\w+(?:<[^>]*>)?\??\s+\w+", RegexOptions.Multiline),
+            new(@"'[^'\n]*\$\{?[A-Za-z_]"), new(@"^[ \t]*(?:late|final)\s+\w+(?:<[^>]*>)?\??\s+\w+", RegexOptions.Multiline),
             new(@"\b(?:String|int|double)\?\s+\w+")]),
         (CodeLanguage.Fortran, [
-            new(@"^\s*program\s+\w+\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase), new(@"\bimplicit\s+none\b", RegexOptions.IgnoreCase),
-            new(@"^\s*end\s+(?:program|do|if|subroutine|function)\b", RegexOptions.Multiline | RegexOptions.IgnoreCase),
-            new(@"^\s*print\s*\*\s*,", RegexOptions.Multiline | RegexOptions.IgnoreCase),
-            new(@"^\s*(?:integer|real|character|logical|double\s+precision)\b[^:\n]*::", RegexOptions.Multiline | RegexOptions.IgnoreCase)]),
+            new(@"^[ \t]*program\s+\w+\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase), new(@"\bimplicit\s+none\b", RegexOptions.IgnoreCase),
+            new(@"^[ \t]*end\s+(?:program|do|if|subroutine|function)\b", RegexOptions.Multiline | RegexOptions.IgnoreCase),
+            new(@"^[ \t]*print\s*\*\s*,", RegexOptions.Multiline | RegexOptions.IgnoreCase),
+            new(@"^[ \t]*(?:integer|real|character|logical|double\s+precision)\b[^:\n]*::", RegexOptions.Multiline | RegexOptions.IgnoreCase)]),
         (CodeLanguage.PowerShell, [
             new(@"\b(?:Write-Output|Write-Host|Read-Host|Get-Content|Set-Content|ForEach-Object|Where-Object|Get-ChildItem|Test-Path)\b", RegexOptions.IgnoreCase),
-            new(@"\s-(?:eq|ne|lt|le|gt|ge|and|or|like|match)\s", RegexOptions.IgnoreCase), new(@"^\s*param\s*\(", RegexOptions.Multiline | RegexOptions.IgnoreCase),
+            new(@"\s-(?:eq|ne|lt|le|gt|ge|and|or|like|match)\s", RegexOptions.IgnoreCase), new(@"^[ \t]*param\s*\(", RegexOptions.Multiline | RegexOptions.IgnoreCase),
             new(@"\$_\b|\$PSScriptRoot\b|\$null\b"), new(@"\bforeach\s*\(\s*\$\w+\s+in\s+\$", RegexOptions.IgnoreCase),
             // $total = 10 with no semicolon at its end - nor a bracket opened, which PHP's own lines can end with - a type
             // given in square brackets, [int]"42", and a .NET method called on a variable, $word.ToUpper().
-            new(@"^\s*\$\w+\s*=(?!=)[^;\n]*[^;\s\[({,]\s*$", RegexOptions.Multiline),
+            new(@"^[ \t]*\$\w+\s*=(?!=)[^;\n]*[^;\s\[({,]\s*$", RegexOptions.Multiline),
             new(@"\[(?:int|long|double|decimal|string|char|bool|array|hashtable|datetime)\]\s*[$""'\d(]", RegexOptions.IgnoreCase),
             new(@"\$\w+\.[A-Z]\w*\s*\(")]),
         (CodeLanguage.Elixir, [
-            new(@"^\s*defmodule\s+[A-Z][\w.]*\s+do\b", RegexOptions.Multiline), new(@"^\s*defp?\s+[a-z_]\w*[?!]?(?:\([^)]*\))?\s*(?:when\b.*)?(?:,\s*do:|\s+do\b)", RegexOptions.Multiline),
+            new(@"^[ \t]*defmodule\s+[A-Z][\w.]*\s+do\b", RegexOptions.Multiline), new(@"^[ \t]*defp?\s+[a-z_]\w*[?!]?(?:\([^)]*\))?\s*(?:when\b.*)?(?:,\s*do:|\s+do\b)", RegexOptions.Multiline),
             new(@"\|>"), new(@"\bIO\.(?:puts|inspect|gets)\b"), new(@"\bfn\s+[\w,\s]*->"), new(@"\bEnum\.(?:map|each|reduce|sum|filter|at)\("),
             // A block's end on a line of its own, and #{} putting a value into text, are Elixir's as much as Ruby's.
-            new(@"^\s*end\s*$", RegexOptions.Multiline), new(@"#\{[^}]*\}")]),
+            new(@"^[ \t]*end\s*$", RegexOptions.Multiline), new(@"#\{[^}]*\}")]),
         (CodeLanguage.Erlang, [
-            new(@"^\s*-module\(\s*\w+\s*\)\s*\.", RegexOptions.Multiline), new(@"^\s*-export\(\s*\[", RegexOptions.Multiline),
+            new(@"^[ \t]*-module\(\s*\w+\s*\)\s*\.", RegexOptions.Multiline), new(@"^[ \t]*-export\(\s*\[", RegexOptions.Multiline),
             new(@"\bio:(?:format|fwrite|get_line)\("), new(@"\blists:(?:map|foldl|foreach|sum|seq|nth|reverse|sort)\("), new(@"~[pswn]")]),
         // TypeScript: JavaScript with types - a value, a parameter or what a function gives back written with its type (string |
         // null among them), an interface, a type, as const, as any. JavaScript has none of them.
         (CodeLanguage.TypeScript, [
-            new(@"^\s*(?:export\s+)?(?:const|let|var)\s+\w+\s*:\s*[\w\[\]]+(?:<[^<>=\n]*>)?(?:\[\])*(?:\s*\|\s*[\w\[\]]+(?:<[^<>=\n]*>)?(?:\[\])*)*\s*=", RegexOptions.Multiline),
+            new(@"^[ \t]*(?:export\s+)?(?:const|let|var)\s+\w+\s*:\s*[\w\[\]]+(?:<[^<>=\n]*>)?(?:\[\])*(?:\s*\|\s*[\w\[\]]+(?:<[^<>=\n]*>)?(?:\[\])*)*\s*=", RegexOptions.Multiline),
             new(@"\(\s*\w+\s*:\s*(?:number|string|boolean|any|unknown)(?:\[\])?\s*[,)]"),
             new(@"\)\s*:\s*(?:number|string|boolean|void|any|Promise<[^>]*>)(?:\[\])?\s*(?:\{|=>)"),
-            new(@"^\s*(?:export\s+)?interface\s+[A-Z]\w*", RegexOptions.Multiline),
-            new(@"^\s*(?:export\s+)?type\s+[A-Z]\w*(?:<[^>]*>)?\s*=", RegexOptions.Multiline),
+            new(@"^[ \t]*(?:export\s+)?interface\s+[A-Z]\w*", RegexOptions.Multiline),
+            new(@"^[ \t]*(?:export\s+)?type\s+[A-Z]\w*(?:<[^>]*>)?\s*=", RegexOptions.Multiline),
             new(@"\bas\s+(?:const|any|unknown)\b")]),
         // F#: printfn and let mutable are its own; OCaml writes Printf.printf, and has no List.sum or #load.
         (CodeLanguage.FSharp, [
-            new(@"\bprintfn\s+[$@]?"""), new(@"^\s*let\s+mutable\s+\w+", RegexOptions.Multiline), new(@"\b(?:List|Seq|Array)\.(?:sum|average|max|min|sumBy)\b"),
-            new(@"^\s*#load\s+""", RegexOptions.Multiline), new(@"^\s*open\s+System\b", RegexOptions.Multiline), new(@"\[<EntryPoint>\]")]),
+            new(@"\bprintfn\s+[$@]?"""), new(@"^[ \t]*let\s+mutable\s+\w+", RegexOptions.Multiline), new(@"\b(?:List|Seq|Array)\.(?:sum|average|max|min|sumBy)\b"),
+            new(@"^[ \t]*#load\s+""", RegexOptions.Multiline), new(@"^[ \t]*open\s+System\b", RegexOptions.Multiline), new(@"\[<EntryPoint>\]")]),
         // HTML: a doctype, and the tags only a page has. A <style> in a page holds CSS too, which these outnumber.
         (CodeLanguage.Html, [
             new(@"<!DOCTYPE\s+html", RegexOptions.IgnoreCase), new(@"<html[\s>]", RegexOptions.IgnoreCase), new(@"</(?:head|body)>", RegexOptions.IgnoreCase),
@@ -182,14 +182,14 @@ public static partial class PastedCode
         // when it starts with . or # or names an element; and TypeScript writes name: type; too, so a declaration only with a
         // property's name.
         (CodeLanguage.Css, [
-            new(@"^\s*(?:[.#][A-Za-z][\w-]*|(?:body|html|h[1-6]|p|a|ul|ol|li|div|span|img|table|nav|header|footer|main|section|button|input|form)\b)[^{};()=\n]*\{\s*$", RegexOptions.Multiline),
-            new(@"^\s*(?:color|background(?:-color)?|margin|padding|font-(?:size|family|weight)|display|border|text-align|line-height)\s*:\s*[^;{}\n]+;\s*$", RegexOptions.Multiline),
-            new(@"^\s*@(?:media|font-face|keyframes|import|supports)\b", RegexOptions.Multiline)]),
+            new(@"^[ \t]*(?:[.#][A-Za-z][\w-]*|(?:body|html|h[1-6]|p|a|ul|ol|li|div|span|img|table|nav|header|footer|main|section|button|input|form)\b)[^{};()=\n]*\{\s*$", RegexOptions.Multiline),
+            new(@"^[ \t]*(?:color|background(?:-color)?|margin|padding|font-(?:size|family|weight)|display|border|text-align|line-height)\s*:\s*[^;{}\n]+;\s*$", RegexOptions.Multiline),
+            new(@"^[ \t]*@(?:media|font-face|keyframes|import|supports)\b", RegexOptions.Multiline)]),
         // SCSS: a variable defined on a line of its own, and the at-rules only Sass has - CSS has none of them, and all CSS is
         // SCSS too. CSS nests rules with & now, so & is no mark of Sass's.
         (CodeLanguage.Scss, [
-            new(@"^\s*\$[A-Za-z_][\w-]*\s*:[^;{}\n]+;", RegexOptions.Multiline), new(@"^\s*@(?:mixin|include|extend)\s+[%.\w-]", RegexOptions.Multiline),
-            new(@"^\s*@(?:use|forward)\s+[""']", RegexOptions.Multiline), new(@"^\s*@(?:each|function|return)\s", RegexOptions.Multiline)]),
+            new(@"^[ \t]*\$[A-Za-z_][\w-]*\s*:[^;{}\n]+;", RegexOptions.Multiline), new(@"^[ \t]*@(?:mixin|include|extend)\s+[%.\w-]", RegexOptions.Multiline),
+            new(@"^[ \t]*@(?:use|forward)\s+[""']", RegexOptions.Multiline), new(@"^[ \t]*@(?:each|function|return)\s", RegexOptions.Multiline)]),
         // JSX: a function giving back an element, className where a page writes class, an event given code - onClick={...} -
         // a component's tag closing itself, and React's hooks. JSX is JavaScript with a page's elements in it, so it is taken
         // over JavaScript and over HTML.
@@ -200,7 +200,7 @@ public static partial class PastedCode
         // Vue: a single-file component's template and script setup blocks, Vue's directives - v-if, v-for, v-model - an event
         // written @click, and defineProps. A component holds HTML and JavaScript, so it is taken over both, and over JSX.
         (CodeLanguage.Vue, [
-            new(@"^\s*<template\b[^>]*>\s*$", RegexOptions.Multiline), new(@"^\s*<script\s+setup\b", RegexOptions.Multiline),
+            new(@"^[ \t]*<template\b[^>]*>\s*$", RegexOptions.Multiline), new(@"^[ \t]*<script\s+setup\b", RegexOptions.Multiline),
             new(@"\sv-(?:if|else-if|for|model|show|bind|on|html|text)(?::[\w-]+)?(?:\.\w+)*\s*="), new(@"\s@[a-z][\w-]*(?:\.\w+)*\s*="),
             new(@"\bdefine(?:Props|Emits|Model)\s*[(<]")]),
     ];

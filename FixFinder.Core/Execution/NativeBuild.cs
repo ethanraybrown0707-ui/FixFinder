@@ -56,7 +56,7 @@ public sealed partial record NativeBuild(
     [GeneratedRegex(@"^[A-Za-z0-9_.+\-]+$")]
     private static partial Regex LibraryName();
 
-    [GeneratedRegex(@"(?m)^\s*#\s*include\s*(?:""(?<quoted>[^""]+)""|<(?<angled>[^>]+)>)")]
+    [GeneratedRegex(@"(?m)^[ \t]*#\s*include\s*(?:""(?<quoted>[^""]+)""|<(?<angled>[^>]+)>)")]
     private static partial Regex IncludeLine();
 
     /// <summary>The build, or why there is none to follow when that is worth saying.</summary>

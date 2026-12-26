@@ -110,10 +110,10 @@ public sealed partial class ExplicitContracts
     /// <summary>Which decorator names a file's imports make icontract's or deal's, and so which library each belongs to.</summary>
     private sealed record PythonContractNames(IReadOnlyDictionary<string, (string Library, string Kind)> Names);
 
-    [GeneratedRegex(@"^\s*import\s+(icontract|deal)\b", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*import\s+(icontract|deal)\b", RegexOptions.Multiline)]
     private static partial Regex ImportsTheLibrary();
 
-    [GeneratedRegex(@"^\s*from\s+(icontract|deal)\s+import\s+\(?([\w\s,]+)\)?", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*from\s+(icontract|deal)\s+import\s+\(?([\w\s,]+)\)?", RegexOptions.Multiline)]
     private static partial Regex ImportsFromTheLibrary();
 
     private static readonly IReadOnlyDictionary<string, string> IcontractKinds = new Dictionary<string, string>(StringComparer.Ordinal)
@@ -488,7 +488,8 @@ public sealed partial class ExplicitContracts
             pending.Append(' ');
         }
 
-        for (var index = 0; index < lines.Count; index++)
+        // A part of a large file holds only its own lines, at their numbers in the file: the lines before them are not read.
+        for (var index = Partitioning.WindowLines.FirstIndexHeld(lines); index < lines.Count; index++)
         {
             var line = lines[index];
             var number = index + 1;

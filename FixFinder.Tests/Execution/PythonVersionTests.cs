@@ -69,6 +69,27 @@ public class PythonVersionTests : IDisposable
         Assert.StartsWith($"app.py {uses} at line ", needs.Because, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A part of Python after a long block of comments is found, at its own line. Comments are blank once masked, and the
+    /// patterns let a line's leading space run on through every blank line after it, so 30,000 lines of comments took minutes
+    /// before a check had started. Read on a thread of its own, so a return of that fails at the limit.
+    /// </summary>
+    [Fact]
+    public void APartOfPythonAfterALongBlockOfCommentsIsFoundAtItsLine()
+    {
+        var comments = string.Concat(Enumerable.Repeat("# " + new string('-', 72) + "\n", 30_000));
+        var file = Write($@"long-comments-{Guid.NewGuid():N}\app.py", "import os\n" + comments + "import tomllib\n");
+
+        ToolchainChoice.AtLeast? needs = null;
+        var reading = new Thread(() => needs = PythonFeaturesUsed.Of([file])) { IsBackground = true };
+        reading.Start();
+
+        Assert.True(reading.Join(TimeSpan.FromSeconds(60)), "Which Python app.py needs was still being worked out after 60 s");
+        Assert.NotNull(needs);
+        Assert.Equal(0, needs!.Version.CompareTo(new LanguageVersion(3, 11)));
+        Assert.StartsWith("app.py uses tomllib, ExceptionGroup, typing.Self, asyncio.TaskGroup or datetime.UTC at line 30002,", needs.Because, StringComparison.Ordinal);
+    }
+
     /// <summary>An f-string with the quote around it inside its braces - which Python 3.12 allowed - and not one with the other quote.</summary>
     [Fact]
     public void AnFStringReusingItsQuoteNeedsPython312()

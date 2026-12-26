@@ -135,9 +135,8 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
     /// </summary>
     private Evidence Outside(string name)
     {
-        var module = program.AllFunctions.FirstOrDefault(f =>
-            f.Name == IrFunction.ModuleBody && !ReferenceEquals(f, function) &&
-            string.Equals(f.Span.File, function.Span.File, StringComparison.OrdinalIgnoreCase));
+        var module = FunctionIndex.Named(program, IrFunction.ModuleBody).FirstOrDefault(topLevelCode =>
+            !ReferenceEquals(topLevelCode, function) && string.Equals(topLevelCode.Span.File, function.Span.File, StringComparison.OrdinalIgnoreCase));
 
         if (module is not null && Definitions(module, name).ToList() is { Count: > 0 } global)
             return Combined(global) with { Fresh = false };

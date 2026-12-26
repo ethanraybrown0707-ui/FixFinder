@@ -1,0 +1,46 @@
+{
+  "id": "java-monster-1500k",
+  "title": "1,500,000-line Java file with 600 seeded mistakes",
+  "kind": "Synthetic",
+  "sources": [
+    {
+      "file": "AxiomMonster1500000.java",
+      "suppliedAs": "Download AxiomMonster1500000.java",
+      "why": "Java needs a public class in a file of its own name, and the class is AxiomMonster1500000",
+      // 31.8 MB as supplied, 2.1 MB kept compressed; the hash is the supplied file's, checked after unpacking.
+      "storedAs": "Download AxiomMonster1500000.java.gz",
+      "sha256": "891a62e65afb5952fa9f39f072bee7084b2c9dda6aff717c51db037e00679241"
+    }
+  ],
+  "answerKey": "answer-key.csv",
+  "answerKeyFile": "AxiomMonster1500000.java",
+  "lineTolerance": 2,
+  "depth": "Standard",
+  // The kinds the 150,000-line dataset shares keep the checks chosen there; a kind no check of Axiom's looks for has none.
+  "families": [
+    { "defect": "division by zero", "class": "Provable", "category": "Arithmetic", "acceptedRules": [ "analysis-division-by-zero" ] },
+    { "defect": "modulo by zero", "class": "Provable", "category": "Arithmetic", "acceptedRules": [ "analysis-division-by-zero" ] },
+    { "defect": "array out of bounds", "class": "Provable", "category": "Arrays", "acceptedRules": [ "analysis-index-out-of-range", "logic-off-by-one-length", "logic-loop-steps-over-end" ] },
+    { "defect": "invalid array copy", "class": "Provable", "category": "Arrays", "acceptedRules": [ "analysis-index-out-of-range" ] },
+    { "defect": "negative array size", "class": "Provable", "category": "Arrays", "acceptedRules": [] },
+    { "defect": "invalid list access", "class": "Provable", "category": "Collections", "acceptedRules": [ "analysis-index-out-of-range" ] },
+    { "defect": "substring out of bounds", "class": "Provable", "category": "Strings", "acceptedRules": [ "analysis-index-out-of-range" ] },
+    { "defect": "null dereference", "class": "Provable", "category": "Objects", "acceptedRules": [ "analysis-null-used" ] },
+    { "defect": "unboxing null", "class": "Provable", "category": "Objects", "acceptedRules": [ "analysis-null-used" ] },
+    { "defect": "invalid numeric parse", "class": "Provable", "category": "Parsing", "acceptedRules": [ "analysis-not-a-number" ] },
+    { "defect": "overwrite accumulator", "class": "Heuristic", "category": "Loops", "acceptedRules": [ "analysis-total-replaced-each-time" ] },
+    { "defect": "integer division precision", "class": "Heuristic", "category": "Arithmetic", "acceptedRules": [ "logic-integer-division", "logic-cast-divided-as-whole-number", "logic-java-round-divided-as-whole-number" ] },
+    { "defect": "wrong boundary test", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "analysis-always-true" ] },
+    { "defect": "unreachable branch", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "analysis-never-true" ] },
+    { "defect": "string reference equality", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "logic-java-string-equals" ] },
+    { "defect": "ignored immutable string result", "class": "Heuristic", "category": "Strings", "acceptedRules": [ "logic-result-discarded" ] },
+    { "defect": "redundant self assignment", "class": "Heuristic", "category": "Variables", "acceptedRules": [ "logic-self-assignment" ] },
+    { "defect": "incorrect binary search bound", "class": "ContractDependent", "category": "Arrays", "acceptedRules": [ "logic-binary-search", "logic-java-binary-search", "analysis-index-out-of-range" ] },
+    { "defect": "off by one comparison", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] },
+    { "defect": "wrong min comparator", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] },
+    { "defect": "wrong max comparator", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] },
+    { "defect": "wrong nested loop index", "class": "ContractDependent", "category": "Arrays", "acceptedRules": [] },
+    { "defect": "wrong sort direction", "class": "ContractDependent", "category": "Sorting", "acceptedRules": [] },
+    { "defect": "premature return logic", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] }
+  ]
+}

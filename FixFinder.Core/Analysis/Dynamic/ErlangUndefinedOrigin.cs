@@ -393,7 +393,7 @@ public static partial class ErlangUndefinedOrigin
         /// <summary>The name -module gives it.</summary>
         public string? Name { get; }
 
-        [GeneratedRegex(@"^\s*-module\(\s*(?<name>[a-z][\w@]*)\s*\)", RegexOptions.Multiline)]
+        [GeneratedRegex(@"^[ \t]*-module\(\s*(?<name>[a-z][\w@]*)\s*\)", RegexOptions.Multiline)]
         private static partial Regex ModuleName();
 
         public string Masked(int line) => line >= 1 && line <= _masked.Count ? _masked[line - 1] : "";

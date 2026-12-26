@@ -25,7 +25,7 @@ public static partial class CompiledLanguages
 {
     public static string BuildRoot { get; } = Path.Combine(Engine.DataFolder.Root, "build");
 
-    [GeneratedRegex(@"^\s*package\s+([A-Za-z_][\w.]*)\s*;", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*package\s+([A-Za-z_][\w.]*)\s*;", RegexOptions.Multiline)]
     private static partial Regex JavaPackagePattern();
 
     public static bool Handles(string extension) => extension.ToLowerInvariant() switch

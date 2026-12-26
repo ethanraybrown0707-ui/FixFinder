@@ -13,7 +13,7 @@ public static partial class NodeTests
     public const string RunnerName = "node:test";
 
     /// <summary>A file's use of the test runner: require("node:test"), or an import from it, outside its comments.</summary>
-    [GeneratedRegex(@"\brequire\s*\(\s*(?:'node:test'|""node:test"")\s*\)|\bfrom\s+(?:'node:test'|""node:test"")|^\s*import\s+(?:'node:test'|""node:test"")", RegexOptions.Multiline)]
+    [GeneratedRegex(@"\brequire\s*\(\s*(?:'node:test'|""node:test"")\s*\)|\bfrom\s+(?:'node:test'|""node:test"")|^[ \t]*import\s+(?:'node:test'|""node:test"")", RegexOptions.Multiline)]
     private static partial Regex UsesNodeTest();
 
     /// <summary>Whether a JavaScript or TypeScript file's tests are written for node:test: it requires or imports it.</summary>

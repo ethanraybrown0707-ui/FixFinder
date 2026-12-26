@@ -9,7 +9,7 @@ namespace FixFinder.Gui.Pages;
 /// </summary>
 public partial class ActionsPage : UserControl
 {
-    private const string AllProjects = "All projects";
+    private const string AllProjects = "All programs";
 
     private IReadOnlyList<ActionRow> _actions = [];
 
@@ -42,7 +42,7 @@ public partial class ActionsPage : UserControl
         NotHeldText.Text = programsNotHeld == 0
             ? ""
             : $"{Shown.Counted(programsNotHeld, "program", "programs")} in the history {(programsNotHeld == 1 ? "was" : "were")} analysed before Axiom was opened " +
-              "this time. The history keeps counts, never findings, so their actions are listed once they are analysed again - open one on Projects and press Re-analyse.";
+              "this time. The history keeps counts, never findings, so their actions are listed once they are analysed again - open one in History's Programs and press Analyse again, in Analyse.";
 
         Filter();
     }
@@ -74,7 +74,7 @@ public partial class ActionsPage : UserControl
 
         Rows.ItemsSource = shown;
         EmptyText.Text = _actions.Count == 0
-            ? "No actions yet: analyse a program on the overview, and what would fix what it finds is listed here."
+            ? "No actions yet: analyse a program in Analyse, and what would fix what it finds is listed here."
             : shown.Count == 0 ? "No action matches the filters chosen." : "";
         EmptyText.Visibility = EmptyText.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }

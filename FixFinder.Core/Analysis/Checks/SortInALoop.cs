@@ -28,7 +28,7 @@ internal static class SortInALoop
 
     public static IEnumerable<AnalysisFinding> In(IrProgram program, IrFunction function, SourceText source)
     {
-        if (program.Language != SourceLanguage.Python || program.AllFunctions.Any(defined => defined.Name == "sorted")) yield break;
+        if (program.Language != SourceLanguage.Python || FunctionIndex.Named(program, "sorted").Any()) yield break;
 
         var reported = new HashSet<Call>(ReferenceEqualityComparer.Instance);
 

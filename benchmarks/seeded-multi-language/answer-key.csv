@@ -1,0 +1,18 @@
+case_id,file,severity,defect,line_near,injected_statement
+G1,grades.py,MEDIUM,incorrect accumulator,4,total = mark
+G2,grades.py,HIGH,division by zero,5,return total / len(exam_marks)
+G3,grades.py,HIGH,array out of bounds,9,return exam_marks[len(exam_marks)]
+G4,grades.py,HIGH,null dereference,21,return found.upper()
+J1,Inventory.java,HIGH,division by zero,7,return total / counts.length;
+J2,Inventory.java,LOW,string reference equality,11,"if (name == ""box"") {"
+J3,Inventory.java,MEDIUM,integer division precision,18,double share = part / whole;
+J4,Inventory.java,LOW,incorrect boolean operator,23,return n > 0 || n < 10;
+J5,Inventory.java,LOW,discarded string result,35,padded.trim();
+S1,cart.js,HIGH,array out of bounds,3,for (let i = 0; i <= prices.length; i++) {
+S2,cart.js,HIGH,assignment in condition,10,if (rate = 0) {
+S3,cart.js,MEDIUM,numbers joined as text,17,"return ""Total: "" + first + second;"
+C1,Scores.cs,MEDIUM,best starts at zero,7,int best = 0;
+C2,Scores.cs,HIGH,array out of bounds,15,static int Last(int[] scores) => scores[scores.Length];
+C3,Scores.cs,HIGH,null dereference,23,Console.WriteLine(winner.Length);
+N1,sums.c,HIGH,array out of bounds,5,for (int i = 0; i <= count; i++) {
+N2,sums.c,HIGH,division by zero,15,"printf(""%d\n"", values[1] / zero);"

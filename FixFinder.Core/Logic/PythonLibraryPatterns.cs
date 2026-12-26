@@ -91,16 +91,23 @@ public static partial class PythonLibraryPatterns
     [GeneratedRegex(@"(?:(?<![\w.])(?<name>[A-Za-z_]\w*)|(?<made>\b(?:threading\s*\.\s*)?Thread\s*\(.*\)))\s*\.\s*run\s*\(\s*\)")]
     private static partial Regex RunCalled();
 
+    /// <summary><c>worker = threading.Thread(...)</c>, or <c>Thread(...)</c>, on a line of its own: the name given a thread.</summary>
+    [GeneratedRegex(@"^\s*(?<name>[A-Za-z_]\w*)\s*=\s*(?:threading\s*\.\s*)?Thread\s*\(")]
+    private static partial Regex ThreadMade();
+
     private static IEnumerable<LogicFinding> ThreadRun(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var code = string.Join("\n", masked);
+        // The names given a thread, found once and line by line: a pattern over the lines joined would run a line's leading
+        // space on through every blank line after it - as a block of comments is, once masked - and try again from each.
+        HashSet<string>? namesGivenAThread = null;
         for (var index = 0; index < masked.Count; index++)
         {
             if (RunCalled().Match(masked[index]) is not { Success: true } called) continue;
 
             var name = called.Groups["name"].Value;
-            if (!called.Groups["made"].Success &&
-                !Regex.IsMatch(code, $@"(?m)^\s*{Regex.Escape(name)}\s*=\s*(?:threading\s*\.\s*)?Thread\s*\(")) continue;
+            namesGivenAThread ??= masked.Select(line => ThreadMade().Match(line)).Where(made => made.Success)
+                .Select(made => made.Groups["name"].Value).ToHashSet(StringComparer.Ordinal);
+            if (!called.Groups["made"].Success && !namesGivenAThread.Contains(name)) continue;
 
             var line = source.Lines[index];
             var run = line.LastIndexOf("run", called.Index + called.Length, StringComparison.Ordinal);

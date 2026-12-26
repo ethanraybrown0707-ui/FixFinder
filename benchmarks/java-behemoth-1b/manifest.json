@@ -1,0 +1,42 @@
+{
+  "id": "java-behemoth-1b",
+  "title": "1,000,000,000-line Java file (29.1 GB) with 100,000 seeded mistakes",
+  "kind": "Synthetic",
+  // 31,223,997,057 bytes - too large for the repository - so the file and its answer key are read from the folder given
+  // with --dataset-root. The file is checked where it is, read in parts, and its SHA-256 is checked as it streams past.
+  "needsDatasetRoot": true,
+  "sources": [
+    {
+      "file": "AxiomBehemoth1000000000.java",
+      "sha256": "79b0a227bb6a2b85af4bd5a9a82962aac791fc0806c12805eb58bdf03ec30fd3"
+    }
+  ],
+  // The answer key as supplied: 12,388,946 bytes, SHA-256 e2559c818291bec14df2bdf507323c0eac4900ac2b9d68ecc7e2fcb5515cbacb.
+  "answerKey": "AxiomBehemoth1000000000_answer_key.csv",
+  "answerKeyFile": "AxiomBehemoth1000000000.java",
+  "lineTolerance": 2,
+  "depth": "Standard",
+  // The kinds the 1,500,000-line dataset shares, under their names here, keep the checks chosen there.
+  "families": [
+    { "defect": "division by zero", "class": "Provable", "category": "Arithmetic", "acceptedRules": [ "analysis-division-by-zero" ] },
+    { "defect": "modulo zero", "class": "Provable", "category": "Arithmetic", "acceptedRules": [ "analysis-division-by-zero" ] },
+    { "defect": "out of bounds", "class": "Provable", "category": "Arrays", "acceptedRules": [ "analysis-index-out-of-range", "logic-off-by-one-length", "logic-loop-steps-over-end" ] },
+    { "defect": "negative array", "class": "Provable", "category": "Arrays", "acceptedRules": [] },
+    { "defect": "bad substring", "class": "Provable", "category": "Strings", "acceptedRules": [ "analysis-index-out-of-range" ] },
+    { "defect": "null dereference", "class": "Provable", "category": "Objects", "acceptedRules": [ "analysis-null-used" ] },
+    { "defect": "null unboxing", "class": "Provable", "category": "Objects", "acceptedRules": [ "analysis-null-used" ] },
+    { "defect": "bad parse", "class": "Provable", "category": "Parsing", "acceptedRules": [ "analysis-not-a-number" ] },
+    { "defect": "wrong accumulator", "class": "Heuristic", "category": "Loops", "acceptedRules": [ "analysis-total-replaced-each-time" ] },
+    { "defect": "integer division", "class": "Heuristic", "category": "Arithmetic", "acceptedRules": [ "logic-integer-division", "logic-cast-divided-as-whole-number", "logic-java-round-divided-as-whole-number" ] },
+    { "defect": "wrong boolean", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "analysis-always-true" ] },
+    { "defect": "impossible branch", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "analysis-never-true" ] },
+    { "defect": "reference string equality", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "logic-java-string-equals" ] },
+    { "defect": "ignored trim", "class": "Heuristic", "category": "Strings", "acceptedRules": [ "logic-result-discarded" ] },
+    { "defect": "self assignment", "class": "Heuristic", "category": "Variables", "acceptedRules": [ "logic-self-assignment" ] },
+    { "defect": "binary search upper bound", "class": "ContractDependent", "category": "Arrays", "acceptedRules": [ "logic-binary-search", "logic-java-binary-search", "analysis-index-out-of-range" ] },
+    { "defect": "off by one", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] },
+    { "defect": "wrong minimum", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] },
+    { "defect": "wrong maximum", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] },
+    { "defect": "wrong nested index", "class": "ContractDependent", "category": "Arrays", "acceptedRules": [] }
+  ]
+}

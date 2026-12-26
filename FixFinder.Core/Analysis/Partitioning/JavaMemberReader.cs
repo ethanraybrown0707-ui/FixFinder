@@ -1,0 +1,516 @@
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace FixFinder.Core.Analysis.Partitioning;
+
+/// <summary>
+/// Reads a Java file one line at a time, as Java's own parser reads it - its comments, strings, characters and text blocks
+/// passed over - and keeps track of where each member of each class starts and ends: a field, a method, a constructor, an
+/// initialiser, or a class written inside one. After each line it says whether the file can be cut there, between two
+/// members, so that a part of it holds whole members only; and it keeps an outline of every class - how it is declared, its
+/// fields, how many methods it has - for each part to be read with.
+/// </summary>
+public sealed partial class JavaMemberReader
+{
+    /// <summary>The most characters of a member's declaration kept, to read what kind of member it is: longer ones are field initialisers, as a rule.</summary>
+    private const int MostDeclarationCharacters = 8_000;
+
+    /// <summary>A field's declaration longer than this is kept without its initialiser, which a part needs only to know the field is there.</summary>
+    public const int LongestFieldKeptWhole = 300;
+
+    /// <summary>The most characters kept of the file's package and imports.</summary>
+    private const int MostPrologueCharacters = 64 * 1024;
+
+    /// <summary>A brace that is open: a class's body, or any other - a method's, an initialiser's, an array's.</summary>
+    private sealed record OpenBrace(bool IsClassBody, int ClassIndex)
+    {
+        /// <summary>For an enum's body, whether its constants are still being read: no cut falls among them.</summary>
+        public bool ReadingEnumConstants { get; set; }
+    }
+
+    /// <summary>What can change the reading inside a method's body: a brace, a quote, or the start of a comment.</summary>
+    private static readonly System.Buffers.SearchValues<char> MattersInsideABody = System.Buffers.SearchValues.Create("{}\"'/");
+
+    private readonly List<OpenBrace> _openBraces = [];
+    private readonly List<JavaClassOutline> _classes = [];
+    private readonly StringBuilder _prologue = new();
+    private readonly StringBuilder _declaration = new();
+
+    private bool _insideBlockComment;
+    private bool _insideTextBlock;
+
+    // The member being read at the level of the innermost class body, if any.
+    private bool _memberStarted;
+    private int _memberFirstLine;
+    private int _parenthesesOpen;
+    private bool _equalsSeen;
+    private bool _parenthesisBeforeEquals;
+    private int _equalsAt = -1;
+    private bool _declarationCut;
+    private string? _methodName;
+    private bool _somethingEndedOnThisLine;
+
+    /// <summary>The number of the last line read.</summary>
+    public int LinesRead { get; private set; }
+
+    /// <summary>Every class read so far, in the order their bodies opened.</summary>
+    public IReadOnlyList<JavaClassOutline> Classes => _classes;
+
+    /// <summary>The file's package and imports, on one line, as a part that starts after them needs them.</summary>
+    public string Prologue => _prologue.ToString();
+
+    /// <summary>Whether the file's package and imports were longer than Axiom keeps.</summary>
+    public bool PrologueCut { get; private set; }
+
+    /// <summary>The line the package and imports start on.</summary>
+    public int PrologueLine { get; private set; } = 1;
+
+    /// <summary>
+    /// Whether the file can be cut after the last line read: no member, comment or text block is open, and the innermost brace
+    /// is a class's body (or none is open) whose enum constants, if any, have been read.
+    /// </summary>
+    public bool CanCutHere =>
+        !_memberStarted && !_insideBlockComment && !_insideTextBlock && _parenthesesOpen == 0 &&
+        (_openBraces.Count == 0 || _openBraces[^1] is { IsClassBody: true, ReadingEnumConstants: false });
+
+    /// <summary>
+    /// Whether the file is best cut after the last line read: it can be, and a member, a class's declaration or a class ended
+    /// on it - so the comments and annotations before a member stay with it, in the part that holds it.
+    /// </summary>
+    public bool EndsAMember => CanCutHere && _somethingEndedOnThisLine;
+
+    /// <summary>The classes whose bodies are open after the last line read, outermost first, by their place in <see cref="Classes"/>.</summary>
+    public IReadOnlyList<int> OpenClasses() => [.. _openBraces.Where(brace => brace.IsClassBody).Select(brace => brace.ClassIndex)];
+
+    /// <summary>How many braces are open after the last line read - all of them class bodies when the file can be cut there.</summary>
+    public int BracesOpen => _openBraces.Count;
+
+    /// <summary>Reads the next line of the file.</summary>
+    public void Read(string line)
+    {
+        LinesRead++;
+        _somethingEndedOnThisLine = false;
+        var at = 0;
+
+        while (at < line.Length)
+        {
+            if (_insideBlockComment)
+            {
+                var end = line.IndexOf("*/", at, StringComparison.Ordinal);
+                if (end < 0) return;
+                _insideBlockComment = false;
+                at = end + 2;
+                Keep(' ');
+                continue;
+            }
+
+            if (_insideTextBlock)
+            {
+                at = PastTextBlockEnd(line, at);
+                continue;
+            }
+
+            // Inside a method's body only braces, quotes and comments matter here, so the characters between them are passed over at once.
+            if (!AtMemberLevel && (_declarationCut || !_memberStarted))
+            {
+                var next = line.AsSpan(at).IndexOfAny(MattersInsideABody);
+                if (next < 0) break;
+                at += next;
+            }
+
+            var character = line[at];
+
+            if (character == '/' && at + 1 < line.Length && line[at + 1] == '/')
+                break;
+
+            if (character == '/' && at + 1 < line.Length && line[at + 1] == '*')
+            {
+                _insideBlockComment = true;
+                at += 2;
+                continue;
+            }
+
+            if (character == '"' && at + 2 < line.Length && line[at + 1] == '"' && line[at + 2] == '"')
+            {
+                StartMemberHere();
+                // A text block's lines cannot be put on one line - its opening quotes must end theirs - so a declaration holding one is not kept whole.
+                _declarationCut = true;
+                _insideTextBlock = true;
+                at = PastTextBlockEnd(line, at + 3);
+                continue;
+            }
+
+            if (character is '"' or '\'')
+            {
+                StartMemberHere();
+                var end = PastQuoted(line, at, character);
+                Keep(line.AsSpan(at, end - at));
+                at = end;
+                continue;
+            }
+
+            if (char.IsWhiteSpace(character))
+            {
+                Keep(' ');
+                at++;
+                continue;
+            }
+
+            Significant(character, line, at);
+            at++;
+        }
+
+        Keep(' ');
+    }
+
+    /// <summary>Where a quoted string or character ends - after its closing quote, or at the end of the line if it has none.</summary>
+    private static int PastQuoted(string line, int start, char quote)
+    {
+        var at = start + 1;
+        while (at < line.Length)
+        {
+            if (line[at] == '\\') { at += 2; continue; }
+            if (line[at] == quote) return at + 1;
+            at++;
+        }
+
+        return line.Length;
+    }
+
+    /// <summary>Reads a text block's text up to its closing three quotes, or to the end of the line when they are on a later one.</summary>
+    private int PastTextBlockEnd(string line, int at)
+    {
+        while (at < line.Length)
+        {
+            if (line[at] == '\\') { at += 2; continue; }
+            if (at + 2 < line.Length && line[at] == '"' && line[at + 1] == '"' && line[at + 2] == '"')
+            {
+                _insideTextBlock = false;
+                Keep("\"\"\"");
+                return at + 3;
+            }
+
+            at++;
+        }
+
+        Keep(line.AsSpan(Math.Min(at, line.Length)));
+        return line.Length;
+    }
+
+    /// <summary>Whether the innermost open brace is a class's body - or none is open - so a character here belongs to one of its members.</summary>
+    private bool AtMemberLevel => _openBraces.Count == 0 || _openBraces[^1].IsClassBody;
+
+    /// <summary>Reads a character that is code - not a comment, and not white space - where it stands in the members.</summary>
+    private void Significant(char character, string line, int at)
+    {
+        StartMemberHere();
+
+        if (!AtMemberLevel)
+        {
+            // An initialiser's braces - an array's, an anonymous class's - are kept with its field, so the field is kept as written.
+            Keep(character);
+            if (character == '{') _openBraces.Add(new OpenBrace(false, -1));
+            else if (character == '}') CloseBrace();
+            return;
+        }
+
+        SignificantAtMemberLevel(character, line, at);
+    }
+
+    /// <summary>Starts a member at the code read now, when it is at a class body's level - or the file's - and no member is being read.</summary>
+    private void StartMemberHere()
+    {
+        if (AtMemberLevel && !_memberStarted)
+        {
+            _memberStarted = true;
+            _memberFirstLine = LinesRead;
+            _parenthesesOpen = 0;
+            _equalsSeen = false;
+            _parenthesisBeforeEquals = false;
+            _equalsAt = -1;
+            _declarationCut = false;
+            _methodName = null;
+            _declaration.Clear();
+        }
+    }
+
+    /// <summary>Reads a character of a member's declaration, at a class body's level: what it says of the member's kind and end.</summary>
+    private void SignificantAtMemberLevel(char character, string line, int at)
+    {
+        switch (character)
+        {
+            case '(' or '[':
+                if (character == '(' && _parenthesesOpen == 0 && !_equalsSeen && !_parenthesisBeforeEquals && !NamesAnAnnotation(_declaration))
+                {
+                    _parenthesisBeforeEquals = true;
+                    _methodName = LastWord(_declaration);
+                }
+
+                _parenthesesOpen++;
+                Keep(character);
+                break;
+            case ')' or ']':
+                _parenthesesOpen = Math.Max(0, _parenthesesOpen - 1);
+                Keep(character);
+                break;
+            case '=' when _parenthesesOpen == 0 && !IsPartOfAnOperator(line, at):
+                if (!_equalsSeen) _equalsAt = _declaration.Length;
+                _equalsSeen = true;
+                Keep(character);
+                break;
+            case ';' when _parenthesesOpen == 0:
+                Keep(character);
+                EndMemberAtSemicolon();
+                break;
+            case ',' when _parenthesesOpen == 0 && _openBraces.Count > 0 && _openBraces[^1].ReadingEnumConstants:
+                Keep(character);
+                break;
+            case '{':
+                Keep(character);
+                OpenBraceAtMemberLevel();
+                break;
+            case '}':
+                // A class's body closes - the member being read, if any, ends with it: an enum's last constants with no ; after them.
+                if (_memberStarted) Abandon();
+                _memberStarted = false;
+                CloseBrace();
+                break;
+            default:
+                Keep(character);
+                break;
+        }
+    }
+
+    /// <summary>Whether an = is part of ==, !=, &lt;=, &gt;=, or a compound assignment, rather than an initialiser's.</summary>
+    private static bool IsPartOfAnOperator(string line, int at) =>
+        at + 1 < line.Length && line[at + 1] == '=' ||
+        at > 0 && "=!<>+-*/%&|^".Contains(line[at - 1]);
+
+    /// <summary>A { read where a member is declared: a class's body opening, or any other brace a member holds.</summary>
+    private void OpenBraceAtMemberLevel()
+    {
+        var declaration = _declaration.ToString();
+
+        if (_parenthesesOpen == 0 && !_equalsSeen && !_declarationCut && IsClassDeclaration(declaration) &&
+            !(_openBraces.Count > 0 && _openBraces[^1].ReadingEnumConstants))
+        {
+            var isEnum = EnumDeclaration().IsMatch(declaration);
+            var classIndex = _classes.Count;
+            _classes.Add(new JavaClassOutline(classIndex, NameOf(declaration), OneLine(declaration), _memberFirstLine,
+                _openBraces.Count > 0 && _openBraces[^1].IsClassBody ? _openBraces[^1].ClassIndex : -1) { IsEnum = isEnum });
+            _openBraces.Add(new OpenBrace(true, classIndex) { ReadingEnumConstants = isEnum });
+            _memberStarted = false;
+            _somethingEndedOnThisLine = true;
+            return;
+        }
+
+        // A method's, a constructor's or an initialiser's body: nothing more of the member is needed, as only a field is kept whole.
+        // A brace inside an annotation's values - @SuppressWarnings({"a", "b"}) - is no body: the declaration goes on after it.
+        if (!_equalsSeen && _parenthesesOpen == 0) _declarationCut = true;
+        _openBraces.Add(new OpenBrace(false, -1));
+    }
+
+    /// <summary>A } read: the innermost brace closes, and with it, at a class body's level, the member it held may end.</summary>
+    private void CloseBrace()
+    {
+        if (_openBraces.Count == 0) return;
+        var closed = _openBraces[^1];
+        _openBraces.RemoveAt(_openBraces.Count - 1);
+
+        if (closed.IsClassBody)
+        {
+            _somethingEndedOnThisLine = true;
+            _memberStarted = false;
+            return;
+        }
+
+        // Back at a class body's level: a method's, a constructor's or an initialiser's body ends its member, and an
+        // initialiser of a field - an array's, or an anonymous class's - goes on to the field's ;.
+        if (AtMemberLevel && _memberStarted && _parenthesesOpen == 0 && !_equalsSeen)
+        {
+            if (_openBraces.Count > 0 && _openBraces[^1].ReadingEnumConstants) return;
+            if (_parenthesisBeforeEquals) CountMethod();
+            EndMember();
+        }
+    }
+
+    /// <summary>A ; at a class body's level: a field's end, an abstract method's, or - in an enum - its constants'.</summary>
+    private void EndMemberAtSemicolon()
+    {
+        if (_openBraces.Count > 0 && _openBraces[^1].ReadingEnumConstants)
+        {
+            _openBraces[^1].ReadingEnumConstants = false;
+            EndMember();
+            return;
+        }
+
+        if (_openBraces.Count == 0)
+        {
+            // The package and the imports, before the file's first class.
+            if (_classes.Count == 0) KeepInPrologue(OneLine(_declaration.ToString()));
+            EndMember();
+            return;
+        }
+
+        if (_parenthesisBeforeEquals) CountMethod();
+        else KeepField();
+        EndMember();
+    }
+
+    private void EndMember()
+    {
+        _memberStarted = false;
+        _somethingEndedOnThisLine = true;
+    }
+
+    /// <summary>A member left unfinished when its class's body closed - an enum's constants with no ; after them.</summary>
+    private void Abandon() => _somethingEndedOnThisLine = true;
+
+    private void CountMethod()
+    {
+        if (_openBraces.Count == 0 || !_openBraces[^1].IsClassBody) return;
+        var owner = _classes[_openBraces[^1].ClassIndex];
+        if (_methodName is { Length: > 0 } name && name == owner.Name) owner.Constructors++;
+        else owner.Methods++;
+    }
+
+    /// <summary>Keeps a field's declaration in its class's outline: whole when short, and without its initialiser when long.</summary>
+    private void KeepField()
+    {
+        if (_openBraces.Count == 0 || !_openBraces[^1].IsClassBody) return;
+        var owner = _classes[_openBraces[^1].ClassIndex];
+        var declaration = _declaration.ToString();
+
+        if (!_declarationCut && declaration.Length <= LongestFieldKeptWhole)
+        {
+            owner.Fields.Add(new JavaFieldOutline(OneLine(declaration), _memberFirstLine));
+        }
+        else if (_equalsAt > 0)
+        {
+            owner.Fields.Add(new JavaFieldOutline(OneLine(declaration[.._equalsAt]) + ";", _memberFirstLine));
+            owner.FieldsShortened++;
+        }
+        else
+        {
+            owner.FieldsLeftOut++;
+        }
+    }
+
+    private void KeepInPrologue(string statement)
+    {
+        if (_prologue.Length + statement.Length + 1 > MostPrologueCharacters)
+        {
+            PrologueCut = true;
+            return;
+        }
+
+        if (_prologue.Length > 0) _prologue.Append(' ');
+        else PrologueLine = _memberFirstLine;
+        _prologue.Append(statement);
+    }
+
+    private void Keep(char character)
+    {
+        if (!_memberStarted || _declarationCut) return;
+        if (_declaration.Length >= MostDeclarationCharacters) { _declarationCut = true; return; }
+        _declaration.Append(character);
+    }
+
+    private void Keep(ReadOnlySpan<char> text)
+    {
+        if (!_memberStarted || _declarationCut) return;
+        if (_declaration.Length + text.Length > MostDeclarationCharacters) { _declarationCut = true; return; }
+        _declaration.Append(text);
+    }
+
+    private void Keep(string text) => Keep(text.AsSpan());
+
+    /// <summary>The last word of a declaration so far - before a (, the method's name.</summary>
+    private static string? LastWord(StringBuilder declaration)
+    {
+        var end = declaration.Length;
+        while (end > 0 && char.IsWhiteSpace(declaration[end - 1])) end--;
+        var start = end;
+        while (start > 0 && (char.IsLetterOrDigit(declaration[start - 1]) || declaration[start - 1] is '_' or '$')) start--;
+        return end > start ? declaration.ToString(start, end - start) : null;
+    }
+
+    /// <summary>Whether a declaration so far ends with an annotation's name - @Deprecated, @a.b.Named - so a ( after it opens the annotation's values, not a method's parameters.</summary>
+    private static bool NamesAnAnnotation(StringBuilder declaration)
+    {
+        var at = declaration.Length;
+        while (at > 0 && char.IsWhiteSpace(declaration[at - 1])) at--;
+        while (at > 0 && (char.IsLetterOrDigit(declaration[at - 1]) || declaration[at - 1] is '_' or '$' or '.')) at--;
+        return at > 0 && declaration[at - 1] == '@';
+    }
+
+    /// <summary>Text on one line, its runs of spaces made one.</summary>
+    private static string OneLine(string text) => Spaces().Replace(text, " ").Trim();
+
+    /// <summary>Whether a member's declaration up to its { declares a class, an interface, an enum, a record or an annotation type.</summary>
+    private static bool IsClassDeclaration(string declaration)
+    {
+        var withoutStrings = Quoted().Replace(declaration, "\"\"");
+        return ClassKeyword().IsMatch(withoutStrings) || RecordDeclaration().IsMatch(withoutStrings);
+    }
+
+    private static string NameOf(string declaration)
+    {
+        var withoutStrings = Quoted().Replace(declaration, "\"\"");
+        var named = ClassKeyword().Match(withoutStrings);
+        if (named.Success) return named.Groups["name"].Value;
+        var record = RecordDeclaration().Match(withoutStrings);
+        return record.Success ? record.Groups["name"].Value : "";
+    }
+
+    [GeneratedRegex(@"(?<![.\w$])(?:class|interface|enum)\s+(?<name>[A-Za-z_$][\w$]*)")]
+    private static partial Regex ClassKeyword();
+
+    [GeneratedRegex(@"(?<![.\w$])record\s+(?<name>[A-Za-z_$][\w$]*)\s*[<(]")]
+    private static partial Regex RecordDeclaration();
+
+    [GeneratedRegex(@"(?<![.\w$])enum\s+[A-Za-z_$]")]
+    private static partial Regex EnumDeclaration();
+
+    [GeneratedRegex(@"""(?:\\.|[^""\\])*""|'(?:\\.|[^'\\])*'")]
+    private static partial Regex Quoted();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+}
+
+/// <summary>A field's declaration on one line, and the line it starts on - so a part holding that line is not given it twice.</summary>
+public sealed record JavaFieldOutline(string Text, int Line);
+
+/// <summary>
+/// What a part of a Java file needs to know of a class it holds members of but not the start of: how it is declared, and its
+/// fields - so a method using a field declared in another part reads it as the field it is.
+/// </summary>
+/// <param name="Index">Its place among the file's classes, in the order their bodies open.</param>
+/// <param name="Name">Its name, as declared.</param>
+/// <param name="Declaration">Its declaration up to and with its {, on one line, its comments left out.</param>
+/// <param name="DeclaredOn">The line its declaration starts on.</param>
+/// <param name="EnclosingIndex">The class it is declared in, or -1 for a class of the file's own.</param>
+public sealed record JavaClassOutline(int Index, string Name, string Declaration, int DeclaredOn, int EnclosingIndex)
+{
+    /// <summary>
+    /// Whether it is an enum: its constants come first, so no part starts among them, and a part that starts after them has
+    /// to say they ended - with a ; - before its other members.
+    /// </summary>
+    public bool IsEnum { get; init; }
+
+    /// <summary>Its fields' declarations, each on one line - a long one without its initialiser.</summary>
+    public List<JavaFieldOutline> Fields { get; } = [];
+
+    /// <summary>How many of its fields were too long to keep whole, and were kept without their initialisers.</summary>
+    public int FieldsShortened { get; set; }
+
+    /// <summary>How many of its fields were too long to keep at all.</summary>
+    public int FieldsLeftOut { get; set; }
+
+    /// <summary>How many methods it has, its constructors left out - as <see cref="Checks.ClassTooBig"/> counts them.</summary>
+    public int Methods { get; set; }
+
+    /// <summary>How many constructors it has.</summary>
+    public int Constructors { get; set; }
+}

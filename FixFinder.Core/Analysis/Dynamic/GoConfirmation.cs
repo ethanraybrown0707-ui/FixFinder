@@ -294,7 +294,7 @@ public static partial class GoConfirmation
         _ => null,
     };
 
-    [GeneratedRegex(@"^\s*package\s+main\s*$", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*package\s+main\s*$", RegexOptions.Multiline)]
     private static partial Regex MainPackage();
 
     [GeneratedRegex(@"^func\s+main\s*\(\s*\)", RegexOptions.Multiline)]

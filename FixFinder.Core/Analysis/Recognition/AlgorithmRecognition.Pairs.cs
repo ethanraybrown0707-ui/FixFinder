@@ -53,9 +53,10 @@ public static partial class AlgorithmRecognition
                 .Select(named => named.Single())
                 .OrderBy(function => function.Span.Line)
                 .ToList();
+            var partners = PossiblePartners(functions);
             for (var earlier = 0; earlier < functions.Count; earlier++)
             {
-                for (var later = earlier + 1; later < functions.Count; later++)
+                foreach (var later in partners[earlier])
                 {
                     if (Undoing(functions[earlier], functions[later]) is not { } pair) continue;
 
@@ -69,6 +70,55 @@ public static partial class AlgorithmRecognition
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// For each function, the later ones - by their place in <paramref name="functions"/> - whose names could undo its own,
+    /// in order: those the same but for one word that is a doing word where the other has its undoing word, and those that
+    /// turn into what it turns from. Every pair <see cref="Undoing"/> could say undo each other is among them, so each is
+    /// asked of these alone rather than of every pair - which in a class of 30,000 methods is 450 million pairs.
+    /// </summary>
+    private static List<int>[] PossiblePartners(IReadOnlyList<IrFunction> functions)
+    {
+        static string KeyOf(int underscores, IEnumerable<string> words) => underscores + "|" + string.Join(" ", words);
+
+        var wordsOf = functions.Select(function => WordsOf(function.Name)).ToList();
+        var underscoresOf = functions.Select(function => function.Name.TakeWhile(letter => letter == '_').Count()).ToList();
+        var placesByKey = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var place = 0; place < functions.Count; place++)
+        {
+            var key = KeyOf(underscoresOf[place], wordsOf[place]);
+            if (!placesByKey.TryGetValue(key, out var places)) placesByKey[key] = places = [];
+            places.Add(place);
+        }
+
+        var otherWordsOf = UndoingWords.SelectMany(pair => new[] { (Word: pair.Doing, Other: pair.Undoing), (Word: pair.Undoing, Other: pair.Doing) })
+            .GroupBy(pair => pair.Word, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Select(pair => pair.Other).ToList(), StringComparer.Ordinal);
+
+        var partners = new List<int>[functions.Count];
+        for (var place = 0; place < functions.Count; place++)
+        {
+            var words = wordsOf[place];
+            var found = new SortedSet<int>();
+            void AddLaterWith(IEnumerable<string> partnerWords)
+            {
+                if (!placesByKey.TryGetValue(KeyOf(underscoresOf[place], partnerWords), out var places)) return;
+                foreach (var other in places)
+                    if (other > place) found.Add(other);
+            }
+
+            for (var at = 0; at < words.Count; at++)
+            {
+                if (!otherWordsOf.TryGetValue(words[at], out var others)) continue;
+                foreach (var other in others) AddLaterWith(words.Select((word, index) => index == at ? other : word));
+            }
+
+            if (TurnsFromInto(words) is { } turns) AddLaterWith([.. turns.Into, "to", .. turns.From]);
+            partners[place] = [.. found];
+        }
+
+        return partners;
     }
 
     /// <summary>

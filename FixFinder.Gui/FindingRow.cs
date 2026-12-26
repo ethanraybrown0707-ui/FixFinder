@@ -349,6 +349,11 @@ public sealed class FindingRow(Finding finding) : INotifyPropertyChanged
 
     public bool CanSearch => Finding.Error is not null && Finding.Kind is FindingKind.Syntax or FindingKind.Runtime;
 
+    /// <summary>The finding's way to Fix Studio, saying what waits there: corrected code to see or apply, or what to do.</summary>
+    public string FixStudioButtonText => CanApplyFix ? "Open its fix in Fix Studio, to apply it →"
+        : HasCorrection ? "Open its fix in Fix Studio →"
+        : "See how to fix it in Fix Studio →";
+
     private bool _isExpanded;
 
     /// <summary>Whether More detail is open: the evidence behind the finding, and how its fix was checked.</summary>

@@ -16,7 +16,7 @@ public static partial class JavaTests
 
     public const string LauncherClass = "FixFinderTestLauncher";
 
-    [GeneratedRegex(@"(?m)^\s*import\s+(?:static\s+)?org\.junit\.(?<which>jupiter\.)?")]
+    [GeneratedRegex(@"(?m)^[ \t]*import\s+(?:static\s+)?org\.junit\.(?<which>jupiter\.)?")]
     private static partial Regex JUnitImport();
 
     [GeneratedRegex(@"@(?:org\.junit\.(?:jupiter\.api\.)?)?(?:Test|ParameterizedTest|RepeatedTest|TestFactory)\b")]
@@ -31,6 +31,8 @@ public static partial class JavaTests
         string text;
         try
         {
+            // A file larger than Axiom reads whole is not built or run, so its tests would not be run either.
+            if (new FileInfo(javaFile).Length > LocalFixes.SourceFile.LargestRead) return Framework.None;
             text = File.ReadAllText(javaFile);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

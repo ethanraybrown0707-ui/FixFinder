@@ -140,8 +140,7 @@ internal static partial class FlagNeverSet
     {
         var shared = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var nested in program.AllFunctions.Where(other => !ReferenceEquals(other, function) &&
-                                                                 (other.EnclosedBy == function.Name || other.EnclosedBy == function.FullName)))
+        foreach (var nested in FunctionIndex.Within(program, function))
             shared.UnionWith(IrWalk.Statements(nested.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
 
         foreach (var lambda in IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within)

@@ -27,6 +27,15 @@ public static class Shown
         _ => "Poor",
     };
 
+    /// <summary>"45 seconds", "12 minutes", "3 hours 20 minutes": how long, to the second under a minute and to the minute past it.</summary>
+    public static string Took(TimeSpan time) => time.TotalSeconds switch
+    {
+        < 1 => "under a second",
+        < 60 => Counted((int)time.TotalSeconds, "second", "seconds"),
+        < 3600 => Counted((int)time.TotalMinutes, "minute", "minutes"),
+        _ => $"{Counted((int)time.TotalHours, "hour", "hours")} {Counted(time.Minutes, "minute", "minutes")}",
+    };
+
     /// <summary>"3 issues", and "1 issue" rather than "1 issues".</summary>
     public static string Counted(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
 
@@ -121,7 +130,7 @@ public sealed class ActionRow(RecommendedAction action, string projectFile, int 
 
     public string Issues => Action.Issues.Count.ToString();
 
-    /// <summary>"3 issues", as a program's page lists its actions.</summary>
+    /// <summary>"3 issues", as the recommended actions list them.</summary>
     public string IssuesSaid => Shown.Counted(Action.Issues.Count, "issue", "issues");
 
     public string Confidence => Shown.ConfidenceOf(Action.Confidence);

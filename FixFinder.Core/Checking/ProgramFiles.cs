@@ -34,10 +34,10 @@ public static partial class ProgramFiles
     [GeneratedRegex(@"(?m)^[ \t]*(?:from[ \t]+(?<from>\.*[\w.]*)[ \t]+import[ \t]*(?<names>\([^)]*\)|[\w \t,*]+)|import[ \t]+(?<modules>[\w.]+(?:[ \t]+as[ \t]+\w+)?(?:[ \t]*,[ \t]*[\w.]+(?:[ \t]+as[ \t]+\w+)?)*))")]
     private static partial Regex PythonImport();
 
-    [GeneratedRegex(@"(?:require\s*\(\s*|import\s*\(\s*|\bfrom\s+|^\s*import\s+)['""](?<path>\.{1,2}/[^'""]+)['""]", RegexOptions.Multiline)]
+    [GeneratedRegex(@"(?:require\s*\(\s*|import\s*\(\s*|\bfrom\s+|^[ \t]*import\s+)['""](?<path>\.{1,2}/[^'""]+)['""]", RegexOptions.Multiline)]
     private static partial Regex JavaScriptImport();
 
-    [GeneratedRegex(@"(?m)^\s*#\s*include\s*""(?<header>[^""]+)""")]
+    [GeneratedRegex(@"(?m)^[ \t]*#\s*include\s*""(?<header>[^""]+)""")]
     private static partial Regex LocalInclude();
 
     [GeneratedRegex(@"\w+")]
@@ -241,7 +241,7 @@ public static partial class ProgramFiles
         }
     }
 
-    [GeneratedRegex(@"^\s*require_relative\s*\(?\s*['""](?<path>[^'""]+)['""]", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*require_relative\s*\(?\s*['""](?<path>[^'""]+)['""]", RegexOptions.Multiline)]
     private static partial Regex RubyRequireRelative();
 
     /// <summary>The files a Ruby file brings in with require_relative, named from its own folder, with or without .rb.</summary>
@@ -298,7 +298,7 @@ public static partial class ProgramFiles
         }
     }
 
-    [GeneratedRegex(@"\b(?:require|do)\s*\(?\s*['""](?:\./)?(?<path>[^'""]+\.p[lm])['""]|^\s*use\s+(?<module>[A-Z]\w*(?:::\w+)*)\b", RegexOptions.Multiline)]
+    [GeneratedRegex(@"\b(?:require|do)\s*\(?\s*['""](?:\./)?(?<path>[^'""]+\.p[lm])['""]|^[ \t]*use\s+(?<module>[A-Z]\w*(?:::\w+)*)\b", RegexOptions.Multiline)]
     private static partial Regex PerlRequire();
 
     /// <summary>
@@ -319,7 +319,7 @@ public static partial class ProgramFiles
         }
     }
 
-    [GeneratedRegex(@"^\s*(?:import|export|part)\s+['""](?!dart:|package:)(?<path>[^'""]+\.dart)['""]", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*(?:import|export|part)\s+['""](?!dart:|package:)(?<path>[^'""]+\.dart)['""]", RegexOptions.Multiline)]
     private static partial Regex DartImport();
 
     /// <summary>The files a Dart file imports, exports or has as a part, named from its own folder - not dart: or package: ones.</summary>
@@ -336,7 +336,7 @@ public static partial class ProgramFiles
         }
     }
 
-    [GeneratedRegex(@"^\s*\.\s+['""]?(?:\$PSScriptRoot[\\/]|\.[\\/])?(?<path>[^'""\s]+\.ps1)['""]?", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^[ \t]*\.\s+['""]?(?:\$PSScriptRoot[\\/]|\.[\\/])?(?<path>[^'""\s]+\.ps1)['""]?", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex PowerShellDotSourced();
 
     /// <summary>The scripts a PowerShell script dot-sources - . .\helpers.ps1, or . $PSScriptRoot\helpers.ps1 - named from its own folder.</summary>
@@ -575,7 +575,7 @@ public static partial class ProgramFiles
     {
         try
         {
-            return new FileInfo(file).Length > 2_000_000 ? null : File.ReadAllText(file);
+            return new FileInfo(file).Length > LocalFixes.SourceFile.LargestRead ? null : File.ReadAllText(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

@@ -1863,83 +1863,103 @@ and have no address to send anybody to.
 
 ## The pages
 
-Axiom's window has a menu down its left side - **Overview**, **Projects**, **Actions**, **Issues** and **Reports**, with
-**Settings** and **Help** at its foot - and the same bar along its top on every page: a search box, what Axiom is doing
-now, and **…**, a menu to open a file or choose a folder to analyse, export the report open as a web page, open the log
-of the last analysis or open Axiom's data folder. Every page is one click from every other. **Ctrl+K** goes to the
-search, which finds pages, programs analysed, the files of the folder last explored, actions and issues by their names;
-**Ctrl+O** opens a file to analyse, **Ctrl+R** analyses the program open again and **Ctrl+E** exports its report as a
-web page. On every page, and in the search-online window, **Up** and **Down** scroll 40 pixels a press - and, held down, 20
-more at each of Windows' key repeats, about 600 pixels a second at its usual rate - **Page Up** and **Page Down** a
-screenful, and **Home** and **End** go to the top and the bottom, wherever the focus is - after a click on the menu, or on
-nothing, as much as inside the page - except in a text box, a list, a tree or a drop-down, which keep those keys for their
-caret or their choice. Each glides there rather than jumping, unless **Animation effects** is switched off in Windows'
-settings, and stops where it is at a turn of the mouse wheel, a click or any other key.
+Axiom's window has six destinations down its left side - **Dashboard**, **Analyse**, **Findings**, **Fix Studio** and
+**History**, with **Settings** at its foot - and each feature has one home among them, reached one way. Along the top of
+every page are a search box and what Axiom is doing now, which opens **Analyse**. **Ctrl+1** to **Ctrl+6** go to the
+six destinations in that order. **Ctrl+K** goes to the search, which finds the destinations and their parts by name,
+the programs analysed, the files of the folder last explored, and findings by their words; **Ctrl+O** opens a file to
+analyse, **Ctrl+R** analyses the program open again and **Ctrl+E** exports its report as a web page. On every page, and
+in the search-online window, **Up** and **Down** scroll 40 pixels a press - and, held down, 20 more at each of Windows'
+key repeats, about 600 pixels a second at its usual rate - **Page Up** and **Page Down** a screenful, and **Home** and
+**End** go to the top and the bottom, wherever the focus is - after a click on the menu, or on nothing, as much as inside
+the page - except in a text box, a list, a tree or a drop-down, which keep those keys for their caret or their choice.
+Each glides there rather than jumping, unless **Animation effects** is switched off in Windows' settings, and stops
+where it is at a turn of the mouse wheel, a click or any other key.
 
-- **Overview** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
-  **Paste code** - beside the **Analysis mode**. Under them are the average health, the issues and the recommended
-  actions over the last analysis of each program in the history, how many programs have been analysed, and the five
-  analysed most recently. A number the history did not keep - one from a check made before this version - shows as
-  **—**, and its note says why.
+- **Dashboard** says where the programs stand: the average health, the issues and the recommended actions over the
+  last analysis of each program in the history, and how many programs have been analysed; the latest analysis - its
+  program, when it was made, its errors, warnings and suggestions and its health - with **Open its findings**; this
+  computer - its logical processors, its memory and how much of it is free now, and how a Java file read in parts would
+  be read now at the pace chosen in **Settings**; and the accuracy measured - the latest benchmark run of each dataset on
+  this computer, with its recall, its precision, its time and its date. A number the history did not keep - one from a
+  check made before this version - shows as **—**, and its note says why.
+- **Analyse** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
+  **Paste code** - beside the **Analysis mode**, and where an analysis is followed as it runs. **Progress** gives the
+  stage it has reached, Axiom's memory now and the findings so far, each second, and **Stop**; for a file read in parts,
+  also the lines taken in and the lines analysed, each with a bar of its own, how many lines a second are analysed, and
+  the time left at that speed. When it ends, **Where the time went** gives the time each stage took, and Axiom goes on to
+  **Findings**. **Input and expected output** gives the program its arguments, what is typed into it and what it should
+  print, for as many runs as are added; **What the program printed** shows its output, and **Open log** the analysis's
+  log.
 - The **analysis mode** says how far an analysis goes. **Quick** reads the code as it was saved - the logic checks and
   every analysis - and builds and runs nothing, restores no library, and says in the report that a mistake only a run
   shows was not looked for; its health leaves out what only a run finds. A program that cannot be run here - its
   compiler or its interpreter was not found, none here builds it, or it is TypeScript and its Node.js does not strip
   types - is read in Quick mode all the same, and the report says why it was not run; Standard and Deep run it, so
-  they refuse it with that reason. **Standard**,
-  Axiom's default, builds and runs the program, runs up to 6 failing inputs the analysis works out, runs up to 3 fixes
-  in a copy of the program, compares 5 and follows 3. **Deep** takes each of those steps 4 times as often - up to 24
-  failing inputs, 12 fixes run in a copy, 20 compared and 12 followed - and runs a Python program once more, in a copy,
-  with each function's calls counted, for how much each function runs, so it takes longer. The mode chosen is kept for
-  next time, as **Default analysis mode** in **Settings**; from the command line, `--depth quick|standard|deep` chooses
-  it for one analysis.
+  they refuse it with that reason. **Standard**, Axiom's default, builds and runs the program, runs up to 6 failing
+  inputs the analysis works out, runs up to 3 fixes in a copy of the program, compares 5 and follows 3. **Deep** takes
+  each of those steps 4 times as often - up to 24 failing inputs, 12 fixes run in a copy, 20 compared and 12 followed -
+  and runs a Python program once more, in a copy, with each function's calls counted, for how much each function runs,
+  so it takes longer. The mode chosen is kept for next time; from the command line, `--depth quick|standard|deep`
+  chooses it for one analysis.
 - **Clone…** takes a repository's address - one starting `https://`, as the **Code** button on GitHub shows it, a
   `git@` address, or a folder on this computer - and the folder to clone it into, your Documents unless you choose
   another. Plain `http` is refused, as what it downloads can be changed on its way, and so is every other form git takes.
   It is cloned with the `git` on this computer and your own git credentials, as `git clone` would clone it - git is never
   left waiting for a password typed at a prompt - and given 10 minutes; then its folder is analysed. **Cancel** stops it,
   and git may leave a part-cloned folder behind.
-- **Projects** lists every program in the history, the most recently analysed first, with when it was last analysed,
-  its health, issues and actions. Opening one shows its page, in two parts. **Overview** has its health, its size - its
-  own files, classes and named functions as Axiom's reader of its language reads them, and its lines that are not blank -
-  its issues and actions; its language, how it runs, the package managers found beside it, when it was last analysed, in
-  which mode, and how many analyses the history keeps of it; its top three recommended actions; and a **Code explorer** of
-  the files Axiom can analyse in its folder - build output, dependencies and caches are left out - each opening beside it
-  in a read-only viewer with its lines numbered. **Report** has the findings: the two checks, the health and what changed
-  since the last analysis, which scroll away with them, then the findings, then each further analysis in a fold. An
-  analysis, an issue or a report opened from **Reports** shows the **Report**; opening the program from anywhere else, its
-  **Overview**. A program analysed before Axiom was last opened shows what the history kept of it - its counts, never its
-  findings - and is analysed again for a full report.
-- **Actions** lists what to do to the programs analysed since Axiom was opened, the action that gives most of the health
-  score back first. An action is every finding one rule made - the same mistake wherever it is - fixed together, with the
-  findings shown to follow from one of them. Each gives its impact - an error is high, a warning medium and a suggestion
-  low - the lines its fixes change, counted from the fixes themselves, its issues, its confidence - the least sure Axiom
-  is of any of its findings - the health points fixing it would give back if nothing else changed, and how many sources
-  its fixes have. Its page says why it matters, what fixing it would improve - and what its fixes bring, each made in a
-  copy and read again, with the code that calls what they change - its evidence - the rules of Axiom's that
-  found its findings and wrote their fixes, the documentation each finding points to, and the pages **Search online for
-  its error** found - the files it touches and the steps to take. For a web page it also gives each part of the page's
-  health the action would raise, from what it is to what it would be - *Accessibility 84 → 100 (+16)*. Among the
-  sources, the W3C's pages (HTML, CSS, WCAG, WAI-ARIA), the WHATWG's HTML standard, the CSS Working Group's drafts,
-  react.dev, sass-lang.com, nodejs.org and typescriptlang.org are counted as official documentation, and MDN as a
-  reference. **Mark as done** marks it until Axiom closes; analysing the program again says whether it really is
-  done. Reliability, maintenance cost and future risk are not given, as Axiom has nothing to measure them by, and Axiom
-  does not estimate time; nor is a confidence given as a percentage, as Axiom has nothing to work one out from.
-- **Issues** lists every finding of the programs analysed since Axiom was opened, with its severity, where it is, how
-  sure Axiom is of it, and where it stands against the program's analysis before: **New**, **Still there**, **Fixed**, or
-  **Found** on a first analysis - filtered by program, severity and status.
-- **Reports** lists the analyses in the history, the last 200, with when each was made, its health, issues and actions
-  and its mode, and opens the program of any of them. **Compare analyses** sets two analyses of one program side by
-  side - what was fixed between them, what is new and what is still there - by the fingerprints the history keeps of
-  each finding, never its code. **Export** saves the report of the program open as a web page with everything in it; as
-  a PDF of its summary and each finding's cause, fix and code to change, which ends by saying what only the web page has;
-  or as JSON for another program to read. **Export the history as JSON** saves the history as Axiom keeps it.
-- **Settings** holds the default analysis mode, Learn or Fix, the time a run is given, whether a program with a window
-  runs until it is closed, restoring libraries, the theme, **Save analysis history**, the data folder and its cache, the
-  keys used to search online, and the languages this computer can run. Each choice is saved as it is made. **Reset
-  settings** puts the choices back as they were before any was made, and leaves the history, the keys and the search
-  cache as they are.
-- **Help** has the first steps, the keyboard shortcuts and answers to common questions, with a search.
+- **Findings** has the findings of the program open: a list down the left - searched by their words, filtered to
+  errors, warnings or suggestions, and with **Problems** beside **Efficiency**, the ways the program could do less work as its data grows -
+  and beside it the finding chosen in full, with **Open its fix in Fix Studio**. The drop-down at its top chooses the
+  program, or **Every program**: every finding of the programs analysed since Axiom was opened, with its severity, where
+  it is, how sure Axiom is of it, and where it stands against the program's analysis before - **New**, **Still there**,
+  **Fixed**, or **Found** on a first analysis - filtered by severity and status. Its **Program** part has the program's
+  page: its health, its size - its own files, classes and named functions as Axiom's reader of its language reads them,
+  and its lines that are not blank - and its issues and actions; its language, how it runs, the package managers found
+  beside it, when it was last analysed, in which mode, and how many analyses the history keeps of it; the syntax and
+  logic checks, its health and what was fixed since its last analysis; each further analysis in a fold; and a **Code
+  explorer** of the files Axiom can analyse in its folder - build output, dependencies and caches are left out - each
+  opening beside it in a read-only viewer with its lines numbered. A program analysed before Axiom was last opened shows
+  what the history kept of it - its counts, never its findings - and is analysed again for a full report.
+- **Fix Studio** has the fix for the finding chosen in **Findings**: the most likely fix, the code it changes as it is
+  now and after, **Apply this fix** where Axiom can make the change itself, how the fix was checked, what it assumes,
+  the other fixes considered, and **Search online** for the finding's error. Axiom changes your code only when **Apply
+  this fix** is pressed, and **Undo last fix** puts back what the last one changed. **Learn** or **Fix** chooses how much
+  each finding explains. **Recommended actions** lists what to do to the programs analysed since Axiom was opened, the
+  action that gives most of the health score back first. An action is every finding one rule made - the same mistake
+  wherever it is - fixed together, with the findings shown to follow from one of them. Each gives its impact - an error
+  is high, a warning medium and a suggestion low - the lines its fixes change, counted from the fixes themselves, its
+  issues, its confidence - the least sure Axiom is of any of its findings - the health points fixing it would give back
+  if nothing else changed, and how many sources its fixes have. Its page says why it matters, what fixing it would
+  improve - and what its fixes bring, each made in a copy and read again, with the code that calls what they change -
+  its evidence, the rules of Axiom's that found its findings and wrote their fixes, the documentation each finding points
+  to, the files it touches and the steps to take. For a web page it also gives each part of the page's health the action
+  would raise, from what it is to what it would be - *Accessibility 84 → 100 (+16)*. Among the sources, the W3C's pages
+  (HTML, CSS, WCAG, WAI-ARIA), the WHATWG's HTML standard, the CSS Working Group's drafts, react.dev, sass-lang.com,
+  nodejs.org and typescriptlang.org are counted as official documentation, and MDN as a reference. **Mark as done** marks
+  it until Axiom closes; analysing the program again says whether it really is done. Reliability, maintenance cost and
+  future risk are not given, as Axiom has nothing to measure them by, and Axiom does not estimate time; nor is a
+  confidence given as a percentage, as Axiom has nothing to work one out from.
+- **History** has three parts. **Programs** lists every program in the history, the most recently analysed first, with
+  when it was last analysed, its health, issues and actions, and opens any of them in **Findings**. **Reports** lists the
+  analyses in the history, the last 200, with when each was made, its health, issues and actions and its mode, and opens
+  the program of any of them. **Compare analyses** sets two analyses of one program side by side - what was fixed between
+  them, what is new and what is still there - by the fingerprints the history keeps of each finding, never its code.
+  **Export** saves the report of the program open as a web page with everything in it; as a PDF of its summary and each
+  finding's cause, fix and code to change, which ends by saying what only the web page has; as JSON for another program
+  to read; or, with **Copy as plain text**, to the clipboard. **Export the history as JSON** saves the history as Axiom
+  keeps it. **Benchmarks** runs a dataset whose mistakes are known - those in the repository's `benchmarks` folder, or
+  any manifest chosen - and shows its recall, its precision over reviewed findings, its fixes, its time and memory, each
+  kind of mistake found and missed, the findings no known mistake explains, and the run before it to compare with. Every
+  run is kept, as JSON and as a web page; Benchmarks, below, says how a run is scored.
+- **Settings** has two parts. **Preferences** holds the time a run is given, whether a program with a window runs until
+  it is closed, restoring libraries, the theme, what a large file's checks are given - how many run at once, the time
+  each has, the memory they share and the work the deep analysis may do - the pace a file read in parts is read at,
+  **Save analysis history**, the data folder and its cache, the keys used to search online, and the languages this
+  computer can run. Each choice is saved as it is made; the analysis mode is chosen in **Analyse**, and **Learn** or
+  **Fix** in **Fix Studio**. **Reset settings** puts the choices back as they were before any was made, and leaves the
+  history, the keys and the search cache as they are. **Help** has the first steps, the keyboard shortcuts and answers to
+  common questions, with a search.
 
 ## What each finding tells you
 
@@ -1953,7 +1973,7 @@ settings, and stops where it is at a turn of the mouse wheel, a click or any oth
 | **How it got there** | For a program that stopped on a missing value - None in Python, F# and OCaml; null, undefined, nil or undef in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl and Rust; undefined, false, none or error in Erlang; NULL in C; and $null in a PowerShell script that printed an error on it - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
 | **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
 | **Most likely fix** | What to change. Where a run traced the value a program stopped on, and the only change worked out makes the line skip that value, this is what the trace says to decide instead. |
-| **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run, it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
+| **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run - or only the call that broke the line was made again on a copy with it, not the whole program - it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
 | **How this fix was checked** | For a finding whose fix the fix engine took through its checks: the fix's status, and each stage with its mark - ✓ passed, ✗ failed, ? inconclusive, – not run - and what was done at it. See [How a fix is checked](#how-a-fix-is-checked). |
 | **What this fix assumes** | What has to be true for the fix to be right that Axiom cannot check - for a guard against dividing by 0, that 0 is what the line should give then. |
 | **Other fixes considered** | The other changes the fix engine worked out for the finding, each with its status and why. |
@@ -3705,9 +3725,12 @@ Some limits are part of how Axiom works:
   same files; the program still runs whole, and Java, C# and Go are built as their own tools build them. A C or C++ file
   is built as its Makefile or CMakeLists.txt builds it; without one, it is built with the other source files beside it
   only when its folder holds no more than 200 files and exactly one of them has a `main`, and otherwise on its own.
-- **Size.** A file of more than 2 MB is still built and run, but the logic checks do not read it and no fix is worked
-  out in it, and a note says so. There is no limit on lines: how many 2 MB holds, and how long a check of up to
-  100,000 lines took, is under How big a program can be, below.
+- **Size.** A file is read whole up to 64 MB, over a million lines of code; from 2 MB each of its logic checks has a
+  time of its own, and the report names any that ran out of it. A Java file too large to read whole on the computer
+  it is checked on is read in parts instead, every line of it, and one larger than 64 MB is not built or run. A file
+  of another language larger than 64 MB is still built and run, but the logic checks do not read it and no fix is
+  worked out in it, and a note says so. There is no limit on lines: what each size holds, how long checks of up to
+  100,000 lines took, and how a file of 2.5 million lines read in parts went, is under How big a program can be, below.
 - **Build files.** A Makefile or CMakeLists.txt is read, never run, so what it would only know by running something -
   `$(shell ...)`, `execute_process`, which CMake runs it, a package `find_package` looks for, a file a command writes while
   it builds - is not known: how the program ran names each, and a program whose files depend on one is built as if
@@ -3804,11 +3827,22 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 ### How big a program can be
 
-There is no limit on lines. What is limited is the size of one file: a file of more than 2 MB (2,097,152 bytes) -
-generated, minified or data, as a rule - is still built and run, but the logic checks do not read it and no fix is worked
-out in it, and a note says so. How many lines 2 MB holds depends on how long they are: about 60,000 lines of the
-open-source programs Axiom's checks are tried on, which average 34.6 bytes a line; 78,000 of the test programs
-written for them, at 26.7; and 40,000 of Axiom's own C#, whose lines average 51.7.
+There is no limit on lines. A file is read whole up to 64 MB (67,108,864 bytes); a larger one is data or a dump, as a
+rule. How many lines 64 MB holds depends on how long they are: about 1.9 million lines of the open-source programs
+Axiom's checks are tried on, which average 34.6 bytes a line; 2.5 million of the test programs written for them, at
+26.7; and 1.3 million of Axiom's own C#, whose lines average 51.7.
+
+A file of 2 MB or more is large. Each of its logic checks is given a time of its own - 60 seconds unless chosen in
+Settings - and they run up to 4 at once, or half the computer's logical processors when that is fewer. A check still
+reading when its time runs out is left unfinished and the report names it, so a mistake only it looks for is not taken
+as looked for. Reading a large file again for its fixes - a fix tried in a copy, a fix compared with the code it
+changes - waits until the check's own reading has finished and then takes turns, one reading at a time in the whole of
+Axiom: on the 150,000-line Java benchmark, those readings held 7.6 GB at once beside the check's own. Every reading
+still happens, only later.
+
+A Java file too large to read whole on the computer is read in parts, as *Reading a Java file in parts* says, below. A
+file of another language larger than 64 MB is still built and run, but the logic checks do not read it and no fix is
+worked out in it, and a note says so.
 
 Beyond that, a check reads the code of at most 200 of a program's files. A fix is tried in a copy of the program's
 folder, or of its source files alone when the folder holds more than 300 files or 50 MB. A folder is checked as at most
@@ -3828,11 +3862,71 @@ Release build of `axiom`, given no expected output, with nothing else running:
 
 (1) Windows' Smart App Control would not let the built program start in three tries, so no whole check was timed.
 (2) Windows would not let the built program start: the time is the build and the reading, without the run.
-(3) 2.1 MB and 2.2 MB - more than 2 MB, so the logic checks did not read them, which is why Java's took less than at
-50,000 lines, and the report said so in a note.
+(3) 2.1 MB and 2.2 MB. These were timed when Axiom read no file of more than 2 MB, so the logic checks did not read them -
+which is why Java's took less than at 50,000 lines - and the report said so in a note. Axiom now reads them, which was not
+timed.
 
 A C# program is built with `dotnet build` before it runs, which took 6 seconds of the 100-line program's check. Telling
 Axiom what the program should print adds a run for each change the search for a fix tries.
+
+### Reading a Java file in parts
+
+A Java file is read in parts when a whole reading of it would not fit in half the computer's memory, as measured: a whole
+check of the 3,402,076-byte file of 150 seeded mistakes in `benchmarks/java-mega-150k` held 2,831 MB, 873 bytes of memory
+for each byte of the file. That puts the line at 18 MB on a computer of 32 GB and 2 MB on one of 4 GB, never above 64 MB,
+and it can be chosen in Settings.
+
+The file is read once to find where to cut it - always between two members of a class, so no method is split, at about
+20,000 lines a part and never more than 4 MB of code - and to outline its classes and their fields. Then each part is
+written to a file of its own, after a line of Axiom's that declares the file's classes and fields, and is read by every
+logic check and every analysis a small file is read by, and each finding is said at the file's own line. Each part's
+findings are kept as the part ends, so a check that was stopped - or whose computer slept or restarted - goes on from the
+parts it had finished, when the file is the same, unchanged, and is cut the same way by the same build of Axiom. What the
+parts cannot show is said in the report as not followed: a call from one part to a method in another, and the call graph,
+criticality, the most relied-on functions and functions written twice across the whole file. A finding's change is
+compiled in a copy of the file, as any finding's is, when the file is 64 MB or less; in a larger file it is shown, but
+not compiled, and a change that reaches past its part is left out. What a change does to what the program does, and
+which other mistakes it takes away, are not worked out, and the report says so: each is found by reading the whole file
+again with the change made, which needs the memory reading it in parts saves. A check of the 1,500,000-line file of
+`benchmarks/java-monster-1500k` at standard depth, with the Release build, spent 569 of its 884 seconds on those
+readings, and Axiom held up to 11,781 MB; without them the same check took 408 seconds and held up to 5,605 MB, and
+found the same 536 things on the same lines. Most of what is left is the 25 string comparisons' changes, each compiled
+in a copy of the whole file one after another - 10 to 26 seconds each, 363 in all - while every other part had been
+read by 75 seconds.
+
+How many parts are read at once is the pace chosen in Settings:
+
+| Pace | Parts at once |
+|---|---|
+| Automatic | as many as fit in half the memory free when the check starts, once 1 GB or 15% of all the memory - whichever is more - is left for everything else; and no more than one fewer than the logical processors |
+| Eco | one at a time: the least memory and processor time, and the longest |
+| Balanced | as Automatic, but no more than half of one fewer than the logical processors |
+| Performance | as Automatic, in three quarters of the free memory rather than half |
+| Custom | the parts at once and the lines in a part chosen in Settings, whatever the memory |
+
+What a part needs was measured with Axiom's Debug build, for parts of 20,000 lines of the billion-line file's workload
+classes. One part at a time: 387 MB for Axiom - it finished within a .NET heap limit of 320 MB, and held 67 MB besides
+its heap - and 331 MB for a run of Java's parser, which reads four parts at a time. Each part at once past the first:
+107 MB for Axiom, and a quarter of a parser run. When not even one part of the chosen size fits in the memory free, the
+parts are cut to a quarter of the lines, and the report says so, as a smaller part follows fewer of the calls between
+its methods.
+
+How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
+check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop
+with a Ryzen 9 270 and 16 logical processors:
+
+| Parts at once | Time | Axiom's processor time | Axiom's peak working set |
+|---|---|---|---|
+| 1 | 210 s | 168 s | 747 MB |
+| 2 | 148 s | 182 s | 782 MB |
+| 4 | 120 s | 211 s | 851 MB |
+| 6 | 115 s | 207 s | 853 MB |
+| 8 | 81 s | 271 s | 893 MB |
+| 12 | 80 s | 358 s | 1,131 MB |
+
+Java's parser runs as processes of its own, four parts to a run, so its memory and time are not in the last two
+columns. On another computer the times will differ; the pace in Settings works out the parts at once from that
+computer's memory and processors, not from these figures.
 
 ### On an older computer
 
@@ -3961,6 +4055,99 @@ On this computer the tests outside the live classes at that commit - 126,721 cas
 few that fail here are tests whose built programs Windows' Smart App Control would not start, which a run on GitHub,
 with no Smart App Control, passes.
 
+## Benchmarks
+
+A benchmark measures how accurately Axiom finds mistakes that are already known. Reporting something near a mistake
+is not the same as finding it, so each finding is paired with a known mistake only by rules set down before the run,
+and everything left over is counted apart.
+
+**A dataset** is a folder with a `manifest.json`: the programs to check and the depth to check them at, an answer key
+(a CSV of each known mistake's id, file, line, kind, severity and, where known, the code put there), and a family for
+each kind of mistake. A family names the checks whose findings count as finding that kind - the answer key's "division
+by zero" counts `analysis-division-by-zero` and nothing else - and how sure anyone can be of it: **Provable** (the
+mistake happens on every run, such as a division by a zero), **ContractDependent** (it is a mistake only against what
+the code is meant to do, such as a best score that starts at 0) or **Heuristic** (a pattern that is usually a mistake,
+such as comparing two strings with `==` in Java). A kind of mistake no check looks for has a family with no checks, so
+it can only be missed or found by place. A dataset can instead be **pairs** - each program wrong and corrected, the
+first line that differs taken as its mistake - or **mutations**: correct programs changed one operator at a time, each
+change kept only when the changed program prints something different or ends differently, which Axiom runs to see.
+
+**A run** copies the programs into a folder of its own, never changing the dataset; the answer key and any corrected
+versions are not copied, so nothing checked can read them. A file the manifest renames - the 150,000-line Java file
+was downloaded as `Download AxiomMegaStressTest.java`, and Java needs a public class in a file of its own name - is
+renamed in the copy and the rename is recorded as a setup step, not as a mistake. Before the run, the answer key is
+checked against the programs: each mistake whose code it gives has to be on the line it gives, or the run says which
+are not. Each program is then checked as any program is, with the depth and large-file budget given, searching nothing
+online.
+
+**Pairing.** A finding can be paired with a known mistake in the same file within the dataset's line tolerance (2
+lines unless the manifest says otherwise). First, a finding alone on a mistake's own line, of a check its family
+counts, is paired; the rest are paired so the total weight is the most it can be - the Hungarian method, on each group
+of findings and mistakes that could be paired - where a check the family counts weighs more than one it does not, and a
+nearer line more than a farther one. Each pairing is **Exact** (the family's check, on the line), **Nearby** (the
+family's check, within the tolerance) or **PlaceOnly** (another check, at the place). A finding left over is a
+**duplicate** when it is the family's check beside a mistake already paired; otherwise it takes the verdict a person
+gave it in the manifest; otherwise it is a **false positive** on a dataset of programs known to be correct, and
+**needs review** anywhere else, because the answer key may simply not list a real mistake it found.
+
+**What is counted.** Recall is the share of known mistakes found - Exact or Nearby; finding by place only is counted
+apart as a looser recall. Precision is worked out only over findings someone has decided about: paired findings and
+reviewed or known-false findings, never those needing review; the least precision, which takes every finding needing
+review to be wrong, is given beside it. F1 is worked out from those two. Also counted: how many were found on the exact
+line, the mean distance in lines, and each of these by severity, by kind, by family class and by category. The fixes
+are counted apart, never folded into one percentage: how many mistakes found came with a fix, and of what status, and -
+for up to the number the manifest asks for - each fix applied in a copy that is checked again, to see whether the
+finding went and what new findings came. The recommended actions are counted apart too: an action can group many
+findings, so 7 actions for 52 findings is never 7 mistakes found; how many known mistakes the actions cover, how many
+actions mix kinds and how many mistakes are split over more than one action are counted instead.
+
+**Kept and compared.** A run is saved in Axiom's data folder, under `benchmarks`, as JSON - every finding, every
+pairing and why, the computer, the toolchains, the depth, the budget, the time and the most memory Axiom's own process
+held - and as a web page. It is compared with the last run of the same dataset with the same answer key: recall and
+precision then and now, and which mistakes are found now that were not, and missed now that were found. A manifest can
+set a **gate** - the least recall, the least precision, the most false positives, the most seconds, the most recall may
+fall from the run before - and a run held to it fails when any is not met.
+
+**Running one.** The **Benchmarks** page runs any dataset found beside Axiom, or any manifest chosen. From the command
+line:
+
+```
+axiom --benchmark benchmarks/seeded-multi-language/manifest.json --gate
+```
+
+`--out` chooses where the results go, `--compare` names a run to compare with, `--depth` sets the depth and
+`--dataset-root` says where a dataset kept outside the repository is, such as QuixBugs; `--progress` says what each
+program's check is doing as it goes. The exit code is 1 when a gate was not met and 2 when the benchmark could not
+run. On GitHub, the `benchmark` workflow runs chosen datasets by hand, held to their gates, and keeps the results; it
+runs on no schedule.
+
+**Not reading the answers.** A test, `NoCheckNamesADatasetOrHoldsItsSeededCode`, searches every file of Axiom's code
+outside the benchmark code itself, leaving out comments, for each dataset file's name and each piece of seeded code of
+24 characters or more that an answer key gives, and fails if it finds one: a mistake has to be found by reading the
+code, as anyone's would be. Running a dataset also never changes its programs or its tests.
+
+The datasets in `benchmarks`, each run on 2026-12-21 on a Windows 11 laptop unless its row gives another day:
+
+| Dataset | What it is | Result |
+|---|---|---|
+| `seeded-multi-language` | 17 mistakes written into 5 short programs - Python, Java, JavaScript, C#, C - each line checked against the code | 10 found (58.8%), all on their exact line; no false positives; 6 of 6 fixes rechecked made their finding go with nothing new |
+| `clean` | 5 correct programs in the same languages | no findings |
+| `adversarial` | 3 correct programs written to look like common mistakes | no findings; the first run found one, a loop said it could run forever when its middle was worked out with `>>> 1`, which Axiom did not then reason about, and that is fixed |
+| `mutation` | `clean`'s Python and JavaScript programs changed one operator at a time | 5 changes printed something different and were kept, 9 printed the same and were not used; 1 of the 5 found (20%) |
+| `java-mega-150k` | the 150,000-line Java file with its 150 known mistakes, run on 2026-12-23 | 60 found (40%), each on its line: all 10 of each of division by zero, an index past the end, a null used, text read as a number when it is not one, a total replaced each time, and strings compared with `==`; none of the 50 others a check is named for - a value compared with itself, a whole-number division kept as a decimal, a binary search's bounds, a string's `trim()` thrown away, an `\|\|` always true - nor of the 40 no check is named for; 1 finding to review, a class too big, and no false positives; 10 came with a fix, the string comparisons; 99 s and 1,705 MB at standard depth, with the Release build |
+| `java-monster-1500k` | a 1,500,000-line Java file with 600 known mistakes, 25 of each of 24 kinds, kept compressed and unpacked for the run; run on 2026-12-25 | 225 found (37.5%), each on its line: all 25 of each of division by zero, a remainder by zero, an index past the end of an array, an index past the end of a list, a null used, text read as a number when it is not one, a total replaced each time, strings compared with `==`, and a branch that can never run; none of the other 375, of 15 kinds; 311 findings to review - each of its 311 classes of 250 methods or more, which the answer key does not list - and no false positives; 25 came with a fix, the string comparisons; read in 75 parts, 372 s and 5,415 MB at standard depth, with the Release build (999 s and 12,850 MB on 2026-12-23, before reading a file in parts stopped reading it whole again for each fix) |
+| `java-behemoth-1b` | a 1,000,000,000-line Java file of 31,223,997,057 bytes with 100,000 known mistakes, 5,000 of each of 20 kinds, all in its first 3,300,025 lines; too large for the repository, so it is read from the folder `--dataset-root` names | the whole file not run as a benchmark yet. Its first 100 MB - those 3,300,025 lines, with every one of the 100,000 - was run on 2026-12-25 with a manifest of its own: 45,000 found (45%), each on its line: all 5,000 of each of division by zero, a remainder by zero, an index past the end, a null used, text read as a number when it is not one, a total replaced each time, an always-true test, a branch that can never run, and strings compared with `==`; none of the other 55,000, of 11 kinds; 1 finding to review, a class too big, and no false positives; 5,000 came with a fix, the string comparisons; read in 165 parts, not built or run as it is over 64 MB, 133 s and 1,524 MB at standard depth, with the Release build |
+| `quixbugs-python` | QuixBugs' 40 Python programs, wrong and corrected; needs `--dataset-root` | not run as a benchmark yet; the fix engine's QuixBugs results are under How a fix is checked |
+
+The small datasets' gates - `seeded-multi-language` at least 58% recall and no false positives, `clean` and
+`adversarial` no false positives - are also held by the test suite on every run of the tests. The 7 mistakes
+`seeded-multi-language` misses are Python's `exam_marks[len(exam_marks)]` and `found.upper()` on a value that can be `None`,
+Java's integer division and an `||` that is always true, JavaScript's numbers joined as text, and C's loop past the
+end and division by zero.
+
+Not measured: whether a finding names the same expression or symbol as the known mistake (pairing goes by file, line
+and check), mistakes that cross from one language into another, and real-world programs beyond QuixBugs.
+
 ## Searching online
 
 **Search online** on a finding looks the error up on GitHub Issues and Stack Overflow, and in the official documentation
@@ -4025,7 +4212,10 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--html` | A file to save the whole report in as a web page as well, as **Save report…** saves it. |
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
-| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - your Settings choice otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here, or TypeScript whose Node.js does not strip types, is still read. |
+| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - the mode last chosen on the Analyse page otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here, or TypeScript whose Node.js does not strip types, is still read. |
+| `--progress` | Says what the check is doing as it goes, on standard error - for a file read in parts, how many parts and lines are done and about how long is left at the speed so far - each part of the check at most once every 5 seconds, with the time since the check started. Takes no value. |
+| `--profile` | Says where the check's time and memory went, on standard error as `profile:` lines: the time each stage took in all (building and running, reading the code - and inside it the logic checks, following values, and for a file read in parts each of its stages, from planning the parts to Java's parser and reporting findings - trying fixes, precise fixes), how many times it ran and its longest run; then the processor time Axiom's own process used and its share of the computer's, the most memory it held (sampled twice a second), what it allocated, its garbage collections and their pauses, and what it read from and wrote to disk. Stages that ran side by side are each counted in full. The programs Axiom started - compilers, Java's parser, the program itself - are processes of their own and are not counted. Takes no value. |
+| `--trace <file>` | Writes each stage's every start and end to the file as the check runs - one line each, never held in memory - as trace-event JSON, which [Perfetto](https://ui.perfetto.dev) and Chrome's about:tracing open, each part of a file read in parts on the thread it ran on. Also prints the `--profile` lines. |
 | `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
 
 At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only

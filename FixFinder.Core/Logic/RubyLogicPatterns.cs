@@ -128,7 +128,7 @@ public static partial class RubyLogicPatterns
     {
         if (Regex.IsMatch(value, @"\.(?:length|size|count)$")) return true;
 
-        var given = Regex.Matches(code, $@"^\s*{Regex.Escape(value)}\s*=(?!=)\s*(?<value>[^\n#]+)", RegexOptions.Multiline)
+        var given = Regex.Matches(code, $@"^[ \t]*{Regex.Escape(value)}\s*=(?!=)\s*(?<value>[^\n#]+)", RegexOptions.Multiline)
             .Select(made => made.Groups["value"].Value.Trim())
             .ToList();
 

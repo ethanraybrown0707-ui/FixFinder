@@ -46,9 +46,19 @@ internal static class LogicLines
     [ThreadStatic]
     private static (IReadOnlyList<string> Lines, Syntax Syntax, Backticks Backticks, IReadOnlyList<string> Masked)? _maskedLast;
 
+    /// <summary>
+    /// The lines of files as read, each with its lines blanked for each way of reading them: lines nothing can change are
+    /// blanked once for every check on every thread - a large file's checks run several at a time.
+    /// </summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<SourceFile.ReadLines,
+        System.Collections.Concurrent.ConcurrentDictionary<(Syntax, Backticks), IReadOnlyList<string>>> MaskedRead = new();
+
     /// <summary>The lines with their text and comments blanked, worked out once for all the checks that read them in turn.</summary>
     public static IReadOnlyList<string> Masked(IReadOnlyList<string> lines, Syntax syntax, Backticks backticks)
     {
+        if (lines is SourceFile.ReadLines read)
+            return MaskedRead.GetOrCreateValue(read).GetOrAdd((syntax, backticks), way => CodeText.MaskAll(read, way.Item1, way.Item2));
+
         if (_maskedLast is { } last && ReferenceEquals(last.Lines, lines) && last.Syntax == syntax && last.Backticks == backticks) return last.Masked;
 
         var masked = CodeText.MaskAll(lines, syntax, backticks);

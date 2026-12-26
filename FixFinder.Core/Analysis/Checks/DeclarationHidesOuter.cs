@@ -241,7 +241,9 @@ internal static class DeclarationHidesOuter
                 .ToList();
             if (positions.Count == 0 || call.CalleeName is { } callee && TakesValuesOnly.Contains(callee)) return false;
 
-            var own = program.AllFunctions.Where(candidate => candidate.Name == call.CalleeName && candidate.Parameters.Count == call.Arguments.Count).ToList();
+            var own = call.CalleeName is { } calledName
+                ? FunctionIndex.Named(program, calledName).Where(candidate => candidate.Parameters.Count == call.Arguments.Count).ToList()
+                : [];
             return own.Count == 0 || own.Any(candidate => positions.Any(position => candidate.Parameters[position].ByReference));
         });
 

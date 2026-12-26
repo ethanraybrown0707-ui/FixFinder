@@ -66,7 +66,7 @@ public sealed class PatchPlanner
 {
     private const int SearchRadius = 200;
 
-    private const int MaximumFileBytes = 2 * 1024 * 1024;
+    private const int MaximumFileBytes = (int)LocalFixes.SourceFile.LargestRead;
 
     private const int BinarySniffBytes = 8 * 1024;
 

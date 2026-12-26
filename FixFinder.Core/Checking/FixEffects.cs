@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.ResourceBudgets;
 using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.LocalFixes;
@@ -72,10 +73,15 @@ public static class FixEffects
     /// analyses. Null when the copy could not be made.
     /// </summary>
     /// <param name="readProgram">Reads files with their own language's parser; null when that language cannot be read.</param>
-    public static async Task<CodeReading?> ReadAsync(
-        SourceFile source, IReadOnlyList<string> lines, Func<IReadOnlyList<string>, Task<IrProgram>?> readProgram, CancellationToken cancellationToken)
+    /// <param name="notBefore">
+    /// For a large file, what has to finish before it is read - the check's own reading of the program - so the two are
+    /// never held at once; a large file is also read only in its turn, <see cref="LargeFileTurns"/>.
+    /// </param>
+    public static async Task<CodeReading?> ReadAsync(SourceFile source, IReadOnlyList<string> lines, Func<IReadOnlyList<string>, Task<IrProgram>?> readProgram,
+        CancellationToken cancellationToken, Task? notBefore = null)
     {
         var folder = Path.Combine(Root, Guid.NewGuid().ToString("N")[..12]);
+        using var largeFileTurn = source.IsLarge ? await LargeFileTurns.TakeAsync(notBefore, cancellationToken) : null;
 
         try
         {

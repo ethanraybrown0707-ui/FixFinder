@@ -57,7 +57,13 @@ public sealed record AnalysisFinding(
 /// <summary>The program's own lines, for quoting the exact code a finding is about.</summary>
 public sealed class SourceText
 {
-    private readonly Dictionary<string, string[]> _lines = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, IReadOnlyList<string>> _lines = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Gives the lines of a file that are to be read in place of the file itself - a part's own lines, at their numbers in a
+    /// file too large to read whole.
+    /// </summary>
+    public void Hold(string file, IReadOnlyList<string> lines) => _lines[file] = lines;
 
     public string Of(SourceSpan span)
     {
@@ -76,12 +82,15 @@ public sealed class SourceText
         return number >= 1 && number <= lines.Count ? lines[number - 1] : null;
     }
 
-    /// <summary>Every line of the file, or none when it cannot be read.</summary>
+    /// <summary>
+    /// Every line of the file, or none when it cannot be read - nor when it is larger than Axiom reads whole, which is read in
+    /// parts, each given here by <see cref="Hold"/>.
+    /// </summary>
     public IReadOnlyList<string> Lines(string file)
     {
         if (!_lines.TryGetValue(file, out var lines))
         {
-            try { lines = File.ReadAllLines(file); }
+            try { lines = new FileInfo(file).Length > LocalFixes.SourceFile.LargestRead ? [] : File.ReadAllLines(file); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { lines = []; }
             _lines[file] = lines;
         }

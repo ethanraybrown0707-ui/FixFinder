@@ -36,10 +36,10 @@ public static partial class AbstractChecks
     {
         var findings = new List<AnalysisFinding>();
         var keys = cache is null ? null : AnalysisCache.KeysFor(program, source);
-        var checking = System.Diagnostics.Stopwatch.StartNew();
         following ??= new PathFollowing();
         var targets = new CallTargets(program);
         var effects = new Effects(program, targets);
+        var leftAlone = new ArgumentsLeftAlone(program, targets);
         var ownTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal);
         var summaries = new Dictionary<IrFunction, AbstractValue>(ReferenceEqualityComparer.Instance);
         var promises = new Dictionary<IrFunction, Promise>(ReferenceEqualityComparer.Instance);
@@ -72,6 +72,7 @@ public static partial class AbstractChecks
                 CallReturns = call => targets.Resolve(call, function, locals) is { Overridable: false } target && summaries.TryGetValue(target.Function, out var returned)
                     ? returned
                     : null,
+                LeavesArgumentAlone = (call, position) => leftAlone.LeavesAlone(call, position, function, locals),
             };
             return (Function: function, Evaluator: evaluator, Graph: CfgBuilder.Build(function));
         }).ToList();
@@ -98,21 +99,38 @@ public static partial class AbstractChecks
         var (reused, analysed) = (0, 0);
         following.Functions = functions.Count;
 
+        // First every function is read on its own, by abstract interpretation and the checks of one function - work that
+        // grows with the code and has no limit - and only then are paths followed, function by function, while the solver's
+        // work lasts: those with a mistake to settle first, then those with a step that can fail - a division, a call, a
+        // look-up - and those with neither last. When the work does not run out, as in any course program, every function is
+        // followed whatever the order; when it does, as in a file of thousands of functions, it is spent where it can settle
+        // something rather than on whichever functions come first.
+        var toFollow = new List<(IrFunction Function, Evaluator Evaluator, ControlFlowGraph Graph, List<AnalysisFinding>? Local, IReadOnlyList<AnalysisFinding>? Kept)>();
         foreach (var (function, evaluator, graph) in functions)
         {
-            var canRefine = following.CanFollow(checking.Elapsed);
-            if (keys is not null && cache!.TryGet(keys[function], canRefine, out var before, out var refinedBefore))
+            following.ThrowIfStopped();
+            if (keys is not null && cache!.TryGet(keys[function], canRefine: true, out var before, out _))
             {
                 findings.AddRange(before);
-                if (!refinedBefore) following.NotFollowed(checking.Elapsed);
+                following.FollowedBefore++;
                 reused++;
                 continue;
             }
 
-            if (!canRefine) following.NotFollowed(checking.Elapsed);
+            // Findings kept from a check that could not follow this function's paths are used again unless its paths can be
+            // followed now; working them out again would give the same.
+            if (keys is not null && cache!.TryGet(keys[function], canRefine: false, out var keptUnfollowed, out _))
+            {
+                toFollow.Add((function, evaluator, graph, null, keptUnfollowed));
+                continue;
+            }
 
+            toFollow.Add((function, evaluator, graph, LocalFindings(function, evaluator, graph), null));
+        }
+
+        List<AnalysisFinding> LocalFindings(IrFunction function, Evaluator evaluator, ControlFlowGraph graph)
+        {
             var fixpoint = Fixpoint.Run(graph, evaluator, StartOf(function, evaluator));
-
             var local = new List<AnalysisFinding>();
             new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf)
             {
@@ -120,8 +138,25 @@ public static partial class AbstractChecks
                 FollowedThoughDecorated = declared.OnlyContractDecorators,
                 Openers = openers,
             }.Run();
+            return local;
+        }
 
-            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source, following) : local;
+        following.StartFollowing(toFollow.Count(each => FollowingCanSettle(each.Function, each.Local ?? each.Kept!)));
+        foreach (var (function, evaluator, graph, local, kept) in toFollow.OrderBy(each => FollowingOrder(each.Function, each.Local ?? each.Kept!)))
+        {
+            following.ThrowIfStopped();
+            var canRefine = following.CanFollow();
+            if (!canRefine) following.NotFollowed();
+            if (!canRefine && kept is not null)
+            {
+                findings.AddRange(kept);
+                reused++;
+                continue;
+            }
+
+            var read = local ?? LocalFindings(function, evaluator, graph);
+            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, read, source, following) : read;
+            if (canRefine) following.Followed(FollowingCanSettle(function, read));
             var uncaught = CaughtFailures.Uncaught(refined, function, program, evaluator.DeclaredTypes).ToList();
 
             var found = WithSlices(graph, uncaught).Select(finding => finding with { Function = function.FullName }).ToList();
@@ -171,6 +206,30 @@ public static partial class AbstractChecks
             .ToList();
     }
 
+    /// <summary>
+    /// The order functions' paths are followed in: 0 for one with a mistake following its paths can settle - a division,
+    /// a missing value, a look-up past the end or an empty list it may have - 1 for one with a step that can fail, 2 for one
+    /// with neither, whose paths can settle nothing; each in the order the program has them.
+    /// </summary>
+    private static int FollowingOrder(IrFunction function, IReadOnlyList<AnalysisFinding> found) =>
+        found.Any(finding => SymbolicChecks.CanSettle(finding.CheckId)) ? 0 : MayFailSomewhere(function) ? 1 : 2;
+
+    /// <summary>Whether following a function's paths could settle or find anything: it has a mistake to settle or a step that can fail.</summary>
+    private static bool FollowingCanSettle(IrFunction function, IReadOnlyList<AnalysisFinding> found) => FollowingOrder(function, found) < 2;
+
+    /// <summary>
+    /// Whether a function has a step that can fail whatever its values: a division or remainder, a look-up by index or key,
+    /// a member of something that may be missing, a call, or a missing value written out.
+    /// </summary>
+    private static bool MayFailSomewhere(IrFunction function) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).Any(expression => expression switch
+        {
+            Binary { Operator: BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo } => true,
+            ElementAccess or Member or Call or NewObject => true,
+            Literal { Kind: LiteralKind.Null } => true,
+            _ => false,
+        });
+
     /// <summary>How many calls to one function are followed into it before its division is left as found; more is not a course program's.</summary>
     private const int MostCallsFollowed = 20;
 
@@ -217,6 +276,7 @@ public static partial class AbstractChecks
                 Escaping = Scopes.Escaping(function, changingNothing),
                 Locals = evaluator.Locals,
                 CallReturns = evaluator.CallReturns,
+                LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
                 DeclaredTypes = evaluator.DeclaredTypes,
                 OwnTypes = evaluator.OwnTypes,
                 References = evaluator.References,

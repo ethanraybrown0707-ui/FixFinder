@@ -5,7 +5,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
             <StackPanel Margin="0,0,0,14">
-                <TextBlock Text="Help" Style="{StaticResource PageTitle}"/>
                 <TextBlock Style="{StaticResource PageSubtitle}" Text="How to use Axiom, and how it works out what it says."/>
             </StackPanel>
 
@@ -31,7 +30,7 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <!-- Each step goes to the page it is done on. -->
+                    <!-- Each step goes to the view it is done in. -->
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <TextBlock Text="Getting started" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
@@ -45,7 +44,7 @@
                                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Border>
                                             <StackPanel>
-                                                <Button Content="{Binding Title}" Tag="{Binding Page}" Style="{StaticResource LinkButton}" FontWeight="SemiBold"
+                                                <Button Content="{Binding Title}" Tag="{Binding Place}" Style="{StaticResource LinkButton}" FontWeight="SemiBold"
                                                         HorizontalAlignment="Left" Click="Step_Click"
                                                         AutomationProperties.Name="{Binding Title}"/>
                                                 <TextBlock Text="{Binding Said}" Style="{StaticResource Hint}" Margin="0,2,0,0"/>

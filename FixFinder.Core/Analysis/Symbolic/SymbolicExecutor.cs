@@ -117,6 +117,12 @@ public sealed partial class SymbolicExecutor
     /// <summary>Whether a call runs one of the program's own functions whose summary says it can return null.</summary>
     public Func<Call, bool>? MayReturnNull { get; init; }
 
+    /// <summary>
+    /// Whether a call certainly leaves the collection given as its argument at a place as it was - a call to one of the
+    /// program's own functions that only looks at it - so its length is still the one the path knows.
+    /// </summary>
+    public Func<Call, int, bool>? LeavesArgumentAlone { get; init; }
+
     /// <summary>Whether to keep how every path ends, for comparing two versions of a function.</summary>
     public bool KeepEnds { get; init; }
 
@@ -155,6 +161,12 @@ public sealed partial class SymbolicExecutor
         public ImmutableDictionary<int, int> Visits = ImmutableDictionary<int, int>.Empty;
         public ImmutableDictionary<int, int> Limits = ImmutableDictionary<int, int>.Empty;
         public ImmutableDictionary<Expr, bool> Choices = NoChoices;
+
+        /// <summary>
+        /// The symbols the run of this instruction that met an undecided test made, in order: run again with the test
+        /// decided, the instruction is given the same ones back, so the choice is about what the run goes on to use.
+        /// </summary>
+        public ImmutableList<int> SymbolsMadeBefore = [];
         public ImmutableList<string> Facts = [];
         public ImmutableList<string> NullParameters = [];
         public ImmutableList<string> NotNullParameters = [];
@@ -348,13 +360,14 @@ public sealed partial class SymbolicExecutor
                 }
 
                 var work = path.Copy();
+                _symbols.StartRun(path.SymbolsMadeBefore);
                 try
                 {
                     Execute(block.Instructions[path.Instruction], work);
                 }
                 catch (ChoiceNeeded choice)
                 {
-                    Fork(path, choice);
+                    Fork(path, choice, work);
                     return;
                 }
                 catch (PathEnded)
@@ -364,17 +377,18 @@ public sealed partial class SymbolicExecutor
 
                 path = work;
                 path.Instruction++;
-                path.Choices = NoChoices;
+                FinishRun(path);
             }
 
             var next = path.Copy();
+            _symbols.StartRun(path.SymbolsMadeBefore);
             try
             {
                 switch (block.Terminator)
                 {
                     case Jump jump:
                         if (!Enter(next, block.Id, jump.Target)) return;
-                        next.Choices = NoChoices;
+                        FinishRun(next);
                         path = next;
                         continue;
 
@@ -401,7 +415,7 @@ public sealed partial class SymbolicExecutor
                         foreach (var handler in block.ExceptionTargets)
                         {
                             var caught = next.Copy();
-                            caught.Choices = NoChoices;
+                            FinishRun(caught);
                             if (Enter(caught, block.Id, handler)) _pending.Push(caught);
                         }
                         return;
@@ -412,7 +426,7 @@ public sealed partial class SymbolicExecutor
             }
             catch (ChoiceNeeded choice)
             {
-                Fork(path, choice);
+                Fork(path, choice, next);
                 return;
             }
             catch (PathEnded)
@@ -422,11 +436,23 @@ public sealed partial class SymbolicExecutor
         }
     }
 
-    /// <summary>Runs the instruction again once for each way the condition can go, remembering the choice.</summary>
-    private void Fork(Path path, ChoiceNeeded choice)
+    /// <summary>
+    /// Runs the instruction again once for each way the condition can go, remembering the choice. The run that met the
+    /// test may have made symbols on the way - the length of a list it measured for the first time - and the condition
+    /// can be about them: the run again is given the same symbols back, and what the run that made them knew of them -
+    /// that a length is never below 0 - holds from the start, so a way the condition can go only with a negative length
+    /// is never taken.
+    /// </summary>
+    private void Fork(Path path, ChoiceNeeded choice, Path attempt)
     {
         var item = Unfollowed(choice.Test ?? choice.At, choice.Condition, path);
         if (KeepsProofs && Undecides(choice.Condition)) path.UnfollowedTest ??= Quote(choice.Test ?? choice.At);
+
+        var madeByAttempt = _symbols.GivenThisRun;
+        var madeIds = madeByAttempt.ToHashSet();
+        var knownOfMade = attempt.Constraints
+            .Where(constraint => constraint.Term.Symbols.Any(madeIds.Contains) && !path.Constraints.Contains(constraint))
+            .ToList();
 
         foreach (var holds in new[] { false, true })
         {
@@ -437,11 +463,26 @@ public sealed partial class SymbolicExecutor
             {
                 var forked = path.Copy();
                 forked.Choices = forked.Choices.SetItem(choice.At, holds);
+                forked.SymbolsMadeBefore = [.. madeByAttempt];
+                forked.Constraints = forked.Constraints.AddRange(knownOfMade);
                 if (item is { } went) forked.Unfollowed = forked.Unfollowed.Add(went.Taken(holds));
                 if (cases is null) forked.Approximated = true;
                 if (Constrain(forked, @case, decided: true)) _pending.Push(forked);
             }
         }
+    }
+
+    /// <summary>
+    /// An instruction has run to its end: its choices are done with, nothing is left to give again, and what the runs
+    /// again repeated of what the first run knew - a length never below 0 - is kept once.
+    /// </summary>
+    private static void FinishRun(Path path)
+    {
+        path.Choices = NoChoices;
+        if (path.SymbolsMadeBefore.IsEmpty) return;
+
+        path.SymbolsMadeBefore = [];
+        path.Constraints = ImmutableList.CreateRange(path.Constraints.Distinct());
     }
 
     /// <summary>
@@ -603,7 +644,7 @@ public sealed partial class SymbolicExecutor
         foreach (var @case in cases ?? [[]])
         {
             var next = path.Copy();
-            next.Choices = NoChoices;
+            FinishRun(next);
             if (unfollowed is not null) next.Unfollowed = next.Unfollowed.Add(unfollowed);
             if (cases is null) next.Approximated = true;
             if (loopDecides) next.ThroughLoop = true;

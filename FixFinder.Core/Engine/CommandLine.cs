@@ -48,11 +48,33 @@ public static class CommandLine
           --depth quick|standard|deep quick reads the code without building or running it;
                                       deep runs 4 times as many failing inputs and fixes as
                                       standard (default: your setting, else standard)
+          --progress                  say what the check is doing as it goes, at most once
+                                      every 5 seconds for each part of the check, with the
+                                      time since it started
+          --profile                   say where the check's time and memory went, stage by
+                                      stage, as measured while it ran
+          --trace <file>              write each stage's every start and end to a file as
+                                      the check runs, for Perfetto or about:tracing
 
         usage: axiom --fix-rules
 
           lists the rules Axiom works fixes out with: how many read each language and
           each kind of mistake, and the fix engine's own rules with what each answers
+
+        usage: axiom --benchmark <manifest.json> [options]
+
+          checks a benchmark dataset's programs in a copy, pairs the findings with its
+          answer key, and writes the precision, recall, fixes and timing as JSON and
+          as a web page
+          --out <folder>              where the results go (default: Axiom's data folder)
+          --compare <result.json>     a run to compare with (default: the last one of the
+                                      same dataset in the folder)
+          --gate                      hold the run to the manifest's gate: exit code 1
+                                      when it fails
+          --dataset-root <folder>     where a dataset outside the repository is
+          --depth quick|standard|deep in place of the manifest's depth
+          --progress                  say what each program's check is doing as it goes,
+                                      as a check's --progress does
 
         At standard or deep, the program is compiled and run, exactly as the Axiom window does it.
         Exit code: 0 nothing wrong, 1 at least one error, 2 it could not be checked.
@@ -66,6 +88,8 @@ public static class CommandLine
             foreach (var line in FixRulesSaid()) await output.WriteLineAsync(line);
             return NothingWrong;
         }
+
+        if (args.Count >= 1 && args[0] == "--benchmark") return await BenchmarkAsync(args, output, errors, cancellationToken);
 
         if (Read(args) is not { } asked)
         {
@@ -128,7 +152,11 @@ public static class CommandLine
             Expected = expected is { IsEmpty: false } ? expected : null,
             NotesFirst = libraries is null ? [] : [libraries],
             Limits = CheckLimits.For(depth),
+            LargeFiles = Preferences.Load().LargeFiles,
+            TraceFile = asked.TraceFile,
         };
+
+        if (asked.ShowProgress) SayProgress(checker, errors);
 
         // A quick check reads the code as it was saved, and builds and runs nothing.
         var report = depth == CheckDepth.Quick
@@ -176,6 +204,8 @@ public static class CommandLine
         await errors.WriteLineAsync($"syntax: {report.SyntaxSummary}");
         await errors.WriteLineAsync($"logic:  {report.LogicSummary}");
         await errors.WriteLineAsync($"health: {Reporting.HealthScore.Of(report.Findings, asked.File).Said}");
+        if (report.Profile is { } profile && (asked.ShowProfile || profile.TraceFile is not null))
+            foreach (var said in profile.Said()) await errors.WriteLineAsync($"profile: {said}");
 
         if (asked.HtmlReport is { } html && !await SaveReportAsync(html, asked, launch, report, errors)) return CouldNotCheck;
 
@@ -244,6 +274,83 @@ public static class CommandLine
     }
 
     /// <summary>
+    /// Runs a benchmark dataset: exit code 0 when it ran - and met its gate, when held to one - 1 when the gate failed, and 2
+    /// when it could not run.
+    /// </summary>
+    private static async Task<int> BenchmarkAsync(IReadOnlyList<string> args, TextWriter output, TextWriter errors, CancellationToken cancellationToken)
+    {
+        string? manifestPath = null, outFolder = null, comparePath = null, datasetRoot = null;
+        CheckDepth? depth = null;
+        var holdToGate = false;
+        var showProgress = false;
+        for (var index = 1; index < args.Count; index++)
+        {
+            string? Value() => index + 1 < args.Count ? args[++index] : null;
+            switch (args[index])
+            {
+                case "--out": outFolder = Value(); break;
+                case "--compare": comparePath = Value(); break;
+                case "--dataset-root": datasetRoot = Value(); break;
+                case "--gate": holdToGate = true; break;
+                case "--progress": showProgress = true; break;
+                case "--depth":
+                    var named = Value();
+                    if (!Enum.TryParse<CheckDepth>(named, ignoreCase: true, out var chosen) || !Enum.IsDefined(chosen))
+                    {
+                        await errors.WriteLineAsync($"axiom: --depth takes quick, standard or deep, not {named}");
+                        return CouldNotCheck;
+                    }
+
+                    depth = chosen;
+                    break;
+                default:
+                    if (args[index].StartsWith("--", StringComparison.Ordinal) || manifestPath is not null)
+                    {
+                        await errors.WriteLineAsync($"axiom: {args[index]} is not something --benchmark takes");
+                        await errors.WriteLineAsync(Usage);
+                        return CouldNotCheck;
+                    }
+
+                    manifestPath = args[index];
+                    break;
+            }
+        }
+
+        if (manifestPath is null)
+        {
+            await errors.WriteLineAsync("axiom: --benchmark needs a manifest");
+            return CouldNotCheck;
+        }
+
+        var (manifest, problem) = Benchmarking.Manifests.BenchmarkManifest.Load(manifestPath);
+        if (manifest is null)
+        {
+            await errors.WriteLineAsync($"axiom: {problem}");
+            return CouldNotCheck;
+        }
+
+        using var http = new FixFinderHttpClient();
+        var runner = new Benchmarking.Runner.BenchmarkRunner(http)
+        {
+            Depth = depth, DatasetRoot = datasetRoot, Budget = Preferences.Load().LargeFiles,
+            WatchEachCheck = showProgress ? checker => SayProgress(checker, errors) : null,
+        };
+        runner.Progress += said => errors.WriteLine(said);
+        var outcome = await Benchmarking.Reporting.BenchmarkSession.RunAndSaveAsync(manifest, runner, outFolder ?? Benchmarking.Reporting.BenchmarkSession.ResultsFolder,
+            comparePath, holdToGate, cancellationToken);
+        if (outcome.Result is not { } result)
+        {
+            await errors.WriteLineAsync($"axiom: {outcome.Problem}");
+            return CouldNotCheck;
+        }
+
+        foreach (var line in Benchmarking.Reporting.BenchmarkSession.Summary(result)) await output.WriteLineAsync(line);
+        await output.WriteLineAsync($"  results: {outcome.JsonPath}");
+        await output.WriteLineAsync($"           {outcome.HtmlPath}");
+        return result.Gate is { Passed: false } ? FoundErrors : NothingWrong;
+    }
+
+    /// <summary>
     /// The catalogue of the rules Axiom works fixes out with, as `axiom --fix-rules` prints it: how many there are, how many
     /// read each language and each kind of mistake, and each of the fix engine's own rules with what it answers.
     /// </summary>
@@ -307,6 +414,40 @@ public static class CommandLine
 
         /// <summary>How far the check goes, when asked for on the command line.</summary>
         public CheckDepth? Depth { get; init; }
+
+        /// <summary>Whether the check says what it is doing as it goes, as --progress asks.</summary>
+        public bool ShowProgress { get; init; }
+
+        /// <summary>Whether the check says where its time and memory went, as --profile asks.</summary>
+        public bool ShowProfile { get; init; }
+
+        /// <summary>Where each stage's every start and end is written as the check runs, as --trace asks.</summary>
+        public string? TraceFile { get; init; }
+    }
+
+    /// <summary>How often each part of a check says what it is doing, when --progress asks it to.</summary>
+    private static readonly TimeSpan ProgressEvery = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Writes what the check is doing as it goes - for a file read in parts, how many parts and lines are done and about how
+    /// long is left - each part of the check at most once every 5 seconds, with the time since the check started.
+    /// </summary>
+    private static void SayProgress(ProgramChecker checker, TextWriter errors)
+    {
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        var lastSaid = new Dictionary<CheckLane, TimeSpan>();
+        var writing = new object();
+        checker.Progress += (lane, said) =>
+        {
+            lock (writing)
+            {
+                var now = started.Elapsed;
+                if (lastSaid.TryGetValue(lane, out var before) && now - before < ProgressEvery) return;
+                lastSaid[lane] = now;
+                errors.WriteLine($"progress: [{(int)now.TotalMinutes}:{now.Seconds:00}] {said}");
+                errors.Flush();
+            }
+        };
     }
 
     /// <summary>The command line read, or null when it asked for help rather than a check.</summary>
@@ -314,10 +455,12 @@ public static class CommandLine
     {
         if (args.Count == 0 || args.Any(a => a is "--help" or "-h" or "/?")) return null;
 
-        string? file = null, expect = null, html = null;
+        string? file = null, expect = null, html = null, traceFile = null;
         TimeSpan? timeLimit = null;
         RestoreChoice? restore = null;
         CheckDepth? depth = null;
+        var showProgress = false;
+        var showProfile = false;
         var format = DiagnosticFormat.MsBuild;
         CodeLanguage? language = null;
 
@@ -331,6 +474,19 @@ public static class CommandLine
             {
                 if (file is not null) return Refused($"only one program can be checked at a time, but both {file} and {arg} were given");
                 file = arg;
+                continue;
+            }
+
+            // The options that take no value.
+            if (arg == "--progress")
+            {
+                showProgress = true;
+                continue;
+            }
+
+            if (arg == "--profile")
+            {
+                showProfile = true;
                 continue;
             }
 
@@ -355,6 +511,10 @@ public static class CommandLine
 
                 case "--html":
                     html = Path.GetFullPath(value);
+                    break;
+
+                case "--trace":
+                    traceFile = Path.GetFullPath(value);
                     break;
 
                 case "--time-limit":
@@ -387,7 +547,8 @@ public static class CommandLine
 
         return file is null ? Refused("no program was named") : new Asked(Path.GetFullPath(file), format, language, expect, null)
         {
-            HtmlReport = html, TimeLimit = timeLimit, Restore = restore, Depth = depth,
+            HtmlReport = html, TimeLimit = timeLimit, Restore = restore, Depth = depth, ShowProgress = showProgress,
+            ShowProfile = showProfile, TraceFile = traceFile,
         };
     }
 

@@ -1,6 +1,24 @@
 namespace FixFinder.Core.Checking;
 
 /// <summary>
+/// How far following paths went through a program's functions, as counted - not timed - so the same code gives the same
+/// counts on any computer, the work allowed being the same.
+/// </summary>
+/// <param name="Functions">The functions read, the code at the top of each file counted as one.</param>
+/// <param name="CouldSettle">Of those not taken from an earlier check, the ones holding a possible mistake or a step that can fail.</param>
+/// <param name="FollowedOfThoseThatCouldSettle">Of <paramref name="CouldSettle"/>, those whose paths were followed.</param>
+/// <param name="FollowedNow">Every function whose paths were followed in this check.</param>
+/// <param name="FollowedBefore">Functions whose findings, paths followed, were taken from an earlier check of the same code.</param>
+/// <param name="Work">The solver's work in all the searches, in constraints handed to it.</param>
+public sealed record AnalysisReach(int Functions, int CouldSettle, int FollowedOfThoseThatCouldSettle, int FollowedNow, int FollowedBefore, long Work,
+    int NotFollowedForWork, int NotFollowedForTime)
+{
+    public static AnalysisReach Of(Analysis.Checks.PathFollowing following) =>
+        new(following.Functions, following.CouldSettle, following.FollowedOfThoseThatCouldSettle, following.FollowedNow, following.FollowedBefore,
+            following.Work, following.NotFollowedForWork, following.NotFollowedForTime);
+}
+
+/// <summary>
 /// What a check looked for, from what it ran: each part of the check that looked, with what came of it, and each thing it
 /// could not look at, with why. A check that finds nothing has then said where it looked and found nothing, and where it
 /// could not look - finding nothing is not the same as there being nothing to find.
@@ -77,6 +95,28 @@ public sealed record Coverage(IReadOnlyList<string> LookedFor, IReadOnlyList<str
             ? " What was found in a function not followed has no inputs that make it fail, and a possible mistake no path reaches is not dropped."
             : "";
         return $"Following the code one path at a time: {string.Join("; ", left)}.{unfollowed}";
+    }
+
+    /// <summary>
+    /// How far following paths went through a large file: of its functions whose paths could settle or find something -
+    /// those holding a possible mistake or a step that can fail - how many were followed, as a share. Null unless one of
+    /// <paramref name="files"/> is large, where far from every function can be followed in a check's time.
+    /// </summary>
+    public static string? DeepAnalysisSaid(Analysis.Checks.PathFollowing following, Analysis.Ir.IrProgram program, IReadOnlyList<string> files)
+    {
+        var large = files.Where(file => File.Exists(file) && new FileInfo(file).Length >= LocalFixes.SourceFile.LargeFrom).ToList();
+        if (large.Count == 0 || following.Functions == 0) return null;
+
+        var followedOfThose = following.FollowedOfThoseThatCouldSettle;
+        var before = following.FollowedBefore > 0 ? $" {Count(following.FollowedBefore, "more function")} {(following.FollowedBefore == 1 ? "was" : "were")} taken from an earlier check of the same code." : "";
+        var invariant = System.Globalization.CultureInfo.InvariantCulture;
+        var read = $"Deep analysis coverage of {FilesSaid(large)}: {following.Functions.ToString("N0", invariant)} functions and blocks of top-level code were read; ";
+        if (following.CouldSettle == 0) return read + "none of them holds a possible mistake or a step that can fail, so no paths needed following." + before;
+
+        var share = 100.0 * followedOfThose / following.CouldSettle;
+        return read + $"{following.CouldSettle.ToString("N0", invariant)} of them hold a possible mistake or a step that can fail, and the paths of " +
+               $"{followedOfThose.ToString("N0", invariant)} of those ({share.ToString("0.#", invariant)}%) were followed, those with a possible mistake first." +
+               before;
     }
 
     /// <summary>The files, by name - "grades.py", "grades.py and stats.py" - or counted when there are more than <see cref="MostNamed"/>.</summary>

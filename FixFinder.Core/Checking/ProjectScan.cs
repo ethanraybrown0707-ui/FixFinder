@@ -75,14 +75,14 @@ public static class ProjectScan
     /// <summary>How deep into a folder to look, so a scan cannot wander off into something enormous.</summary>
     public const int Deepest = 12;
 
-    /// <summary>A file larger than this is generated, minified or data, whatever its extension says.</summary>
-    public const long LargestFile = 2 * 1024 * 1024;
+    /// <summary>A file larger than this is data or a dump, whatever its extension says: the largest whose code Axiom reads.</summary>
+    public const long LargestFile = LocalFixes.SourceFile.LargestRead;
 
     /// <summary>
-    /// A notebook is saved with what its cells last showed - plots, tables - which is most of its size and none of its code,
-    /// so one is only passed over when it is far larger than a source file would be.
+    /// A notebook is saved with what its cells last showed - plots, tables - which is most of its size and none of its code;
+    /// it is passed over at the size a source file is, which no notebook of code comes near.
     /// </summary>
-    public const long LargestNotebook = 20 * 1024 * 1024;
+    public const long LargestNotebook = LargestFile;
 
     /// <summary>
     /// Works out what to check in a folder. Reads the names of files and how big they are, and nothing else.

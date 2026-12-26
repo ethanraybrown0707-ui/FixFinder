@@ -1,0 +1,86 @@
+name: benchmark
+
+# Run by hand only: a benchmark measures how accurately Axiom finds the known mistakes of a dataset, and
+# the large ones take minutes, so they are run when a change could move the numbers rather than on every
+# push. The small datasets' gates are also held by the test suite, in BenchmarkDatasetTests.
+on:
+  workflow_dispatch:
+    inputs:
+      datasets:
+        description: "Datasets in benchmarks/ to run, separated by spaces"
+        default: "seeded-multi-language clean adversarial mutation"
+      mega:
+        description: "Also run the 150,000-line Java file (java-mega-150k)"
+        type: boolean
+        default: false
+      quixbugs:
+        description: "Also run QuixBugs' Python programs, fetched from its repository at a fixed commit"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    name: axiom --benchmark
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build the command line
+        run: dotnet build FixFinder.Cli/FixFinder.Cli.csproj -c Release --nologo
+
+      # 4257f44 is QuixBugs' last commit, of 29 August 2022; fixed so two runs check the same programs.
+      - name: Fetch QuixBugs
+        if: ${{ inputs.quixbugs }}
+        run: |
+          git clone --quiet https://github.com/jkoppel/QuixBugs.git "$env:RUNNER_TEMP\QuixBugs"
+          git -C "$env:RUNNER_TEMP\QuixBugs" checkout --quiet 4257f44b0ff1181dedaedee6a447e133219fcebf
+          python -m pip install --quiet pytest
+
+      # Each dataset is held to its manifest's gate, and every one runs even when an earlier one fails its
+      # gate, so the results of all of them are kept; the step fails at the end if any gate failed.
+      - name: Run the benchmarks
+        env:
+          AXIOM_DATA_FOLDER: ${{ runner.temp }}\axiom-data
+          DATASETS: ${{ inputs.datasets }}
+          RUN_MEGA: ${{ inputs.mega }}
+          RUN_QUIXBUGS: ${{ inputs.quixbugs }}
+        run: |
+          $axiom = "FixFinder.Cli/bin/Release/net10.0/axiom.dll"
+          $results = "benchmark-results"
+          New-Item -ItemType Directory -Force $results | Out-Null
+          $datasets = @($env:DATASETS -split '\s+' | Where-Object { $_ })
+          if ($env:RUN_MEGA -eq 'true') { $datasets += 'java-mega-150k' }
+          $failedGates = @()
+          foreach ($dataset in $datasets) {
+            Write-Host "::group::$dataset"
+            $arguments = @($axiom, '--benchmark', "benchmarks/$dataset/manifest.json", '--out', $results, '--gate')
+            dotnet @arguments
+            $exitCode = $LASTEXITCODE
+            Write-Host "::endgroup::"
+            if ($exitCode -ne 0) { $failedGates += "$dataset (exit $exitCode)" }
+          }
+          if ($env:RUN_QUIXBUGS -eq 'true') {
+            dotnet $axiom --benchmark benchmarks/quixbugs-python/manifest.json --out $results --dataset-root "$env:RUNNER_TEMP\QuixBugs"
+            if ($LASTEXITCODE -ne 0) { $failedGates += "quixbugs-python (exit $LASTEXITCODE)" }
+          }
+          if ($failedGates.Count -gt 0) {
+            Write-Host "Gates not met or runs that could not run: $($failedGates -join ', ')"
+            exit 1
+          }
+
+      - name: Keep the results
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: benchmark-results
+          path: benchmark-results
+          if-no-files-found: warn

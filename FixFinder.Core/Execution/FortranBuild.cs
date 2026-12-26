@@ -17,10 +17,10 @@ public static partial class FortranBuild
     /// <summary>The extensions gfortran reads as free-form Fortran source - the form a program is written in now.</summary>
     public static readonly IReadOnlySet<string> Extensions = new HashSet<string>([".f90", ".f95", ".f03", ".f08"], StringComparer.OrdinalIgnoreCase);
 
-    [GeneratedRegex(@"^\s*module\s+(?!procedure\b)(?<name>\w+)\s*(?:!.*)?$", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^[ \t]*module\s+(?!procedure\b)(?<name>\w+)\s*(?:!.*)?$", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex ModuleDeclaration();
 
-    [GeneratedRegex(@"^\s*use\s*(?:,\s*\w+\s*)?(?:::\s*)?(?<name>\w+)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^[ \t]*use\s*(?:,\s*\w+\s*)?(?:::\s*)?(?<name>\w+)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex ModuleUsed();
 
     public static string? Gfortran() => TargetFactory.FindOnPath("gfortran");

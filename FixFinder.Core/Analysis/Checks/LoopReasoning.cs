@@ -120,6 +120,18 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 if (!IsPython) quantities.Facts.Add(Constraint.AtLeast(dividend, LinearTerm.Of(0)));
                 return quotient;
 
+            // A shift right by k halves k times, rounding down: (low + high) >>> 1, the midpoint that cannot overflow. The
+            // readers write >> and >>> alike; >>> reads a negative as a large positive, so it floors only what is not negative.
+            case Binary { Operator: BinaryOperator.ShiftRight, Right: Literal { Kind: LiteralKind.Integer, Value: var places } } shifted
+                when Convert.ToInt64(places) is >= 0 and <= 30:
+                if (Linear(shifted.Left, values, quantities) is not { } shiftedValue) return null;
+                var halvedBy = new Rational(1L << (int)Convert.ToInt64(places), 1);
+                var shiftedQuotient = quantities.Fresh($"({IrText.AsWritten(shifted)})");
+                quantities.Facts.Add(Constraint.AtMost(shiftedQuotient * halvedBy, shiftedValue));
+                quantities.Facts.Add(Constraint.AtMost(shiftedValue, shiftedQuotient * halvedBy + LinearTerm.Of(halvedBy - Rational.One)));
+                if (!IsPython) quantities.Facts.Add(Constraint.AtLeast(shiftedValue, LinearTerm.Of(0)));
+                return shiftedQuotient;
+
             default:
                 return LengthOf(expression) is { } measured ? quantities.Of($"length of {measured}", IrText.AsWritten(expression)) : null;
         }

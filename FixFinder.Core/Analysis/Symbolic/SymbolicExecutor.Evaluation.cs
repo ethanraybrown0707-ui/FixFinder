@@ -311,7 +311,9 @@ public sealed partial class SymbolicExecutor
     {
         if (!path.Choices.TryGetValue(at, out var chosen)) return Settle(at, Truth(test, path), test);
 
-        if (Assigned(test).Any()) Evaluate(test, path);
+        // Run again, the test is worked out again just as it was the first time: for what it assigns, and for what it
+        // measures or tests for the first time, which is given the very symbol the choice was made about.
+        _ = Truth(test, path);
         return chosen;
     }
 
@@ -698,14 +700,18 @@ public sealed partial class SymbolicExecutor
         OutcomeAt("analysis-null-used", span, target);
     }
 
-    /// <summary>A call into code that is not followed can change anything outside the function, and any collection handed to it.</summary>
+    /// <summary>
+    /// A call into code that is not followed can change anything outside the function, and any collection handed to it -
+    /// except one the call is known to leave alone, which keeps the length it had.
+    /// </summary>
     private void AfterUnknownCall(Call call, IReadOnlyList<SymbolicValue> arguments, Path path)
     {
         ForgetOutside(path);
         Forget(path, Addresses.ChangedByCall(call));
 
-        for (var i = 0; i < call.Arguments.Count && i < arguments.Count; i++)
-            if (call.Arguments[i].Value is Name { Identifier: var passed } && arguments[i] is SymSequence sequence)
+        for (var position = 0; position < call.Arguments.Count && position < arguments.Count; position++)
+            if (call.Arguments[position].Value is Name { Identifier: var passed } && arguments[position] is SymSequence sequence &&
+                LeavesArgumentAlone?.Invoke(call, position) != true)
                 Changed(path, passed, new SymSequence(sequence.Kind, ApproximateLength(path)));
 
         if (call.Callee is Member { Target: Name { Identifier: var owner } } && path.Store.GetValueOrDefault(owner) is SymSequence changed)

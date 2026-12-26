@@ -159,11 +159,33 @@ internal static class CaughtFailures
 
     /// <summary>What a test's assertion expects of the function, when the function is a lambda handed to one; null otherwise.</summary>
     private static Expectation? ExpectedOf(IrFunction function, IrProgram program) =>
-        program.AllFunctions
-            .Where(other => !ReferenceEquals(other, function) && string.Equals(other.Span.File, function.Span.File, StringComparison.OrdinalIgnoreCase))
-            .SelectMany(other => IrWalk.Statements(other.Body)).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>()
-            .Select(call => Expecting(call, function))
+        AssertionCalls.GetValue(program, AssertionCallsOf)
+            .Where(held => !ReferenceEquals(held.Holder, function) && string.Equals(held.Holder.Span.File, function.Span.File, StringComparison.OrdinalIgnoreCase))
+            .Select(held => Expecting(held.Call, function))
             .FirstOrDefault(expectation => expectation is not null);
+
+    /// <summary>Each program's calls that could hand a lambda to a test framework's assertion, found once and kept while the program is.</summary>
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IrProgram, IReadOnlyList<(IrFunction Holder, Call Call)>> AssertionCalls = new();
+
+    /// <summary>
+    /// Every call of the program that could hand a lambda to an assertion expecting it to raise, with the function it is
+    /// written in, in the order the program holds them - so each lambda is looked for among these alone rather than in
+    /// every function's code: a file of thousands of lambdas would otherwise read the whole program once for each.
+    /// </summary>
+    private static IReadOnlyList<(IrFunction Holder, Call Call)> AssertionCallsOf(IrProgram program) =>
+        program.AllFunctions
+            .SelectMany(holder => IrWalk.Statements(holder.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>()
+                .Where(MayExpectARaise).Select(call => (holder, call)))
+            .ToList();
+
+    /// <summary>Whether a call has the shape of any assertion <see cref="Expecting"/> reads, whichever lambda it hands.</summary>
+    private static bool MayExpectARaise(Call call) => call switch
+    {
+        { CalleeName: "assertThrows" or "assertThrowsExactly" } => true,
+        { CalleeName: var method, TypeArguments: [_] } when ExpectsExactly(method) is not null => true,
+        { Callee: Member { MemberName: "toThrow", Target: Call { CalleeName: "expect" } } } => true,
+        _ => false,
+    };
 
     private static Expectation? Expecting(Call call, IrFunction function) => call switch
     {

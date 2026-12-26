@@ -1,0 +1,364 @@
+using System.Text;
+using System.Text.Json;
+using FixFinder.Core;
+using FixFinder.Core.Analysis.Checks;
+using FixFinder.Core.Analysis.Frontends;
+using FixFinder.Core.Analysis.Partitioning;
+using FixFinder.Core.Analysis.ResourceBudgets;
+using FixFinder.Core.Checking;
+using FixFinder.Core.Execution;
+using FixFinder.Core.Http;
+using FixFinder.Core.Sources;
+using Xunit;
+
+namespace FixFinder.Tests.Analysis;
+
+/// <summary>
+/// A Java file too large to read whole is read in parts: cut only between members, each part read with a line of Axiom's
+/// before it, and everything found said at the file's own lines - so a part finds what the whole file finds there.
+/// </summary>
+public sealed class PartitionedAnalysisTests : IDisposable
+{
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "axiom-parts-tests", Guid.NewGuid().ToString("N"));
+
+    public PartitionedAnalysisTests() => Directory.CreateDirectory(_folder);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_folder, recursive: true); }
+        catch (IOException) { }
+    }
+
+    /// <summary>
+    /// A file with every kind of member and every way a brace can hide - in a string, a character, a comment, a text block, an
+    /// annotation's values, an array or an anonymous class given to a field - each member's last line marked // END, and
+    /// every other line not.
+    /// </summary>
+    private const string EveryKindOfMember = """"
+        package shop.orders; // END
+        import java.util.List; // END
+        import java.util.Map; // END
+
+        /** A class's comment, with a brace { in it. */
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        public class Orders {
+            static final int LIMIT = 10; // END
+            private int[] sizes = {1, 2, 3}; // END
+            private Runnable onEmpty = new Runnable() {
+                public void run() { System.out.println("}"); }
+            }; // END
+            private String brace = "{"; // END
+            private char open = '{'; // END
+            private String block = """
+                a text block with { and }
+                """; // END
+            @Deprecated(since = "1")
+            int count; // END
+            static { System.out.println("loaded"); } // END
+            /* a comment with } in it */
+            Orders() { this.count = 0; } // END
+            @Override
+            public String toString() {
+                return "Orders{" + count + "}"; // a } in a comment
+            } // END
+            int total(List<Integer> items) {
+                int sum = 0;
+                for (int item : items) { sum += item; }
+                return sum;
+            } // END
+            abstract static class Shape { abstract double area(); } // END
+            enum Size {
+                SMALL { int weight() { return 1; } },
+                LARGE { int weight() { return 9; } }; // END
+                abstract int weight(); // END
+            } // END
+            record Pair(int left, int right) {
+                int sum() { return left + right; } // END
+            } // END
+            interface Priced { default int price() { return 0; } } // END
+            Map<String, Integer> lookup = Map.of("a", 1); // END
+        } // END
+        """";
+
+    [Fact]
+    public void TheFileIsCutAfterEveryMembersLastLineAndNowhereElse()
+    {
+        var lines = EveryKindOfMember.Split('\n');
+        var reader = new JavaMemberReader();
+        var cuts = new List<int>();
+        foreach (var line in lines)
+        {
+            reader.Read(line);
+            if (reader.EndsAMember) cuts.Add(reader.LinesRead);
+        }
+
+        // Every member's last line, and the lines a class opens on: a class's declaration ends there, and its members start
+        // after it - but not an enum's, as its constants come first and a part never starts among them.
+        var memberEnds = lines.Select((line, index) => (line, number: index + 1)).Where(entry => entry.line.Contains("// END")).Select(entry => entry.number);
+        var classOpens = lines.Select((line, index) => (line, number: index + 1))
+            .Where(entry => entry.line.TrimEnd().EndsWith('{') && System.Text.RegularExpressions.Regex.IsMatch(entry.line, @"\b(class|record|interface)\s"))
+            .Select(entry => entry.number);
+        Assert.Equal(memberEnds.Concat(classOpens).Order().ToList(), cuts);
+    }
+
+    [Fact]
+    public void EachClassIsOutlinedWithItsFieldsAndItsMethodsCountedAsTheClassTooBigCheckCountsThem()
+    {
+        var reader = new JavaMemberReader();
+        foreach (var line in EveryKindOfMember.Split('\n')) reader.Read(line);
+
+        var orders = reader.Classes.Single(outline => outline.Name == "Orders");
+        Assert.Equal("package shop.orders; import java.util.List; import java.util.Map;", reader.Prologue);
+        Assert.StartsWith("@SuppressWarnings({\"unchecked\", \"rawtypes\"}) public class Orders {", orders.Declaration);
+        Assert.Equal(["static final int LIMIT = 10;", "private int[] sizes = {1, 2, 3};", "private String brace = \"{\";", "private char open = '{';",
+            "private String block;", "@Deprecated(since = \"1\") int count;", "Map<String, Integer> lookup = Map.of(\"a\", 1);"],
+            orders.Fields.Where(field => !field.Text.StartsWith("private Runnable", StringComparison.Ordinal)).Select(field => field.Text));
+        Assert.Equal(2, orders.Methods);
+        Assert.Equal(1, orders.Constructors);
+        Assert.Equal(["Orders", "Shape", "Size", "Pair", "Priced"], reader.Classes.Select(outline => outline.Name));
+    }
+
+    [Fact]
+    public void ALineOfAPartIsGivenItsNumberInTheFileAndTheHeadersPiecesTheLinesTheyAreWrittenOn()
+    {
+        var part = new FilePart(3, "Orders.java", 500, ["  int a() { return 1; }", "  int b() { return 2; }"], "class Orders { int x; int y;",
+            [new HeaderPlace(1, 7, true), new HeaderPlace(16, 9, false), new HeaderPlace(23, 12, false)], 1);
+
+        Assert.Equal(["class Orders { int x; int y;", "  int a() { return 1; }", "  int b() { return 2; }", "}"], part.Written());
+        Assert.Equal(500, part.FileLineOf(2));
+        Assert.Equal(501, part.FileLineOf(3));
+        Assert.Equal(502, part.FileLineOf(4));
+        Assert.False(part.Holds(part.FileLineOf(4)));
+        Assert.Equal(7, part.FileLineOf(1));
+        Assert.Equal(7, part.FileLineOf(1, 5));
+        Assert.Equal(9, part.FileLineOf(1, 20));
+        Assert.Equal(12, part.FileLineOf(1, 27));
+        Assert.Equal("`b` on line 501 and lines 500 to 501, Line 500", part.Renumbered("`b` on line 3 and lines 2 to 3, Line 2"));
+        Assert.Null(part.Renumbered("the field declared on line 1"));
+        Assert.Null(part.Renumbered("the brace on line 4"));
+    }
+
+    [Fact]
+    public void APartsLinesAreFoundAtTheirNumbersInTheFileAndGoneThroughAsTheirOwnAlone()
+    {
+        var window = new WindowLines(1_000_000, ["first", "second"]);
+
+        Assert.Equal(1_000_001, window.Count);
+        Assert.Equal("first", window[999_999]);
+        Assert.Equal("second", window[1_000_000]);
+        Assert.Equal("", window[5]);
+        Assert.Equal(["first", "second"], window.ToList());
+        Assert.Equal(999_999, WindowLines.FirstIndexHeld(window));
+        Assert.Equal(0, WindowLines.FirstIndexHeld(["a"]));
+    }
+
+    [Fact]
+    public async Task APlanCutsAtMembersEndsAndEveryLineIsInExactlyOnePart()
+    {
+        var file = Path.Combine(_folder, "Orders.java");
+        await File.WriteAllTextAsync(file, ManyMethods(400, out _));
+
+        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+
+        Assert.True(outline.Parts.Count > 5);
+        Assert.Equal(1, outline.Parts[0].FirstLine);
+        Assert.Equal(outline.Lines, outline.Parts[^1].LastLine);
+        for (var next = 1; next < outline.Parts.Count; next++) Assert.Equal(outline.Parts[next - 1].LastLine + 1, outline.Parts[next].FirstLine);
+        Assert.All(outline.Parts.Take(outline.Parts.Count - 1), plan => Assert.True(plan.LineCount is >= 50 and < 100));
+        Assert.False(outline.EndedOpen);
+    }
+
+    /// <summary>A class of many small methods, each with a different number in it, and one dividing by zero, whose line is given back.</summary>
+    private static string ManyMethods(int count, out int divisionByZeroLine)
+    {
+        var code = new StringBuilder("package shop;\nimport java.util.List;\n\npublic class Orders {\n    static int sink = 0;\n");
+        var line = 6;
+        divisionByZeroLine = 0;
+        for (var method = 0; method < count; method++)
+        {
+            code.Append($"    static int work{method}(int x) {{\n");
+            code.Append($"        int y = x + {method};\n");
+            line += 2;
+            if (method == count * 3 / 4)
+            {
+                code.Append("        int zero = 0;\n        sink += y / zero;\n");
+                divisionByZeroLine = line + 1;
+                line += 2;
+            }
+
+            code.Append("        return y * 2;\n    }\n");
+            line += 2;
+        }
+
+        code.Append("}\n");
+        return code.ToString();
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(6)]
+    public async Task EveryPartReadsAsJavaAndHoldsTheFunctionsTheWholeFileHoldsAtTheSameLines(int linesPerPart)
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Orders.java");
+        var third = string.Join('\n', ManyMethods(60, out _).Split('\n').Skip(3)).Replace("public class Orders", "class Third");
+        await File.WriteAllTextAsync(file, EveryKindOfMember + "\nclass Second {\n    int value;\n    int twice() { return value * 2; }\n}\n" + third);
+
+        var whole = await JavaFrontend.ReadAsync([file], tools.Javac, tools.Java);
+        Assert.Empty(whole.Problems);
+
+        // One line a part cuts at every place a cut can be made - after each member, an enum's constants among them.
+        var outline = await JavaFileOutline.ReadAsync(file, linesPerPart, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+        var allLines = await File.ReadAllLinesAsync(file);
+        var partFiles = new Dictionary<string, FilePart>(StringComparer.OrdinalIgnoreCase);
+        foreach (var plan in outline.Parts)
+        {
+            var (header, places) = outline.HeaderOf(plan);
+            var part = new FilePart(plan.Number, Path.GetFullPath(file), plan.FirstLine, allLines[(plan.FirstLine - 1)..plan.LastLine], header, places, plan.OpenAtEnd.Count);
+            var folder = Directory.CreateDirectory(Path.Combine(_folder, $"part-{plan.Number}")).FullName;
+            var partFile = Path.Combine(folder, "Orders.java");
+            await File.WriteAllTextAsync(partFile, string.Join('\n', part.Written()) + "\n");
+            partFiles[Path.GetFullPath(partFile)] = part;
+        }
+
+        var programs = await JavaFrontend.ReadPartsAsync([.. partFiles.Keys], tools.Javac, tools.Java, path => (Path.GetFullPath(file), partFiles[path].FileLineOf));
+
+        Assert.All(programs.Values, program => Assert.Empty(program.Problems));
+        var inParts = programs.SelectMany(entry => entry.Value.AllFunctions
+            .Where(function => Declared(function) && partFiles[entry.Key].Holds(function.Span.Line))
+            .Select(function => (function.Name, function.Span.Line, function.Span.EndLine))).Order().ToList();
+        var inTheWhole = whole.AllFunctions.Where(Declared).Select(function => (function.Name, function.Span.Line, function.Span.EndLine)).Order().ToList();
+        Assert.True(inTheWhole.Count > 60);
+        Assert.Equal(inTheWhole, inParts);
+    }
+
+    /// <summary>A function the code declares - a method, a constructor, a lambda - not one the reader makes for a file's or a class's own code.</summary>
+    private static bool Declared(FixFinder.Core.Analysis.Ir.IrFunction function) =>
+        function.Name != FixFinder.Core.Analysis.Ir.IrFunction.ModuleBody && !function.Name.StartsWith('<');
+
+    [Fact]
+    public async Task ReadInPartsAMistakeIsFoundAtTheFilesOwnLineAsReadWhole()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Orders.java");
+        await File.WriteAllTextAsync(file, ManyMethods(2_000, out var divisionByZeroLine));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = 1_000, PartsAtOnce = 2 }, tools, null,
+            PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(read.Parts > 5);
+        var division = Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
+        Assert.Equal(divisionByZeroLine, division.Line);
+        Assert.Equal(Path.GetFullPath(file), division.File);
+        Assert.Contains($"Line {divisionByZeroLine} is `", division.SuggestedFix, StringComparison.Ordinal);
+        Assert.Empty(read.Problems);
+        var lines = read.Lines.ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Contains($"{lines} of its {lines} lines were read", read.FilesSaid, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Comparing a fix with the code as it is, and reading the file again with the fix made, each read the whole file - the
+    /// memory reading it in parts saves - so a check of a file read in parts does neither, and says so, while each finding
+    /// still comes with its fix.
+    /// </summary>
+    [Fact]
+    public async Task AFileReadInPartsIsNotReadWholeAgainForItsFixes()
+    {
+        if (JavaFrontend.FindTools() is null) return;
+        var withoutItsLastBrace = ManyMethods(14_000, out _)[..^"}\n".Length];
+        var lineOfTheMistake = withoutItsLastBrace.Count(character => character == '\n') + 2;
+        var file = Path.Combine(_folder, "Orders.java");
+        await File.WriteAllTextAsync(file, withoutItsLastBrace + "    static boolean same(String typed) {\n        return typed == \"yes\";\n    }\n}\n");
+        Assert.True(new FileInfo(file).Length > 1024 * 1024);
+        var launch = TargetFactory.FromFile(file);
+        Assert.True(launch.Ok, launch.Problem);
+
+        using var http = new FixFinderHttpClient();
+        var checker = new ProgramChecker(http, new FixSourceRegistry())
+        {
+            Language = CodeLanguage.Of(file)!,
+            LargeFiles = new LargeFileBudget { Profile = ResourceProfile.Custom, ReadInPartsFromMB = 1, LinesPerPart = 20_000, PartsAtOnce = 2 },
+        };
+        var report = await checker.CheckCodeAsync(launch);
+
+        Assert.Contains(report.Notes, note => note.StartsWith("Orders.java was read in ", StringComparison.Ordinal));
+        var stringsCompared = Assert.Single(report.Findings, finding => finding.RuleId == "logic-java-string-equals");
+        Assert.Equal(lineOfTheMistake, stringsCompared.Line);
+        Assert.NotNull(stringsCompared.Fix);
+        Assert.Null(stringsCompared.FixChanges);
+        Assert.Null(stringsCompared.FixImpact);
+        Assert.Contains(report.Coverage.NotLookedFor, said => said.StartsWith("What each fix in Orders.java changes, and which other mistakes it removes", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task EveryPaceFindsTheSameMistakesAtTheSameLines()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Orders.java");
+        await File.WriteAllTextAsync(file, ManyMethods(2_000, out _));
+
+        var findingsByPace = new Dictionary<ResourceProfile, List<string>>();
+        foreach (var pace in new[] { ResourceProfile.Eco, ResourceProfile.Balanced, ResourceProfile.Performance })
+        {
+            var read = await PartitionedJavaAnalysis.ReadAsync(file, new LargeFileBudget { Profile = pace, LinesPerPart = 1_000 }, tools, null,
+                PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+            Assert.Contains($"({pace}", read.PlanSaid, StringComparison.Ordinal);
+            findingsByPace[pace] = read.Findings.Select(finding => $"{finding.RuleId} at {finding.Line}").Order(StringComparer.Ordinal).ToList();
+        }
+
+        Assert.NotEmpty(findingsByPace[ResourceProfile.Eco]);
+        Assert.Equal(findingsByPace[ResourceProfile.Eco], findingsByPace[ResourceProfile.Balanced]);
+        Assert.Equal(findingsByPace[ResourceProfile.Eco], findingsByPace[ResourceProfile.Performance]);
+    }
+
+    [Fact]
+    public async Task AStoppedReadingGoesOnFromThePartsItFinished()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Orders.java");
+        await File.WriteAllTextAsync(file, ManyMethods(1_200, out var divisionByZeroLine));
+        var checkpoints = Path.Combine(_folder, "kept");
+        var budget = new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = 500, PartsAtOnce = 1 };
+
+        // Stopped once the first parts have been kept.
+        using var stopping = new CancellationTokenSource();
+        var partsSaid = 0;
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints,
+            PartitionedJavaAnalysis.ReportedUncompiled, said => { if (said.Contains(" parts, ", StringComparison.Ordinal) && ++partsSaid >= 1) stopping.Cancel(); }, null, stopping.Token));
+
+        var again = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(again.PartsFromBefore > 0);
+        Assert.Equal(divisionByZeroLine, Assert.Single(again.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
+        Assert.Empty(Directory.GetFiles(checkpoints));
+    }
+
+    [Fact]
+    public void WhatAPartFoundIsKeptAndReadBackAsItWas()
+    {
+        var outcome = new PartOutcome
+        {
+            Number = 7, FirstLine = 120_001, LastLine = 140_000,
+            Findings =
+            [
+                new Finding
+                {
+                    Kind = FindingKind.Logic, Severity = Severity.Error, Confidence = Confidence.Certain, File = "Big.java", Line = 120_500,
+                    Title = "Division by zero", Explanation = "x", WhyItMatters = "y", SuggestedFix = "z", CorrectedExample = "", RuleId = "analysis-division-by-zero",
+                    Slice = [120_498, 120_500], Witness = "n = 0",
+                    Verified = Verification.NotTested.With(VerificationStage.Compiled, StageResult.Skipped, "Not compiled."),
+                },
+            ],
+            Problems = [new PartProblem(120_777, "';' expected")],
+            MostComplex = [new ComplexityKept(9, 120_100, "`work` decides 9 ways")],
+            Tally = new PartTally { Functions = 140, CouldSettle = 3, Followed = 3, LogicGaveUp = ["logic-java-x"] },
+        };
+
+        var kept = JsonSerializer.Serialize(outcome);
+        var readBack = JsonSerializer.Deserialize<PartOutcome>(kept)!;
+
+        Assert.Equal(kept, JsonSerializer.Serialize(readBack));
+        Assert.Equal(120_500, readBack.Findings[0].Line);
+        Assert.Equal(StageResult.Skipped, readBack.Findings[0].Verified.Steps.Single().Result);
+    }
+}

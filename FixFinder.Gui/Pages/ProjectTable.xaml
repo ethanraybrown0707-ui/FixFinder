@@ -3,7 +3,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pages="clr-namespace:FixFinder.Gui.Pages">
     <!--
-        The table of programs checked, the same on the overview and on the projects page: each program's name and folder,
+        The table of programs checked, in History's Programs: each program's name and folder,
         when it was last checked, its health, its issues and its actions, and a button to open it.
     -->
     <StackPanel>
@@ -63,6 +63,6 @@
         </ItemsControl>
 
         <TextBlock x:Name="NothingYetText" AutomationProperties.AutomationId="NoProjectsText" Style="{StaticResource Hint}" Margin="12,10,12,4"
-                   Text="Nothing has been analysed yet. Drop a file or a folder on the overview, or choose one there, and it is listed here."/>
+                   Text="Nothing has been analysed yet. Drop a file or a folder in Analyse, or choose one there, and it is listed here."/>
     </StackPanel>
 </UserControl>

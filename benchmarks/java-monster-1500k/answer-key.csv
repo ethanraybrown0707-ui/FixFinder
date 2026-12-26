@@ -1,0 +1,601 @@
+case_id,severity,defect_category,line,seeded_statement,qualification
+0,critical,division by zero,622,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+1,critical,array out of bounds,633,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+2,critical,null dereference,644,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+3,critical,negative array size,655,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+4,high,invalid numeric parse,666,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+5,high,substring out of bounds,677,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+6,high,unboxing null,688,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+7,high,invalid array copy,699,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+8,high,modulo by zero,710,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+9,high,invalid list access,721,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+10,medium,overwrite accumulator,732,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+11,medium,integer division precision,743,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+12,medium,off by one comparison,754,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+13,medium,wrong min comparator,765,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+14,medium,wrong max comparator,776,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+15,medium,incorrect binary search bound,787,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+16,medium,wrong nested loop index,798,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+17,medium,wrong sort direction,809,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+18,medium,wrong boundary test,820,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+19,medium,premature return logic,831,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+20,low,ignored immutable string result,842,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+21,low,string reference equality,853,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+22,low,redundant self assignment,864,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+23,low,unreachable branch,875,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+24,critical,division by zero,886,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+25,critical,array out of bounds,897,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+26,critical,null dereference,908,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+27,critical,negative array size,919,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+28,high,invalid numeric parse,930,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+29,high,substring out of bounds,941,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+30,high,unboxing null,952,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+31,high,invalid array copy,963,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+32,high,modulo by zero,974,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+33,high,invalid list access,985,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+34,medium,overwrite accumulator,996,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+35,medium,integer division precision,1007,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+36,medium,off by one comparison,1018,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+37,medium,wrong min comparator,1029,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+38,medium,wrong max comparator,1040,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+39,medium,incorrect binary search bound,1051,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+40,medium,wrong nested loop index,1062,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+41,medium,wrong sort direction,1073,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+42,medium,wrong boundary test,1084,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+43,medium,premature return logic,1095,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+44,low,ignored immutable string result,1106,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+45,low,string reference equality,1117,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+46,low,redundant self assignment,1128,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+47,low,unreachable branch,1139,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+48,critical,division by zero,1150,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+49,critical,array out of bounds,1161,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+50,critical,null dereference,1172,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+51,critical,negative array size,1183,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+52,high,invalid numeric parse,1194,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+53,high,substring out of bounds,1205,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+54,high,unboxing null,1216,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+55,high,invalid array copy,1227,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+56,high,modulo by zero,1238,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+57,high,invalid list access,1249,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+58,medium,overwrite accumulator,1260,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+59,medium,integer division precision,1271,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+60,medium,off by one comparison,1282,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+61,medium,wrong min comparator,1293,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+62,medium,wrong max comparator,1304,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+63,medium,incorrect binary search bound,1315,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+64,medium,wrong nested loop index,1326,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+65,medium,wrong sort direction,1337,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+66,medium,wrong boundary test,1348,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+67,medium,premature return logic,1359,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+68,low,ignored immutable string result,1370,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+69,low,string reference equality,1381,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+70,low,redundant self assignment,1392,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+71,low,unreachable branch,1403,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+72,critical,division by zero,1414,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+73,critical,array out of bounds,1425,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+74,critical,null dereference,1436,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+75,critical,negative array size,1447,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+76,high,invalid numeric parse,1458,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+77,high,substring out of bounds,1469,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+78,high,unboxing null,1480,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+79,high,invalid array copy,1491,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+80,high,modulo by zero,1502,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+81,high,invalid list access,1513,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+82,medium,overwrite accumulator,1524,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+83,medium,integer division precision,1535,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+84,medium,off by one comparison,1546,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+85,medium,wrong min comparator,1557,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+86,medium,wrong max comparator,1568,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+87,medium,incorrect binary search bound,1579,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+88,medium,wrong nested loop index,1590,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+89,medium,wrong sort direction,1601,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+90,medium,wrong boundary test,1612,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+91,medium,premature return logic,1623,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+92,low,ignored immutable string result,1634,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+93,low,string reference equality,1645,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+94,low,redundant self assignment,1656,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+95,low,unreachable branch,1667,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+96,critical,division by zero,1678,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+97,critical,array out of bounds,1689,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+98,critical,null dereference,1700,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+99,critical,negative array size,1711,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+100,high,invalid numeric parse,1722,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+101,high,substring out of bounds,1733,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+102,high,unboxing null,1744,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+103,high,invalid array copy,1755,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+104,high,modulo by zero,1766,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+105,high,invalid list access,1777,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+106,medium,overwrite accumulator,1788,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+107,medium,integer division precision,1799,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+108,medium,off by one comparison,1810,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+109,medium,wrong min comparator,1821,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+110,medium,wrong max comparator,1832,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+111,medium,incorrect binary search bound,1843,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+112,medium,wrong nested loop index,1854,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+113,medium,wrong sort direction,1865,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+114,medium,wrong boundary test,1876,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+115,medium,premature return logic,1887,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+116,low,ignored immutable string result,1898,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+117,low,string reference equality,1909,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+118,low,redundant self assignment,1920,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+119,low,unreachable branch,1931,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+120,critical,division by zero,1942,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+121,critical,array out of bounds,1953,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+122,critical,null dereference,1964,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+123,critical,negative array size,1975,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+124,high,invalid numeric parse,1986,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+125,high,substring out of bounds,1997,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+126,high,unboxing null,2008,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+127,high,invalid array copy,2019,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+128,high,modulo by zero,2030,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+129,high,invalid list access,2041,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+130,medium,overwrite accumulator,2052,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+131,medium,integer division precision,2063,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+132,medium,off by one comparison,2074,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+133,medium,wrong min comparator,2085,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+134,medium,wrong max comparator,2096,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+135,medium,incorrect binary search bound,2107,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+136,medium,wrong nested loop index,2118,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+137,medium,wrong sort direction,2129,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+138,medium,wrong boundary test,2140,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+139,medium,premature return logic,2151,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+140,low,ignored immutable string result,2162,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+141,low,string reference equality,2173,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+142,low,redundant self assignment,2184,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+143,low,unreachable branch,2195,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+144,critical,division by zero,2206,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+145,critical,array out of bounds,2217,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+146,critical,null dereference,2228,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+147,critical,negative array size,2239,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+148,high,invalid numeric parse,2250,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+149,high,substring out of bounds,2261,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+150,high,unboxing null,2272,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+151,high,invalid array copy,2283,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+152,high,modulo by zero,2294,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+153,high,invalid list access,2305,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+154,medium,overwrite accumulator,2316,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+155,medium,integer division precision,2327,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+156,medium,off by one comparison,2338,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+157,medium,wrong min comparator,2349,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+158,medium,wrong max comparator,2360,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+159,medium,incorrect binary search bound,2371,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+160,medium,wrong nested loop index,2382,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+161,medium,wrong sort direction,2393,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+162,medium,wrong boundary test,2404,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+163,medium,premature return logic,2415,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+164,low,ignored immutable string result,2426,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+165,low,string reference equality,2437,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+166,low,redundant self assignment,2448,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+167,low,unreachable branch,2459,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+168,critical,division by zero,2470,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+169,critical,array out of bounds,2481,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+170,critical,null dereference,2492,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+171,critical,negative array size,2503,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+172,high,invalid numeric parse,2514,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+173,high,substring out of bounds,2525,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+174,high,unboxing null,2536,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+175,high,invalid array copy,2547,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+176,high,modulo by zero,2558,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+177,high,invalid list access,2569,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+178,medium,overwrite accumulator,2580,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+179,medium,integer division precision,2591,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+180,medium,off by one comparison,2602,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+181,medium,wrong min comparator,2613,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+182,medium,wrong max comparator,2624,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+183,medium,incorrect binary search bound,2635,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+184,medium,wrong nested loop index,2646,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+185,medium,wrong sort direction,2657,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+186,medium,wrong boundary test,2668,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+187,medium,premature return logic,2679,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+188,low,ignored immutable string result,2690,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+189,low,string reference equality,2701,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+190,low,redundant self assignment,2712,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+191,low,unreachable branch,2723,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+192,critical,division by zero,2734,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+193,critical,array out of bounds,2745,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+194,critical,null dereference,2756,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+195,critical,negative array size,2767,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+196,high,invalid numeric parse,2778,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+197,high,substring out of bounds,2789,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+198,high,unboxing null,2800,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+199,high,invalid array copy,2811,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+200,high,modulo by zero,2822,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+201,high,invalid list access,2833,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+202,medium,overwrite accumulator,2844,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+203,medium,integer division precision,2855,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+204,medium,off by one comparison,2866,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+205,medium,wrong min comparator,2877,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+206,medium,wrong max comparator,2888,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+207,medium,incorrect binary search bound,2899,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+208,medium,wrong nested loop index,2910,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+209,medium,wrong sort direction,2921,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+210,medium,wrong boundary test,2932,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+211,medium,premature return logic,2943,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+212,low,ignored immutable string result,2954,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+213,low,string reference equality,2965,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+214,low,redundant self assignment,2976,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+215,low,unreachable branch,2987,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+216,critical,division by zero,2998,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+217,critical,array out of bounds,3009,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+218,critical,null dereference,3020,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+219,critical,negative array size,3031,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+220,high,invalid numeric parse,3042,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+221,high,substring out of bounds,3053,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+222,high,unboxing null,3064,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+223,high,invalid array copy,3075,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+224,high,modulo by zero,3086,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+225,high,invalid list access,3097,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+226,medium,overwrite accumulator,3108,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+227,medium,integer division precision,3119,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+228,medium,off by one comparison,3130,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+229,medium,wrong min comparator,3141,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+230,medium,wrong max comparator,3152,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+231,medium,incorrect binary search bound,3163,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+232,medium,wrong nested loop index,3174,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+233,medium,wrong sort direction,3185,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+234,medium,wrong boundary test,3196,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+235,medium,premature return logic,3207,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+236,low,ignored immutable string result,3218,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+237,low,string reference equality,3229,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+238,low,redundant self assignment,3240,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+239,low,unreachable branch,3251,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+240,critical,division by zero,3262,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+241,critical,array out of bounds,3273,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+242,critical,null dereference,3284,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+243,critical,negative array size,3295,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+244,high,invalid numeric parse,3306,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+245,high,substring out of bounds,3317,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+246,high,unboxing null,3328,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+247,high,invalid array copy,3339,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+248,high,modulo by zero,3350,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+249,high,invalid list access,3361,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+250,medium,overwrite accumulator,3372,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+251,medium,integer division precision,3383,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+252,medium,off by one comparison,3394,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+253,medium,wrong min comparator,3405,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+254,medium,wrong max comparator,3416,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+255,medium,incorrect binary search bound,3427,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+256,medium,wrong nested loop index,3438,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+257,medium,wrong sort direction,3449,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+258,medium,wrong boundary test,3460,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+259,medium,premature return logic,3471,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+260,low,ignored immutable string result,3482,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+261,low,string reference equality,3493,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+262,low,redundant self assignment,3504,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+263,low,unreachable branch,3515,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+264,critical,division by zero,3526,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+265,critical,array out of bounds,3537,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+266,critical,null dereference,3548,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+267,critical,negative array size,3559,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+268,high,invalid numeric parse,3570,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+269,high,substring out of bounds,3581,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+270,high,unboxing null,3592,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+271,high,invalid array copy,3603,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+272,high,modulo by zero,3614,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+273,high,invalid list access,3625,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+274,medium,overwrite accumulator,3636,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+275,medium,integer division precision,3647,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+276,medium,off by one comparison,3658,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+277,medium,wrong min comparator,3669,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+278,medium,wrong max comparator,3680,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+279,medium,incorrect binary search bound,3691,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+280,medium,wrong nested loop index,3702,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+281,medium,wrong sort direction,3713,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+282,medium,wrong boundary test,3724,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+283,medium,premature return logic,3735,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+284,low,ignored immutable string result,3746,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+285,low,string reference equality,3757,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+286,low,redundant self assignment,3768,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+287,low,unreachable branch,3779,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+288,critical,division by zero,3790,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+289,critical,array out of bounds,3801,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+290,critical,null dereference,3812,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+291,critical,negative array size,3823,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+292,high,invalid numeric parse,3834,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+293,high,substring out of bounds,3845,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+294,high,unboxing null,3856,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+295,high,invalid array copy,3867,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+296,high,modulo by zero,3878,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+297,high,invalid list access,3889,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+298,medium,overwrite accumulator,3900,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+299,medium,integer division precision,3911,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+300,medium,off by one comparison,3922,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+301,medium,wrong min comparator,3933,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+302,medium,wrong max comparator,3944,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+303,medium,incorrect binary search bound,3955,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+304,medium,wrong nested loop index,3966,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+305,medium,wrong sort direction,3977,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+306,medium,wrong boundary test,3988,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+307,medium,premature return logic,3999,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+308,low,ignored immutable string result,4010,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+309,low,string reference equality,4021,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+310,low,redundant self assignment,4032,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+311,low,unreachable branch,4043,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+312,critical,division by zero,4054,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+313,critical,array out of bounds,4065,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+314,critical,null dereference,4076,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+315,critical,negative array size,4087,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+316,high,invalid numeric parse,4098,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+317,high,substring out of bounds,4109,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+318,high,unboxing null,4120,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+319,high,invalid array copy,4131,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+320,high,modulo by zero,4142,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+321,high,invalid list access,4153,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+322,medium,overwrite accumulator,4164,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+323,medium,integer division precision,4175,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+324,medium,off by one comparison,4186,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+325,medium,wrong min comparator,4197,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+326,medium,wrong max comparator,4208,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+327,medium,incorrect binary search bound,4219,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+328,medium,wrong nested loop index,4230,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+329,medium,wrong sort direction,4241,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+330,medium,wrong boundary test,4252,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+331,medium,premature return logic,4263,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+332,low,ignored immutable string result,4274,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+333,low,string reference equality,4285,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+334,low,redundant self assignment,4296,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+335,low,unreachable branch,4307,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+336,critical,division by zero,4318,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+337,critical,array out of bounds,4329,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+338,critical,null dereference,4340,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+339,critical,negative array size,4351,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+340,high,invalid numeric parse,4362,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+341,high,substring out of bounds,4373,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+342,high,unboxing null,4384,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+343,high,invalid array copy,4395,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+344,high,modulo by zero,4406,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+345,high,invalid list access,4417,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+346,medium,overwrite accumulator,4428,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+347,medium,integer division precision,4439,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+348,medium,off by one comparison,4450,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+349,medium,wrong min comparator,4461,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+350,medium,wrong max comparator,4472,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+351,medium,incorrect binary search bound,4483,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+352,medium,wrong nested loop index,4494,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+353,medium,wrong sort direction,4505,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+354,medium,wrong boundary test,4516,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+355,medium,premature return logic,4527,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+356,low,ignored immutable string result,4538,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+357,low,string reference equality,4549,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+358,low,redundant self assignment,4560,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+359,low,unreachable branch,4571,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+360,critical,division by zero,4582,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+361,critical,array out of bounds,4593,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+362,critical,null dereference,4604,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+363,critical,negative array size,4615,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+364,high,invalid numeric parse,4626,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+365,high,substring out of bounds,4637,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+366,high,unboxing null,4648,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+367,high,invalid array copy,4659,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+368,high,modulo by zero,4670,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+369,high,invalid list access,4681,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+370,medium,overwrite accumulator,4692,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+371,medium,integer division precision,4703,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+372,medium,off by one comparison,4714,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+373,medium,wrong min comparator,4725,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+374,medium,wrong max comparator,4736,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+375,medium,incorrect binary search bound,4747,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+376,medium,wrong nested loop index,4758,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+377,medium,wrong sort direction,4769,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+378,medium,wrong boundary test,4780,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+379,medium,premature return logic,4791,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+380,low,ignored immutable string result,4802,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+381,low,string reference equality,4813,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+382,low,redundant self assignment,4824,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+383,low,unreachable branch,4835,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+384,critical,division by zero,4846,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+385,critical,array out of bounds,4857,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+386,critical,null dereference,4868,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+387,critical,negative array size,4879,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+388,high,invalid numeric parse,4890,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+389,high,substring out of bounds,4901,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+390,high,unboxing null,4912,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+391,high,invalid array copy,4923,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+392,high,modulo by zero,4934,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+393,high,invalid list access,4945,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+394,medium,overwrite accumulator,4956,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+395,medium,integer division precision,4967,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+396,medium,off by one comparison,4978,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+397,medium,wrong min comparator,4989,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+398,medium,wrong max comparator,5000,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+399,medium,incorrect binary search bound,5011,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+400,medium,wrong nested loop index,5022,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+401,medium,wrong sort direction,5033,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+402,medium,wrong boundary test,5044,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+403,medium,premature return logic,5055,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+404,low,ignored immutable string result,5066,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+405,low,string reference equality,5077,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+406,low,redundant self assignment,5088,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+407,low,unreachable branch,5099,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+408,critical,division by zero,5110,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+409,critical,array out of bounds,5121,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+410,critical,null dereference,5132,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+411,critical,negative array size,5143,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+412,high,invalid numeric parse,5154,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+413,high,substring out of bounds,5165,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+414,high,unboxing null,5176,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+415,high,invalid array copy,5187,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+416,high,modulo by zero,5198,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+417,high,invalid list access,5209,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+418,medium,overwrite accumulator,5220,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+419,medium,integer division precision,5231,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+420,medium,off by one comparison,5242,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+421,medium,wrong min comparator,5253,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+422,medium,wrong max comparator,5264,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+423,medium,incorrect binary search bound,5275,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+424,medium,wrong nested loop index,5286,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+425,medium,wrong sort direction,5297,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+426,medium,wrong boundary test,5308,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+427,medium,premature return logic,5319,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+428,low,ignored immutable string result,5330,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+429,low,string reference equality,5341,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+430,low,redundant self assignment,5352,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+431,low,unreachable branch,5363,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+432,critical,division by zero,5374,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+433,critical,array out of bounds,5385,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+434,critical,null dereference,5396,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+435,critical,negative array size,5407,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+436,high,invalid numeric parse,5418,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+437,high,substring out of bounds,5429,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+438,high,unboxing null,5440,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+439,high,invalid array copy,5451,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+440,high,modulo by zero,5462,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+441,high,invalid list access,5473,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+442,medium,overwrite accumulator,5484,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+443,medium,integer division precision,5495,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+444,medium,off by one comparison,5506,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+445,medium,wrong min comparator,5517,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+446,medium,wrong max comparator,5528,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+447,medium,incorrect binary search bound,5539,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+448,medium,wrong nested loop index,5550,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+449,medium,wrong sort direction,5561,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+450,medium,wrong boundary test,5572,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+451,medium,premature return logic,5583,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+452,low,ignored immutable string result,5594,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+453,low,string reference equality,5605,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+454,low,redundant self assignment,5616,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+455,low,unreachable branch,5627,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+456,critical,division by zero,5638,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+457,critical,array out of bounds,5649,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+458,critical,null dereference,5660,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+459,critical,negative array size,5671,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+460,high,invalid numeric parse,5682,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+461,high,substring out of bounds,5693,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+462,high,unboxing null,5704,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+463,high,invalid array copy,5715,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+464,high,modulo by zero,5726,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+465,high,invalid list access,5737,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+466,medium,overwrite accumulator,5748,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+467,medium,integer division precision,5759,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+468,medium,off by one comparison,5770,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+469,medium,wrong min comparator,5781,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+470,medium,wrong max comparator,5792,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+471,medium,incorrect binary search bound,5803,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+472,medium,wrong nested loop index,5814,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+473,medium,wrong sort direction,5825,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+474,medium,wrong boundary test,5836,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+475,medium,premature return logic,5847,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+476,low,ignored immutable string result,5858,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+477,low,string reference equality,5869,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+478,low,redundant self assignment,5880,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+479,low,unreachable branch,5891,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+480,critical,division by zero,5902,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+481,critical,array out of bounds,5913,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+482,critical,null dereference,5924,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+483,critical,negative array size,5935,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+484,high,invalid numeric parse,5946,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+485,high,substring out of bounds,5957,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+486,high,unboxing null,5968,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+487,high,invalid array copy,5979,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+488,high,modulo by zero,5990,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+489,high,invalid list access,6001,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+490,medium,overwrite accumulator,6012,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+491,medium,integer division precision,6023,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+492,medium,off by one comparison,6034,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+493,medium,wrong min comparator,6045,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+494,medium,wrong max comparator,6056,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+495,medium,incorrect binary search bound,6067,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+496,medium,wrong nested loop index,6078,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+497,medium,wrong sort direction,6089,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+498,medium,wrong boundary test,6100,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+499,medium,premature return logic,6111,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+500,low,ignored immutable string result,6122,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+501,low,string reference equality,6133,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+502,low,redundant self assignment,6144,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+503,low,unreachable branch,6155,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+504,critical,division by zero,6166,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+505,critical,array out of bounds,6177,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+506,critical,null dereference,6188,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+507,critical,negative array size,6199,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+508,high,invalid numeric parse,6210,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+509,high,substring out of bounds,6221,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+510,high,unboxing null,6232,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+511,high,invalid array copy,6243,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+512,high,modulo by zero,6254,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+513,high,invalid list access,6265,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+514,medium,overwrite accumulator,6276,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+515,medium,integer division precision,6287,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+516,medium,off by one comparison,6298,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+517,medium,wrong min comparator,6309,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+518,medium,wrong max comparator,6320,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+519,medium,incorrect binary search bound,6331,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+520,medium,wrong nested loop index,6342,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+521,medium,wrong sort direction,6353,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+522,medium,wrong boundary test,6364,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+523,medium,premature return logic,6375,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+524,low,ignored immutable string result,6386,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+525,low,string reference equality,6397,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+526,low,redundant self assignment,6408,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+527,low,unreachable branch,6419,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+528,critical,division by zero,6430,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+529,critical,array out of bounds,6441,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+530,critical,null dereference,6452,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+531,critical,negative array size,6463,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+532,high,invalid numeric parse,6474,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+533,high,substring out of bounds,6485,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+534,high,unboxing null,6496,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+535,high,invalid array copy,6507,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+536,high,modulo by zero,6518,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+537,high,invalid list access,6529,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+538,medium,overwrite accumulator,6540,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+539,medium,integer division precision,6551,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+540,medium,off by one comparison,6562,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+541,medium,wrong min comparator,6573,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+542,medium,wrong max comparator,6584,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+543,medium,incorrect binary search bound,6595,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+544,medium,wrong nested loop index,6606,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+545,medium,wrong sort direction,6617,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+546,medium,wrong boundary test,6628,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+547,medium,premature return logic,6639,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+548,low,ignored immutable string result,6650,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+549,low,string reference equality,6661,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+550,low,redundant self assignment,6672,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+551,low,unreachable branch,6683,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+552,critical,division by zero,6694,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+553,critical,array out of bounds,6705,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+554,critical,null dereference,6716,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+555,critical,negative array size,6727,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+556,high,invalid numeric parse,6738,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+557,high,substring out of bounds,6749,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+558,high,unboxing null,6760,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+559,high,invalid array copy,6771,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+560,high,modulo by zero,6782,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+561,high,invalid list access,6793,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+562,medium,overwrite accumulator,6804,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+563,medium,integer division precision,6815,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+564,medium,off by one comparison,6826,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+565,medium,wrong min comparator,6837,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+566,medium,wrong max comparator,6848,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+567,medium,incorrect binary search bound,6859,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+568,medium,wrong nested loop index,6870,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+569,medium,wrong sort direction,6881,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+570,medium,wrong boundary test,6892,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+571,medium,premature return logic,6903,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+572,low,ignored immutable string result,6914,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+573,low,string reference equality,6925,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+574,low,redundant self assignment,6936,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+575,low,unreachable branch,6947,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification
+576,critical,division by zero,6958,int z = 10 / (n-n); sink += z;,Seeded; some logic issues require intended-behaviour specification
+577,critical,array out of bounds,6969,"int[] a={1,2,3}; sink += a[a.length];",Seeded; some logic issues require intended-behaviour specification
+578,critical,null dereference,6980,String s=null; sink += s.length();,Seeded; some logic issues require intended-behaviour specification
+579,critical,negative array size,6991,int[] a=new int[-n]; sink+=a.length;,Seeded; some logic issues require intended-behaviour specification
+580,high,invalid numeric parse,7002,"sink += Integer.parseInt(""invalid"");",Seeded; some logic issues require intended-behaviour specification
+581,high,substring out of bounds,7013,"String s=""abc""; sink+=s.substring(5).length();",Seeded; some logic issues require intended-behaviour specification
+582,high,unboxing null,7024,Integer boxed=null; int v=boxed; sink+=v;,Seeded; some logic issues require intended-behaviour specification
+583,high,invalid array copy,7035,"int[] a={1,2}; System.arraycopy(a,0,a,1,2);",Seeded; some logic issues require intended-behaviour specification
+584,high,modulo by zero,7046,int v=n%(n-n);sink+=v;,Seeded; some logic issues require intended-behaviour specification
+585,high,invalid list access,7057,"java.util.List<Integer> a=java.util.Arrays.asList(1,2);sink+=a.get(-1);",Seeded; some logic issues require intended-behaviour specification
+586,medium,overwrite accumulator,7068,"int total=0;for(int x:new int[]{1,2,3})total=x;sink+=total;",Seeded; some logic issues require intended-behaviour specification
+587,medium,integer division precision,7079,double avg=7/2;sink+=(long)(avg*10);,Seeded; some logic issues require intended-behaviour specification
+588,medium,off by one comparison,7090,"int[] a={1,2,3};int c=0;for(int j=0;j<a.length-1;j++)c+=a[j];sink+=c;",Seeded; some logic issues require intended-behaviour specification
+589,medium,wrong min comparator,7101,"int[] a={5,2,9};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Seeded; some logic issues require intended-behaviour specification
+590,medium,wrong max comparator,7112,"int[] a={5,2,9};int max=a[0];for(int v:a)if(v<max)max=v;sink+=max;",Seeded; some logic issues require intended-behaviour specification
+591,medium,incorrect binary search bound,7123,"int[] a={1,3,5};int lo=0,hi=a.length;while(lo<=hi){int m=(lo+hi)/2;if(a[m]==8)break;if(a[m]<8)lo=m+1;else hi=m-1;}",Seeded; some logic issues require intended-behaviour specification
+592,medium,wrong nested loop index,7134,"int[][] a={{1,2},{3,4}};for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Seeded; some logic issues require intended-behaviour specification
+593,medium,wrong sort direction,7145,"int[] a={2,1,3};java.util.Arrays.sort(a);sink+=a[a.length-1];",Seeded; some logic issues require intended-behaviour specification
+594,medium,wrong boundary test,7156,boolean inside=(n>=0||n<=10);if(inside)sink++;,Seeded; some logic issues require intended-behaviour specification
+595,medium,premature return logic,7167,int v=0;for(int j=0;j<10;j++){if(j==2)break;v+=j;}sink+=v;,Seeded; some logic issues require intended-behaviour specification
+596,low,ignored immutable string result,7178,"String s="" x "";s.trim();sink+=s.length();",Seeded; some logic issues require intended-behaviour specification
+597,low,string reference equality,7189,"String s=new String(""ok"");if(s==""ok"")sink++;",Seeded; some logic issues require intended-behaviour specification
+598,low,redundant self assignment,7200,int x=n;x=x;sink+=x;,Seeded; some logic issues require intended-behaviour specification
+599,low,unreachable branch,7211,if(n<0 && n>0)sink++;,Seeded; some logic issues require intended-behaviour specification

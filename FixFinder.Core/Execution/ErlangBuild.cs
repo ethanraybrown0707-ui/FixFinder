@@ -40,10 +40,10 @@ public static partial class ErlangBuild
             end.
         """;
 
-    [GeneratedRegex(@"^\s*-module\(\s*'?(?<name>[a-z][\w@]*)'?\s*\)\s*\.", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*-module\(\s*'?(?<name>[a-z][\w@]*)'?\s*\)\s*\.", RegexOptions.Multiline)]
     private static partial Regex ModuleDeclaration();
 
-    [GeneratedRegex(@"^\s*-export\(\s*\[(?<functions>[^\]]*)\]\s*\)\s*\.", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*-export\(\s*\[(?<functions>[^\]]*)\]\s*\)\s*\.", RegexOptions.Multiline)]
     private static partial Regex Export();
 
     /// <summary>A call to a function of another module: <c>helpers:average(Marks)</c>.</summary>

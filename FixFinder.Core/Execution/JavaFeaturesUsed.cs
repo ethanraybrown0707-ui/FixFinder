@@ -99,7 +99,11 @@ public sealed partial record JavaFeaturesUsed(int? AtLeast, string? AtLeastBecau
         new(21, 22, "uses a string template", new(@"\b(?:STR|FMT|RAW)\s*\.\s*""", Compiled)),
     ];
 
-    [GeneratedRegex(@"(?m)^\s*import\s+module\s+[\w.]+\s*;")]
+    /// <summary>
+    /// <c>import module java.base;</c>, at the start of a line. Its indentation is [ \t]*, not \s*, which would run on through
+    /// every blank line after the line's start - a block of comments is blank once masked - and be tried again from each.
+    /// </summary>
+    [GeneratedRegex(@"(?m)^[ \t]*import\s+module\s+[\w.]+\s*;")]
     private static partial Regex ModuleImport();
 
     [GeneratedRegex(@"(?<![\w$])_(?![\w$])")]
@@ -127,10 +131,14 @@ public sealed partial record JavaFeaturesUsed(int? AtLeast, string? AtLeastBecau
     [GeneratedRegex(@"(?:\b(?:class|interface|enum|record)|@interface)\s+(?<name>[A-Za-z_$][\w$]*)")]
     private static partial Regex DeclaredType();
 
-    [GeneratedRegex(@"(?m)^\s*import\s+(?!static\b)(?<package>[\w.]+)\.(?<name>[A-Za-z_$][\w$]*)\s*;")]
+    [GeneratedRegex(@"(?m)^[ \t]*import\s+(?!static\b)(?<package>[\w.]+)\.(?<name>[A-Za-z_$][\w$]*)\s*;")]
     private static partial Regex ImportedType();
 
-    private static readonly ConcurrentDictionary<string, (DateTime Written, Read File)> Remembered = new(StringComparer.OrdinalIgnoreCase);
+    /// <summary>
+    /// Each file as last read, while memory allows: held weakly, as a file can hold tens of megabytes of code - one the
+    /// collector has taken back is read again, to the same result.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, (DateTime Written, WeakReference<Read> File)> Remembered = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>One file as read for what it needs: its code with comments and the text in quotes blanked out, and what that declares and imports.</summary>
     private sealed record Read(string Name, string Code, IReadOnlySet<string> Declares, IReadOnlyDictionary<string, string> Imports, bool IsPackageOrModuleInfo);
@@ -235,7 +243,10 @@ public sealed partial record JavaFeaturesUsed(int? AtLeast, string? AtLeastBecau
         try
         {
             var written = File.GetLastWriteTimeUtc(file);
-            if (Remembered.TryGetValue(file, out var known) && known.Written == written) return known.File;
+            if (Remembered.TryGetValue(file, out var known) && known.Written == written && known.File.TryGetTarget(out var stillHeld)) return stillHeld;
+
+            // A file larger than Axiom reads whole is read in parts, by the JDK found, whose parser reads every feature Java has.
+            if (new FileInfo(file).Length > LocalFixes.SourceFile.LargestRead) return null;
 
             var code = Masked(File.ReadAllText(file));
 
@@ -246,7 +257,7 @@ public sealed partial record JavaFeaturesUsed(int? AtLeast, string? AtLeastBecau
             // A module's module-info.java and a package's package-info.java declare no class, and are not programs.
             var read = new Read(Path.GetFileName(file), code, declares, imports, Path.GetFileName(file) is "module-info.java" or "package-info.java");
 
-            Remembered[file] = (written, read);
+            Remembered[file] = (written, new WeakReference<Read>(read));
             return read;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

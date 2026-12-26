@@ -6,8 +6,8 @@ using FixFinder.Core.Engine;
 
 namespace FixFinder.Gui.Pages;
 
-/// <summary>A step of getting started, and the page it is done on.</summary>
-public sealed record HelpStep(int Number, string Title, string Said, AppPage Page);
+/// <summary>A step of getting started, and the view it is done in.</summary>
+public sealed record HelpStep(int Number, string Title, string Said, AppPlace Place);
 
 /// <summary>A key to press, and what it does.</summary>
 public sealed record HelpShortcut(string Keys, string Does);
@@ -34,28 +34,31 @@ public partial class HelpPage : UserControl
         VersionText.ToolTip = version;
     }
 
-    /// <summary>Asks for a page to be shown: the one a step of getting started is done on.</summary>
-    public event Action<AppPage>? NavigateRequested;
+    /// <summary>Asks for a view to be shown: the one a step of getting started is done in.</summary>
+    public event Action<AppPlace>? NavigateRequested;
 
     public static readonly IReadOnlyList<HelpStep> Steps =
     [
-        new(1, "Analyse a project",
-            "On the overview, drop a file or a folder, choose one, clone a repository or paste code, and choose how far the analysis goes.", AppPage.Overview),
+        new(1, "Analyse a program",
+            "In Analyse, drop a file or a folder, choose one, clone a repository or paste code, and choose how deep the analysis goes. Its " +
+            "progress is shown there as it runs: the lines read and analysed, its speed, the time left, its stages and the memory it uses.", AppPlace.Analyse),
         new(2, "Understand your results",
-            "A program's page has two parts: Overview, with its health, its size, its recommended actions and its code, and Report, with every " +
-            "finding, each with its cause, its fix and why Axiom thinks it.", AppPage.Projects),
-        new(3, "Work with actions",
-            "Each action is one fix for every finding one rule made, listed by the health it would give back.", AppPage.Actions),
+            "Findings lists every finding of the program open, with the one chosen in full beside the list: its cause, why it matters and why Axiom " +
+            "thinks it. Its Program tab has the program's health, its size, what the analysis said and its code.", AppPlace.Findings),
+        new(3, "Fix it",
+            "Fix Studio shows the fix for the finding chosen - the code it changes, Apply and Undo, and how it was checked - and the recommended " +
+            "actions, each one fix for every finding one rule made, listed by the health it would give back.", AppPlace.Fix),
         new(4, "Track improvements",
-            "Analyse the program again after a fix: Issues says what is new, still there or fixed, and Reports compares any two analyses.", AppPage.Reports),
+            "Analyse the program again after a fix: its findings say what is new, still there or fixed, and History's Reports compares any two analyses.", AppPlace.Reports),
     ];
 
     public static readonly IReadOnlyList<HelpShortcut> Shortcuts =
     [
+        new("Ctrl+1 ... Ctrl+6", "Go to Dashboard, Analyse, Findings, Fix Studio, History or Settings"),
         new("Ctrl+O", "Open a file to analyse"),
         new("Ctrl+R", "Analyse the program open again"),
         new("Ctrl+E", "Export the report open as a web page"),
-        new("Ctrl+K", "Search projects, files and issues"),
+        new("Ctrl+K", "Search programs, files and findings"),
         new("Up / Down", "Scroll the page smoothly - hold to keep it moving"),
         new("Page Up / Page Down", "Scroll the page a screenful"),
         new("Home / End", "Go to the top or the bottom of the page"),
@@ -87,9 +90,9 @@ public partial class HelpPage : UserControl
         new("Where do the findings and fixes come from?",
             "There is no AI in Axiom. Every finding comes from a compiler, a run of the program, one of Axiom's own rules or an analysis of the code, " +
             "and says which. Every fix says where it came from: Axiom's own rule, the language's own suggestion, or - only when you press Search online " +
-            "on a finding with an error - an answer on GitHub or Stack Overflow, or a page of the official Python, Microsoft or Java documentation. A " +
+            "on a finding's fix in Fix Studio - an answer on GitHub or Stack Overflow, or a page of the official Python, Microsoft or Java documentation. A " +
             "finding also points to further reading in its language's documentation: the Python, Oracle Java, Microsoft Learn and Go documentation, " +
-            "MDN Web Docs or cppreference. An action's page lists each of these with its link."),
+            "MDN Web Docs or cppreference. A recommended action, in Fix Studio, lists each of these with its link."),
         new("How is a fix checked?",
             "For the first findings in the report's order - 3, or 12 in Deep - Axiom's fix engine gathers every fix there is for the finding, makes " +
             "each an exact change to your file, and takes each through up to ten checks: the change fits the file, reads as its language, builds, " +
@@ -100,11 +103,30 @@ public partial class HelpPage : UserControl
             "rejected fix is never applied with one click, and Undo last fix puts back every file the last applied fix wrote. Where the same " +
             "misspelt name is in more of your files, Apply it in all the files changes every one together, once that change was checked in a " +
             "copy of the whole program. For a C# compile error, the fixes Roslyn - the C# compiler - offers are among those checked."),
+        new("How does Axiom check a large file?",
+            $"A file of up to {FixFinder.Core.LocalFixes.SourceFile.LargestRead / 1048576} MB is read and checked whole, and its fixes are worked out like " +
+            $"any other's. From {FixFinder.Core.LocalFixes.SourceFile.LargeFrom / 1048576} MB, its logic checks run several at a time, each given its own " +
+            "time, and a check still reading when its time runs out is named in the report as not having finished. The values are followed through " +
+            "the functions that hold a possible mistake first, and the report says how many of those were followed before the work allowed ran out. " +
+            "How many checks run at once, the time each is given, the memory they share and the work allowed are set in Settings, under Large files. " +
+            "A Java file from the size set there - and any past " + $"{FixFinder.Core.LocalFixes.SourceFile.LargestRead / 1048576} MB - is read in parts: " +
+            "every line of it, a part at a time, each cut between two members so no method is split, with each finding at the file's own line, and " +
+            "the report says what reading in parts cannot show. How many parts are read at once follows the pace chosen in Settings and the memory " +
+            "free when the reading starts, and the report says which. A file in another language past that size is still built and run, but the " +
+            "logic checks do not read it, and a note says so."),
+        new("What is a benchmark?",
+            "A dataset whose mistakes are already known - each listed in an answer key with its file, its line and its kind - checked by Axiom as " +
+            "any program is. Each finding is paired with at most one known mistake in the same file, near its line: found when the finding is of a " +
+            "kind that counts for that mistake, by place only when it is of another kind. Recall is the share of known mistakes found; precision is " +
+            "worked out only over findings someone has reviewed, because a finding the key does not list may be a real mistake it missed - on a " +
+            "dataset of programs known to be correct, every finding is a false positive. The fixes and the actions are measured apart, and an action " +
+            "is never counted as a mistake found. History's Benchmarks runs a dataset and compares it with the run before it; each run is kept in " +
+            "Axiom's data folder as JSON and as a web page, and the command axiom --benchmark does the same."),
         new("Does Axiom work on private repositories?",
             "Yes, when git on this computer can already reach them. Clone runs your own git, which uses your own credentials - its credential helper " +
             "or your SSH key - as it would if you cloned the repository yourself. git is told not to ask for a password at the terminal, and Axiom never " +
             "asks for, sees or keeps one. Only https and ssh addresses, and folders on this computer, are cloned. A folder already on this computer " +
-            "needs no clone: choose it with Select folder."),
+            "needs no clone: choose it with Folder in Analyse."),
         new("Is my code sent anywhere?",
             "No. An analysis runs on this computer and sends nothing. Search online sends an error's normalised text - never your code, your file " +
             "paths or your machine name - and only when you press it; Clone downloads only the repository you typed; and restoring a project's " +
@@ -118,7 +140,7 @@ public partial class HelpPage : UserControl
 
     private void Step_Click(object sender, RoutedEventArgs e)
     {
-        if ((sender as FrameworkElement)?.Tag is AppPage page) NavigateRequested?.Invoke(page);
+        if ((sender as FrameworkElement)?.Tag is AppPlace place) NavigateRequested?.Invoke(place);
     }
 
     /// <summary>Shows only the questions whose words or answer have every word typed, each opened; all of them, closed, when nothing is typed.</summary>

@@ -42,7 +42,7 @@ public static partial class ProgramTests
         "package.json", "pom.xml", "build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts",
     ];
 
-    [GeneratedRegex(@"^\s*(?:from\s+(?:[\w.]*\.)?(?<module>\w+)\s+import\b|import\s+(?<modules>[\w.]+(?:\s*,\s*[\w.]+)*))", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*(?:from\s+(?:[\w.]*\.)?(?<module>\w+)\s+import\b|import\s+(?<modules>[\w.]+(?:\s*,\s*[\w.]+)*))", RegexOptions.Multiline)]
     private static partial Regex PythonImport();
 
     [GeneratedRegex(@"(?:require\s*\(|from\s+|import\s*\(?)\s*['""](?<path>[^'""]+)['""]")]

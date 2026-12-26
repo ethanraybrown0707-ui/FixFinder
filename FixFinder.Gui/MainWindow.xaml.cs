@@ -175,10 +175,8 @@ public partial class MainWindow : Window
 
         OutputListBox.ItemsSource = _output;
         ExtraRunsList.ItemsSource = _extraRuns;
-        // The findings column's items: the notes at its top and the folds at its end, as the window was written, with the
-        // findings each check shows between them.
-        FindingsList.Items.Clear();
-        FindingsList.ItemsSource = new CompositeCollection { ColumnTop, new CollectionContainer { Collection = _visibleFindings }, ColumnFolds };
+        // Only the findings themselves are listed; what the analysis said of the program is in the Program tab.
+        FindingsList.ItemsSource = _visibleFindings;
         NotesList.ItemsSource = _notes;
 
         FillPastedLanguageBox();
@@ -270,9 +268,9 @@ public partial class MainWindow : Window
         // Each program is analysed as far as was chosen when the folder's analysis started.
         var depth = _preferences.Depth;
 
-        // The folder's programs are listed on the overview as each is analysed; the program open keeps its own page.
+        // The folder's programs are listed in Analyse as each is analysed; the program open keeps its findings.
         ShowDropZonePanel(FolderPanel);
-        ShowPage(AppPage.Overview);
+        ShowPlace(AppPlace.Analyse);
 
         FolderSummaryText.Text = Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar));
         FolderProgressText.Text = "Looking through the folder…";
@@ -366,7 +364,7 @@ public partial class MainWindow : Window
         var checker = new ProgramChecker(_http, _sources)
         {
             Language = CodeLanguage.Of(file) ?? CodeLanguage.Any, Cache = _analysisCache, NotesFirst = libraries is null ? [] : [libraries],
-            Limits = CheckLimits.For(depth),
+            Limits = CheckLimits.For(depth), LargeFiles = _preferences.LargeFiles,
         };
 
         return await Task.Run(() => quick ? checker.CheckCodeAsync(launch, cancellation) : checker.CheckAsync(launch, cancellation), cancellation);
@@ -387,7 +385,7 @@ public partial class MainWindow : Window
                        $"analysed at {DateTime.Now:HH:mm} with the rest of {Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))}";
 
         RememberCheck(file, report, depth, checkedAlone: false, notes, output, subtitle, startedAt, language, workedOutLanguage: null);
-        if (_pageShown == AppPage.Overview) RefreshOverview();
+        if (_placeShown == AppPlace.Dashboard) RefreshDashboard();
     }
 
     /// <summary>A program of the folder clicked: its page opens, with its report once it has been analysed.</summary>
@@ -451,13 +449,13 @@ public partial class MainWindow : Window
         StopWatchingForSaves();
 
         ShowDropZonePanel(ChosenPanel);
-        ShowChosenOnOverview();
+        ShowChosenInAnalyse();
 
         _ = CheckAsync();
     }
 
-    /// <summary>Says on the overview which program is open, in what language, and how it runs.</summary>
-    private void ShowChosenOnOverview()
+    /// <summary>Says in Analyse which program is open, in what language, and how it runs.</summary>
+    private void ShowChosenInAnalyse()
     {
         if (_chosenPath is null || _launch is null) return;
 
@@ -600,10 +598,10 @@ public partial class MainWindow : Window
         _checkDepth = _preferences.Depth;
         var quick = _checkDepth == CheckDepth.Quick;
 
-        // The analysis is shown in the program's report, whichever page it was started from.
+        // The analysis is followed in Analyse, whichever view it was started from; its findings fill Findings as they come.
         CloseCodeViewer();
         FillProjectPage(_chosenPath!);
-        ShowPage(AppPage.ProjectReport);
+        ShowPlace(AppPlace.Analyse);
 
         // Before the program is set up to run, as a restore can make the environment it runs in. A quick analysis builds and
         // runs nothing, so the libraries it would need are left as they are.
@@ -655,29 +653,38 @@ public partial class MainWindow : Window
             WindowsRunUntilClosed = _preferences.WindowsRunUntilClosed,
             NotesFirst = libraries.Note is { } librariesNote ? [librariesNote] : [],
             Limits = CheckLimits.For(_checkDepth),
+            LargeFiles = _preferences.LargeFiles,
         };
         checker.FindingsChanged += OnFindingsChanged;
         checker.Progress += OnProgress;
         checker.LaneFinished += OnLaneFinished;
         checker.LineCaptured += OnLineCaptured;
         checker.Log += OnLog;
+        checker.ReadingProgressed += OnReadingProgressed;
+        ShowAnalysisStarting(launch.NeedsCompiling && !quick ? "Compiling…" : "Reading the code…");
 
+        CheckReport? finished = null;
+        var ended = "Stopped.";
         try
         {
             // A quick analysis reads the code as it was saved, and builds and runs nothing.
             var report = quick ? await checker.CheckCodeAsync(launch, _cancellation.Token) : await checker.CheckAsync(launch, _cancellation.Token);
             FinishReport(report);
+            finished = report;
+            ended = $"Finished in {Shown.Took(DateTime.UtcNow - _checkStartedAt)}: {Shown.Counted(report.Findings.Count, "finding", "findings")}.";
         }
         catch (OperationCanceledException)
         {
             SetLane(SyntaxStatusText, SyntaxIcon, SyntaxProgress, "Stopped", LaneState.Stopped);
             SetLane(LogicStatusText, LogicIcon, LogicProgress, "Stopped", LaneState.Stopped);
             _logger.Write("Stopped by the user.");
+            ended = "Stopped. A file read in parts keeps the parts it finished, and analysing it again goes on from them.";
         }
         catch (Exception ex)
         {
             ShowProblem("Axiom itself failed.", ex.Message);
             _logger.Write($"Axiom itself failed: {ex}");
+            ended = $"Axiom itself failed: {ex.Message}";
         }
         finally
         {
@@ -686,11 +693,14 @@ public partial class MainWindow : Window
             checker.LaneFinished -= OnLaneFinished;
             checker.LineCaptured -= OnLineCaptured;
             checker.Log -= OnLog;
+            checker.ReadingProgressed -= OnReadingProgressed;
 
             _cancellation.Dispose();
             _cancellation = null;
             SetBusy(false);
         }
+
+        ShowAnalysisFinished(finished, ended);
     }
 
     /// <summary>
@@ -951,9 +961,6 @@ public partial class MainWindow : Window
     /// <summary>A finding the last check of this program found and this one did not, as the report names it.</summary>
     private sealed record FixedRow(string Title, string Where);
 
-    /// <summary>Saves the report on screen as a web page, to keep, print or hand in; Reports exports it as a PDF or as JSON too.</summary>
-    private void SaveReportButton_Click(object sender, RoutedEventArgs e) => ExportReport(ReportFormat.WebPage);
-
     /// <summary>
     /// Opens the page a fix was taken from, so the reader can judge it themselves.
     /// </summary>
@@ -1006,7 +1013,7 @@ public partial class MainWindow : Window
     private void ShowFindings(IReadOnlyList<Finding> findings)
     {
         // A finding can come back with more in it - what its fix changes - so it is known by where it is and what it says.
-        static string Key(Finding f) => $"{f.File}|{f.Line}|{f.RuleId}|{f.Title}";
+        static string Key(Finding f) => FindingKey(f);
 
         // What the reader opened stays open when the findings come back - More detail, and the corrected code - and a finding
         // not shown before starts as the mode says: its corrected code hidden to learn from, shown to fix.
@@ -1048,10 +1055,12 @@ public partial class MainWindow : Window
             ? _findings.Where(IsEfficiency)
             : _findings.Where(r => !IsEfficiency(r) && (_filter is null || r.Finding.Severity == _filter));
 
-        foreach (var row in shown) _visibleFindings.Add(row);
+        foreach (var row in shown.Where(MatchesFindingsSearch)) _visibleFindings.Add(row);
 
         // The pills are checked while the window is still being built, before these exist.
         if (!IsInitialized) return;
+
+        ChooseFindingAgain();
 
         EfficiencyIntro.Visibility = _showingEfficiency && _findings.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowEmptyTab();
@@ -1170,7 +1179,7 @@ public partial class MainWindow : Window
         var reading = new CancellationTokenSource();
         _codeCheck = reading;
 
-        var checker = new ProgramChecker(_http, _sources) { Language = _language, Cache = _analysisCache };
+        var checker = new ProgramChecker(_http, _sources) { Language = _language, Cache = _analysisCache, LargeFiles = _preferences.LargeFiles };
         checker.Log += OnLog;
 
         try
@@ -1195,7 +1204,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Shows the code read again after a save in place of the report, keeping what the reader opened, and holds it for the program's page.</summary>
+    /// <summary>Shows the code read again after a save in place of the report, keeping what the reader opened, and holds it for the program.</summary>
     private void ShowCodeReport(CheckReport report)
     {
         if (_chosenPath is not { } file || !_checkedThisSession.TryGetValue(file, out var held)) return;
@@ -1224,6 +1233,7 @@ public partial class MainWindow : Window
     {
         if (lane == CheckLane.Syntax) SyntaxStatusText.Text = message;
         else LogicStatusText.Text = message;
+        ShowAnalysisStage(message);
     });
 
     private void OnLaneFinished(CheckLane lane, string _) => Dispatcher.BeginInvoke(() =>
@@ -1284,14 +1294,9 @@ public partial class MainWindow : Window
         CheckPastedButton.IsEnabled = !busy;
         PastedLanguageBox.IsEnabled = !busy;
         ChooseFileButton.IsEnabled = !busy;
-        ChooseAnotherButton.IsEnabled = !busy;
         ChooseFolderButton.IsEnabled = !busy;
-        ChooseAnotherFolderButton.IsEnabled = !busy;
         PasteCodeButton.IsEnabled = !busy;
-        PasteInsteadButton.IsEnabled = !busy;
-        ChooseFileInsteadButton.IsEnabled = !busy;
         ClearPastedCodeButton.IsEnabled = !busy;
-        ReanalyseButton.IsEnabled = !busy;
         CloneButton.IsEnabled = !busy;
         StartCloneButton.IsEnabled = !busy;
         CancelCloneButton.IsEnabled = !busy;
@@ -1338,8 +1343,6 @@ public partial class MainWindow : Window
         HealthPanel.Visibility = Visibility.Collapsed;
         _comparison = null;
         _shownReport = null;
-        CopyReportButton.IsEnabled = false;
-        SaveReportButton.IsEnabled = false;
         ReportSubtitleText.Text = "Not checked";
         SetLane(SyntaxStatusText, SyntaxIcon, SyntaxProgress, "Not checked", LaneState.Stopped);
         SetLane(LogicStatusText, LogicIcon, LogicProgress, "Not checked", LaneState.Stopped);
@@ -1461,13 +1464,15 @@ public partial class MainWindow : Window
               "Only when each file is still as the fix left it.";
     }
 
-    private void CopyReportButton_Click(object sender, RoutedEventArgs e)
+    /// <summary>The report open as plain text on the clipboard - its notes and each finding - asked for in History's Reports.</summary>
+    private void CopyReport()
     {
+        if (_shownReport is null) return;
         var header = $"Axiom report for {Path.GetFileName(_launch?.ShownFile ?? "")} ({_language.Name})";
         var text = string.Join(Environment.NewLine + Environment.NewLine,
             new[] { header }.Concat(_notes).Concat(_findings.Select(r => r.AsText())));
 
-        if (Copy(text)) Flash(CopyReportButton, "Copied");
+        if (Copy(text)) ReportsPageView.SayCopied();
     }
 
     private void ShowInFolder_Click(object sender, RoutedEventArgs e)

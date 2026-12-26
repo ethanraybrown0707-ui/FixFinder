@@ -50,6 +50,13 @@ public sealed class Evaluator(SourceLanguage language)
     /// <summary>What a call to one of the program's own functions can return, from that function's summary; null when not known.</summary>
     public Func<Call, AbstractValue?>? CallReturns { get; init; }
 
+    /// <summary>
+    /// Whether a call certainly leaves the collection given as its argument at a place as it was - a call to one of the
+    /// program's own functions that only looks at it - so what was known of its length and keys still holds after the
+    /// call; null when no call is known to.
+    /// </summary>
+    public Func<Call, int, bool>? LeavesArgumentAlone { get; init; }
+
     /// <summary>Types the program declared for its variables; in Java and C# a variable can only ever hold its declared type.</summary>
     public IReadOnlyDictionary<string, IrType> DeclaredTypes { get; init; } = new Dictionary<string, IrType>();
 
@@ -683,9 +690,9 @@ public sealed class Evaluator(SourceLanguage language)
                 state = state.WithoutKeysOf(IrText.Of(map));
         }
 
-        // A map handed to other code can have anything taken out of it there.
-        foreach (var argument in call.Arguments)
-            if (argument.Value is Name handed) state = state.WithoutKeysOf(IrText.Of(handed));
+        // A map handed to other code can have anything taken out of it there - unless that code certainly leaves it alone.
+        foreach (var (argument, position) in call.Arguments.Select((argument, position) => (argument, position)))
+            if (argument.Value is Name handed && !LeftAlone(call, position)) state = state.WithoutKeysOf(IrText.Of(handed));
 
         if (call.Callee is Member { Target: Name owner, MemberName: var method } && state[owner.Identifier] is var collection &&
             collection.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary))
@@ -706,16 +713,19 @@ public sealed class Evaluator(SourceLanguage language)
             state = Store(state, owner.Identifier, collection with { Length = changed });
         }
 
-        foreach (var argument in call.Arguments)
+        foreach (var (argument, position) in call.Arguments.Select((argument, position) => (argument, position)))
         {
             if (argument.Value is Name passed && state[passed.Identifier].IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary) &&
                 state[passed.Identifier].MayBe(Shared) &&
-                !(IsPython && call.Callee is Name { Identifier: var builtin } && Builtins.Contains(builtin)))
+                !(IsPython && call.Callee is Name { Identifier: var builtin } && Builtins.Contains(builtin)) &&
+                !LeftAlone(call, position))
                 state = Store(state, passed.Identifier, state[passed.Identifier] with { Length = Interval.NonNegative });
         }
 
         return state;
     }
+
+    private bool LeftAlone(Call call, int position) => LeavesArgumentAlone?.Invoke(call, position) == true;
 
     /// <summary>
     /// Assignments made inside an expression - Python's :=, C's count++ - happen before the rest of it is used: those in the
