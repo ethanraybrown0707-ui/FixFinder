@@ -220,6 +220,10 @@ public static partial class RecursionPatterns
     /// </summary>
     private static IEnumerable<LogicFinding> LostNodes(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
     {
+        // The test that a parameter is empty, made once for each name of a first parameter in this file: names come back,
+        // function after function, and the same name makes the same test.
+        var emptyTestOfParameter = new Dictionary<string, Regex>(StringComparer.Ordinal);
+
         for (var header = 0; header < masked.Count; header++)
         {
             if (dialect.Header.Match(masked[header]) is not { Success: true } function) continue;
@@ -231,10 +235,18 @@ public static partial class RecursionPatterns
 
             // The test that the first parameter is empty, and the new value given back there - the first return on its line or
             // the eight after it, as C's comes after the lines that make the node.
-            var empty = new Regex($@"(?<![\w$]){place}\s+is\s+None\b|\bnot\s+{place}(?![\w$])|(?<![\w$]){place}\s*={{2,3}}\s*(?:None|null|NULL|nullptr|nil|undefined)\b|" +
+            // Every way of testing it names the parameter as it is written, so only a line that holds its name can test it.
+            var naming = body.Where(line => masked[line].Contains(first, StringComparison.Ordinal)).ToList();
+            if (naming.Count == 0) continue;
+            if (!emptyTestOfParameter.TryGetValue(first, out var empty))
+            {
+                empty = new Regex($@"(?<![\w$]){place}\s+is\s+None\b|\bnot\s+{place}(?![\w$])|(?<![\w$]){place}\s*={{2,3}}\s*(?:None|null|NULL|nullptr|nil|undefined)\b|" +
                                   $@"(?<![\w$]){place}\s+is\s+null\b|!\s*{place}(?![\w$])|(?<![\w$]){place}\.nil\?|is_null\(\s*{place}\s*\)|!\s*defined\s*\(?\s*{place}(?![\w$])|" +
                                   $@"\bunless\s*\(?\s*(?:defined\s*\(?\s*)?{place}(?![\w$])");
-            if (body.FirstOrDefault(line => empty.IsMatch(masked[line]), -1) is not (>= 0 and var testLine)) continue;
+                emptyTestOfParameter[first] = empty;
+            }
+
+            if (naming.FirstOrDefault(line => empty.IsMatch(masked[line]), -1) is not (>= 0 and var testLine)) continue;
 
             var given = body.Where(line => line >= testLine && line <= testLine + 8)
                 .Select(line => (Line: line, Return: Returned().Match(source.Lines[line])))

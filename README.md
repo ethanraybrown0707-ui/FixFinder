@@ -4031,6 +4031,15 @@ build on 2026-12-26 on the 1,500,000-line file, one run of 4 parts at a time: Ax
 before and 44 s after; its processor time was 386 s before and 349 s after. Both found the same 536 things, the same in
 every field and in the same order.
 
+The C-like logic checks read the copy of a file with its strings and comments blanked that every other check reads,
+worked out once for each file, rather than each blanking the whole file again; and two checks that built a regular
+expression from each function's names - one for its parameter, one for its own name - build it only when a line of the
+function holds that name, and once for each name. Timed with the Release build on 2026-12-26, reading the 150,000-line
+file of `benchmarks/java-mega-150k` in parts, the build before this change and the build with it run twice each, one
+after the other: the logic checks took 36 and 35 seconds over its 8 parts before and 27 and 28 after, and Axiom used 69
+and 69 seconds of processor time before and 60 and 63 after; the check took 33 to 34 seconds either way, as following
+values through each part takes longer. Both found the same 111 things, every report the same, byte for byte.
+
 How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
 check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop
 with a Ryzen 9 270 and 16 logical processors:

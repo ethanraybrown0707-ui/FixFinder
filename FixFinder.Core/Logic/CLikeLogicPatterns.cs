@@ -54,7 +54,7 @@ public static partial class CLikeLogicPatterns
 
         public IEnumerable<LogicFinding> Find(SourceFile source) =>
             LogicLines.Of(source) is { } lines
-                ? find(id, source, CodeText.MaskAll(lines, Syntax.CLike)).Select(finding => finding with { Severity = severity, Confidence = confidence, Kind = kind })
+                ? find(id, source, LogicLines.Masked(lines, Syntax.CLike, Backticks.NotText)).Select(finding => finding with { Severity = severity, Confidence = confidence, Kind = kind })
                 : [];
     }
 

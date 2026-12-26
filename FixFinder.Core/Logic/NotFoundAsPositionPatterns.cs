@@ -158,9 +158,14 @@ public static partial class NotFoundAsPositionPatterns
             var end = line + 1;
             while (end < masked.Count && (masked[end].Trim().Length == 0 || masked[end].Trim() == "{" || CodeText.Indentation(masked[end]).Length > indent)) end++;
 
-            var answers = new Regex(
-                $@"^\s*return\s*\(?\s*-\s*1\s*\)?\s*;?\s*$|^\s*-\s*1\s*;?\s*$|^\s*{Regex.Escape(name)}\s*=\s*-\s*1\s*$", options);
             var body = Enumerable.Range(line + 1, Math.Max(0, end - line - 1)).Select(each => masked[each]).ToList();
+
+            // Only the last of the three ways of answering -1 - giving the function's own name -1 - names the function; where
+            // no line of the body holds its name, written as it is, the other two answer the same and are made once. A
+            // language whose names are read in any case is read with all three, as its names may be written otherwise.
+            var answers = options == RegexOptions.None && !body.Any(each => each.Contains(name, StringComparison.Ordinal))
+                ? AnswersMinusOneWithoutAName()
+                : new Regex($@"^\s*return\s*\(?\s*-\s*1\s*\)?\s*;?\s*$|^\s*-\s*1\s*;?\s*$|^\s*{Regex.Escape(name)}\s*=\s*-\s*1\s*$", options);
             var answersMinusOne = body.Any(each => answers.IsMatch(each) &&
                                                    (dialect.Language is "ruby" or "rust" or "scala" || !Regex.IsMatch(each, @"^\s*-\s*1\s*;?\s*$")));
             if (answersMinusOne) functions.Add((name, line, end));
@@ -200,6 +205,10 @@ public static partial class NotFoundAsPositionPatterns
 
     [GeneratedRegex(@"^\s*def\s+(?:self\.)?(?<name>(?>[\w?!]+))")]
     private static partial Regex RubyFunction();
+
+    /// <summary>A line that gives back -1 - <c>return -1</c>, or -1 alone as the last expression - without naming the function.</summary>
+    [GeneratedRegex(@"^\s*return\s*\(?\s*-\s*1\s*\)?\s*;?\s*$|^\s*-\s*1\s*;?\s*$")]
+    private static partial Regex AnswersMinusOneWithoutAName();
 
     [GeneratedRegex(@"\bfunction\s+(?:[\w.]+[.:])?(?<name>(?>\w+))\s*\(", RegexOptions.IgnoreCase)]
     private static partial Regex WordFunction();
