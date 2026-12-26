@@ -4021,6 +4021,16 @@ reported was timed the same day, both builds reading one run of 4 parts at a tim
 s while the first part's changes went on compiling to 191 s. Axiom held at most 2,803 MB before and 3,412 MB after,
 and both found the same 536 things in the same order.
 
+The copy a change is compiled in is made as one array of its bytes - the bytes counted first, each line written straight
+in - where it used to be the lines joined into a text, that text again with its last line ending, its bytes, and its
+bytes again after the byte order mark: five copies of a 31.8 MB file at once, for every change. A Java file's copy is
+no longer turned back into a text and a million lines to look for C#'s and C's `#` lines, which Java has none of; and a
+file read in parts is read whole once for all of its findings' changes, not once for each. Sampled with the Release
+build on 2026-12-26 on the 1,500,000-line file, one run of 4 parts at a time: Axiom allocated 200,537 MB before and
+170,433 MB after, read 36,664 MB from the disk before and 20,391 MB after, and paused for garbage collection for 54 s
+before and 44 s after; its processor time was 386 s before and 349 s after. Both found the same 536 things, the same in
+every field and in the same order.
+
 How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
 check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop
 with a Ryzen 9 270 and 16 logical processors:

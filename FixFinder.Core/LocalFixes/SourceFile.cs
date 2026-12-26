@@ -159,9 +159,31 @@ public sealed class SourceFile
 
     public byte[] Render(IReadOnlyList<string> lines)
     {
-        var text = string.Join(LineEnding, lines) + (EndsWithNewline ? LineEnding : "");
+        // The bytes are counted first and each line written straight into one array of that size: a file of a million
+        // lines would otherwise be held as a joined text, that text again with its last line ending, its bytes, and its
+        // bytes again after the byte order mark - five copies of it at once, for every change compiled.
         var encoding = new UTF8Encoding(HasByteOrderMark);
+        var preamble = encoding.GetPreamble();
+        var lineEndingBytes = encoding.GetBytes(LineEnding);
+        var endings = Math.Max(lines.Count - 1, 0) + (EndsWithNewline ? 1 : 0);
+        long size = preamble.Length + (long)endings * lineEndingBytes.Length;
+        foreach (var line in lines) size += encoding.GetByteCount(line);
 
-        return [.. encoding.GetPreamble(), .. encoding.GetBytes(text)];
+        var rendered = new byte[size];
+        preamble.CopyTo(rendered, 0);
+        var written = preamble.Length;
+        for (var index = 0; index < lines.Count; index++)
+        {
+            if (index > 0)
+            {
+                lineEndingBytes.CopyTo(rendered, written);
+                written += lineEndingBytes.Length;
+            }
+
+            written += encoding.GetBytes(lines[index], rendered.AsSpan(written));
+        }
+
+        if (EndsWithNewline) lineEndingBytes.CopyTo(rendered, written);
+        return rendered;
     }
 }

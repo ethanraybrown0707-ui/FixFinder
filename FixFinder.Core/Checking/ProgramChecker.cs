@@ -2734,9 +2734,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 Analysis.Partitioning.PartsRead read;
                 using (_stages.Time(Analysis.Partitioning.PartitionedJavaAnalysis.Stages.ReadingInParts, CheckStages.ReadingTheCode, name))
                 {
+                    // The whole file, read once for all of its findings - each is said with its line and the lines round it,
+                    // and its change compiled in a copy of the whole file - rather than read again, every byte, for each.
+                    var wholeFile = new Lazy<SourceFile?>(() => SourceFile.Read(file), LazyThreadSafetyMode.ExecutionAndPublication);
                     read = await Analysis.Partitioning.PartitionedJavaAnalysis.ReadAsync(file, LargeFiles, jdk, Path.Combine(DataFolder.Root, "parts"),
-                        ReportPartFindingAsync, said => Progress?.Invoke(CheckLane.Logic, said), Log, cancellationToken, _stages,
-                        progressed => ReadingProgressed?.Invoke(progressed));
+                        (found, token) => ReportPartFindingAsync(found, wholeFile.Value, token), said => Progress?.Invoke(CheckLane.Logic, said), Log,
+                        cancellationToken, _stages, progressed => ReadingProgressed?.Invoke(progressed));
                 }
 
                 using (_stages.Time(CheckStages.AddingPartsFindings, CheckStages.ReadingTheCode))
@@ -2777,9 +2780,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// A part's finding as the report says it: for a file small enough to read whole, quoted from the file and its change
     /// compiled in a copy of it, as any finding's is; for a larger one, quoted from the part, its change shown but not compiled.
     /// </summary>
-    private async Task<Finding> ReportPartFindingAsync(Analysis.Partitioning.PartFinding found, CancellationToken cancellationToken)
+    private async Task<Finding> ReportPartFindingAsync(Analysis.Partitioning.PartFinding found, SourceFile? wholeFile, CancellationToken cancellationToken)
     {
-        if (SourceFile.Read(found.Part.File) is not { } whole) return await Analysis.Partitioning.PartitionedJavaAnalysis.ReportedUncompiled(found, cancellationToken);
+        if (wholeFile is not { } whole) return await Analysis.Partitioning.PartitionedJavaAnalysis.ReportedUncompiled(found, cancellationToken);
 
         Finding made;
         if (found.Logic is { } logic)
