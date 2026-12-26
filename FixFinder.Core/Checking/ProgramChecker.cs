@@ -243,6 +243,37 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>What reading a fix's file again with the fix made found: the other findings it removes, and what else it does.</summary>
     private sealed record FollowedFix(IReadOnlyList<CodeFindingPlace> Removed, FixImpact Impact);
 
+    /// <summary>
+    /// How the changes of one file read in parts were shown to compile: by compiling only the type each is in against the rest
+    /// of the file compiled once, or in a copy of the whole file - counted as its findings are reported, side by side.
+    /// </summary>
+    internal sealed class PartsFixCompiles
+    {
+        private int _byItsTypeAlone;
+        private int _inAWholeCopy;
+
+        public void CountedByItsTypeAlone() => Interlocked.Increment(ref _byItsTypeAlone);
+
+        public void CountedInAWholeCopy() => Interlocked.Increment(ref _inAWholeCopy);
+
+        /// <summary>
+        /// "; 75 fixes were compiled, up to 4 at once: 70 by compiling only the type each is in, against the rest of the file
+        /// compiled once, and 5 in a copy of the whole file" - nothing when no change was compiled.
+        /// </summary>
+        public string Said(int mostAtOnce)
+        {
+            var (byItsTypeAlone, inAWholeCopy) = (Volatile.Read(ref _byItsTypeAlone), Volatile.Read(ref _inAWholeCopy));
+            var compiled = byItsTypeAlone + inAWholeCopy;
+            if (compiled == 0) return "";
+
+            const string TypeAlone = "against the rest of the file compiled once";
+            var how = byItsTypeAlone == 0 ? ", each in a copy of the whole file"
+                : inAWholeCopy == 0 ? $", each by compiling only the type it is in, {TypeAlone}"
+                : $": {byItsTypeAlone:N0} by compiling only the type {(byItsTypeAlone == 1 ? "it is" : "each is")} in, {TypeAlone}, and {inAWholeCopy:N0} in a copy of the whole file";
+            return $"; {compiled:N0} {(compiled == 1 ? "fix was" : "fixes were")} compiled, up to {mostAtOnce} at once{how}";
+        }
+    }
+
     /// <summary>Set for a check of the code alone, which compiles and runs nothing.</summary>
     private bool _codeOnly;
 
@@ -2732,13 +2763,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             try
             {
                 Analysis.Partitioning.PartsRead read;
+                var fixCompiles = new PartsFixCompiles();
                 using (_stages.Time(Analysis.Partitioning.PartitionedJavaAnalysis.Stages.ReadingInParts, CheckStages.ReadingTheCode, name))
                 {
                     // The whole file, read once for all of its findings - each is said with its line and the lines round it,
                     // and its change compiled in a copy of the whole file - rather than read again, every byte, for each.
                     var wholeFile = new Lazy<SourceFile?>(() => SourceFile.Read(file), LazyThreadSafetyMode.ExecutionAndPublication);
                     read = await Analysis.Partitioning.PartitionedJavaAnalysis.ReadAsync(file, LargeFiles, jdk, Path.Combine(DataFolder.Root, "parts"),
-                        (found, token) => ReportPartFindingAsync(found, wholeFile.Value, token), said => Progress?.Invoke(CheckLane.Logic, said), Log,
+                        (found, token) => ReportPartFindingAsync(found, wholeFile.Value, fixCompiles, token), said => Progress?.Invoke(CheckLane.Logic, said), Log,
                         cancellationToken, _stages, progressed => ReadingProgressed?.Invoke(progressed));
                 }
 
@@ -2760,9 +2792,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                          ? $"; up to {read.RunsAtOnce} runs of parts were read at once, busy {read.RunsBusyShare:P0} of the time they could have been"
                          : "") +
                      (read.GovernorSaid.Length > 0 ? $"; {read.GovernorSaid}" : "") +
-                     (new FileInfo(file).Length <= SourceFile.LargestRead
-                         ? $"; up to {read.FixCompilesAtOnce} {(read.FixCompilesAtOnce == 1 ? "fix was" : "fixes were")} compiled at once, each in a copy of the whole file"
-                         : "") + ".");
+                     fixCompiles.Said(read.FixCompilesAtOnce) + ".");
                 allRead.Add(read);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -2780,14 +2810,15 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// A part's finding as the report says it: for a file small enough to read whole, quoted from the file and its change
     /// compiled in a copy of it, as any finding's is; for a larger one, quoted from the part, its change shown but not compiled.
     /// </summary>
-    private async Task<Finding> ReportPartFindingAsync(Analysis.Partitioning.PartFinding found, SourceFile? wholeFile, CancellationToken cancellationToken)
+    private async Task<Finding> ReportPartFindingAsync(
+        Analysis.Partitioning.PartFinding found, SourceFile? wholeFile, PartsFixCompiles fixCompiles, CancellationToken cancellationToken)
     {
         if (wholeFile is not { } whole) return await Analysis.Partitioning.PartitionedJavaAnalysis.ReportedUncompiled(found, cancellationToken);
 
         Finding made;
         if (found.Logic is { } logic)
         {
-            var (checkedBy, compiles, verified) = await CheckPatternFixAsync(whole, logic.Fix, cancellationToken, oneTypeAtATime: true);
+            var (checkedBy, compiles, verified) = await CheckPatternFixAsync(whole, logic.Fix, cancellationToken, fixCompiles);
             made = FindingFactory.FromPattern(logic, whole, checkedBy, compiles) with { Verified = verified };
         }
         else if (found.Analysis!.Fix is not { } fix)
@@ -2796,8 +2827,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
         else
         {
-            var (fixCheckedBy, fixCompiles, fixVerified) = await CheckPatternFixAsync(whole, fix, cancellationToken, oneTypeAtATime: true);
-            made = FindingFactory.FromAnalysis(found.Analysis, whole, fixCheckedBy, fixCompiles) with { Verified = fixVerified };
+            var (fixCheckedBy, fixIsValidCode, fixVerified) = await CheckPatternFixAsync(whole, fix, cancellationToken, fixCompiles);
+            made = FindingFactory.FromAnalysis(found.Analysis, whole, fixCheckedBy, fixIsValidCode) with { Verified = fixVerified };
         }
 
         KeepCodeAround(made, found.CodeAround);
@@ -3276,11 +3307,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// The copy is the point: the person's own file is never written to in order to find out whether a fix is any
     /// good. What comes back is deliberately modest - compiling shows the change is valid code, not that it works -
     /// so the stage recorded is Compiled and nothing further is claimed from it. For a Java file read in parts
-    /// (<paramref name="oneTypeAtATime"/>), that the copy compiles may be shown by compiling only the type the change is
-    /// in against the rest of the file compiled once - <see cref="OneTypeCompile"/> says when that stands for the whole.
+    /// (<paramref name="readInParts"/>), that the copy compiles may be shown by compiling only the type the change is
+    /// in against the rest of the file compiled once - <see cref="OneTypeCompile"/> says when that stands for the whole -
+    /// and which way each change was compiled is counted, for the note the file is read in parts with.
     /// </remarks>
     private async Task<(string? CheckedBy, bool Compiles, Verification Verified)> CheckPatternFixAsync(
-        SourceFile source, LocalFix? fix, CancellationToken cancellationToken, bool oneTypeAtATime = false)
+        SourceFile source, LocalFix? fix, CancellationToken cancellationToken, PartsFixCompiles? readInParts = null)
     {
         if (fix is null || fix.ApplyTo(source) is not { } changed) return (null, false, Verification.NotTested);
 
@@ -3292,14 +3324,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     : "This language is not compiled before it runs."));
         }
 
-        if (oneTypeAtATime && await OneTypeCompile.CompilesAsync(source, changed, cancellationToken))
+        if (readInParts is not null && await OneTypeCompile.CompilesAsync(source, changed, cancellationToken))
         {
+            readInParts.CountedByItsTypeAlone();
             var compiledName = Path.GetFileName(source.Path);
             return ($"A copy of {compiledName} with this change compiles.", true, Verification.NotTested.With(
                 VerificationStage.Compiled, StageResult.Passed, $"A copy of {compiledName} with this change compiles."));
         }
 
         var after = await CompileCheck.RunAsync(source, changed, null, cancellationToken);
+        if (after.Ran) readInParts?.CountedInAWholeCopy();
 
         if (!after.Ran)
         {
