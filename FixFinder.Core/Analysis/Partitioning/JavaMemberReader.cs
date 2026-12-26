@@ -48,6 +48,12 @@ public sealed partial class JavaMemberReader
     private int _equalsAt = -1;
     private bool _declarationCut;
     private string? _methodName;
+
+    /// <summary>
+    /// How many methods of each name each class still open has, by the class's index - kept only while it is open, so the
+    /// memory is that of the classes open at once, and the names written more than once are kept with the class as it closes.
+    /// </summary>
+    private readonly Dictionary<int, Dictionary<string, int>> _methodNamesOfOpenClasses = [];
     private bool _somethingEndedOnThisLine;
 
     /// <summary>The number of the last line read.</summary>
@@ -319,6 +325,10 @@ public sealed partial class JavaMemberReader
 
         if (closed.IsClassBody)
         {
+            var closing = _classes[closed.ClassIndex];
+            closing.MethodNamesWrittenMoreThanOnce = _methodNamesOfOpenClasses.Remove(closed.ClassIndex, out var counted)
+                ? counted.Where(name => name.Value > 1).Select(name => name.Key).ToHashSet(StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
             _somethingEndedOnThisLine = true;
             _memberStarted = false;
             return;
@@ -370,8 +380,16 @@ public sealed partial class JavaMemberReader
     {
         if (_openBraces.Count == 0 || !_openBraces[^1].IsClassBody) return;
         var owner = _classes[_openBraces[^1].ClassIndex];
-        if (_methodName is { Length: > 0 } name && name == owner.Name) owner.Constructors++;
-        else owner.Methods++;
+        if (_methodName is { Length: > 0 } name && name == owner.Name)
+        {
+            owner.Constructors++;
+            return;
+        }
+
+        owner.Methods++;
+        if (!_methodNamesOfOpenClasses.TryGetValue(owner.Index, out var counted)) _methodNamesOfOpenClasses[owner.Index] = counted = new Dictionary<string, int>(StringComparer.Ordinal);
+        var named = _methodName ?? "";
+        counted[named] = counted.GetValueOrDefault(named) + 1;
     }
 
     /// <summary>Keeps a field's declaration in its class's outline: whole when short, and without its initialiser when long.</summary>
@@ -513,4 +531,10 @@ public sealed record JavaClassOutline(int Index, string Name, string Declaration
 
     /// <summary>How many constructors it has.</summary>
     public int Constructors { get; set; }
+
+    /// <summary>
+    /// The names of its methods written more than once - overloads - known once its body has closed; null while it is open,
+    /// or when the file ends before it closes.
+    /// </summary>
+    public IReadOnlySet<string>? MethodNamesWrittenMoreThanOnce { get; set; }
 }

@@ -31,8 +31,12 @@ public static partial class AbstractChecks
     /// The contracts the program declares explicitly - icontract, deal, JML, Code Contracts - whose requirements every call is
     /// checked against too; read from the program when not given.
     /// </param>
+    /// <param name="elsewhere">
+    /// For a program that is a part of a file read in parts, the static methods written in its other parts: what the part's
+    /// own give back is offered to them, the calls to theirs are asked for, and what theirs give back is used where known.
+    /// </param>
     public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null, PathFollowing? following = null,
-        Proofs.ExplicitContracts? declared = null)
+        Proofs.ExplicitContracts? declared = null, MethodsElsewhere? elsewhere = null)
     {
         var findings = new List<AnalysisFinding>();
         var keys = cache is null ? null : AnalysisCache.KeysFor(program, source);
@@ -69,9 +73,9 @@ public static partial class AbstractChecks
                 DeclaredTypes = DeclaredTypes(function),
                 OwnTypes = ownTypes,
                 References = References.Of(function, program.Language),
-                CallReturns = call => targets.Resolve(call, function, locals) is { Overridable: false } target && summaries.TryGetValue(target.Function, out var returned)
-                    ? returned
-                    : null,
+                CallReturns = call => targets.Resolve(call, function, locals) is { } target
+                    ? !target.Overridable && summaries.TryGetValue(target.Function, out var returned) ? returned : null
+                    : elsewhere is null ? null : GivenElsewhere(call, function, locals),
                 LeavesArgumentAlone = (call, position) => leftAlone.LeavesAlone(call, position, function, locals),
             };
             return (Function: function, Evaluator: evaluator, Graph: CfgBuilder.Build(function));
@@ -94,6 +98,26 @@ public static partial class AbstractChecks
             }
 
             if (!changed) break;
+        }
+
+        // What each static method gives back, offered to the other parts of a file read in parts when it says more than the
+        // method's declared type does - which a call to code not read is taken to give anyway.
+        if (elsewhere?.Offered is { } offer)
+        {
+            foreach (var (function, evaluator, _) in functions)
+            {
+                if (function is not { IsStatic: true, Owner: { } owner } || function.EnclosedBy is not (null or IrFunction.ModuleBody)) continue;
+                if (!summaries.TryGetValue(function, out var gives) || gives == evaluator.FromType(function.ReturnType)) continue;
+                offer(MethodsElsewhere.KeyOf(owner, function.Name, function.Parameters.Count), gives);
+            }
+        }
+
+        // A call to a method the program does not hold, which another part may: asked for, and what it gives back used when known.
+        AbstractValue? GivenElsewhere(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
+        {
+            if (targets.ElsewhereKey(call, caller, callerLocals) is not { } key) return null;
+            elsewhere!.Asked?.Invoke(key);
+            return elsewhere.Gives(key);
         }
 
         var (reused, analysed) = (0, 0);

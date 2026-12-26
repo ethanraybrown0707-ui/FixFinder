@@ -131,6 +131,37 @@ public sealed class CallTargets(IrProgram program)
     }
 
     /// <summary>
+    /// The key of a Java method a call runs that is not in the program read but may be written elsewhere in its file - in
+    /// another part of a file read in parts: a method called by name or on this, or a class's method called on the class,
+    /// when that class in the program has no method of the name at all. Null for every other call, and when the class has
+    /// a method of the name, which the call runs or which makes the name an overload.
+    /// </summary>
+    public string? ElsewhereKey(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
+    {
+        if (program.Language != SourceLanguage.Java) return null;
+        var arguments = call.Arguments.Count;
+
+        switch (call.Callee)
+        {
+            case Name { Identifier: var name }:
+                if (_nested[$"{caller.FullName}/{name}"].Any() || callerLocals.Contains(name)) return null;
+                return ClassOf(caller) is { } within ? KeyUnlessHeldHere(within, name, arguments) : null;
+
+            case Member { Target: Name { Identifier: "this" }, MemberName: var method } when ClassOf(caller) is { } owner:
+                return KeyUnlessHeldHere(owner, method, arguments);
+
+            case Member { Target: Name { Identifier: var type }, MemberName: var method } when !callerLocals.Contains(type) && _classes[type].Any():
+                return KeyUnlessHeldHere(type, method, arguments);
+
+            default:
+                return null;
+        }
+    }
+
+    private string? KeyUnlessHeldHere(string owner, string method, int arguments) =>
+        _classes[owner].Any(type => type.Methods.Any(held => held.Name == method)) ? null : MethodsElsewhere.KeyOf(owner, method, arguments);
+
+    /// <summary>
     /// What a name means to a function written inside others, before the module is asked: Bound when one of the
     /// functions around it binds the name - with the function it defines under that name, when that is what it binds.
     /// </summary>

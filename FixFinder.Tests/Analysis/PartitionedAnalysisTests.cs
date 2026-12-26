@@ -291,6 +291,83 @@ public sealed class PartitionedAnalysisTests : IDisposable
     }
 
     /// <summary>
+    /// A file whose first lines and last lines are far apart, with one-line methods between them: what is written at the top
+    /// and the bottom is in different parts of 1,000 lines. The line of the bottom's first line is given back.
+    /// </summary>
+    private static string FarApart(string top, string bottom, out int bottomsFirstLine)
+    {
+        var code = new StringBuilder("package shop;\n\npublic class Shop {\n").Append(top);
+        for (var method = 0; method < 3_000; method++) code.Append($"    static int work{method}(int x) {{ return x + {method}; }}\n");
+        bottomsFirstLine = code.ToString().Count(character => character == '\n') + 1;
+        return code.Append(bottom).Append("}\n").ToString();
+    }
+
+    private static LargeFileBudget InPartsOfAThousandLines => new() { Profile = ResourceProfile.Custom, LinesPerPart = 1_000, PartsAtOnce = 4 };
+
+    /// <summary>
+    /// What a static method gives back is known to the calls other parts make to it: a method that always gives back null,
+    /// and one that always gives back 0, at the top of the file, are used at the bottom, in another part - found there as
+    /// they are when the file is read whole, by a second reading of the part that calls them.
+    /// </summary>
+    [Fact]
+    public async Task WhatAMethodInAnotherPartGivesBackIsKnownWhereItIsCalled()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(
+            "    static String nameOf(int code) {\n        return null;\n    }\n    static int perBox() {\n        return 0;\n    }\n",
+            "    static int lengthOfFive() {\n        String name = nameOf(5);\n        return name.length();\n    }\n" +
+            "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
+            out var bottom));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(read.Parts > 2);
+        Assert.Equal(bottom + 2, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-null-used").Line);
+        Assert.Equal(bottom + 5, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
+        Assert.Equal(1, read.AcrossParts.PartsReadAgain);
+        Assert.Equal(2, read.AcrossParts.FoundMore);
+        Assert.Contains(read.ValuesSaid, said => said.Contains("read again, given what those methods give back", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A method whose name is written twice in its class, with as many parameters, is never taken for the one a call in
+    /// another part runs: the one that gives back 0 is not the one called with a text, and nothing is said of a division.
+    /// </summary>
+    [Fact]
+    public async Task AnOverloadedNameIsNotTakenForAMethodInAnotherPart()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(
+            "    static int perBox(int size) {\n        return 0;\n    }\n    static int perBox(String size) {\n        return 5;\n    }\n",
+            "    static int boxes(int items) {\n        return items / perBox(\"large\");\n    }\n",
+            out _));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
+        Assert.Equal(0, read.AcrossParts.PartsReadAgain);
+    }
+
+    /// <summary>The outline of a file notes the names of each class's methods written more than once, once the class has closed.</summary>
+    [Fact]
+    public async Task TheOutlineNotesEachClasssOverloadedNames()
+    {
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, "public class Shop {\n    static int perBox(int size) { return 0; }\n    static int perBox(String size) { return 5; }\n" +
+                                           "    static int boxes() { return 1; }\n    Shop() { }\n    Shop(int size) { }\n}\n");
+
+        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+
+        var shop = Assert.Single(outline.Classes);
+        Assert.Equal(["perBox"], shop.MethodNamesWrittenMoreThanOnce!);
+        Assert.False(outline.MethodWrittenOnce("Shop.perBox/1"));
+        Assert.True(outline.MethodWrittenOnce("Shop.boxes/0"));
+        Assert.False(outline.MethodWrittenOnce("Elsewhere.boxes/0"));
+    }
+
+    /// <summary>
     /// The fix engine is given the part's reading of the method round a finding of a file read in parts, as it is given the
     /// whole file's reading of one read whole: what it examined names the method and what is known of the names the line uses,
     /// not just the lines round it.

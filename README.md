@@ -3935,9 +3935,27 @@ The file is read once to find where to cut it - always between two members of a 
 written to a file of its own, after a line of Axiom's that declares the file's classes and fields, and is read by every
 logic check and every analysis a small file is read by, and each finding is said at the file's own line. Each part's
 findings are kept as the part ends, so a check that was stopped - or whose computer slept or restarted - goes on from the
-parts it had finished, when the file is the same, unchanged, and is cut the same way by the same build of Axiom. What the
-parts cannot show is said in the report as not followed: a call from one part to a method in another, and the call graph,
-criticality, the most relied-on functions and functions written twice across the whole file. A finding's change is
+parts it had finished, when the file is the same, unchanged, and is cut the same way by the same build of Axiom.
+
+A call from one part to a static method written in another is followed in a second reading. As each part is read, the
+analysis offers what each of its static methods gives back - always 0, never null, a text of four characters - when that
+says more than the method's declared type does, and notes the calls it makes to methods it does not hold. No part is
+given another's while the first reading goes on, as which parts end first changes with the pace. Then each part that
+calls such a method is read again, given what it gives back, and only what the analyses find that the first reading
+did not is added. A method is used across parts only when it is the one method of its name in its class, and its class
+the one class of its name in the file - which the reading that plans the parts notes as it goes, keeping each class's
+method names only while the class is open - so a call is never taken to run an overload it does not run. Not followed
+from one part to another, and said so in the report: a method a subclass can replace (as when a file is read whole),
+an overloaded name, and what a method gives back because of what a method in yet another part gives back. Past
+2,000,000 calls across parts, no part is read again, and the report says that too. Measured on 2026-12-26 with a file of
+64,022 lines whose two static methods at the top - one always giving back null, one always 0 - are used at the bottom:
+read whole, a null used and a division by zero were found; read in parts of 20,000 lines, neither was before this, and
+both are now, on the same lines, the one part that calls them read again in 1 second. The 150,000-line and
+1,500,000-line benchmarks call no static method of another part, so no part of either was read again: the same 61 and
+536 findings as before, the 150,000-line file's still the same in every part as when it is read whole.
+
+What else the parts cannot show is said in the report as not followed: the call graph, criticality, the most relied-on
+functions and functions written twice across the whole file. A finding's change is
 compiled in a copy of the file, as any finding's is, when the file is 64 MB or less; in a larger file it is shown, but
 not compiled, and a change that reaches past its part is left out. What a change does to what the program does, and
 which other mistakes it takes away, are not worked out, and the report says so: each is found by reading the whole file

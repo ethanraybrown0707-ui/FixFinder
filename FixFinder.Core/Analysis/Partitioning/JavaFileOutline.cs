@@ -48,6 +48,20 @@ public sealed class JavaFileOutline
     /// <summary>Whether the file ended with a comment, a text block or a brace still open - Java's parser says what is wrong there, in the last part.</summary>
     public required bool EndedOpen { get; init; }
 
+    private ILookup<string, JavaClassOutline>? _classesByName;
+
+    /// <summary>
+    /// Whether the method of a key - "Shop.perBox/0" - is the one method of its name in its class: the class's own name is
+    /// that of one class of the file only, whose body closed, and none of its methods' names is written more than once.
+    /// Anything less, and a call by that name could run another method than the one the key was offered for.
+    /// </summary>
+    public bool MethodWrittenOnce(string key)
+    {
+        _classesByName ??= Classes.ToLookup(declared => declared.Name, StringComparer.Ordinal);
+        var named = _classesByName[Checks.MethodsElsewhere.ClassOfKey(key)].ToList();
+        return named is [{ MethodNamesWrittenMoreThanOnce: { } overloaded }] && !overloaded.Contains(Checks.MethodsElsewhere.MethodOfKey(key));
+    }
+
     /// <summary>
     /// Reads the file a line at a time and plans its parts: each ends after the member that takes it to
     /// <paramref name="linesPerPart"/> lines or <paramref name="charactersPerPart"/> characters, whichever comes first - or,

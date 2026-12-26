@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
+using FixFinder.Core.Analysis.Abstract;
 using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Dynamic;
 using FixFinder.Core.Analysis.Frontends;
@@ -74,7 +76,23 @@ public sealed record PartsRead
 
     /// <summary>The share of the time the runs of parts could have been busy that they were, 0 to 1.</summary>
     public double RunsBusyShare => ReadingTook > TimeSpan.Zero && RunsAtOnce > 0 ? Math.Min(1, RunsBusy / (ReadingTook * RunsAtOnce)) : 0;
+
+    /// <summary>What was done with the calls from one part to a static method written in another.</summary>
+    public CallsAcrossParts AcrossParts { get; init; } = new(0, 0, 0, 0, false, TimeSpan.Zero);
 }
+
+/// <summary>
+/// The calls from one part of a file read in parts to a static method written in another, and the second reading they led
+/// to: how many such methods give back more than their declared types say, how many parts call one of them, how many parts
+/// were read again given what those methods give back, and what that found that the first reading had not.
+/// </summary>
+/// <param name="MethodsGivingMore">The static methods, each the one of its name in its class, whose part worked out that they give back more than their declared type says.</param>
+/// <param name="PartsThatCall">The parts read in this check that call a method of the file they do not hold.</param>
+/// <param name="PartsReadAgain">The parts read again, as they call one of <paramref name="MethodsGivingMore"/>.</param>
+/// <param name="FoundMore">The possible mistakes the second reading found that the first had not.</param>
+/// <param name="TooManyToKeep">Whether more calls across parts were made than Axiom keeps track of, so none was followed.</param>
+/// <param name="Took">How long the second reading took.</param>
+public sealed record CallsAcrossParts(int MethodsGivingMore, int PartsThatCall, int PartsReadAgain, int FoundMore, bool TooManyToKeep, TimeSpan Took);
 
 /// <summary>
 /// How far reading a file in parts has got, as it goes: the lines taken in from the file and the lines whose analysis has
@@ -95,7 +113,9 @@ public sealed record ReadingProgress(
 /// written to a file of its own with a line of Axiom's before it that declares its classes and their fields, and read by every
 /// logic check and every analysis a small file is read by. Several parts are read at once, as many as the budget allows, and
 /// each part's findings are kept as it ends, so a stopped check goes on where it was. Every finding is said at the file's own
-/// line; what the parts cannot show - a call from one part to a method in another - is said as not looked for.
+/// line. A part that calls a static method written in another is read a second time, given what that method gives back;
+/// what the parts cannot show - a method a subclass can replace, an overload, the call graph of the whole file - is said as
+/// not looked for.
 /// </summary>
 public static partial class PartitionedJavaAnalysis
 {
@@ -107,6 +127,12 @@ public static partial class PartitionedJavaAnalysis
     /// in under a second each, is better shared.
     /// </summary>
     public const int PartsPerJavaRun = 4;
+
+    /// <summary>
+    /// The most calls from one part to a method in another - each part's distinct ones, added up - kept for a second reading;
+    /// past it, no part is read again, and the report says so.
+    /// </summary>
+    public const int MostCallsAcrossPartsKept = 2_000_000;
 
     /// <summary>The most proofs, recognised algorithms and complex functions kept to be shown; all of them are counted.</summary>
     private const int MostKeptToShow = 200;
@@ -211,6 +237,25 @@ public static partial class PartitionedJavaAnalysis
         long runsBusyTicks = 0;
         var readingClock = Stopwatch.StartNew();
 
+        // Calls across parts. Each part's first reading offers what its static methods give back - null where two offered one
+        // key - and the keys of the calls it makes to methods it does not hold; no part is given another's while the first
+        // reading goes on, as which parts end first changes with the pace. Then the parts that call a method another part
+        // offered are read again, given every part's.
+        var offered = new ConcurrentDictionary<string, AbstractValue?>(StringComparer.Ordinal);
+        var askedByPart = new ConcurrentDictionary<int, ConcurrentDictionary<string, byte>>();
+        var firstFoundByPart = new ConcurrentDictionary<int, HashSet<string>>();
+        long callsAcrossKept = 0;
+        MethodsElsewhere FirstReadingOf(FilePart part) => new()
+        {
+            Offered = (key, gives) => offered.AddOrUpdate(key, gives, (_, _) => null),
+            Asked = key =>
+            {
+                if (Interlocked.Read(ref callsAcrossKept) > MostCallsAcrossPartsKept) return;
+                if (askedByPart.GetOrAdd(part.Number, _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal)).TryAdd(key, 0))
+                    Interlocked.Increment(ref callsAcrossKept);
+            },
+        };
+
         void Ended(IReadOnlyList<PartOutcome> ended)
         {
             using (stages.Time(Stages.KeepingFinishedParts, Stages.ReadingInParts))
@@ -234,9 +279,42 @@ public static partial class PartitionedJavaAnalysis
             }
         }
 
+        // What a part's first reading found by the analyses, by check and line, for a part that calls a method it does not
+        // hold - so a second reading of it adds only what the first did not find.
+        static string FoundKey(PartFinding found) => $"{found.Analysis!.CheckId}@{found.Analysis.Span.Line}";
+
+        async Task FirstReadingEndedAsync(IReadOnlyList<PartAnalysed> analysed)
+        {
+            foreach (var part in analysed)
+                if (askedByPart.ContainsKey(part.Outcome.Number))
+                    firstFoundByPart[part.Outcome.Number] = part.ToReport.Where(found => found.Analysis is not null).Select(FoundKey).ToHashSet(StringComparer.Ordinal);
+
+            Ended(await Task.WhenAll(analysed.Select(async part => part.Outcome with
+            {
+                Findings = await RunsAtOnce.EachAsync(part.ToReport, found => ReportInTurnAsync(found, stop), stop),
+            })));
+        }
+
+        var foundAcross = 0;
+        async Task SecondReadingEndedAsync(IReadOnlyList<PartAnalysed> analysed)
+        {
+            foreach (var part in analysed)
+            {
+                var before = firstFoundByPart.GetValueOrDefault(part.Outcome.Number) ?? [];
+                var more = part.ToReport.Where(found => found.Analysis is not null && !before.Contains(FoundKey(found))).ToList();
+                var reported = await RunsAtOnce.EachAsync(more, found => ReportInTurnAsync(found, stop), stop);
+                lock (gate)
+                {
+                    var index = outcomes.FindIndex(outcome => outcome.Number == part.Outcome.Number);
+                    outcomes[index] = outcomes[index] with { Findings = [.. outcomes[index].Findings, .. reported] };
+                    foundAcross += reported.Length;
+                }
+            }
+        }
+
         // A run starts once there is a turn for it and fewer runs are going than the governor allows with the memory free now;
         // while memory is short, that is when one of those going has ended.
-        async Task StartRunAsync(List<FilePart> taken)
+        async Task StartRunAsync(List<FilePart> taken, Func<FilePart, MethodsElsewhere?> elsewhereOf, Func<IReadOnlyList<PartAnalysed>, Task> afterReading)
         {
             using (stages.Time(Stages.WaitingForATurn, Stages.ReadingInParts))
             {
@@ -261,7 +339,7 @@ public static partial class PartitionedJavaAnalysis
             {
                 var runStarted = Stopwatch.GetTimestamp();
                 IReadOnlyList<PartAnalysed> analysed;
-                try { analysed = await ReadBatchAsync(taken, outline, budget, jdk, workFolder, log, stages, stop); }
+                try { analysed = await ReadBatchAsync(taken, outline, budget, jdk, workFolder, elsewhereOf, log, stages, stop); }
                 finally
                 {
                     Interlocked.Add(ref runsBusyTicks, Stopwatch.GetTimestamp() - runStarted);
@@ -269,12 +347,22 @@ public static partial class PartitionedJavaAnalysis
                     readingEnded.TrySetResult();
                 }
 
-                Ended(await Task.WhenAll(analysed.Select(async part => part.Outcome with
-                {
-                    Findings = await RunsAtOnce.EachAsync(part.ToReport, found => ReportInTurnAsync(found, stop), stop),
-                })));
+                await afterReading(analysed);
             }, CancellationToken.None));
         }
+
+        // Lets go of the runs that ended; a part that failed stops the reading here rather than at the end.
+        async Task LetGoOfEndedRunsAsync()
+        {
+            readings.RemoveAll(reading => reading.IsCompleted);
+            foreach (var ended in running.Where(task => task.IsCompleted).ToList())
+            {
+                running.Remove(ended);
+                await ended;
+            }
+        }
+
+        var across = new CallsAcrossParts(0, 0, 0, 0, false, TimeSpan.Zero);
 
         try
         {
@@ -305,21 +393,63 @@ public static partial class PartitionedJavaAnalysis
 
                 var taken = batch;
                 batch = new List<FilePart>(partsPerRun);
-                await StartRunAsync(taken);
-
-                // Those that ended are let go of, and a part that failed stops the reading here rather than at the end.
-                readings.RemoveAll(reading => reading.IsCompleted);
-                foreach (var ended in running.Where(task => task.IsCompleted).ToList())
-                {
-                    running.Remove(ended);
-                    await ended;
-                }
+                await StartRunAsync(taken, FirstReadingOf, FirstReadingEndedAsync);
+                await LetGoOfEndedRunsAsync();
             }
 
             // Parts left over when the file's last part was read before - taken from a check stopped part way - take a turn as every run does.
-            if (batch.Count > 0) await StartRunAsync(batch);
+            if (batch.Count > 0) await StartRunAsync(batch, FirstReadingOf, FirstReadingEndedAsync);
 
             await Task.WhenAll(running);
+
+            // The second reading: each part that calls a static method another part offered - the one of its name in its
+            // class, so the call runs it - read again, given what every such method gives back. Only what the analyses find
+            // that the first reading did not is added.
+            var againClock = Stopwatch.StartNew();
+            var tooManyToKeep = Interlocked.Read(ref callsAcrossKept) > MostCallsAcrossPartsKept;
+            var givingMore = offered.Where(entry => entry.Value is not null && outline.MethodWrittenOnce(entry.Key))
+                .ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal);
+            var toReadAgain = tooManyToKeep
+                ? []
+                : askedByPart.Where(asked => asked.Value.Keys.Any(givingMore.ContainsKey)).Select(asked => asked.Key).ToHashSet();
+            if (toReadAgain.Count > 0)
+            {
+                progress?.Invoke($"Reading {toReadAgain.Count:N0} parts of {name} again, given what the methods of other parts give back...");
+                MethodsElsewhere SecondReadingOf(FilePart part) => new() { Gives = key => givingMore.GetValueOrDefault(key) };
+                var lastToReadAgain = toReadAgain.Max();
+                await using var againStream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan | FileOptions.Asynchronous);
+                using var againReader = new StreamReader(againStream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true, bufferSize: 1 << 20);
+                var againBatch = new List<FilePart>(partsPerRun);
+
+                foreach (var partPlan in outline.Parts)
+                {
+                    stop.ThrowIfCancellationRequested();
+                    if (partPlan.Number > lastToReadAgain) break;
+                    var own = toReadAgain.Contains(partPlan.Number) ? new List<string>(partPlan.LineCount) : null;
+                    using (stages.Time(Stages.ReadingLines, Stages.ReadingInParts))
+                    {
+                        for (var line = partPlan.FirstLine; line <= partPlan.LastLine; line++)
+                        {
+                            var lineText = await againReader.ReadLineAsync(stop) ?? "";
+                            own?.Add(lineText);
+                        }
+                    }
+
+                    if (own is null) continue;
+                    var (header, headerPlaces) = outline.HeaderOf(partPlan);
+                    againBatch.Add(new FilePart(partPlan.Number, outline.File, partPlan.FirstLine, own, header, headerPlaces, partPlan.OpenAtEnd.Count));
+                    if (againBatch.Count < partsPerRun && partPlan.Number < lastToReadAgain) continue;
+
+                    var taken = againBatch;
+                    againBatch = new List<FilePart>(partsPerRun);
+                    await StartRunAsync(taken, SecondReadingOf, SecondReadingEndedAsync);
+                    await LetGoOfEndedRunsAsync();
+                }
+
+                await Task.WhenAll(running);
+            }
+
+            across = new CallsAcrossParts(givingMore.Count, askedByPart.Count, toReadAgain.Count, foundAcross, tooManyToKeep, againClock.Elapsed);
         }
         finally
         {
@@ -328,8 +458,9 @@ public static partial class PartitionedJavaAnalysis
         }
 
         checkpoint.Finish();
-        return Summed(outline, outcomes.OrderBy(outcome => outcome.Number).ToList(), partsFromBefore, budget, clock.Elapsed) with
+        return Summed(outline, outcomes.OrderBy(outcome => outcome.Number).ToList(), partsFromBefore, budget, clock.Elapsed, across) with
         {
+            AcrossParts = across,
             PlanSaid = plan.Why, GovernorSaid = governor.Said(), FixCompilesAtOnce = fixCompilesAtOnce, RunsAtOnce = runsAtOnce, ReadingTook = readingClock.Elapsed, RunsBusy = Stopwatch.GetElapsedTime(0, Interlocked.Read(ref runsBusyTicks)),
         };
     }
@@ -339,7 +470,7 @@ public static partial class PartitionedJavaAnalysis
     /// them, then each part's program analysed as a small program is.
     /// </summary>
     private static async Task<IReadOnlyList<PartAnalysed>> ReadBatchAsync(IReadOnlyList<FilePart> parts, JavaFileOutline outline, LargeFileBudget budget,
-        (string Javac, string Java) jdk, string workFolder, Action<string>? log, StageClock stages, CancellationToken stop)
+        (string Javac, string Java) jdk, string workFolder, Func<FilePart, MethodsElsewhere?> elsewhereOf, Action<string>? log, StageClock stages, CancellationToken stop)
     {
         var partFiles = new Dictionary<string, FilePart>(StringComparer.OrdinalIgnoreCase);
         var partNumbers = $"{parts[0].Number}-{parts[^1].Number}";
@@ -373,7 +504,7 @@ public static partial class PartitionedJavaAnalysis
             var analysing = partFiles.Select((entry, index) => Task.Run(() =>
             {
                 var program = programs.TryGetValue(entry.Key, out var read) ? read : null;
-                return AnalysedOf(entry.Value, program, logicFound[index], outline, budget, stages, stop);
+                return AnalysedOf(entry.Value, program, logicFound[index], outline, budget, elsewhereOf(entry.Value), stages, stop);
             }, stop)).ToList();
 
             return await Task.WhenAll(analysing);
@@ -430,7 +561,7 @@ public static partial class PartitionedJavaAnalysis
 
     /// <summary>Everything found in one part - its logic checks', its analyses', its proofs' - turned into the report's findings.</summary>
     private static PartAnalysed AnalysedOf(FilePart part, IrProgram? program, LogicRead logic, JavaFileOutline outline, LargeFileBudget budget,
-        StageClock stages, CancellationToken stop)
+        MethodsElsewhere? elsewhere, StageClock stages, CancellationToken stop)
     {
         var window = new SourceFile { Path = part.File, Lines = part.Window() };
         var partNumber = part.Number.ToString(CultureInfo.InvariantCulture);
@@ -479,7 +610,7 @@ public static partial class PartitionedJavaAnalysis
                 using (stages.Time(Stages.FollowingValues, Stages.ReadingInParts, partNumber))
                 {
                     declared = ExplicitContracts.Read(program, text);
-                    analysed = AbstractChecks.Run(program, text, null, following, declared);
+                    analysed = AbstractChecks.Run(program, text, null, following, declared, elsewhere);
                 }
 
                 ProofResults proven;
@@ -585,8 +716,43 @@ public static partial class PartitionedJavaAnalysis
     [GeneratedRegex(@"line (?<line>\d+): (?<message>.*?)(?=; line \d+: |$)", RegexOptions.Singleline)]
     private static partial Regex ParserProblem();
 
+    /// <summary>
+    /// What was done with the calls from one part of a file to a static method in another, said for the report: what the
+    /// second reading covered, or null when it read no part; and what was not followed from one part to another.
+    /// </summary>
+    private static (string? Covered, string NotFollowed) CallsAcrossPartsSaid(string name, CallsAcrossParts across, int partsFromBefore)
+    {
+        var invariant = CultureInfo.InvariantCulture;
+        string Number(long value) => value.ToString("N0", invariant);
+        string Counted(long count, string one, string many) => count == 1 ? $"1 {one}" : $"{Number(count)} {many}";
+        var fromBefore = partsFromBefore > 0
+            ? $" {Counted(partsFromBefore, "part was", "parts were")} taken from an earlier check, so what their methods give back, and what they call, was not known to the second reading."
+            : "";
+
+        if (across.TooManyToKeep)
+            return (null, $"Calls from one part of {name} to a static method in another: more than {Number(MostCallsAcrossPartsKept)} were made, more than Axiom keeps " +
+                          "track of, so no part was read again given what the other parts' methods give back." + fromBefore);
+
+        var notFollowed = $"Calls from one part of {name} to another not followed: to a method a subclass can replace, to a method whose name is written more than " +
+                          "once in its class, and what a method gives back because of what a method in yet another part gives back." + fromBefore;
+
+        if (across.PartsReadAgain == 0)
+            return ($"Calls from one part of {name} to a static method in another: " +
+                    (across.PartsThatCall == 0
+                        ? "none were made"
+                        : $"made in {Counted(across.PartsThatCall, "part", "parts")}, to no method that gives back more than its declared type says") +
+                    ", so no part needed reading again.", notFollowed);
+
+        return ($"Calls from one part of {name} to a static method in another: " +
+                Counted(across.MethodsGivingMore, "method gives back more than its declared type says", "methods give back more than their declared types say") +
+                " - always 0, never null and so on, as the part each is written in worked out - and the " +
+                $"{Counted(across.PartsReadAgain, "part that calls one was", "parts that call one were")} read again, given what those methods give back, " +
+                $"in {Said(across.Took)}: {Counted(across.FoundMore, "more possible mistake", "more possible mistakes")} found.", notFollowed);
+    }
+
     /// <summary>What every part found and covered, added up and said for the whole file.</summary>
-    private static PartsRead Summed(JavaFileOutline outline, IReadOnlyList<PartOutcome> outcomes, int partsFromBefore, LargeFileBudget budget, TimeSpan took)
+    private static PartsRead Summed(JavaFileOutline outline, IReadOnlyList<PartOutcome> outcomes, int partsFromBefore, LargeFileBudget budget, TimeSpan took,
+        CallsAcrossParts across)
     {
         var invariant = CultureInfo.InvariantCulture;
         var name = Path.GetFileName(outline.File);
@@ -623,9 +789,11 @@ public static partial class PartitionedJavaAnalysis
                   $"mistake or a step that can fail, and the paths of {Number(followed)} of those ({(100.0 * followed / couldSettle).ToString("0.#", invariant)}%) were followed, those with a possible mistake first.",
         };
 
+        var (acrossCovered, acrossNotFollowed) = CallsAcrossPartsSaid(name, across, partsFromBefore);
+        if (acrossCovered is not null) valuesSaid.Add(acrossCovered);
         var notFollowed = new List<string>
         {
-            $"Calls from one part of {name} to a method in another: not followed - each part is analysed on its own, so what a method in another part gives back is not known there.",
+            acrossNotFollowed,
             $"The call graph, criticality, the most relied-on functions and functions written twice, across the whole of {name}: not worked out for a file read in parts. " +
             "Each class's methods are counted over the whole file, by the reading that plans its parts, for a class too big.",
         };
