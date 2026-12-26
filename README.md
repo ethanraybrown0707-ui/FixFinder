@@ -3965,6 +3965,14 @@ its heap - and 331 MB for a run of Java's parser, which reads four parts at a ti
 parts are cut to a quarter of the lines, and the report says so, as a smaller part follows fewer of the calls between
 its methods.
 
+The memory free is read again before each run of parts starts, as the rest of the computer uses memory too, and other
+programs start and end during a long reading. With every pace but Custom, when one more run - a run of Java's parser and
+Axiom's share of the four parts it reads, 759 MB by the figures above - would not fit in what is free past the room left
+for everything else, the next run waits for one of those going to end, however many the pace allowed. Once two more
+would fit, one more run is allowed again, up to what the pace allowed, so memory free between the two leaves the number
+where it is rather than moving it up and down with every small change. A run already going is never stopped, every part
+is still read, and the report says when there were fewer runs at once, how few and how little memory was free.
+
 How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
 check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop
 with a Ryzen 9 270 and 16 logical processors:
@@ -3981,6 +3989,28 @@ with a Ryzen 9 270 and 16 logical processors:
 Java's parser runs as processes of its own, four parts to a run, so its memory and time are not in the last two
 columns. On another computer the times will differ; the pace in Settings works out the parts at once from that
 computer's memory and processors, not from these figures.
+
+### Graphics cards
+
+Axiom does all its work on the processor, and a graphics card would not make it faster. A graphics card is built to do
+the same arithmetic on many values at once; profiling shows where a check's time goes, and none of it is work of that
+kind. A check of the 1,500,000-line file of `benchmarks/java-monster-1500k` with `--profile`, at standard depth with the
+Release build on 2026-12-25, spent its time - each stage summed over the parts that ran side by side - on:
+
+| Stage | Time | What it is |
+|---|---:|---|
+| Compiling the fixes of the 25 string comparisons, each in a copy of the whole file, one after another | 363 s | javac, a program of its own |
+| Logic checks | 300 s | patterns matched against the code's lines, a different one for each check |
+| Following values | 180 s | going from statement to statement, through each branch, with what each variable can hold |
+| Java's parser | 55 s | a program of its own |
+| Turning its trees into Axiom's form | 34 s | building Axiom's own form of each method, node by node |
+
+Two of these are other programs, which Axiom cannot move onto a graphics card, and the rest branch at every step on
+what the code says. Nor was the processor the limit: over the 408 seconds the check took, Axiom's own process used 376
+seconds of processor time - the compiles and Java's parser, programs of their own, are not counted in it - 6% of what
+the laptop's 16 logical processors could give. What is left to speed up is doing more at
+once on the processors already there - the 25 compiles, one after another, took most of the time - not moving work
+onto a graphics card.
 
 ### On an older computer
 

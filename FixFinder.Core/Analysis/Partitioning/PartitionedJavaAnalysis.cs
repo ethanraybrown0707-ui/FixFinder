@@ -55,6 +55,9 @@ public sealed record PartsRead
     /// <summary>How many parts were read at once and how many lines each, and why: the plan worked out when the reading started.</summary>
     public string PlanSaid { get; init; } = "";
 
+    /// <summary>What <see cref="RunsAtOnceGovernor"/> did while the reading went on: nothing when it never allowed fewer runs at once than the plan.</summary>
+    public string GovernorSaid { get; init; } = "";
+
     /// <summary>How many runs of parts could be read at the same time, as the budget allowed.</summary>
     public int RunsAtOnce { get; init; }
 
@@ -171,6 +174,8 @@ public static partial class PartitionedJavaAnalysis
         var partsPerRun = Math.Min(PartsPerJavaRun, partsAtOnce);
         var runsAtOnce = Math.Max(1, partsAtOnce / partsPerRun);
         var slots = new SemaphoreSlim(runsAtOnce, runsAtOnce);
+        var governor = new RunsAtOnceGovernor(runsAtOnce, LargeFileBudget.BytesOneRunNeeds(partsPerRun),
+            budget.Profile == ResourceProfile.Custom ? null : budget.ReadMemory);
         var running = new List<Task>();
         var gate = new object();
         long linesDone = outcomes.Sum(outcome => (long)(outcome.LastLine - outcome.FirstLine + 1));
@@ -203,6 +208,34 @@ public static partial class PartitionedJavaAnalysis
             }
         }
 
+        // A run starts once there is a turn for it and fewer runs are going than the governor allows with the memory free now;
+        // while memory is short, that is when one of those going has ended.
+        async Task StartRunAsync(List<FilePart> taken)
+        {
+            using (stages.Time(Stages.WaitingForATurn, Stages.ReadingInParts))
+            {
+                await slots.WaitAsync(stop);
+                while (true)
+                {
+                    var busy = running.Count(task => !task.IsCompleted);
+                    var allowed = governor.AllowedNow(busy);
+                    if (busy == 0 || busy < allowed) break;
+                    await Task.WhenAny(running.Where(task => !task.IsCompleted)).WaitAsync(stop);
+                }
+            }
+
+            running.Add(Task.Run(async () =>
+            {
+                var runStarted = Stopwatch.GetTimestamp();
+                try { Ended(await ReadBatchAsync(taken, outline, budget, jdk, workFolder, report, log, stages, stop)); }
+                finally
+                {
+                    Interlocked.Add(ref runsBusyTicks, Stopwatch.GetTimestamp() - runStarted);
+                    slots.Release();
+                }
+            }, CancellationToken.None));
+        }
+
         try
         {
             await using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan | FileOptions.Asynchronous);
@@ -230,20 +263,9 @@ public static partial class PartitionedJavaAnalysis
                 batch.Add(new FilePart(partPlan.Number, outline.File, partPlan.FirstLine, own, header, headerPlaces, partPlan.OpenAtEnd.Count));
                 if (batch.Count < partsPerRun && partPlan.Number < outline.Parts.Count) continue;
 
-                using (stages.Time(Stages.WaitingForATurn, Stages.ReadingInParts))
-                    await slots.WaitAsync(stop);
                 var taken = batch;
                 batch = new List<FilePart>(partsPerRun);
-                running.Add(Task.Run(async () =>
-                {
-                    var runStarted = Stopwatch.GetTimestamp();
-                    try { Ended(await ReadBatchAsync(taken, outline, budget, jdk, workFolder, report, log, stages, stop)); }
-                    finally
-                    {
-                        Interlocked.Add(ref runsBusyTicks, Stopwatch.GetTimestamp() - runStarted);
-                        slots.Release();
-                    }
-                }, CancellationToken.None));
+                await StartRunAsync(taken);
 
                 // Those that ended are let go of, and a part that failed stops the reading here rather than at the end.
                 foreach (var ended in running.Where(task => task.IsCompleted).ToList())
@@ -253,12 +275,8 @@ public static partial class PartitionedJavaAnalysis
                 }
             }
 
-            if (batch.Count > 0)
-            {
-                var lastStarted = Stopwatch.GetTimestamp();
-                Ended(await ReadBatchAsync(batch, outline, budget, jdk, workFolder, report, log, stages, stop));
-                Interlocked.Add(ref runsBusyTicks, Stopwatch.GetTimestamp() - lastStarted);
-            }
+            // Parts left over when the file's last part was read before - taken from a check stopped part way - take a turn as every run does.
+            if (batch.Count > 0) await StartRunAsync(batch);
 
             await Task.WhenAll(running);
         }
@@ -271,7 +289,7 @@ public static partial class PartitionedJavaAnalysis
         checkpoint.Finish();
         return Summed(outline, outcomes.OrderBy(outcome => outcome.Number).ToList(), partsFromBefore, budget, clock.Elapsed) with
         {
-            PlanSaid = plan.Why, RunsAtOnce = runsAtOnce, ReadingTook = readingClock.Elapsed, RunsBusy = Stopwatch.GetElapsedTime(0, Interlocked.Read(ref runsBusyTicks)),
+            PlanSaid = plan.Why, GovernorSaid = governor.Said(), RunsAtOnce = runsAtOnce, ReadingTook = readingClock.Elapsed, RunsBusy = Stopwatch.GetElapsedTime(0, Interlocked.Read(ref runsBusyTicks)),
         };
     }
 

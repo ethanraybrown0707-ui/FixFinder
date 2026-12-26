@@ -2755,7 +2755,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                      (read.PartsFromBefore > 0 ? $", {read.PartsFromBefore:N0} of the parts taken from the check stopped part way before" : "") +
                      (read.ReadingTook > TimeSpan.Zero
                          ? $"; up to {read.RunsAtOnce} runs of parts were read at once, busy {read.RunsBusyShare:P0} of the time they could have been"
-                         : "") + ".");
+                         : "") +
+                     (read.GovernorSaid.Length > 0 ? $"; {read.GovernorSaid}" : "") + ".");
                 allRead.Add(read);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

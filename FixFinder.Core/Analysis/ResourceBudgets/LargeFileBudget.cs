@@ -147,6 +147,10 @@ public sealed class LargeFileBudget
     [JsonIgnore]
     public long ReadInPartsFromBytes => ReadInPartsFromMB * 1024L * 1024;
 
+    /// <summary>Reads this computer's memory now - <see cref="MemoryNow.Read"/>, unless a test gives its own - for the plan and while the reading goes on.</summary>
+    [JsonIgnore]
+    public Func<MemoryNow> ReadMemory { get; set; } = MemoryNow.Read;
+
     /// <summary>This budget with every value outside its range put back to the default.</summary>
     public LargeFileBudget WithinRanges()
     {
@@ -161,6 +165,7 @@ public sealed class LargeFileBudget
             PartsAtOnce = Within(PartsAtOnce, PartsAtOnceRange, defaults.PartsAtOnce),
             LinesPerPart = Within(LinesPerPart, LinesPerPartRange, defaults.LinesPerPart),
             Profile = Enum.IsDefined(Profile) ? Profile : defaults.Profile,
+            ReadMemory = ReadMemory,
         };
     }
 
@@ -179,6 +184,12 @@ public sealed class LargeFileBudget
     /// </summary>
     public static long BytesPerPart => (MeasuredMemoryPerPartMB + MeasuredJavaRunMB / PartsPerJavaRun) * 1024L * 1024;
 
+    /// <summary>
+    /// The memory one more run of parts was measured to need: a run of Java's reader, and Axiom's own share of each of the
+    /// <paramref name="partsInTheRun"/> parts it reads - for parts of <see cref="DefaultLinesPerPart"/> lines.
+    /// </summary>
+    public static long BytesOneRunNeeds(int partsInTheRun) => (MeasuredJavaRunMB + (long)Math.Max(1, partsInTheRun) * MeasuredMemoryPerPartMB) * 1024L * 1024;
+
     /// <summary>How many parts Java's reader reads in one run; as <see cref="Partitioning.PartitionedJavaAnalysis.PartsPerJavaRun"/>.</summary>
     private const int PartsPerJavaRun = 4;
 
@@ -187,7 +198,7 @@ public sealed class LargeFileBudget
     /// memory free at this moment and the processors, the lines in a part as chosen - and fewer only when not even one part
     /// of them fits, which is said, as a part cut smaller can follow fewer calls between its methods.
     /// </summary>
-    public PartsPlan PlanNow() => PlanFor(MemoryNow.Read(), Environment.ProcessorCount);
+    public PartsPlan PlanNow() => PlanFor(ReadMemory(), Environment.ProcessorCount);
 
     /// <summary>How to read a file in parts with the memory and processors given; see <see cref="PlanNow"/>.</summary>
     public PartsPlan PlanFor(MemoryNow memory, int processors) => Plan(Profile, PartsAtOnce, LinesPerPart, memory, processors);
