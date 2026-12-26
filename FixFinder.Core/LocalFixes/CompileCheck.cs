@@ -369,7 +369,7 @@ public static class CompileCheck
         return [first, .. registry.Others(first, lines)];
     }
 
-    private static TargetSpec? SpecFor(string copy, string original, string folder, string? python)
+    internal static TargetSpec? SpecFor(string copy, string original, string folder, string? python)
     {
         var originalFolder = Path.GetDirectoryName(original)!;
 

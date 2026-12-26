@@ -4049,6 +4049,24 @@ several times, and every time read the whole file: measured with allocation stac
 time or memory keeping it saves was not measured, as Smart App Control refused the build with it on the computer it was
 written on.
 
+For a Java file read in parts, that a copy with a finding's change compiles can be shown without compiling the whole copy.
+The file as it is is compiled once, as a copy is, which gives every type's class files; then only the top-level type the
+change is in is compiled against them - the package and imports kept, every other line left blank, so each line keeps its
+number - before the change and after it. That stands for the whole copy only when the file as it is compiles with no
+error; the type alone before the change gives class files the same, byte for byte, as the whole file did; the type alone
+with the change compiles with no error; and what the type shows other types - its member classes, and the names, types,
+flags, generic signatures, declared exceptions and constant values of all that is not private to it, read from its class
+files - is the same after the change as before. The other types then compile against the changed type as they did, and
+the changed type against the others' class files as it would against their source, which declares the same. Otherwise,
+and for a file with a Unicode escape, an annotation processor, a module, warnings made errors, an annotation on what
+other types can use, a record, or a type that does not begin and end on lines of its own, the whole copy is compiled as
+before; and a copy that does not compile is always compiled whole, so the errors reported are the compiler's for the
+whole copy. Until the file as it is has been compiled, which nothing waits for, copies are compiled whole. Measured on
+2026-12-26 with javac 25.0.4 on the 1,500,000-line file of `benchmarks/java-monster-1500k`: compiling all of it took 10.5
+seconds, and compiling one of its 311 top-level types alone against the others' class files 0.9 seconds, giving the same
+class file byte for byte. How much this saves a whole check was not measured, as Smart App Control refused the build with
+it on the computer it was written on; its tests were run on GitHub's runners.
+
 How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
 check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop
 with a Ryzen 9 270 and 16 logical processors:

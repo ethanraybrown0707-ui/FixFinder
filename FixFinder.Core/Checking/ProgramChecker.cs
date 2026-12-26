@@ -2787,7 +2787,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         Finding made;
         if (found.Logic is { } logic)
         {
-            var (checkedBy, compiles, verified) = await CheckPatternFixAsync(whole, logic.Fix, cancellationToken);
+            var (checkedBy, compiles, verified) = await CheckPatternFixAsync(whole, logic.Fix, cancellationToken, oneTypeAtATime: true);
             made = FindingFactory.FromPattern(logic, whole, checkedBy, compiles) with { Verified = verified };
         }
         else if (found.Analysis!.Fix is not { } fix)
@@ -2796,7 +2796,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
         else
         {
-            var (fixCheckedBy, fixCompiles, fixVerified) = await CheckPatternFixAsync(whole, fix, cancellationToken);
+            var (fixCheckedBy, fixCompiles, fixVerified) = await CheckPatternFixAsync(whole, fix, cancellationToken, oneTypeAtATime: true);
             made = FindingFactory.FromAnalysis(found.Analysis, whole, fixCheckedBy, fixCompiles) with { Verified = fixVerified };
         }
 
@@ -3275,10 +3275,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <remarks>
     /// The copy is the point: the person's own file is never written to in order to find out whether a fix is any
     /// good. What comes back is deliberately modest - compiling shows the change is valid code, not that it works -
-    /// so the stage recorded is Compiled and nothing further is claimed from it.
+    /// so the stage recorded is Compiled and nothing further is claimed from it. For a Java file read in parts
+    /// (<paramref name="oneTypeAtATime"/>), that the copy compiles may be shown by compiling only the type the change is
+    /// in against the rest of the file compiled once - <see cref="OneTypeCompile"/> says when that stands for the whole.
     /// </remarks>
     private async Task<(string? CheckedBy, bool Compiles, Verification Verified)> CheckPatternFixAsync(
-        SourceFile source, LocalFix? fix, CancellationToken cancellationToken)
+        SourceFile source, LocalFix? fix, CancellationToken cancellationToken, bool oneTypeAtATime = false)
     {
         if (fix is null || fix.ApplyTo(source) is not { } changed) return (null, false, Verification.NotTested);
 
@@ -3288,6 +3290,13 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 VerificationStage.Compiled, StageResult.Skipped, Analysis.Frontends.JsxReader.HoldsJsx(source.Path)
                     ? "JSX is turned into JavaScript by a build tool before it runs, and Axiom builds none, so the change was not compiled."
                     : "This language is not compiled before it runs."));
+        }
+
+        if (oneTypeAtATime && await OneTypeCompile.CompilesAsync(source, changed, cancellationToken))
+        {
+            var compiledName = Path.GetFileName(source.Path);
+            return ($"A copy of {compiledName} with this change compiles.", true, Verification.NotTested.With(
+                VerificationStage.Compiled, StageResult.Passed, $"A copy of {compiledName} with this change compiles."));
         }
 
         var after = await CompileCheck.RunAsync(source, changed, null, cancellationToken);
