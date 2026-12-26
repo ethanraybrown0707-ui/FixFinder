@@ -165,29 +165,87 @@ public static partial class AbstractChecks
             return local;
         }
 
-        following.StartFollowing(toFollow.Count(each => FollowingCanSettle(each.Function, each.Local ?? each.Kept!)));
-        foreach (var (function, evaluator, graph, local, kept) in toFollow.OrderBy(each => FollowingOrder(each.Function, each.Local ?? each.Kept!)))
+        // The work is shared out in two turns. In the first, each function that could settle something, in the order above,
+        // may do an equal share of the work left among those still to be followed - so a function whose paths branch without
+        // end stops at its share rather than taking the work every function after it needed, and a search needing less
+        // leaves the rest to those after it. In the second, each function its share stopped is followed again from the
+        // start, with all the work left up to what one function's search may do, while that is more than it had. The
+        // functions that can settle nothing are followed last, each with what one function's search may do, as before.
+        var ordered = toFollow.OrderBy(each => FollowingOrder(each.Function, each.Local ?? each.Kept!)).ToList();
+        var settles = ordered.Select(each => FollowingCanSettle(each.Function, each.Local ?? each.Kept!)).ToList();
+        following.StartFollowing(settles.Count(couldSettle => couldSettle));
+        var read = new List<AnalysisFinding>?[ordered.Count];
+        var refined = new IReadOnlyList<AnalysisFinding>?[ordered.Count];
+        var followed = new bool[ordered.Count];
+        var stoppedForShare = new bool[ordered.Count];
+        var firstShare = new long[ordered.Count];
+        var stillToFollow = following.CouldSettle;
+
+        void FirstTurn(int at)
         {
             following.ThrowIfStopped();
+            var (function, evaluator, graph, local, kept) = ordered[at];
             var canRefine = following.CanFollow();
             if (!canRefine) following.NotFollowed();
-            if (!canRefine && kept is not null)
+            if (!canRefine && kept is not null) return;
+
+            read[at] = local ?? LocalFindings(function, evaluator, graph);
+            if (!canRefine) return;
+
+            firstShare[at] = settles[at] ? following.ShareAmong(stillToFollow--) : following.WholeSearch();
+            refined[at] = SymbolicChecks.Refine(graph, evaluator, read[at]!, source, following).ToList();
+            following.Followed(FollowingCanSettle(function, read[at]!));
+            followed[at] = true;
+            stoppedForShare[at] = following.LastStoppedForShare;
+        }
+
+        for (var at = 0; at < ordered.Count; at++)
+            if (settles[at]) FirstTurn(at);
+
+        // Following a function again with no more work than it had would only follow the same paths again.
+        var secondTurnsOutOfTime = 0;
+        for (var at = 0; at < ordered.Count; at++)
+        {
+            if (!stoppedForShare[at]) continue;
+            if (!following.CanFollow())
             {
-                findings.AddRange(kept);
+                if (following.Work < following.MostWork) secondTurnsOutOfTime = stoppedForShare.Skip(at).Count(stopped => stopped);
+                break;
+            }
+
+            if (following.WorkLeftForOneSearch <= firstShare[at]) continue;
+            following.ThrowIfStopped();
+            var (_, evaluator, graph, _, _) = ordered[at];
+            following.Rest();
+            refined[at] = SymbolicChecks.Refine(graph, evaluator, read[at]!, source, following).ToList();
+            stoppedForShare[at] = following.LastStoppedForShare;
+        }
+
+        following.StoppedAtShareForTime = secondTurnsOutOfTime;
+        following.StoppedAtShareForWork = stoppedForShare.Count(stopped => stopped) - secondTurnsOutOfTime;
+
+        for (var at = 0; at < ordered.Count; at++)
+            if (!settles[at]) FirstTurn(at);
+
+        following.EndSharing();
+
+        for (var at = 0; at < ordered.Count; at++)
+        {
+            var (function, evaluator, graph, _, kept) = ordered[at];
+            if (read[at] is null)
+            {
+                findings.AddRange(kept!);
                 reused++;
                 continue;
             }
 
-            var read = local ?? LocalFindings(function, evaluator, graph);
-            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, read, source, following) : read;
-            if (canRefine) following.Followed(FollowingCanSettle(function, read));
-            var uncaught = CaughtFailures.Uncaught(refined, function, program, evaluator.DeclaredTypes).ToList();
-
+            var uncaught = CaughtFailures.Uncaught(refined[at] ?? read[at]!, function, program, evaluator.DeclaredTypes).ToList();
             var found = WithSlices(graph, uncaught).Select(finding => finding with { Function = function.FullName }).ToList();
             findings.AddRange(found);
             analysed++;
 
-            if (keys is not null) cache!.Store(keys[function], found, refined: canRefine);
+            // One its share of the work stopped is kept as not followed, so a later check with work to spare follows it again.
+            if (keys is not null) cache!.Store(keys[function], found, refined: followed[at] && !stoppedForShare[at]);
         }
 
         cache?.Finished(reused, analysed);
@@ -548,6 +606,9 @@ public static partial class AbstractChecks
     {
         private readonly Dictionary<SourceSpan, (bool CanBeTrue, bool CanBeFalse, BasicBlock Block, Branch Branch)> _conditions = [];
 
+        /// <summary>What each test of a choice written with ?: - or Python's a if test else b - was found able to be, by its test's span.</summary>
+        private readonly Dictionary<SourceSpan, (bool CanBeTrue, bool CanBeFalse, Conditional Choice)> _choices = [];
+
         /// <summary>
         /// For each condition, the promise of one of the program's own functions that alone decides it, said - null where some
         /// way to the condition is not decided by one.
@@ -718,6 +779,7 @@ public static partial class AbstractChecks
                     return;
 
                 case Conditional choice:
+                    RecordChoice(choice, state);
                     Inspect(choice.Test, state);
                     Inspect(choice.WhenTrue, evaluator.Assume(state, choice.Test, true));
                     Inspect(choice.WhenFalse, evaluator.Assume(state, choice.Test, false));
@@ -1371,6 +1433,21 @@ public static partial class AbstractChecks
                     Severity.Error, Confidence.Certain);
         }
 
+        /// <summary>
+        /// What a choice's test can be here, kept as a branch's condition is. A choice Axiom writes itself for ?? or ?. -
+        /// x != null ? x : y - tests nothing the code wrote, and is left out: its test is given the choice's own span.
+        /// </summary>
+        private void RecordChoice(Conditional choice, AbstractState state)
+        {
+            if (!state.IsReachable || ReferenceEquals(choice.Test.Span, choice.Span)) return;
+
+            var canBeTrue = evaluator.Assume(state, choice.Test, true).IsReachable;
+            var canBeFalse = evaluator.Assume(state, choice.Test, false).IsReachable;
+            _choices[choice.Test.Span] = _choices.TryGetValue(choice.Test.Span, out var seen)
+                ? (seen.CanBeTrue || canBeTrue, seen.CanBeFalse || canBeFalse, seen.Choice)
+                : (canBeTrue, canBeFalse, choice);
+        }
+
         private void RecordCondition(BasicBlock block, Branch branch, AbstractState state)
         {
             var canBeTrue = evaluator.Assume(state, branch.Condition, true).IsReachable;
@@ -1491,7 +1568,7 @@ public static partial class AbstractChecks
 
                 if (!canBeTrue && OnlyThrows(guarded) || canBeTrue && branch.TestsACase) continue;
 
-                var because = _promisesBehind.GetValueOrDefault(span) is { } promise ? $": {promise}" : "";
+                var because = (_promisesBehind.GetValueOrDefault(span) ?? TestHeldSaid(branch.Condition)) is { } reason ? $": {reason}" : "";
                 if (!canBeTrue)
                     Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs{because}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic);
@@ -1499,6 +1576,47 @@ public static partial class AbstractChecks
                     Report("analysis-always-true", span, $"`{text}` is always true here, so checking it changes nothing{because}",
                         Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
             }
+
+            foreach (var (span, (canBeTrue, canBeFalse, choice)) in _choices)
+            {
+                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) ||
+                    choice.Test is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(choice.Test)) continue;
+
+                var text = Quote(choice.Test);
+                var because = TestHeldSaid(choice.Test) is { } reason ? $": {reason}" : "";
+                if (!canBeTrue)
+                    Report("analysis-never-true", span, $"`{text}` can never be true here, so `{Quote(choice.WhenTrue)}` is never chosen{because}",
+                        Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                else
+                    Report("analysis-always-true", span, $"`{text}` is always true here, so `{Quote(choice.WhenFalse)}` is never chosen{because}",
+                        Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
+            }
+        }
+
+        /// <summary>
+        /// What a variable tested holds, when the one statement in the function that sets it sets it to a test of its own -
+        /// "it holds `n > 0 || n < 10`, from line 12" - so a finding about the variable says where its value was decided.
+        /// </summary>
+        private string? TestHeldSaid(Expr condition)
+        {
+            if (condition is not Name { Identifier: var name } || graph.Function.Parameters.Any(parameter => parameter.Name == name) ||
+                evaluator.Volatile.Contains(name))
+                return null;
+
+            var settings = IrWalk.Statements(graph.Function.Body).Where(statement => Sets(statement, name)).Take(2).ToList();
+            var (held, line) = settings switch
+            {
+                [Assign { Target: Name, Value: var value, Compound: null } setting] => (value, setting.Span.Line),
+                [Declare { Initial: { } value } setting] => (value, setting.Span.Line),
+                _ => ((Expr?)null, 0),
+            };
+
+            var isATest = held is Unary { Operator: UnaryOperator.Not } or Binary
+            {
+                Operator: BinaryOperator.And or BinaryOperator.Or or BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less
+                or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual,
+            };
+            return isATest ? $"`{IrText.AsWritten(name)}` holds `{Quote(held!)}`, from line {line}" : null;
         }
 
         /// <summary>Whether a branch does nothing but throw - a guard against the impossible, written on purpose.</summary>

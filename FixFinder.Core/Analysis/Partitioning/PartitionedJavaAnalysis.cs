@@ -633,7 +633,8 @@ public static partial class PartitionedJavaAnalysis
                 {
                     Functions = following.Functions, CouldSettle = following.CouldSettle, Followed = following.FollowedOfThoseThatCouldSettle,
                     NotFollowedForWork = following.NotFollowedForWork, NotFollowedForTime = following.NotFollowedForTime,
-                    SearchesStoppedForTime = following.SearchesStoppedForTime,
+                    SearchesStoppedForTime = following.SearchesStoppedForTime, StoppedAtShareForWork = following.StoppedAtShareForWork,
+                    StoppedAtShareForTime = following.StoppedAtShareForTime,
                     PropertiesProven = Counted(ProofOutcome.Proven), PropertiesBroken = Counted(ProofOutcome.Counterexample),
                     PropertiesNeither = Counted(ProofOutcome.Inconclusive), PropertiesOutsideTheModel = Counted(ProofOutcome.Unsupported),
                 };
@@ -797,8 +798,8 @@ public static partial class PartitionedJavaAnalysis
             $"The call graph, criticality, the most relied-on functions and functions written twice, across the whole of {name}: not worked out for a file read in parts. " +
             "Each class's methods are counted over the whole file, by the reading that plans its parts, for a class too big.",
         };
-        var forWork = tallies.Sum(tally => (long)tally.NotFollowedForWork);
-        var forTime = tallies.Sum(tally => (long)tally.NotFollowedForTime + tally.SearchesStoppedForTime);
+        var forWork = tallies.Sum(tally => (long)tally.NotFollowedForWork + tally.StoppedAtShareForWork);
+        var forTime = tallies.Sum(tally => (long)tally.NotFollowedForTime + tally.SearchesStoppedForTime + tally.StoppedAtShareForTime);
         if (forWork + forTime > 0)
             notFollowed.Add($"Paths in {name} not followed to their end: {Number(forWork)} functions for the work each part may do, {Number(forTime)} for the time it may take.");
         if (notRead > 0)

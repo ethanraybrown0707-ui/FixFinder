@@ -56,6 +56,12 @@ public sealed record PartTally
 
     public int SearchesStoppedForTime { get; init; }
 
+    /// <summary>Those followed only part of the way, as their equal share of the part's work ran out and too little was left to follow them further.</summary>
+    public int StoppedAtShareForWork { get; init; }
+
+    /// <summary>Those followed only part of the way, as their equal share of the part's work ran out and its time ran out before they could be followed further.</summary>
+    public int StoppedAtShareForTime { get; init; }
+
     /// <summary>How many logic checks read the part.</summary>
     public int LogicChecksRun { get; init; }
 

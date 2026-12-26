@@ -106,13 +106,23 @@ public static partial class CLikeLogicPatterns
             if (!match.Success) continue;
 
             var (a, b) = (match.Groups["a"], match.Groups["b"]);
-            if (!IsWhole(a.Value) || !IsWhole(b.Value) || Regex.IsMatch(a.Value + b.Value, @"^\d+$")) continue;
+            if (!IsWhole(a.Value) || !IsWhole(b.Value)) continue;
+
+            // Two numbers written out are worked out: 10 / 2 loses nothing, and 5 / 2 is said as the 2 it gives.
+            var worked = "";
+            if (Regex.IsMatch(a.Value, @"^\d+$") && Regex.IsMatch(b.Value, @"^\d+$"))
+            {
+                if (!long.TryParse(a.Value, out var dividend) || !long.TryParse(b.Value, out var divisor) || divisor == 0 || dividend % divisor == 0) continue;
+                var exact = (decimal)dividend / divisor;
+                var shown = Math.Round(exact, 4);
+                worked = $": it is {dividend / divisor}, not {(shown == exact ? "" : "about ")}{shown.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}";
+            }
 
             var line = source.Lines[i];
             var target = match.Groups["target"].Value;
 
             yield return new LogicFinding(id, i + 1,
-                $"`{a.Value} / {b.Value}` divides two whole numbers, which throws the fraction away before the result is stored in `{target}`",
+                $"`{a.Value} / {b.Value}` divides two whole numbers, which throws the fraction away before the result is stored in `{target}`{worked}",
                 Replace(id, $"Divide as real numbers: (double) {a.Value} / {b.Value}",
                     $"Both `{a.Value}` and `{b.Value}` are whole numbers, so `/` does whole-number division: 7 / 2 is 3, not 3.5. Storing that in a " +
                     $"`double` cannot bring the .5 back - it was lost first. Making one side a `double` makes the division itself keep the fraction.",
@@ -245,21 +255,26 @@ public static partial class CLikeLogicPatterns
 
         for (var i = 0; i < masked.Count; i++)
         {
-            var match = Regex.Match(masked[i], $@"^(?<lead>\s*)(?<name>[A-Za-z_$][\w$]*)\.(?<method>{methods})\s*\((?<arguments>.*)\)\s*;?\s*$");
-            if (!match.Success || !variables.Contains(match.Groups["name"].Value)) continue;
-            if (Brackets.ClosingParenthesis(masked[i], masked[i].IndexOf('(', match.Groups["method"].Index)) != masked[i].TrimEnd().TrimEnd(';').TrimEnd().Length - 1) continue;
+            // Each statement on the line, so `String s = " hi "; s.trim(); print(s);` is read as the three it is.
+            foreach (var (start, statement) in CodeText.Statements(masked[i]))
+            {
+                var match = Regex.Match(statement, $@"^(?<lead>\s*)(?<name>[A-Za-z_$][\w$]*)\.(?<method>{methods})\s*\((?<arguments>.*)\)\s*;?\s*$");
+                if (!match.Success || !variables.Contains(match.Groups["name"].Value)) continue;
+                var opening = statement.IndexOf('(', match.Groups["method"].Index);
+                if (Brackets.ClosingParenthesis(masked[i], start + opening) != start + statement.TrimEnd().TrimEnd(';').TrimEnd().Length - 1) continue;
 
-            var name = match.Groups["name"].Value;
-            var method = match.Groups["method"].Value;
-            var line = source.Lines[i];
-            var lead = match.Groups["lead"].Value;
+                var name = match.Groups["name"].Value;
+                var method = match.Groups["method"].Value;
+                var line = source.Lines[i];
+                var at = start + match.Groups["name"].Index;
 
-            yield return new LogicFinding(id, i + 1,
-                $"`{name}.{method}(...)` returns a new value and nothing keeps it, so `{name}` does not change",
-                Replace(id, $"Keep the result: {name} = {name}.{method}(...)",
-                    $"{(java ? "Java Strings" : csharp ? "C# strings" : "JavaScript strings and these array methods")} never change the value they are " +
-                    $"called on. `{method}` returns a new one, and on a line of its own it is thrown away. Storing it back in `{name}` keeps it.",
-                    source, i + 1, $"{lead}{name} = {line.TrimStart()}"));
+                yield return new LogicFinding(id, i + 1,
+                    $"`{name}.{method}(...)` returns a new value and nothing keeps it, so `{name}` does not change",
+                    Replace(id, $"Keep the result: {name} = {name}.{method}(...)",
+                        $"{(java ? "Java Strings" : csharp ? "C# strings" : "JavaScript strings and these array methods")} never change the value they are " +
+                        $"called on. `{method}` returns a new one, and as a statement of its own it is thrown away. Storing it back in `{name}` keeps it.",
+                        source, i + 1, $"{line[..at]}{name} = {line[at..]}"));
+            }
         }
     }
 

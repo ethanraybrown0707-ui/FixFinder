@@ -98,12 +98,15 @@ public sealed partial class SymbolicExecutor
     public int MostSteps { get; init; } = 20_000;
 
     /// <summary>
-    /// The most work following one function may do: the constraints handed to the solver, counted in every question the
-    /// search asks it and again in every branch the solver takes. Past it the report is incomplete, like any other limit.
-    /// It is counted, not timed, so how fast or busy the computer is does not decide what is found: 50,000 was about a
-    /// quarter of a second's work on the computer it was set on, an AMD Ryzen 9 270.
+    /// The most work following one function may do unless a smaller share is given: the constraints handed to the solver,
+    /// counted in every question the search asks it and again in every branch the solver takes. It is counted, not timed,
+    /// so how fast or busy the computer is does not decide what is found: 50,000 was about a quarter of a second's work on
+    /// the computer it was set on, an AMD Ryzen 9 270.
     /// </summary>
-    public long MostWork { get; init; } = 50_000;
+    public const long MostWorkOfOneFunction = 50_000;
+
+    /// <summary>The most work this search may do - <see cref="MostWorkOfOneFunction"/> unless given less. Past it the report is incomplete, like any other limit.</summary>
+    public long MostWork { get; init; } = MostWorkOfOneFunction;
 
     /// <summary>
     /// How long one function may be followed whatever its work - only a guard, long enough that the paths, steps and work

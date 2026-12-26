@@ -3002,7 +3002,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             var findings = AbstractChecks.Run(program, programText, Cache, following, declared);
             if (following.AnythingLeft)
                 NotLookedFor(CoveragePart.Values, Coverage.PathsNotFollowedSaid(following.Functions, following.NotFollowedForWork, following.NotFollowedForTime,
-                    following.SearchesStoppedForTime, following.MostWork));
+                    following.SearchesStoppedForTime, following.MostWork, following.StoppedAtShareForWork, following.StoppedAtShareForTime));
             if (Coverage.DeepAnalysisSaid(following, program, files) is { } deep) LookedFor(CoveragePart.Values, deep);
             lock (_gate) _reach = AnalysisReach.Of(following);
             if (Analysis.Proofs.OutsideCalls.Said(Analysis.Proofs.OutsideCalls.Of(program)) is { } outside) NotLookedFor(CoveragePart.Values, outside);

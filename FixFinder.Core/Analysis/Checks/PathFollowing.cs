@@ -57,8 +57,53 @@ public sealed class PathFollowing
     /// <summary>The functions followed only part of the way, because their own search's time guard stopped it.</summary>
     public int SearchesStoppedForTime { get; private set; }
 
-    /// <summary>Whether a limit left anything less than followed: a function not followed, or a search stopped by its time.</summary>
-    public bool AnythingLeft => NotFollowedForWork + NotFollowedForTime + SearchesStoppedForTime > 0;
+    /// <summary>
+    /// The functions followed only part of the way because their search stopped at its equal share of the work, and what
+    /// was left once every other function had had its share was too little to follow them further.
+    /// </summary>
+    public int StoppedAtShareForWork { get; internal set; }
+
+    /// <summary>
+    /// The functions followed only part of the way because their search stopped at its equal share of the work, and the
+    /// time the check may take ran out before they could be followed again.
+    /// </summary>
+    public int StoppedAtShareForTime { get; internal set; }
+
+    /// <summary>
+    /// Whether a limit left anything less than followed: a function not followed, or a search stopped by its time or by
+    /// its share of the work.
+    /// </summary>
+    public bool AnythingLeft => NotFollowedForWork + NotFollowedForTime + SearchesStoppedForTime + StoppedAtShareForWork + StoppedAtShareForTime > 0;
+
+    /// <summary>
+    /// The most work the search about to start may do, as <see cref="ShareAmong"/> or <see cref="Rest"/> last worked it
+    /// out; null outside <see cref="AbstractChecks.Run"/>, when a search may do what one function's search may.
+    /// </summary>
+    public long? Share { get; private set; }
+
+    /// <summary>Whether the last search added stopped because it reached its share of the work, before following every path.</summary>
+    internal bool LastStoppedForShare { get; private set; }
+
+    /// <summary>All the work left, up to what one function's search may do.</summary>
+    internal long WorkLeftForOneSearch => Math.Clamp(MostWork - Work, 0, SymbolicExecutor.MostWorkOfOneFunction);
+
+    /// <summary>
+    /// The share of the work left that the next function's search may do, when it and <paramref name="stillToFollow"/> - 1
+    /// more functions that could settle something are still to be followed: an equal part of what is left, but no more than
+    /// one function's search may do. A search needing less than its share leaves the rest to those after it, so one
+    /// function whose paths branch without end cannot take the work every function after it needed.
+    /// </summary>
+    internal long ShareAmong(int stillToFollow) =>
+        (Share = Math.Clamp((MostWork - Work) / Math.Max(1, stillToFollow), 1, SymbolicExecutor.MostWorkOfOneFunction)).Value;
+
+    /// <summary>All the work left, up to what one function's search may do: for a second turn.</summary>
+    internal long Rest() => (Share = Math.Max(1, WorkLeftForOneSearch)).Value;
+
+    /// <summary>What one function's search may do, whatever is left: for a function that can settle nothing, which needs little.</summary>
+    internal long WholeSearch() => (Share = SymbolicExecutor.MostWorkOfOneFunction).Value;
+
+    /// <summary>Ends sharing out the work, so a search outside <see cref="AbstractChecks.Run"/> may do what one function's search may.</summary>
+    internal void EndSharing() => Share = null;
 
     private System.Diagnostics.Stopwatch? _clock;
 
@@ -94,5 +139,7 @@ public sealed class PathFollowing
     {
         Work += search.Work;
         if (search.StoppedForTime) SearchesStoppedForTime++;
+        LastStoppedForShare = !search.Complete && !search.StoppedForTime && Share is { } share && share < SymbolicExecutor.MostWorkOfOneFunction &&
+                              search.Work >= share;
     }
 }

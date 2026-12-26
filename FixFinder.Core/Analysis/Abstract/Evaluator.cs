@@ -264,6 +264,17 @@ public sealed class Evaluator(SourceLanguage language)
         static bool Grows(Interval factor) => !(factor.IsExact && Math.Abs(factor.Low) <= 1);
     }
 
+    /// <summary>
+    /// A test's value, true or false where the state decides it - n > n is false whatever n is, and n > 0 || n < 10 true -
+    /// worked out as a branch on the test would be: assumed to hold, and assumed not to, and either one found impossible.
+    /// </summary>
+    private AbstractValue Decided(Expr test, AbstractState state)
+    {
+        var canBeTrue = Assume(state, test, true).IsReachable;
+        var canBeFalse = Assume(state, test, false).IsReachable;
+        return canBeTrue == canBeFalse ? AbstractValue.Boolean : new AbstractValue(ValueKind.Boolean, Interval.Exactly(canBeTrue ? 1 : 0), Interval.Empty);
+    }
+
     private static AbstractValue Numeric(ValueKind kinds, Interval range) =>
         (kinds & ValueKind.Real) != 0 ? AbstractValue.Real(range) : AbstractValue.Integer(range);
 
@@ -271,15 +282,18 @@ public sealed class Evaluator(SourceLanguage language)
     {
         if (binary.Operator is BinaryOperator.And or BinaryOperator.Or)
         {
-            if (!IsPython) return AbstractValue.Boolean;
+            // JavaScript's && and || give back one of their sides, not true or false, so only the other languages' are worked out.
+            if (!IsPython) return language == SourceLanguage.JavaScript ? AbstractValue.Boolean : Decided(binary, state);
             var kept = TruthOf(Evaluate(binary.Left, state), holds: binary.Operator == BinaryOperator.Or);
             var otherwise = Evaluate(binary.Right, Assume(state, binary.Left, binary.Operator == BinaryOperator.And));
             return kept.IsImpossible ? otherwise : kept.Join(otherwise);
         }
 
         if (binary.Operator is BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less or BinaryOperator.LessOrEqual
-            or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual or BinaryOperator.In or BinaryOperator.NotIn
-            or BinaryOperator.Is or BinaryOperator.IsNot)
+            or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual)
+            return Decided(binary, state);
+
+        if (binary.Operator is BinaryOperator.In or BinaryOperator.NotIn or BinaryOperator.Is or BinaryOperator.IsNot)
             return AbstractValue.Boolean;
 
         var left = Evaluate(binary.Left, state);
@@ -1034,6 +1048,23 @@ public sealed class Evaluator(SourceLanguage language)
             right = AsNumberWhenComparedWithOne(right, left);
         }
         if (!left.IsNumber || !right.IsNumber) return state;
+
+        // A number read twice from one variable that nothing else changes is the same number: n > n and n < n hold for no n,
+        // not even NaN, and for whole numbers n == n, n <= n and n >= n hold for every n and n != n for none. Read from the
+        // test as written, not from op: not n <= n is n > n only where n is not NaN.
+        if (comparison.Left is Name { Identifier: var once } && comparison.Right is Name { Identifier: var again } && once == again && !Volatile.Contains(once))
+        {
+            var whole = left.IsOnly(ValueKind.Integer | ValueKind.Boolean);
+            bool? holdsForEvery = comparison.Operator switch
+            {
+                BinaryOperator.Less or BinaryOperator.Greater => false,
+                BinaryOperator.Equal or BinaryOperator.LessOrEqual or BinaryOperator.GreaterOrEqual when whole => true,
+                BinaryOperator.NotEqual when whole => false,
+                _ => null,
+            };
+            if (holdsForEvery is { } always) return always == holds ? state : AbstractState.Unreachable;
+        }
+
         if (state.KnowsPast && Contradicts(state, comparison.Left, op, comparison.Right)) return AbstractState.Unreachable;
 
         state = Known(state, comparison.Left, left);

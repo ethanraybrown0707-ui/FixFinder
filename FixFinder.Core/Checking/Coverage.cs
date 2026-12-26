@@ -10,12 +10,13 @@ namespace FixFinder.Core.Checking;
 /// <param name="FollowedNow">Every function whose paths were followed in this check.</param>
 /// <param name="FollowedBefore">Functions whose findings, paths followed, were taken from an earlier check of the same code.</param>
 /// <param name="Work">The solver's work in all the searches, in constraints handed to it.</param>
+/// <param name="FollowedPartWay">Functions followed only part of the way, as their equal share of the work ran out and they could not be followed further.</param>
 public sealed record AnalysisReach(int Functions, int CouldSettle, int FollowedOfThoseThatCouldSettle, int FollowedNow, int FollowedBefore, long Work,
-    int NotFollowedForWork, int NotFollowedForTime)
+    int NotFollowedForWork, int NotFollowedForTime, int FollowedPartWay = 0)
 {
     public static AnalysisReach Of(Analysis.Checks.PathFollowing following) =>
         new(following.Functions, following.CouldSettle, following.FollowedOfThoseThatCouldSettle, following.FollowedNow, following.FollowedBefore,
-            following.Work, following.NotFollowedForWork, following.NotFollowedForTime);
+            following.Work, following.NotFollowedForWork, following.NotFollowedForTime, following.StoppedAtShareForWork + following.StoppedAtShareForTime);
 }
 
 /// <summary>
@@ -74,15 +75,27 @@ public sealed record Coverage(IReadOnlyList<string> LookedFor, IReadOnlyList<str
 
     /// <summary>
     /// What following the code one path at a time left out, when a limit came first: the functions not followed because
-    /// the program's work ran out, those not followed because the check's time guard did, and those whose own search the
-    /// time guard stopped part of the way - the last two being the only ones a faster or less busy computer would change.
+    /// the program's work ran out, those not followed because the check's time guard did, those whose own search the
+    /// time guard stopped part of the way, and those whose equal share of the work stopped their search part of the way,
+    /// put down to the work when too little was left to follow them further and to the time when it ran out before they
+    /// could be - the time being all a faster or less busy computer would change.
     /// </summary>
-    public static string PathsNotFollowedSaid(int functions, int notFollowedForWork, int notFollowedForTime, int searchesStoppedForTime, long mostWork)
+    public static string PathsNotFollowedSaid(int functions, int notFollowedForWork, int notFollowedForTime, int searchesStoppedForTime, long mostWork,
+        int stoppedAtShareForWork = 0, int stoppedAtShareForTime = 0)
     {
         var left = new List<string>();
+        var work = $"{mostWork.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} constraints handed to it";
         if (notFollowedForWork > 0)
             left.Add($"{notFollowedForWork} of its {functions} functions and blocks of top-level code were not followed, as the solver's work one check may do - " +
-                     $"{mostWork.ToString("N0", System.Globalization.CultureInfo.InvariantCulture)} constraints handed to it - ran out before them");
+                     $"{work} - ran out before them");
+        if (stoppedAtShareForWork > 0)
+        {
+            var one = stoppedAtShareForWork == 1;
+            left.Add(notFollowedForWork > 0
+                ? $"{stoppedAtShareForWork} more {(one ? "was" : "were")} followed only part of the way, as {(one ? "its" : "their")} equal share of that work ran out"
+                : $"{Count(stoppedAtShareForWork, "function")} {(one ? "was" : "were")} followed only part of the way, as {(one ? "its" : "their")} equal share of " +
+                  $"the solver's work one check may do - {work} - ran out, and too little was left to follow {(one ? "it" : "them")} further");
+        }
         if (notFollowedForTime > 0)
             left.Add($"{notFollowedForTime} {(notFollowedForWork > 0 ? "more" : $"of its {functions} functions and blocks of top-level code")} were not followed, " +
                      "as the time the check may take ran out before them - a faster or less busy computer would follow them");
@@ -94,7 +107,18 @@ public sealed record Coverage(IReadOnlyList<string> LookedFor, IReadOnlyList<str
         var unfollowed = notFollowedForWork + notFollowedForTime > 0
             ? " What was found in a function not followed has no inputs that make it fail, and a possible mistake no path reaches is not dropped."
             : "";
-        return $"Following the code one path at a time: {string.Join("; ", left)}.{unfollowed}";
+        if (stoppedAtShareForTime > 0)
+        {
+            var one = stoppedAtShareForTime == 1;
+            left.Add($"{(left.Count > 0 ? $"{stoppedAtShareForTime} more" : Count(stoppedAtShareForTime, "function"))} {(one ? "was" : "were")} followed only part of " +
+                     $"the way, as {(one ? "its" : "their")} equal share of the work ran out and the time the check may take ran out before a second turn - " +
+                     $"a faster or less busy computer would follow {(one ? "it" : "them")} further");
+        }
+
+        var partWay = stoppedAtShareForWork + stoppedAtShareForTime > 0
+            ? " A function followed only part of the way keeps every possible mistake in it, as only following every path can show one never happens."
+            : "";
+        return $"Following the code one path at a time: {string.Join("; ", left)}.{unfollowed}{partWay}";
     }
 
     /// <summary>
@@ -114,9 +138,11 @@ public sealed record Coverage(IReadOnlyList<string> LookedFor, IReadOnlyList<str
         if (following.CouldSettle == 0) return read + "none of them holds a possible mistake or a step that can fail, so no paths needed following." + before;
 
         var share = 100.0 * followedOfThose / following.CouldSettle;
+        var partWayCount = following.StoppedAtShareForWork + following.StoppedAtShareForTime;
+        var partWay = partWayCount > 0 ? $" - {partWayCount.ToString("N0", invariant)} of them only part of the way, as their equal share of the work ran out" : "";
         return read + $"{following.CouldSettle.ToString("N0", invariant)} of them hold a possible mistake or a step that can fail, and the paths of " +
-               $"{followedOfThose.ToString("N0", invariant)} of those ({share.ToString("0.#", invariant)}%) were followed, those with a possible mistake first." +
-               before;
+               $"{followedOfThose.ToString("N0", invariant)} of those ({share.ToString("0.#", invariant)}%) were followed, those with a possible mistake first" +
+               $"{partWay}." + before;
     }
 
     /// <summary>The files, by name - "grades.py", "grades.py and stats.py" - or counted when there are more than <see cref="MostNamed"/>.</summary>

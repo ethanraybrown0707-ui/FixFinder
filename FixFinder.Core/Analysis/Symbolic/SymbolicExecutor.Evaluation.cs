@@ -573,12 +573,13 @@ public sealed partial class SymbolicExecutor
 
     /// <summary>
     /// Dividing by a constant stays exact: the quotient q of x // k is a whole number with k·q ≤ x &lt; k·q + k. Java and C#
-    /// round towards zero, which is the same only while x is not negative.
+    /// round towards zero, which is the same only while x is not negative. Two whole numbers both known are divided there
+    /// and then, as the language divides them, so (0 + 5) / 2 is 2 and a list can be read at it.
     /// </summary>
     private SymbolicValue Quotient(BinaryOperator op, SymNumber dividend, SymNumber divisor, Path path)
     {
         var whole = dividend.Whole && divisor.Whole;
-        var trueDivision = op == BinaryOperator.Divide && (IsPython || !whole);
+        var trueDivision = op == BinaryOperator.Divide && (Failures.DivisionGivesReal(_language) || !whole);
 
         var name = $"{op}{(trueDivision ? "" : IsPython ? " floor" : " truncate")}";
         if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
@@ -587,6 +588,8 @@ public sealed partial class SymbolicExecutor
         var k = divisor.Term.Constant;
         if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
         if (trueDivision) return new SymNumber(dividend.Term * (Rational.One / k), false);
+        if (whole && dividend.Term.IsConstant && dividend.Term.Constant.IsInteger && k.IsInteger)
+            return new SymNumber(LinearTerm.Of(WholeQuotient(op, dividend.Term.Constant.Numerator, k.Numerator)), true);
         if (!whole || k.Sign < 0 || !IsPython && !Solve(path.Constraints.Add(Constraint.Below(dividend.Term, 0))).IsUnsatisfiable)
             return Applied(name, whole, dividend.Term, divisor.Term);
 
@@ -597,6 +600,22 @@ public sealed partial class SymbolicExecutor
         ]);
 
         return op == BinaryOperator.Modulo ? new SymNumber(dividend.Term - quotient * k, true) : new SymNumber(quotient, true);
+    }
+
+    /// <summary>
+    /// The quotient, or the remainder for %, of two known whole numbers as the language works them out: Python's // and %
+    /// round down, so -7 // 2 is -4 and -7 % 2 is 1; the others round towards zero, so -7 / 2 is -3 and -7 % 2 is -1.
+    /// </summary>
+    private Rational WholeQuotient(BinaryOperator op, BigInteger dividend, BigInteger divisor)
+    {
+        var quotient = BigInteger.DivRem(dividend, divisor, out var remainder);
+        if (IsPython && !remainder.IsZero && remainder.Sign < 0 != divisor.Sign < 0)
+        {
+            quotient -= 1;
+            remainder += divisor;
+        }
+
+        return new Rational(op == BinaryOperator.Modulo ? remainder : quotient, 1);
     }
 
     private SymbolicValue CallValue(Call call, Path path)
