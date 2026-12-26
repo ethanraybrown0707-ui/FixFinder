@@ -17,6 +17,13 @@ public sealed record PartFinding(FilePart Part, SourceFile Window, LogicFinding?
     public bool ComesWithAChange => Logic?.Fix is not null || Analysis?.Fix is not null;
 }
 
+/// <summary>
+/// A part read and analysed, before what it found is reported: its outcome without its findings, and what it found, in the
+/// order found - reported once its run has given its turn back, as reporting a finding with a change compiles a copy of the
+/// whole file.
+/// </summary>
+public sealed record PartAnalysed(PartOutcome Outcome, IReadOnlyList<PartFinding> ToReport);
+
 /// <summary>A problem Java's parser found in a part of a file, at the file's own line: a mistake in how the code is written.</summary>
 public sealed record PartProblem(int Line, string Message);
 

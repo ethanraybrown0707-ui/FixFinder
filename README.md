@@ -3968,7 +3968,8 @@ its methods.
 The memory free is read again before each run of parts starts, as the rest of the computer uses memory too, and other
 programs start and end during a long reading. With every pace but Custom, when one more run - a run of Java's parser and
 Axiom's share of the four parts it reads, 759 MB by the figures above - would not fit in what is free past the room left
-for everything else, the next run waits for one of those going to end, however many the pace allowed. Once two more
+for everything else, the next run waits for one of those going to finish reading its parts, however many the pace
+allowed. Once two more
 would fit, one more run is allowed again, up to what the pace allowed, so memory free between the two leaves the number
 where it is rather than moving it up and down with every small change. A run already going is never stopped, every part
 is still read, and the report says when there were fewer runs at once, how few and how little memory was free.
@@ -3981,13 +3982,18 @@ room left for everything else, at two compiles for each change - until the serve
 javac run on its own, each change is compiled both ways - and the file's bytes and the copy's. javac 21.0.12 was
 measured compiling the 1,500,000-line file of `benchmarks/java-monster-1500k`, 31,775,370 bytes, on 2026-12-26: it
 finished within a heap of 768 MB and not within one of 512 MB, and held 959 MB at most - taken as 26 and 32 bytes for
-each byte of the file. A part's findings are reported side by side - those with a change within that count, those
-without one at once - and kept in the order found. All 25 of that file's string comparisons are in its first part.
+each byte of the file. A run of parts gives its turn back once its parts are read and analysed, before what they
+found is reported, so the next run starts while the changes compile. A part's findings are reported side by side -
+those with a change within that count, those without one at once - and kept in the order found. All 25 of that file's string comparisons are in its first part.
 Timed with the Release build on 2026-12-26, with Axiom's own window open beside it holding 5.6 GB: the build before this
 change, which compiled the changes one after another, took 424 seconds with 9.3 GB free when it started (the 25
 compiles, 385 s); with this change and 10.9 GB free, 2 at once, 289 seconds (the 25 compiles, 235 s, each 16 to 25
 seconds rather than 14 to 22); with 8.3 GB free, 1 at a time and one run of parts at a time, 467 seconds. All three
-found the same 536 things on the same lines, with the same changes.
+found the same 536 things on the same lines, with the same changes. Giving a run's turn back before its findings are
+reported was timed the same day, both builds reading one run of 4 parts at a time and compiling 4 changes at once, with
+16 GB free: 257 seconds before, every other part reported by 238 s; 210 seconds after, every other part reported by 137
+s while the first part's changes went on compiling to 191 s. Axiom held at most 2,803 MB before and 3,412 MB after,
+and both found the same 536 things in the same order.
 
 How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
 check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop

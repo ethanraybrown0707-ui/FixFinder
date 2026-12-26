@@ -200,6 +200,8 @@ public static partial class PartitionedJavaAnalysis
             }
         }
         var running = new List<Task>();
+        // Each run's reading of its parts, which ends - and gives its turn back - before its findings are reported.
+        var readings = new List<Task>();
         var gate = new object();
         long linesDone = outcomes.Sum(outcome => (long)(outcome.LastLine - outcome.FirstLine + 1));
         var findingsSoFar = outcomes.Sum(outcome => outcome.Findings.Count);
@@ -240,24 +242,36 @@ public static partial class PartitionedJavaAnalysis
                 await slots.WaitAsync(stop);
                 while (true)
                 {
-                    // The runs going now, taken once: a run gives its turn back just before it ends, so one counted here may
-                    // have ended by the time it is waited for - which a list taken once still holds, and is waited for at once.
-                    var going = running.Where(task => !task.IsCompleted).ToList();
+                    // The runs still reading their parts, taken once: a run gives its turn back just before its reading ends, so
+                    // one counted here may have ended by the time it is waited for - which a list taken once still holds, and is
+                    // waited for at once. A run reporting its findings is reading nothing, and is not counted.
+                    var going = readings.Where(reading => !reading.IsCompleted).ToList();
                     var allowed = governor.AllowedNow(going.Count);
                     if (going.Count == 0 || going.Count < allowed) break;
                     await Task.WhenAny(going).WaitAsync(stop);
                 }
             }
 
+            // The run reads and analyses its parts, gives its turn back, and only then reports what they found - compiling
+            // each finding's change in a copy of the whole file, in a turn of its own - so the next run starts meanwhile.
+            var readingEnded = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            readings.Add(readingEnded.Task);
             running.Add(Task.Run(async () =>
             {
                 var runStarted = Stopwatch.GetTimestamp();
-                try { Ended(await ReadBatchAsync(taken, outline, budget, jdk, workFolder, ReportInTurnAsync, log, stages, stop)); }
+                IReadOnlyList<PartAnalysed> analysed;
+                try { analysed = await ReadBatchAsync(taken, outline, budget, jdk, workFolder, log, stages, stop); }
                 finally
                 {
                     Interlocked.Add(ref runsBusyTicks, Stopwatch.GetTimestamp() - runStarted);
                     slots.Release();
+                    readingEnded.TrySetResult();
                 }
+
+                Ended(await Task.WhenAll(analysed.Select(async part => part.Outcome with
+                {
+                    Findings = await RunsAtOnce.EachAsync(part.ToReport, found => ReportInTurnAsync(found, stop), stop),
+                })));
             }, CancellationToken.None));
         }
 
@@ -293,6 +307,7 @@ public static partial class PartitionedJavaAnalysis
                 await StartRunAsync(taken);
 
                 // Those that ended are let go of, and a part that failed stops the reading here rather than at the end.
+                readings.RemoveAll(reading => reading.IsCompleted);
                 foreach (var ended in running.Where(task => task.IsCompleted).ToList())
                 {
                     running.Remove(ended);
@@ -322,9 +337,8 @@ public static partial class PartitionedJavaAnalysis
     /// Reads a few parts: each written to a file of its own, all of them parsed by one run of Java while the logic checks read
     /// them, then each part's program analysed as a small program is.
     /// </summary>
-    private static async Task<IReadOnlyList<PartOutcome>> ReadBatchAsync(IReadOnlyList<FilePart> parts, JavaFileOutline outline, LargeFileBudget budget,
-        (string Javac, string Java) jdk, string workFolder, Func<PartFinding, CancellationToken, Task<Finding>> report, Action<string>? log, StageClock stages,
-        CancellationToken stop)
+    private static async Task<IReadOnlyList<PartAnalysed>> ReadBatchAsync(IReadOnlyList<FilePart> parts, JavaFileOutline outline, LargeFileBudget budget,
+        (string Javac, string Java) jdk, string workFolder, Action<string>? log, StageClock stages, CancellationToken stop)
     {
         var partFiles = new Dictionary<string, FilePart>(StringComparer.OrdinalIgnoreCase);
         var partNumbers = $"{parts[0].Number}-{parts[^1].Number}";
@@ -358,7 +372,7 @@ public static partial class PartitionedJavaAnalysis
             var analysing = partFiles.Select((entry, index) => Task.Run(() =>
             {
                 var program = programs.TryGetValue(entry.Key, out var read) ? read : null;
-                return OutcomeOfAsync(entry.Value, program, logicFound[index], outline, budget, report, stages, stop);
+                return AnalysedOf(entry.Value, program, logicFound[index], outline, budget, stages, stop);
             }, stop)).ToList();
 
             return await Task.WhenAll(analysing);
@@ -414,24 +428,18 @@ public static partial class PartitionedJavaAnalysis
     }
 
     /// <summary>Everything found in one part - its logic checks', its analyses', its proofs' - turned into the report's findings.</summary>
-    private static async Task<PartOutcome> OutcomeOfAsync(FilePart part, IrProgram? program, LogicRead logic, JavaFileOutline outline, LargeFileBudget budget,
-        Func<PartFinding, CancellationToken, Task<Finding>> report, StageClock stages, CancellationToken stop)
+    private static PartAnalysed AnalysedOf(FilePart part, IrProgram? program, LogicRead logic, JavaFileOutline outline, LargeFileBudget budget,
+        StageClock stages, CancellationToken stop)
     {
         var window = new SourceFile { Path = part.File, Lines = part.Window() };
-        var findings = new List<Finding>();
         var partNumber = part.Number.ToString(CultureInfo.InvariantCulture);
 
-        // The findings are reported side by side - each takes one of the reading's turns, which says how many at once - and
-        // kept in the order they were found.
-        async Task ReportAll(IReadOnlyList<PartFinding> found) => findings.AddRange(await RunsAtOnce.EachAsync(found, each => report(each, stop), stop));
-
-        // A class too big is counted over the whole file, by its outline - no part holds all its methods - and said in the
-        // part that holds the line it is declared on.
-        await ReportAll([
-            .. logic.Findings.Select(found => new PartFinding(part, window, found, null)),
-            .. outline.Classes.Where(declared => part.Holds(declared.DeclaredOn) && declared.Methods >= ClassTooBig.MostMethods)
-                .Select(tooBig => new PartFinding(part, window, null, ClassTooBig.Of(part.File, tooBig.DeclaredOn, tooBig.Name, tooBig.Methods))),
-        ]);
+        // What the part found, in the order found, to be reported once its run has given its turn back. A class too big is
+        // counted over the whole file, by its outline - no part holds all its methods - and said in the part that holds the
+        // line it is declared on.
+        var toReport = new List<PartFinding>(logic.Findings.Select(found => new PartFinding(part, window, found, null)));
+        toReport.AddRange(outline.Classes.Where(declared => part.Holds(declared.DeclaredOn) && declared.Methods >= ClassTooBig.MostMethods)
+            .Select(tooBig => new PartFinding(part, window, null, ClassTooBig.Of(part.File, tooBig.DeclaredOn, tooBig.Name, tooBig.Methods))));
 
         var problems = new List<PartProblem>();
         var leftOut = logic.LeftOut;
@@ -480,16 +488,13 @@ public static partial class PartitionedJavaAnalysis
                         Measures.Escalation.FunctionsAtProofBeforeAnyRun(program, analysed));
                 }
 
-                var analysisFound = new List<PartFinding>();
                 foreach (var found in analysed.Concat(proven.Findings))
                 {
                     if (!part.Holds(found.Span.Line) || !string.Equals(found.Span.File, part.File, StringComparison.OrdinalIgnoreCase)) continue;
                     // A change reaching past the part's own lines would be worked out from lines it does not hold.
                     var ownChange = found.Fix is { } change && part.Holds(change.StartLine) && part.Holds(change.StartLine + Math.Max(change.RemoveCount, 1) - 1);
-                    analysisFound.Add(new PartFinding(part, window, null, ownChange ? found : found with { Fix = null }));
+                    toReport.Add(new PartFinding(part, window, null, ownChange ? found : found with { Fix = null }));
                 }
-
-                await ReportAll(analysisFound);
 
                 int Counted(ProofOutcome outcome) => proven.Proofs.Count(proof => proof.Outcome == outcome && part.Holds(proof.Span.Line));
                 tally = tally with
@@ -517,12 +522,12 @@ public static partial class PartitionedJavaAnalysis
             }
         }
 
-        return new PartOutcome
+        return new PartAnalysed(new PartOutcome
         {
-            Number = part.Number, FirstLine = part.FirstLine, LastLine = part.LastLine, Findings = findings, Problems = problems,
+            Number = part.Number, FirstLine = part.FirstLine, LastLine = part.LastLine, Findings = [], Problems = problems,
             Recognised = recognised, MostComplex = mostComplex,
             Tally = tally with { LeftOutForWrittenLines = leftOut, NotRead = notRead },
-        };
+        }, toReport);
     }
 
     /// <summary>Each problem Java's parser said of a part - "line 12: ';' expected; line 40: ..." - with its line in the part.</summary>
