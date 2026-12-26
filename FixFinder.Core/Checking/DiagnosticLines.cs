@@ -75,10 +75,14 @@ public static class DiagnosticLines
     /// Every finding, with everything it says, as JSON - and, given the check's evidence register, the evidence each rests
     /// on, under the ids the command line lists it by.
     /// </summary>
-    public static string Json(IEnumerable<Finding> findings, EvidenceRegister? register = null) =>
-        JsonSerializer.Serialize(findings.Select(finding =>
+    public static string Json(IEnumerable<Finding> findings, EvidenceRegister? register = null)
+    {
+        // Each finding's steps quote the code on its line: its file is read once for them all, not once for each finding.
+        var filesRead = new LocalFixes.FilesReadOnce();
+
+        return JsonSerializer.Serialize(findings.Select(finding =>
         {
-            var further = Teaching.FurtherExplanation.For(finding);
+            var further = Teaching.FurtherExplanation.For(finding, filesRead);
 
             return new
             {
@@ -137,6 +141,7 @@ public static class DiagnosticLines
                 fixEngine = finding.Precise is { } precise ? Reporting.ReportPage.PreciseFixElement(precise) : (JsonElement?)null,
             };
         }), Engine.JsonOptions.Default);
+    }
 
     /// <summary>
     /// A suggestion is information, not a problem, and MSBuild has a word for that. gcc does not - it has only warning

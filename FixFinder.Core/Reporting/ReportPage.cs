@@ -122,6 +122,8 @@ public sealed partial record ReportPage
         var efficiency = Findings.Where(finding => finding.Kind == FindingKind.Performance).ToList();
         var links = FindingLinks.Of(Findings);
         var register = EvidenceRegister.Of(Findings, Recognised, Tried);
+        // Each finding's steps quote the code on its line: its file is read once for the whole page, not once for each finding.
+        var filesRead = new LocalFixes.FilesReadOnce();
 
         page.Append("<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n")
             .Append("<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
@@ -378,14 +380,14 @@ public sealed partial record ReportPage
 
         page.Append("<section class=\"findings\">\n<h2>Problems <span class=\"count\">").Append(problems.Count).Append("</span></h2>\n");
         if (problems.Count == 0) page.Append("<p class=\"empty\">No problems found: nothing in the code looks like a mistake.</p>\n");
-        foreach (var finding in problems) AppendFinding(page, finding, links, register);
+        foreach (var finding in problems) AppendFinding(page, finding, links, register, filesRead);
         page.Append("</section>\n");
 
         if (efficiency.Count > 0)
         {
             page.Append("<section class=\"findings\">\n<h2>Efficiency <span class=\"count\">").Append(efficiency.Count).Append("</span></h2>\n")
                 .Append("<p class=\"intro\">Ways the program could do less work as its data grows. None of them is a mistake.</p>\n");
-            foreach (var finding in efficiency) AppendFinding(page, finding, links, register);
+            foreach (var finding in efficiency) AppendFinding(page, finding, links, register, filesRead);
             page.Append("</section>\n");
         }
 
@@ -436,7 +438,7 @@ public sealed partial record ReportPage
         page.Append("</section>\n");
     }
 
-    private void AppendFinding(StringBuilder page, Finding finding, FindingLinks links, EvidenceRegister register)
+    private void AppendFinding(StringBuilder page, Finding finding, FindingLinks links, EvidenceRegister register, LocalFixes.FilesReadOnce filesRead)
     {
         var severity = finding.Severity.ToString().ToLowerInvariant();
 
@@ -624,7 +626,7 @@ public sealed partial record ReportPage
         if (finding.FixCheckedBy is { Length: > 0 } checkedBy) page.Append("<p class=\"checked\">").Append(Prose(checkedBy)).Append("</p>\n");
 
         // 6 Learn more: what this kind of mistake is, in general, once this program's own has been said.
-        var further = Teaching.FurtherExplanation.For(finding);
+        var further = Teaching.FurtherExplanation.For(finding, filesRead);
         page.Append("<h4 class=\"part\">Learn more</h4>\n");
 
         Section(page, "What this kind of mistake is", FindingLayout.LearnMore(finding));

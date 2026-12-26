@@ -15,11 +15,12 @@ public static class StepByStep
     /// <summary>How long a line of code is shown in a step before it is cut, so a step stays one readable sentence.</summary>
     private const int LongestLineShown = 100;
 
-    public static IReadOnlyList<string> For(Finding finding)
+    /// <param name="filesRead">Where the finding's file is read from, when many findings are explained together; read for this one alone otherwise.</param>
+    public static IReadOnlyList<string> For(Finding finding, FilesReadOnce? filesRead = null)
     {
         var language = LanguageName(finding);
 
-        var steps = new List<string> { WhereToLook(finding, language), WhatHappened(finding, language) };
+        var steps = new List<string> { WhereToLook(finding, filesRead), WhatHappened(finding, language) };
 
         if (finding.CausedBy is not null)
             steps.Add("This one may follow from another problem in the report: put that one right first - this one may go with it.");
@@ -38,20 +39,22 @@ public static class StepByStep
     private static string LanguageName(Finding finding) =>
         CodeLanguage.Of(finding.InNotebook?.Notebook ?? finding.File) is { IsAny: false } language ? language.Name : "the language";
 
-    private static string WhereToLook(Finding finding, string language)
+    private static string WhereToLook(Finding finding, FilesReadOnce? filesRead)
     {
         var file = FindingText.FileName(finding);
 
-        if (finding.InNotebook is { } place) return $"Open {file} and go to cell {place.Cell}, line {place.Line}{CodeOn(finding)}.";
-        if (finding.Line is { } line) return $"Open {file} and go to line {line}{CodeOn(finding)}.";
+        if (finding.InNotebook is { } place) return $"Open {file} and go to cell {place.Cell}, line {place.Line}{CodeOn(finding, filesRead)}.";
+        if (finding.Line is { } line) return $"Open {file} and go to line {line}{CodeOn(finding, filesRead)}.";
 
         return $"Open {file}. No single line was named for this, so start from what is wrong above.";
     }
 
     /// <summary>": it reads `total = total / count`" - the code on the finding's line, when the file can be read.</summary>
-    private static string CodeOn(Finding finding)
+    private static string CodeOn(Finding finding, FilesReadOnce? filesRead)
     {
-        if (finding.Line is not { } number || SourceFile.Read(finding.File) is not { } source || source.Line(number) is not { } line) return "";
+        if (finding.Line is not { } number) return "";
+        var source = filesRead is null ? SourceFile.Read(finding.File) : filesRead.Read(finding.File);
+        if (source?.Line(number) is not { } line) return "";
 
         var code = line.Trim();
         if (code.Length == 0 || code.Contains('`')) return "";

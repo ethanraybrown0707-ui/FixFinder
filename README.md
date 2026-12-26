@@ -4071,6 +4071,20 @@ and 11,704 MB allocated against 19,009 and 19,149. Every report was the same, by
 compiling a type at a time were run on GitHub's runners, as Smart App Control refused the test build with it on the
 computer it was written on.
 
+A report that explains every finding - the command line's JSON and a saved report - reads each file once for them all.
+Each finding's steps quote the code on its line, and the file was read for each finding again, whole, to see by its hash
+that it had not changed; and the history of checks, which knows a finding again by the code on its line, read the file
+from the top as far as each finding's line, three times over for each finding - for the check's own record, for the
+comparison with the last check, and for how many checks in a row found it. Sampled with `dotnet-trace` on the
+1,500,000-line file of `benchmarks/java-monster-1500k` on v5.1 as of 3a173b1, after every stage of the check had ended,
+those reads kept one processor busy for about 15 and 9 seconds; the process took about 120 seconds, its own profile 100.
+A finding's code is now read with one pass over each file for all the findings of a record, keeping only the lines they
+name, the same way as before - lines split where the file has a line ending, the code trimmed - so the fingerprints are
+the ones the history kept before; a test makes them both ways and compares them, for a file with carriage returns alone,
+a form feed and a line separator in a line, and a line past its end. How long the check takes with this change was not
+measured on the computer it was written on, as Smart App Control refused the build with it; its tests are run on
+GitHub's runners.
+
 How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
 check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop
 with a Ryzen 9 270 and 16 logical processors:

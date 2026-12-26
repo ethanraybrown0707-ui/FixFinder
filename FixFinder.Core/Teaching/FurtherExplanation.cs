@@ -1,4 +1,5 @@
 using FixFinder.Core.Checking;
+using FixFinder.Core.LocalFixes;
 
 namespace FixFinder.Core.Teaching;
 
@@ -8,6 +9,10 @@ namespace FixFinder.Core.Teaching;
 /// habit that stops it happening again. The window, a saved report and the command line all show the same.
 /// </summary>
 /// <param name="Reproduce">How to make it happen, from what FixFinder ran - or null when nothing ran it.</param>
+/// <remarks>
+/// Given a <see cref="FilesReadOnce"/>, the steps read the finding's file through it: a report that explains every finding
+/// reads each file once. Without one, the file is read for this finding alone.
+/// </remarks>
 public sealed record FurtherExplanation(
     IReadOnlyList<string> Steps,
     MessageRead? Message,
@@ -15,8 +20,8 @@ public sealed record FurtherExplanation(
     string NextTime,
     string? Reproduce)
 {
-    public static FurtherExplanation For(Finding finding) => new(
-        StepByStep.For(finding),
+    public static FurtherExplanation For(Finding finding, FilesReadOnce? filesRead = null) => new(
+        StepByStep.For(finding, filesRead),
         MessageReading.For(finding),
         Glossary.In(finding),
         Habits.For(ConceptMap.Of(finding)),

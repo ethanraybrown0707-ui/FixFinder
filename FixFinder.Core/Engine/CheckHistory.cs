@@ -54,7 +54,7 @@ public sealed record CheckRecord(DateTimeOffset When, string File, int Errors, i
             counted.Count(f => f.Severity == Severity.Warning),
             counted.Count(f => f.Severity == Severity.Suggestion))
         {
-            Fingerprints = [.. counted.Select(Fingerprint)],
+            Fingerprints = [.. FingerprintsOf(counted)],
             Ran = ran,
             Concepts = [.. counted.Select(finding => Teaching.ConceptMap.Of(finding).Code)],
             Health = HealthScore.Of(counted, file).Score,
@@ -69,10 +69,24 @@ public sealed record CheckRecord(DateTimeOffset When, string File, int Errors, i
     /// title, for one no rule names - its file's name and the code of its line, so moving the line up or down leaves it the
     /// same finding. The hash keeps no code: the history file is never a copy of anybody's source.
     /// </summary>
-    public static string Fingerprint(Finding finding)
+    public static string Fingerprint(Finding finding) => FingerprintsOf([finding])[0];
+
+    /// <summary>
+    /// Each finding's <see cref="Fingerprint"/>, in the findings' order, with each file read once for them all. The code of a
+    /// finding's line is found by reading its file from the top; read again for each finding, the 1,500,000-line file of
+    /// benchmarks/java-monster-1500k was read about half through 661 times for each record and comparison of one check.
+    /// </summary>
+    public static IReadOnlyList<string> FingerprintsOf(IReadOnlyList<Finding> findings)
+    {
+        var codeOnLines = CodeOnLines(findings);
+        return [.. findings.Select(finding => FingerprintWith(finding, codeOnLines))];
+    }
+
+    private static string FingerprintWith(Finding finding, Dictionary<(string File, int Line), string> codeOnLines)
     {
         var what = finding.RuleId is { Length: > 0 } rule ? rule : finding.Title;
-        var identity = $"{finding.Kind}\n{what}\n{Path.GetFileName(finding.InNotebook?.Notebook ?? finding.File)}\n{LineOf(finding)}";
+        var code = finding.Line is { } line && codeOnLines.TryGetValue((finding.File, line), out var codeRead) ? codeRead : "";
+        var identity = $"{finding.Kind}\n{what}\n{Path.GetFileName(finding.InNotebook?.Notebook ?? finding.File)}\n{code}";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16];
         return $"{(OnlyARunFinds(finding) ? RunPrefix : CodePrefix)}{hash}";
     }
@@ -92,19 +106,35 @@ public sealed record CheckRecord(DateTimeOffset When, string File, int Errors, i
         finding.Kind == FindingKind.Runtime ||
         finding.RuleId is "wrong-output" or "stopped-before-expected-output" or "algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-average-wrong" or "algorithm-parity-wrong" or "algorithm-round-trip-wrong" or "tests-miss-change";
 
-    /// <summary>The code of the finding's line, trimmed, or nothing for a finding about the whole file.</summary>
-    private static string LineOf(Finding finding)
+    /// <summary>
+    /// The code of each line the findings name, trimmed, by file and line number: each file read once from the top, as far as
+    /// the last line wanted from it. A finding about the whole file names no line; a line past the file's end, or in a file
+    /// that cannot be read, is not given, and its code counts as nothing.
+    /// </summary>
+    private static Dictionary<(string File, int Line), string> CodeOnLines(IReadOnlyList<Finding> findings)
     {
-        if (finding.Line is not { } line || line < 1) return "";
+        var codeOnLines = new Dictionary<(string File, int Line), string>();
+        foreach (var findingsInFile in findings.Where(finding => finding.Line is >= 1).GroupBy(finding => finding.File, StringComparer.Ordinal))
+        {
+            var linesWanted = findingsInFile.Select(finding => finding.Line!.Value).ToHashSet();
+            var lastLineWanted = linesWanted.Max();
+            try
+            {
+                var lineNumber = 0;
+                foreach (var lineText in System.IO.File.ReadLines(findingsInFile.Key))
+                {
+                    lineNumber++;
+                    if (linesWanted.Contains(lineNumber)) codeOnLines[(findingsInFile.Key, lineNumber)] = lineText.Trim();
+                    if (lineNumber == lastLineWanted) break;
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+            {
+                // The lines not read by then count as nothing, as a file that cannot be read always has.
+            }
+        }
 
-        try
-        {
-            return System.IO.File.ReadLines(finding.File).Skip(line - 1).FirstOrDefault()?.Trim() ?? "";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return "";
-        }
+        return codeOnLines;
     }
 }
 
@@ -238,10 +268,10 @@ public sealed record CheckComparison(
         var unmatched = last.Fingerprints.GroupBy(fingerprint => fingerprint, StringComparer.Ordinal)
             .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
         var statuses = new Dictionary<string, SinceLastCheck>(StringComparer.Ordinal);
+        var fingerprintsNow = CheckRecord.FingerprintsOf(now);
 
-        foreach (var finding in now)
+        foreach (var (finding, fingerprint) in now.Zip(fingerprintsNow))
         {
-            var fingerprint = CheckRecord.Fingerprint(finding);
             var stillThere = unmatched.TryGetValue(fingerprint, out var left) && left > 0;
             if (stillThere) unmatched[fingerprint] = left - 1;
             statuses[finding.Id] = stillThere ? SinceLastCheck.StillThere : SinceLastCheck.New;
@@ -270,22 +300,22 @@ public sealed record CheckComparison(
             }
         }
 
-        return new CheckComparison(last.When, statuses, fixedCount, notChecked, named) { Streaks = StreaksOf(now, last, earlier ?? []) };
+        return new CheckComparison(last.When, statuses, fixedCount, notChecked, named) { Streaks = StreaksOf(now, fingerprintsNow, last, earlier ?? []) };
     }
 
     /// <summary>
     /// How many checks in a row found each finding still there: this one, the last, and each before it, newest first, until one
     /// did not. A check in which the program did not run neither counts nor ends the row for a finding only a run can find.
     /// </summary>
-    private static Dictionary<string, FindingStreak> StreaksOf(IReadOnlyList<Finding> now, CheckRecord last, IReadOnlyList<CheckRecord> earlier)
+    private static Dictionary<string, FindingStreak> StreaksOf(
+        IReadOnlyList<Finding> now, IReadOnlyList<string> fingerprintsNow, CheckRecord last, IReadOnlyList<CheckRecord> earlier)
     {
         var streaks = new Dictionary<string, FindingStreak>(StringComparer.Ordinal);
         var checksBefore = new[] { last }.Concat(earlier).Where(check => check.Fingerprints.Count > 0 || check.Errors + check.Warnings + check.Suggestions == 0).ToList();
 
-        foreach (var finding in now)
+        foreach (var (finding, fingerprint) in now.Zip(fingerprintsNow))
         {
             // A finding the last check did not find is new, however long ago a check before that found it.
-            var fingerprint = CheckRecord.Fingerprint(finding);
             if (!last.Fingerprints.Contains(fingerprint, StringComparer.Ordinal)) continue;
             var onlyARunFinds = fingerprint.StartsWith(CheckRecord.RunPrefix, StringComparison.Ordinal);
             var (checks, since) = (1, (DateTimeOffset?)null);

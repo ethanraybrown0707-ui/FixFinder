@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Engine;
 
@@ -148,5 +150,52 @@ public class CheckComparisonTests : IDisposable
         Assert.Single(read.Fingerprints);
         Assert.StartsWith(CheckRecord.CodePrefix, read.Fingerprints[0], StringComparison.Ordinal);
         Assert.True(read.Ran);
+    }
+
+    /// <summary>
+    /// Fingerprints made with each file read once for all the findings are the ones made before by reading the file from
+    /// the top for each finding - the history kept on disk compares against them - however the file splits into lines:
+    /// carriage returns alone, a form feed and a line separator inside a line, a line past the end, a finding with no
+    /// line, a second file, and a file that is not there.
+    /// </summary>
+    [Fact]
+    public void FingerprintsMadeTogetherAreTheOnesMadeOneByOne()
+    {
+        var mixed = Path.Combine(_temp.Path, "Mixed.java");
+        File.WriteAllText(mixed, "class Mixed {\r\n  int a = 1;\r  int b = 2;\n  int c = a \f+ b;\u2028 int d = c;\r\n  }   \r\n}");
+        var other = Program("class Marks {", "    int total = 0;", "    int count = total / 0;", "}");
+        var missing = Path.Combine(_temp.Path, "NotThere.java");
+        var findings = new[]
+        {
+            Found(mixed, 4, "Division"), Found(mixed, 2, "First", rule: "rule-one"), Found(mixed, 4, "Again"),
+            Found(mixed, 6, "Brace"), Found(mixed, 7, "Past the end"), Found(other, 3, "Division by zero", FindingKind.Runtime),
+            Found(missing, 1, "Not there"), Found(mixed, 1, "Top"),
+            Found(other, 1, "Whole file") with { Line = null },
+        };
+
+        var together = CheckRecord.FingerprintsOf(findings);
+
+        Assert.Equal(findings.Select(OneByOneAsBefore), together);
+        var sameTitleOtherCode = CheckRecord.FingerprintsOf([Found(mixed, 2, "Same"), Found(mixed, 3, "Same"), Found(mixed, 7, "Same")]);
+        Assert.Equal(3, sameTitleOtherCode.Distinct().Count());
+    }
+
+    /// <summary>A fingerprint as it was made before files were read once for all the findings: the file read from the top for this one.</summary>
+    private static string OneByOneAsBefore(Finding finding)
+    {
+        string code;
+        try
+        {
+            code = finding.Line is { } line && line >= 1 ? File.ReadLines(finding.File).Skip(line - 1).FirstOrDefault()?.Trim() ?? "" : "";
+        }
+        catch (IOException)
+        {
+            code = "";
+        }
+
+        var what = finding.RuleId is { Length: > 0 } rule ? rule : finding.Title;
+        var identity = $"{finding.Kind}\n{what}\n{Path.GetFileName(finding.InNotebook?.Notebook ?? finding.File)}\n{code}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)))[..16];
+        return $"{(CheckRecord.OnlyARunFinds(finding) ? CheckRecord.RunPrefix : CheckRecord.CodePrefix)}{hash}";
     }
 }
