@@ -4323,7 +4323,12 @@ axiom --benchmark benchmarks/seeded-multi-language/manifest.json --gate
 `--dataset-root` says where a dataset kept outside the repository is, such as QuixBugs; `--progress` says what each
 program's check is doing as it goes. The exit code is 1 when a gate was not met and 2 when the benchmark could not
 run. On GitHub, the `benchmark` workflow runs chosen datasets by hand, held to their gates, and keeps the results; it
-runs on no schedule.
+runs on no schedule. Given more than one resource profile - Automatic, Eco, Balanced, Performance - it runs each dataset
+with each, every profile with a data folder of its own whose settings choose it, and with **in-parts** ticked every Java
+file of 1 MB or more is read in parts, so the profiles pace its reading; then it compares every finding of each dataset
+across the profiles - its file, line, rule, title, severity, confidence, whether a fix was offered and what checking the
+fix showed - and fails if any profile found anything another did not. Findings that are the same but reported in another
+order are said and do not fail it. The same is held on a small file by the test `EveryPaceFindsTheSameMistakesAtTheSameLines`.
 
 **Not reading the answers.** A test, `NoCheckNamesADatasetOrHoldsItsSeededCode`, searches every file of Axiom's code
 outside the benchmark code itself, leaving out comments, for each dataset file's name and each piece of seeded code of

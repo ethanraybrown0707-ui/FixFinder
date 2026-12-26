@@ -17,6 +17,13 @@ on:
         description: "Also run QuixBugs' Python programs, fetched from its repository at a fixed commit"
         type: boolean
         default: false
+      profiles:
+        description: "Resource profiles to run each dataset with, separated by spaces (Automatic Eco Balanced Performance); with more than one, every profile must find the same"
+        default: "Automatic"
+      in-parts:
+        description: "Read every Java file of 1 MB or more in parts, so the profiles pace a file's reading"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -46,34 +53,100 @@ jobs:
           python -m pip install --quiet pytest
 
       # Each dataset is held to its manifest's gate, and every one runs even when an earlier one fails its
-      # gate, so the results of all of them are kept; the step fails at the end if any gate failed.
+      # gate, so the results of all of them are kept; the step fails at the end if any gate failed. Each
+      # resource profile runs with a data folder of its own, holding the settings that choose it - the
+      # profile by its number, as the settings file keeps it - and writes its results to a folder of its own.
       - name: Run the benchmarks
         env:
-          AXIOM_DATA_FOLDER: ${{ runner.temp }}\axiom-data
+          DATA_FOLDERS: ${{ runner.temp }}\axiom-data
           DATASETS: ${{ inputs.datasets }}
           RUN_MEGA: ${{ inputs.mega }}
           RUN_QUIXBUGS: ${{ inputs.quixbugs }}
+          PROFILES: ${{ inputs.profiles }}
+          IN_PARTS: ${{ inputs.in-parts }}
         run: |
           $axiom = "FixFinder.Cli/bin/Release/net10.0/axiom.dll"
-          $results = "benchmark-results"
-          New-Item -ItemType Directory -Force $results | Out-Null
+          $profileNumbers = @{ Automatic = 0; Eco = 1; Balanced = 2; Performance = 3 }
+          $profiles = @($env:PROFILES -split '\s+' | Where-Object { $_ })
+          if ($profiles.Count -eq 0) { $profiles = @('Automatic') }
+          $unknown = @($profiles | Where-Object { -not $profileNumbers.ContainsKey($_) })
+          if ($unknown.Count -gt 0) { Write-Host "Not a resource profile: $($unknown -join ', ')"; exit 1 }
           $datasets = @($env:DATASETS -split '\s+' | Where-Object { $_ })
           if ($env:RUN_MEGA -eq 'true') { $datasets += 'java-mega-150k' }
           $failedGates = @()
-          foreach ($dataset in $datasets) {
-            Write-Host "::group::$dataset"
-            $arguments = @($axiom, '--benchmark', "benchmarks/$dataset/manifest.json", '--out', $results, '--gate')
-            dotnet @arguments
-            $exitCode = $LASTEXITCODE
-            Write-Host "::endgroup::"
-            if ($exitCode -ne 0) { $failedGates += "$dataset (exit $exitCode)" }
-          }
-          if ($env:RUN_QUIXBUGS -eq 'true') {
-            dotnet $axiom --benchmark benchmarks/quixbugs-python/manifest.json --out $results --dataset-root "$env:RUNNER_TEMP\QuixBugs"
-            if ($LASTEXITCODE -ne 0) { $failedGates += "quixbugs-python (exit $LASTEXITCODE)" }
+          foreach ($profile in $profiles) {
+            $env:AXIOM_DATA_FOLDER = Join-Path $env:DATA_FOLDERS $profile
+            New-Item -ItemType Directory -Force $env:AXIOM_DATA_FOLDER | Out-Null
+            $largeFiles = [ordered]@{ Profile = $profileNumbers[$profile] }
+            if ($env:IN_PARTS -eq 'true') { $largeFiles.ReadInPartsFromMB = 1 }
+            @{ LargeFiles = $largeFiles } | ConvertTo-Json | Set-Content -Encoding utf8 (Join-Path $env:AXIOM_DATA_FOLDER 'preferences.json')
+            $results = "benchmark-results/$profile"
+            New-Item -ItemType Directory -Force $results | Out-Null
+            foreach ($dataset in $datasets) {
+              Write-Host "::group::$dataset ($profile)"
+              $arguments = @($axiom, '--benchmark', "benchmarks/$dataset/manifest.json", '--out', $results, '--gate')
+              dotnet @arguments
+              $exitCode = $LASTEXITCODE
+              Write-Host "::endgroup::"
+              if ($exitCode -ne 0) { $failedGates += "$dataset with $profile (exit $exitCode)" }
+            }
+            if ($env:RUN_QUIXBUGS -eq 'true') {
+              dotnet $axiom --benchmark benchmarks/quixbugs-python/manifest.json --out $results --dataset-root "$env:RUNNER_TEMP\QuixBugs"
+              if ($LASTEXITCODE -ne 0) { $failedGates += "quixbugs-python with $profile (exit $LASTEXITCODE)" }
+            }
           }
           if ($failedGates.Count -gt 0) {
             Write-Host "Gates not met or runs that could not run: $($failedGates -join ', ')"
+            exit 1
+          }
+
+      # The same check of the same code must find the same, however its reading was paced: every finding of
+      # each dataset - its file, line, rule, title, severity, confidence, and whether a fix was offered and
+      # what checking it showed - is compared across the profiles, and any difference fails the step. A
+      # difference only in the order the findings were reported in is said, and does not fail it.
+      - name: Compare what each profile found
+        if: ${{ !cancelled() && contains(inputs.profiles, ' ') }}
+        env:
+          PROFILES: ${{ inputs.profiles }}
+        run: |
+          $profiles = @($env:PROFILES -split '\s+' | Where-Object { $_ })
+          $datasetIds = @(Get-ChildItem "benchmark-results/$($profiles[0])" -Filter *.json | ForEach-Object { (Get-Content $_.FullName -Raw | ConvertFrom-Json).datasetId } | Sort-Object -Unique)
+          $differences = @()
+          foreach ($datasetId in $datasetIds) {
+            $foundByProfile = [ordered]@{}
+            foreach ($profile in $profiles) {
+              $newest = Get-ChildItem "benchmark-results/$profile" -Filter *.json |
+                Where-Object { (Get-Content $_.FullName -Raw | ConvertFrom-Json).datasetId -eq $datasetId } |
+                Sort-Object LastWriteTime | Select-Object -Last 1
+              if (-not $newest) { $differences += "$datasetId has no result with $profile"; continue }
+              $result = Get-Content $newest.FullName -Raw | ConvertFrom-Json
+              $foundByProfile[$profile] = @($result.findings | ForEach-Object {
+                '{0} | line {1} | {2} | {3} | {4} | {5} | fix offered {6} | {7}' -f [IO.Path]::GetFileName($_.file), $_.line, $_.rule, $_.title, $_.severity, $_.confidence, $_.fixOffered, $_.fixStatus
+              })
+            }
+            $first = $profiles[0]
+            foreach ($profile in $profiles | Select-Object -Skip 1) {
+              if (-not $foundByProfile.Contains($profile) -or -not $foundByProfile.Contains($first)) { continue }
+              $inFirstOrder = @($foundByProfile[$first]); $inThisOrder = @($foundByProfile[$profile])
+              # Each finding of the first profile is crossed off as this profile's same finding is met; what is left on
+              # either side was found by one profile and not the other.
+              $leftOfFirst = [System.Collections.Generic.List[string]]::new([string[]]$inFirstOrder)
+              $onlyWithThis = @($inThisOrder | Where-Object { -not $leftOfFirst.Remove($_) })
+              if ($leftOfFirst.Count -gt 0 -or $onlyWithThis.Count -gt 0) {
+                $differences += "$datasetId found differently with $profile than with ${first}: $($inThisOrder.Count) findings against $($inFirstOrder.Count)"
+                $differences += @($leftOfFirst | Select-Object -First 20 | ForEach-Object { "  only with ${first}: $_" })
+                $differences += @($onlyWithThis | Select-Object -First 20 | ForEach-Object { "  only with ${profile}: $_" })
+              }
+              elseif (($inFirstOrder -join "`n") -cne ($inThisOrder -join "`n")) {
+                Write-Host "$datasetId found the same $($inThisOrder.Count) with $profile as with $first, reported in another order."
+              }
+              else {
+                Write-Host "$datasetId found the same $($inThisOrder.Count) with $profile as with $first, in the same order."
+              }
+            }
+          }
+          if ($differences.Count -gt 0) {
+            $differences | ForEach-Object { Write-Host $_ }
             exit 1
           }
 
