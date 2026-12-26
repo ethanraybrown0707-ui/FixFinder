@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using System.Text.RegularExpressions;
 
 namespace FixFinder.Core.Execution;
@@ -190,21 +188,11 @@ public static partial class PythonTests
     /// <summary>
     /// Writes a launcher where every Python can read it - the temp folder, which the Microsoft Store's Python sees and
     /// its LocalAppData it does not - named for its own text, so every run uses the same copy, and says where. Node.js's
-    /// test reporter is written the same way, as a .mjs file.
+    /// test reporter is written the same way, as a .mjs file. It is written whole before it is given its name, as every
+    /// script of Axiom's is, so a run started at the same moment never reads it half written.
     /// </summary>
-    internal static string Written(string prefix, string source, string extension = ".py")
-    {
-        var name = $"{prefix}_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..12].ToLowerInvariant()}{extension}";
-        var launcher = Path.Combine(Path.GetTempPath(), "FixFinder-tests", name);
-
-        if (!File.Exists(launcher))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(launcher)!);
-            File.WriteAllText(launcher, source, new UTF8Encoding(false));
-        }
-
-        return launcher;
-    }
+    internal static string Written(string prefix, string source, string extension = ".py") =>
+        TempScripts.Written(TempScripts.PathOf("FixFinder-tests", prefix, source, extension), source);
 
     /// <summary>
     /// The launcher: python launcher.py module root file. It puts root where Python looks for modules, as running the file

@@ -40,7 +40,15 @@ public static class ScriptLanguages
     /// <param name="CheckArguments">The checker's arguments before the file's name.</param>
     /// <param name="Interpreter">The program that runs it, as the run table names it.</param>
     /// <param name="VersionArguments">What makes the interpreter say its version.</param>
-    public sealed record ScriptLanguage(string Name, string LanguageId, string[] Extensions, string Checker, string CheckArguments, string Interpreter, string VersionArguments);
+    public sealed record ScriptLanguage(string Name, string LanguageId, string[] Extensions, string Checker, string CheckArguments, string Interpreter, string VersionArguments)
+    {
+        /// <summary>
+        /// The script of Axiom's the checker is given, for a language checked through one - PowerShell, Elixir and TypeScript:
+        /// where it is kept, and its text. It is written by the check that needs it, not when the language is named, so a temp
+        /// folder that cannot be written to costs that language's check and no other.
+        /// </summary>
+        public (string File, string Source)? CheckScript { get; init; }
+    }
 
     public static ScriptLanguage Ruby { get; } = new("Ruby", "ruby", [".rb"], "ruby", "-wc", "ruby", "-v");
 
@@ -54,16 +62,25 @@ public static class ScriptLanguages
 
     /// <summary>Windows PowerShell, checked by its own parser through FixFinder's small check script, which runs none of the script.</summary>
     public static ScriptLanguage PowerShell { get; } =
-        new("PowerShell", "powershell", [".ps1"], "powershell", PowerShellCheck.Arguments, "powershell", "-NoProfile -Command $PSVersionTable.PSVersion.ToString()");
+        new("PowerShell", "powershell", [".ps1"], "powershell", PowerShellCheck.Arguments, "powershell", "-NoProfile -Command $PSVersionTable.PSVersion.ToString()")
+        {
+            CheckScript = PowerShellCheck.Script,
+        };
 
     /// <summary>Elixir, compiled through FixFinder's small check script, which runs none of the program.</summary>
-    public static ScriptLanguage Elixir { get; } = new("Elixir", "elixir", [".exs", ".ex"], "elixir", ElixirCheck.Arguments, "elixir", "--short-version");
+    public static ScriptLanguage Elixir { get; } = new("Elixir", "elixir", [".exs", ".ex"], "elixir", ElixirCheck.Arguments, "elixir", "--short-version")
+    {
+        CheckScript = ElixirCheck.Script,
+    };
 
     /// <summary>F#'s scripts, checked by F# Interactive with --typecheck-only, which runs none of the script.</summary>
     public static ScriptLanguage FSharp { get; } = new("F#", "fsharp", [".fsx"], "dotnet", FSharpScript.CheckArguments, "dotnet", "fsi --version");
 
     /// <summary>TypeScript, checked by Node.js itself through FixFinder's small check, which strips its types and runs none of it.</summary>
-    public static ScriptLanguage TypeScript { get; } = new("TypeScript", "node", [".ts", ".mts", ".cts"], "node", TypeScriptCheck.Arguments, "node", "--version");
+    public static ScriptLanguage TypeScript { get; } = new("TypeScript", "node", [".ts", ".mts", ".cts"], "node", TypeScriptCheck.Arguments, "node", "--version")
+    {
+        CheckScript = TypeScriptCheck.Script,
+    };
 
     public static IReadOnlyList<ScriptLanguage> All { get; } = [Ruby, Php, Perl, Lua, Dart, PowerShell, Elixir, FSharp, TypeScript];
 
@@ -76,13 +93,17 @@ public static class ScriptLanguages
     /// <summary>The program that checks a language's files, or null when it is not on PATH.</summary>
     public static string? CheckerOf(ScriptLanguage language) => TargetFactory.FindOnPath(language.Checker);
 
-    /// <summary>How a file is checked: the checker, its arguments with the file's name, in the file's folder.</summary>
+    /// <summary>
+    /// How a file is checked: the checker, its arguments with the file's name, in the file's folder - or null when the checker
+    /// is not on PATH, or the script of Axiom's it is given could not be written.
+    /// </summary>
     public static TargetSpec? CheckOf(ScriptLanguage language, string file, TimeSpan timeout) =>
-        CheckerOf(language) is { } checker ? CheckOf(language, file, timeout, checker) : null;
+        CheckerOf(language) is { } checker && WhyCheckScriptNotWritten(language) is null ? CheckOf(language, file, timeout, checker) : null;
 
     /// <summary>
     /// How a file is checked by the checker given - one chosen for the program, such as the Node.js it runs with, in place of
-    /// the one on PATH: its arguments with the file's name, in the file's folder.
+    /// the one on PATH: its arguments with the file's name, in the file's folder. The script of Axiom's a language is checked
+    /// through is written first, by <see cref="WhyCheckScriptNotWritten"/>.
     /// </summary>
     public static TargetSpec CheckOf(ScriptLanguage language, string file, TimeSpan timeout, string checker) => new()
     {
@@ -91,6 +112,14 @@ public static class ScriptLanguages
         WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(file))!,
         Timeout = timeout,
     };
+
+    /// <summary>
+    /// Writes the script of Axiom's a language is checked through, where its checker reads it, and says null - or, when it could
+    /// not be written, why, in the error's own words. Ruby, PHP, Perl, Lua, Dart and F# are checked by their own programs alone,
+    /// with nothing to write.
+    /// </summary>
+    public static string? WhyCheckScriptNotWritten(ScriptLanguage language) =>
+        language.CheckScript is { } checkScript ? TempScripts.WhyNotWritten(checkScript.File, checkScript.Source) : null;
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, string? Version)> Asked = new(StringComparer.OrdinalIgnoreCase);
 

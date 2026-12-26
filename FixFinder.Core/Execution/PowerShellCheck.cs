@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-
 namespace FixFinder.Core.Execution;
 
 /// <summary>
@@ -22,21 +19,13 @@ public static class PowerShellCheck
         if ($errors.Count -gt 0) { exit 1 }
         """;
 
-    /// <summary>The arguments that run the check, before the script's name: the check's own file, written once where it is read from.</summary>
-    public static string Arguments => $"-NoProfile -ExecutionPolicy Bypass -File \"{Written()}\"";
+    /// <summary>
+    /// Where the check is kept - the temp folder, where PowerShell can read it, named for its own text - and its text. Nothing
+    /// is written by saying where: the check that needs it writes it first.
+    /// </summary>
+    internal static (string File, string Source) Script =>
+        (TempScripts.PathOf("FixFinder-tests", "fixfinder_parse", CheckSource, ".ps1"), CheckSource);
 
-    /// <summary>Writes the check where PowerShell can read it - the temp folder - named for its own text, and says where.</summary>
-    private static string Written()
-    {
-        var name = $"fixfinder_parse_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(CheckSource)))[..12].ToLowerInvariant()}.ps1";
-        var check = Path.Combine(Path.GetTempPath(), "FixFinder-tests", name);
-
-        if (!File.Exists(check))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(check)!);
-            File.WriteAllText(check, CheckSource, new UTF8Encoding(false));
-        }
-
-        return check;
-    }
+    /// <summary>The arguments that run the check, before the script's name: the check's own file, where it is kept.</summary>
+    public static string Arguments => $"-NoProfile -ExecutionPolicy Bypass -File \"{Script.File}\"";
 }

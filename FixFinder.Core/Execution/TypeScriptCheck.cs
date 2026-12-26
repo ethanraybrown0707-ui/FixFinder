@@ -49,38 +49,17 @@ public static class TypeScriptCheck
         """;
 
     /// <summary>
-    /// The arguments that run the check, before the file's name: Node's warnings that stripTypeScriptTypes and modules in vm
-    /// are experimental left out, and the check's own file, written once where it is read from.
+    /// Where the check is kept - the temp folder, where Node.js can read it, named for its own text - and its text. Nothing is
+    /// written by saying where: the check that needs it writes it first.
     /// </summary>
-    public static string Arguments => $"--no-warnings --experimental-vm-modules \"{Written("fixfinder_typescript_check", CheckSource)}\"";
+    internal static (string File, string Source) Script =>
+        (TempScripts.PathOf("FixFinder-tests", "fixfinder_typescript_check", CheckSource, ".cjs"), CheckSource);
 
     /// <summary>
-    /// Writes a script of FixFinder's where Node.js can read it - the temp folder - named for its own text, and says where. It is
-    /// written whole under a name of its own and then moved to its name, so no one is told where it is while it is half written,
-    /// and two writing it at once do not clash: when another moved it there first, theirs is the same text, and is kept.
+    /// The arguments that run the check, before the file's name: Node's warnings that stripTypeScriptTypes and modules in vm
+    /// are experimental left out, and the check's own file, where it is kept.
     /// </summary>
-    internal static string Written(string name, string source)
-    {
-        var file = Path.Combine(Path.GetTempPath(), "FixFinder-tests",
-            $"{name}_{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(source)))[..12].ToLowerInvariant()}.cjs");
-
-        if (!File.Exists(file))
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
-            var beingWritten = $"{file}.{Guid.NewGuid():N}.part";
-            File.WriteAllText(beingWritten, source, new UTF8Encoding(false));
-            try
-            {
-                File.Move(beingWritten, file);
-            }
-            catch (IOException) when (File.Exists(file))
-            {
-                File.Delete(beingWritten);
-            }
-        }
-
-        return file;
-    }
+    public static string Arguments => $"--no-warnings --experimental-vm-modules \"{Script.File}\"";
 
     /// <summary>
     /// Takes the types out of one file after another, each asked for and answered on a line of its own, in JSON: the file with
@@ -258,14 +237,10 @@ public static class TypeScriptCheck
     /// </summary>
     private static (string? Arguments, string? WhyNotWritten) StripArguments()
     {
-        try
-        {
-            return ($"--no-warnings \"{Written("fixfinder_typescript_strip", StripSource)}\"", null);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return (null, ex.Message);
-        }
+        var stripScript = TempScripts.PathOf("FixFinder-tests", "fixfinder_typescript_strip", StripSource, ".cjs");
+        return TempScripts.WhyNotWritten(stripScript, StripSource) is { } whyNotWritten
+            ? (null, whyNotWritten)
+            : ($"--no-warnings \"{stripScript}\"", null);
     }
 
     /// <summary>
