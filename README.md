@@ -3951,8 +3951,10 @@ an overloaded name, and what a method gives back because of what a method in yet
 64,022 lines whose two static methods at the top - one always giving back null, one always 0 - are used at the bottom:
 read whole, a null used and a division by zero were found; read in parts of 20,000 lines, neither was before this, and
 both are now, on the same lines, the one part that calls them read again in 1 second. The 150,000-line and
-1,500,000-line benchmarks call no static method of another part, so no part of either was read again: the same 61 and
-536 findings as before, the 150,000-line file's still the same in every part as when it is read whole.
+1,500,000-line benchmarks call no static method of another part, so no part of either was read again: on v5.1 as of
+that change, the same 61 and 536 findings as before, the 150,000-line file's still the same in every part as when it is
+read whole. Later checks find more in both - 111 in the 150,000-line file on v5.1 as of 4b684ad, still with no part of
+it read again.
 
 What else the parts cannot show is said in the report as not followed: the call graph, criticality, the most relied-on
 functions and functions written twice across the whole file. A finding's change is
@@ -4039,6 +4041,13 @@ file of `benchmarks/java-mega-150k` in parts, the build before this change and t
 after the other: the logic checks took 36 and 35 seconds over its 8 parts before and 27 and 28 after, and Axiom used 69
 and 69 seconds of processor time before and 60 and 63 after; the check took 33 to 34 seconds either way, as following
 values through each part takes longer. Both found the same 111 things, every report the same, byte for byte.
+
+Where a Java file's packages are named from - found by reading the file for its package line - is kept for each file with
+the size and time last written it had, and found again only when either changes. Compiling one change asked for it
+several times, and every time read the whole file: measured with allocation stacks on v5.1 as of 4b684ad, reading the
+150,000-line file of `benchmarks/java-mega-150k` in parts, that was 7,228 MB of the 20,278 MB Axiom allocated. How much
+time or memory keeping it saves was not measured, as Smart App Control refused the build with it on the computer it was
+written on.
 
 How many parts are read at once changes how long it takes. Measured with the Release build on 2026-12-26, for a quick
 check of 2,502,850 lines (78 MB) of the billion-line file's workload classes - 126 parts of 20,000 lines - on a laptop

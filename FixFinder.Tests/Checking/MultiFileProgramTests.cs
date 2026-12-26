@@ -198,4 +198,30 @@ public class MultiFileProgramTests
 
         Assert.Equal(temp.Path, ProgramLayout.JavaSourceRoot(Path.Combine(temp.Path, "Main.java")));
     }
+
+    [Fact]
+    public void AJavaFilesSourceRootIsFoundAgainWhenItsPackageLineChanges()
+    {
+        using var temp = new TempFolder();
+        var packageFolder = Path.Combine(temp.Path, "app");
+        Directory.CreateDirectory(packageFolder);
+        var javaFile = Path.Combine(packageFolder, "Main.java");
+
+        File.WriteAllText(javaFile, "package app;\npublic class Main { }\n");
+        Assert.Equal(temp.Path, ProgramLayout.JavaSourceRoot(javaFile));
+        Assert.Equal(temp.Path, ProgramLayout.JavaSourceRoot(javaFile));
+
+        // A longer package line: the file's size has changed.
+        File.WriteAllText(javaFile, "package other;\npublic class Main { }\n");
+        Assert.Equal(packageFolder, ProgramLayout.JavaSourceRoot(javaFile));
+
+        // A package line of the same length: only the time it was last written has changed.
+        File.WriteAllText(javaFile, "package app;\npublic class Main { }\n");
+        File.SetLastWriteTimeUtc(javaFile, new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(temp.Path, ProgramLayout.JavaSourceRoot(javaFile));
+
+        File.WriteAllText(javaFile, "package abc;\npublic class Main { }\n");
+        File.SetLastWriteTimeUtc(javaFile, new DateTime(2021, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+        Assert.Equal(packageFolder, ProgramLayout.JavaSourceRoot(javaFile));
+    }
 }

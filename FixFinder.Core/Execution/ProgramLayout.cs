@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
 namespace FixFinder.Core.Execution;
@@ -93,7 +94,32 @@ public static partial class ProgramLayout
         }
     }
 
+    /// <summary>
+    /// The source root found for each Java file, with the size and time last written it had: compiling one change asks for
+    /// the same file's root several times, and each check of a large file compiles many changes, so the file is read again
+    /// only when either has changed.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string Root)> JavaRootsFound = new(StringComparer.Ordinal);
+
+    /// <summary>The most files whose source root is kept; past it the kept roots are let go and found again.</summary>
+    private const int MostJavaRootsKept = 4096;
+
     public static string JavaSourceRoot(string chosen)
+    {
+        var stamp = new FileInfo(chosen);
+        if (!stamp.Exists) return JavaSourceRootFromPackage(chosen);
+
+        var (length, written) = (stamp.Length, stamp.LastWriteTimeUtc);
+        if (JavaRootsFound.TryGetValue(chosen, out var found) && found.Length == length && found.Written == written) return found.Root;
+
+        var root = JavaSourceRootFromPackage(chosen);
+        if (JavaRootsFound.Count >= MostJavaRootsKept) JavaRootsFound.Clear();
+        JavaRootsFound[chosen] = (length, written, root);
+        return root;
+    }
+
+    /// <summary>The folder a Java file's package is named from: the folders its package line names, climbed from its own.</summary>
+    private static string JavaSourceRootFromPackage(string chosen)
     {
         var folder = Path.GetDirectoryName(chosen)!;
 
