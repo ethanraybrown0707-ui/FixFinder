@@ -8,7 +8,8 @@ namespace FixFinder.Core.Analysis.Frontends;
 /// <summary>Reads Python files into the IR with Python's own parser, run by the program's own interpreter.</summary>
 public static class PythonFrontend
 {
-    private static readonly TimeSpan ParseTimeout = TimeSpan.FromSeconds(30);
+    /// <summary>How long Python's ast may take on a course program; files that hold more are given longer, <see cref="ReaderRuns.TimeFor"/>.</summary>
+    private static readonly TimeSpan ShortestParseTime = TimeSpan.FromSeconds(30);
 
     public static string? FindInterpreter() => TargetFactory.FindOnPath("python") ?? TargetFactory.FindOnPath("py");
 
@@ -26,18 +27,19 @@ public static class PythonFrontend
             await File.WriteAllTextAsync(script, PythonAstScript.Source, new UTF8Encoding(false), cancellationToken);
             await File.WriteAllLinesAsync(listing, files, new UTF8Encoding(false), cancellationToken);
 
+            var allowed = ReaderRuns.TimeFor(files, ShortestParseTime);
             var run = await new TargetRunner().RunAsync(new TargetSpec
             {
                 ExecutablePath = interpreter,
                 Arguments = $"-X utf8 \"{script}\" \"{output}\" \"{listing}\"",
                 WorkingDirectory = Path.GetDirectoryName(files[0]) ?? folder,
-                Timeout = ParseTimeout,
+                Timeout = allowed,
             }, cancellationToken);
 
             if (!File.Exists(output))
-                return Unread(files, run.LaunchError ?? "Python could not read the program: " + string.Join(" ", run.Lines.Select(l => l.Text)));
+                return Unread(files, ReaderRuns.WhyNothingWritten("Python could not read the program", run, allowed));
 
-            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(output, cancellationToken), new JsonDocumentOptions { MaxDepth = 4096 });
+            using var document = await ReaderRuns.ReadJsonAsync(output, cancellationToken);
             return Read(document.RootElement);
         }
         finally

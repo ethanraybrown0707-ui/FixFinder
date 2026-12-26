@@ -1,0 +1,13 @@
+{
+  "id": "quixbugs-python",
+  "title": "QuixBugs: 40 Python programs, each with one bug and a corrected version",
+  "kind": "Pairs",
+  "needsDatasetRoot": true,
+  "pairs": { "buggy": "python_programs", "correct": "correct_python_programs", "pattern": "*.py" },
+  "support": [ "conftest.py", "python_testcases", "json_testcases" ],
+  "lineTolerance": 1,
+  "depth": "Standard",
+  "families": [
+    { "defect": "differs from the corrected version", "class": "ContractDependent", "category": "Algorithms", "acceptedRules": [ "*" ] }
+  ]
+}

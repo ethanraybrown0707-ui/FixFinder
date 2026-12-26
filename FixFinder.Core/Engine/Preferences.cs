@@ -78,6 +78,9 @@ public sealed class Preferences
     /// </summary>
     public bool KeepHistory { get; set; } = true;
 
+    /// <summary>What a large file's checks may spend - how many at once, how long each, the memory and the solver's work - as chosen in Settings.</summary>
+    public Analysis.ResourceBudgets.LargeFileBudget LargeFiles { get; set; } = Analysis.ResourceBudgets.LargeFileBudget.Default;
+
     /// <summary>
     /// The preferences written down last time. What earlier versions of FixFinder wrote and this one no longer asks - a
     /// depth of explanation, a version of each language - is passed over, as each program's version is now worked out
@@ -96,6 +99,7 @@ public sealed class Preferences
             // A choice this version has no name for is taken as never, so nothing is downloaded that nobody chose.
             if (!Enum.IsDefined(loaded.RestoreLibraries)) loaded.RestoreLibraries = RestoreChoice.Never;
             if (!Enum.IsDefined(loaded.Depth)) loaded.Depth = CheckDepth.Standard;
+            loaded.LargeFiles = (loaded.LargeFiles ?? Analysis.ResourceBudgets.LargeFileBudget.Default).WithinRanges();
             return loaded;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
@@ -118,6 +122,7 @@ public sealed class Preferences
         RestoreLibraries = defaults.RestoreLibraries;
         Depth = defaults.Depth;
         KeepHistory = defaults.KeepHistory;
+        LargeFiles = defaults.LargeFiles;
     }
 
     /// <summary>Writes the preferences, and says whether it managed to - saving one is never worth an error dialog.</summary>

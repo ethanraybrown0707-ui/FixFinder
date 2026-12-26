@@ -54,7 +54,7 @@ public static partial class CLikeLogicPatterns
 
         public IEnumerable<LogicFinding> Find(SourceFile source) =>
             LogicLines.Of(source) is { } lines
-                ? find(id, source, CodeText.MaskAll(lines, Syntax.CLike)).Select(finding => finding with { Severity = severity, Confidence = confidence, Kind = kind })
+                ? find(id, source, LogicLines.Masked(lines, Syntax.CLike, Backticks.NotText)).Select(finding => finding with { Severity = severity, Confidence = confidence, Kind = kind })
                 : [];
     }
 
@@ -84,17 +84,37 @@ public static partial class CLikeLogicPatterns
     [GeneratedRegex(@"\b(?:double|float|Double|Float|decimal)\s+(?<rest>[^;(){}]+)")]
     private static partial Regex RealDeclaration();
 
-    private static HashSet<string> Declared(IReadOnlyList<string> masked, Regex declaration) =>
-        masked.SelectMany(l => declaration.Matches(l))
-            .SelectMany(m => m.Groups["rest"].Value.Split(','))
-            .Select(part => Regex.Match(part.Trim(), @"^(?:\*\s*)?(?<name>[A-Za-z_]\w*)").Groups["name"].Value)
-            .Where(name => name.Length > 0)
-            .ToHashSet(StringComparer.Ordinal);
+    private static readonly IReadOnlySet<string> WholeTypeWords = Set("int", "long", "short", "unsigned", "signed", "size_t", "byte", "Integer", "Long");
+    private static readonly IReadOnlySet<string> RealTypeWords = Set("double", "float", "Double", "Float", "decimal");
+    private static readonly IReadOnlySet<string> DeclarationModifiers = Set("final", "const", "static", "volatile", "register");
+
+    /// <summary>
+    /// The names declared with one of the types a declaration starts with. Each part between commas declares one name: after
+    /// the type - int count = 0, total - or as a parameter of a type of its own - (int part, int whole) - whose name is the
+    /// last word before any =, counted only when its own type is one of those types too.
+    /// </summary>
+    private static HashSet<string> Declared(IReadOnlyList<string> masked, Regex declaration, IReadOnlySet<string> typeWords)
+    {
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var line in masked)
+        foreach (Match match in declaration.Matches(line))
+        foreach (var part in match.Groups["rest"].Value.Split(','))
+        {
+            var words = part.Split('=')[0].Split([' ', '\t', '*', '&'], StringSplitOptions.RemoveEmptyEntries);
+            if (words.Length == 0) continue;
+
+            var name = Regex.Replace(words[^1], @"\[.*$", "");
+            if (!Regex.IsMatch(name, @"^[A-Za-z_]\w*$") || words[..^1].Any(word => !typeWords.Contains(word) && !DeclarationModifiers.Contains(word))) continue;
+            names.Add(name);
+        }
+
+        return names;
+    }
 
     private static IEnumerable<LogicFinding> IntegerDivision(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var whole = Declared(masked, WholeDeclaration());
-        var real = Declared(masked, RealDeclaration());
+        var whole = Declared(masked, WholeDeclaration(), WholeTypeWords);
+        var real = Declared(masked, RealDeclaration(), RealTypeWords);
         var operand = @"[A-Za-z_]\w*(?:\s*\.\s*(?:size\(\s*\)|length\(\s*\)|length|Length|Count)(?![\w(]))?|\d+(?![.\w])";
 
         bool IsWhole(string text) =>
@@ -106,13 +126,23 @@ public static partial class CLikeLogicPatterns
             if (!match.Success) continue;
 
             var (a, b) = (match.Groups["a"], match.Groups["b"]);
-            if (!IsWhole(a.Value) || !IsWhole(b.Value) || Regex.IsMatch(a.Value + b.Value, @"^\d+$")) continue;
+            if (!IsWhole(a.Value) || !IsWhole(b.Value)) continue;
+
+            // Two numbers written out are worked out: 10 / 2 loses nothing, and 5 / 2 is said as the 2 it gives.
+            var worked = "";
+            if (Regex.IsMatch(a.Value, @"^\d+$") && Regex.IsMatch(b.Value, @"^\d+$"))
+            {
+                if (!long.TryParse(a.Value, out var dividend) || !long.TryParse(b.Value, out var divisor) || divisor == 0 || dividend % divisor == 0) continue;
+                var exact = (decimal)dividend / divisor;
+                var shown = Math.Round(exact, 4);
+                worked = $": it is {dividend / divisor}, not {(shown == exact ? "" : "about ")}{shown.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}";
+            }
 
             var line = source.Lines[i];
             var target = match.Groups["target"].Value;
 
             yield return new LogicFinding(id, i + 1,
-                $"`{a.Value} / {b.Value}` divides two whole numbers, which throws the fraction away before the result is stored in `{target}`",
+                $"`{a.Value} / {b.Value}` divides two whole numbers, which throws the fraction away before the result is stored in `{target}`{worked}",
                 Replace(id, $"Divide as real numbers: (double) {a.Value} / {b.Value}",
                     $"Both `{a.Value}` and `{b.Value}` are whole numbers, so `/` does whole-number division: 7 / 2 is 3, not 3.5. Storing that in a " +
                     $"`double` cannot bring the .5 back - it was lost first. Making one side a `double` makes the division itself keep the fraction.",
@@ -245,21 +275,26 @@ public static partial class CLikeLogicPatterns
 
         for (var i = 0; i < masked.Count; i++)
         {
-            var match = Regex.Match(masked[i], $@"^(?<lead>\s*)(?<name>[A-Za-z_$][\w$]*)\.(?<method>{methods})\s*\((?<arguments>.*)\)\s*;?\s*$");
-            if (!match.Success || !variables.Contains(match.Groups["name"].Value)) continue;
-            if (Brackets.ClosingParenthesis(masked[i], masked[i].IndexOf('(', match.Groups["method"].Index)) != masked[i].TrimEnd().TrimEnd(';').TrimEnd().Length - 1) continue;
+            // Each statement on the line, so `String s = " hi "; s.trim(); print(s);` is read as the three it is.
+            foreach (var (start, statement) in CodeText.Statements(masked[i]))
+            {
+                var match = Regex.Match(statement, $@"^(?<lead>\s*)(?<name>[A-Za-z_$][\w$]*)\.(?<method>{methods})\s*\((?<arguments>.*)\)\s*;?\s*$");
+                if (!match.Success || !variables.Contains(match.Groups["name"].Value)) continue;
+                var opening = statement.IndexOf('(', match.Groups["method"].Index);
+                if (Brackets.ClosingParenthesis(masked[i], start + opening) != start + statement.TrimEnd().TrimEnd(';').TrimEnd().Length - 1) continue;
 
-            var name = match.Groups["name"].Value;
-            var method = match.Groups["method"].Value;
-            var line = source.Lines[i];
-            var lead = match.Groups["lead"].Value;
+                var name = match.Groups["name"].Value;
+                var method = match.Groups["method"].Value;
+                var line = source.Lines[i];
+                var at = start + match.Groups["name"].Index;
 
-            yield return new LogicFinding(id, i + 1,
-                $"`{name}.{method}(...)` returns a new value and nothing keeps it, so `{name}` does not change",
-                Replace(id, $"Keep the result: {name} = {name}.{method}(...)",
-                    $"{(java ? "Java Strings" : csharp ? "C# strings" : "JavaScript strings and these array methods")} never change the value they are " +
-                    $"called on. `{method}` returns a new one, and on a line of its own it is thrown away. Storing it back in `{name}` keeps it.",
-                    source, i + 1, $"{lead}{name} = {line.TrimStart()}"));
+                yield return new LogicFinding(id, i + 1,
+                    $"`{name}.{method}(...)` returns a new value and nothing keeps it, so `{name}` does not change",
+                    Replace(id, $"Keep the result: {name} = {name}.{method}(...)",
+                        $"{(java ? "Java Strings" : csharp ? "C# strings" : "JavaScript strings and these array methods")} never change the value they are " +
+                        $"called on. `{method}` returns a new one, and as a statement of its own it is thrown away. Storing it back in `{name}` keeps it.",
+                        source, i + 1, $"{line[..at]}{name} = {line[at..]}"));
+            }
         }
     }
 

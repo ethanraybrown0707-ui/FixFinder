@@ -4,7 +4,7 @@ using FixFinder.Core.Engine;
 
 namespace FixFinder.Gui.Pages;
 
-/// <summary>The table of programs checked, as both the overview and the projects page show it.</summary>
+/// <summary>The table of programs checked, as History's Programs shows it.</summary>
 public partial class ProjectTable : UserControl
 {
     public ProjectTable()

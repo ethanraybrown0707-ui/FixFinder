@@ -42,7 +42,7 @@ public static partial class JavaScriptRequireOrder
 {
     public const string FoundBy = "following the order Node runs the program's requires in";
 
-    [GeneratedRegex(@"(?m)^\s*(?:import\s*[\w{*""'(]|export\s)")]
+    [GeneratedRegex(@"(?m)^[ \t]*(?:import\s*[\w{*""'(]|export\s)")]
     private static partial Regex EsModuleSyntax();
 
     [GeneratedRegex(@"""type""\s*:\s*""module""")]

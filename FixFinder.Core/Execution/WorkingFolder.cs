@@ -162,7 +162,7 @@ public static partial class WorkingFolder
             string text;
             try
             {
-                if (new FileInfo(source).Length > 2_000_000) continue;
+                if (new FileInfo(source).Length > LocalFixes.SourceFile.LargestRead) continue;
                 text = CharacterLiteral().Replace(File.ReadAllText(source), "' '");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

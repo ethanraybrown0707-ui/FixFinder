@@ -73,6 +73,33 @@ public static partial class CodeText
 
     public static string Indentation(string line) => line[..(line.Length - line.TrimStart().Length)];
 
+    /// <summary>
+    /// The statements written on one masked line of a language with braces, each with where it starts on the line: the
+    /// pieces between the line's ends and each <c>;</c>, <c>{</c> or <c>}</c> outside brackets, a piece keeping the
+    /// <c>;</c> that ends it. So a check of one statement finds it on a line holding several - <c>String s = " hi ";
+    /// s.trim(); print(s);</c> - and a line of one statement is one piece, the whole line. A <c>for</c> header's
+    /// <c>;</c> are inside its brackets and end nothing; a piece of nothing but spaces is left out.
+    /// </summary>
+    public static IEnumerable<(int Start, string Text)> Statements(string maskedLine)
+    {
+        var depth = 0;
+        var start = 0;
+        for (var at = 0; at < maskedLine.Length; at++)
+        {
+            var character = maskedLine[at];
+            if (character is '(' or '[') depth++;
+            else if (character is ')' or ']') depth = Math.Max(0, depth - 1);
+            else if (depth == 0 && character is ';' or '{' or '}')
+            {
+                var end = character == ';' ? at + 1 : at;
+                if (maskedLine.AsSpan(start, end - start).Trim().Length > 0) yield return (start, maskedLine[start..end]);
+                start = at + 1;
+            }
+        }
+
+        if (maskedLine.AsSpan(start).Trim().Length > 0) yield return (start, maskedLine[start..]);
+    }
+
     public static bool IsWordChar(char c) => char.IsLetterOrDigit(c) || c is '_' or '$';
 
     public static string Mask(string line, Syntax syntax, ref string? open)

@@ -1,0 +1,31 @@
+{
+  "id": "seeded-multi-language",
+  "title": "Small programs in Python, Java, JavaScript, C# and C with 17 seeded mistakes",
+  "kind": "MultiLanguage",
+  "sources": [
+    { "file": "grades.py" },
+    { "file": "Inventory.java" },
+    { "file": "cart.js" },
+    { "file": "Scores.cs" },
+    { "file": "sums.c" }
+  ],
+  "answerKey": "answer-key.csv",
+  "lineTolerance": 1,
+  "depth": "Quick",
+  "recheckFixes": 6,
+  "families": [
+    { "defect": "division by zero", "class": "Provable", "category": "Arithmetic", "acceptedRules": [ "analysis-division-by-zero" ] },
+    { "defect": "array out of bounds", "class": "Provable", "category": "Arrays", "acceptedRules": [ "analysis-index-out-of-range", "logic-off-by-one-length", "logic-loop-steps-over-end" ] },
+    { "defect": "null dereference", "class": "Provable", "category": "Objects", "acceptedRules": [ "analysis-null-used" ] },
+    { "defect": "incorrect accumulator", "class": "Heuristic", "category": "Loops", "acceptedRules": [ "analysis-total-replaced-each-time" ] },
+    { "defect": "integer division precision", "class": "Heuristic", "category": "Arithmetic", "acceptedRules": [ "logic-integer-division", "logic-cast-divided-as-whole-number" ] },
+    { "defect": "discarded string result", "class": "Heuristic", "category": "Strings", "acceptedRules": [ "logic-result-discarded" ] },
+    { "defect": "string reference equality", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "logic-java-string-equals" ] },
+    { "defect": "incorrect boolean operator", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "analysis-always-true" ] },
+    { "defect": "assignment in condition", "class": "Provable", "category": "Comparisons", "acceptedRules": [ "logic-assignment-in-condition", "analysis-never-true" ] },
+    { "defect": "numbers joined as text", "class": "Heuristic", "category": "Strings", "acceptedRules": [ "logic-numbers-joined-as-text" ] },
+    { "defect": "best starts at zero", "class": "ContractDependent", "category": "Loops", "acceptedRules": [ "logic-best-starts-at-zero", "logic-java-best-starts-at-zero" ] }
+  ],
+  // Set from the run of 2026-12-21 on a Windows 11 laptop: 10 of the 17 found (58.8%), no false positives.
+  "gate": { "leastStrictRecall": 0.58, "mostValidatedFalsePositives": 0, "mostRecallDrop": 0 }
+}

@@ -1278,7 +1278,7 @@ public static partial class AlgorithmTrial
     [GeneratedRegex(@"^[A-Za-z_$][\w$]*$")]
     private static partial Regex Identifier();
 
-    [GeneratedRegex(@"^\s*package\s+(?<name>[\w.]+)\s*;", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*package\s+(?<name>[\w.]+)\s*;", RegexOptions.Multiline)]
     private static partial Regex JavaPackage();
 
     /// <summary>

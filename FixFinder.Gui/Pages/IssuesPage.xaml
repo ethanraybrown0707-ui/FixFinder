@@ -5,14 +5,11 @@
              xmlns:desktop="clr-namespace:FixFinder.Desktop;assembly=FixFinder.Desktop">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <TextBlock Text="Issues" Style="{StaticResource PageTitle}"/>
             <TextBlock Style="{StaticResource PageSubtitle}"
-                       Text="Every finding of the programs analysed, with where each stands against the last analysis of its program: new, still there, or fixed."/>
+                       Text="Every finding of every program analysed in this session, with where each stands against the last analysis of its program: new, still there, or fixed. Choose one program in the box above to see its findings beside each other."/>
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
-            <ComboBox x:Name="ProjectFilter" AutomationProperties.AutomationId="IssuesProjectFilter" AutomationProperties.Name="Project"
-                      Width="190" Margin="0,0,10,0" SelectionChanged="Filter_Changed"/>
             <ComboBox x:Name="SeverityFilter" AutomationProperties.AutomationId="IssuesSeverityFilter" AutomationProperties.Name="Severity"
                       Width="150" Margin="0,0,10,0" SelectionChanged="Filter_Changed">
                 <ComboBoxItem Content="All severities" IsSelected="True"/>
@@ -46,8 +43,8 @@
                         <ColumnDefinition Width="70"/>
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="#" Style="{StaticResource ColumnHeader}"/>
-                    <TextBlock Grid.Column="1" Text="Issue" Style="{StaticResource ColumnHeader}"/>
-                    <TextBlock Grid.Column="2" Text="Project" Style="{StaticResource ColumnHeader}"/>
+                    <TextBlock Grid.Column="1" Text="Finding" Style="{StaticResource ColumnHeader}"/>
+                    <TextBlock Grid.Column="2" Text="Program" Style="{StaticResource ColumnHeader}"/>
                     <TextBlock Grid.Column="3" Text="Severity" Style="{StaticResource ColumnHeader}"/>
                     <TextBlock Grid.Column="4" Text="Status" Style="{StaticResource ColumnHeader}"
                                ToolTip="Against the last analysis of the same program: new, still there, or fixed - or found, at its first analysis."/>

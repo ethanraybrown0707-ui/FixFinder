@@ -45,8 +45,10 @@ public static partial class JavaScriptConfirmation
 
     /// <summary>Whether a finding's failing input can be run: a value that is not there, worked out for a function of a JavaScript file.</summary>
     public static bool Runnable(AnalysisFinding finding) =>
-        finding.WitnessValues is { Count: > 0 } && finding.CheckId == "analysis-null-used" && finding.Function is not null &&
-        Path.GetExtension(finding.Span.File).ToLowerInvariant() is ".js" or ".cjs";
+        finding.WitnessValues is { Count: > 0 } && finding.CheckId == "analysis-null-used" && finding.Function is not null && RunsIn(finding.Span.File);
+
+    /// <summary>Whether a failing input worked out for a function of this file can be run here: a JavaScript file's, as .js or .cjs.</summary>
+    public static bool RunsIn(string file) => Path.GetExtension(file).ToLowerInvariant() is ".js" or ".cjs";
 
     /// <summary>
     /// Runs the failing inputs worked out that can be run, at most <paramref name="mostRuns"/>: a run that fails as worked out

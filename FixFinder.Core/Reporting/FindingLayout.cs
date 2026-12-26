@@ -141,7 +141,10 @@ public static class FindingLayout
                 StageResult.Failed => new FixCertainty(Confidence.Possible, "a copy with the change was run, and it still failed"),
                 _ => verified.ResultOf(VerificationStage.Compiled) switch
                 {
-                    StageResult.Passed => new FixCertainty(Confidence.Possible, "a copy with the change builds, but was not run"),
+                    StageResult.Passed => new FixCertainty(Confidence.Possible, MadeTheBreakingCallAgain(finding)
+                        ? "a copy with the change builds, and the call that broke the line ended without the error when it was made again on it, " +
+                          "but the program itself was not run"
+                        : "a copy with the change builds, but was not run"),
                     StageResult.Failed => new FixCertainty(Confidence.Possible, "a copy with the change did not build"),
                     _ => new FixCertainty(Confidence.Possible, "the change was not tried"),
                 },
@@ -168,6 +171,14 @@ public static class FindingLayout
             ? new FixCertainty(Confidence.Possible, $"{certainty.Because}, but {LowerFirst(rejected.StatusBecause)}")
             : certainty;
     }
+
+    /// <summary>
+    /// Whether the fix engine made the call that broke the line again on a copy with the fix shown, and the call ended without
+    /// the error. It is not a run of the program - its fix is no surer for it - but the change was run, so it is said.
+    /// </summary>
+    private static bool MadeTheBreakingCallAgain(Finding finding) =>
+        PreciseFixes.PreciseFixShown.Shown(finding)?.Verification.StatusOf(PreciseFixes.Verification.FixStage.CounterexampleReplayed) ==
+        PreciseFixes.Verification.VerificationStatus.Passed;
 
     /// <summary>The fix engine's status for the fix the report shows, and what it rests on; null when the engine did not look at it.</summary>
     public static string? FixStatus(Finding finding) =>

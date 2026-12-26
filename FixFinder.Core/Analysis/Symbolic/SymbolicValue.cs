@@ -51,20 +51,60 @@ public sealed class SymbolTable
 {
     private readonly List<Symbol> _symbols = [];
 
+    /// <summary>The symbols the instruction being run has been given so far, made new or given again, in the order asked for.</summary>
+    private readonly List<int> _givenThisRun = [];
+
+    /// <summary>The symbols an earlier run of the instruction being run made, which this run is given back in the same order.</summary>
+    private IReadOnlyList<int> _toGiveAgain = [];
+
+    /// <summary>How far through <see cref="_toGiveAgain"/> this run has got: the earlier symbols before it are given, or passed by.</summary>
+    private int _givenAgainUpTo;
+
     public Symbol this[int id] => _symbols[id];
 
-    public LinearTerm New(string describes, SymbolOrigin origin, bool isWhole = true, string? variable = null, int? typedAt = null, int occurrence = 0,
-        Application? applies = null)
+    /// <summary>
+    /// An instruction starts to run - for the first time, or again once a test in it is decided - and these are the
+    /// symbols its earlier run made. A symbol asked for again just as it was made then is given back, not made anew: the
+    /// length of a list measured for the first time by the test is the length the rest of the instruction goes on to use,
+    /// so what the test was decided about is what the run is about.
+    /// </summary>
+    public void StartRun(IReadOnlyList<int> madeByEarlierRun)
     {
-        _symbols.Add(new Symbol(_symbols.Count, describes, origin, isWhole, variable, typedAt, occurrence, applies));
-        return LinearTerm.Symbol(_symbols.Count - 1);
+        _givenThisRun.Clear();
+        _toGiveAgain = madeByEarlierRun;
+        _givenAgainUpTo = 0;
     }
 
+    /// <summary>The symbols the instruction being run has been given so far, in the order asked for.</summary>
+    public IReadOnlyList<int> GivenThisRun => _givenThisRun.ToList();
+
+    public LinearTerm New(string describes, SymbolOrigin origin, bool isWhole = true, string? variable = null, int? typedAt = null, int occurrence = 0,
+        Application? applies = null) =>
+        Given(new Symbol(_symbols.Count, describes, origin, isWhole, variable, typedAt, occurrence, applies));
+
     /// <summary>A flag for whether a C or C++ pointer is anything at all, said as NULL or nullptr rather than false.</summary>
-    public LinearTerm NewPointerTest(string describes, string? variable)
+    public LinearTerm NewPointerTest(string describes, string? variable) =>
+        Given(new Symbol(_symbols.Count, describes, SymbolOrigin.Flag, true, variable) { TestsAPointer = true });
+
+    /// <summary>
+    /// The symbol asked for: the next one the earlier run made that is the same in all but its number, or else a new one.
+    /// One the earlier run made that this run does not ask for again - a typed value it finds already made - is passed by.
+    /// </summary>
+    private LinearTerm Given(Symbol wanted)
     {
-        _symbols.Add(new Symbol(_symbols.Count, describes, SymbolOrigin.Flag, true, variable) { TestsAPointer = true });
-        return LinearTerm.Symbol(_symbols.Count - 1);
+        for (var next = _givenAgainUpTo; next < _toGiveAgain.Count; next++)
+        {
+            var madeBefore = _symbols[_toGiveAgain[next]];
+            if (madeBefore with { Id = wanted.Id } != wanted) continue;
+
+            _givenAgainUpTo = next + 1;
+            _givenThisRun.Add(madeBefore.Id);
+            return LinearTerm.Symbol(madeBefore.Id);
+        }
+
+        _symbols.Add(wanted);
+        _givenThisRun.Add(wanted.Id);
+        return LinearTerm.Symbol(wanted.Id);
     }
 
     public bool IsWhole(int id) => _symbols[id].IsWhole;

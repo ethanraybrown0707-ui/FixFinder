@@ -1,0 +1,11 @@
+{
+  "id": "mutation",
+  "title": "Correct Python and JavaScript programs changed one operator at a time, kept only where the output changes",
+  "kind": "Mutation",
+  "mutation": { "from": [ "../clean/stats.py", "../clean/shapes.js" ], "mostPerFile": 6, "seed": 7 },
+  "lineTolerance": 0,
+  "depth": "Quick",
+  "families": [
+    { "defect": "mutation", "class": "ContractDependent", "category": "Mutation", "acceptedRules": [ "*" ] }
+  ]
+}

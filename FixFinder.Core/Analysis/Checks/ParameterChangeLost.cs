@@ -64,7 +64,7 @@ internal static class ParameterChangeLost
     private static CallerReading? CallerThatReadsAfter(IrProgram program, IrFunction called, int position, SourceText source)
     {
         if (position < 0) return null;
-        var sharingTheName = program.AllFunctions.Count(other => other.Name == called.Name && other.Parameters.Count == called.Parameters.Count);
+        var sharingTheName = FunctionIndex.Named(program, called.Name).Count(other => other.Parameters.Count == called.Parameters.Count);
         if (sharingTheName != 1) return null;
 
         foreach (var caller in program.AllFunctions)

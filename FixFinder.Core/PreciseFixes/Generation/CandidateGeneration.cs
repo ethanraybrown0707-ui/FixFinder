@@ -1,3 +1,4 @@
+using FixFinder.Core.Checking;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
 using FixFinder.Core.PreciseFixes.Context;
@@ -49,12 +50,19 @@ public static class CandidateGeneration
     /// The small changes to the finding's line - a comparison turned round, one added or taken away, the other operator -
     /// each a candidate for a run with the values that broke the line to settle; none for a line Axiom has no change for.
     /// </summary>
+    /// <remarks>
+    /// For a division by zero, a change that stops dividing there - `/` made `*` - is not one of them: it cannot divide by
+    /// zero whatever the values, so the run it passes shows nothing, and it works out something else for every value,
+    /// those that never failed too. One that still divides - `/` made `//` - is tried as any other.
+    /// </remarks>
     public static IReadOnlyList<RepairCandidate> ChangesToTryAgainstInputs(FixContext context)
     {
         if (context.Request.Line is not { } line) return [];
+        var dividingByZero = DividesByZero(context.Finding);
         return
         [
             .. Mutations.For(context.Source, line)
+                .Where(mutation => !(dividingByZero && IsDivision(mutation.From) && !IsDivision(mutation.To)))
                 .Take(MostChangesTriedAgainstInputs)
                 .Select(mutation =>
                 {
@@ -68,6 +76,16 @@ public static class CandidateGeneration
                 }),
         ];
     }
+
+    /// <summary>Whether the finding is a division by zero: found by the analyses, or the error a run of the program stopped with.</summary>
+    private static bool DividesByZero(Finding finding) =>
+        finding.RuleId == "analysis-division-by-zero" ||
+        finding.Error?.ExceptionType is { } raised && (raised.EndsWith("ZeroDivisionError", StringComparison.Ordinal) ||
+                                                       raised.EndsWith("DivideByZeroException", StringComparison.Ordinal) ||
+                                                       raised.EndsWith("ArithmeticException", StringComparison.Ordinal));
+
+    /// <summary>Whether an operator divides: /, //, % and the same as assignments.</summary>
+    private static bool IsDivision(string operation) => operation.Trim() is "/" or "//" or "%" or "/=" or "//=" or "%=";
 
     /// <summary>What has to be true for the finding's own fix to be right that Axiom cannot check, said for the reader.</summary>
     private static IReadOnlyList<string> AssumptionsOf(FixContext context, LocalFix fix)

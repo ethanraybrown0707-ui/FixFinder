@@ -4,6 +4,7 @@ using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Http;
+using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Sources;
 
 namespace FixFinder.Tests;
@@ -89,15 +90,31 @@ public class CodeOnlyCheckTests : IDisposable
     }
 
     /// <summary>
-    /// A file of more than 2 MB is not read for logic mistakes or fixes - generated, minified or data, as a rule - and a
-    /// report finding none in it would otherwise read as if it had been looked through: a note says so.
+    /// A file of more than 2 MB is read whole, as any file is: its mistake is found, and the report says the file is large,
+    /// its logic checks each given a time of their own, and how many finished.
+    /// </summary>
+    [Fact]
+    public async Task AFileOfMoreThan2MBIsReadWholeWithItsChecksTimed()
+    {
+        var comment = "# " + new string('-', 72) + "\n";
+        if (await CheckCodeAsync(Average + "\n" + string.Concat(Enumerable.Repeat(comment, 30_000))) is not { } result) return;
+
+        Assert.Contains(result.Report.Findings, finding => finding.RuleId == "analysis-division-by-zero" && finding.Line == 5);
+        Assert.Contains(result.Report.Coverage.LookedFor, said => said.StartsWith("average.py is large (2.1 MB, 30,009 lines), so its ", StringComparison.Ordinal));
+        Assert.DoesNotContain(result.Report.Coverage.NotLookedFor, said => said.Contains("seconds ran out", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A file of more than 64 MB - data or a dump, as a rule - is not read for logic mistakes or fixes, and a report finding
+    /// none in it would otherwise read as if it had been looked through: a note says so.
     /// </summary>
     [Fact]
     public async Task AFileTooLargeToReadIsNotedRatherThanPassedOver()
     {
         var comment = "# " + new string('-', 72) + "\n";
-        if (await CheckCodeAsync(Average + string.Concat(Enumerable.Repeat(comment, 30_000))) is not { } result) return;
+        var commentLines = (int)(SourceFile.LargestRead / comment.Length) + 1;
+        if (await CheckCodeAsync(Average + "\n" + string.Concat(Enumerable.Repeat(comment, commentLines))) is not { } result) return;
 
-        Assert.Contains(result.Report.Notes, note => note.StartsWith("average.py is 2.1 MB, more than the 2 MB of code Axiom reads", StringComparison.Ordinal));
+        Assert.Contains(result.Report.Notes, note => note.StartsWith("average.py is 64.0 MB, more than the 64 MB of code Axiom reads", StringComparison.Ordinal));
     }
 }

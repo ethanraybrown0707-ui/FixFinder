@@ -30,18 +30,19 @@ public static class GoFrontend
         {
             await File.WriteAllLinesAsync(listing, files, new UTF8Encoding(false), cancellationToken);
 
+            var allowed = ReaderRuns.TimeFor(files, ReadTimeout);
             var run = await new TargetRunner().RunAsync(new TargetSpec
             {
                 ExecutablePath = helper.Program,
                 Arguments = $"\"{output}\" \"{listing}\"",
                 WorkingDirectory = Path.GetDirectoryName(files[0]) ?? Path.GetTempPath(),
-                Timeout = ReadTimeout,
+                Timeout = allowed,
             }, cancellationToken);
 
             if (!File.Exists(output))
-                return Unread(files, run.LaunchError ?? "The Go reader could not read the program: " + string.Join(" ", run.Lines.Select(l => l.Text)));
+                return Unread(files, ReaderRuns.WhyNothingWritten("The Go reader could not read the program", run, allowed));
 
-            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(output, cancellationToken), new JsonDocumentOptions { MaxDepth = 4096 });
+            using var document = await ReaderRuns.ReadJsonAsync(output, cancellationToken);
             return Read(document.RootElement);
         }
         finally

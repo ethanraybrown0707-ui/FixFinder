@@ -438,6 +438,36 @@ public class PreciseFixEngineTests : IDisposable
         Assert.False(File.Exists(path));
     }
 
+    // ---- The changes tried against the values that broke the line ----
+
+    [Fact]
+    public void ForADivisionByZeroNoChangeTriedStopsDividing()
+    {
+        var path = Write("spread.py", "def spread(prices):\n    return total(prices) / len(prices) - 1\n");
+        var source = SourceFile.Read(path)!;
+        var finding = FindingAt(path, 2, "analysis-division-by-zero", "Dividing by something that can be zero");
+        var context = FixContext.Of(FixIntake.From(finding, source), finding, source, null);
+
+        var tried = CandidateGeneration.ChangesToTryAgainstInputs(context).Select(candidate => candidate.Title).ToList();
+
+        Assert.DoesNotContain("Change `/` to `*` on line 2", tried);
+        Assert.Contains("Change `/` to `//` on line 2", tried);
+        Assert.Contains("Change `-` to `+` on line 2", tried);
+    }
+
+    [Fact]
+    public void ForAnotherFindingADivisionCanStillBeTriedAsAMultiplication()
+    {
+        var path = Write("spread.py", "def spread(prices):\n    return total(prices) / len(prices) - 1\n");
+        var source = SourceFile.Read(path)!;
+        var finding = FindingAt(path, 2, "test-rule", "Test");
+        var context = FixContext.Of(FixIntake.From(finding, source), finding, source, null);
+
+        var tried = CandidateGeneration.ChangesToTryAgainstInputs(context).Select(candidate => candidate.Title).ToList();
+
+        Assert.Contains("Change `/` to `*` on line 2", tried);
+    }
+
     // ---- The language adapters ----
 
     [Fact]
@@ -801,6 +831,19 @@ public class PreciseFixEngineTests : IDisposable
             new VerificationStep(VerificationStage.Compiled, StageResult.Passed, "builds"));
 
         Assert.Equal(new FixCertainty(Confidence.Possible, "a copy with the change builds, but was not run"), FindingLayout.FixConfidence(finding));
+    }
+
+    [Fact]
+    public void TheBreakingCallMadeAgainIsSaidButDoesNotMakeTheFixSurer()
+    {
+        var finding = OwnFixChecked(
+            Stages((FixStage.Compiles, VerificationStatus.Passed), (FixStage.CounterexampleReplayed, VerificationStatus.Passed)),
+            new VerificationStep(VerificationStage.Compiled, StageResult.Passed, "builds"));
+
+        var certainty = FindingLayout.FixConfidence(finding)!;
+        Assert.Equal(Confidence.Possible, certainty.Level);
+        Assert.Equal("a copy with the change builds, and the call that broke the line ended without the error when it was made again on it, " +
+                     "but the program itself was not run", certainty.Because);
     }
 
     [Fact]

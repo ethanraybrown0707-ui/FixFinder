@@ -15,7 +15,7 @@
             <DockPanel Margin="0,0,0,18">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top">
                     <Button x:Name="OpenProjectButton" AutomationProperties.AutomationId="ActionOpenProjectButton" Margin="0,0,8,0"
-                            Click="OpenProject_Click" ToolTip="Opens the program's report, its code and its other actions.">
+                            Click="OpenProject_Click" ToolTip="Opens the program's findings in Findings.">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" FontSize="12" Margin="0,0,8,0"/>
                             <TextBlock Text="Open project"/>
@@ -128,14 +128,6 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                         <TextBlock x:Name="NotSearchedText" Style="{StaticResource MetricNote}" Margin="0,0,0,8"/>
-                        <Button x:Name="SearchOnlineButton" AutomationProperties.AutomationId="ActionSearchOnlineButton" HorizontalAlignment="Left"
-                                Style="{StaticResource SmallButton}" Click="SearchOnline_Click"
-                                ToolTip="Sends the error's normalised text to GitHub and Stack Overflow, and only its name to the official documentation of its language - never your code.">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource ButtonIcon}" Text="&#xE721;"/>
-                                <TextBlock Text="Search online for its error"/>
-                            </StackPanel>
-                        </Button>
                     </StackPanel>
                 </Border>
             </Grid>

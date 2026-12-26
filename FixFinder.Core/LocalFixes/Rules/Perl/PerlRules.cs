@@ -300,7 +300,7 @@ public sealed partial class PerlNearestSub : ILocalFixRule
     [GeneratedRegex(@"^Undefined subroutine &(?:main::)?(?<name>\w+) called$")]
     private static partial Regex Message();
 
-    [GeneratedRegex(@"^\s*sub\s+(?<name>\w+)", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*sub\s+(?<name>\w+)", RegexOptions.Multiline)]
     private static partial Regex SubDeclaration();
 
     public LocalFix? Propose(LocalFixContext context)

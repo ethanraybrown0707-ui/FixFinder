@@ -5,7 +5,6 @@
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
             <StackPanel Margin="0,0,0,18">
-                <TextBlock Text="Reports" Style="{StaticResource PageTitle}"/>
                 <TextBlock Style="{StaticResource PageSubtitle}"
                            Text="Every analysis kept, two analyses of one program set side by side, and the report of the program open saved to keep, print or hand in."/>
             </StackPanel>
@@ -26,7 +25,7 @@
                             <ColumnDefinition Width="70"/>
                         </Grid.ColumnDefinitions>
                         <TextBlock Grid.Column="0" Text="Name" Style="{StaticResource ColumnHeader}"/>
-                        <TextBlock Grid.Column="1" Text="Project" Style="{StaticResource ColumnHeader}"/>
+                        <TextBlock Grid.Column="1" Text="Program" Style="{StaticResource ColumnHeader}"/>
                         <TextBlock Grid.Column="2" Text="Date" Style="{StaticResource ColumnHeader}"/>
                         <TextBlock Grid.Column="3" Text="Health" Style="{StaticResource ColumnHeader}"/>
                         <TextBlock Grid.Column="4" Text="Issues" Style="{StaticResource ColumnHeader}"/>
@@ -75,7 +74,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock x:Name="EmptyText" AutomationProperties.AutomationId="ReportsEmptyText" Style="{StaticResource Hint}" Margin="12,10,12,4"
-                               Text="No analyses yet: analyse a program on the overview, and each analysis is listed here."/>
+                               Text="No analyses yet: analyse a program in Analyse, and each analysis is listed here."/>
                     <TextBlock x:Name="KeptText" AutomationProperties.AutomationId="ReportsKeptText" Style="{StaticResource Hint}" Margin="12,8,12,4"/>
                 </StackPanel>
             </Border>
@@ -161,7 +160,7 @@
                             <StackPanel>
                                 <TextBlock Text="Export" Style="{StaticResource SectionTitle}"/>
                                 <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,0"
-                                           Text="The report of the program open, to keep, print or hand in - as a web page with everything in it, a PDF of its findings, or JSON for another program to read."/>
+                                           Text="The report of the program open, to keep, print or hand in - as a web page with everything in it, a PDF of its findings, JSON for another program to read, or plain text to paste."/>
                             </StackPanel>
                         </DockPanel>
 
@@ -187,6 +186,13 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE943;" FontSize="12" Margin="0,0,8,0"/>
                                     <TextBlock Text="JSON"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="CopyReportButton" AutomationProperties.AutomationId="CopyReportButton" Margin="0,0,8,8" Click="CopyReport_Click"
+                                    ToolTip="Each finding of the report open as plain text, to paste into a message or a document.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="12" Margin="0,0,8,0"/>
+                                    <TextBlock Text="Copy as plain text"/>
                                 </StackPanel>
                             </Button>
                         </WrapPanel>

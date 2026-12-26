@@ -16,3 +16,7 @@ FixFinder.Tests/Fixtures/** -text
 # Deliberately-broken sample programs. Their line numbers are quoted in expected output, and
 # fix.patch matches reader.py to the byte.
 TestTargets/** -text
+
+# Benchmark datasets, kept as they were supplied: each run records its files' hashes, and the 150,000-line
+# Java file's should be the one it was downloaded with, on every machine.
+benchmarks/** -text

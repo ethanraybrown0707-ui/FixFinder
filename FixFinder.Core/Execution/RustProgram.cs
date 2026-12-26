@@ -100,7 +100,7 @@ public static partial class RustProgram
     public static IReadOnlyList<string> CratesIn(string toml) =>
         KeyLine().Matches(Table(toml, "dependencies")).Select(key => key.Groups["name"].Value).Distinct().ToList();
 
-    [GeneratedRegex(@"^\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+(?<name>[A-Za-z_]\w*)\s*;", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*(?:pub(?:\([^)]*\))?\s+)?mod\s+(?<name>[A-Za-z_]\w*)\s*;", RegexOptions.Multiline)]
     private static partial Regex ModLine();
 
     /// <summary>

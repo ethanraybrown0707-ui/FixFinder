@@ -10,6 +10,9 @@ internal sealed class JavaCompileServer
 {
     private static readonly ConcurrentDictionary<string, JavaCompileServer> Servers = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>How many compiles the server runs at the same time, each on a thread of its own: half this computer's processors, up to 4, at least 1.</summary>
+    public static int CompilesAtOnce { get; } = Math.Clamp(Environment.ProcessorCount / 2, 1, 4);
+
     private const string Program = """
         import java.io.*;
         import java.nio.charset.StandardCharsets;
@@ -182,7 +185,7 @@ internal sealed class JavaCompileServer
             };
 
             startInfo.ArgumentList.Add(source);
-            startInfo.ArgumentList.Add(Math.Clamp(Environment.ProcessorCount / 2, 1, 4).ToString());
+            startInfo.ArgumentList.Add(CompilesAtOnce.ToString(System.Globalization.CultureInfo.InvariantCulture));
 
             var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
 

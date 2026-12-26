@@ -1,5 +1,6 @@
 using System.Text;
 using FixFinder.Core.Analysis.Frontends;
+using FixFinder.Core.Analysis.ResourceBudgets;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.LocalFixes;
 
@@ -12,11 +13,16 @@ public static class FixDiffs
         Path.GetExtension(file).ToLowerInvariant() is ".py" or ".java" or ".cs" or ".go" or ".js" or ".mjs" or ".c" or ".cpp" or ".cc" or ".h" or ".hpp";
 
     /// <summary>The fix's effect in sentences, or null when the file cannot be read in both versions.</summary>
-    public static async Task<IReadOnlyList<string>?> DescribeAsync(LocalFix fix, string? python, CancellationToken cancellationToken)
+    /// <param name="notBefore">
+    /// For a large file, what has to finish before it is read twice here - the check's own reading of the program - as a
+    /// large file is read only in its turn, <see cref="LargeFileTurns"/>.
+    /// </param>
+    public static async Task<IReadOnlyList<string>?> DescribeAsync(LocalFix fix, string? python, CancellationToken cancellationToken, Task? notBefore = null)
     {
         if (!Supports(fix.File) || SourceFile.Read(fix.File) is not { } source || fix.ApplyTo(source) is not { } changed) return null;
 
         var folder = Path.Combine(Path.GetTempPath(), "FixFinder-diff", Guid.NewGuid().ToString("N")[..12]);
+        using var largeFileTurn = source.IsLarge ? await LargeFileTurns.TakeAsync(notBefore, cancellationToken) : null;
 
         try
         {

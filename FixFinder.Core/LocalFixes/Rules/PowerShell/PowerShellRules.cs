@@ -98,7 +98,7 @@ public sealed partial class PowerShellNearestCommand : ILocalFixRule
     [GeneratedRegex(@"^The term '(?<name>[\w-]+)' is not recognized as the name of a cmdlet")]
     private static partial Regex Message();
 
-    [GeneratedRegex(@"^\s*function\s+(?<name>[\w-]+)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^[ \t]*function\s+(?<name>[\w-]+)", RegexOptions.Multiline | RegexOptions.IgnoreCase)]
     private static partial Regex FunctionDeclared();
 
     /// <summary>Commands Windows PowerShell 5.1 has, that scripts use most.</summary>

@@ -41,7 +41,7 @@ public static partial class ScalaSetup
     /// <summary>What asked for a version, and the version it asked for: "3.3.1" from "its build.sbt".</summary>
     private sealed record Asked(string Version, string By);
 
-    [GeneratedRegex(@"(?m)^\s*//>\s*using\s+scala\s+(?<versions>.+?)\s*$")]
+    [GeneratedRegex(@"(?m)^[ \t]*//>\s*using\s+scala\s+(?<versions>.+?)\s*$")]
     private static partial Regex UsingScala();
 
     /// <summary>scalaVersion := "3.3.1", or ThisBuild / scalaVersion := scala3Version, or the older scalaVersion in ThisBuild := ....</summary>

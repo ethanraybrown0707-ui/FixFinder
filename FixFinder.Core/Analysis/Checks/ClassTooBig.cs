@@ -40,15 +40,21 @@ public static class ClassTooBig
 
             var methods = MethodsOf(type);
             if (methods < MostMethods) continue;
-
-            findings.Add(new AnalysisFinding(CheckId, new SourceSpan(type.Span.File, type.Span.Line),
-                $"`{type.Name}` has {methods} methods, and {MostMethods} or more make a class too big: a class that size is usually doing " +
-                "the work of several, and each part of it is harder to find, change and test on its own",
-                Severity.Suggestion, Confidence.Certain, FindingKind.Logic, FoundBy));
+            findings.Add(Of(type.Span.File, type.Span.Line, type.Name, methods));
         }
 
         return findings;
     }
+
+    /// <summary>
+    /// The finding for a class of <paramref name="methods"/> methods, 250 or more, declared on a line of a file - as the class's
+    /// reader counts them, or, for a file read in parts, as the outline of the whole file counts them.
+    /// </summary>
+    public static AnalysisFinding Of(string file, int line, string name, int methods) =>
+        new(CheckId, new SourceSpan(file, line),
+            $"`{name}` has {methods} methods, and {MostMethods} or more make a class too big: a class that size is usually doing " +
+            "the work of several, and each part of it is harder to find, change and test on its own",
+            Severity.Suggestion, Confidence.Certain, FindingKind.Logic, FoundBy);
 
     /// <summary>
     /// How many methods a class has, as they are counted here: its constructors left out - and, as C++'s reader does not

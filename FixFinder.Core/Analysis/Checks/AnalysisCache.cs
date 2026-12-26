@@ -144,7 +144,8 @@ public sealed class AnalysisCache
         var lines = source.Lines(function.Span.File);
         var from = Math.Max(function.Span.Line, 1);
         var to = Math.Min(function.Span.EndLine, lines.Count);
-        return to < from ? "" : string.Join('\n', lines.Skip(from - 1).Take(to - from + 1));
+        // By number, not by going through the lines: a part of a large file holds only its own, at their numbers in the file.
+        return to < from ? "" : string.Join('\n', Enumerable.Range(from, to - from + 1).Select(number => lines[number - 1]));
     }
 
     /// <summary>What calling code can see of a function without reading its body.</summary>

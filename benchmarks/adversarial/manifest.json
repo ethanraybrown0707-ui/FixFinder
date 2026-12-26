@@ -1,0 +1,14 @@
+{
+  "id": "adversarial",
+  "title": "Correct programs written to look like the seeded mistakes: every finding is a false positive",
+  "kind": "Adversarial",
+  "sources": [
+    { "file": "lookalikes.py" },
+    { "file": "Lookalikes.java" },
+    { "file": "lookalikes.js" }
+  ],
+  "expectNoDefects": true,
+  "depth": "Quick",
+  // Every finding on a program known to be correct is a false positive; the run of 2026-12-21 had none.
+  "gate": { "mostValidatedFalsePositives": 0 }
+}

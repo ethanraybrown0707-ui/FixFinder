@@ -311,7 +311,9 @@ public sealed partial class SymbolicExecutor
     {
         if (!path.Choices.TryGetValue(at, out var chosen)) return Settle(at, Truth(test, path), test);
 
-        if (Assigned(test).Any()) Evaluate(test, path);
+        // Run again, the test is worked out again just as it was the first time: for what it assigns, and for what it
+        // measures or tests for the first time, which is given the very symbol the choice was made about.
+        _ = Truth(test, path);
         return chosen;
     }
 
@@ -571,12 +573,13 @@ public sealed partial class SymbolicExecutor
 
     /// <summary>
     /// Dividing by a constant stays exact: the quotient q of x // k is a whole number with k·q ≤ x &lt; k·q + k. Java and C#
-    /// round towards zero, which is the same only while x is not negative.
+    /// round towards zero, which is the same only while x is not negative. Two whole numbers both known are divided there
+    /// and then, as the language divides them, so (0 + 5) / 2 is 2 and a list can be read at it.
     /// </summary>
     private SymbolicValue Quotient(BinaryOperator op, SymNumber dividend, SymNumber divisor, Path path)
     {
         var whole = dividend.Whole && divisor.Whole;
-        var trueDivision = op == BinaryOperator.Divide && (IsPython || !whole);
+        var trueDivision = op == BinaryOperator.Divide && (Failures.DivisionGivesReal(_language) || !whole);
 
         var name = $"{op}{(trueDivision ? "" : IsPython ? " floor" : " truncate")}";
         if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
@@ -585,6 +588,8 @@ public sealed partial class SymbolicExecutor
         var k = divisor.Term.Constant;
         if (KeepsProofs && (trueDivision || _language == SourceLanguage.JavaScript) && op == BinaryOperator.Divide) path.Inexact ??= InexactDivision;
         if (trueDivision) return new SymNumber(dividend.Term * (Rational.One / k), false);
+        if (whole && dividend.Term.IsConstant && dividend.Term.Constant.IsInteger && k.IsInteger)
+            return new SymNumber(LinearTerm.Of(WholeQuotient(op, dividend.Term.Constant.Numerator, k.Numerator)), true);
         if (!whole || k.Sign < 0 || !IsPython && !Solve(path.Constraints.Add(Constraint.Below(dividend.Term, 0))).IsUnsatisfiable)
             return Applied(name, whole, dividend.Term, divisor.Term);
 
@@ -595,6 +600,22 @@ public sealed partial class SymbolicExecutor
         ]);
 
         return op == BinaryOperator.Modulo ? new SymNumber(dividend.Term - quotient * k, true) : new SymNumber(quotient, true);
+    }
+
+    /// <summary>
+    /// The quotient, or the remainder for %, of two known whole numbers as the language works them out: Python's // and %
+    /// round down, so -7 // 2 is -4 and -7 % 2 is 1; the others round towards zero, so -7 / 2 is -3 and -7 % 2 is -1.
+    /// </summary>
+    private Rational WholeQuotient(BinaryOperator op, BigInteger dividend, BigInteger divisor)
+    {
+        var quotient = BigInteger.DivRem(dividend, divisor, out var remainder);
+        if (IsPython && !remainder.IsZero && remainder.Sign < 0 != divisor.Sign < 0)
+        {
+            quotient -= 1;
+            remainder += divisor;
+        }
+
+        return new Rational(op == BinaryOperator.Modulo ? remainder : quotient, 1);
     }
 
     private SymbolicValue CallValue(Call call, Path path)
@@ -698,14 +719,18 @@ public sealed partial class SymbolicExecutor
         OutcomeAt("analysis-null-used", span, target);
     }
 
-    /// <summary>A call into code that is not followed can change anything outside the function, and any collection handed to it.</summary>
+    /// <summary>
+    /// A call into code that is not followed can change anything outside the function, and any collection handed to it -
+    /// except one the call is known to leave alone, which keeps the length it had.
+    /// </summary>
     private void AfterUnknownCall(Call call, IReadOnlyList<SymbolicValue> arguments, Path path)
     {
         ForgetOutside(path);
         Forget(path, Addresses.ChangedByCall(call));
 
-        for (var i = 0; i < call.Arguments.Count && i < arguments.Count; i++)
-            if (call.Arguments[i].Value is Name { Identifier: var passed } && arguments[i] is SymSequence sequence)
+        for (var position = 0; position < call.Arguments.Count && position < arguments.Count; position++)
+            if (call.Arguments[position].Value is Name { Identifier: var passed } && arguments[position] is SymSequence sequence &&
+                LeavesArgumentAlone?.Invoke(call, position) != true)
                 Changed(path, passed, new SymSequence(sequence.Kind, ApproximateLength(path)));
 
         if (call.Callee is Member { Target: Name { Identifier: var owner } } && path.Store.GetValueOrDefault(owner) is SymSequence changed)

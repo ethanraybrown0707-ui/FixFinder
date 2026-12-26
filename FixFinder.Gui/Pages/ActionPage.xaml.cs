@@ -30,7 +30,7 @@ public sealed record ApproachStep(int Number, string Where, string What);
 /// </summary>
 public partial class ActionPage : UserControl
 {
-    /// <summary>The most steps the suggested approach lists; the rest are on the project's report.</summary>
+    /// <summary>The most steps the suggested approach lists; the rest are in the program's findings.</summary>
     private const int MostSteps = 10;
 
     private ActionRow? _shown;
@@ -46,9 +46,6 @@ public partial class ActionPage : UserControl
 
     /// <summary>Asks for a file of the action's program to be shown at a line.</summary>
     public event Action<ActionRow, string, int>? OpenFileRequested;
-
-    /// <summary>Asks for the error of one of the action's findings to be searched for online.</summary>
-    public event Action<ActionRow, Finding>? SearchRequested;
 
     public event Action<ActionRow>? MarkedDoneChanged;
 
@@ -187,8 +184,7 @@ public partial class ActionPage : UserControl
             ? "None of its findings is an error message to search online for; its sources are Axiom's own rules and the documentation each finding points to."
             : searched
                 ? "Searched online for in this session: the pages found are listed above."
-                : "Not searched online yet: GitHub, Stack Overflow and the official Python, Microsoft and Java documentation are searched only when you ask.";
-        SearchOnlineButton.Visibility = searchable ? Visibility.Visible : Visibility.Collapsed;
+                : "Not searched online yet: open one of its findings in Fix Studio and press Search online - GitHub, Stack Overflow and the official Python, Microsoft and Java documentation are searched only when you ask.";
     }
 
     /// <summary>Each file its findings are in, with the lines of them, in the order its findings are.</summary>
@@ -248,11 +244,6 @@ public partial class ActionPage : UserControl
     private void OpenFile_Click(object sender, RoutedEventArgs e)
     {
         if (_shown is not null && (sender as FrameworkElement)?.Tag is AffectedFile file) OpenFileRequested?.Invoke(_shown, file.Path, file.FirstLine);
-    }
-
-    private void SearchOnline_Click(object sender, RoutedEventArgs e)
-    {
-        if (_shown?.Action.Issues.FirstOrDefault(issue => issue.Error is not null) is { } searchable) SearchRequested?.Invoke(_shown, searchable);
     }
 
     private void OpenSource_Click(object sender, RoutedEventArgs e)

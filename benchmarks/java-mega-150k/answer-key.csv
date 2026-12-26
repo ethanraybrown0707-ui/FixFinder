@@ -1,0 +1,151 @@
+case_id,severity,defect,line_near,injected_statement,note
+0,HIGH,division by zero,177,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+1,HIGH,array out of bounds,190,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+2,HIGH,null dereference,203,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+3,HIGH,negative array size,216,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+4,HIGH,invalid parse,229,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+5,MEDIUM,incorrect accumulator,242,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+6,MEDIUM,wrong comparison,255,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+7,MEDIUM,integer division precision,268,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+8,MEDIUM,binary search off by one,281,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+9,MEDIUM,incorrect sort order,294,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+10,LOW,discarded string result,307,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+11,LOW,string reference equality,320,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+12,LOW,incorrect boolean operator,333,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+13,MEDIUM,wrong index in nested loop,346,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+14,MEDIUM,wrong min max selection,359,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+15,HIGH,division by zero,372,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+16,HIGH,array out of bounds,385,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+17,HIGH,null dereference,398,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+18,HIGH,negative array size,411,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+19,HIGH,invalid parse,424,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+20,MEDIUM,incorrect accumulator,437,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+21,MEDIUM,wrong comparison,450,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+22,MEDIUM,integer division precision,463,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+23,MEDIUM,binary search off by one,476,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+24,MEDIUM,incorrect sort order,489,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+25,LOW,discarded string result,502,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+26,LOW,string reference equality,515,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+27,LOW,incorrect boolean operator,528,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+28,MEDIUM,wrong index in nested loop,541,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+29,MEDIUM,wrong min max selection,554,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+30,HIGH,division by zero,567,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+31,HIGH,array out of bounds,580,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+32,HIGH,null dereference,593,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+33,HIGH,negative array size,606,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+34,HIGH,invalid parse,619,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+35,MEDIUM,incorrect accumulator,632,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+36,MEDIUM,wrong comparison,645,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+37,MEDIUM,integer division precision,658,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+38,MEDIUM,binary search off by one,671,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+39,MEDIUM,incorrect sort order,684,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+40,LOW,discarded string result,697,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+41,LOW,string reference equality,710,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+42,LOW,incorrect boolean operator,723,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+43,MEDIUM,wrong index in nested loop,736,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+44,MEDIUM,wrong min max selection,749,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+45,HIGH,division by zero,762,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+46,HIGH,array out of bounds,775,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+47,HIGH,null dereference,788,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+48,HIGH,negative array size,801,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+49,HIGH,invalid parse,814,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+50,MEDIUM,incorrect accumulator,827,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+51,MEDIUM,wrong comparison,840,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+52,MEDIUM,integer division precision,853,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+53,MEDIUM,binary search off by one,866,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+54,MEDIUM,incorrect sort order,879,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+55,LOW,discarded string result,892,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+56,LOW,string reference equality,905,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+57,LOW,incorrect boolean operator,918,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+58,MEDIUM,wrong index in nested loop,931,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+59,MEDIUM,wrong min max selection,944,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+60,HIGH,division by zero,957,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+61,HIGH,array out of bounds,970,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+62,HIGH,null dereference,983,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+63,HIGH,negative array size,996,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+64,HIGH,invalid parse,1009,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+65,MEDIUM,incorrect accumulator,1022,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+66,MEDIUM,wrong comparison,1035,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+67,MEDIUM,integer division precision,1048,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+68,MEDIUM,binary search off by one,1061,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+69,MEDIUM,incorrect sort order,1074,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+70,LOW,discarded string result,1087,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+71,LOW,string reference equality,1100,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+72,LOW,incorrect boolean operator,1113,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+73,MEDIUM,wrong index in nested loop,1126,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+74,MEDIUM,wrong min max selection,1139,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+75,HIGH,division by zero,1152,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+76,HIGH,array out of bounds,1165,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+77,HIGH,null dereference,1178,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+78,HIGH,negative array size,1191,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+79,HIGH,invalid parse,1204,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+80,MEDIUM,incorrect accumulator,1217,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+81,MEDIUM,wrong comparison,1230,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+82,MEDIUM,integer division precision,1243,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+83,MEDIUM,binary search off by one,1256,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+84,MEDIUM,incorrect sort order,1269,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+85,LOW,discarded string result,1282,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+86,LOW,string reference equality,1295,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+87,LOW,incorrect boolean operator,1308,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+88,MEDIUM,wrong index in nested loop,1321,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+89,MEDIUM,wrong min max selection,1334,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+90,HIGH,division by zero,1347,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+91,HIGH,array out of bounds,1360,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+92,HIGH,null dereference,1373,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+93,HIGH,negative array size,1386,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+94,HIGH,invalid parse,1399,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+95,MEDIUM,incorrect accumulator,1412,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+96,MEDIUM,wrong comparison,1425,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+97,MEDIUM,integer division precision,1438,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+98,MEDIUM,binary search off by one,1451,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+99,MEDIUM,incorrect sort order,1464,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+100,LOW,discarded string result,1477,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+101,LOW,string reference equality,1490,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+102,LOW,incorrect boolean operator,1503,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+103,MEDIUM,wrong index in nested loop,1516,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+104,MEDIUM,wrong min max selection,1529,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+105,HIGH,division by zero,1542,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+106,HIGH,array out of bounds,1555,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+107,HIGH,null dereference,1568,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+108,HIGH,negative array size,1581,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+109,HIGH,invalid parse,1594,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+110,MEDIUM,incorrect accumulator,1607,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+111,MEDIUM,wrong comparison,1620,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+112,MEDIUM,integer division precision,1633,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+113,MEDIUM,binary search off by one,1646,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+114,MEDIUM,incorrect sort order,1659,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+115,LOW,discarded string result,1672,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+116,LOW,string reference equality,1685,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+117,LOW,incorrect boolean operator,1698,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+118,MEDIUM,wrong index in nested loop,1711,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+119,MEDIUM,wrong min max selection,1724,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+120,HIGH,division by zero,1737,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+121,HIGH,array out of bounds,1750,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+122,HIGH,null dereference,1763,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+123,HIGH,negative array size,1776,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+124,HIGH,invalid parse,1789,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+125,MEDIUM,incorrect accumulator,1802,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+126,MEDIUM,wrong comparison,1815,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+127,MEDIUM,integer division precision,1828,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+128,MEDIUM,binary search off by one,1841,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+129,MEDIUM,incorrect sort order,1854,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+130,LOW,discarded string result,1867,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+131,LOW,string reference equality,1880,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+132,LOW,incorrect boolean operator,1893,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+133,MEDIUM,wrong index in nested loop,1906,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+134,MEDIUM,wrong min max selection,1919,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove
+135,HIGH,division by zero,1932,int x = 17 / (n - n); sink += x;,Intentional seeded defect; some require behavioural specification to prove
+136,HIGH,array out of bounds,1945,"int[] a = {1,2,3}; sink += a[a.length];",Intentional seeded defect; some require behavioural specification to prove
+137,HIGH,null dereference,1958,String s = null; sink += s.length();,Intentional seeded defect; some require behavioural specification to prove
+138,HIGH,negative array size,1971,int[] a = new int[-n]; sink += a.length;,Intentional seeded defect; some require behavioural specification to prove
+139,HIGH,invalid parse,1984,"sink += Integer.parseInt(""not-a-number"");",Intentional seeded defect; some require behavioural specification to prove
+140,MEDIUM,incorrect accumulator,1997,"int total=0; for(int v:new int[]{1,2,3}) total=v; sink+=total;",Intentional seeded defect; some require behavioural specification to prove
+141,MEDIUM,wrong comparison,2010,int result = (n > n) ? 1 : 0; sink+=result;,Intentional seeded defect; some require behavioural specification to prove
+142,MEDIUM,integer division precision,2023,double average = 5 / 2; sink+=(long)(average*100);,Intentional seeded defect; some require behavioural specification to prove
+143,MEDIUM,binary search off by one,2036,"int[] a={2,4,6,8}; int lo=0,hi=a.length; while(lo<=hi){int mid=(lo+hi)/2; if(a[mid]==9)break; if(a[mid]<9)lo=mid+1;else hi=mid-1;}",Intentional seeded defect; some require behavioural specification to prove
+144,MEDIUM,incorrect sort order,2049,"int[] a={3,1,2}; java.util.Arrays.sort(a); for(int j=0;j<a.length/2;j++){int t=a[j];a[j]=a[a.length-1-j];a[a.length-1-j]=t;} sink+=a[0];",Intentional seeded defect; some require behavioural specification to prove
+145,LOW,discarded string result,2062,"String s="" hello ""; s.trim(); sink+=s.length();",Intentional seeded defect; some require behavioural specification to prove
+146,LOW,string reference equality,2075,"String a=new String(""ok""); if(a==""ok"")sink++;",Intentional seeded defect; some require behavioural specification to prove
+147,LOW,incorrect boolean operator,2088,boolean allowed=(n>0 || n<10); if(allowed)sink++;,Intentional seeded defect; some require behavioural specification to prove
+148,MEDIUM,wrong index in nested loop,2101,"int[][] a={{1,2},{3,4}}; for(int r=0;r<2;r++)for(int c=0;c<2;c++)sink+=a[r][r];",Intentional seeded defect; some require behavioural specification to prove
+149,MEDIUM,wrong min max selection,2114,"int[] a={8,3,5};int min=a[0];for(int v:a)if(v>min)min=v;sink+=min;",Intentional seeded defect; some require behavioural specification to prove

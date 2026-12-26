@@ -98,11 +98,13 @@ public sealed record LocalFix
     {
         if (StartLine < 1 || RemoveCount < 0 || StartLine - 1 + RemoveCount > source.Count) return null;
 
-        return
-        [
-            .. source.Lines.Take(StartLine - 1),
-            .. NewLines,
-            .. source.Lines.Skip(StartLine - 1 + RemoveCount),
-        ];
+        // Written into one array of the size it ends up, rather than grown as it is filled: for a file of a million lines
+        // that is the one array of its lines, not the several a growing list leaves behind.
+        var changed = new string[source.Count - RemoveCount + NewLines.Count];
+        var written = 0;
+        for (var index = 0; index < StartLine - 1; index++) changed[written++] = source.Lines[index];
+        foreach (var added in NewLines) changed[written++] = added;
+        for (var index = StartLine - 1 + RemoveCount; index < source.Count; index++) changed[written++] = source.Lines[index];
+        return changed;
     }
 }

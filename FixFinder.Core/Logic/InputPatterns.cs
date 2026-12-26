@@ -49,7 +49,7 @@ public static partial class InputPatterns
     [GeneratedRegex(@"^(?<indent>\s*)(?<name>[A-Za-z_]\w*)\s*,\s*[A-Za-z_]\w*\s*:?=\s*[A-Za-z_][\w.]*\.ReadString\(\s*'\\n'\s*\)\s*$")]
     private static partial Regex GoReadStringLine();
 
-    [GeneratedRegex(@"^\s*import\s*(?:\(\s*[^)]*""strings""|""strings"")", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*import\s*(?:\(\s*[^)]*""strings""|""strings"")", RegexOptions.Multiline)]
     private static partial Regex GoImportsStrings();
 
     /// <summary>
@@ -136,7 +136,7 @@ public static partial class InputPatterns
     [GeneratedRegex(@"^(?<indent>\s*)(?:if\s*\(\s*)?fgets\(\s*(?<buffer>[A-Za-z_]\w*)\s*,.*\)\s*;\s*$")]
     private static partial Regex CFgetsLine();
 
-    [GeneratedRegex(@"^\s*#\s*include\s*<(?:string\.h|cstring)>", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[ \t]*#\s*include\s*<(?:string\.h|cstring)>", RegexOptions.Multiline)]
     private static partial Regex IncludesString();
 
     /// <summary>

@@ -66,23 +66,29 @@ public static partial class CLikeReviewPatterns
 
         for (var i = 0; i < masked.Count; i++)
         {
-            if (Regex.Match(masked[i], @"^(?<lead>\s*)(?<name>[A-Za-z_]\w*)\s*=\s*\k<name>\s*;\s*$") is not { Success: true } match) continue;
-            // Directly in a class's body, JavaScript's and TypeScript's TYPES = TYPES; is a field given what the name outside holds.
-            if (IsScript(source) && IsDirectlyInAClass(masked, i)) continue;
+            // Each statement on the line, so `int x = 4; x = x; print(x);` is read as the three it is.
+            foreach (var (start, statement) in CodeText.Statements(masked[i]))
+            {
+                if (Regex.Match(statement, @"^(?<lead>\s*)(?<name>[A-Za-z_]\w*)\s*=\s*\k<name>\s*;\s*$") is not { Success: true } match) continue;
+                // Directly in a class's body, JavaScript's and TypeScript's TYPES = TYPES; is a field given what the name outside holds.
+                if (IsScript(source) && IsDirectlyInAClass(masked, i)) continue;
 
-            var name = match.Groups["name"].Value;
-            var parameters = BraceBlocks.EnclosingParameters(masked, i);
-            var line = source.Lines[i];
+                var name = match.Groups["name"].Value;
+                var parameters = BraceBlocks.EnclosingParameters(masked, i);
+                var line = source.Lines[i];
+                var at = start + match.Groups["name"].Index;
+                var end = start + statement.TrimEnd().Length;
 
-            yield return new LogicFinding(id, i + 1,
-                $"`{name} = {name};` sets `{name}` to itself, so nothing changes" +
-                (parameters.Contains(name) ? $" - the parameter `{name}` hides the field of the same name, and the field is never set" : ""),
-                parameters.Contains(name)
-                    ? Replace(id, $"Set the field from the parameter: {self}{name} = {name};",
-                        $"Inside this method `{name}` means the parameter, which hides the field with the same name, so `{name} = {name};` copies " +
-                        $"the parameter onto itself. `{self}{name}` names the field, so `{self}{name} = {name};` stores the value where it was meant to go.",
-                        source, i + 1, $"{match.Groups["lead"].Value}{self}{name} = {name};{CodeText.SplitComment(line, Syntax.CLike).Tail}")
-                    : null);
+                yield return new LogicFinding(id, i + 1,
+                    $"`{name} = {name};` sets `{name}` to itself, so nothing changes" +
+                    (parameters.Contains(name) ? $" - the parameter `{name}` hides the field of the same name, and the field is never set" : ""),
+                    parameters.Contains(name)
+                        ? Replace(id, $"Set the field from the parameter: {self}{name} = {name};",
+                            $"Inside this method `{name}` means the parameter, which hides the field with the same name, so `{name} = {name};` copies " +
+                            $"the parameter onto itself. `{self}{name}` names the field, so `{self}{name} = {name};` stores the value where it was meant to go.",
+                            source, i + 1, $"{line[..at]}{self}{name} = {name};{line[end..]}")
+                        : null);
+            }
         }
     }
 
@@ -107,17 +113,24 @@ public static partial class CLikeReviewPatterns
     {
         for (var i = 0; i < masked.Count; i++)
         {
-            if (Regex.Match(masked[i], @"^(?<lead>\s*)(?<name>[A-Za-z_][\w.\[\]]*)\s*=\s*\k<name>\s*(?<op>\+\+|--)\s*;\s*$") is not { Success: true } match) continue;
+            // Each statement on the line, so `int n = 0; n = n++; print(n);` is read as the three it is.
+            foreach (var (start, statement) in CodeText.Statements(masked[i]))
+            {
+                if (Regex.Match(statement, @"^(?<lead>\s*)(?<name>[A-Za-z_][\w.\[\]]*)\s*=\s*\k<name>\s*(?<op>\+\+|--)\s*;\s*$") is not { Success: true } match) continue;
 
-            var name = match.Groups["name"].Value;
-            var op = match.Groups["op"].Value;
+                var name = match.Groups["name"].Value;
+                var op = match.Groups["op"].Value;
+                var line = source.Lines[i];
+                var at = start + match.Groups["name"].Index;
+                var end = start + statement.TrimEnd().Length;
 
-            yield return new LogicFinding(id, i + 1,
-                $"`{name} = {name}{op};` works out the old value, changes `{name}`, then stores the old value back - so `{name}` never changes",
-                Replace(id, $"Just change it: {name}{op};",
-                    $"`{name}{op}` gives back the value from before the change. Assigning that to `{name}` undoes the change it just made. `{name}{op};` " +
-                    "on its own is all that is needed.",
-                    source, i + 1, $"{match.Groups["lead"].Value}{name}{op};"));
+                yield return new LogicFinding(id, i + 1,
+                    $"`{name} = {name}{op};` works out the old value, changes `{name}`, then stores the old value back - so `{name}` never changes",
+                    Replace(id, $"Just change it: {name}{op};",
+                        $"`{name}{op}` gives back the value from before the change. Assigning that to `{name}` undoes the change it just made. `{name}{op};` " +
+                        "on its own is all that is needed.",
+                        source, i + 1, $"{line[..at]}{name}{op};{line[end..]}"));
+            }
         }
     }
 

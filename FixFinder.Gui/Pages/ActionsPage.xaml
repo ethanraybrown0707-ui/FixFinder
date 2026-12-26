@@ -4,13 +4,12 @@
              xmlns:pages="clr-namespace:FixFinder.Gui.Pages">
     <DockPanel>
         <StackPanel DockPanel.Dock="Top" Margin="0,0,0,18">
-            <TextBlock Text="Actions" Style="{StaticResource PageTitle}"/>
             <TextBlock Style="{StaticResource PageSubtitle}"
                        Text="What to do to the programs analysed, the action that gives most of the health score back first. Each action fixes every finding one rule made, and the findings shown to follow from them."/>
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
-            <ComboBox x:Name="ProjectFilter" AutomationProperties.AutomationId="ActionsProjectFilter" AutomationProperties.Name="Project"
+            <ComboBox x:Name="ProjectFilter" AutomationProperties.AutomationId="ActionsProjectFilter" AutomationProperties.Name="Program"
                       Width="190" Margin="0,0,10,0" SelectionChanged="Filter_Changed"/>
             <ComboBox x:Name="ImpactFilter" AutomationProperties.AutomationId="ActionsImpactFilter" AutomationProperties.Name="Impact"
                       Width="140" Margin="0,0,10,0" SelectionChanged="Filter_Changed">
@@ -48,7 +47,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock Grid.Column="0" Text="#" Style="{StaticResource ColumnHeader}"/>
                     <TextBlock Grid.Column="1" Text="Action" Style="{StaticResource ColumnHeader}"/>
-                    <TextBlock Grid.Column="2" Text="Project" Style="{StaticResource ColumnHeader}"/>
+                    <TextBlock Grid.Column="2" Text="Program" Style="{StaticResource ColumnHeader}"/>
                     <TextBlock Grid.Column="3" Text="Impact" Style="{StaticResource ColumnHeader}"
                                ToolTip="Its most severe finding: an error is high, a warning medium and a suggestion low."/>
                     <TextBlock Grid.Column="4" Text="Effort" Style="{StaticResource ColumnHeader}"

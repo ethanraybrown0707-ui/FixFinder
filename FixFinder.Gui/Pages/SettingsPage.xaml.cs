@@ -48,9 +48,6 @@ public partial class SettingsPage : UserControl
         _http = http;
         _stored = TokenStore.Load();
 
-        DepthBox.SelectedIndex = (int)preferences.Depth;
-        DepthSaidText.Text = CheckLimits.Said(preferences.Depth);
-        ModeBox.SelectedIndex = (int)preferences.Mode;
         AppearanceBox.SelectedIndex = (int)preferences.Appearance;
         WindowsRunUntilClosedBox.IsChecked = preferences.WindowsRunUntilClosed;
         RestoreLibrariesBox.SelectedIndex = (int)preferences.RestoreLibraries;
@@ -60,6 +57,7 @@ public partial class SettingsPage : UserControl
             foreach (var limit in TargetFactory.RunTimeLimitChoices)
                 RunTimeLimitBox.Items.Add(new ComboBoxItem { Content = TimeSaid(limit), Tag = limit });
         RunTimeLimitBox.SelectedIndex = Array.IndexOf(TargetFactory.RunTimeLimitChoices, preferences.RunTimeLimit);
+        ShowLargeFileBudget(preferences.LargeFiles);
 
         RestoreWarningText.Text = $"{LibraryRestore.ScriptsWarning} Python's are installed into the project's own environment - a .venv made beside " +
                                   "requirements.txt when it has none - npm's into node_modules, Go's into its module cache, and Dart's into pub's. " +
@@ -80,6 +78,106 @@ public partial class SettingsPage : UserControl
         _choicesReady = true;
     }
 
+    /// <summary>How many of a large file's checks may run at once: the choices, with this computer's default among them.</summary>
+    private static readonly int[] ChecksAtOnceChoices = [1, 2, 4, 8, 16];
+
+    /// <summary>How long one check of a large file may take, in seconds.</summary>
+    private static readonly int[] CheckTimeChoices = [15, 30, 60, 120, 300, 600];
+
+    /// <summary>The memory the checks may hold before more wait, in megabytes.</summary>
+    private static readonly int[] MemoryChoices = [512, 1024, 2048, 4096, 8192];
+
+    /// <summary>The work following paths may do, counted as the solver counts it.</summary>
+    private static readonly long[] SolverWorkChoices = [250_000, 1_000_000, 4_000_000, 16_000_000];
+
+    /// <summary>The sizes, in megabytes, a Java file can be read in parts from.</summary>
+    private static readonly int[] ReadInPartsFromChoices = [2, 4, 8, 16, 32, 64];
+
+    /// <summary>How many parts can be read at once.</summary>
+    private static readonly int[] PartsAtOnceChoices = [1, 2, 4, 8, 16];
+
+    /// <summary>How many lines a part can hold.</summary>
+    private static readonly int[] LinesPerPartChoices = [5_000, 10_000, 20_000, 50_000, 100_000];
+
+    /// <summary>Fills the large-file boxes with their choices - and the one saved, if it is not among them - and picks the one saved.</summary>
+    private void ShowLargeFileBudget(Core.Analysis.ResourceBudgets.LargeFileBudget budget)
+    {
+        static void Fill<T>(ComboBox box, IEnumerable<T> choices, T saved, Func<T, string> said) where T : struct, IComparable<T>
+        {
+            box.Items.Clear();
+            foreach (var choice in choices.Append(saved).Distinct().Order())
+                box.Items.Add(new ComboBoxItem { Content = said(choice), Tag = choice });
+            box.SelectedIndex = box.Items.Cast<ComboBoxItem>().ToList().FindIndex(item => item.Tag is T tagged && tagged.Equals(saved));
+        }
+
+        Fill(LargeFileChecksAtOnceBox, ChecksAtOnceChoices, budget.MaxConcurrentUnits, count => count == 1 ? "One at a time" : $"{count} at once");
+        Fill(LargeFileCheckTimeBox, CheckTimeChoices, budget.MaxUnitTimeSeconds, seconds => TimeSaid(TimeSpan.FromSeconds(seconds)));
+        Fill(LargeFileMemoryBox, MemoryChoices, budget.MaxAnalysisMemoryMB, megabytes => megabytes >= 1024 && megabytes % 1024 == 0 ? $"{megabytes / 1024} GB" : $"{megabytes} MB");
+        Fill(LargeFileSolverWorkBox, SolverWorkChoices, budget.MaxSolverWork,
+            work => work == Core.Analysis.Checks.PathFollowing.MostWorkPerProgram ? $"{work:N0} (the usual)" : work.ToString("N0"));
+        Fill(ReadInPartsFromBox, ReadInPartsFromChoices, budget.ReadInPartsFromMB, megabytes => $"{megabytes} MB");
+        Fill(PartsAtOnceBox, PartsAtOnceChoices, budget.PartsAtOnce, count => count == 1 ? "One at a time" : $"{count} at once");
+        Fill(LinesPerPartBox, LinesPerPartChoices, budget.LinesPerPart, lines => $"{lines:N0} lines");
+
+        PaceBox.Items.Clear();
+        foreach (var (pace, said) in PaceChoices) PaceBox.Items.Add(new ComboBoxItem { Content = said, Tag = pace });
+        PaceBox.SelectedIndex = Array.FindIndex(PaceChoices, choice => choice.Pace == budget.Profile);
+        ShowWhichPartsBoxesApply(budget.Profile);
+        LargeFileBudgetSaidText.Text = LargeFileBudgetSaid(budget);
+    }
+
+    /// <summary>The paces a file read in parts can be read at, each said as the box shows it.</summary>
+    private static readonly (Core.Analysis.ResourceBudgets.ResourceProfile Pace, string Said)[] PaceChoices =
+    [
+        (Core.Analysis.ResourceBudgets.ResourceProfile.Automatic, "Automatic - from the memory free"),
+        (Core.Analysis.ResourceBudgets.ResourceProfile.Eco, "Eco - one part at a time"),
+        (Core.Analysis.ResourceBudgets.ResourceProfile.Balanced, "Balanced - half the processors"),
+        (Core.Analysis.ResourceBudgets.ResourceProfile.Performance, "Performance - more memory"),
+        (Core.Analysis.ResourceBudgets.ResourceProfile.Custom, "Custom - the two below"),
+    ];
+
+    /// <summary>The parts at once and lines in a part are chosen only for the Custom pace; every other pace works them out.</summary>
+    private void ShowWhichPartsBoxesApply(Core.Analysis.ResourceBudgets.ResourceProfile pace)
+    {
+        var chosenHere = pace == Core.Analysis.ResourceBudgets.ResourceProfile.Custom;
+        PartsAtOnceBox.IsEnabled = chosenHere;
+        LinesPerPartBox.IsEnabled = chosenHere;
+    }
+
+    /// <summary>What the budget chosen means, with this computer's defaults beside it.</summary>
+    private static string LargeFileBudgetSaid(Core.Analysis.ResourceBudgets.LargeFileBudget budget)
+    {
+        var defaults = Core.Analysis.ResourceBudgets.LargeFileBudget.Default;
+        return $"On this computer the defaults are {defaults.MaxConcurrentUnits} at once, {TimeSaid(defaults.MostTimeEach)} each and {defaults.MaxAnalysisMemoryMB:N0} MB. " +
+               "The work following paths may do is counted in constraints handed to the solver, not timed, so the same file gets the same report on a slow computer and a fast one. " +
+               $"A Java file is read in parts from {defaults.ReadInPartsFromMB} MB here - the largest whose whole reading was measured to fit in half this computer's memory. " +
+               "Every pace reads every line with every check; they differ only in how many parts are read at once. " +
+               $"Read now, with the memory free at this moment, a file would be read {budget.PlanNow().Why}.";
+    }
+
+    /// <summary>For the next analysis; one already running keeps the budget it started with.</summary>
+    private void LargeFileBudget_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_choicesReady) return;
+        if ((LargeFileChecksAtOnceBox.SelectedItem as ComboBoxItem)?.Tag is not int atOnce ||
+            (LargeFileCheckTimeBox.SelectedItem as ComboBoxItem)?.Tag is not int seconds ||
+            (LargeFileMemoryBox.SelectedItem as ComboBoxItem)?.Tag is not int megabytes ||
+            (LargeFileSolverWorkBox.SelectedItem as ComboBoxItem)?.Tag is not long work ||
+            (ReadInPartsFromBox.SelectedItem as ComboBoxItem)?.Tag is not int partsFrom ||
+            (PartsAtOnceBox.SelectedItem as ComboBoxItem)?.Tag is not int partsAtOnce ||
+            (LinesPerPartBox.SelectedItem as ComboBoxItem)?.Tag is not int linesPerPart ||
+            (PaceBox.SelectedItem as ComboBoxItem)?.Tag is not Core.Analysis.ResourceBudgets.ResourceProfile pace) return;
+
+        _preferences.LargeFiles = new Core.Analysis.ResourceBudgets.LargeFileBudget
+        {
+            MaxConcurrentUnits = atOnce, MaxUnitTimeSeconds = seconds, MaxAnalysisMemoryMB = megabytes, MaxSolverWork = work,
+            ReadInPartsFromMB = partsFrom, PartsAtOnce = partsAtOnce, LinesPerPart = linesPerPart, Profile = pace,
+        }.WithinRanges();
+        ShowWhichPartsBoxesApply(pace);
+        LargeFileBudgetSaidText.Text = LargeFileBudgetSaid(_preferences.LargeFiles);
+        SaveChoice();
+    }
+
     /// <summary>"30 seconds", "1 minute", "5 minutes".</summary>
     private static string TimeSaid(TimeSpan limit) =>
         limit.TotalSeconds < 60 ? $"{limit.TotalSeconds:0} seconds" : limit.TotalMinutes == 1 ? "1 minute" : $"{limit.TotalMinutes:0} minutes";
@@ -89,23 +187,6 @@ public partial class SettingsPage : UserControl
     {
         _preferences.Save();
         PreferencesChanged?.Invoke();
-    }
-
-    private void Depth_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_choicesReady || DepthBox.SelectedIndex < 0) return;
-
-        _preferences.Depth = (CheckDepth)DepthBox.SelectedIndex;
-        DepthSaidText.Text = CheckLimits.Said(_preferences.Depth);
-        SaveChoice();
-    }
-
-    private void Mode_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (!_choicesReady || ModeBox.SelectedIndex < 0) return;
-
-        _preferences.Mode = (WorkingMode)ModeBox.SelectedIndex;
-        SaveChoice();
     }
 
     /// <summary>Repaints the whole application at once. Nothing is analysed again and no finding moves: the colours are all this touches.</summary>

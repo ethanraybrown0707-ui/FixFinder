@@ -1,0 +1,16 @@
+{
+  "id": "clean",
+  "title": "Correct programs in Python, JavaScript, Java, C# and C: every finding is a false positive",
+  "kind": "Clean",
+  "sources": [
+    { "file": "stats.py" },
+    { "file": "shapes.js" },
+    { "file": "Library.java" },
+    { "file": "Temperatures.cs" },
+    { "file": "vectors.c" }
+  ],
+  "expectNoDefects": true,
+  "depth": "Quick",
+  // Every finding on a program known to be correct is a false positive; the run of 2026-12-21 had none.
+  "gate": { "mostValidatedFalsePositives": 0 }
+}

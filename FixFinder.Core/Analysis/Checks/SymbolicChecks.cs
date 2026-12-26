@@ -22,15 +22,20 @@ public static class SymbolicChecks
         "analysis-division-by-zero", "analysis-null-used", "analysis-index-out-of-range", "analysis-empty-collection",
     };
 
+    /// <summary>Whether following paths settles what this check found - fails for the inputs found, or no path makes it fail.</summary>
+    public static bool CanSettle(string checkId) => Settled.Contains(checkId);
+
     /// <param name="following">What following paths has come to so far in this check of the program, to add this search to.</param>
     public static IEnumerable<AnalysisFinding> Refine(ControlFlowGraph graph, Evaluator evaluator, IReadOnlyList<AnalysisFinding> found, SourceText source,
         PathFollowing? following = null)
     {
         var report = new SymbolicExecutor(graph, evaluator.Language, evaluator.Locals ?? new HashSet<string>(), evaluator.Volatile, evaluator.DeclaredTypes)
         {
+            MostWork = following?.Share ?? SymbolicExecutor.MostWorkOfOneFunction,
             MayReturnNull = call => evaluator.CallReturns?.Invoke(call) is { MayBeNull: true },
             OwnTypes = evaluator.OwnTypes,
             Addresses = evaluator.Addresses,
+            LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
         }.Explore();
         following?.Add(report);
         var refined = new List<AnalysisFinding>();

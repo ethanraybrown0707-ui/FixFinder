@@ -2,7 +2,12 @@ namespace FixFinder.Core.Analysis.Frontends;
 
 /// <summary>
 /// Compiled once and run with the program's own JDK: parses each file with javac's public tree API and writes the trees
-/// as JSON. Every getter of a com.sun.source.tree interface becomes a field, so the dump follows javac exactly.
+/// as JSON. Every getter of a com.sun.source.tree interface becomes a field, so the dump follows javac exactly - except a
+/// node's place, written as one <c>"at":[line,column,endLine,endColumn]</c> rather than four named fields, as the four
+/// names were 12.8 MB of the 32 MB a 28,604-line part of a large file was written as. Each file's tree is written on a
+/// line of its own as it is parsed, never held whole first, so a file can be read one tree at a time; and the lines are
+/// written to a file of their own, moved to the name asked for only once every file is written, so a reader that ran out
+/// of memory part-way leaves no half-written file behind.
 /// </summary>
 internal static class JavaAstScript
 {
@@ -11,6 +16,7 @@ internal static class JavaAstScript
     public const string Source = """
         import com.sun.source.tree.*;
         import com.sun.source.util.*;
+        import java.io.*;
         import java.lang.reflect.Method;
         import java.nio.charset.StandardCharsets;
         import java.nio.file.*;
@@ -21,9 +27,9 @@ internal static class JavaAstScript
         public class FixFinderAst {
             private final CompilationUnitTree unit;
             private final SourcePositions positions;
-            private final StringBuilder json;
+            private final Writer json;
 
-            private FixFinderAst(CompilationUnitTree unit, SourcePositions positions, StringBuilder json) {
+            private FixFinderAst(CompilationUnitTree unit, SourcePositions positions, Writer json) {
                 this.unit = unit;
                 this.positions = positions;
                 this.json = json;
@@ -45,11 +51,13 @@ internal static class JavaAstScript
 
                 JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
                 StandardJavaFileManager fileManager = compiler.getStandardFileManager(null, null, StandardCharsets.UTF_8);
-                StringBuilder json = new StringBuilder("{\"files\":[");
+                Path finished = Paths.get(args[0]);
+                Path beingWritten = Paths.get(args[0] + ".partial");
 
+                try (Writer json = new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(beingWritten), StandardCharsets.UTF_8), 1 << 20)) {
                 for (int i = 0; i < files.size(); i++) {
-                    if (i > 0) json.append(',');
-                    json.append("{\"path\":").append(quote(files.get(i)));
+                    json.write("{\"path\":");
+                    json.write(quote(files.get(i)));
 
                     DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
                     JavacTask task = (JavacTask) compiler.getTask(null, fileManager, diagnostics, options, null,
@@ -62,57 +70,60 @@ internal static class JavaAstScript
                             problems.add("line " + diagnostic.getLineNumber() + ": " + diagnostic.getMessage(Locale.ENGLISH));
 
                     if (!problems.isEmpty()) {
-                        json.append(",\"problem\":").append(quote(String.join("; ", problems)));
+                        json.write(",\"problem\":");
+                        json.write(quote(String.join("; ", problems)));
                     } else {
                         for (CompilationUnitTree unit : units) {
-                            json.append(",\"tree\":");
+                            json.write(",\"tree\":");
                             new FixFinderAst(unit, Trees.instance(task).getSourcePositions(), json).write(unit);
                         }
                     }
-                    json.append('}');
+                    // A newline only ever ends a file's line: quote writes each one inside a name or text escaped.
+                    json.write("}\n");
+                }
                 }
 
-                json.append("]}");
-                Files.writeString(Paths.get(args[0]), json.toString(), StandardCharsets.UTF_8);
+                Files.move(beingWritten, finished, StandardCopyOption.REPLACE_EXISTING);
             }
 
-            private void write(Object value) {
-                if (value == null) { json.append("null"); return; }
+            private void write(Object value) throws IOException {
+                if (value == null) { json.write("null"); return; }
                 if (value instanceof Tree tree) { writeTree(tree); return; }
                 if (value instanceof Collection<?> items) {
-                    json.append('[');
+                    json.write('[');
                     boolean first = true;
                     for (Object item : items) {
-                        if (!first) json.append(',');
+                        if (!first) json.write(',');
                         first = false;
                         write(item);
                     }
-                    json.append(']');
+                    json.write(']');
                     return;
                 }
-                if (value instanceof Boolean || value instanceof Integer || value instanceof Long) { json.append(value); return; }
+                if (value instanceof Boolean || value instanceof Integer || value instanceof Long) { json.write(value.toString()); return; }
                 if (value instanceof Float || value instanceof Double) {
                     double number = ((Number) value).doubleValue();
-                    if (Double.isFinite(number)) json.append(number); else json.append(quote(value.toString()));
+                    json.write(Double.isFinite(number) ? Double.toString(number) : quote(value.toString()));
                     return;
                 }
-                if (value instanceof Character character) { json.append("{\"char\":").append((int) character.charValue()).append('}'); return; }
-                if (value instanceof Name || value instanceof String || value instanceof Enum<?>) { json.append(quote(value.toString())); return; }
-                json.append(quote(value.toString()));
+                if (value instanceof Character character) { json.write("{\"char\":" + (int) character.charValue() + "}"); return; }
+                if (value instanceof Name || value instanceof String || value instanceof Enum<?>) { json.write(quote(value.toString())); return; }
+                json.write(quote(value.toString()));
             }
 
-            private void writeTree(Tree tree) {
-                json.append("{\"kind\":").append(quote(tree.getKind().name()));
+            private void writeTree(Tree tree) throws IOException {
+                json.write("{\"kind\":");
+                json.write(quote(tree.getKind().name()));
 
+                // Where it is: line and column of its start, then of its end, 0 for either javac does not know.
                 long start = positions.getStartPosition(unit, tree);
                 long end = positions.getEndPosition(unit, tree);
                 LineMap lines = unit.getLineMap();
-                if (start >= 0) {
-                    json.append(",\"line\":").append(lines.getLineNumber(start)).append(",\"column\":").append(lines.getColumnNumber(start) - 1);
-                }
-                if (end >= 0) {
-                    json.append(",\"endLine\":").append(lines.getLineNumber(end)).append(",\"endColumn\":").append(lines.getColumnNumber(end) - 1);
-                }
+                json.write(",\"at\":[");
+                json.write(start >= 0 ? lines.getLineNumber(start) + "," + (lines.getColumnNumber(start) - 1) : "0,0");
+                json.write(',');
+                json.write(end >= 0 ? lines.getLineNumber(end) + "," + (lines.getColumnNumber(end) - 1) : "0,0");
+                json.write(']');
 
                 Set<String> seen = new HashSet<>();
                 for (Class<?> type : interfacesOf(tree.getClass())) {
@@ -128,12 +139,14 @@ internal static class JavaAstScript
 
                         Object value;
                         try { value = method.invoke(tree); } catch (Exception ignored) { continue; }
-                        json.append(',').append(quote(field)).append(':');
+                        json.write(',');
+                        json.write(quote(field));
+                        json.write(':');
                         write(value);
                     }
                 }
 
-                json.append('}');
+                json.write('}');
             }
 
             private static List<Class<?>> interfacesOf(Class<?> type) {

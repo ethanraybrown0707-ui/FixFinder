@@ -260,12 +260,16 @@ public static class CompileCheck
     internal static string? KeyFor(TargetSpec spec, string folder, string original, byte[] content)
     {
         var extension = Path.GetExtension(original).ToLowerInvariant();
-        var directives = Encoding.UTF8.GetString(content).Split('\n')
+
+        // The lines that start with # - C#'s #: directives, C's #include - read only for a language that has them: a Java
+        // file of a million lines would otherwise be turned into a text and a million lines again for each change compiled.
+        List<string>? directivesRead = null;
+        List<string> Directives() => directivesRead ??= Encoding.UTF8.GetString(content).Split('\n')
             .Select(line => line.TrimStart())
             .Where(line => line.StartsWith('#'))
             .ToList();
 
-        if (extension == ".cs" && directives.Any(line => line.StartsWith("#:", StringComparison.Ordinal)))
+        if (extension == ".cs" && Directives().Any(line => line.StartsWith("#:", StringComparison.Ordinal)))
             return null;
 
         if (extension == ".cs" && ProgramLayout.CSharpProject(original) is not null) return null;
@@ -286,7 +290,7 @@ public static class CompileCheck
         if (extension is ".java" or ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".go" or ".h" or ".hpp" or ".hh" or ".hxx" or ".scala" or ".sc" or ".ml" or ".rs" or
             ".f90" or ".f95" or ".f03" or ".f08" or ".erl")
         {
-            if (extension != ".java" && directives.Any(line => line.Contains("..", StringComparison.Ordinal)))
+            if (extension != ".java" && Directives().Any(line => line.Contains("..", StringComparison.Ordinal)))
                 return null;
 
             foreach (var around in FoldersReadFrom(original, extension))
@@ -365,7 +369,7 @@ public static class CompileCheck
         return [first, .. registry.Others(first, lines)];
     }
 
-    private static TargetSpec? SpecFor(string copy, string original, string folder, string? python)
+    internal static TargetSpec? SpecFor(string copy, string original, string folder, string? python)
     {
         var originalFolder = Path.GetDirectoryName(original)!;
 

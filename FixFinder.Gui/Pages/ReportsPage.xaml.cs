@@ -38,6 +38,9 @@ public partial class ReportsPage : UserControl
 
     public event Action<ReportFormat>? ExportRequested;
 
+    /// <summary>The report open asked for as plain text, on the clipboard.</summary>
+    public event Action? CopyRequested;
+
     public event Action? ExportHistoryRequested;
 
     /// <summary>
@@ -74,9 +77,9 @@ public partial class ReportsPage : UserControl
     public void ShowReportOpen(string? reportOpen)
     {
         ReportOpenText.Text = reportOpen is null
-            ? "No report is open: analyse a program on the overview, or open one analysed in this session, and its report is the one saved."
+            ? "No report is open: analyse a program in Analyse, or open one analysed in this session, and its report is the one saved."
             : $"The report open: {reportOpen}.";
-        ExportWebPageButton.IsEnabled = ExportPdfButton.IsEnabled = ExportJsonButton.IsEnabled = reportOpen is not null;
+        ExportWebPageButton.IsEnabled = ExportPdfButton.IsEnabled = ExportJsonButton.IsEnabled = CopyReportButton.IsEnabled = reportOpen is not null;
     }
 
     private void CompareProject_Changed(object sender, SelectionChangedEventArgs e)
@@ -152,4 +155,20 @@ public partial class ReportsPage : UserControl
     }
 
     private void ExportHistory_Click(object sender, RoutedEventArgs e) => ExportHistoryRequested?.Invoke();
+
+    private void CopyReport_Click(object sender, RoutedEventArgs e) => CopyRequested?.Invoke();
+
+    /// <summary>Says on the Copy button, for a moment, that the report is on the clipboard.</summary>
+    public void SayCopied()
+    {
+        var shownBefore = CopyReportButton.Content;
+        CopyReportButton.Content = "Copied";
+        var showingCopied = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+        showingCopied.Tick += (_, _) =>
+        {
+            CopyReportButton.Content = shownBefore;
+            showingCopied.Stop();
+        };
+        showingCopied.Start();
+    }
 }

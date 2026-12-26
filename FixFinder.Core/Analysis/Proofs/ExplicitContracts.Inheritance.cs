@@ -123,7 +123,7 @@ public sealed partial class ExplicitContracts
         if (!seen.Add(type.Name)) return false;
         var lines = source.Lines(type.Span.File);
         var fileText = string.Join('\n', lines);
-        var importsDbc = System.Text.RegularExpressions.Regex.IsMatch(fileText, @"^\s*from\s+icontract\s+import\b[^\n]*\bDBC\b", System.Text.RegularExpressions.RegexOptions.Multiline);
+        var importsDbc = System.Text.RegularExpressions.Regex.IsMatch(fileText, @"^[ \t]*from\s+icontract\s+import\b[^\n]*\bDBC\b", System.Text.RegularExpressions.RegexOptions.Multiline);
         var classLine = type.Span.Line >= 1 && type.Span.Line <= lines.Count ? lines[type.Span.Line - 1] : "";
 
         if (type.Bases.Contains("DBC") && (importsDbc || classLine.Contains("icontract.DBC", StringComparison.Ordinal))) return true;

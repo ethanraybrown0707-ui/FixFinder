@@ -1,0 +1,33 @@
+{
+  "id": "java-mega-150k",
+  "title": "150,000-line Java stress test with 150 seeded mistakes",
+  "kind": "Synthetic",
+  "sources": [
+    {
+      "file": "AxiomMegaStressTest.java",
+      "suppliedAs": "Download AxiomMegaStressTest.java",
+      "why": "Java needs a public class in a file of its own name, and the class is AxiomMegaStressTest"
+    }
+  ],
+  "answerKey": "answer-key.csv",
+  "answerKeyFile": "AxiomMegaStressTest.java",
+  "lineTolerance": 2,
+  "depth": "Standard",
+  "families": [
+    { "defect": "division by zero", "class": "Provable", "category": "Arithmetic", "acceptedRules": [ "analysis-division-by-zero" ] },
+    { "defect": "array out of bounds", "class": "Provable", "category": "Arrays", "acceptedRules": [ "analysis-index-out-of-range", "logic-off-by-one-length", "logic-loop-steps-over-end" ] },
+    { "defect": "null dereference", "class": "Provable", "category": "Objects", "acceptedRules": [ "analysis-null-used" ] },
+    { "defect": "negative array size", "class": "Provable", "category": "Arrays", "acceptedRules": [] },
+    { "defect": "invalid parse", "class": "Provable", "category": "Parsing", "acceptedRules": [ "analysis-not-a-number" ] },
+    { "defect": "incorrect accumulator", "class": "Heuristic", "category": "Loops", "acceptedRules": [ "analysis-total-replaced-each-time" ] },
+    { "defect": "wrong comparison", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "analysis-never-true", "analysis-always-true" ] },
+    { "defect": "integer division precision", "class": "Heuristic", "category": "Arithmetic", "acceptedRules": [ "logic-integer-division", "logic-cast-divided-as-whole-number", "logic-java-round-divided-as-whole-number" ] },
+    { "defect": "binary search off by one", "class": "ContractDependent", "category": "Arrays", "acceptedRules": [ "logic-binary-search", "logic-java-binary-search", "analysis-index-out-of-range" ] },
+    { "defect": "incorrect sort order", "class": "ContractDependent", "category": "Sorting", "acceptedRules": [] },
+    { "defect": "discarded string result", "class": "Heuristic", "category": "Strings", "acceptedRules": [ "logic-result-discarded" ] },
+    { "defect": "string reference equality", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "logic-java-string-equals" ] },
+    { "defect": "incorrect boolean operator", "class": "Heuristic", "category": "Comparisons", "acceptedRules": [ "analysis-always-true" ] },
+    { "defect": "wrong index in nested loop", "class": "ContractDependent", "category": "Arrays", "acceptedRules": [] },
+    { "defect": "wrong min max selection", "class": "ContractDependent", "category": "Loops", "acceptedRules": [] }
+  ]
+}

@@ -2,21 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <UserControl.Resources>
-        <!-- A setting's name, on the left of its row. -->
-        <Style x:Key="SettingName" TargetType="TextBlock">
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="FontSize" Value="13"/>
-            <Setter Property="Margin" Value="0,0,16,0"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-        </Style>
-        <Style x:Key="SettingRow" TargetType="DockPanel">
-            <Setter Property="Margin" Value="0,0,0,10"/>
-            <Setter Property="LastChildFill" Value="True"/>
-        </Style>
-        <Style x:Key="SettingChoice" TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="Width" Value="210"/>
-            <Setter Property="DockPanel.Dock" Value="Right"/>
-        </Style>
         <Style TargetType="PasswordBox">
             <Setter Property="BorderBrush" Value="{DynamicResource ControlBorderBrush}"/>
             <Setter Property="Padding" Value="6,4"/>
@@ -25,12 +10,6 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel>
-            <StackPanel Margin="0,0,0,18">
-                <TextBlock Text="Settings" Style="{StaticResource PageTitle}"/>
-                <TextBlock Style="{StaticResource PageSubtitle}"
-                           Text="How Axiom analyses, what it keeps, how it looks, and the keys it searches online with. Each choice is saved as it is made."/>
-            </StackPanel>
-
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition/>
@@ -47,27 +26,8 @@
                     <StackPanel>
                         <TextBlock Text="Analysis" Style="{StaticResource SectionTitle}" Margin="0,0,0,12"/>
 
-                        <DockPanel Style="{StaticResource SettingRow}">
-                            <ComboBox x:Name="DepthBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="DefaultDepthBox"
-                                      AutomationProperties.Name="Default analysis mode" SelectionChanged="Depth_Changed">
-                                <ComboBoxItem Content="Quick"/>
-                                <ComboBoxItem Content="Standard"/>
-                                <ComboBoxItem Content="Deep"/>
-                            </ComboBox>
-                            <TextBlock Text="Default analysis mode" Style="{StaticResource SettingName}"/>
-                        </DockPanel>
-                        <TextBlock x:Name="DepthSaidText" Style="{StaticResource Hint}" Margin="0,-4,0,12" AutomationProperties.AutomationId="DefaultDepthSaidText"/>
-
-                        <DockPanel Style="{StaticResource SettingRow}">
-                            <ComboBox x:Name="ModeBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="CorrectedCodeBox"
-                                      AutomationProperties.Name="When corrected code is shown" SelectionChanged="Mode_Changed">
-                                <ComboBoxItem Content="After I have tried (Learn)"/>
-                                <ComboBoxItem Content="Straight away (Fix)"/>
-                            </ComboBox>
-                            <TextBlock Text="Corrected code" Style="{StaticResource SettingName}"/>
-                        </DockPanel>
-                        <TextBlock Style="{StaticResource Hint}" Margin="0,-4,0,12"
-                                   Text="Learn keeps each finding's corrected code behind a button, so the fix can be worked out first; Fix shows it straight away. The explanations are the same in both."/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,12" AutomationProperties.AutomationId="ChosenElsewhereText"
+                                   Text="How deep an analysis goes - Quick, Standard or Deep - is chosen in Analyse, and whether corrected code is shown straight away (Fix) or after you have tried (Learn) in Fix Studio. Both are kept for next time."/>
 
                         <DockPanel Style="{StaticResource SettingRow}">
                             <ComboBox x:Name="RunTimeLimitBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="RunTimeLimitBox"
@@ -95,7 +55,60 @@
                             </ComboBox>
                             <TextBlock Text="Libraries a project names that are not here" Style="{StaticResource SettingName}"/>
                         </DockPanel>
-                        <TextBlock x:Name="RestoreWarningText" Style="{StaticResource Hint}" Margin="0,-4,0,0" AutomationProperties.AutomationId="RestoreWarningText"/>
+                        <TextBlock x:Name="RestoreWarningText" Style="{StaticResource Hint}" Margin="0,-4,0,12" AutomationProperties.AutomationId="RestoreWarningText"/>
+
+                        <TextBlock Text="Large files" Style="{StaticResource SettingName}" FontWeight="SemiBold" Margin="0,4,0,4"/>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                                   Text="A file of 2 MB or more is read whole like any other. Its logic checks run a few at a time, each given a time of its own, and the report says which ran out of it and how many of its functions were followed. A Java file from the size below on - and any past 64 MB - is read in parts: every line of it, a part at a time, each cut between two members so no method is split, at the file's own line numbers, with what the parts cannot show said in the report."/>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="LargeFileChecksAtOnceBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="LargeFileChecksAtOnceBox"
+                                      AutomationProperties.Name="Large-file checks run at once" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Checks run at once" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="LargeFileCheckTimeBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="LargeFileCheckTimeBox"
+                                      AutomationProperties.Name="Time each large-file check is given" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Time each check is given" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="LargeFileMemoryBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="LargeFileMemoryBox"
+                                      AutomationProperties.Name="Memory the checks may hold" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Memory before more checks wait" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="LargeFileSolverWorkBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="LargeFileSolverWorkBox"
+                                      AutomationProperties.Name="Work following paths may do" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Work following paths may do" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="ReadInPartsFromBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="ReadInPartsFromBox"
+                                      AutomationProperties.Name="Size a Java file is read in parts from" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Read a Java file in parts from" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="PaceBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="PaceBox"
+                                      AutomationProperties.Name="How a file read in parts is paced" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Pace of reading in parts" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="PartsAtOnceBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="PartsAtOnceBox"
+                                      AutomationProperties.Name="Parts read at once" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Parts read at once" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="LinesPerPartBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="LinesPerPartBox"
+                                      AutomationProperties.Name="Lines in each part" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Lines in each part" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+                        <TextBlock x:Name="LargeFileBudgetSaidText" Style="{StaticResource Hint}" Margin="0,-4,0,0" AutomationProperties.AutomationId="LargeFileBudgetSaidText"/>
                     </StackPanel>
                 </Border>
 

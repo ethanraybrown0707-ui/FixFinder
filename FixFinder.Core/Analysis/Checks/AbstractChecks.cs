@@ -31,15 +31,19 @@ public static partial class AbstractChecks
     /// The contracts the program declares explicitly - icontract, deal, JML, Code Contracts - whose requirements every call is
     /// checked against too; read from the program when not given.
     /// </param>
+    /// <param name="elsewhere">
+    /// For a program that is a part of a file read in parts, the static methods written in its other parts: what the part's
+    /// own give back is offered to them, the calls to theirs are asked for, and what theirs give back is used where known.
+    /// </param>
     public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null, PathFollowing? following = null,
-        Proofs.ExplicitContracts? declared = null)
+        Proofs.ExplicitContracts? declared = null, MethodsElsewhere? elsewhere = null)
     {
         var findings = new List<AnalysisFinding>();
         var keys = cache is null ? null : AnalysisCache.KeysFor(program, source);
-        var checking = System.Diagnostics.Stopwatch.StartNew();
         following ??= new PathFollowing();
         var targets = new CallTargets(program);
         var effects = new Effects(program, targets);
+        var leftAlone = new ArgumentsLeftAlone(program, targets);
         var ownTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal);
         var summaries = new Dictionary<IrFunction, AbstractValue>(ReferenceEqualityComparer.Instance);
         var promises = new Dictionary<IrFunction, Promise>(ReferenceEqualityComparer.Instance);
@@ -69,9 +73,10 @@ public static partial class AbstractChecks
                 DeclaredTypes = DeclaredTypes(function),
                 OwnTypes = ownTypes,
                 References = References.Of(function, program.Language),
-                CallReturns = call => targets.Resolve(call, function, locals) is { Overridable: false } target && summaries.TryGetValue(target.Function, out var returned)
-                    ? returned
-                    : null,
+                CallReturns = call => targets.Resolve(call, function, locals) is { } target
+                    ? !target.Overridable && summaries.TryGetValue(target.Function, out var returned) ? returned : null
+                    : elsewhere is null ? null : GivenElsewhere(call, function, locals),
+                LeavesArgumentAlone = (call, position) => leftAlone.LeavesAlone(call, position, function, locals),
             };
             return (Function: function, Evaluator: evaluator, Graph: CfgBuilder.Build(function));
         }).ToList();
@@ -95,24 +100,61 @@ public static partial class AbstractChecks
             if (!changed) break;
         }
 
+        // What each static method gives back, offered to the other parts of a file read in parts when it says more than the
+        // method's declared type does - which a call to code not read is taken to give anyway.
+        if (elsewhere?.Offered is { } offer)
+        {
+            foreach (var (function, evaluator, _) in functions)
+            {
+                if (function is not { IsStatic: true, Owner: { } owner } || function.EnclosedBy is not (null or IrFunction.ModuleBody)) continue;
+                if (!summaries.TryGetValue(function, out var gives) || gives == evaluator.FromType(function.ReturnType)) continue;
+                offer(MethodsElsewhere.KeyOf(owner, function.Name, function.Parameters.Count), gives);
+            }
+        }
+
+        // A call to a method the program does not hold, which another part may: asked for, and what it gives back used when known.
+        AbstractValue? GivenElsewhere(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
+        {
+            if (targets.ElsewhereKey(call, caller, callerLocals) is not { } key) return null;
+            elsewhere!.Asked?.Invoke(key);
+            return elsewhere.Gives(key);
+        }
+
         var (reused, analysed) = (0, 0);
         following.Functions = functions.Count;
 
+        // First every function is read on its own, by abstract interpretation and the checks of one function - work that
+        // grows with the code and has no limit - and only then are paths followed, function by function, while the solver's
+        // work lasts: those with a mistake to settle first, then those with a step that can fail - a division, a call, a
+        // look-up - and those with neither last. When the work does not run out, as in any course program, every function is
+        // followed whatever the order; when it does, as in a file of thousands of functions, it is spent where it can settle
+        // something rather than on whichever functions come first.
+        var toFollow = new List<(IrFunction Function, Evaluator Evaluator, ControlFlowGraph Graph, List<AnalysisFinding>? Local, IReadOnlyList<AnalysisFinding>? Kept)>();
         foreach (var (function, evaluator, graph) in functions)
         {
-            var canRefine = following.CanFollow(checking.Elapsed);
-            if (keys is not null && cache!.TryGet(keys[function], canRefine, out var before, out var refinedBefore))
+            following.ThrowIfStopped();
+            if (keys is not null && cache!.TryGet(keys[function], canRefine: true, out var before, out _))
             {
                 findings.AddRange(before);
-                if (!refinedBefore) following.NotFollowed(checking.Elapsed);
+                following.FollowedBefore++;
                 reused++;
                 continue;
             }
 
-            if (!canRefine) following.NotFollowed(checking.Elapsed);
+            // Findings kept from a check that could not follow this function's paths are used again unless its paths can be
+            // followed now; working them out again would give the same.
+            if (keys is not null && cache!.TryGet(keys[function], canRefine: false, out var keptUnfollowed, out _))
+            {
+                toFollow.Add((function, evaluator, graph, null, keptUnfollowed));
+                continue;
+            }
 
+            toFollow.Add((function, evaluator, graph, LocalFindings(function, evaluator, graph), null));
+        }
+
+        List<AnalysisFinding> LocalFindings(IrFunction function, Evaluator evaluator, ControlFlowGraph graph)
+        {
             var fixpoint = Fixpoint.Run(graph, evaluator, StartOf(function, evaluator));
-
             var local = new List<AnalysisFinding>();
             new FunctionChecks(graph, fixpoint, evaluator, source, local, targets, effects, ContractsOf)
             {
@@ -120,15 +162,90 @@ public static partial class AbstractChecks
                 FollowedThoughDecorated = declared.OnlyContractDecorators,
                 Openers = openers,
             }.Run();
+            return local;
+        }
 
-            var refined = canRefine ? SymbolicChecks.Refine(graph, evaluator, local, source, following) : local;
-            var uncaught = CaughtFailures.Uncaught(refined, function, program, evaluator.DeclaredTypes).ToList();
+        // The work is shared out in two turns. In the first, each function that could settle something, in the order above,
+        // may do an equal share of the work left among those still to be followed - so a function whose paths branch without
+        // end stops at its share rather than taking the work every function after it needed, and a search needing less
+        // leaves the rest to those after it. In the second, each function its share stopped is followed again from the
+        // start, with all the work left up to what one function's search may do, while that is more than it had. The
+        // functions that can settle nothing are followed last, each with what one function's search may do, as before.
+        var ordered = toFollow.OrderBy(each => FollowingOrder(each.Function, each.Local ?? each.Kept!)).ToList();
+        var settles = ordered.Select(each => FollowingCanSettle(each.Function, each.Local ?? each.Kept!)).ToList();
+        following.StartFollowing(settles.Count(couldSettle => couldSettle));
+        var read = new List<AnalysisFinding>?[ordered.Count];
+        var refined = new IReadOnlyList<AnalysisFinding>?[ordered.Count];
+        var followed = new bool[ordered.Count];
+        var stoppedForShare = new bool[ordered.Count];
+        var firstShare = new long[ordered.Count];
+        var stillToFollow = following.CouldSettle;
 
+        void FirstTurn(int at)
+        {
+            following.ThrowIfStopped();
+            var (function, evaluator, graph, local, kept) = ordered[at];
+            var canRefine = following.CanFollow();
+            if (!canRefine) following.NotFollowed();
+            if (!canRefine && kept is not null) return;
+
+            read[at] = local ?? LocalFindings(function, evaluator, graph);
+            if (!canRefine) return;
+
+            firstShare[at] = settles[at] ? following.ShareAmong(stillToFollow--) : following.WholeSearch();
+            refined[at] = SymbolicChecks.Refine(graph, evaluator, read[at]!, source, following).ToList();
+            following.Followed(FollowingCanSettle(function, read[at]!));
+            followed[at] = true;
+            stoppedForShare[at] = following.LastStoppedForShare;
+        }
+
+        for (var at = 0; at < ordered.Count; at++)
+            if (settles[at]) FirstTurn(at);
+
+        // Following a function again with no more work than it had would only follow the same paths again.
+        var secondTurnsOutOfTime = 0;
+        for (var at = 0; at < ordered.Count; at++)
+        {
+            if (!stoppedForShare[at]) continue;
+            if (!following.CanFollow())
+            {
+                if (following.Work < following.MostWork) secondTurnsOutOfTime = stoppedForShare.Skip(at).Count(stopped => stopped);
+                break;
+            }
+
+            if (following.WorkLeftForOneSearch <= firstShare[at]) continue;
+            following.ThrowIfStopped();
+            var (_, evaluator, graph, _, _) = ordered[at];
+            following.Rest();
+            refined[at] = SymbolicChecks.Refine(graph, evaluator, read[at]!, source, following).ToList();
+            stoppedForShare[at] = following.LastStoppedForShare;
+        }
+
+        following.StoppedAtShareForTime = secondTurnsOutOfTime;
+        following.StoppedAtShareForWork = stoppedForShare.Count(stopped => stopped) - secondTurnsOutOfTime;
+
+        for (var at = 0; at < ordered.Count; at++)
+            if (!settles[at]) FirstTurn(at);
+
+        following.EndSharing();
+
+        for (var at = 0; at < ordered.Count; at++)
+        {
+            var (function, evaluator, graph, _, kept) = ordered[at];
+            if (read[at] is null)
+            {
+                findings.AddRange(kept!);
+                reused++;
+                continue;
+            }
+
+            var uncaught = CaughtFailures.Uncaught(refined[at] ?? read[at]!, function, program, evaluator.DeclaredTypes).ToList();
             var found = WithSlices(graph, uncaught).Select(finding => finding with { Function = function.FullName }).ToList();
             findings.AddRange(found);
             analysed++;
 
-            if (keys is not null) cache!.Store(keys[function], found, refined: canRefine);
+            // One its share of the work stopped is kept as not followed, so a later check with work to spare follows it again.
+            if (keys is not null) cache!.Store(keys[function], found, refined: followed[at] && !stoppedForShare[at]);
         }
 
         cache?.Finished(reused, analysed);
@@ -170,6 +287,30 @@ public static partial class AbstractChecks
             .OrderBy(f => f.Span.File).ThenBy(f => f.Span.Line)
             .ToList();
     }
+
+    /// <summary>
+    /// The order functions' paths are followed in: 0 for one with a mistake following its paths can settle - a division,
+    /// a missing value, a look-up past the end or an empty list it may have - 1 for one with a step that can fail, 2 for one
+    /// with neither, whose paths can settle nothing; each in the order the program has them.
+    /// </summary>
+    private static int FollowingOrder(IrFunction function, IReadOnlyList<AnalysisFinding> found) =>
+        found.Any(finding => SymbolicChecks.CanSettle(finding.CheckId)) ? 0 : MayFailSomewhere(function) ? 1 : 2;
+
+    /// <summary>Whether following a function's paths could settle or find anything: it has a mistake to settle or a step that can fail.</summary>
+    private static bool FollowingCanSettle(IrFunction function, IReadOnlyList<AnalysisFinding> found) => FollowingOrder(function, found) < 2;
+
+    /// <summary>
+    /// Whether a function has a step that can fail whatever its values: a division or remainder, a look-up by index or key,
+    /// a member of something that may be missing, a call, or a missing value written out.
+    /// </summary>
+    private static bool MayFailSomewhere(IrFunction function) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).Any(expression => expression switch
+        {
+            Binary { Operator: BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo } => true,
+            ElementAccess or Member or Call or NewObject => true,
+            Literal { Kind: LiteralKind.Null } => true,
+            _ => false,
+        });
 
     /// <summary>How many calls to one function are followed into it before its division is left as found; more is not a course program's.</summary>
     private const int MostCallsFollowed = 20;
@@ -217,6 +358,7 @@ public static partial class AbstractChecks
                 Escaping = Scopes.Escaping(function, changingNothing),
                 Locals = evaluator.Locals,
                 CallReturns = evaluator.CallReturns,
+                LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
                 DeclaredTypes = evaluator.DeclaredTypes,
                 OwnTypes = evaluator.OwnTypes,
                 References = evaluator.References,
@@ -464,6 +606,19 @@ public static partial class AbstractChecks
     {
         private readonly Dictionary<SourceSpan, (bool CanBeTrue, bool CanBeFalse, BasicBlock Block, Branch Branch)> _conditions = [];
 
+        /// <summary>What each test of a choice written with ?: - or Python's a if test else b - was found able to be, by its test's span.</summary>
+        private readonly Dictionary<SourceSpan, (bool CanBeTrue, bool CanBeFalse, Conditional Choice)> _choices = [];
+
+        /// <summary>
+        /// Each test written as a value - given back, stored or passed on - that AnswerForEveryValue can work out, by its span,
+        /// with whether every name it reads held only whole numbers, or for a name tested alone only true or false, wherever the
+        /// test was reached.
+        /// </summary>
+        private readonly Dictionary<SourceSpan, (Expr Test, bool NamesFit)> _testsWrittenAsValues = [];
+
+        /// <summary>The spans of the tests written as values said to give one answer for every value their names can have.</summary>
+        private readonly HashSet<SourceSpan> _testsSaidAnswerForEveryValue = [];
+
         /// <summary>
         /// For each condition, the promise of one of the program's own functions that alone decides it, said - null where some
         /// way to the condition is not decided by one.
@@ -518,6 +673,8 @@ public static partial class AbstractChecks
                 foreach (var instruction in block.Instructions)
                 {
                     before.TryAdd(instruction.Span, state);
+                    if (instruction switch { AssignInstruction assign => assign.Value, EvaluateInstruction evaluate => evaluate.Value, _ => null } is { } value)
+                        RecordTestsWrittenAsValues(value, state);
                     foreach (var expression in ExpressionsOf(instruction)) Inspect(expression, state);
                     state = evaluator.Apply(state, instruction);
                     if (!state.IsReachable) break;
@@ -532,6 +689,7 @@ public static partial class AbstractChecks
                         RecordCondition(block, branch, state);
                         break;
                     case Leave { Value: { } returned }:
+                        RecordTestsWrittenAsValues(returned, state);
                         Inspect(returned, state);
                         CheckReturnHint(returned, state);
                         break;
@@ -634,6 +792,7 @@ public static partial class AbstractChecks
                     return;
 
                 case Conditional choice:
+                    RecordChoice(choice, state);
                     Inspect(choice.Test, state);
                     Inspect(choice.WhenTrue, evaluator.Assume(state, choice.Test, true));
                     Inspect(choice.WhenFalse, evaluator.Assume(state, choice.Test, false));
@@ -1287,6 +1446,21 @@ public static partial class AbstractChecks
                     Severity.Error, Confidence.Certain);
         }
 
+        /// <summary>
+        /// What a choice's test can be here, kept as a branch's condition is. A choice Axiom writes itself for ?? or ?. -
+        /// x != null ? x : y - tests nothing the code wrote, and is left out: its test is given the choice's own span.
+        /// </summary>
+        private void RecordChoice(Conditional choice, AbstractState state)
+        {
+            if (!state.IsReachable || ReferenceEquals(choice.Test.Span, choice.Span)) return;
+
+            var canBeTrue = evaluator.Assume(state, choice.Test, true).IsReachable;
+            var canBeFalse = evaluator.Assume(state, choice.Test, false).IsReachable;
+            _choices[choice.Test.Span] = _choices.TryGetValue(choice.Test.Span, out var seen)
+                ? (seen.CanBeTrue || canBeTrue, seen.CanBeFalse || canBeFalse, seen.Choice)
+                : (canBeTrue, canBeFalse, choice);
+        }
+
         private void RecordCondition(BasicBlock block, Branch branch, AbstractState state)
         {
             var canBeTrue = evaluator.Assume(state, branch.Condition, true).IsReachable;
@@ -1368,12 +1542,75 @@ public static partial class AbstractChecks
             return bound || IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<AssignValue>().Any(assigned => IrWalk.Binds(assigned.Target, name));
         }
 
+        /// <summary>
+        /// Keeps each test written as a value that AnswerForEveryValue can work out, with whether its names fit here. A choice's
+        /// test is left to RecordChoice, and an if's or a loop's condition is a branch of its own, so neither is kept here.
+        /// </summary>
+        private void RecordTestsWrittenAsValues(Expr expression, AbstractState state)
+        {
+            switch (expression)
+            {
+                case Conditional choice:
+                    RecordTestsWrittenAsValues(choice.WhenTrue, state);
+                    RecordTestsWrittenAsValues(choice.WhenFalse, state);
+                    return;
+
+                case Binary { Operator: BinaryOperator.And or BinaryOperator.Or or BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less
+                        or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual }
+                    or Unary { Operator: UnaryOperator.Not } when AnswerForEveryValue.NamesRead(expression) is { } read:
+                    var (numbers, truthValues) = read;
+                    // A whole number cannot be NaN, nor change between two reads of one test unless something else changes it.
+                    var fit = numbers.Concat(truthValues).All(name => !evaluator.Volatile.Contains(name) && !Switches.Contains(name) &&
+                                                                      !IsConstantName(name)) &&
+                              numbers.All(name => state[name].IsOnly(ValueKind.Integer | ValueKind.Boolean)) &&
+                              truthValues.All(name => state[name].IsOnly(ValueKind.Boolean));
+                    _testsWrittenAsValues[expression.Span] = _testsWrittenAsValues.TryGetValue(expression.Span, out var seen)
+                        ? (seen.Test, seen.NamesFit && fit)
+                        : (expression, fit);
+                    return;
+            }
+
+            foreach (var child in Children(expression)) RecordTestsWrittenAsValues(child, state);
+        }
+
+        /// <summary>
+        /// Says each test written as a value that gives one answer for every value its names can have - n > 0 || n < 10 given
+        /// back is true whatever n is - on the line it is written on, where the mistake is: an or meant as an and, or the
+        /// other way round, more often than not.
+        /// </summary>
+        private void ReportTestsWrittenAsValues()
+        {
+            foreach (var (span, (test, namesFit)) in _testsWrittenAsValues)
+            {
+                if (!namesFit || AnswerForEveryValue.Answer(test) is not { } answer || AnswerForEveryValue.NamesRead(test) is not { } read) continue;
+
+                var (numbers, truthValues) = read;
+
+                var names = numbers.Concat(truthValues).Select(name => $"`{IrText.AsWritten(name)}`").ToList();
+                var named = names.Count == 1 ? names[0] : $"{string.Join(", ", names.Take(names.Count - 1))} and {names[^1]}";
+                _testsSaidAnswerForEveryValue.Add(span);
+
+                if (answer)
+                    Report("analysis-always-true", span, $"`{Quote(test)}` is true for every value {named} can have, so it never gives false",
+                        Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                else
+                    Report("analysis-never-true", span, $"`{Quote(test)}` is false for every value {named} can have, so it never gives true",
+                        Severity.Warning, Confidence.Likely, FindingKind.Logic);
+            }
+        }
+
+        /// <summary>Whether a variable tested holds a test already said to give one answer for every value - said once, where it is written.</summary>
+        private bool HoldsATestAlreadySaid(Expr condition) => TestHeld(condition) is { } held && _testsSaidAnswerForEveryValue.Contains(held.Test.Span);
+
         private void ReportConditions()
         {
+            ReportTestsWrittenAsValues();
+
             foreach (var (span, (testedCanBeTrue, testedCanBeFalse, block, branch)) in _conditions)
             {
                 if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) ||
-                    branch.Condition is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(branch.Condition)) continue;
+                    branch.Condition is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(branch.Condition) ||
+                    HoldsATestAlreadySaid(branch.Condition)) continue;
 
                 // if not marks: is tested as marks, the two ways swapped; what is said is said of not marks, as written, and of
                 // the code written under it - not of marks, and of the code after the if.
@@ -1407,7 +1644,7 @@ public static partial class AbstractChecks
 
                 if (!canBeTrue && OnlyThrows(guarded) || canBeTrue && branch.TestsACase) continue;
 
-                var because = _promisesBehind.GetValueOrDefault(span) is { } promise ? $": {promise}" : "";
+                var because = (_promisesBehind.GetValueOrDefault(span) ?? TestHeldSaid(branch.Condition)) is { } reason ? $": {reason}" : "";
                 if (!canBeTrue)
                     Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs{because}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic);
@@ -1415,6 +1652,52 @@ public static partial class AbstractChecks
                     Report("analysis-always-true", span, $"`{text}` is always true here, so checking it changes nothing{because}",
                         Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
             }
+
+            foreach (var (span, (canBeTrue, canBeFalse, choice)) in _choices)
+            {
+                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) ||
+                    choice.Test is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(choice.Test) ||
+                    HoldsATestAlreadySaid(choice.Test)) continue;
+
+                var text = Quote(choice.Test);
+                var because = TestHeldSaid(choice.Test) is { } reason ? $": {reason}" : "";
+                if (!canBeTrue)
+                    Report("analysis-never-true", span, $"`{text}` can never be true here, so `{Quote(choice.WhenTrue)}` is never chosen{because}",
+                        Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                else
+                    Report("analysis-always-true", span, $"`{text}` is always true here, so `{Quote(choice.WhenFalse)}` is never chosen{because}",
+                        Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
+            }
+        }
+
+        /// <summary>
+        /// What a variable tested holds, when the one statement in the function that sets it sets it to a test of its own -
+        /// "it holds `n > 0 || n < 10`, from line 12" - so a finding about the variable says where its value was decided.
+        /// </summary>
+        private string? TestHeldSaid(Expr condition) =>
+            TestHeld(condition) is { } held ? $"`{IrText.AsWritten(((Name)condition).Identifier)}` holds `{Quote(held.Test)}`, from line {held.Line}" : null;
+
+        /// <summary>The test a variable tested holds, and the line that sets it, when the one statement in the function that sets it sets it to a test.</summary>
+        private (Expr Test, int Line)? TestHeld(Expr condition)
+        {
+            if (condition is not Name { Identifier: var name } || graph.Function.Parameters.Any(parameter => parameter.Name == name) ||
+                evaluator.Volatile.Contains(name))
+                return null;
+
+            var settings = IrWalk.Statements(graph.Function.Body).Where(statement => Sets(statement, name)).Take(2).ToList();
+            var (held, line) = settings switch
+            {
+                [Assign { Target: Name, Value: var value, Compound: null } setting] => (value, setting.Span.Line),
+                [Declare { Initial: { } value } setting] => (value, setting.Span.Line),
+                _ => ((Expr?)null, 0),
+            };
+
+            var isATest = held is Unary { Operator: UnaryOperator.Not } or Binary
+            {
+                Operator: BinaryOperator.And or BinaryOperator.Or or BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less
+                or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual,
+            };
+            return isATest ? (held!, line) : null;
         }
 
         /// <summary>Whether a branch does nothing but throw - a guard against the impossible, written on purpose.</summary>
@@ -1425,10 +1708,13 @@ public static partial class AbstractChecks
             return target.Terminator is Raise && target.Instructions.All(i => i is AssignInstruction or EvaluateInstruction { Value: NewObject or Call });
         }
 
+        /// <summary>A name written all in capitals - DEBUG, MAX_TRIES - which holds a value chosen on purpose.</summary>
+        private static bool IsConstantName(string name) => name.Length > 1 && name.All(c => char.IsUpper(c) || c == '_' || char.IsDigit(c));
+
         private static bool IsDeliberateConstant(Expr condition) => condition switch
         {
             Literal => true,
-            Name { Identifier: var name } => name.Length > 1 && name.All(c => char.IsUpper(c) || c == '_' || char.IsDigit(c)),
+            Name { Identifier: var name } => IsConstantName(name),
             Unary { Operand: var inner } => IsDeliberateConstant(inner),
             _ => false,
         };

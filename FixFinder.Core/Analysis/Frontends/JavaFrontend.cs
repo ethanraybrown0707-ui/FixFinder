@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using FixFinder.Core.Analysis.Ir;
+using FixFinder.Core.Analysis.Profiling;
 using FixFinder.Core.Execution;
 
 namespace FixFinder.Core.Analysis.Frontends;
@@ -29,6 +30,74 @@ public static class JavaFrontend
         var helper = await HelperAsync(javac, cancellationToken);
         if (helper.Problem is { } problem) return Unread(files, problem);
 
+        var filesRead = new List<string>();
+        var functions = new List<IrFunction>();
+        var classes = new List<IrClass>();
+        var problems = new List<string>();
+        var why = await ParseAsync(files, java, helper.Folder, parseOptions, entry =>
+        {
+            var path = entry.GetProperty("path").GetString() ?? "";
+            filesRead.Add(path);
+
+            if (entry.TryGetProperty("problem", out var problemSaid))
+            {
+                problems.Add($"{Path.GetFileName(path)}: {problemSaid.GetString()}");
+                return;
+            }
+
+            if (!entry.TryGetProperty("tree", out var tree)) return;
+            var (unitFunctions, unitClasses) = new JavaAstReader(path).ReadUnit(tree);
+            functions.AddRange(unitFunctions);
+            classes.AddRange(unitClasses);
+        }, cancellationToken);
+
+        if (why is not null) return Unread(files, why);
+        return ProgramStops.Lower(new IrProgram(SourceLanguage.Java, filesRead, classes, functions, problems));
+    }
+
+    /// <summary>
+    /// The clock a read is timed by, with the names of its two stages - Java's parser running, and what it wrote turned into
+    /// Axiom's form - the stage they run inside, and what the read is about, for the trace.
+    /// </summary>
+    public sealed record StagesTimed(StageClock Clock, string Parsing, string Converting, string Within, string? Detail);
+
+    /// <summary>
+    /// Reads parts of a file too large to read whole - several at once, in one run of Java - each into a program of its own, its
+    /// lines given the numbers they have in the file by <paramref name="partOf"/>. Each part read is said with the problem, if
+    /// any, that kept it from being read: Java could not run, or the part could not be parsed.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, IrProgram>> ReadPartsAsync(IReadOnlyList<string> partFiles, string javac, string java,
+        Func<string, (string File, Func<int, int, int> FileLineOf)> partOf, CancellationToken cancellationToken = default, StagesTimed? timed = null)
+    {
+        var programs = new Dictionary<string, IrProgram>(StringComparer.OrdinalIgnoreCase);
+        var helper = await HelperAsync(javac, cancellationToken);
+        if (helper.Problem is { } problem)
+        {
+            foreach (var part in partFiles) programs[Path.GetFullPath(part)] = Unread([partOf(part).File], problem);
+            return programs;
+        }
+
+        var why = await ParseAsync(partFiles, java, helper.Folder, null, entry =>
+        {
+            var path = Path.GetFullPath(entry.GetProperty("path").GetString() ?? "");
+            var (file, fileLineOf) = partOf(path);
+            programs[path] = ReadEntry(entry, file, fileLineOf);
+        }, cancellationToken, timed);
+
+        if (why is not null)
+            foreach (var part in partFiles) programs[Path.GetFullPath(part)] = Unread([partOf(part).File], why);
+        return programs;
+    }
+
+    /// <summary>
+    /// Runs Java's parser over the files and hands each file's entry of what it wrote to <paramref name="eachFile"/>, one at
+    /// a time; returns why it wrote nothing, or null when it did. Java runs with its serial collector: reading four
+    /// 28,604-line parts it peaked at 331 MB with it and 855 MB with the default one, in the same 3.1 seconds.
+    /// </summary>
+    private static async Task<string?> ParseAsync(IReadOnlyList<string> files, string java, string helperFolder,
+        IReadOnlyList<string>? parseOptions, Action<JsonElement> eachFile, CancellationToken cancellationToken, StagesTimed? timed = null)
+    {
+        var clock = timed?.Clock ?? StageClock.None;
         var output = Path.Combine(Path.GetTempPath(), "FixFinder-analysis", $"java-ast-{Guid.NewGuid():N}.json");
         var listing = Path.ChangeExtension(output, ".files");
         var options = Path.ChangeExtension(output, ".options");
@@ -38,23 +107,29 @@ public static class JavaFrontend
             await File.WriteAllLinesAsync(listing, files, new UTF8Encoding(false), cancellationToken);
             await File.WriteAllLinesAsync(options, parseOptions ?? [], new UTF8Encoding(false), cancellationToken);
 
-            var run = await new TargetRunner().RunAsync(new TargetSpec
+            var allowed = ReaderRuns.TimeFor(files, ToolTimeout);
+            TargetRunResult run;
+            using (clock.Time(timed?.Parsing ?? "", timed?.Within, timed?.Detail))
             {
-                ExecutablePath = java,
-                Arguments = $"-cp \"{helper.Folder}\" {JavaAstScript.ClassName} \"{output}\" \"{listing}\" \"{options}\"",
-                WorkingDirectory = Path.GetDirectoryName(files[0]) ?? helper.Folder,
-                Timeout = ToolTimeout,
-            }, cancellationToken);
+                run = await new TargetRunner().RunAsync(new TargetSpec
+                {
+                    ExecutablePath = java,
+                    Arguments = $"-XX:+UseSerialGC -cp \"{helperFolder}\" {JavaAstScript.ClassName} \"{output}\" \"{listing}\" \"{options}\"",
+                    WorkingDirectory = Path.GetDirectoryName(files[0]) ?? helperFolder,
+                    Timeout = allowed,
+                }, cancellationToken);
+            }
 
             if (!File.Exists(output))
-                return Unread(files, run.LaunchError ?? "Java could not read the program: " + string.Join(" ", run.Lines.Select(l => l.Text)));
+                return ReaderRuns.WhyNothingWritten("Java could not read the program", run, allowed);
 
-            using var document = JsonDocument.Parse(await File.ReadAllTextAsync(output, cancellationToken), new JsonDocumentOptions { MaxDepth = 4096 });
-            return Read(document.RootElement);
+            using (clock.Time(timed?.Converting ?? "", timed?.Within, timed?.Detail))
+                await ReaderRuns.ReadEachLineAsync(output, eachFile, cancellationToken);
+            return null;
         }
         finally
         {
-            foreach (var written in new[] { output, listing, options })
+            foreach (var written in new[] { output, output + ".partial", listing, options })
             {
                 try { File.Delete(written); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             }
@@ -101,32 +176,18 @@ public static class JavaFrontend
         }
     }
 
-    private static IrProgram Read(JsonElement root)
+    /// <summary>One part's entry of what Java's parser wrote, read into a program of its own, at the file's own lines.</summary>
+    private static IrProgram ReadEntry(JsonElement entry, string file, Func<int, int, int> fileLineOf)
     {
-        var files = new List<string>();
-        var functions = new List<IrFunction>();
-        var classes = new List<IrClass>();
-        var problems = new List<string>();
-
-        foreach (var entry in root.GetProperty("files").EnumerateArray())
+        if (entry.TryGetProperty("problem", out var problem))
         {
-            var path = entry.GetProperty("path").GetString() ?? "";
-            files.Add(path);
-
-            if (entry.TryGetProperty("problem", out var problem))
-            {
-                problems.Add($"{Path.GetFileName(path)}: {problem.GetString()}");
-                continue;
-            }
-
-            if (!entry.TryGetProperty("tree", out var tree)) continue;
-
-            var (unitFunctions, unitClasses) = new JavaAstReader(path).ReadUnit(tree);
-            functions.AddRange(unitFunctions);
-            classes.AddRange(unitClasses);
+            var said = problem.GetString() ?? "";
+            return new IrProgram(SourceLanguage.Java, [file], [], [], [$"{Path.GetFileName(file)}: {said}"]);
         }
 
-        return ProgramStops.Lower(new IrProgram(SourceLanguage.Java, files, classes, functions, problems));
+        if (!entry.TryGetProperty("tree", out var tree)) return new IrProgram(SourceLanguage.Java, [file], [], [], []);
+        var (functions, classes) = new JavaAstReader(file, fileLineOf).ReadUnit(tree);
+        return ProgramStops.Lower(new IrProgram(SourceLanguage.Java, [file], classes, functions, []));
     }
 
     private static IrProgram Unread(IReadOnlyList<string> files, string problem) => new(SourceLanguage.Java, files, [], [], [problem]) { NotRead = problem };

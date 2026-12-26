@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.RegularExpressions;
 
 namespace FixFinder.Core.Execution;
@@ -8,16 +9,16 @@ public static partial class ProgramLayout
 {
     private const int MostFiles = 200;
 
-    [GeneratedRegex(@"(?m)^\s*(?:int|void)\s+main\s*\(")]
+    [GeneratedRegex(@"(?m)^[ \t]*(?:int|void)\s+main\s*\(")]
     private static partial Regex NativeMain();
 
-    [GeneratedRegex(@"(?m)^\s*package\s+([A-Za-z_][\w.]*)\s*;")]
+    [GeneratedRegex(@"(?m)^[ \t]*package\s+([A-Za-z_][\w.]*)\s*;")]
     private static partial Regex JavaPackage();
 
-    [GeneratedRegex(@"(?m)^\s*package\s+(\w+)")]
+    [GeneratedRegex(@"(?m)^[ \t]*package\s+(\w+)")]
     private static partial Regex GoPackage();
 
-    [GeneratedRegex(@"(?m)^\s*from\s+\.+[\w.]*\s+import\b")]
+    [GeneratedRegex(@"(?m)^[ \t]*from\s+\.+[\w.]*\s+import\b")]
     private static partial Regex PythonRelativeImport();
 
     /// <summary>
@@ -65,7 +66,7 @@ public static partial class ProgramLayout
         if (files.Count > MostFiles) return [];
 
         bool Includes(string file, string included) =>
-            Read(file) is { } text && Regex.IsMatch(text, $@"(?m)^\s*#\s*include\s*""{Regex.Escape(included)}""");
+            Read(file) is { } text && Regex.IsMatch(text, $@"(?m)^[ \t]*#\s*include\s*""{Regex.Escape(included)}""");
 
         var headers = files.Where(f => Path.GetExtension(f).ToLowerInvariant() is ".h" or ".hpp" or ".hh" or ".hxx").ToList();
         var bringing = headers.Where(h => Includes(h, name)).Select(Path.GetFileName).Append(name).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -93,7 +94,32 @@ public static partial class ProgramLayout
         }
     }
 
+    /// <summary>
+    /// The source root found for each Java file, with the size and time last written it had: compiling one change asks for
+    /// the same file's root several times, and each check of a large file compiles many changes, so the file is read again
+    /// only when either has changed.
+    /// </summary>
+    private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, string Root)> JavaRootsFound = new(StringComparer.Ordinal);
+
+    /// <summary>The most files whose source root is kept; past it the kept roots are let go and found again.</summary>
+    private const int MostJavaRootsKept = 4096;
+
     public static string JavaSourceRoot(string chosen)
+    {
+        var stamp = new FileInfo(chosen);
+        if (!stamp.Exists) return JavaSourceRootFromPackage(chosen);
+
+        var (length, written) = (stamp.Length, stamp.LastWriteTimeUtc);
+        if (JavaRootsFound.TryGetValue(chosen, out var found) && found.Length == length && found.Written == written) return found.Root;
+
+        var root = JavaSourceRootFromPackage(chosen);
+        if (JavaRootsFound.Count >= MostJavaRootsKept) JavaRootsFound.Clear();
+        JavaRootsFound[chosen] = (length, written, root);
+        return root;
+    }
+
+    /// <summary>The folder a Java file's package is named from: the folders its package line names, climbed from its own.</summary>
+    private static string JavaSourceRootFromPackage(string chosen)
     {
         var folder = Path.GetDirectoryName(chosen)!;
 
@@ -422,7 +448,7 @@ public static partial class ProgramLayout
     }
 
     /// <summary>A module a JavaScript or TypeScript file brings in by a path of its own: require("./grades"), import ... from "../src/stack.js", import("./x").</summary>
-    [GeneratedRegex(@"(?:\brequire\s*\(\s*|\bfrom\s+|\bimport\s*\(\s*|^\s*import\s+)(?<quote>['""])(?<path>\.{1,2}/[^'""]+)\k<quote>", RegexOptions.Multiline)]
+    [GeneratedRegex(@"(?:\brequire\s*\(\s*|\bfrom\s+|\bimport\s*\(\s*|^[ \t]*import\s+)(?<quote>['""])(?<path>\.{1,2}/[^'""]+)\k<quote>", RegexOptions.Multiline)]
     private static partial Regex JavaScriptRelativeImport();
 
     /// <summary>What Node.js tries after a path given without its extension, in this order.</summary>
@@ -550,7 +576,7 @@ public static partial class ProgramLayout
     {
         try
         {
-            return new FileInfo(file).Length > 2_000_000 ? null : File.ReadAllText(file);
+            return new FileInfo(file).Length > LocalFixes.SourceFile.LargestRead ? null : File.ReadAllText(file);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

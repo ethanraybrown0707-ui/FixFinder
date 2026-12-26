@@ -149,7 +149,7 @@ public sealed partial class LuaNearestName : ILocalFixRule
     private static partial Regex Message();
 
     /// <summary>A name the code gives a value to: a local, an assignment, a function and its parameters, a loop's variables.</summary>
-    [GeneratedRegex(@"\blocal\s+(?!function\b)(?<names>[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)|^\s*(?<assigned>[A-Za-z_]\w*)\s*=(?!=)|\bfunction\s+(?<function>[A-Za-z_][\w.:]*)\s*\((?<parameters>[^)]*)\)|\bfor\s+(?<loop>[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*(?:=|in\b)", RegexOptions.Multiline)]
+    [GeneratedRegex(@"\blocal\s+(?!function\b)(?<names>[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)|^[ \t]*(?<assigned>[A-Za-z_]\w*)\s*=(?!=)|\bfunction\s+(?<function>[A-Za-z_][\w.:]*)\s*\((?<parameters>[^)]*)\)|\bfor\s+(?<loop>[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*(?:=|in\b)", RegexOptions.Multiline)]
     private static partial Regex GivenAValue();
 
     public LocalFix? Propose(LocalFixContext context)

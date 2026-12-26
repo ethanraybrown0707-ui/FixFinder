@@ -21,7 +21,14 @@ public sealed record LogicFinding(string PatternId, int Line, string Message, Lo
 /// Why some of the language's checks read none of the file - a JSX file whose JSX could not be turned into JavaScript, or
 /// TypeScript Node.js could not take the types out of, which JavaScript's checks then read none of, and are not counted as reading.
 /// </param>
-public sealed record LogicScan(IReadOnlyList<LogicFinding> Findings, int ChecksRun, IReadOnlyList<string> GaveUp, string? NotRead = null);
+public sealed record LogicScan(IReadOnlyList<LogicFinding> Findings, int ChecksRun, IReadOnlyList<string> GaveUp, string? NotRead = null)
+{
+    /// <summary>The checks of a large file still going when their time ran out, so what they would have found is not in the scan.</summary>
+    public IReadOnlyList<string> OutOfTime { get; init; } = [];
+
+    /// <summary>Whether the file was large, so its checks ran several at a time, each with a time of its own.</summary>
+    public bool Large { get; init; }
+}
 
 /// <summary>A shape of code that is a logic mistake wherever it appears, whatever the program was for.</summary>
 public interface ILogicPattern
@@ -158,8 +165,14 @@ public static class LogicPatterns
 
     public static IReadOnlyList<LogicFinding> Scan(SourceFile source, Action<string>? log = null) => ScanCounted(source, log).Findings;
 
-    /// <summary>Every logic check of the file's language read over it: what they found, how many read it, and which gave up.</summary>
-    public static LogicScan ScanCounted(SourceFile source, Action<string>? log = null)
+    /// <summary>
+    /// Every logic check of the file's language read over it: what they found, how many read it, and which gave up. A large
+    /// file's checks - <see cref="SourceFile.LargeFrom"/> or more - run as <paramref name="budget"/> says, several at a time,
+    /// each with a time of its own, telling <paramref name="checksEnded"/> how many have ended; one still going when its time
+    /// runs out is left out and named.
+    /// </summary>
+    public static LogicScan ScanCounted(SourceFile source, Action<string>? log = null, Analysis.ResourceBudgets.LargeFileBudget? budget = null,
+        CancellationToken stop = default, Action<int, int>? checksEnded = null)
     {
         // The Node.js that takes TypeScript's types out is looked for once, for all the checks that read the file in turn.
         using var oneNode = TypeScriptCheck.OneNodeForAllTheReading();
@@ -206,7 +219,9 @@ public static class LogicPatterns
             }
         }
 
-        foreach (var pattern in checksOfTheLanguage) Run(pattern, source, finding => finding);
+        var outOfTime = new List<string>();
+        if (source.IsLarge) RunEachInItsTime(checksOfTheLanguage, source, budget ?? Analysis.ResourceBudgets.LargeFileBudget.Default, findings, gaveUp, outOfTime, log, stop, checksEnded);
+        else foreach (var pattern in checksOfTheLanguage) Run(pattern, source, finding => finding);
 
         // A .jsx file is read by JavaScript's checks - a .tsx by TypeScript's - in the JavaScript its JSX is written as, every
         // line and column where it was; when its JSX cannot be read, only the JSX checks above read it.
@@ -249,7 +264,43 @@ public static class LogicPatterns
 
         if (extension is ".jsx" or ".tsx" && JsxLogicPatterns.WhyJavaScriptNotRead(source) is { } jsxNotRead) notRead.Insert(0, jsxNotRead);
         return new LogicScan(findings.OrderBy(finding => finding.Line).ThenBy(finding => finding.PatternId, StringComparer.Ordinal).ToList(),
-            checksOfTheLanguage.Select(pattern => pattern.Id).Distinct().Count(), gaveUp, notRead.Count == 0 ? null : string.Join(" ", notRead));
+            checksOfTheLanguage.Select(pattern => pattern.Id).Distinct().Count(), gaveUp, notRead.Count == 0 ? null : string.Join(" ", notRead))
+        {
+            OutOfTime = outOfTime, Large = source.IsLarge,
+        };
+    }
+
+    /// <summary>
+    /// A large file's checks, each reading the whole file - a check reads across functions, so none is given a part of it -
+    /// run a few at a time as <paramref name="budget"/> allows, what each found put in the order the checks are listed in.
+    /// </summary>
+    private static void RunEachInItsTime(IReadOnlyList<ILogicPattern> checks, SourceFile source, Analysis.ResourceBudgets.LargeFileBudget budget,
+        List<LogicFinding> findings, List<string> gaveUp, List<string> outOfTime, Action<string>? log, CancellationToken stop, Action<int, int>? checksEnded)
+    {
+        var scheduler = new Analysis.Scheduling.UnitScheduler
+        {
+            MostAtOnce = budget.MaxConcurrentUnits, MostTimeEach = budget.MostTimeEach, MostMemoryBytes = budget.MostMemoryBytes,
+        };
+        var units = checks.Select(pattern => new Analysis.Scheduling.WorkUnit<List<LogicFinding>>(pattern.Id, 0, _ => [.. pattern.Find(source)])).ToList();
+        foreach (var outcome in scheduler.Run(units, stop, checksEnded))
+        {
+            switch (outcome.End)
+            {
+                case Analysis.Scheduling.UnitEnd.Finished:
+                    findings.AddRange(outcome.Result!);
+                    break;
+                case Analysis.Scheduling.UnitEnd.RanOutOfTime:
+                    log?.Invoke($"{outcome.Id}: {outcome.Why} on {Path.GetFileName(source.Path)}, so what it would have found is left out");
+                    outOfTime.Add(outcome.Id);
+                    break;
+                case Analysis.Scheduling.UnitEnd.Failed:
+                    log?.Invoke($"{outcome.Id}: gave up reading the code - {outcome.Why}");
+                    gaveUp.Add(outcome.Id);
+                    break;
+                case Analysis.Scheduling.UnitEnd.Cancelled:
+                    throw new OperationCanceledException(stop);
+            }
+        }
     }
 
     public static ParsedError ToError(LogicFinding finding, SourceFile source) => new()

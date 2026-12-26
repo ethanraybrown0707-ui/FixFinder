@@ -23,16 +23,20 @@ namespace FixFinder.Gui;
 public sealed record ProjectFact(string Name, string Value);
 
 /// <summary>
-/// A program's own page - its health and size, how it runs, its actions, its code and its report - and what is opened from
-/// it: an action in full, an issue, a file of its code, and the report exported.
+/// The program open - its findings, its health and size, how it runs and its code - and what is opened from it: an action in
+/// full, a finding, a file of its code, and the report exported.
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>How many of a program's actions its page lists, the ones giving back the most health first.</summary>
-    private const int ActionsOnProjectPage = 3;
-
-    /// <summary>The largest file the code viewer shows, in bytes; a bigger one is opened in an editor instead.</summary>
+    /// <summary>
+    /// The largest file the code viewer shows whole, in bytes. Past it - up to the largest file Axiom reads - the viewer
+    /// shows <see cref="LinesShownOfLargeFile"/> lines around the line asked for, as a text box laying out a whole file of
+    /// hundreds of thousands of lines would hold the window up.
+    /// </summary>
     private const long LargestFileShown = 2_000_000;
+
+    /// <summary>How many lines of a large file the code viewer shows at once, around the line asked for.</summary>
+    private const int LinesShownOfLargeFile = 4_000;
 
     /// <summary>What a Quick analysis's report says first.</summary>
     private const string QuickNote =
@@ -200,8 +204,6 @@ public partial class MainWindow
         EscalationExpander.Visibility = Visibility.Collapsed;
         VisualChangesExpander.Visibility = Visibility.Collapsed;
         PriorityExpander.Visibility = Visibility.Collapsed;
-        CopyReportButton.IsEnabled = false;
-        SaveReportButton.IsEnabled = false;
         HealthPanel.Visibility = Visibility.Collapsed;
         SinceLastPanel.Visibility = Visibility.Collapsed;
         _comparison = null;
@@ -294,16 +296,15 @@ public partial class MainWindow
             (EmptyTitleText.Text, EmptyBodyText.Text) = held.Kind switch
             {
                 AnalysisKind.Quick => ("No mistakes found in the code",
-                    "It was read in Quick mode, and not built or run. Choose Standard on the overview and press Re-analyse to build and run it as well."),
+                    "It was read in Quick mode, and not built or run. Choose Standard in Analyse and press Analyse again to build and run it as well."),
                 AnalysisKind.ReadAgainOnSave => ("No mistakes found in the code",
-                    "It was read again as it was saved, but not compiled or run. Press Re-analyse to check what it does when it runs."),
+                    "It was read again as it was saved, but not compiled or run. Press Analyse again, in Analyse, to check what it does when it runs."),
                 _ => ("No problems found",
                     "It builds and runs, and nothing in the code looks like a logic mistake. Give it the output it should print, " +
                     "under Input and expected output, to check what it prints as well."),
             };
         }
 
-        CopyReportButton.IsEnabled = report.Findings.Count > 0;
         KeepForSaving(report, held.Kind, held.AnalysedAt);
     }
 
@@ -319,10 +320,10 @@ public partial class MainWindow
 
         EmptyState.Visibility = Visibility.Visible;
         (EmptyTitleText.Text, EmptyBodyText.Text) = last is null
-            ? ("Not analysed yet", "Press Re-analyse to build, run and read it, and its report is shown here.")
+            ? ("Not analysed yet", "Press Analyse again, in Analyse, to build, run and read it, and its findings are listed here.")
             : ("Analyse it again to see its findings",
                "The history keeps how many errors, warnings and suggestions each analysis found, its health and its size - never the " +
-               "findings themselves. Press Re-analyse to list them again, each with its cause and its fix.");
+               "findings themselves. Press Analyse again, in Analyse, to list them again, each with its cause and its fix.");
     }
 
     /// <summary>Keeps the report on screen as it finished, so it can be exported as it stands.</summary>
@@ -331,15 +332,14 @@ public partial class MainWindow
         _shownReport = report;
         _shownKind = kind;
         _shownReportAt = analysedAt;
-        SaveReportButton.IsEnabled = true;
     }
 
     /// <summary>
-    /// Opens a program's page - its overview, or its report when <paramref name="part"/> says so: its analysis of this session
+    /// Opens a program in Findings - its findings, or its Program tab when <paramref name="place"/> says so: its analysis of this session
     /// in full when one is held, and otherwise what the history keeps of it. While one program is being analysed, only its own
     /// page opens.
     /// </summary>
-    private void OpenProject(string file, AppPage part = AppPage.Project)
+    private void OpenProject(string file, AppPlace place = AppPlace.Findings)
     {
         if (_cancellation is not null && !SameFile(file, _chosenPath))
         {
@@ -372,14 +372,15 @@ public partial class MainWindow
                 if (held.CheckedAlone && !held.Pasted && _launch?.ForReadingTheCode is { Ok: true }) WatchForSaves();
             }
 
-            if (ChosenPanel.Visibility == Visibility.Visible) ShowChosenOnOverview();
+            if (ChosenPanel.Visibility == Visibility.Visible) ShowChosenInAnalyse();
         }
 
+        _showingEveryProgram = false;
         FillProjectPage(file);
-        ShowPage(part);
+        ShowPlace(place);
     }
 
-    /// <summary>Fills a program's page around its report: its header, its measures, its facts, its first actions and its code.</summary>
+    /// <summary>Fills the program open's header in Findings and its Program tab: its measures, its facts and its code.</summary>
     private void FillProjectPage(string file)
     {
         var held = _checkedThisSession.GetValueOrDefault(file);
@@ -388,7 +389,6 @@ public partial class MainWindow
         var name = IsPasted(file) ? "Pasted code" : Path.GetFileName(file);
 
         ProjectTitleText.Text = name;
-        ProjectBreadcrumbText.Text = name;
         ProjectPathText.Text = IsPasted(file) ? $"Saved as {file} to be analysed" : file;
         ProjectPathText.ToolTip = file;
         ProjectLastAnalysedText.Text = record is null ? "Not analysed yet" : $"Last analysed {Shown.Ago(record.When)}";
@@ -407,17 +407,6 @@ public partial class MainWindow
             new("Analysis mode", record is null ? "Not yet" : record.Depth is null ? "Not kept: analysed before Axiom kept it" : Shown.DepthOf(record.Depth)),
             new("Analyses kept", project is null ? "None" : Shown.Counted(project.Checks, "analysis", "analyses")),
         };
-
-        var actions = held is null ? [] : ActionRowsOf(file, held);
-        ProjectActionsList.ItemsSource = actions.Take(ActionsOnProjectPage).ToList();
-        ProjectActionsEmptyText.Text = held is not null
-            ? actions.Count == 0 ? "Nothing to do: it has no finding to fix." : ""
-            : record is null
-                ? "Analyse it to list what to fix first."
-                : "Analyse it again to list its actions: the history keeps how many there were, never the actions.";
-        ProjectActionsEmptyText.Visibility = ProjectActionsEmptyText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        ViewProjectActionsButton.Content = actions.Count > ActionsOnProjectPage ? $"View all {actions.Count} of its actions →" : "View its actions →";
-        ViewProjectActionsButton.Visibility = actions.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         ExploreFolder(Path.GetDirectoryName(file) ?? file);
     }
@@ -521,12 +510,14 @@ public partial class MainWindow
         CodeViewer.Visibility = Visibility.Visible;
 
         string[] lines;
+        long size;
         try
         {
-            if (new FileInfo(path).Length > LargestFileShown)
+            size = new FileInfo(path).Length;
+            if (size > FixFinder.Core.LocalFixes.SourceFile.LargestRead)
             {
                 CodeViewerText.Text = "";
-                CodeViewerNote.Text = $"It is larger than {LargestFileShown / 1_000_000} MB, so it is not shown here. Open it in an editor.";
+                CodeViewerNote.Text = $"It is larger than {FixFinder.Core.LocalFixes.SourceFile.LargestRead / 1048576} MB, the most Axiom reads, so it is not shown here. Open it in an editor.";
                 return;
             }
 
@@ -539,11 +530,23 @@ public partial class MainWindow
             return;
         }
 
+        // A large file is shown as the lines around the one asked for, numbered as they are in the file.
+        var firstShown = 1;
+        var lastShown = lines.Length;
+        if (size > LargestFileShown && lines.Length > LinesShownOfLargeFile)
+        {
+            var middle = line > 0 && line <= lines.Length ? line : 1;
+            firstShown = Math.Clamp(middle - LinesShownOfLargeFile / 2, 1, lines.Length - LinesShownOfLargeFile + 1);
+            lastShown = firstShown + LinesShownOfLargeFile - 1;
+        }
+
         var numberWidth = lines.Length.ToString().Length;
-        CodeViewerText.Text = string.Join("\n", lines.Select((text, index) => $"{(index + 1).ToString().PadLeft(numberWidth)}  {text}"));
+        CodeViewerText.Text = string.Join("\n", Enumerable.Range(firstShown, lastShown - firstShown + 1)
+            .Select(number => $"{number.ToString().PadLeft(numberWidth)}  {lines[number - 1]}"));
+        var part = firstShown == 1 && lastShown == lines.Length ? "" : $"  ·  lines {firstShown:N0}-{lastShown:N0} shown, as the file is large";
         CodeViewerNote.Text = line > 0 && line <= lines.Length
-            ? $"Line {line} of {lines.Length}  ·  read-only"
-            : $"{Shown.Counted(lines.Length, "line", "lines")}  ·  read-only";
+            ? $"Line {line} of {lines.Length}{part}  ·  read-only"
+            : $"{Shown.Counted(lines.Length, "line", "lines")}{part}  ·  read-only";
 
         if (line <= 0 || line > lines.Length)
         {
@@ -551,15 +554,17 @@ public partial class MainWindow
             return;
         }
 
+        var lineInBox = line - firstShown + 1;
+
         // Selected once the text has been laid out, as only then does the box know where each line is.
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
         {
-            var start = CodeViewerText.GetCharacterIndexFromLineIndex(line - 1);
+            var start = CodeViewerText.GetCharacterIndexFromLineIndex(lineInBox - 1);
             if (start < 0) return;
 
             CodeViewerText.Focus();
             CodeViewerText.Select(start, numberWidth + 2 + lines[line - 1].Length);
-            CodeViewerText.ScrollToLine(line - 1);
+            CodeViewerText.ScrollToLine(lineInBox - 1);
         });
     }
 
@@ -571,35 +576,23 @@ public partial class MainWindow
         CodeViewerHint.Visibility = Visibility.Visible;
     }
 
-    private void ProjectAction_Click(object sender, RoutedEventArgs e)
-    {
-        if ((sender as FrameworkElement)?.Tag is ActionRow row) OpenAction(row);
-    }
-
-    private void ViewProjectActions_Click(object sender, RoutedEventArgs e)
-    {
-        ShowPage(AppPage.Actions);
-        ActionsPageView.ShowProject(_chosenPath is null ? null : Path.GetFileName(_chosenPath));
-    }
-
-    /// <summary>Opens one action in full, remembering the page it was opened from for its Back.</summary>
+    /// <summary>Opens one action in full, in Fix Studio; its Back goes to the list of actions.</summary>
     private void OpenAction(ActionRow row)
     {
-        if (_pageShown != AppPage.Action) _pageBeforeAction = _pageShown;
 
         // The health its improvements start from is that of the findings it was made from, which may have been read again since.
         var findings = _checkedThisSession.TryGetValue(row.ProjectFile, out var held) ? held.Findings : row.Action.Issues;
         var searched = row.Action.Issues.Any(issue => _foundOnline.ContainsKey(FoundOnlineKey(row.ProjectFile, issue)));
 
         ActionPageView.Show(row, HealthScore.Of(findings, row.ProjectFile).Score, searched);
-        ShowPage(AppPage.Action);
+        ShowPlace(AppPlace.Action);
     }
 
-    /// <summary>Opens the program a finding is in, with the finding opened and scrolled to - or the program alone, for one fixed since.</summary>
+    /// <summary>Opens the program a finding is in, with the finding chosen and scrolled to - or the program alone, for one fixed since.</summary>
     private void OpenIssue(string file, Finding finding)
     {
-        OpenProject(file, AppPage.ProjectReport);
-        if (_pageShown != AppPage.ProjectReport || !SameFile(_chosenPath, file)) return;
+        OpenProject(file, AppPlace.Findings);
+        if (_placeShown != AppPlace.Findings || !SameFile(_chosenPath, file)) return;
         if (_findings.FirstOrDefault(row => row.Finding.Id == finding.Id) is not { } shownRow) return;
 
         if (IsEfficiency(shownRow)) EfficiencyTab.IsChecked = true;
@@ -611,84 +604,6 @@ public partial class MainWindow
 
         shownRow.IsExpanded = true;
         Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BringFindingIntoView(shownRow));
-    }
-
-    /// <summary>
-    /// Scrolls the findings column to a finding's card. Only the cards the column shows are built, so a card further down
-    /// is brought into the column by its place in the list first, and scrolled to once the column has built it - looked
-    /// for again each time the column has laid itself out, a few times at most.
-    /// </summary>
-    private void BringFindingIntoView(FindingRow row, int triesLeft = 4)
-    {
-        var place = FindingsList.Items.IndexOf(row);
-        if (place < 0 || FindingsColumnPanel() is not { } column || column.ScrollOwner is not { } scroller) return;
-
-        if (FindingsList.ItemContainerGenerator.ContainerFromIndex(place) is not FrameworkElement card)
-        {
-            column.BringIndexIntoViewPublic(place);
-            if (triesLeft > 1) Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () => BringFindingIntoView(row, triesLeft - 1));
-            return;
-        }
-
-        // As much of it as the column shows at once, as WPF's scroll viewer shows a child taller than itself: its top when it
-        // is below the column, its bottom when it is above, and the part shown already when it fills the column.
-        var top = card.TransformToAncestor(scroller).Transform(new Point(0, 0)).Y;
-        var shown = Math.Min(card.ActualHeight, scroller.ViewportHeight);
-        var fillsTheColumn = top <= 0 && top + card.ActualHeight >= scroller.ViewportHeight;
-        var partTop = fillsTheColumn ? -top : top < 0 ? card.ActualHeight - shown : 0;
-        KeepPartOfCardShown(card, scroller, new Rect(0, partTop, card.ActualWidth, shown));
-    }
-
-    /// <summary>
-    /// Scrolls the findings column to show that part of a card, and keeps it there while the column settles: the cards
-    /// built around it make the column estimate again the height of those not built, which moves what it shows. Each time
-    /// the estimate changes the part is shown again - until the reader scrolls, clicks or types in the column, or for 5
-    /// seconds at most.
-    /// </summary>
-    private void KeepPartOfCardShown(FrameworkElement card, ScrollViewer scroller, Rect part)
-    {
-        var settling = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-
-        void ShowIfMoved()
-        {
-            if (!card.IsDescendantOf(scroller)) return;
-            var partTop = card.TransformToAncestor(scroller).Transform(new Point(0, part.Top)).Y;
-            if (partTop < -0.5 || partTop + part.Height > scroller.ViewportHeight + 0.5) card.BringIntoView(part);
-        }
-        void OnScrollChanged(object sender, ScrollChangedEventArgs changed)
-        {
-            // Only the column's own estimate, not a code block's scrolling inside a card.
-            if (ReferenceEquals(changed.OriginalSource, scroller) && changed.ExtentHeightChange != 0) ShowIfMoved();
-        }
-        void StopKeeping()
-        {
-            settling.Stop();
-            scroller.ScrollChanged -= OnScrollChanged;
-            scroller.PreviewMouseWheel -= OnReadersOwn;
-            scroller.PreviewMouseDown -= OnReadersOwn;
-            scroller.PreviewKeyDown -= OnReadersOwn;
-        }
-        void OnReadersOwn(object sender, RoutedEventArgs e) => StopKeeping();
-
-        ShowIfMoved();
-        scroller.ScrollChanged += OnScrollChanged;
-        scroller.PreviewMouseWheel += OnReadersOwn;
-        scroller.PreviewMouseDown += OnReadersOwn;
-        scroller.PreviewKeyDown += OnReadersOwn;
-        settling.Tick += (_, _) => StopKeeping();
-        settling.Start();
-    }
-
-    /// <summary>The panel the findings column lays its items out in: the nearest of its kind inside the column.</summary>
-    private VirtualizingStackPanel? FindingsColumnPanel()
-    {
-        var waiting = new Queue<DependencyObject>([FindingsList]);
-        while (waiting.TryDequeue(out var element))
-        {
-            if (element is VirtualizingStackPanel panel) return panel;
-            for (var child = 0; child < VisualTreeHelper.GetChildrenCount(element); child++) waiting.Enqueue(VisualTreeHelper.GetChild(element, child));
-        }
-        return null;
     }
 
     /// <summary>An action as a row, with its sources and whether it was marked done.</summary>
@@ -854,7 +769,6 @@ public partial class MainWindow
                 _ => withoutMark.GetBytes(page.ToHtml()),
             };
             File.WriteAllBytes(dialog.FileName, bytes);
-            if (format == ReportFormat.WebPage) Flash(SaveReportButton, "Saved");
             _logger?.Write($"Report exported to {dialog.FileName}");
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -930,17 +844,6 @@ public partial class MainWindow
     private void ShowFixFound(SessionOutcome outcome) =>
         new FixFoundWindow(new FixFoundContext(outcome, _http, _logger)) { Owner = this }.ShowDialog();
 
-    /// <summary>Search online, pressed on an action's page: shows what was found, then the action again with those pages among its sources.</summary>
-    private async Task SearchOnlineForActionAsync(ActionRow row, Finding finding)
-    {
-        var held = _checkedThisSession.GetValueOrDefault(row.ProjectFile);
-        var language = held?.Language ?? CodeLanguage.Of(row.ProjectFile) ?? CodeLanguage.Any;
-
-        if (await LookUpOnlineAsync(finding, row.ProjectFile, TargetFactory.FromFile(row.ProjectFile), language) is not { } outcome) return;
-
-        ShowFixFound(outcome);
-        if (_pageShown == AppPage.Action) OpenAction(NewActionRow(row.Action, row.ProjectFile, row.Number));
-    }
 
     private void MarkActionDone(ActionRow row)
     {

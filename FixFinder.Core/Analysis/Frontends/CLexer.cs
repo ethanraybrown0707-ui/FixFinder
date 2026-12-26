@@ -14,6 +14,12 @@ internal sealed record CToken(CTokenKind Kind, string Text, int Line, int Column
 /// </summary>
 internal sealed class CLexer(string source, bool cpp)
 {
+    /// <summary>
+    /// The most tokens a file is read as - 20 million, past the largest file Axiom reads, so only a file of nothing but
+    /// macros expanding into more of themselves reaches it.
+    /// </summary>
+    private const int MostTokens = 20_000_000;
+
     private static readonly string[] Punctuators =
     [
         "<<=", ">>=", "...", "->*", ".*", "::", "->", "++", "--", "<<", ">>", "<=", ">=", "==", "!=", "&&", "||", "+=", "-=", "*=", "/=",
@@ -90,7 +96,7 @@ internal sealed class CLexer(string source, bool cpp)
                 token = stood with { Line = token.Line, Column = token.Column, EndLine = token.EndLine, EndColumn = token.EndColumn };
 
             tokens.Add(token);
-            if (tokens.Count > 400_000)
+            if (tokens.Count > MostTokens)
             {
                 Problem = "the file is too large to read";
                 break;
