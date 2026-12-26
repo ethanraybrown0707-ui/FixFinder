@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Analysis.Checks;
+using FixFinder.Core.Analysis.Dynamic;
 using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Profiling;
@@ -57,6 +58,9 @@ public sealed record PartsRead
 
     /// <summary>What <see cref="RunsAtOnceGovernor"/> did while the reading went on: nothing when it never allowed fewer runs at once than the plan.</summary>
     public string GovernorSaid { get; init; } = "";
+
+    /// <summary>How many findings' fixes could be compiled at the same time, each in a copy of the whole file, as the memory free when the reading started allowed.</summary>
+    public int FixCompilesAtOnce { get; init; } = 1;
 
     /// <summary>How many runs of parts could be read at the same time, as the budget allowed.</summary>
     public int RunsAtOnce { get; init; }
@@ -176,6 +180,25 @@ public static partial class PartitionedJavaAnalysis
         var slots = new SemaphoreSlim(runsAtOnce, runsAtOnce);
         var governor = new RunsAtOnceGovernor(runsAtOnce, LargeFileBudget.BytesOneRunNeeds(partsPerRun),
             budget.Profile == ResourceProfile.Custom ? null : budget.ReadMemory);
+
+        // A finding's change is compiled in a copy of the whole file, and every part that ends reports its findings at once:
+        // so the whole reading shares as many turns as the memory free now holds such compiles, and each report of a finding
+        // with a change waits for one. A finding without one compiles nothing, and is said without waiting.
+        var fixCompilesAtOnce = budget.FixCompilesAtOnce(new FileInfo(file).Length, JavaCompileServer.CompilesAtOnce);
+        using var fixCompileTurns = new SemaphoreSlim(fixCompilesAtOnce, fixCompilesAtOnce);
+        async Task<Finding> ReportInTurnAsync(PartFinding found, CancellationToken token)
+        {
+            if (found.ComesWithAChange) await fixCompileTurns.WaitAsync(token);
+            try
+            {
+                using (stages.Time(Stages.ReportingFindings, Stages.ReadingInParts, found.Part.Number.ToString(invariant)))
+                    return await report(found, token);
+            }
+            finally
+            {
+                if (found.ComesWithAChange) fixCompileTurns.Release();
+            }
+        }
         var running = new List<Task>();
         var gate = new object();
         long linesDone = outcomes.Sum(outcome => (long)(outcome.LastLine - outcome.FirstLine + 1));
@@ -229,7 +252,7 @@ public static partial class PartitionedJavaAnalysis
             running.Add(Task.Run(async () =>
             {
                 var runStarted = Stopwatch.GetTimestamp();
-                try { Ended(await ReadBatchAsync(taken, outline, budget, jdk, workFolder, report, log, stages, stop)); }
+                try { Ended(await ReadBatchAsync(taken, outline, budget, jdk, workFolder, ReportInTurnAsync, log, stages, stop)); }
                 finally
                 {
                     Interlocked.Add(ref runsBusyTicks, Stopwatch.GetTimestamp() - runStarted);
@@ -291,7 +314,7 @@ public static partial class PartitionedJavaAnalysis
         checkpoint.Finish();
         return Summed(outline, outcomes.OrderBy(outcome => outcome.Number).ToList(), partsFromBefore, budget, clock.Elapsed) with
         {
-            PlanSaid = plan.Why, GovernorSaid = governor.Said(), RunsAtOnce = runsAtOnce, ReadingTook = readingClock.Elapsed, RunsBusy = Stopwatch.GetElapsedTime(0, Interlocked.Read(ref runsBusyTicks)),
+            PlanSaid = plan.Why, GovernorSaid = governor.Said(), FixCompilesAtOnce = fixCompilesAtOnce, RunsAtOnce = runsAtOnce, ReadingTook = readingClock.Elapsed, RunsBusy = Stopwatch.GetElapsedTime(0, Interlocked.Read(ref runsBusyTicks)),
         };
     }
 
@@ -397,18 +420,18 @@ public static partial class PartitionedJavaAnalysis
         var window = new SourceFile { Path = part.File, Lines = part.Window() };
         var findings = new List<Finding>();
         var partNumber = part.Number.ToString(CultureInfo.InvariantCulture);
-        async Task Report(PartFinding found)
-        {
-            using (stages.Time(Stages.ReportingFindings, Stages.ReadingInParts, partNumber))
-                findings.Add(await report(found, stop));
-        }
 
-        foreach (var found in logic.Findings) await Report(new PartFinding(part, window, found, null));
+        // The findings are reported side by side - each takes one of the reading's turns, which says how many at once - and
+        // kept in the order they were found.
+        async Task ReportAll(IReadOnlyList<PartFinding> found) => findings.AddRange(await RunsAtOnce.EachAsync(found, each => report(each, stop), stop));
 
         // A class too big is counted over the whole file, by its outline - no part holds all its methods - and said in the
         // part that holds the line it is declared on.
-        foreach (var tooBig in outline.Classes.Where(declared => part.Holds(declared.DeclaredOn) && declared.Methods >= ClassTooBig.MostMethods))
-            await Report(new PartFinding(part, window, null, ClassTooBig.Of(part.File, tooBig.DeclaredOn, tooBig.Name, tooBig.Methods)));
+        await ReportAll([
+            .. logic.Findings.Select(found => new PartFinding(part, window, found, null)),
+            .. outline.Classes.Where(declared => part.Holds(declared.DeclaredOn) && declared.Methods >= ClassTooBig.MostMethods)
+                .Select(tooBig => new PartFinding(part, window, null, ClassTooBig.Of(part.File, tooBig.DeclaredOn, tooBig.Name, tooBig.Methods))),
+        ]);
 
         var problems = new List<PartProblem>();
         var leftOut = logic.LeftOut;
@@ -457,13 +480,16 @@ public static partial class PartitionedJavaAnalysis
                         Measures.Escalation.FunctionsAtProofBeforeAnyRun(program, analysed));
                 }
 
+                var analysisFound = new List<PartFinding>();
                 foreach (var found in analysed.Concat(proven.Findings))
                 {
                     if (!part.Holds(found.Span.Line) || !string.Equals(found.Span.File, part.File, StringComparison.OrdinalIgnoreCase)) continue;
                     // A change reaching past the part's own lines would be worked out from lines it does not hold.
                     var ownChange = found.Fix is { } change && part.Holds(change.StartLine) && part.Holds(change.StartLine + Math.Max(change.RemoveCount, 1) - 1);
-                    await Report(new PartFinding(part, window, null, ownChange ? found : found with { Fix = null }));
+                    analysisFound.Add(new PartFinding(part, window, null, ownChange ? found : found with { Fix = null }));
                 }
+
+                await ReportAll(analysisFound);
 
                 int Counted(ProofOutcome outcome) => proven.Proofs.Count(proof => proof.Outcome == outcome && part.Holds(proof.Span.Line));
                 tally = tally with

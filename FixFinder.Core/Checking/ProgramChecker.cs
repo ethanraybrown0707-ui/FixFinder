@@ -2756,7 +2756,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                      (read.ReadingTook > TimeSpan.Zero
                          ? $"; up to {read.RunsAtOnce} runs of parts were read at once, busy {read.RunsBusyShare:P0} of the time they could have been"
                          : "") +
-                     (read.GovernorSaid.Length > 0 ? $"; {read.GovernorSaid}" : "") + ".");
+                     (read.GovernorSaid.Length > 0 ? $"; {read.GovernorSaid}" : "") +
+                     (new FileInfo(file).Length <= SourceFile.LargestRead
+                         ? $"; up to {read.FixCompilesAtOnce} {(read.FixCompilesAtOnce == 1 ? "fix was" : "fixes were")} compiled at once, each in a copy of the whole file"
+                         : "") + ".");
                 allRead.Add(read);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)

@@ -132,6 +132,39 @@ public sealed class LargeFileBudget
     /// </summary>
     public const int MeasuredJavaRunMB = 331;
 
+    /// <summary>
+    /// The heap javac was measured to need to compile a Java file, for each byte of the file: the 31,775,370-byte file of
+    /// 1,500,000 lines in benchmarks/java-monster-1500k compiled within a heap of 768 MB and not within one of 512 MB, with
+    /// javac 21.0.12 on 2026-12-26 - 25.3 bytes for each, taken as 26.
+    /// </summary>
+    public const int MeasuredJavacHeapPerSourceByte = 26;
+
+    /// <summary>
+    /// The memory javac was measured to hold compiling a Java file, for each byte of the file: at most 959 MB compiling that
+    /// file within the heap of 768 MB, on 2026-12-26 - 31.6 bytes for each, taken as 32.
+    /// </summary>
+    public const int MeasuredJavacMemoryPerSourceByte = 32;
+
+    /// <summary>
+    /// How many of a file's findings may have their fixes compiled at the same time, each in a copy of the whole file of
+    /// <paramref name="fileBytes"/> bytes: no more than Java's compile server compiles at once; no more than fit in the heap its
+    /// JVM takes when none is given, a quarter of this computer's memory; and no more than fit in what is free now past the room
+    /// left for everything else - counting two compiles for each fix, as until the server has twice given the same answer as
+    /// javac run on its own each fix is compiled both ways, and the file's bytes Axiom reads and the copy's it writes. At least
+    /// one; one when the memory could not be read.
+    /// </summary>
+    public int FixCompilesAtOnce(long fileBytes, int compilesAtOnceByTheServer)
+    {
+        var mostByTheServer = Math.Max(1, compilesAtOnceByTheServer);
+        var memory = ReadMemory();
+        if (memory.TotalBytes <= 0 || fileBytes <= 0) return 1;
+
+        var byTheServersHeap = memory.TotalBytes / 4 / (fileBytes * MeasuredJavacHeapPerSourceByte);
+        var usable = Math.Max(0, memory.FreeBytes - HeadroomBytes(memory.TotalBytes));
+        var byTheMemoryFree = usable / (fileBytes * (2L * MeasuredJavacMemoryPerSourceByte + 2));
+        return (int)Math.Clamp(Math.Min(Math.Min(byTheServersHeap, byTheMemoryFree), mostByTheServer), 1, mostByTheServer);
+    }
+
     /// <summary>The range the solver's work may be chosen in.</summary>
     public static readonly (long Least, long Most) SolverWorkRange = (10_000, 1_000_000_000);
 

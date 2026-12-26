@@ -11,7 +11,11 @@ namespace FixFinder.Core.Analysis.Partitioning;
 /// <param name="Window">The file's lines as far as the part holds them, at their numbers in the file.</param>
 /// <param name="Logic">A logic check's finding, or null.</param>
 /// <param name="Analysis">An analysis's finding, or null.</param>
-public sealed record PartFinding(FilePart Part, SourceFile Window, LogicFinding? Logic, AnalysisFinding? Analysis);
+public sealed record PartFinding(FilePart Part, SourceFile Window, LogicFinding? Logic, AnalysisFinding? Analysis)
+{
+    /// <summary>Whether it comes with a change, which its report compiles in a copy of the whole file; one without is said as it was found.</summary>
+    public bool ComesWithAChange => Logic?.Fix is not null || Analysis?.Fix is not null;
+}
 
 /// <summary>A problem Java's parser found in a part of a file, at the file's own line: a mistake in how the code is written.</summary>
 public sealed record PartProblem(int Line, string Message);
