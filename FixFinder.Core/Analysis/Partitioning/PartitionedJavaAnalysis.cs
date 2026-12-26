@@ -103,10 +103,13 @@ public static partial class PartitionedJavaAnalysis
     /// <summary>The most proofs, recognised algorithms and complex functions kept to be shown; all of them are counted.</summary>
     private const int MostKeptToShow = 200;
 
+    /// <summary>Whether a file of this kind is read in parts once it is too large to read whole: a Java file, and no other.</summary>
+    public static bool CanReadInParts(string file) => file.EndsWith(".java", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether the file is one Axiom reads in parts: a Java file of the size the budget reads in parts from, or more.</summary>
     public static bool ReadsInParts(string file, LargeFileBudget budget)
     {
-        if (!file.EndsWith(".java", StringComparison.OrdinalIgnoreCase)) return false;
+        if (!CanReadInParts(file)) return false;
         try { return new FileInfo(file).Length >= budget.ReadInPartsFromBytes; }
         catch (Exception unreadable) when (unreadable is IOException or UnauthorizedAccessException) { return false; }
     }

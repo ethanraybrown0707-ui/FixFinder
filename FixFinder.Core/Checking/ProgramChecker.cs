@@ -828,6 +828,21 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         FindingsChanged?.Invoke(snapshot);
     }
 
+    /// <summary>The ids of the parsers whose crashes have a follower in <see cref="TraceMissingValueAsync"/>, one for each.</summary>
+    private static readonly IReadOnlySet<string> MissingValueFollowedFor = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "python", "java", "scala", "node", "csharp", "go", "gcc", "php", "dart", "lua", "ruby", "elixir", "fsharp", "erlang", "ocaml",
+        "perl", "rust", "powershell",
+    };
+
+    /// <summary>
+    /// Whether a crash read by this parser, at a line of this file, has its missing value followed back to where it came from: a
+    /// parser with a follower, and gcc's only for a C file, as its follower reads C alone.
+    /// </summary>
+    public static bool FollowsMissingValueIn(string languageId, string file) =>
+        MissingValueFollowedFor.Contains(languageId) &&
+        (languageId != "gcc" || string.Equals(Path.GetExtension(file), ".c", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>
     /// When a program stopped on a missing value - Python's None, Java's and C#'s null, JavaScript's undefined - where it came from, from
     /// a second run that records it: the line that gave it, and why a method or function of the program gave it back. Put first
@@ -840,6 +855,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (outcome.Run is not { } run || outcome.Error is not { } error || launch.ChosenFile is not { } chosen || launch.Spec is not { } spec) return;
         if (error.Message is not { } message || NotebookScript.Of(chosen) is not null || TestReport.ResultsIn(run.Lines.Select(line => line.Text)).Count > 0) return;
         if (LocalFixContext.OwnFrame(error) is not { Line: { } crashLine } frame) return;
+        if (!FollowsMissingValueIn(error.LanguageId, frame.File ?? chosen)) return;
 
         Followed? followed;
 
@@ -3005,7 +3021,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             // What if a function that can give back None did: the program is run again with one of its values made None, for a
             // program run on its own, not one with a window or a server, nor one given arguments, which the run would not have.
-            if (!_codeOnly && program.Language == SourceLanguage.Python && launch.ChosenFile is { } triedFile && launch.Spec is { ProgramArguments.Length: 0 } triedSpec &&
+            if (!_codeOnly && WhatIfNone.CanAsk(program.Language) && launch.ChosenFile is { } triedFile && launch.Spec is { ProgramArguments.Length: 0 } triedSpec &&
                 NotebookScript.Of(triedFile) is null && RunsUntilStoppedOf(triedFile) is null && PythonInterpreter(launch) is { } triedPython)
             {
                 Progress?.Invoke(CheckLane.Logic, "Running the program with None in place of what its functions gave back...");
@@ -3159,30 +3175,48 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             ? TypeScriptCheck.TakingTypesOutWith(setup)
             : null;
 
+    /// <summary>
+    /// The language whose parser reads a file of this kind into Axiom's own form - where values are followed, paths searched and
+    /// proofs made - or null for a kind none reads. <see cref="ReadProgramAsync"/> reads a program only when this gives every one of
+    /// its files the same language, or C and C++ alone, which one parser reads.
+    /// </summary>
+    public static SourceLanguage? ReadIntoAxiomsFormAs(string file) => Path.GetExtension(file).ToLowerInvariant() switch
+    {
+        ".py" or ".pyw" => SourceLanguage.Python,
+        ".java" => SourceLanguage.Java,
+        ".cs" => SourceLanguage.CSharp,
+        ".go" => SourceLanguage.Go,
+        ".js" or ".mjs" or ".cjs" => SourceLanguage.JavaScript,
+        ".c" or ".h" => SourceLanguage.C,
+        ".cpp" or ".cc" or ".cxx" or ".hpp" or ".hh" => SourceLanguage.Cpp,
+        _ => null,
+    };
+
     /// <summary>Reads the program with its own language's parser, or returns null when that language cannot be read yet.</summary>
     private static Task<IrProgram>? ReadProgramAsync(LaunchPlan launch, IReadOnlyList<string> files, CancellationToken cancellationToken)
     {
-        bool AllEndIn(params string[] extensions) => files.All(f => extensions.Contains(Path.GetExtension(f).ToLowerInvariant()));
+        bool AllReadAs(params SourceLanguage[] languages) =>
+            files.All(file => ReadIntoAxiomsFormAs(file) is { } language && languages.Contains(language));
 
-        if (AllEndIn(".py", ".pyw"))
+        if (AllReadAs(SourceLanguage.Python))
             return PythonInterpreter(launch) is { } interpreter ? PythonFrontend.ReadAsync(files, interpreter, cancellationToken) : null;
 
-        if (AllEndIn(".java"))
+        if (AllReadAs(SourceLanguage.Java))
         {
             if (launch.ChosenFile is { } chosen && JavaSetup.For(chosen).Setup is { } setup) return JavaFrontend.ReadAsync(files, setup, cancellationToken);
             return JavaFrontend.FindTools() is { } tools ? JavaFrontend.ReadAsync(files, tools.Javac, tools.Java, cancellationToken) : null;
         }
 
-        if (AllEndIn(".cs")) return CSharpFrontend.ReadAsync(files, cancellationToken);
+        if (AllReadAs(SourceLanguage.CSharp)) return CSharpFrontend.ReadAsync(files, cancellationToken);
 
-        if (AllEndIn(".go"))
+        if (AllReadAs(SourceLanguage.Go))
             return GoFrontend.FindGo(launch.ChosenFile ?? files[0]) is { } go ? GoFrontend.ReadAsync(files, go, cancellationToken) : null;
 
         // JavaScript with JSX in it is not read - JSX is no JavaScript until a build tool has turned it into some.
-        if (AllEndIn(".js", ".mjs", ".cjs"))
+        if (AllReadAs(SourceLanguage.JavaScript))
             return files.Any(Analysis.Frontends.JsxReader.HoldsJsx) ? null : JavaScriptFrontend.ReadAsync(files, cancellationToken);
 
-        if (AllEndIn(".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".hh")) return CFrontend.ReadAsync(files, cancellationToken);
+        if (AllReadAs(SourceLanguage.C, SourceLanguage.Cpp)) return CFrontend.ReadAsync(files, cancellationToken);
 
         return null;
     }

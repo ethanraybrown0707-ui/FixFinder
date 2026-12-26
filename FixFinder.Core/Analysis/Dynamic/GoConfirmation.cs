@@ -39,8 +39,10 @@ public static partial class GoConfirmation
 
     /// <summary>Whether a finding's failing input can be run: one worked out for a function of a Go file, by a check whose panic is known.</summary>
     public static bool Runnable(AnalysisFinding finding) =>
-        finding.WitnessValues is { Count: > 0 } && Expected(finding.CheckId) is not null && finding.Function is not null &&
-        Path.GetExtension(finding.Span.File).Equals(".go", StringComparison.OrdinalIgnoreCase);
+        finding.WitnessValues is { Count: > 0 } && Expected(finding.CheckId) is not null && finding.Function is not null && RunsIn(finding.Span.File);
+
+    /// <summary>Whether a failing input worked out for a function of this file can be run here: a Go file's.</summary>
+    public static bool RunsIn(string file) => Path.GetExtension(file).Equals(".go", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Runs the failing inputs worked out that can be run, at most <paramref name="mostRuns"/>: a run that fails as worked out

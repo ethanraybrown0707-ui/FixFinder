@@ -38,8 +38,10 @@ public static partial class JavaConfirmation
 
     /// <summary>Whether a finding's failing input can be run: one worked out for a method of a Java file, by a check whose exception is known.</summary>
     public static bool Runnable(AnalysisFinding finding) =>
-        finding.WitnessValues is { Count: > 0 } && Expected(finding.CheckId).Length > 0 && finding.Function is not null &&
-        Path.GetExtension(finding.Span.File).Equals(".java", StringComparison.OrdinalIgnoreCase);
+        finding.WitnessValues is { Count: > 0 } && Expected(finding.CheckId).Length > 0 && finding.Function is not null && RunsIn(finding.Span.File);
+
+    /// <summary>Whether a failing input worked out for a method of this file can be run here: a Java file's.</summary>
+    public static bool RunsIn(string file) => Path.GetExtension(file).Equals(".java", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Runs the failing inputs worked out that can be run, at most <paramref name="mostRuns"/>: a run that fails as worked out

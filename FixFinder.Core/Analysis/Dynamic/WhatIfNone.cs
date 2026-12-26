@@ -15,6 +15,9 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// </remarks>
 public static class WhatIfNone
 {
+    /// <summary>Whether a program read into Axiom's own form as this language is asked here: a Python program, and no other.</summary>
+    public static bool CanAsk(Ir.SourceLanguage programLanguage) => programLanguage == Ir.SourceLanguage.Python;
+
     /// <summary>The most functions tried: as many as the failing inputs a standard check runs.</summary>
     public const int MostFunctions = Confirmation.MostRuns;
 

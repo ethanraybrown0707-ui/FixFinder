@@ -61,6 +61,12 @@ public static class CommandLine
           lists the rules Axiom works fixes out with: how many read each language and
           each kind of mistake, and the fix engine's own rules with what each answers
 
+        usage: axiom --languages
+
+          lists what Axiom does for each language it reads - built and run or only
+          read, its rules and checks, and which of its deeper steps it gets - worked
+          out from the code that does each
+
         usage: axiom --benchmark <manifest.json> [options]
 
           checks a benchmark dataset's programs in a copy, pairs the findings with its
@@ -86,6 +92,12 @@ public static class CommandLine
         if (args.Count == 1 && args[0] == "--fix-rules")
         {
             foreach (var line in FixRulesSaid()) await output.WriteLineAsync(line);
+            return NothingWrong;
+        }
+
+        if (args.Count == 1 && args[0] == "--languages")
+        {
+            foreach (var line in LanguageCapabilities.Said()) await output.WriteLineAsync(line);
             return NothingWrong;
         }
 

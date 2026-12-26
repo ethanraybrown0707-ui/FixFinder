@@ -3708,6 +3708,60 @@ JVM's stack trace, read as Java's is and placed at the first frame in the progra
 crash is JavaScript's once its types are taken out, read as JavaScript's is. Anything else gets a generic reading of its
 file and line.
 
+### What each language gets
+
+Not every language goes through every step. The table below is what `axiom --languages` prints, and it is worked out
+from the code that does each step: each column asks that step, through the same test the step makes before it starts,
+about a file of each of the language's kinds, and one of Axiom's own tests fails if this table and the code part. A cell
+that names extensions covers files of those kinds alone; a project, a solution, an archive or a notebook - `.csproj`,
+`.sln`, `.jar`, `.ipynb` - is a way in to a language's files, and is not asked about.
+
+| Language | Built and run | Axiom's own form | Shown by running | Missing value followed back | What if nothing | Fix's effect | Read in parts |
+|---|---|---|---|---|---|---|---|
+| Python | yes | yes | .py | yes | yes | .py | no |
+| Java | yes | yes | yes | yes | yes | yes | yes |
+| C | yes | yes | no | yes | yes | yes | no |
+| C++ | yes | .cpp, .cc, .cxx | no | no | no | .cpp, .cc | no |
+| C# | yes | yes | no | yes | yes | yes | no |
+| JavaScript | yes | yes | .js, .cjs | yes | yes | .js, .mjs | no |
+| Go | yes | yes | yes | yes | yes | yes | no |
+| Scala | yes | no | no | yes | .scala | no | no |
+| OCaml | yes | no | no | yes | no | no | no |
+| Rust | yes | no | no | yes | yes | no | no |
+| Ruby | yes | no | no | yes | yes | no | no |
+| PHP | yes | no | no | yes | yes | no | no |
+| Lua | yes | no | no | yes | yes | no | no |
+| Perl | yes | no | no | yes | .pl | no | no |
+| Dart | yes | no | no | yes | yes | no | no |
+| Fortran | yes | no | no | no | no | no | no |
+| PowerShell | yes | no | no | yes | yes | no | no |
+| Elixir | yes | no | no | yes | no | no | no |
+| Erlang | yes | no | no | yes | no | no | no |
+| F# | yes | no | no | yes | no | no | no |
+| TypeScript | yes | no | no | yes | yes | no | no |
+| HTML | no | no | no | no | no | no | no |
+| CSS | no | no | no | no | no | no | no |
+| SCSS | no | no | no | no | no | no | no |
+| JSX | no | no | no | no | no | no | no |
+| Vue | no | no | no | no | no | no | no |
+
+- **Built and run** - the program is built where it has to be and run, and its crashes and what it printed are read;
+  otherwise it is only read, as saved, and none of the steps that run it apply.
+- **Axiom's own form** - read by its language's parser into Axiom's own form, where every value is followed, paths are
+  searched for an input that breaks a line, and proofs are made. A program is read so only when every one of its files
+  is of one of these languages - C and C++ together count as one.
+- **Shown by running** - a failing input worked out by reading the code is run, to show the mistake happens. For
+  JavaScript, only an input that leaves a value missing is run.
+- **Missing value followed back** - after a crash on a missing value - None, null, nil, undefined - a second run follows
+  it back to the line that gave it.
+- **What if nothing** - the program is run again with a function of its own giving back nothing where it gave back a
+  value, to say what it does with that; only for a program that ran to its end without an error, given no arguments,
+  that opens no window and is no server.
+- **Fix's effect** - what a fix changes in what the program does is worked out, by reading the file before and after it.
+- **Read in parts** - a file too large to read whole on the computer checking it is read in parts, every line of it.
+
+A step that needs a language's own tools - Python, a JDK, Go, Node.js - runs only where they are installed.
+
 Some limits are part of how Axiom works:
 
 - **Time.** Each run of a program is given the time chosen in **Settings**, under **Analysis** - a minute unless chosen; Go and
@@ -4217,6 +4271,7 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--profile` | Says where the check's time and memory went, on standard error as `profile:` lines: the time each stage took in all (building and running, reading the code - and inside it the logic checks, following values, and for a file read in parts each of its stages, from planning the parts to Java's parser and reporting findings - trying fixes, precise fixes), how many times it ran and its longest run; then the processor time Axiom's own process used and its share of the computer's, the most memory it held (sampled twice a second), what it allocated, its garbage collections and their pauses, and what it read from and wrote to disk. Stages that ran side by side are each counted in full. The programs Axiom started - compilers, Java's parser, the program itself - are processes of their own and are not counted. Takes no value. |
 | `--trace <file>` | Writes each stage's every start and end to the file as the check runs - one line each, never held in memory - as trace-event JSON, which [Perfetto](https://ui.perfetto.dev) and Chrome's about:tracing open, each part of a file read in parts on the thread it ran on. Also prints the `--profile` lines. |
 | `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
+| `--languages` | On its own, with no program: lists what Axiom does for each language it reads - built and run or only read, and which of its deeper steps each gets - worked out from the code that does each step; see [What each language gets](#what-each-language-gets). |
 
 At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only
 findings go to standard output; what it says about the run goes to standard error, so an editor never mistakes it for a
