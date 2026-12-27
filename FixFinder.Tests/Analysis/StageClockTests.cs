@@ -48,6 +48,78 @@ public class StageClockTests
         Assert.Contains(said, line => line.Contains("not counted", StringComparison.OrdinalIgnoreCase) && line.Contains("graphics card", StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// What the check waited on is each stage's time with no other stage beside it, leaving out the stages it runs inside:
+    /// the logic checks ran wholly beside following values, so they were never waited on alone; following values went on
+    /// alone for 80 ms after them, and reporting alone for 60 ms - "Reading in parts" and "Reading the code", which hold
+    /// them, are not counted as beside them.
+    /// </summary>
+    [Fact]
+    public void WhatTheCheckWaitedOnIsEachStagesTimeWithNoOtherBesideIt()
+    {
+        var clock = StageClock.Start();
+        using (clock.Time("Reading the code"))
+        {
+            using (clock.Time("Reading in parts", "Reading the code"))
+            {
+                using var followingStarted = new ManualResetEventSlim();
+                using var logicEnded = new ManualResetEventSlim();
+                var following = Task.Run(() =>
+                {
+                    using (clock.Time("Following values, parts", "Reading in parts"))
+                    {
+                        followingStarted.Set();
+                        logicEnded.Wait();
+                        Thread.Sleep(80);
+                    }
+                });
+
+                followingStarted.Wait();
+                using (clock.Time("Logic checks, parts", "Reading in parts")) Thread.Sleep(40);
+                logicEnded.Set();
+                following.Wait();
+            }
+
+            using (clock.Time("Reporting findings, parts", "Reading in parts")) Thread.Sleep(60);
+        }
+
+        var profile = clock.Finish();
+        var alone = profile.RanAlone.ToDictionary(stage => stage.Stage, stage => stage.Alone);
+
+        Assert.DoesNotContain("Logic checks, parts", alone.Keys);
+        Assert.True(alone["Following values, parts"] >= TimeSpan.FromMilliseconds(60), $"following values alone for {alone["Following values, parts"].TotalMilliseconds} ms");
+        Assert.True(alone["Reporting findings, parts"] >= TimeSpan.FromMilliseconds(45), $"reporting alone for {alone["Reporting findings, parts"].TotalMilliseconds} ms");
+        Assert.True(profile.RanAlone.Sum(stage => stage.Alone.Ticks) <= profile.Took.Ticks);
+        Assert.Equal(profile.RanAlone.OrderByDescending(stage => stage.Alone).Select(stage => stage.Stage), profile.RanAlone.Select(stage => stage.Stage));
+        Assert.Contains(profile.Said(), line => line.StartsWith("  What the check waited on", StringComparison.Ordinal) && line.Contains("Following values, parts", StringComparison.Ordinal));
+    }
+
+    /// <summary>A lock one thread holds while another asks for it is counted as a wait over the check.</summary>
+    [Fact]
+    public void ALockAnotherThreadHeldIsCountedAsAWait()
+    {
+        var clock = StageClock.Start();
+        var shared = new object();
+        using var holding = new ManualResetEventSlim();
+        var holder = new Thread(() =>
+        {
+            lock (shared)
+            {
+                holding.Set();
+                Thread.Sleep(100);
+            }
+        });
+        holder.Start();
+        holding.Wait();
+        lock (shared) { }
+        holder.Join();
+
+        var profile = clock.Finish();
+
+        Assert.True(profile.LockWaits >= 1, $"{profile.LockWaits} waits counted");
+        Assert.Contains(profile.Said(), line => line.StartsWith("Locks: one of Axiom's threads waited for a lock another held ", StringComparison.Ordinal));
+    }
+
     [Fact]
     public void ATimingEndedAfterTheClockStoppedChangesNothing()
     {

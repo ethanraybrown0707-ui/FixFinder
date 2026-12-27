@@ -13,6 +13,12 @@ namespace FixFinder.Core.Analysis.Profiling;
 public sealed record StageTime(string Stage, string? Within, int Times, TimeSpan Summed, TimeSpan Longest);
 
 /// <summary>
+/// How long a stage ran with no other stage beside it - leaving out the stages it ran inside, which hold it - so that it
+/// alone was what the check waited on then: time no other stage running faster would have taken off the check.
+/// </summary>
+public sealed record StageAlone(string Stage, TimeSpan Alone);
+
+/// <summary>
 /// Where a check's time and memory went, as measured while it ran: each stage's time, and what Axiom's own process used -
 /// processor time, memory, garbage collection, disk. The programs Axiom started - a compiler, Java's parser, the program
 /// itself - are processes of their own, and none of their processor time, memory or disk is counted here.
@@ -53,6 +59,12 @@ public sealed record CheckProfile
     /// <summary>The file each stage's every start and end was written to, for a trace viewer; null when none was asked for.</summary>
     public string? TraceFile { get; init; }
 
+    /// <summary>The stages that ran with no other beside them, the longest first: what the check waited on, its critical path.</summary>
+    public IReadOnlyList<StageAlone> RanAlone { get; init; } = [];
+
+    /// <summary>How many times one of Axiom's threads waited for a lock another of its threads held, over the check.</summary>
+    public long LockWaits { get; init; }
+
     /// <summary>The share of the computer's processors Axiom's own process kept busy over the check, 0 to 1.</summary>
     public double ProcessorShare => Took > TimeSpan.Zero && LogicalProcessors > 0 ? ProcessorTime / (Took * LogicalProcessors) : 0;
 
@@ -74,6 +86,12 @@ public sealed record CheckProfile
         if (Stages.Count > 0)
             yield return "  Stages that ran side by side are each counted in full, so together they can add up to more than the check took; " +
                          "a stage indented under another is counted in that one's time too.";
+        var waitedOn = RanAlone.Where(alone => alone.Alone >= Took * MostlyWaitedOnShare).Take(MostWaitedOnSaid).ToList();
+        if (waitedOn.Count > 0)
+            yield return "  What the check waited on - each stage's time with no other stage beside it, which no other stage being faster would " +
+                         $"have taken off: {string.Join("; ", waitedOn.Select(alone => $"{alone.Stage} {Seconds(alone.Alone)}"))}.";
+        if (Took > TimeSpan.Zero)
+            yield return $"Locks: one of Axiom's threads waited for a lock another held {LockWaits:N0} {(LockWaits == 1 ? "time" : "times")}.";
         yield return $"Memory: Axiom held at most {Megabytes(MostMemoryBytes)}, {Megabytes(MostHeapBytes)} of it .NET's heap, and allocated " +
                      $"{Megabytes(AllocatedBytes)} over the check; garbage collections {string.Join(" / ", Collections)} (youngest generation first), " +
                      $"pausing it for {Seconds(CollectionPauses)} in all.";
@@ -83,6 +101,12 @@ public sealed record CheckProfile
                      "Axiom does no work on a graphics card.";
         if (TraceFile is { } trace) yield return $"Every stage's start and end was written to {trace}.";
     }
+
+    /// <summary>A stage is said among what the check waited on when it ran alone for at least this share of the check.</summary>
+    private const double MostlyWaitedOnShare = 0.01;
+
+    /// <summary>How many of the stages the check waited on longest are said.</summary>
+    private const int MostWaitedOnSaid = 6;
 
     /// <summary>How many stages deep a stage ran: 0 for one of the check's own, 1 for one inside it, and so on.</summary>
     public int DepthOf(StageTime stage)
@@ -115,6 +139,15 @@ public sealed class StageClock : IDisposable
     private readonly object _gate = new();
     private readonly List<string> _order = [];
     private readonly Dictionary<string, (string? Within, int Times, long Ticks, long Longest)> _totals = new(StringComparer.Ordinal);
+
+    // What is running now, to find the one stage running alone: how many runs of each stage have started and not ended, the
+    // stage each runs inside, the time each has run alone so far, and when what was running last changed.
+    private readonly Dictionary<string, int> _runningNow = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string?> _withinOf = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, long> _aloneTicks = new(StringComparer.Ordinal);
+    private long _runningLastChangedAt;
+    private readonly HashSet<string> _holdingAnother = new(StringComparer.Ordinal);
+    private readonly long _lockWaitsAtStart;
     private readonly bool _timing;
     private readonly long _startedAt = Stopwatch.GetTimestamp();
     private readonly TimeSpan _processorAtStart;
@@ -139,6 +172,8 @@ public sealed class StageClock : IDisposable
         _allocatedAtStart = GC.GetTotalAllocatedBytes();
         _collectionsAtStart = [.. Enumerable.Range(0, GC.MaxGeneration + 1).Select(GC.CollectionCount)];
         _pausedAtStart = GC.GetTotalPauseDuration();
+        _lockWaitsAtStart = Monitor.LockContentionCount;
+        _runningLastChangedAt = _startedAt;
         _diskAtStart = DiskCounters.OfThisProcess();
         _memorySampler = new Timer(_ => SampleMemory(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(500));
 
@@ -162,8 +197,55 @@ public sealed class StageClock : IDisposable
     /// <summary>Starts timing one run of a stage, ended when what it returns is disposed.</summary>
     /// <param name="within">The stage this one runs inside, whose time holds its own.</param>
     /// <param name="detail">What this run of it was about - a part's number - written only to the trace.</param>
-    public Timing Time(string stage, string? within = null, string? detail = null) =>
-        new(_timing ? this : null, stage, within, detail, Stopwatch.GetTimestamp(), Environment.CurrentManagedThreadId);
+    public Timing Time(string stage, string? within = null, string? detail = null)
+    {
+        var startedAt = Stopwatch.GetTimestamp();
+        if (_timing) Started(stage, within, startedAt);
+        return new(_timing ? this : null, stage, within, detail, startedAt, Environment.CurrentManagedThreadId);
+    }
+
+    private void Started(string stage, string? within, long startedAt)
+    {
+        lock (_gate)
+        {
+            if (_finished is not null) return;
+            CreditTheStageRunningAlone(startedAt);
+            _withinOf.TryAdd(stage, within);
+            _runningNow[stage] = _runningNow.GetValueOrDefault(stage) + 1;
+        }
+    }
+
+    /// <summary>
+    /// Gives the time since what was running last changed to the one stage running then with no other beside it - leaving
+    /// out each stage another running stage runs inside - or to none, when two or more ran side by side or none ran.
+    /// </summary>
+    private void CreditTheStageRunningAlone(long changedAt)
+    {
+        var sinceLastChange = changedAt - _runningLastChangedAt;
+        if (sinceLastChange <= 0) return;
+        _runningLastChangedAt = changedAt;
+
+        _holdingAnother.Clear();
+        foreach (var running in _runningNow.Keys)
+        {
+            var within = _withinOf.GetValueOrDefault(running);
+            for (var depth = 0; within is not null && depth < MostStagesDeep && _holdingAnother.Add(within); depth++)
+                within = _withinOf.GetValueOrDefault(within);
+        }
+
+        string? alone = null;
+        foreach (var running in _runningNow.Keys)
+        {
+            if (_holdingAnother.Contains(running)) continue;
+            if (alone is not null) return;
+            alone = running;
+        }
+
+        if (alone is not null) _aloneTicks[alone] = _aloneTicks.GetValueOrDefault(alone) + sinceLastChange;
+    }
+
+    /// <summary>Stages run a few inside one another; this only stops a stage said to run inside itself from looping.</summary>
+    private const int MostStagesDeep = 32;
 
     /// <summary>Times one run of a stage that is awaited.</summary>
     public async Task<T> TimeAsync<T>(string stage, Func<Task<T>> run, string? within = null, string? detail = null)
@@ -215,6 +297,13 @@ public sealed class StageClock : IDisposable
         lock (_gate)
         {
             if (_finished is not null) return;
+            CreditTheStageRunningAlone(endedAt);
+            if (_runningNow.TryGetValue(stage, out var runsGoing))
+            {
+                if (runsGoing <= 1) _runningNow.Remove(stage);
+                else _runningNow[stage] = runsGoing - 1;
+            }
+
             if (_totals.TryGetValue(stage, out var total))
                 _totals[stage] = (total.Within, total.Times + 1, total.Ticks + ticks, Math.Max(total.Longest, ticks));
             else
@@ -305,6 +394,8 @@ public sealed class StageClock : IDisposable
                 BytesRead = disk is { } now && _diskAtStart is { } then ? now.Read - then.Read : null,
                 BytesWritten = disk is { } nowWritten && _diskAtStart is { } thenWritten ? nowWritten.Written - thenWritten.Written : null,
                 TraceFile = _trace is null ? null : _traceFile,
+                RanAlone = [.. _aloneTicks.OrderByDescending(alone => alone.Value).Select(alone => new StageAlone(alone.Key, Stopwatch.GetElapsedTime(0, alone.Value)))],
+                LockWaits = Monitor.LockContentionCount - _lockWaitsAtStart,
             };
 
             if (_trace is not null)
