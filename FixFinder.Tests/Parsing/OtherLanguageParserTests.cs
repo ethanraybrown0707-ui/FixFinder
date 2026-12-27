@@ -1,4 +1,6 @@
+using FixFinder.Core.Execution;
 using FixFinder.Core.Parsing;
+using FixFinder.Core.Parsing.Parsers;
 
 namespace FixFinder.Tests;
 
@@ -76,6 +78,52 @@ public class OtherLanguageParserTests
         Assert.StartsWith("A parameter cannot be found", error.Message!, StringComparison.Ordinal);
         Assert.Equal("NamedParameterNotFound", error.ErrorCode);
         Assert.Equal(20, error.Frames[0].Line);
+    }
+
+    /// <summary>
+    /// The lines of a run on the runner (77881e9's CI): the script printed "end" after its two errors, and the line came
+    /// down standard output while the first record was still coming down standard error, so it was numbered in among it.
+    /// </summary>
+    private static readonly (StreamKind Stream, string Text)[] PrintedInAmongARecord =
+    [
+        (StreamKind.StdErr, "You cannot call a method on a null-valued expression."),
+        (StreamKind.StdOut, "end"),
+        (StreamKind.StdErr, @"At C:\work\errors\main.ps1:2 char:1"),
+        (StreamKind.StdErr, "+ Write-Output $name.ToUpper()"),
+        (StreamKind.StdErr, "+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~"),
+        (StreamKind.StdErr, "    + CategoryInfo          : InvalidOperation: (:) [], RuntimeException"),
+        (StreamKind.StdErr, "    + FullyQualifiedErrorId : InvokeMethodOnNull"),
+        (StreamKind.StdErr, " "),
+        (StreamKind.StdErr, "Attempted to divide by zero."),
+        (StreamKind.StdErr, @"At C:\work\errors\main.ps1:4 char:1"),
+        (StreamKind.StdErr, "+ Write-Output (100 / $marks.Count)"),
+        (StreamKind.StdErr, "+ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~"),
+        (StreamKind.StdErr, "    + CategoryInfo          : NotSpecified: (:) [], RuntimeException"),
+        (StreamKind.StdErr, "    + FullyQualifiedErrorId : RuntimeException"),
+    ];
+
+    [Fact]
+    public void APowerShellLinePrintedInAmongAnErrorRecordIsNotReadAsItsMessage()
+    {
+        var captured = PrintedInAmongARecord.Select((line, order) => new CapturedLine(order, line.Stream, line.Text, TimeSpan.Zero)).ToList();
+
+        var errors = PowerShellParser.RunErrors(captured);
+
+        Assert.Equal(["You cannot call a method on a null-valued expression.", "Attempted to divide by zero."], errors.Select(error => error.Message));
+        Assert.Equal(["InvokeMethodOnNull", "RuntimeException"], errors.Select(error => error.ErrorCode));
+        Assert.Equal([2, 4], errors.Select(error => error.Frames[0].Line));
+        Assert.DoesNotContain(errors, error => error.RawText.Split('\n').Any(rawLine => rawLine.Trim() == "end"));
+    }
+
+    [Fact]
+    public void PowerShellRecordsOnStandardOutputAreStillReadWhenNothingSaysWhichStream()
+    {
+        var captured = PrintedInAmongARecord.Where(line => line.Text != "end")
+            .Select((line, order) => new CapturedLine(order, StreamKind.StdOut, line.Text, TimeSpan.Zero)).ToList();
+
+        var errors = PowerShellParser.RunErrors(captured);
+
+        Assert.Equal(["You cannot call a method on a null-valued expression.", "Attempted to divide by zero."], errors.Select(error => error.Message));
     }
 
     [Fact]

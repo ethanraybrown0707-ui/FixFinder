@@ -127,8 +127,17 @@ public sealed partial class PowerShellParser : IStackTraceParser
         .ToList();
 
     /// <summary>Every error record a run printed, in order - PowerShell carries on past most of them.</summary>
-    public static IReadOnlyList<ParsedError> RunErrors(IReadOnlyList<CapturedLine> lines)
+    /// <remarks>
+    /// PowerShell writes each record whole to one stream - standard error, when its output goes to a pipe - while what the
+    /// script prints goes to the other. The two come down two pipes at once and are numbered as they arrive, so a line the
+    /// script printed after an error can be captured in among that error's lines. When every record's last line came on
+    /// one stream, the records are read from that stream's lines alone.
+    /// </remarks>
+    public static IReadOnlyList<ParsedError> RunErrors(IReadOnlyList<CapturedLine> captured)
     {
+        var streamsOfRecords = captured.Where(line => ErrorIdPattern().IsMatch(line.Text)).Select(line => line.Stream).Distinct().ToList();
+        var lines = streamsOfRecords.Count == 1 ? captured.Where(line => line.Stream == streamsOfRecords[0]).ToList() : captured;
+
         var found = new List<ParsedError>();
         var recordStart = 0;
 
