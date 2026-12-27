@@ -24,6 +24,22 @@ public class GivingNothingTests
         { "main.go", "package main\n\nfunc find(names map[string]*int, name string) *int {\n\tif name == \"\" {\n\t\treturn nil\n\t}\n\treturn names[name]\n}\n", "find nil 5" },
         { "main.rs", "fn find<'a>(names: &'a [String], name: &str) -> Option<&'a String> {\n    for held in names {\n        if held == name { return Some(held); }\n    }\n    None\n}\n", "find None 5" },
         { "main.c", "const char *grade(int mark)\n{\n    if (mark >= 70) return \"A\";\n    return NULL;\n}\n", "grade NULL 4" },
+
+        // C++: a method written after its class, as Class::method, const; one written inside its class; a type with :: and < >.
+        { "main.cpp", "struct Node { int id; Node *next; };\nclass List {\npublic:\n    Node *head = nullptr;\n    Node *find(int id) const;\n};\nNode *List::find(int id) const\n{\n    for (Node *at = head; at != nullptr; at = at->next)\n        if (at->id == id) return at;\n    return nullptr;\n}\n", "find nullptr 11" },
+        { "main.cpp", "class Shelf {\n    const char *titles[2] = {\"Dune\", \"Emma\"};\npublic:\n    const char *title(int at) {\n        if (at < 0 || at > 1) return NULL;\n        return titles[at];\n    }\n};\n", "title NULL 5" },
+        { "main.cpp", "#include <string>\n#include <vector>\nstd::string *find(std::vector<std::string> &names, const std::string &name) {\n    for (auto &held : names)\n        if (held == name) return &held;\n    return nullptr;\n}\n", "find nullptr 6" },
+
+        // C++: a template's T *, with template <...> on the line above or on the header's own - past the < > inside it.
+        { "main.cpp", "template <typename T>\nT *find(T *items, int count, const T &wanted) {\n    for (int at = 0; at < count; at++) if (items[at] == wanted) return &items[at];\n    return nullptr;\n}\n", "find nullptr 4" },
+        { "main.cpp", "#include <vector>\ntemplate <typename T, typename A = std::allocator<T>> T *first(std::vector<T, A> &items) {\n    if (items.empty()) return nullptr;\n    return &items[0];\n}\n", "first nullptr 3" },
+
+        // C++: a lambda's returns are its own; a function that gives back no pointer; a file with a raw string or a number written
+        // with a ' between its digits, read as no code at all.
+        { "main.cpp", "#include <vector>\nint *firstEven(std::vector<int> &numbers) {\n    auto even = [](int n) { return n % 2 == 0; };\n    for (auto &n : numbers) if (even(n)) return &n;\n    return nullptr;\n}\n", "" },
+        { "main.cpp", "int indexOf(int *items, int count, int wanted) {\n    for (int at = 0; at < count; at++) if (items[at] == wanted) return at;\n    return 0;\n}\n", "" },
+        { "main.cpp", "const char *pattern() {\n    static const char *text = R\"(return nullptr; })\";\n    if (text[0] == 0) return nullptr;\n    return text;\n}\n", "" },
+        { "main.cpp", "int *largest(int *marks, int count) {\n    if (count > 1'000) return nullptr;\n    return marks;\n}\n", "" },
         { "members.php", "<?php\nfunction find($names, $name) {\n    if (!isset($names[$name])) return null;\n    return $names[$name];\n}\n", "find null 3" },
         { "main.dart", "String? find(Map<String, String> names, String name) {\n  if (name.isEmpty) return null;\n  return names[name];\n}\n", "find null 2" },
         { "main.lua", "local function find(names, name)\n  if name == \"\" then\n    return nil\n  end\n  return names[name]\nend\n", "find nil 3" },
@@ -115,7 +131,8 @@ public class GivingNothingTests
     [InlineData("main.mts", true)]
     [InlineData("main.ps1", true)]
     [InlineData("main.py", false)]
-    [InlineData("main.cpp", false)]
+    [InlineData("main.cpp", true)]
+    [InlineData("shop.cc", true)]
     [InlineData("main.f90", false)]
     [InlineData("main.ex", false)]
     [InlineData("main.erl", false)]

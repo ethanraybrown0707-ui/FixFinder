@@ -3740,7 +3740,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Python | yes | yes | .py | yes | yes | .py | no |
 | Java | yes | yes | yes | yes | yes | yes | yes |
 | C | yes | yes | no | yes | yes | yes | no |
-| C++ | yes | .cpp, .cc, .cxx | no | no | no | .cpp, .cc | no |
+| C++ | yes | .cpp, .cc, .cxx | no | no | yes | .cpp, .cc | no |
 | C# | yes | yes | no | yes | yes | yes | no |
 | JavaScript | yes | yes | .js, .cjs | yes | yes | .js, .mjs | no |
 | Go | yes | yes | yes | yes | yes | yes | no |
@@ -3877,9 +3877,9 @@ A check of a program does all of this, as far as its language allows - Python, J
     December 2026, still stops with ZeroDivisionError: division by zero on line 8*. The command line keeps none, as it
     keeps no history.
 11. **Asks what if a function gave back nothing**, for a program in Python, Java, Scala, C#, JavaScript, TypeScript, Go,
-    Rust, C, PHP, Dart, Lua, Ruby, Perl or PowerShell, run on its own with no arguments - not a notebook, a window, a
+    Rust, C, C++, PHP, Dart, Lua, Ruby, Perl or PowerShell, run on its own with no arguments - not a notebook, a window, a
     server or a file of tests - that ends without an error. Each function or method whose own returns give back a value in
-    one place and nothing in another - None, null, undefined, nil, undef, NULL, $null or Java's `Optional.empty()`, or a
+    one place and nothing in another - None, null, undefined, nil, undef, NULL, nullptr, $null or Java's `Optional.empty()`, or a
     `return` alone where the language makes that one of them - is tried, up to 6 of them in the order they are written,
     10 seconds each. A copy of the program is run as the program was, with what was typed in, and the first of the
     function's calls to give back a value gives back nothing instead; what that copy did is said under **What if a
@@ -3895,8 +3895,13 @@ A check of a program does all of this, as far as its language allows - Python, J
     and the program's lines are read rather than its running code, so a function is left out when one of its returns cannot be read for certain: it gives
     back more than one value, as a Go function that also returns an error does, gives them bit by bit, or ends on a block
     whose value Ruby, Perl, Rust or PowerShell gives back. A copy that does not build says nothing. In C the line of the
-    call is not said, as a C program keeps no record of it that can be read while it runs. C++, Fortran, Elixir, Erlang,
-    F# and OCaml programs are not asked.
+    call is not said, as a C program keeps no record of it that can be read while it runs. C++ is asked as C is, built by
+    g++, for a function or a method that gives back a pointer - one written inside its class or after it as
+    `Team::find`, with `const` or `noexcept` after its parameters, or a template's `T *` - and the line of its call is
+    not said either. A C++ function with a lambda written in it is left out, as the lambda's returns are its own, and a
+    file with a raw string in it, `R"(...)"`, or a number with a `'` between its digits, `1'000`, is read as having no
+    functions, as C's way of telling code from text knows neither. Fortran, Elixir, Erlang, F# and OCaml programs are
+    not asked.
 
 ### How big a program can be
 

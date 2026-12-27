@@ -87,7 +87,7 @@ internal sealed partial class RustGivingNothing(BraceDialect dialect) : GivingNo
 }
 
 /// <summary>C's copy: each pointer returned held in a variable of the function's type first. C keeps no lines a running program can read, so none is said.</summary>
-internal sealed class CGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal class CGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["NULL"]);
 
@@ -129,5 +129,55 @@ internal sealed class CGivingNothing(BraceDialect dialect) : GivingNothing(diale
                 $"    axiom_say(\"{Gave}\", axiom_whole(axiom_function), \" -1 \", axiom_shown, (const char *)0);\n" +
                 "    return axiom_asked != 0 && atoi(axiom_asked) == axiom_function;\n}\n");
         }
+    }
+}
+
+/// <summary>
+/// C++'s copy: C's, for a function or a method whose header says it gives back a pointer and whose own returns give back
+/// nullptr or NULL in one place and a value in another - leaving out one with a lambda written in it, whose returns are the
+/// lambda's own. A template's pointer, T *, is held as any other: the copy's variable is written inside the template, where
+/// T is known.
+/// </summary>
+internal sealed partial class CppGivingNothing(BraceDialect dialect) : CGivingNothing(dialect)
+{
+    public override GivingBack GivesBack { get; } = new(["nullptr", "NULL"]);
+
+    /// <summary>A lambda's start: what it captures in [ ], then its parameters, its body or mutable - [&amp;](int id) or [] {.</summary>
+    [GeneratedRegex(@"\[[^\[\]]*\]\s*(?:\(|\{|mutable\b)")]
+    private static partial Regex ALambda();
+
+    /// <summary>The classes a method is written for, between its type and its name: the List:: of Node *List::find.</summary>
+    [GeneratedRegex(@"(?:\b[A-Za-z_]\w*(?:\s*<[^<>]*>)?\s*::\s*)+$")]
+    private static partial Regex ClassesOfTheName();
+
+    protected override bool CanBeChanged(string header, BraceFunction function, BraceCode code) =>
+        !Enumerable.Range(function.Header, function.End - function.Header + 1).Any(line => ALambda().IsMatch(code.Masked[line - 1]));
+
+    protected override string? ResultType(string header, string written, string name)
+    {
+        if (TypeBefore(WithoutTemplateParameters(header), name, @"static|inline|extern|virtual|constexpr|explicit|friend|\[\[[\w:, ]+\]\]") is not { Length: > 0 } before)
+            return null;
+
+        var type = ClassesOfTheName().Replace(before, "").Trim();
+        return type.EndsWith('*') ? type : null;
+    }
+
+    /// <summary>
+    /// The header with the template &lt;typename T&gt; it starts with blanked, as that names the template's types and is not the
+    /// type the function gives back - read to the &gt; that closes it, past any &lt; &gt; inside it.
+    /// </summary>
+    private static string WithoutTemplateParameters(string header)
+    {
+        var start = header.Length - header.TrimStart().Length;
+        if (!header.AsSpan(start).StartsWith("template") || header.IndexOf('<', start) is not (>= 0 and var opening)) return header;
+
+        var depth = 0;
+        for (var at = opening; at < header.Length; at++)
+        {
+            if (header[at] == '<') depth++;
+            else if (header[at] == '>' && --depth == 0) return new string(' ', at + 1) + header[(at + 1)..];
+        }
+
+        return header;
     }
 }

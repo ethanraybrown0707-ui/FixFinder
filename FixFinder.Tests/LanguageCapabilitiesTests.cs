@@ -79,6 +79,8 @@ public class LanguageCapabilitiesTests
         Assert.Equal(".js, .cjs", CellOf("JavaScript", "Shown by running"));
         // Python's what-if is its own, and a Python program read into Axiom's form is asked.
         Assert.Equal("yes", CellOf("Python", "What if nothing"));
+        // C++'s copy is written as C's is, in every kind of C++ file Axiom runs.
+        Assert.Equal("yes", CellOf("C++", "What if nothing"));
     }
 
     /// <summary>

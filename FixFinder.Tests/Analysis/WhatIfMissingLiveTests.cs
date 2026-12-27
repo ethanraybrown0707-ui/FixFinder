@@ -35,6 +35,22 @@ public class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
             ]
         },
         {
+            "main.cpp",
+            "#include <cstdio>\n#include <cstring>\n\nstruct Member {\n    const char *name;\n    int age;\n};\n\nclass Team {\npublic:\n    Member members[2] = { { \"Ada\", 36 }, { \"Alan\", 41 } };\n    Member *find(const char *name);\n};\n\nMember *Team::find(const char *name)\n{\n    for (int i = 0; i < 2; i++)\n        if (std::strcmp(members[i].name, name) == 0) return &members[i];\n    return nullptr;\n}\n\nconst char *grade(int mark)\n{\n    if (mark >= 70) {\n        return \"A\";\n    }\n    return NULL;\n}\n\nint main()\n{\n    Team team;\n    Member *ada = team.find(\"Ada\");\n    std::printf(\"%d\\n\", ada->age);\n    const char *given = grade(75);\n    if (given != nullptr) std::printf(\"%s\\n\", given);\n    return 0;\n}\n",
+            [
+                "`find` gives back nullptr on line 19, `return nullptr;`. In a copy of the program in which the first of its calls to give back a value, which gave back an address, gave back nullptr instead, the program stopped on line 34 with access violation (0xC0000005) reading address 0x8 (a null pointer) - as it is, it runs to its end.",
+                "`grade` gives back NULL on line 27, `return NULL;`. In a copy of the program in which the first of its calls to give back a value, which gave back `\"A\"`, gave back NULL instead, the program still ended without an error.",
+            ]
+        },
+        {
+            "shelf.cpp",
+            "#include <cstdio>\n#include <string>\n#include <vector>\n\nclass Shelf {\n    std::vector<std::string> titles{\"Dune\", \"Emma\"};\npublic:\n    std::string *title(int at) {\n        if (at < 0 || at > 1) return nullptr;\n        return &titles[at];\n    }\n};\n\ntemplate <typename T>\nT *first(std::vector<T> &items) {\n    if (items.empty()) return nullptr;\n    return &items[0];\n}\n\nint main()\n{\n    Shelf shelf;\n    std::printf(\"%zu\\n\", shelf.title(0)->size());\n    std::vector<int> marks{40, 55};\n    int *lowest = first(marks);\n    std::printf(\"%d\\n\", lowest != nullptr ? *lowest : -1);\n    return 0;\n}\n",
+            [
+                "`title` gives back nullptr on line 9, `if (at < 0 || at > 1) return nullptr;`. In a copy of the program in which the first of its calls to give back a value, which gave back an address, gave back nullptr instead, the program stopped on line 23 with access violation (0xC0000005) reading address 0x8 (a null pointer) - as it is, it runs to its end.",
+                "`first` gives back nullptr on line 16, `if (items.empty()) return nullptr;`. In a copy of the program in which the first of its calls to give back a value, which gave back an address, gave back nullptr instead, the program still ended without an error.",
+            ]
+        },
+        {
             "Program.cs",
             "using System;\nusing System.Collections.Generic;\n\nvar team = new List<Member> { new(\"Ada\", 36), new(\"Alan\", 41) };\n\nMember? FindMember(List<Member> members, string name)\n{\n    foreach (var member in members)\n    {\n        if (member.Name == name) return member;\n    }\n    return null;\n}\n\nvar ada = FindMember(team, \"Ada\");\nConsole.WriteLine(ada!.Name.ToUpper());\nConsole.WriteLine(Marks.FirstEven(new[] { 3, 4 })!.Value);\nConsole.WriteLine(Marks.Of(\"ada\")?.Length ?? 0);\n\nrecord Member(string Name, int Age);\n\nstatic class Marks\n{\n    public static int? FirstEven(int[] numbers)\n    {\n        foreach (var number in numbers)\n            if (number % 2 == 0) return number;\n        return null;\n    }\n\n    public static string? Of(string name)\n    {\n        if (name == \"\") return null;\n        return \"marks of \" + name; // text\n    }\n}\n",
             [

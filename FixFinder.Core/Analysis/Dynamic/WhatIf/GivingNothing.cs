@@ -52,6 +52,7 @@ internal abstract partial class GivingNothing(BraceDialect dialect)
         ".go" => new GoGivingNothing(GoNilOrigin.Dialect),
         ".rs" => new RustGivingNothing(RustNoneOrigin.Dialect),
         ".c" => new CGivingNothing(CNullOrigin.Dialect),
+        ".cpp" or ".cc" or ".cxx" or ".c++" => new CppGivingNothing(CppDialect.Instance),
         ".php" => new PhpGivingNothing(PhpNullOrigin.Dialect),
         ".dart" => new DartGivingNothing(DartNullOrigin.Dialect),
         ".lua" => new LuaGivingNothing(LuaNilOrigin.Dialect),

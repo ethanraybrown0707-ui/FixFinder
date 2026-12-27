@@ -109,8 +109,11 @@ public static partial class CNullOrigin
         return pointers is [var only] ? only.First() : null;
     }
 
-    /// <summary>How C writes what following a NULL needs: its functions, what sets a variable, and a line printed to standard error.</summary>
-    private sealed partial class CDialect : BraceDialect
+    /// <summary>
+    /// How C writes what following a NULL needs: its functions, what sets a variable, and a line printed to standard error -
+    /// and the base of how C++ writes them, for what C++ shares with C (<see cref="CppDialect"/>).
+    /// </summary>
+    internal partial class CDialect : BraceDialect
     {
         /// <summary>A function's header: its type, its name and its parameters, with its { on the line or the next - int *find(struct node *head, int id) {.</summary>
         [GeneratedRegex(@"^(?!\s*(?:return|else|case|goto|do|typedef)\b)\s*(?:(?:static|inline|extern|const|unsigned|signed|long|short|struct|enum|union|volatile|_Noreturn)\s+)*[A-Za-z_]\w*[\s*]+(?<name>[A-Za-z_]\w*)\s*\((?<parameters>[^()]*)\)\s*\{?\s*$")]
