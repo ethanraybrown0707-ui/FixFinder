@@ -60,16 +60,19 @@ internal static class OneTypeCompile
     /// <summary>
     /// True when a copy of the file with these lines in place of its own is shown to compile with no error; false when it
     /// could not be shown this way - the copy should be compiled whole. The file as it is is compiled the first time it is
-    /// asked about, without waiting for it: until that has finished, every copy is compiled whole.
+    /// asked about once javac kept running is trusted - until then the answer is at once to compile the copy whole, as
+    /// those compiles are what earn the trust - and a copy asked about while that compile goes on waits for it: compiling
+    /// the copy whole would take as long, on the same compiler, and slow the compile every later copy needs. Measured on
+    /// the 1,500,000-line benchmark on 2026-12-27: without waiting, 12 of its 75 changes were compiled whole, in three
+    /// rounds of 15 to 27 seconds, and the check took 83.8 and 83.6 seconds; waiting, 4 were - those that earn the trust -
+    /// and it took 70.4 and 70.2, with the same 661 findings, every field the same.
     /// </summary>
     public static async Task<bool> CompilesAsync(SourceFile original, IReadOnlyList<string> changed, CancellationToken cancellationToken)
     {
         if (!Path.GetExtension(original.Path).Equals(".java", StringComparison.OrdinalIgnoreCase)) return false;
 
-        var whole = CompiledFor(original);
-        if (whole is null || !whole.IsCompleted) return false;
-
-        if ((await whole).Compiled is not { } compiled) return false;
+        if (CompiledFor(original) is not { } whole) return false;
+        if ((await whole.WaitAsync(cancellationToken)).Compiled is not { } compiled) return false;
 
         if (ChangedLines(original.Lines, changed) is not var (firstChanged, lastChanged)) return false;
 

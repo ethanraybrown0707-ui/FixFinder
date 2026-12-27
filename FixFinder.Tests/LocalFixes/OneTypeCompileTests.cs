@@ -179,19 +179,6 @@ public class OneTypeCompileTests : IDisposable
     [Fact]
     public void BytesThatAreNotAClassFileAreNotRead() => Assert.Null(JavaClassFile.From([1, 2, 3, 4, 5, 6, 7, 8]));
 
-    /// <summary>Asks until the file as it is has been compiled - it is not waited for - and the answer is yes, for up to two minutes.</summary>
-    private static async Task<bool> CompilesOnceReadyAsync(SourceFile source, IReadOnlyList<string> changed)
-    {
-        var until = DateTime.UtcNow.AddMinutes(2);
-        while (DateTime.UtcNow < until)
-        {
-            if (await OneTypeCompile.CompilesAsync(source, changed, CancellationToken.None)) return true;
-            await Task.Delay(250);
-        }
-
-        return false;
-    }
-
     [Fact]
     public async Task OnlyACopyTheWholeOfWhichCompilesIsSaidToCompile()
     {
@@ -212,7 +199,8 @@ public class OneTypeCompileTests : IDisposable
         var insidePrices = Replaced(lines, 14, "        int sum = 0 + 0;");
         var insideShop = Replaced(lines, 6, "        System.out.println(total + 1);");
 
-        Assert.True(await CompilesOnceReadyAsync(source, insidePrices));
+        // Asked once, with the file as it is not yet compiled: that compile is waited for, so the first answer is already yes.
+        Assert.True(await OneTypeCompile.CompilesAsync(source, insidePrices, CancellationToken.None));
         Assert.True((await CompileCheck.RunAsync(source, insidePrices, null, CancellationToken.None)).Clean);
         Assert.True(await OneTypeCompile.CompilesAsync(source, insideShop, CancellationToken.None));
         Assert.True((await CompileCheck.RunAsync(source, insideShop, null, CancellationToken.None)).Clean);

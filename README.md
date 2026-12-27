@@ -4072,7 +4072,17 @@ the changed type against the others' class files as it would against their sourc
 and for a file with a Unicode escape, an annotation processor, a module, warnings made errors, an annotation on what
 other types can use, a record, or a type that does not begin and end on lines of its own, the whole copy is compiled as
 before; and a copy that does not compile is always compiled whole, so the errors reported are the compiler's for the
-whole copy. Until the file as it is has been compiled, which nothing waits for, copies are compiled whole. Measured on
+whole copy. The first changes are compiled whole, both by javac kept running and by javac run on its own, until the two
+have agreed often enough for the one kept running to be trusted; then the file as it is is compiled, and a change asked
+about meanwhile waits for it rather than compiling a whole copy beside it on the same compiler. Before this, such
+changes were compiled whole: on the 1,500,000-line file, 12 of its 75 changes, in three rounds of 15 to 27 seconds each
+at 4 at once, while the other 63 took 23.6 seconds summed - the end of the check. Timed with the Release build on
+2026-12-27, alternating the two builds and running each twice: 70.4 and 70.2 seconds waiting against 83.8 and 83.6
+without, 4 changes compiled whole against 12, and the same 661 findings in all four, every field the same; its test
+was run on GitHub's runners, as Smart App Control refused that test build on this computer. Before
+that, letting javac kept running compile 8 at once rather than 4 on this computer's 16 logical processors gained
+nothing - 82.9 and 89.1 seconds against 82.9 and 83.6 - as the memory free allowed 5, and the whole copies were still
+compiled beside the file's own compile; it was left at 4. Measured on
 2026-12-26 with javac 25.0.4 on the 1,500,000-line file of `benchmarks/java-monster-1500k`: compiling all of it took 10.5
 seconds, and compiling one of its 311 top-level types alone against the others' class files 0.9 seconds, giving the same
 class file byte for byte. Timed with the Release build on 2026-12-26 against v5.1 as of 4b684ad, with a file's package
