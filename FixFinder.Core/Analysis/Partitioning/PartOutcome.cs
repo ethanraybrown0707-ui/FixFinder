@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.Abstract;
 using FixFinder.Core.Analysis.Checks;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Recognition;
@@ -104,4 +105,19 @@ public sealed record PartOutcome
     public IReadOnlyList<ComplexityKept> MostComplex { get; init; } = [];
 
     public required PartTally Tally { get; init; }
+
+    /// <summary>
+    /// What the part's first reading told the other parts, and what it found by the analyses, so a check that goes on from
+    /// it - not reading it again - still passes on what its methods give back, and reads again the parts that call them.
+    /// </summary>
+    public PartAcross? Across { get; init; }
 }
+
+/// <summary>
+/// What a part's first reading told the readings of the other parts: what each of its static methods gives back, in the
+/// order offered; the calls it makes to methods it does not hold; and what the analyses found in it, by check and line.
+/// </summary>
+public sealed record PartAcross(IReadOnlyList<OfferedValue> Offered, IReadOnlyList<string> Asked, IReadOnlyList<string> Found);
+
+/// <summary>What a method a part holds gives back, under the key calls in other parts name it by; none when not known.</summary>
+public sealed record OfferedValue(string Key, AbstractValue? Gives);

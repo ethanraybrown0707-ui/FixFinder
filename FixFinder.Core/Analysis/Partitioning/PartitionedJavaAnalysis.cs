@@ -254,19 +254,41 @@ public static partial class PartitionedJavaAnalysis
         // reading goes on, as which parts end first changes with the pace. Then the parts that call a method another part
         // offered are read again, given every part's.
         var offered = new ConcurrentDictionary<string, AbstractValue?>(StringComparer.Ordinal);
+        var offeredByPart = new ConcurrentDictionary<int, ConcurrentQueue<OfferedValue>>();
         var askedByPart = new ConcurrentDictionary<int, ConcurrentDictionary<string, byte>>();
         var foundByPart = new ConcurrentDictionary<int, HashSet<string>>();
         long callsAcrossKept = 0;
+        void Offer(int partNumber, string key, AbstractValue? gives)
+        {
+            offered.AddOrUpdate(key, gives, (_, _) => null);
+            offeredByPart.GetOrAdd(partNumber, _ => new ConcurrentQueue<OfferedValue>()).Enqueue(new OfferedValue(key, gives));
+        }
+
+        void Ask(int partNumber, string key)
+        {
+            if (Interlocked.Read(ref callsAcrossKept) > MostCallsAcrossPartsKept) return;
+            if (askedByPart.GetOrAdd(partNumber, _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal)).TryAdd(key, 0))
+                Interlocked.Increment(ref callsAcrossKept);
+        }
+
         MethodsElsewhere FirstReadingOf(FilePart part) => new()
         {
-            Offered = (key, gives) => offered.AddOrUpdate(key, gives, (_, _) => null),
-            Asked = key =>
-            {
-                if (Interlocked.Read(ref callsAcrossKept) > MostCallsAcrossPartsKept) return;
-                if (askedByPart.GetOrAdd(part.Number, _ => new ConcurrentDictionary<string, byte>(StringComparer.Ordinal)).TryAdd(key, 0))
-                    Interlocked.Increment(ref callsAcrossKept);
-            },
+            Offered = (key, gives) => Offer(part.Number, key, gives),
+            Asked = key => Ask(part.Number, key),
         };
+
+        // The parts a stopped check finished are not read again: what their first reading told the others is put back as it
+        // was told, so the readings again are the same as a check never stopped would make.
+        foreach (var finished in outcomes)
+        {
+            if (finished.Across is not { } told) continue;
+            foreach (var offer in told.Offered) Offer(finished.Number, offer.Key, offer.Gives);
+            foreach (var key in told.Asked) Ask(finished.Number, key);
+            if (askedByPart.ContainsKey(finished.Number)) foundByPart[finished.Number] = told.Found.ToHashSet(StringComparer.Ordinal);
+        }
+
+        // Kept in the checkpoint, and put back: no longer needed in memory.
+        for (var index = 0; index < outcomes.Count; index++) outcomes[index] = outcomes[index] with { Across = null };
 
         void Ended(IReadOnlyList<PartOutcome> ended)
         {
@@ -274,7 +296,8 @@ public static partial class PartitionedJavaAnalysis
                 foreach (var outcome in ended) checkpoint.Keep(outcome);
             lock (gate)
             {
-                outcomes.AddRange(ended);
+                // What each part told the others is kept in the checkpoint, for a check that goes on from it, not in memory.
+                outcomes.AddRange(ended.Select(outcome => outcome with { Across = null }));
                 linesDone += ended.Sum(outcome => (long)(outcome.LastLine - outcome.FirstLine + 1));
                 findingsSoFar += ended.Sum(outcome => outcome.Findings.Count);
                 var linesNow = linesDone - linesDoneAtStart;
@@ -304,6 +327,10 @@ public static partial class PartitionedJavaAnalysis
             Ended(await Task.WhenAll(analysed.Select(async part => part.Outcome with
             {
                 Findings = await RunsAtOnce.EachAsync(part.ToReport, found => ReportInTurnAsync(found, stop), stop),
+                Across = new PartAcross(
+                    offeredByPart.TryGetValue(part.Outcome.Number, out var offers) ? [.. offers] : [],
+                    askedByPart.TryGetValue(part.Outcome.Number, out var asks) ? [.. asks.Keys.Order(StringComparer.Ordinal)] : [],
+                    foundByPart.TryGetValue(part.Outcome.Number, out var found) ? [.. found.Order(StringComparer.Ordinal)] : []),
             })));
         }
 

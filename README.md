@@ -3954,7 +3954,10 @@ The file is read once to find where to cut it - always between two members of a 
 written to a file of its own, after a line of Axiom's that declares the file's classes and fields, and is read by every
 logic check and every analysis a small file is read by, and each finding is said at the file's own line. Each part's
 findings are kept as the part ends, so a check that was stopped - or whose computer slept or restarted - goes on from the
-parts it had finished, when the file is the same, unchanged, and is cut the same way by the same build of Axiom.
+parts it had finished, when the file is the same, unchanged, and is cut the same way by the same build of Axiom. With
+what a finished part found, what it told the other parts is kept too - what its static methods give back and the calls
+it makes to methods it does not hold, below - so the parts that call its methods are still read again for them, and a
+check that went on finds what a check never stopped finds.
 
 A call from one part to a static method written in another is followed in a second reading. As each part is read, the
 analysis offers what each of its static methods gives back - always 0, never null, a text of four characters - when that

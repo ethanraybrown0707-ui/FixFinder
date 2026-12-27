@@ -12,7 +12,11 @@ namespace FixFinder.Core.Analysis.Partitioning;
 /// </summary>
 public sealed class PartCheckpoint : IDisposable
 {
-    private static readonly JsonSerializerOptions OnOneLine = new() { WriteIndented = false };
+    // What a method gives back holds ranges that run to infinity, which JSON writes only by name.
+    private static readonly JsonSerializerOptions OnOneLine = new()
+    {
+        WriteIndented = false, NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.AllowNamedFloatingPointLiterals,
+    };
 
     private readonly StreamWriter? _writer;
     private readonly Dictionary<int, PartOutcome> _finished;

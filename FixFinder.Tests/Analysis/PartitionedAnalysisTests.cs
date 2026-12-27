@@ -631,6 +631,38 @@ public sealed class PartitionedAnalysisTests : IDisposable
         Assert.Empty(Directory.GetFiles(checkpoints));
     }
 
+    /// <summary>
+    /// A reading stopped after the part that holds nameOf and perBox was kept goes on to find what the calls to them at the
+    /// bottom find - as a reading never stopped does - though that part is not read again: what its methods give back, and
+    /// the calls it makes to methods it does not hold, are kept with what it found.
+    /// </summary>
+    [Fact]
+    public async Task AStoppedReadingGoesOnKnowingWhatThePartsItFinishedGiveBack()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(
+            "    static String nameOf(int code) {\n        return null;\n    }\n    static int perBox() {\n        return 0;\n    }\n",
+            "    static int lengthOfFive() {\n        String name = nameOf(5);\n        return name.length();\n    }\n" +
+            "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
+            out _));
+        var budget = new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = 1_000, PartsAtOnce = 1 };
+        var neverStopped = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var checkpoints = Path.Combine(_folder, "kept");
+
+        using var stopping = new CancellationTokenSource();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints,
+            PartitionedJavaAnalysis.ReportedUncompiled, said => { if (said.Contains(" parts, ", StringComparison.Ordinal)) stopping.Cancel(); }, null, stopping.Token));
+        var wentOn = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(wentOn.PartsFromBefore > 0);
+        Assert.Equal(2, neverStopped.AcrossParts.FoundMore);
+        Assert.Equal(Said(neverStopped), Said(wentOn));
+        Assert.Equal(neverStopped.AcrossParts.FoundMore, wentOn.AcrossParts.FoundMore);
+
+        static List<string> Said(PartsRead read) => [.. read.Findings.Select(finding => $"{finding.RuleId} at {finding.Line}").Order(StringComparer.Ordinal)];
+    }
+
     [Fact]
     public void WhatAPartFoundIsKeptAndReadBackAsItWas()
     {
