@@ -322,6 +322,11 @@ public sealed class SassModules
     /// project's own folder, one with a package.json, a .git or a .sln - and in the folders inside, node_modules left out, up
     /// to four deep and the most read.
     /// </summary>
+    /// <remarks>
+    /// A load can give this stylesheet only when its path is one of the files Sass would try for the load's address, which
+    /// is worked out from the two paths alone; so only such a load is looked for on the disk, where Sass's order and the
+    /// other files there decide what it gives. Every other load is passed over without asking the disk about its files.
+    /// </remarks>
     public IEnumerable<(string File, SassLoadRule Rule)> LoadersNear(string file)
     {
         var full = Path.GetFullPath(file);
@@ -333,6 +338,9 @@ public sealed class SassModules
             if (SheetOf(near) is not { } sheet) continue;
             foreach (var load in sheet.Loads)
             {
+                var couldGiveThisOne = CandidateGroups(load.Url.Trim(), near).Any(group => group.Contains(full, StringComparer.OrdinalIgnoreCase));
+                if (!couldGiveThisOne) continue;
+
                 var loaded = Resolve(load, near);
                 if (loaded.Found == SassLoadFound.File && loaded.File!.Equals(full, StringComparison.OrdinalIgnoreCase))
                     yield return (near, load.Rule);
