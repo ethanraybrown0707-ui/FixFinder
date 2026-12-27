@@ -327,7 +327,78 @@ public sealed class PartitionedAnalysisTests : IDisposable
         Assert.Equal(bottom + 5, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
         Assert.Equal(1, read.AcrossParts.PartsReadAgain);
         Assert.Equal(2, read.AcrossParts.FoundMore);
+        Assert.Equal(1, read.AcrossParts.Rounds);
         Assert.Contains(read.ValuesSaid, said => said.Contains("read again, given what those methods give back", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A file of sections far apart, each a part of its own when read in parts of 1,000 lines: one-line methods between
+    /// them. The first line of each section after the first is given back, in order.
+    /// </summary>
+    private static string SectionsFarApart(IReadOnlyList<string> sections, out List<int> sectionsFirstLines)
+    {
+        var code = new StringBuilder("package shop;\n\npublic class Shop {\n").Append(sections[0]);
+        sectionsFirstLines = [];
+        var spacer = 0;
+        foreach (var section in sections.Skip(1))
+        {
+            for (var method = 0; method < 1_500; method++, spacer++) code.Append($"    static int work{spacer}(int x) {{ return x + {spacer}; }}\n");
+            sectionsFirstLines.Add(code.ToString().Count(character => character == '\n') + 1);
+            code.Append(section);
+        }
+
+        return code.Append("}\n").ToString();
+    }
+
+    /// <summary>
+    /// What a method gives back because of a method in yet another part is known where it is called: perBox, at the top,
+    /// always gives back 0; boxSize, in a part of its own, gives back what perBox does; the bottom divides by boxSize. Read
+    /// whole, the division by zero is found; read in parts, it takes a second round of reading again to pass it along.
+    /// </summary>
+    [Fact]
+    public async Task WhatAMethodGivesBackThroughAThirdPartIsKnownWhereItIsCalled()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, SectionsFarApart(
+        [
+            "    static int perBox() {\n        return 0;\n    }\n",
+            "    static int boxSize() {\n        return perBox();\n    }\n",
+            "    static int boxes(int items) {\n        return items / boxSize();\n    }\n",
+        ], out var firstLines));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(read.Parts > 2);
+        Assert.Equal(firstLines[1] + 1, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
+        Assert.Equal(2, read.AcrossParts.Rounds);
+        Assert.Equal(2, read.AcrossParts.PartsReadAgain);
+        Assert.False(read.AcrossParts.ChainLeftOpen);
+        Assert.Contains(read.ValuesSaid, said => said.Contains("That took 2 rounds", StringComparison.Ordinal));
+        Assert.DoesNotContain(read.NotFollowedSaid, said => said.Contains("further parts", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// A chain of methods across more parts than the rounds of reading again pass along is not followed to its end, and the
+    /// report says so: each of six methods, in a part of its own, gives back what the one before it does, the first 0.
+    /// </summary>
+    [Fact]
+    public async Task AChainLongerThanTheRoundsIsSaidNotToBeFollowed()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        var chain = new List<string> { "    static int step1() {\n        return 0;\n    }\n" };
+        for (var step = 2; step <= PartitionedJavaAnalysis.MostRoundsAcrossParts + 2; step++)
+            chain.Add($"    static int step{step}() {{\n        return step{step - 1}();\n    }}\n");
+        chain.Add($"    static int boxes(int items) {{\n        return items / step{PartitionedJavaAnalysis.MostRoundsAcrossParts + 2}();\n    }}\n");
+        await File.WriteAllTextAsync(file, SectionsFarApart(chain, out _));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
+        Assert.Equal(PartitionedJavaAnalysis.MostRoundsAcrossParts, read.AcrossParts.Rounds);
+        Assert.True(read.AcrossParts.ChainLeftOpen);
+        Assert.Contains(read.NotFollowedSaid, said => said.Contains($"past {PartitionedJavaAnalysis.MostRoundsAcrossParts} rounds of reading again", StringComparison.Ordinal));
     }
 
     /// <summary>

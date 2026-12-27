@@ -92,7 +92,13 @@ public sealed record PartsRead
 /// <param name="FoundMore">The possible mistakes the second reading found that the first had not.</param>
 /// <param name="TooManyToKeep">Whether more calls across parts were made than Axiom keeps track of, so none was followed.</param>
 /// <param name="Took">How long the second reading took.</param>
-public sealed record CallsAcrossParts(int MethodsGivingMore, int PartsThatCall, int PartsReadAgain, int FoundMore, bool TooManyToKeep, TimeSpan Took);
+/// <param name="Rounds">
+/// How many times parts were read again: once, for calls to a method in another part; more, for a method that calls a method
+/// in yet another part, which gives back more once that one is known.
+/// </param>
+/// <param name="ChainLeftOpen">Whether the readings again stopped at <see cref="PartitionedJavaAnalysis.MostRoundsAcrossParts"/> with more still to pass on.</param>
+public sealed record CallsAcrossParts(int MethodsGivingMore, int PartsThatCall, int PartsReadAgain, int FoundMore, bool TooManyToKeep, TimeSpan Took,
+    int Rounds = 0, bool ChainLeftOpen = false);
 
 /// <summary>
 /// How far reading a file in parts has got, as it goes: the lines taken in from the file and the lines whose analysis has
@@ -133,6 +139,12 @@ public static partial class PartitionedJavaAnalysis
     /// past it, no part is read again, and the report says so.
     /// </summary>
     public const int MostCallsAcrossPartsKept = 2_000_000;
+
+    /// <summary>
+    /// The most times parts are read again for calls across parts: a method that calls a method in another part is known
+    /// once that part has been read, so each round passes what methods give back one call further along a chain of parts.
+    /// </summary>
+    public const int MostRoundsAcrossParts = 4;
 
     /// <summary>The most proofs, recognised algorithms and complex functions kept to be shown; all of them are counted.</summary>
     private const int MostKeptToShow = 200;
@@ -243,7 +255,7 @@ public static partial class PartitionedJavaAnalysis
         // offered are read again, given every part's.
         var offered = new ConcurrentDictionary<string, AbstractValue?>(StringComparer.Ordinal);
         var askedByPart = new ConcurrentDictionary<int, ConcurrentDictionary<string, byte>>();
-        var firstFoundByPart = new ConcurrentDictionary<int, HashSet<string>>();
+        var foundByPart = new ConcurrentDictionary<int, HashSet<string>>();
         long callsAcrossKept = 0;
         MethodsElsewhere FirstReadingOf(FilePart part) => new()
         {
@@ -279,15 +291,15 @@ public static partial class PartitionedJavaAnalysis
             }
         }
 
-        // What a part's first reading found by the analyses, by check and line, for a part that calls a method it does not
-        // hold - so a second reading of it adds only what the first did not find.
+        // What a part's readings found by the analyses, by check and line, for a part that calls a method it does not hold -
+        // so each reading of it again adds only what none before found.
         static string FoundKey(PartFinding found) => $"{found.Analysis!.CheckId}@{found.Analysis.Span.Line}";
 
         async Task FirstReadingEndedAsync(IReadOnlyList<PartAnalysed> analysed)
         {
             foreach (var part in analysed)
                 if (askedByPart.ContainsKey(part.Outcome.Number))
-                    firstFoundByPart[part.Outcome.Number] = part.ToReport.Where(found => found.Analysis is not null).Select(FoundKey).ToHashSet(StringComparer.Ordinal);
+                    foundByPart[part.Outcome.Number] = part.ToReport.Where(found => found.Analysis is not null).Select(FoundKey).ToHashSet(StringComparer.Ordinal);
 
             Ended(await Task.WhenAll(analysed.Select(async part => part.Outcome with
             {
@@ -300,8 +312,9 @@ public static partial class PartitionedJavaAnalysis
         {
             foreach (var part in analysed)
             {
-                var before = firstFoundByPart.GetValueOrDefault(part.Outcome.Number) ?? [];
+                var before = foundByPart.GetOrAdd(part.Outcome.Number, _ => new HashSet<string>(StringComparer.Ordinal));
                 var more = part.ToReport.Where(found => found.Analysis is not null && !before.Contains(FoundKey(found))).ToList();
+                foreach (var found in more) before.Add(FoundKey(found));
                 var reported = await RunsAtOnce.EachAsync(more, found => ReportInTurnAsync(found, stop), stop);
                 lock (gate)
                 {
@@ -402,20 +415,49 @@ public static partial class PartitionedJavaAnalysis
 
             await Task.WhenAll(running);
 
-            // The second reading: each part that calls a static method another part offered - the one of its name in its
+            // The readings again: each part that calls a static method another part offered - the one of its name in its
             // class, so the call runs it - read again, given what every such method gives back. Only what the analyses find
-            // that the first reading did not is added.
+            // that no reading before found is added. A part read again offers what its own methods give back once more, now
+            // knowing what the methods it calls give back; where that says more than before, the parts that call those are
+            // read again in the next round - so a method that calls a method in a third part is known where it is called.
+            // Each round is given only what the rounds before it worked out, whichever parts end first.
             var againClock = Stopwatch.StartNew();
             var tooManyToKeep = Interlocked.Read(ref callsAcrossKept) > MostCallsAcrossPartsKept;
             var givingMore = offered.Where(entry => entry.Value is not null && outline.MethodWrittenOnce(entry.Key))
                 .ToDictionary(entry => entry.Key, entry => entry.Value!, StringComparer.Ordinal);
-            var toReadAgain = tooManyToKeep
-                ? []
-                : askedByPart.Where(asked => asked.Value.Keys.Any(givingMore.ContainsKey)).Select(asked => asked.Key).ToHashSet();
-            if (toReadAgain.Count > 0)
+            var knownSoFar = new Dictionary<string, AbstractValue>(givingMore, StringComparer.Ordinal);
+            var givingMoreThanBefore = givingMore.Keys.ToHashSet(StringComparer.Ordinal);
+            var partsReadAgain = new HashSet<int>();
+            var rounds = 0;
+            HashSet<int> CallingAny(HashSet<string> keys) => [.. askedByPart.Where(asked => asked.Value.Keys.Any(keys.Contains)).Select(asked => asked.Key)];
+
+            while (!tooManyToKeep && rounds < MostRoundsAcrossParts && CallingAny(givingMoreThanBefore) is { Count: > 0 } toReadAgain)
+            {
+                rounds++;
+                var givenThisRound = new Dictionary<string, AbstractValue>(knownSoFar, StringComparer.Ordinal);
+                var offeredThisRound = new ConcurrentDictionary<string, AbstractValue?>(StringComparer.Ordinal);
+                MethodsElsewhere ReadingAgainOf(FilePart part) => new()
+                {
+                    Gives = key => givenThisRound.GetValueOrDefault(key),
+                    Offered = (key, gives) => offeredThisRound.AddOrUpdate(key, gives, (_, _) => null),
+                };
+
+                await ReadPartsAgainAsync(toReadAgain, ReadingAgainOf);
+                partsReadAgain.UnionWith(toReadAgain);
+
+                givingMoreThanBefore = offeredThisRound
+                    .Where(entry => entry.Value is { } gives && outline.MethodWrittenOnce(entry.Key) && !(knownSoFar.TryGetValue(entry.Key, out var before) && before == gives))
+                    .Select(entry => entry.Key).ToHashSet(StringComparer.Ordinal);
+                foreach (var key in givingMoreThanBefore) knownSoFar[key] = offeredThisRound[key]!;
+            }
+
+            var chainLeftOpen = rounds == MostRoundsAcrossParts && CallingAny(givingMoreThanBefore).Count > 0;
+            across = new CallsAcrossParts(givingMore.Count, askedByPart.Count, partsReadAgain.Count, foundAcross, tooManyToKeep, againClock.Elapsed, rounds, chainLeftOpen);
+
+            // The parts of a round read again, a few to each run of Java as the first reading reads them, from the file afresh.
+            async Task ReadPartsAgainAsync(HashSet<int> toReadAgain, Func<FilePart, MethodsElsewhere?> readingAgainOf)
             {
                 progress?.Invoke($"Reading {toReadAgain.Count:N0} parts of {name} again, given what the methods of other parts give back...");
-                MethodsElsewhere SecondReadingOf(FilePart part) => new() { Gives = key => givingMore.GetValueOrDefault(key) };
                 var lastToReadAgain = toReadAgain.Max();
                 await using var againStream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 20, FileOptions.SequentialScan | FileOptions.Asynchronous);
                 using var againReader = new StreamReader(againStream, new UTF8Encoding(false), detectEncodingFromByteOrderMarks: true, bufferSize: 1 << 20);
@@ -442,14 +484,12 @@ public static partial class PartitionedJavaAnalysis
 
                     var taken = againBatch;
                     againBatch = new List<FilePart>(partsPerRun);
-                    await StartRunAsync(taken, SecondReadingOf, SecondReadingEndedAsync);
+                    await StartRunAsync(taken, readingAgainOf, SecondReadingEndedAsync);
                     await LetGoOfEndedRunsAsync();
                 }
 
                 await Task.WhenAll(running);
             }
-
-            across = new CallsAcrossParts(givingMore.Count, askedByPart.Count, toReadAgain.Count, foundAcross, tooManyToKeep, againClock.Elapsed);
         }
         finally
         {
@@ -734,8 +774,11 @@ public static partial class PartitionedJavaAnalysis
             return (null, $"Calls from one part of {name} to a static method in another: more than {Number(MostCallsAcrossPartsKept)} were made, more than Axiom keeps " +
                           "track of, so no part was read again given what the other parts' methods give back." + fromBefore);
 
-        var notFollowed = $"Calls from one part of {name} to another not followed: to a method a subclass can replace, to a method whose name is written more than " +
-                          "once in its class, and what a method gives back because of what a method in yet another part gives back." + fromBefore;
+        var notFollowed = $"Calls from one part of {name} to another not followed: to a method a subclass can replace, and to a method whose name is written " +
+                          "more than once in its class" +
+                          (across.ChainLeftOpen
+                              ? $"; nor what a method gives back because of methods in further parts, past {MostRoundsAcrossParts} rounds of reading again the parts that call them"
+                              : "") + "." + fromBefore;
 
         if (across.PartsReadAgain == 0)
             return ($"Calls from one part of {name} to a static method in another: " +
@@ -748,7 +791,10 @@ public static partial class PartitionedJavaAnalysis
                 Counted(across.MethodsGivingMore, "method gives back more than its declared type says", "methods give back more than their declared types say") +
                 " - always 0, never null and so on, as the part each is written in worked out - and the " +
                 $"{Counted(across.PartsReadAgain, "part that calls one was", "parts that call one were")} read again, given what those methods give back, " +
-                $"in {Said(across.Took)}: {Counted(across.FoundMore, "more possible mistake", "more possible mistakes")} found.", notFollowed);
+                $"in {Said(across.Took)}: {Counted(across.FoundMore, "more possible mistake", "more possible mistakes")} found." +
+                (across.Rounds > 1
+                    ? $" That took {Number(across.Rounds)} rounds, as a method that calls a method in another part gives back more once that one is known."
+                    : ""), notFollowed);
     }
 
     /// <summary>What every part found and covered, added up and said for the whole file.</summary>
