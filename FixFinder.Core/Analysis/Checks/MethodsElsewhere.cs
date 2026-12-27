@@ -32,6 +32,9 @@ public sealed class MethodsElsewhere
     /// <summary>The class's own name in a key: "Shop" in "Shop.perBox/0".</summary>
     public static string ClassOfKey(string key) => key[..key.IndexOf('.')];
 
+    /// <summary>The method's name and number of arguments in a key: "perBox/0" in "Shop.perBox/0".</summary>
+    public static string MethodAndArgumentsOfKey(string key) => key[(key.IndexOf('.') + 1)..];
+
     /// <summary>The method's name in a key: "perBox" in "Shop.perBox/0".</summary>
     public static string MethodOfKey(string key)
     {

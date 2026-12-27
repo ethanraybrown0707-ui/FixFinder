@@ -3942,15 +3942,23 @@ analysis offers what each of its static methods gives back - always 0, never nul
 says more than the method's declared type does, and notes the calls it makes to methods it does not hold. No part is
 given another's while the first reading goes on, as which parts end first changes with the pace. Then each part that
 calls such a method is read again, given what it gives back, and only what the analyses find that the first reading
-did not is added. A method is used across parts only when it is the one method of its name in its class, and its class
-the one class of its name in the file - which the reading that plans the parts notes as it goes, keeping each class's
-method names only while the class is open - so a call is never taken to run an overload it does not run. A part read
+did not is added. A method is used across parts only when no other method of its class has its name and as many
+parameters, none of its name takes a variable number of arguments, and its class is the one class of its name in the
+file - which the reading that plans the parts notes as it goes, counting each method's parameters (a comma inside a
+type's angle brackets or an annotation's parentheses is not between two) and keeping each class's methods only while
+the class is open. So a call is never taken to run an overload it does not run, while overloads that take different
+numbers of arguments are told apart, as they are when the file is read whole. For the same reason a part does not take
+a call to run the method of its name that it holds when the file writes another with as many parameters: before
+this, a part holding perBox(int), which gives back 0, took perBox("large") to run it and said its division divided by
+zero, when perBox(String) in another part is the one it runs; read whole, nothing was said, and now nothing is in
+parts either - a test holds both readings to that. A part read
 again offers what its own methods give back once more, now knowing what the methods it calls give back, and where that
 says more than before, the parts that call those methods are read again in another round: a method that gives back
 what a method in a third part gives back is known where it is called, after two rounds. Each round is given only what
 the rounds before it worked out, so the pace does not change what is found. Not followed from one part to another, and
-said so in the report: a method a subclass can replace (as when a file is read whole), an overloaded name, and a chain
-of methods across parts longer than 4 rounds of reading again pass along - which the report says only when one was
+said so in the report: a method a subclass can replace (as when a file is read whole), a name written more than once
+in its class with as many parameters, or with a variable number, and a chain of methods across parts longer than 4
+rounds of reading again pass along - which the report says only when one was
 left. Past 2,000,000 calls across parts, no part is read again, and the report says that too. Measured on 2026-12-26 with a file of
 64,022 lines whose two static methods at the top - one always giving back null, one always 0 - are used at the bottom:
 read whole, a null used and a division by zero were found; read in parts of 20,000 lines, neither was before this, and

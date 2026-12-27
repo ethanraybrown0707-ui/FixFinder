@@ -133,4 +133,11 @@ public sealed record IrProgram(
 
     /// <summary>Why none of the program could be read, when the language's reader could not run at all; null when it ran.</summary>
     public string? NotRead { get; init; }
+
+    /// <summary>
+    /// For a part of a Java file read in parts, told a method's key - "Shop.perBox/1" - whether a call by that name and
+    /// number of arguments could run a method of the file that the part does not hold, so that the one it holds is not
+    /// taken for the one the call runs. Null for a program read whole, which holds every method a call could run.
+    /// </summary>
+    public Func<string, bool>? MayRunAMethodNotHeld { get; init; }
 }

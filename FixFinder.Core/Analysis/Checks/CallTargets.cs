@@ -133,8 +133,8 @@ public sealed class CallTargets(IrProgram program)
     /// <summary>
     /// The key of a Java method a call runs that is not in the program read but may be written elsewhere in its file - in
     /// another part of a file read in parts: a method called by name or on this, or a class's method called on the class,
-    /// when that class in the program has no method of the name at all. Null for every other call, and when the class has
-    /// a method of the name, which the call runs or which makes the name an overload.
+    /// when that class in the program has no method of the name with as many parameters. Null for every other call, and
+    /// when the class has one, which the call runs or which makes the name an overload that is not told apart.
     /// </summary>
     public string? ElsewhereKey(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
     {
@@ -159,7 +159,7 @@ public sealed class CallTargets(IrProgram program)
     }
 
     private string? KeyUnlessHeldHere(string owner, string method, int arguments) =>
-        _classes[owner].Any(type => type.Methods.Any(held => held.Name == method)) ? null : MethodsElsewhere.KeyOf(owner, method, arguments);
+        _classes[owner].Any(type => type.Methods.Any(held => held.Name == method && held.Parameters.Count == arguments)) ? null : MethodsElsewhere.KeyOf(owner, method, arguments);
 
     /// <summary>
     /// What a name means to a function written inside others, before the module is asked: Bound when one of the
@@ -224,6 +224,7 @@ public sealed class CallTargets(IrProgram program)
 
         var named = type.Methods.Where(m => m.Name == name).ToList();
         if (IsPython) return Single(named) is { } method ? new CallTarget(method, bound && !method.IsStatic) : null;
+        if (program.MayRunAMethodNotHeld?.Invoke(MethodsElsewhere.KeyOf(owner, name, arguments)) == true) return null;
 
         return Single(named.Where(m => m.Parameters.Count == arguments)) is { } overload ? new CallTarget(overload, false) : null;
     }

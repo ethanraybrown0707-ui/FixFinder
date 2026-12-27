@@ -304,6 +304,14 @@ public sealed class PartitionedAnalysisTests : IDisposable
 
     private static LargeFileBudget InPartsOfAThousandLines => new() { Profile = ResourceProfile.Custom, LinesPerPart = 1_000, PartsAtOnce = 4 };
 
+    /// <summary>The lines the analyses find a division by zero on when the file is read whole, as a file under 2 MB is.</summary>
+    private static async Task<List<int>> DivisionsByZeroReadWholeAsync(string file, (string Javac, string Java) tools) =>
+        [.. AbstractChecks.Run(await JavaFrontend.ReadAsync([file], tools.Javac, tools.Java), new SourceText())
+            .Where(found => found.CheckId == "analysis-division-by-zero").Select(found => found.Span.Line).Order()];
+
+    private static List<int> DivisionsByZeroIn(PartsRead read) =>
+        [.. read.Findings.Where(finding => finding.RuleId == "analysis-division-by-zero").Select(finding => finding.Line ?? 0).Order()];
+
     /// <summary>
     /// What a static method gives back is known to the calls other parts make to it: a method that always gives back null,
     /// and one that always gives back 0, at the top of the file, are used at the bottom, in another part - found there as
@@ -371,6 +379,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
 
         Assert.True(read.Parts > 2);
         Assert.Equal(firstLines[1] + 1, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
+        Assert.Equal(await DivisionsByZeroReadWholeAsync(file, tools), DivisionsByZeroIn(read));
         Assert.Equal(2, read.AcrossParts.Rounds);
         Assert.Equal(2, read.AcrossParts.PartsReadAgain);
         Assert.False(read.AcrossParts.ChainLeftOpen);
@@ -421,6 +430,28 @@ public sealed class PartitionedAnalysisTests : IDisposable
         Assert.Equal(0, read.AcrossParts.PartsReadAgain);
     }
 
+    /// <summary>
+    /// A call is not taken to run the method of its name a part holds when another part writes one with as many parameters:
+    /// perBox(String), at the top, gives back 5; perBox(int), at the bottom, gives back 0; the bottom calls perBox("large").
+    /// Read whole, the call is not taken for either, and no division by zero is said; read in parts, neither.
+    /// </summary>
+    [Fact]
+    public async Task AMethodThePartHoldsIsNotTakenForAnOverloadInAnotherPart()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(
+            "    static int perBox(String size) {\n        return 5;\n    }\n",
+            "    static int perBox(int size) {\n        return 0;\n    }\n    static int boxes(int items) {\n        return items / perBox(\"large\");\n    }\n",
+            out _));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(read.Parts > 2);
+        Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
+        Assert.Empty(await DivisionsByZeroReadWholeAsync(file, tools));
+    }
+
     /// <summary>The outline of a file notes the names of each class's methods written more than once, once the class has closed.</summary>
     [Fact]
     public async Task TheOutlineNotesEachClasssOverloadedNames()
@@ -433,9 +464,86 @@ public sealed class PartitionedAnalysisTests : IDisposable
 
         var shop = Assert.Single(outline.Classes);
         Assert.Equal(["perBox"], shop.MethodNamesWrittenMoreThanOnce!);
+        Assert.Equal(["perBox/1"], shop.OverloadsNotToldApart!);
         Assert.False(outline.MethodWrittenOnce("Shop.perBox/1"));
+        Assert.True(outline.MayRunAnotherMethod("Shop.perBox/1"));
         Assert.True(outline.MethodWrittenOnce("Shop.boxes/0"));
+        Assert.False(outline.MayRunAnotherMethod("Shop.boxes/0"));
         Assert.False(outline.MethodWrittenOnce("Elsewhere.boxes/0"));
+    }
+
+    /// <summary>
+    /// The outline counts each method's parameters as Java does: a type's angle brackets, an annotation's arguments and an
+    /// array's brackets hold no comma between two parameters, none written is none, and one that takes a variable number of
+    /// arguments makes every call by its name one that could run it.
+    /// </summary>
+    [Fact]
+    public async Task TheOutlineCountsEachMethodsParameters()
+    {
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file,
+            "import java.util.*;\n\npublic class Shop {\n" +
+            "    static int perBox() { return 0; }\n" +
+            "    static int perBox(Map<String, List<Integer>> sizes) { return 1; }\n" +
+            "    static int perBox(@SuppressWarnings({\"a\", \"b\"}) int[] sizes, String name) { return 2; }\n" +
+            "    static <K, V> int perBox(K key, V value, int count) { return 3; }\n" +
+            "    static int boxes(int... counts) { return 4; }\n" +
+            "    static int boxes(String label, int count) { return 5; }\n" +
+            "    static int total(String text /* one, two */, int count) { return 6; }\n" +
+            "    static int total(char comma, int count) { return ',' + count; }\n" +
+            "}\n");
+
+        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+
+        var shop = Assert.Single(outline.Classes);
+        Assert.Equal(["boxes/*", "total/2"], shop.OverloadsNotToldApart!.Order(StringComparer.Ordinal));
+        foreach (var arguments in Enumerable.Range(0, 4)) Assert.True(outline.MethodWrittenOnce($"Shop.perBox/{arguments}"));
+        Assert.False(outline.MethodWrittenOnce("Shop.boxes/2"));
+        Assert.True(outline.MayRunAnotherMethod("Shop.boxes/0"));
+        Assert.False(outline.MethodWrittenOnce("Shop.total/2"));
+    }
+
+    /// <summary>
+    /// What a method in another part gives back is known where it is called when the name is written again with another
+    /// number of parameters, as when the file is read whole: perBox() gives back 0 and perBox(int) the size it is given,
+    /// both at the top; the bottom divides by perBox().
+    /// </summary>
+    [Fact]
+    public async Task AnOverloadWithAnotherNumberOfParametersIsToldApartAcrossParts()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(
+            "    static int perBox() {\n        return 0;\n    }\n    static int perBox(int size) {\n        return size;\n    }\n",
+            "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
+            out var bottom));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.Equal(bottom + 1, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
+        Assert.Equal(await DivisionsByZeroReadWholeAsync(file, tools), DivisionsByZeroIn(read));
+        Assert.Equal(1, read.AcrossParts.PartsReadAgain);
+    }
+
+    /// <summary>
+    /// A method taking a variable number of arguments is never taken for the one a call in another part runs, nor is a method
+    /// the part holds taken for a call it may not run: perBox(int...) gives back 0, at the top; the bottom divides by perBox().
+    /// </summary>
+    [Fact]
+    public async Task AMethodTakingAVariableNumberOfArgumentsIsNotTakenForAnotherPartsCall()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(
+            "    static int perBox(int... sizes) {\n        return 0;\n    }\n",
+            "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
+            out _));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
+        Assert.Empty(await DivisionsByZeroReadWholeAsync(file, tools));
+        Assert.Equal(0, read.AcrossParts.PartsReadAgain);
     }
 
     /// <summary>

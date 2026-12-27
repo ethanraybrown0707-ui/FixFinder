@@ -606,6 +606,10 @@ public static partial class PartitionedJavaAnalysis
         var window = new SourceFile { Path = part.File, Lines = part.Window() };
         var partNumber = part.Number.ToString(CultureInfo.InvariantCulture);
 
+        // A part holds some of its classes' methods: a call by a name and number of arguments the file writes more than once
+        // is not taken to run the one the part holds, as another part may hold the one it runs.
+        if (program is not null) program = program with { MayRunAMethodNotHeld = outline.MayRunAnotherMethod };
+
         // What the part found, in the order found, to be reported once its run has given its turn back. A class too big is
         // counted over the whole file, by its outline - no part holds all its methods - and said in the part that holds the
         // line it is declared on.
@@ -744,7 +748,10 @@ public static partial class PartitionedJavaAnalysis
             .Where(owner => owner.Methods.Any(inside.Contains))
             .Select(owner => owner with { Methods = [.. owner.Methods.Where(inside.Contains)] })
             .ToList();
-        return codeOfEachMethod[outermost.Method] = new IrProgram(program.Language, program.Files, classes, [.. program.Functions.Where(inside.Contains)], []);
+        return codeOfEachMethod[outermost.Method] = new IrProgram(program.Language, program.Files, classes, [.. program.Functions.Where(inside.Contains)], [])
+        {
+            MayRunAMethodNotHeld = program.MayRunAMethodNotHeld,
+        };
     }
 
     /// <summary>Each problem Java's parser said of a part - "line 12: ';' expected; line 40: ..." - with its line in the part.</summary>
@@ -775,7 +782,7 @@ public static partial class PartitionedJavaAnalysis
                           "track of, so no part was read again given what the other parts' methods give back." + fromBefore);
 
         var notFollowed = $"Calls from one part of {name} to another not followed: to a method a subclass can replace, and to a method whose name is written " +
-                          "more than once in its class" +
+                          "more than once in its class with as many parameters, or with a variable number" +
                           (across.ChainLeftOpen
                               ? $"; nor what a method gives back because of methods in further parts, past {MostRoundsAcrossParts} rounds of reading again the parts that call them"
                               : "") + "." + fromBefore;

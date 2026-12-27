@@ -54,6 +54,20 @@ public sealed partial class JavaMemberReader
     /// memory is that of the classes open at once, and the names written more than once are kept with the class as it closes.
     /// </summary>
     private readonly Dictionary<int, Dictionary<string, int>> _methodNamesOfOpenClasses = [];
+
+    // The methods of each open class by name and how many parameters each takes - "perBox/1" - and "perBox/*" for one that
+    // takes a variable number, or whose parameters could not be counted.
+    private readonly Dictionary<int, Dictionary<string, int>> _methodsByArgumentsOfOpenClasses = [];
+
+    // The parameters of the method whose declaration is being read, counted while its own parentheses are open: the commas
+    // between them outside any type's angle brackets, whether anything is written between the parentheses at all, and
+    // whether its last takes a variable number of arguments. Its count is known once they close; null when it could not be.
+    private bool _countingParameters;
+    private int _commasBetweenParameters;
+    private int _angleBracketsOpen;
+    private bool _parameterWritten;
+    private bool _takesVariableArguments;
+    private int? _parameterCount;
     private bool _somethingEndedOnThisLine;
 
     /// <summary>The number of the last line read.</summary>
@@ -236,6 +250,9 @@ public sealed partial class JavaMemberReader
             _equalsAt = -1;
             _declarationCut = false;
             _methodName = null;
+            _countingParameters = false;
+            _takesVariableArguments = false;
+            _parameterCount = null;
             _declaration.Clear();
         }
     }
@@ -243,6 +260,8 @@ public sealed partial class JavaMemberReader
     /// <summary>Reads a character of a member's declaration, at a class body's level: what it says of the member's kind and end.</summary>
     private void SignificantAtMemberLevel(char character, string line, int at)
     {
+        if (_countingParameters) CountParameters(character, line, at);
+
         switch (character)
         {
             case '(' or '[':
@@ -250,6 +269,10 @@ public sealed partial class JavaMemberReader
                 {
                     _parenthesisBeforeEquals = true;
                     _methodName = LastWord(_declaration);
+                    _countingParameters = true;
+                    _commasBetweenParameters = 0;
+                    _angleBracketsOpen = 0;
+                    _parameterWritten = false;
                 }
 
                 _parenthesesOpen++;
@@ -285,6 +308,40 @@ public sealed partial class JavaMemberReader
                 Keep(character);
                 break;
         }
+    }
+
+    /// <summary>
+    /// Reads a character between a method's own parentheses, before the switch above counts it: a comma outside a type's
+    /// angle brackets - Map&lt;String, Integer&gt; is one parameter - is between two parameters, and what an annotation's own
+    /// parentheses hold is passed over. Anything a parameter list cannot hold leaves the method's parameters uncounted.
+    /// </summary>
+    private void CountParameters(char character, string line, int at)
+    {
+        if (_parenthesesOpen != 1) return;
+        switch (character)
+        {
+            case ')':
+                _parameterCount = _parameterWritten ? _commasBetweenParameters + 1 : 0;
+                _countingParameters = false;
+                return;
+            case '<':
+                _angleBracketsOpen++;
+                break;
+            case '>':
+                _angleBracketsOpen = Math.Max(0, _angleBracketsOpen - 1);
+                break;
+            case ',' when _angleBracketsOpen == 0:
+                _commasBetweenParameters++;
+                break;
+            case '.' when at + 2 < line.Length && line[at + 1] == '.' && line[at + 2] == '.':
+                _takesVariableArguments = true;
+                break;
+            case '{' or '}' or ';' or '=':
+                _countingParameters = false;
+                return;
+        }
+
+        _parameterWritten = true;
     }
 
     /// <summary>Whether an = is part of ==, !=, &lt;=, &gt;=, or a compound assignment, rather than an initialiser's.</summary>
@@ -328,6 +385,10 @@ public sealed partial class JavaMemberReader
             var closing = _classes[closed.ClassIndex];
             closing.MethodNamesWrittenMoreThanOnce = _methodNamesOfOpenClasses.Remove(closed.ClassIndex, out var counted)
                 ? counted.Where(name => name.Value > 1).Select(name => name.Key).ToHashSet(StringComparer.Ordinal)
+                : new HashSet<string>(StringComparer.Ordinal);
+            closing.OverloadsNotToldApart = _methodsByArgumentsOfOpenClasses.Remove(closed.ClassIndex, out var countedByArguments)
+                ? countedByArguments.Where(method => method.Value > 1 || method.Key.EndsWith("/*", StringComparison.Ordinal))
+                    .Select(method => method.Key).ToHashSet(StringComparer.Ordinal)
                 : new HashSet<string>(StringComparer.Ordinal);
             _somethingEndedOnThisLine = true;
             _memberStarted = false;
@@ -390,6 +451,11 @@ public sealed partial class JavaMemberReader
         if (!_methodNamesOfOpenClasses.TryGetValue(owner.Index, out var counted)) _methodNamesOfOpenClasses[owner.Index] = counted = new Dictionary<string, int>(StringComparer.Ordinal);
         var named = _methodName ?? "";
         counted[named] = counted.GetValueOrDefault(named) + 1;
+
+        if (!_methodsByArgumentsOfOpenClasses.TryGetValue(owner.Index, out var countedByArguments))
+            _methodsByArgumentsOfOpenClasses[owner.Index] = countedByArguments = new Dictionary<string, int>(StringComparer.Ordinal);
+        var byArguments = _parameterCount is { } parameters && !_takesVariableArguments ? $"{named}/{parameters}" : $"{named}/*";
+        countedByArguments[byArguments] = countedByArguments.GetValueOrDefault(byArguments) + 1;
     }
 
     /// <summary>Keeps a field's declaration in its class's outline: whole when short, and without its initialiser when long.</summary>
@@ -537,4 +603,12 @@ public sealed record JavaClassOutline(int Index, string Name, string Declaration
     /// or when the file ends before it closes.
     /// </summary>
     public IReadOnlySet<string>? MethodNamesWrittenMoreThanOnce { get; set; }
+
+    /// <summary>
+    /// The methods a call by name and number of arguments could take for another, known once its body has closed: as
+    /// "perBox/1", each name written more than once with as many parameters; as "perBox/*", each name with a method that
+    /// takes a variable number of arguments, or whose parameters could not be counted. Null while it is open, or when the
+    /// file ends before it closes.
+    /// </summary>
+    public IReadOnlySet<string>? OverloadsNotToldApart { get; set; }
 }
