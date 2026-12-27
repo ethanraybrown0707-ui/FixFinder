@@ -167,6 +167,26 @@ public class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
                 "`load` gives back undefined on line 16, `if (name === \"\") return undefined;`. In a copy of the program in which its call on line 22, which gave back `{\"name\":\"Ada\",\"age\":36}`, gave back undefined instead, the program stopped on line 22 with TypeError: Cannot read properties of undefined (reading 'age') - as it is, it runs to its end.",
             ]
         },
+        {
+            "team.erl",
+            "-module(team).\n-export([main/0]).\n\nfind([], _Name) -> undefined;\nfind([{Name, Age} | _], Name) -> {Name, Age};\nfind([_ | Rest], Name) ->\n    find(Rest, Name).\n\nprice(Prices, Item) ->\n    case maps:find(Item, Prices) of\n        {ok, Price} -> Price;\n        error -> undefined\n    end.\n\nseat(Taken, Seat) ->\n    case lists:member(Seat, Taken) of\n        true -> false;\n        false -> {ok, Seat}\n    end.\n\nnickname(_Name) -> undefined;\nnickname(Name) -> Name.\n\nmain() ->\n    {_, Age} = find([{\"Ada\", 36}, {\"Alan\", 41}], \"Alan\"),\n    io:format(\"Alan is ~p~n\", [Age]),\n    Total = price(#{pen => 3}, pen) * 2,\n    io:format(\"Total ~p~n\", [Total]),\n    Seat = seat([1, 2], 3),\n    io:format(\"Seat ~p~n\", [Seat]),\n    io:format(\"Known as ~p~n\", [nickname(\"Ada\")]).\n",
+            [
+                "`find` gives back undefined on line 4, `find([], _Name) -> undefined;`. In a copy of the program in which the first of its calls to give back a value, which gave back `{\"Alan\",41}`, gave back undefined instead, the program stopped on line 25 with badmatch: no match of right hand side value undefined - as it is, it runs to its end.",
+                "`price` gives back undefined on line 12, `error -> undefined`. In a copy of the program in which its call on line 27, which gave back `3`, gave back undefined instead, the program stopped on line 27 with badarith: an error occurred when evaluating an arithmetic expression - as it is, it runs to its end.",
+                "`seat` gives back false on line 17, `true -> false;`. In a copy of the program in which its call on line 29, which gave back `{ok,3}`, gave back false instead, the program still ended without an error.",
+                "`nickname` gives back undefined on line 21, `nickname(_Name) -> undefined;`. None of its calls gave back anything else when the program ran, so undefined in place of a value was not tried.",
+            ]
+        },
+        {
+            "team.fsx",
+            "type Member = { Name: string; Age: int }\n\nlet team = [ { Name = \"Ada\"; Age = 36 }; { Name = \"Alan\"; Age = 41 } ]\n\nlet findMember name members =\n    match List.filter (fun person -> person.Name = name) members with\n    | found :: _ -> Some found\n    | [] -> None\n\nlet rec firstEven numbers =\n    match numbers with\n    | [] -> None\n    | number :: _ when number % 2 = 0 -> Some number\n    | _ :: rest -> firstEven rest\n\nlet priceOf item =\n    if item = \"pen\" then Some 3\n    else None\n\nlet nickname = function\n    | \"Augusta\" -> Some \"Ada\"\n    | _ -> None\n\nlet ada = findMember \"Ada\" team\nprintfn \"Ada is %d\" ada.Value.Age\nprintfn \"First even %d\" (firstEven [ 3; 4; 5 ] |> Option.get)\n\nmatch priceOf \"pen\" with\n| Some price -> printfn \"A pen is %d\" price\n| None -> printfn \"No pens\"\n\nprintfn \"%s\" (nickname \"Alan\" |> Option.defaultValue \"no nickname\")\n",
+            [
+                "`findMember` gives back None on line 8, `| [] -> None`. In a copy of the program in which its call on line 24, which gave back `Some { Name = \"Ada\" Age = 36 }`, gave back None instead, the program stopped on line 25 with NullReferenceException: Object reference not set to an instance of an object - as it is, it runs to its end.",
+                "`firstEven` gives back None on line 12, `| [] -> None`. In a copy of the program in which its call on line 14, which gave back `Some 4`, gave back None instead, the program stopped on line 26 with ArgumentException: The option value was None (Parameter 'option') - as it is, it runs to its end.",
+                "`priceOf` gives back None on line 18, `else None`. In a copy of the program in which its call on line 28, which gave back `Some 3`, gave back None instead, the program still ended without an error.",
+                "`nickname` gives back None on line 22, `| _ -> None`. None of its calls gave back anything else when the program ran, so None in place of a value was not tried.",
+            ]
+        },
     };
 
     [Theory]

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>Java's copy: each value passed through a class of Axiom's own after the program's last line, with the type the method gives back.</summary>
-internal sealed partial class JavaGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class JavaGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["null", "Optional.empty()"]);
 
@@ -17,7 +17,7 @@ internal sealed partial class JavaGivingNothing(BraceDialect dialect) : GivingNo
         ($"FixFinderWhatIf.<{function.ResultType}>gave({function.Id}, \"{function.Function.Name}\", {function.Missing}, (", "))");
 
     /// <summary>The call that gave the value is the one under the method of that name nearest the top of the stack: a lambda inside the method has frames of its own.</summary>
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheEnd(code,
             " class FixFinderWhatIf { private static final java.util.Set<Integer> already = new java.util.HashSet<>();" +
@@ -34,7 +34,7 @@ internal sealed partial class JavaGivingNothing(BraceDialect dialect) : GivingNo
 }
 
 /// <summary>Scala's copy: as Java's, from an object after the last line; None is nothing as well as null, and a last line gives back its value.</summary>
-internal sealed partial class ScalaGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class ScalaGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["null", "None"], LastLineGivesBack: true, ValueAlone: OneValue(), NotOneValue: ABlock());
 
@@ -55,7 +55,7 @@ internal sealed partial class ScalaGivingNothing(BraceDialect dialect) : GivingN
     protected override (string Before, string After) Passing(GivesNothing function) =>
         ($"FixFinderWhatIf.gave[{function.ResultType}]({function.Id}, \"{function.Function.Name}\", {function.Missing}, (", "))");
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheEnd(code,
             "; object FixFinderWhatIf { private val already = scala.collection.mutable.Set[Int]();" +
@@ -70,7 +70,7 @@ internal sealed partial class ScalaGivingNothing(BraceDialect dialect) : GivingN
 }
 
 /// <summary>C#'s copy: each value passed through a class of Axiom's own after the program's last line, with the type the method gives back.</summary>
-internal sealed partial class CSharpGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class CSharpGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["null"]);
 
@@ -92,7 +92,7 @@ internal sealed partial class CSharpGivingNothing(BraceDialect dialect) : Giving
         ($"FixFinderWhatIf.Gave<{function.ResultType}>({function.Id}, \"{function.Function.Name}\", (", "))");
 
     /// <summary>A function written inside another, or among a file's top-level statements, is named g__Name| in the stack.</summary>
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheEnd(code,
             " static class FixFinderWhatIf { static readonly System.Collections.Generic.HashSet<int> Already = new System.Collections.Generic.HashSet<int>();" +

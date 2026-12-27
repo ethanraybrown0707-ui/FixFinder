@@ -123,11 +123,28 @@ public static partial class CodeText
                     continue;
                 }
 
-                var close = delimiter switch { "/*" => "*/", "(*" => "*)", "<#" => "#>", _ => delimiter };
-                var at = line.IndexOf(close, i, StringComparison.Ordinal);
+                // OCaml's and F#'s comments can hold others, each with a *) of its own: one (* is kept for each that is open.
+                if (delimiter.StartsWith("(*", StringComparison.Ordinal))
+                {
+                    var closes = line.IndexOf("*)", i, StringComparison.Ordinal) is var closing and >= 0 ? closing : chars.Length;
+                    var opens = line.IndexOf("(*", i, StringComparison.Ordinal) is var opening and >= 0 ? opening : chars.Length;
+                    var commentStop = Math.Min(chars.Length, Math.Min(closes, opens) + 2);
+                    for (var k = i; k < commentStop; k++) chars[k] = ' ';
+
+                    if (opens < closes && OpensMLComment(line, opens, syntax)) open = delimiter + "(*";
+                    else if (closes < opens) open = delimiter.Length > 2 ? delimiter[2..] : null;
+                    i = commentStop;
+                    continue;
+                }
+
+                var close = delimiter switch { "/*" => "*/", "<#" => "#>", _ => delimiter };
+                var at = delimiter == "\"" ? QuoteEnd(line, i) : line.IndexOf(close, i, StringComparison.Ordinal);
                 var stop = at < 0 ? chars.Length : at + close.Length;
 
                 for (var k = i; k < stop; k++) chars[k] = ' ';
+
+                // The quotes of text carried over lines are left, as they are for text on one line.
+                if (at >= 0 && delimiter == "\"") chars[at] = '"';
 
                 if (at >= 0) open = null;
                 i = stop;
@@ -212,7 +229,9 @@ public static partial class CodeText
                 continue;
             }
 
-            var tripleQuoted = syntax == Syntax.Python ? c is '"' or '\'' : syntax is Syntax.Scala or Syntax.FSharp && c == '"';
+            // From Erlang/OTP 27, """ opens text over several lines when it is the last thing on its line: """a""" is three texts.
+            var tripleQuoted = syntax == Syntax.Python ? c is '"' or '\''
+                : c == '"' && (syntax is Syntax.Scala or Syntax.FSharp || syntax == Syntax.Erlang && i + 3 == line.TrimEnd().Length);
 
             if (tripleQuoted && i + 2 < line.Length && line[i + 1] == c && line[i + 2] == c)
             {
@@ -254,6 +273,9 @@ public static partial class CodeText
 
                 for (var k = i + 1; k < Math.Min(j, chars.Length); k++) chars[k] = ' ';
 
+                // A backslash at the end of a line carries OCaml's and F#'s text on to the next.
+                if (c == '"' && syntax is Syntax.OCaml or Syntax.FSharp && QuoteEnd(line, i + 1) < 0 && line.EndsWith('\\')) open = "\"";
+
                 i = Math.Min(j + 1, chars.Length);
                 continue;
             }
@@ -262,6 +284,15 @@ public static partial class CodeText
         }
 
         return new string(chars);
+    }
+
+    /// <summary>Where the " that ends text begun before <paramref name="from"/> is - not one a backslash is before - or -1 when it is not on the line.</summary>
+    private static int QuoteEnd(string line, int from)
+    {
+        for (var at = from; at < line.Length; at += line[at] == '\\' ? 2 : 1)
+            if (line[at] == '"') return at;
+
+        return -1;
     }
 
     /// <summary>

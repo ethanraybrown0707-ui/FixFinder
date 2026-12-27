@@ -15,7 +15,7 @@ internal sealed record FirstGiven(int Line, string Value);
 /// Counterfactuals for the languages a copy of the program can be written in - what <see cref="WhatIfNone"/> does for Python:
 /// what the program would do if a function of its own that can give back nothing did so where it gave something back. Which
 /// functions can is read from their own code: a return of null, undefined, nil or None beside a return of a value - or, in
-/// Elixir, which has no return, a nil where a clause ends beside a value where one ends.
+/// Elixir, Erlang, F# and OCaml, which have no return, the word for nothing where a function ends beside a value where one ends.
 /// </summary>
 /// <remarks>
 /// The program is built once, as a copy in which every such function says what it gave first, and run as it is. When that run
@@ -54,12 +54,12 @@ public static partial class WhatIfMissing
     {
         if (GivingNothing.For(program) is not { } language || SourceFile.Read(program) is not { } source) return [];
 
-        var code = new BraceCode(language.Dialect, source.Lines, language.Dialect.Blanked(source.Lines));
-        var functions = language.FunctionsOf(source.Lines, code).Take(mostFunctions).ToList();
+        var code = language.Read(source.Lines);
+        var functions = language.FunctionsOf(code).Take(mostFunctions).ToList();
         if (functions.Count == 0) return [];
 
-        var tried = await FixRun.WithChangedCopyAsync(source, language.Copy(source.Lines, code, functions), program, cancellationToken,
-            language.Dialect.BuildsTheCopyWithACrashReport, async (runner, start) =>
+        var tried = await FixRun.WithChangedCopyAsync(source, language.Copy(code, functions), program, cancellationToken,
+            language.BuildsTheCopyWithACrashReport, async (runner, start) =>
             {
                 var asItWasRun = string.IsNullOrEmpty(typed) ? start : start.WithInput(typed);
 
@@ -97,7 +97,7 @@ public static partial class WhatIfMissing
     }
 
     /// <summary>What each function gave the first time it gave anything, from what the copy printed, by the function's number.</summary>
-    private static Dictionary<int, FirstGiven> FirstGivenIn(TargetRunResult run, BraceCode code, IReadOnlyList<GivesNothing> functions)
+    private static Dictionary<int, FirstGiven> FirstGivenIn(TargetRunResult run, CodeLines code, IReadOnlyList<GivesNothing> functions)
     {
         var given = new Dictionary<int, FirstGiven>();
 
@@ -123,7 +123,7 @@ public static partial class WhatIfMissing
     /// <param name="run">The run in which it gave back nothing, or null when none of its calls gave back anything else.</param>
     /// <param name="first">What its first call to give something back gave, and where from, in that run.</param>
     /// <param name="timeout">How long the copy was given to end: 10 seconds, or three times what the program took as it is.</param>
-    internal static string Said(GivesNothing function, BraceCode code, string file, TargetRunResult? run, FirstGiven? first, TimeSpan timeout)
+    internal static string Said(GivesNothing function, CodeLines code, string file, TargetRunResult? run, FirstGiven? first, TimeSpan timeout)
     {
         var missing = function.Missing;
         var gives = $"{Code(function.Function.Name)} gives back {missing} {WhatIfNone.WhereItGivesIt(function.Lines, code.Text)}.";

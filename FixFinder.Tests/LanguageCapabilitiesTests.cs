@@ -81,9 +81,12 @@ public class LanguageCapabilitiesTests
         Assert.Equal("yes", CellOf("Python", "What if nothing"));
         // C++'s copy is written as C's is, in every kind of C++ file Axiom runs.
         Assert.Equal("yes", CellOf("C++", "What if nothing"));
-        // Elixir's copy renames a function's clauses, in a script or a module's file alike; Erlang's, F#'s and OCaml's are not written.
+        // The copies of the languages with no return rename the function; Fortran's is not written.
         Assert.Equal("yes", CellOf("Elixir", "What if nothing"));
-        Assert.Equal("no", CellOf("Erlang", "What if nothing"));
+        Assert.Equal("yes", CellOf("Erlang", "What if nothing"));
+        Assert.Equal("yes", CellOf("OCaml", "What if nothing"));
+        Assert.Equal("yes", CellOf("F#", "What if nothing"));
+        Assert.Equal("no", CellOf("Fortran", "What if nothing"));
     }
 
     /// <summary>

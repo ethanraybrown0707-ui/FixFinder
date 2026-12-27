@@ -3755,7 +3755,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | JavaScript | yes | yes | .js, .cjs | yes | yes | .js, .mjs | no |
 | Go | yes | yes | yes | yes | yes | yes | no |
 | Scala | yes | no | no | yes | .scala | no | no |
-| OCaml | yes | no | no | yes | no | no | no |
+| OCaml | yes | no | no | yes | yes | no | no |
 | Rust | yes | no | no | yes | yes | no | no |
 | Ruby | yes | no | no | yes | yes | no | no |
 | PHP | yes | no | no | yes | yes | no | no |
@@ -3765,8 +3765,8 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Fortran | yes | no | no | no | no | no | no |
 | PowerShell | yes | no | no | yes | yes | no | no |
 | Elixir | yes | no | no | yes | yes | no | no |
-| Erlang | yes | no | no | yes | no | no | no |
-| F# | yes | no | no | yes | no | no | no |
+| Erlang | yes | no | no | yes | yes | no | no |
+| F# | yes | no | no | yes | yes | no | no |
 | TypeScript | yes | no | no | yes | yes | no | no |
 | HTML | no | no | no | no | no | no | no |
 | CSS | no | no | no | no | no | no | no |
@@ -3887,7 +3887,7 @@ A check of a program does all of this, as far as its language allows - Python, J
     December 2026, still stops with ZeroDivisionError: division by zero on line 8*. The command line keeps none, as it
     keeps no history.
 11. **Asks what if a function gave back nothing**, for a program in Python, Java, Scala, C#, JavaScript, TypeScript, Go,
-    Rust, C, C++, PHP, Dart, Lua, Ruby, Perl, PowerShell or Elixir, run on its own with no arguments - not a notebook, a window, a
+    Rust, C, C++, PHP, Dart, Lua, Ruby, Perl, PowerShell, Elixir, Erlang, F# or OCaml, run on its own with no arguments - not a notebook, a window, a
     server or a file of tests - that ends without an error. Each function or method whose own returns give back a value in
     one place and nothing in another - None, null, undefined, nil, undef, NULL, nullptr, $null or Java's `Optional.empty()`, or a
     `return` alone where the language makes that one of them - is tried, up to 6 of them in the order they are written,
@@ -3924,8 +3924,19 @@ A check of a program does all of this, as far as its language allows - Python, J
     its body are left out. An error the copy printed names the program's own function, never the copy's renamed one:
     *`price` gives back nil on line 16, `:error -> nil`. In a copy of the program in which its call on line 25, which
     gave back `3`, gave back nil instead, the program stopped on line 25 with ArithmeticError: bad argument in
-    arithmetic expression: nil * 2 - as it is, it runs to its end.* Fortran, Erlang, F# and OCaml programs are not
-    asked.
+    arithmetic expression: nil * 2 - as it is, it runs to its end.*
+
+    Erlang, F# and OCaml have no `return` either, and are asked the same way: the function is renamed in the copy, and one
+    of its old name passes what it gives back through Axiom's own. What is read as nothing is a word written where the
+    function ends, past the branches it ends with: in F# and OCaml `None`, and in Erlang, which has no one word for it,
+    `undefined` - or `false`, `none` or `error` in a function that gives back a tuple in another place, as `error` beside
+    `{ok, Value}` is, while `false` beside `true` is an answer and `error` beside `ok` says how something went. In F# a
+    function of the script or of a module in it is tried; in OCaml, one whose `let` is at the very start of a line. Left
+    out are, in Erlang, a function that asks its own name with `?FUNCTION_NAME` or is written twice for an `-ifdef`; in
+    F#, one written `inline`, with its types after its name, with an `#if` or text between `"""` in it, and an active
+    pattern; in OCaml, one with a labelled or an optional parameter, and every function of a file with text between `{|`
+    and `|}`; and in both of those, one that gives back a function. OCaml does not keep a value's type as the program
+    runs, so what a call gave back is said only to be `Some _`. A Fortran program is not asked.
 
 ### How big a program can be
 

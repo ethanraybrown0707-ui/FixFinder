@@ -97,15 +97,55 @@ public class GivingNothingTests
         { "shop.exs", "defmodule Shop do\n  def find(items, name \\\\ \"\") do\n    if name == \"\", do: nil, else: hd(items)\n  end\nend\n", "" },
         { "shop.ex", "defmodule Shop do\n  use GenServer\n\n  @impl true\n  def handle_call(:get, _from, state) do\n    if state == [] do\n      nil\n    else\n      {:reply, state, state}\n    end\n  end\nend\n", "" },
         { "shop.exs", "defmodule Shop do\n  def find(items,\n           name) do\n    if name == \"\", do: nil, else: hd(items)\n  end\nend\n", "" },
+
+        // Erlang: undefined where a clause, a case's branch, an if's, a receive's or a try's ends; false, none or error only beside a tuple.
+        { "team.erl", "find([], _Name) -> undefined;\nfind([{Name, Age} | _], Name) -> {Name, Age};\nfind([_ | Rest], Name) -> find(Rest, Name).\n", "find undefined 1" },
+        { "team.erl", "price(Prices, Item) ->\n    case maps:find(Item, Prices) of\n        {ok, Price} -> Price;\n        error -> undefined\n    end.\n", "price undefined 4" },
+        { "team.erl", "seat(Taken, Seat) ->\n    case lists:member(Seat, Taken) of\n        true -> false;\n        false -> {ok, Seat}\n    end.\n", "seat false 3" },
+        { "team.erl", "wait() ->\n    receive\n        {mark, Mark} -> Mark\n    after 100 ->\n        undefined\n    end.\n\nread(Text) ->\n    try list_to_integer(Text)\n    catch\n        error:badarg -> undefined\n    after\n        undefined\n    end.\n", "wait undefined 5, read undefined 11" },
+        { "team.erl", "size(Item) when Item =:= pen; Item =:= cap ->\n    if\n        Item =:= pen -> 1;\n        true -> undefined\n    end;\nsize(_Item) -> undefined.\n", "size undefined 4/6" },
+
+        // Erlang: false beside true is an answer, and error beside ok says how it went; a value bound as it is given; a name asked for
+        // with ?FUNCTION_NAME; one written twice, of which an -ifdef leaves one; a maybe. A -doc over lines is no code.
+        { "team.erl", "member(Name) ->\n    case Name of\n        \"Ada\" -> true;\n        _ -> false\n    end.\n\nsave(Name) ->\n    case Name of\n        \"\" -> error;\n        _ -> ok\n    end.\n", "" },
+        { "team.erl", "find([]) -> undefined;\nfind([First | _]) -> Found = First.\n", "" },
+        { "team.erl", "find([]) -> undefined;\nfind([First | _]) -> io:format(\"~p~n\", [?FUNCTION_NAME]), First.\n", "" },
+        { "team.erl", "-ifdef(TEST).\nfind([]) -> undefined;\nfind([First | _]) -> First.\n-else.\nfind(_) -> undefined.\n-endif.\n", "" },
+        { "team.erl", "-doc \"\"\"\nGives back undefined; see `find/1`.\n\"\"\".\nfind([]) -> undefined;\nfind([First | _]) -> First.\n", "find undefined 4" },
+
+        // F#: None where a match's case, an if's branch, a function's case or a try's with ends; a let of a module inside another.
+        { "team.fsx", "let find name members =\n    match members with\n    | found :: _ -> Some found\n    | [] -> None\n", "find None 4" },
+        { "team.fsx", "let priceOf item =\n    if item = \"pen\" then Some 3\n    elif item = \"cap\" then\n        printfn \"a cap\"\n        None\n    else None\n", "priceOf None 5/6" },
+        { "team.fsx", "module Marks =\n    module Read =\n        let private mark = function\n            | \"\" -> None\n            | text -> Some text\n\n    let number (text: string) : int option =\n        try\n            Some (int text)\n        with _ -> None\n", "mark None 4, number None 10" },
+        { "team.fsx", "let rec first numbers = match numbers with [] -> None | number :: _ when number > 0 -> Some number | _ :: rest -> second rest\nand second numbers =\n    match numbers with\n    | [] -> (None)\n    | _ :: rest -> first rest\n", "first None 1, second None 4" },
+
+        // F#: an if with no else; one put through a |>; inline, a name that says its types, an active pattern, a function given back,
+        // a value; a let inside another, or a type; one with text between three quotes in it, or an #if.
+        { "team.fsx", "let show name = if name = \"\" then printfn \"no name\"\n\nlet find members =\n    match members with\n    | found :: _ -> Some found\n    | [] -> None\n    |> Option.map String.length\n", "" },
+        { "team.fsx", "let inline find name = if name = \"\" then None else Some name\nlet held<'T> (item: 'T) = if isNull (box item) then None else Some item\nlet (|Even|_|) number = if number % 2 = 0 then Some number else None\nlet finder (name: string) : string -> string option = if name = \"\" then (fun _ -> None) else Some\nlet first = if 1 > 2 then None else Some 1\n", "" },
+        { "team.fsx", "let total marks =\n    let first items = if List.isEmpty items then None else Some items.Head\n    (first marks).Value\n\ntype Team() =\n    let find name = if name = \"\" then None else Some name\n    member _.Find = find\n", "" },
+        { "team.fsx", "let page name =\n    if name = \"\" then None\n    else Some \"\"\"\n<p>\n\"\"\"\n\nlet mark name =\n    if name = \"\" then None\n#if DEBUG\n    else Some 1\n#else\n    else Some 2\n#endif\n", "" },
+
+        // OCaml: None where a match's case, an if's branch, a function's case or a try's with ends, past a let ... in and a ;.
+        { "team.ml", "let find name members =\n  let named = List.filter (fun each -> each = name) members in\n  print_endline \"looked\";\n  match named with\n  | found :: _ -> Some found\n  | [] -> None\n", "find None 6" },
+        { "team.ml", "let rec first = function\n  | [] -> None\n  | number :: _ when number > 0 -> Some number\n  | _ :: rest -> second rest\nand second numbers = if numbers = [] then (None) else first numbers\n", "first None 2, second None 5" },
+        { "team.ml", "let number text =\n  try Some (int_of_string text) with\n  | Failure _ -> None\n\nlet nested grid at =\n  match grid with\n  | [] -> None\n  | row :: _ -> begin\n      match row with\n      | [] -> None\n      | first :: _ -> if at > 0 then None else Some first\n    end\n", "number None 3, nested None 7/10/11" },
+        { "team.ml", "(* None (* here *) let find x = None *)\nlet say name =\n  print_endline \"no name (* \\\n    let find x = None\";\n  if name = \"\" then None else Some name\n", "say None 5" },
+
+        // OCaml: a parameter with a label; an operator; a type given its own names; one given back by let*; a let inside another or a
+        // module; an if with no else; and a file with text between {| and |}.
+        { "team.ml", "let find ~name = if name = \"\" then None else Some name\nlet mark ?at name = if name = \"\" then None else at\nlet ( >> ) left right = if left then None else right\nlet all name = let* found = name in if found then None else Some 1\nlet show name = if name = \"\" then print_endline \"no name\"\n", "" },
+        { "team.ml", "let total marks =\n  let first items = match items with [] -> None | mark :: _ -> Some mark in\n  Option.get (first marks)\n\nmodule Marks = struct\n  let first items = match items with [] -> None | mark :: _ -> Some mark\nend\n", "" },
+        { "team.ml", "let page name = if name = \"\" then None else Some {|<p>|}\n", "" },
     };
 
     [Theory]
     [MemberData(nameof(Functions))]
     public void AFunctionWhoseOwnReturnsGiveBackAValueAndNothingIsFound(string fileName, string code, string found)
     {
-        var (language, lines, read) = Read(fileName, code);
+        var (language, read) = Read(fileName, code);
 
-        Assert.Equal(found, string.Join(", ", language.FunctionsOf(lines, read).Select(function => $"{function.Function.Name} {function.Missing} {string.Join("/", function.Lines)}")));
+        Assert.Equal(found, string.Join(", ", language.FunctionsOf(read).Select(function => $"{function.Function.Name} {function.Missing} {string.Join("/", function.Lines)}")));
     }
 
     /// <summary>The copy has a line for each of the program's, and a line with no value given back is as it was but for where Axiom's own function is put.</summary>
@@ -113,16 +153,16 @@ public class GivingNothingTests
     [MemberData(nameof(Functions))]
     public void TheCopyMovesNoLine(string fileName, string code, string found)
     {
-        var (language, lines, read) = Read(fileName, code);
-        var functions = language.FunctionsOf(lines, read);
+        var (language, read) = Read(fileName, code);
+        var functions = language.FunctionsOf(read);
         if (functions.Count == 0) return;
 
-        var copy = language.Copy(lines, read, functions);
+        var copy = language.Copy(read, functions);
 
-        // Elixir's copy renames a clause where it is written: with the program's name put back, the line is as it was.
-        Assert.Equal(lines.Count, copy.Count);
+        // A copy that renames a function does it where its name is written: with the program's name put back, the line is as it was.
+        Assert.Equal(read.Written.Count, copy.Count);
         foreach (var line in functions.SelectMany(function => function.Lines))
-            Assert.Contains(lines[line - 1].Trim(), language.AsWritten(copy[line - 1], read));
+            Assert.Contains(read.Written[line - 1].Trim(), language.AsWritten(copy[line - 1], read));
         Assert.NotEqual("", found);
     }
 
@@ -137,21 +177,85 @@ public class GivingNothingTests
     [InlineData(10, "end")]
     public void ElixirsClausesAreRenamedAndTheFunctionOfTheirNameIsPutAfterThem(int line, string expected)
     {
-        var (language, lines, read) = Read("shop.exs",
+        var (language, read) = Read("shop.exs",
             "defmodule Shop do\n  def find([], _name), do: nil\n  def find([item | rest], name) do # the rest\n    if item.name == name do\n      item.price\n    else\n      find(rest, name)\n    end\n  end # found\nend\n");
 
-        var copy = language.Copy(lines, read, language.FunctionsOf(lines, read));
+        var copy = language.Copy(read, language.FunctionsOf(read));
 
         Assert.Equal(expected, copy[line - 1]);
         Assert.StartsWith("defmodule AxiomWhatIf do def called_from(module, name, arity, file) do ", copy[0], StringComparison.Ordinal);
         Assert.EndsWith(" end end end; defmodule Shop do", copy[0], StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// Erlang's copy: each clause renamed where its name is, and the function of the old name after the . that ends the last, before a
+    /// comment there; the word for nothing is the function's own. Axiom's functions go after the module's last line of code.
+    /// </summary>
+    [Theory]
+    [InlineData(2, "axiom_inner_2([], _) -> undefined; % none")]
+    [InlineData(3, "axiom_inner_2([First | Rest], Name) -> case First of Name -> First; _ -> find(Rest, Name) end. find(Axiom_1, Axiom_2) -> Axiom_at = axiom_called_from(find, 2, ?FILE), axiom_gave(2, undefined, axiom_inner_2(Axiom_1, Axiom_2), Axiom_at). % found")]
+    [InlineData(5, "axiom_inner_5() -> case get(seat) of taken -> none; Seat -> {seat, Seat} end. seat() -> Axiom_at = axiom_called_from(seat, 0, ?FILE), axiom_gave(5, none, axiom_inner_5(), Axiom_at).")]
+    public void ErlangsClausesAreRenamedAndTheFunctionOfTheirNameIsPutAfterThem(int line, string expected)
+    {
+        var (language, read) = Read("team.erl",
+            "-module(team).\nfind([], _) -> undefined; % none\nfind([First | Rest], Name) -> case First of Name -> First; _ -> find(Rest, Name) end. % found\n\nseat() -> case get(seat) of taken -> none; Seat -> {seat, Seat} end.\nmain() -> ok.\n");
+
+        var copy = language.Copy(read, language.FunctionsOf(read));
+
+        Assert.Equal(expected, copy[line - 1]);
+        Assert.StartsWith("main() -> ok. axiom_called_from(Name, Arity, File) -> ", copy[5], StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// F#'s copy: the let renamed, and one of the old name on a line of its own after it, a # line directive giving the lines below
+    /// it the numbers they have in the script. Axiom's functions go before the first line of code - after the module line of a
+    /// file that has one, whatever is written before that.
+    /// </summary>
+    [Fact]
+    public void FSharpsLetIsRenamedAndOneOfItsNameIsPutOnALineAfterIt()
+    {
+        var (language, read) = Read("team.fsx",
+            "#nowarn \"25\"\nmodule Team\n\nlet rec private find name = function\n    | [] -> None // none\n    | first :: rest -> if first = name then Some first else find name rest // found\n\nmodule Marks =\n    let mark name = if name = \"\" then None else Some 1\n");
+
+        var copy = language.Copy(read, language.FunctionsOf(read));
+
+        Assert.Equal("#nowarn \"25\"", copy[0]);
+        Assert.Equal("module Team", copy[1]);
+        Assert.StartsWith("let axiomGaveAlready = ", copy[3], StringComparison.Ordinal);
+        Assert.EndsWith("\n# 4\nlet rec private axiom_inner_4 name = function", copy[3], StringComparison.Ordinal);
+        Assert.Equal(
+            "    | first :: rest -> if first = name then Some first else find name rest\n" +
+            "and private find axiom_1 axiom_2 = (let axiom_at = axiomCalledFrom 4 \"find\" __SOURCE_FILE__ in axiomGave 4 (axiom_inner_4 axiom_1 axiom_2) axiom_at)\n# 6\n // found", copy[5]);
+        Assert.Equal(
+            "    let axiom_inner_9 name = if name = \"\" then None else Some 1\n" +
+            "    let mark axiom_1 = (let axiom_at = axiomCalledFrom 9 \"mark\" __SOURCE_FILE__ in axiomGave 9 (axiom_inner_9 axiom_1) axiom_at)\n# 9\n", copy[8]);
+    }
+
+    /// <summary>
+    /// OCaml's copy: the let renamed, and one of the old name after its last word - joined to a let rec by and, so its calls of itself
+    /// are passed through too. Axiom's functions go before the first line of code, past a comment on it.
+    /// </summary>
+    [Theory]
+    [InlineData(2, "let rec axiom_inner_2 = function")]
+    [InlineData(4, "  | first :: rest -> if first > 0 then Some first else find rest and find axiom_1 = let axiom_at = axiom_called_from __POS__ in axiom_gave 2 (axiom_inner_2 axiom_1) axiom_at (* found *)")]
+    [InlineData(5, "let axiom_inner_5 name _ = if name = \"\" then None else Some 1;; let mark axiom_1 axiom_2 = let axiom_at = axiom_called_from __POS__ in axiom_gave 5 (axiom_inner_5 axiom_1 axiom_2) axiom_at;;")]
+    public void OCamlsLetIsRenamedAndOneOfItsNameIsPutAfterIt(int line, string expected)
+    {
+        var (language, read) = Read("team.ml",
+            "(* A team. *) open List\nlet rec find = function\n  | [] -> None\n  | first :: rest -> if first > 0 then Some first else find rest (* found *)\nlet mark name _ = if name = \"\" then None else Some 1\n");
+
+        var copy = language.Copy(read, language.FunctionsOf(read));
+
+        Assert.Equal(expected, copy[line - 1]);
+        Assert.StartsWith("(* A team. *) let axiom_gave_already : int list ref = ref [];; let axiom_called_from ", copy[0], StringComparison.Ordinal);
+        Assert.EndsWith(" else value;; open List", copy[0], StringComparison.Ordinal);
+    }
+
     /// <summary>What a run of Elixir's copy printed names the program's function, never the name its clauses had in the copy.</summary>
     [Fact]
     public void AnErrorInARenamedElixirClauseNamesTheProgramsFunction()
     {
-        var (language, _, read) = Read("shop.exs", "defmodule Shop do\n  def price(stock, name) do\n    case Map.fetch(stock, name) do\n      {:ok, item} -> item.price\n      :error -> nil\n    end\n  end\nend\n");
+        var (language, read) = Read("shop.exs", "defmodule Shop do\n  def price(stock, name) do\n    case Map.fetch(stock, name) do\n      {:ok, item} -> item.price\n      :error -> nil\n    end\n  end\nend\n");
 
         Assert.Equal("FunctionClauseError: no function clause matching in Shop.price/2", language.AsWritten("FunctionClauseError: no function clause matching in Shop.axiom_inner_2/2", read));
     }
@@ -169,9 +273,9 @@ public class GivingNothingTests
     [InlineData("main.rs", "fn find<'a>(names: &'a [String]) -> Option<&'a String> {\n    for name in names {\n        return Some(name);\n    }\n    None\n}\n", 1, "#[track_caller] fn find<'a>(names: &'a [String]) -> Option<&'a String> {")]
     public void TheValueIsPassedThroughAsWritten(string fileName, string code, int line, string expected)
     {
-        var (language, lines, read) = Read(fileName, code);
+        var (language, read) = Read(fileName, code);
 
-        Assert.Equal(expected, language.Copy(lines, read, language.FunctionsOf(lines, read))[line - 1]);
+        Assert.Equal(expected, language.Copy(read, language.FunctionsOf(read))[line - 1]);
     }
 
     [Theory]
@@ -185,9 +289,9 @@ public class GivingNothingTests
     [InlineData("main.f90", false)]
     [InlineData("main.ex", true)]
     [InlineData("main.exs", true)]
-    [InlineData("main.erl", false)]
-    [InlineData("main.fsx", false)]
-    [InlineData("main.ml", false)]
+    [InlineData("main.erl", true)]
+    [InlineData("main.fsx", true)]
+    [InlineData("main.ml", true)]
     public void OnlyALanguageACopyIsWrittenInIsAsked(string program, bool asked) => Assert.Equal(asked, WhatIfMissing.CanAsk(program));
 
     private const string Gives = "`find` gives back null on line 2, `if (!name) return null;`.";
@@ -247,17 +351,16 @@ public class GivingNothingTests
             WhatIfMissing.Said(function, read, "members.js", null, null, TimeSpan.FromSeconds(10)));
     }
 
-    private static (GivesNothing Function, BraceCode Code) Finder()
+    private static (GivesNothing Function, CodeLines Code) Finder()
     {
-        var (language, lines, code) = Read("members.js", "function find(name) {\n  if (!name) return null;\n  return name;\n}\nconsole.log(find(\"Ada\"));\n");
-        return (Assert.Single(language.FunctionsOf(lines, code)), code);
+        var (language, code) = Read("members.js", "function find(name) {\n  if (!name) return null;\n  return name;\n}\nconsole.log(find(\"Ada\"));\n");
+        return (Assert.Single(language.FunctionsOf(code)), code);
     }
 
-    private static (GivingNothing Language, IReadOnlyList<string> Lines, BraceCode Code) Read(string fileName, string code)
+    private static (GivingNothing Language, CodeLines Code) Read(string fileName, string code)
     {
         var language = GivingNothing.For(fileName)!;
-        string[] lines = code.TrimEnd('\n').Split('\n');
-        return (language, lines, new BraceCode(language.Dialect, lines, language.Dialect.Blanked(lines)));
+        return (language, language.Read(code.TrimEnd('\n').Split('\n')));
     }
 
     private static TargetRunResult Ended(RunOutcome outcome, int? exitCode, string? language, string? type, string? message, int? stoppedOn, string? file) => new()

@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>Go's copy: each value passed through a function of Axiom's own with the type the function gives back, after the program's last line.</summary>
-internal sealed partial class GoGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class GoGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["nil"]);
 
@@ -13,7 +13,7 @@ internal sealed partial class GoGivingNothing(BraceDialect dialect) : GivingNoth
 
     protected override (string Before, string After) Passing(GivesNothing function) => ($"fixFinderGave[{function.ResultType}]({function.Id}, nil, ", ")");
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> Helpers(CodeLines code)
     {
         var showing = Dialect.Additions(code.Masked).ToList();
         if (showing is not [var (packageLine, imports), var (_, showFunctions)]) yield break;
@@ -34,7 +34,7 @@ internal sealed partial class GoGivingNothing(BraceDialect dialect) : GivingNoth
 /// Rust's copy: each Option passed through a function of Axiom's own after the program's last line. #[track_caller] on the
 /// function says which line called it.
 /// </summary>
-internal sealed partial class RustGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class RustGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["None"], LastLineGivesBack: true, ValueAlone: OneValue(), NotOneValue: AMacro());
 
@@ -49,7 +49,7 @@ internal sealed partial class RustGivingNothing(BraceDialect dialect) : GivingNo
     [GeneratedRegex(@"(?<!\w)(?:async|const|extern)\s")]
     private static partial Regex AnotherKind();
 
-    protected override bool CanBeChanged(string header, BraceFunction function, BraceCode code) =>
+    protected override bool CanBeChanged(string header, BraceFunction function, CodeLines code) =>
         !AnotherKind().IsMatch(header) && !Enumerable.Range(function.Header, function.End - function.Header).Any(line => code.Masked[line - 1].Contains('?'));
 
     protected override string? ResultType(string header, string written, string name)
@@ -65,13 +65,13 @@ internal sealed partial class RustGivingNothing(BraceDialect dialect) : GivingNo
          $"; let fixfinder_shown = {Dialect.Shown("", "fixfinder_value")}; let fixfinder_caller = std::panic::Location::caller(); " +
          $"fixfinder_gave({function.Id}, if fixfinder_caller.file() == file!() {{ fixfinder_caller.line() }} else {{ 0 }}, fixfinder_shown, fixfinder_value) }}");
 
-    protected override IEnumerable<LineChange> ChangesTo(GivesNothing function, IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> ChangesTo(GivesNothing function, CodeLines code)
     {
         var header = code.Masked[function.Function.Header - 1];
-        return base.ChangesTo(function, lines, code).Prepend(new LineChange(function.Function.Header, header.Length - header.TrimStart().Length, 0, "#[track_caller] "));
+        return base.ChangesTo(function, code).Prepend(new LineChange(function.Function.Header, header.Length - header.TrimStart().Length, 0, "#[track_caller] "));
     }
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> Helpers(CodeLines code)
     {
         foreach (var (_, showing) in Dialect.Additions(code.Masked))
         {
@@ -87,7 +87,7 @@ internal sealed partial class RustGivingNothing(BraceDialect dialect) : GivingNo
 }
 
 /// <summary>C's copy: each pointer returned held in a variable of the function's type first. C keeps no lines a running program can read, so none is said.</summary>
-internal class CGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal class CGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["NULL"]);
 
@@ -100,7 +100,7 @@ internal class CGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
          "return 0; return axiom_value; }");
 
     /// <summary>In place of the whole return, its ; too: a return is one statement, and stays one, in braces, under an if without them.</summary>
-    protected override IEnumerable<LineChange> ChangesTo(GivesNothing function, IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> ChangesTo(GivesNothing function, CodeLines code)
     {
         var (before, after) = Passing(function);
 
@@ -113,7 +113,7 @@ internal class CGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
         }
     }
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> Helpers(CodeLines code)
     {
         yield return new LineChange(1, 0, 0, "static int axiom_gives_nothing(int axiom_function, const char *axiom_shown); " + Dialect.BeforeTheFirstLine);
 
@@ -150,7 +150,7 @@ internal sealed partial class CppGivingNothing(BraceDialect dialect) : CGivingNo
     [GeneratedRegex(@"(?:\b[A-Za-z_]\w*(?:\s*<[^<>]*>)?\s*::\s*)+$")]
     private static partial Regex ClassesOfTheName();
 
-    protected override bool CanBeChanged(string header, BraceFunction function, BraceCode code) =>
+    protected override bool CanBeChanged(string header, BraceFunction function, CodeLines code) =>
         !Enumerable.Range(function.Header, function.End - function.Header + 1).Any(line => ALambda().IsMatch(code.Masked[line - 1]));
 
     protected override string? ResultType(string header, string written, string name)

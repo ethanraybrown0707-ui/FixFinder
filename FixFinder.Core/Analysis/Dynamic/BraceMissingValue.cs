@@ -1083,12 +1083,7 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     public IReadOnlyList<string> Masked => masked;
 
     /// <summary>The line's code as written, without a comment it ends with - which the masked line, blank there, says.</summary>
-    public string Text(int line)
-    {
-        var text = lines[line - 1].TrimEnd();
-        var codeEnd = masked[line - 1].TrimEnd().Length;
-        return (codeEnd > 0 && codeEnd < text.Length ? text[..codeEnd] : text).Trim();
-    }
+    public string Text(int line) => CodeLines.CodeOf(lines[line - 1], masked[line - 1]);
 
     private readonly List<BraceFunction> _all = [.. dialect.Functions(masked)];
 

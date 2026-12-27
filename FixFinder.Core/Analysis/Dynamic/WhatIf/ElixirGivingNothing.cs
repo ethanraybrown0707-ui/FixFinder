@@ -5,25 +5,13 @@ using FixFinder.Core.PreciseFixes.Rules;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>
-/// Elixir's copy. A function gives back what its last expression gives, so there is no return to pass a value through: each
-/// clause of the function is renamed instead, on the line it is written on, and a function of the old name and number of
-/// parameters, put on the line the last clause ends on, passes whatever the renamed clauses give back through Axiom's own
-/// function. So the first call to give back a value is told as the program runs, whichever clause and branch gave it, as it
-/// is for the languages whose returns are passed through one by one. Axiom's functions are put in a module of their own
-/// before the program's first line of code, which a script runs before any line that calls them.
+/// Elixir's copy: each clause of a function renamed where its name is, the function of the old name put on the line the last
+/// clause ends on, and Axiom's functions in a module of their own before the program's first line of code, which a script runs
+/// before any line that calls them.
 /// </summary>
-/// <remarks>
-/// Which functions are tried is read from where their clauses end: the last expression of a clause, and of each branch of an
-/// if, unless, case or cond it ends with. One with nil written where one ends, and something else where another ends, is
-/// tried. Nothing more is guessed of what a clause gives back: a nil it gives without one written - an if with no else, a
-/// library call - is not said to be one of its places.
-/// </remarks>
-internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : RenamingGivingNothing
 {
-    public override GivingBack GivesBack { get; } = new(["nil"]);
-
-    /// <summary>The name a function's renamed clauses are given in the copy, by the function's number.</summary>
-    private static string InnerName(int id) => $"axiom_inner_{id}";
+    protected override IReadOnlyList<string> Blanked(IReadOnlyList<string> lines) => dialect.Blanked(lines);
 
     /// <summary>One clause of a function: def or defp, its name and number of parameters, and where it is written.</summary>
     /// <param name="Header">The line its def is on.</param>
@@ -84,41 +72,19 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
     [GeneratedRegex(@"^(?:if|unless)(?:\s+|\()")]
     private static partial Regex KeywordIf();
 
-    public override IReadOnlyList<GivesNothing> FunctionsOf(IReadOnlyList<string> lines, BraceCode code)
-    {
-        var givers = new List<GivesNothing>();
-
-        foreach (var function in FunctionsIn(code.Masked))
-        {
-            var places = function.Clauses.SelectMany(clause => PlacesOf(clause, code.Masked)).OrderBy(place => place.Line).ToList();
-            if (!places.Any(place => place.Missing is not null) || !places.Any(place => place.Missing is null)) continue;
-
-            givers.Add(new GivesNothing(new BraceFunction(function.Name, function.Id, function.End, []), "", "nil", places));
-        }
-
-        return givers;
-    }
-
-    public override string AsWritten(string said, BraceCode code)
-    {
-        var names = FunctionsIn(code.Masked).ToDictionary(function => InnerName(function.Id), function => function.Name);
-        return InnerNames().Replace(said, inner => names.GetValueOrDefault(inner.Value, inner.Value));
-    }
-
-    [GeneratedRegex(@"\baxiom_inner_\d+\b")]
-    private static partial Regex InnerNames();
-
-    protected override (string Before, string After) Passing(GivesNothing function) => ("", "");
+    public override IReadOnlyList<GivesNothing> FunctionsOf(CodeLines code) =>
+        Givers(FunctionsIn(code.Masked).Select(function =>
+            (function.Name, function.Id, function.End, "nil", (IReadOnlyList<GivenBack>)[.. function.Clauses.SelectMany(clause => PlacesOf(clause, code.Masked))])));
 
     /// <summary>Each clause renamed where its name is, and the function of the old name put after the last, on the line it ends on.</summary>
-    protected override IEnumerable<LineChange> ChangesTo(GivesNothing given, IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> ChangesTo(GivesNothing given, CodeLines code)
     {
         if (FunctionsIn(code.Masked).FirstOrDefault(function => function.Id == given.Id) is not { } function) yield break;
 
         var inner = InnerName(function.Id);
         foreach (var clause in function.Clauses) yield return new LineChange(clause.Header, clause.NameColumn, clause.Name.Length, inner);
 
-        var parameters = string.Join(", ", Enumerable.Range(1, function.Arity).Select(number => $"axiom_{number}"));
+        var parameters = string.Join(", ", Parameters(function.Arity, "axiom_"));
         var lastLine = code.Masked[function.End - 1];
         yield return new LineChange(function.End, lastLine.TrimEnd().Length, 0,
             $"; {function.Kind} {function.Name}({parameters}) do axiom_at = AxiomWhatIf.called_from(__MODULE__, :{function.Name}, {function.Arity}, __ENV__.file); " +
@@ -130,7 +96,7 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
     /// unless that is the function itself again, whose call a tail call has taken off the stack, which cannot be told. gave
     /// prints what the function gave the first time it gives anything but nil, and gives back nil in its place in the run asked to.
     /// </summary>
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheStart(code,
             "defmodule AxiomWhatIf do " +
@@ -168,7 +134,7 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
                 else leftOut.Add((module, name));
             }
 
-            var opened = Dialect.BlocksOpened(text);
+            var opened = dialect.BlocksOpened(text);
             for (var each = 0; each < opened; each++) openBlocks.Push((index + 1, ModuleStart().IsMatch(text)));
             for (var each = 0; each > opened && openBlocks.Count > 0; each--) openBlocks.Pop();
         }
@@ -222,7 +188,7 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
         var tail = text[after..];
 
         if (OpensItsBody().IsMatch(tail))
-            return Dialect.BlockEnd(masked, index) is { } end ? new Clause(kind, name.Value, arity, index + 1, name.Index, end + 1, null) : null;
+            return dialect.BlockEnd(masked, index) is { } end ? new Clause(kind, name.Value, arity, index + 1, name.Index, end + 1, null) : null;
 
         var goesOn = NextCodeLine(masked, index + 1) is { } next && GoesOnFromAbove().IsMatch(masked[next]);
         if (goesOn) return null;
@@ -285,7 +251,7 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
         }
 
         // An expression that goes on from the line above ends here, but is more than this line: a value, never nil alone.
-        if (GoesOnFromAbove().IsMatch(text) || GoesOnAfter().IsMatch(PreviousCode(masked, first, end)) || Dialect.BlocksOpened(text) != 0)
+        if (GoesOnFromAbove().IsMatch(text) || GoesOnAfter().IsMatch(PreviousCode(masked, first, end)) || dialect.BlocksOpened(text) != 0)
         {
             places.Add(new GivenBack(end, column, null, null));
             return;
@@ -325,7 +291,7 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
                 continue;
             }
 
-            if (Dialect.BlocksOpened(text) != 0) continue;
+            if (dialect.BlocksOpened(text) != 0) continue;
 
             var moreLines = Enumerable.Range(line + 1, Math.Max(0, lastOfIt - line)).Any(below => masked[below - 1].Trim().Length > 0);
             if (moreLines) AddLastExpression(places, masked, line + 1, lastOfIt);
@@ -378,7 +344,7 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
         var depth = 0;
         for (var line = end; line >= first; line--)
         {
-            depth += Dialect.BlocksOpened(masked[line - 1]);
+            depth += dialect.BlocksOpened(masked[line - 1]);
             if (depth == 0) return line;
         }
 
@@ -387,7 +353,7 @@ internal sealed partial class ElixirGivingNothing(BraceDialect dialect) : Giving
 
     /// <summary>How many blocks opened from the first line are still open as a line begins.</summary>
     private int DepthWithin(IReadOnlyList<string> masked, int first, int line) =>
-        Enumerable.Range(first, Math.Max(0, line - first)).Sum(above => Dialect.BlocksOpened(masked[above - 1]));
+        Enumerable.Range(first, Math.Max(0, line - first)).Sum(above => dialect.BlocksOpened(masked[above - 1]));
 
     /// <summary>The code of the last line with any between the first line and the one given, or "".</summary>
     private static string PreviousCode(IReadOnlyList<string> masked, int first, int line) =>

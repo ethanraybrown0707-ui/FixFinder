@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>JavaScript's and TypeScript's copy: each value passed through a function after the program's last line, which is there before any line runs.</summary>
-internal sealed partial class JavaScriptGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class JavaScriptGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["null", "undefined"], ReturnAloneGives: "undefined");
 
@@ -11,13 +11,13 @@ internal sealed partial class JavaScriptGivingNothing(BraceDialect dialect) : Gi
     [GeneratedRegex(@"function\s*\*|^\s*(?:(?:static|async)\s+)*\*")]
     private static partial Regex Generator();
 
-    protected override bool CanBeChanged(string header, BraceFunction function, BraceCode code) => !Generator().IsMatch(header);
+    protected override bool CanBeChanged(string header, BraceFunction function, CodeLines code) => !Generator().IsMatch(header);
 
     protected override (string Before, string After) Passing(GivesNothing function) =>
         ($"fixFinderGave({function.Id}, \"{function.Function.Name}\", {function.Missing}, (", "))");
 
     /// <summary>Node.js writes a call as "at name (file:line:column)", or "at file:line:column" from the file's top level.</summary>
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheEnd(code,
             "; function fixFinderGave(id, name, nothing, value) { const already = (globalThis.fixFinderAlready ??= new Set());" +
@@ -33,16 +33,16 @@ internal sealed partial class JavaScriptGivingNothing(BraceDialect dialect) : Gi
 }
 
 /// <summary>PHP's copy: each value passed through a function after the program's last line, which PHP knows before any line runs.</summary>
-internal sealed partial class PhpGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class PhpGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["null"], ReturnAloneGives: "null");
 
     protected override (string Before, string After) Passing(GivesNothing function) => ($"fixFinderGave({function.Id}, (", "))");
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> Helpers(CodeLines code)
     {
         var atTheEnd = AtTheEnd(code, "");
-        var closed = lines[atTheEnd.Line - 1].TrimEnd().EndsWith("?>", StringComparison.Ordinal);
+        var closed = code.Written[atTheEnd.Line - 1].TrimEnd().EndsWith("?>", StringComparison.Ordinal);
 
         yield return atTheEnd with
         {
@@ -58,7 +58,7 @@ internal sealed partial class PhpGivingNothing(BraceDialect dialect) : GivingNot
 }
 
 /// <summary>Dart's copy: each value passed through a function after the program's last line; dart:io, which reads what the run is asked for, is imported first.</summary>
-internal sealed partial class DartGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class DartGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["null"], ReturnAloneGives: "null");
 
@@ -69,12 +69,12 @@ internal sealed partial class DartGivingNothing(BraceDialect dialect) : GivingNo
     [GeneratedRegex(@"^\s*(?:library|part)\b")]
     private static partial Regex HasToBeFirst();
 
-    protected override bool CanBeChanged(string header, BraceFunction function, BraceCode code) =>
+    protected override bool CanBeChanged(string header, BraceFunction function, CodeLines code) =>
         !Generator().IsMatch(header) && !code.Masked.Any(line => HasToBeFirst().IsMatch(line));
 
     protected override (string Before, string After) Passing(GivesNothing function) => ($"fixFinderGave({function.Id}, '{function.Function.Name}', null, (", "))");
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheStart(code, "import 'dart:io' as fixFinderIo; "),
         AtTheEnd(code,
@@ -94,7 +94,7 @@ internal sealed partial class DartGivingNothing(BraceDialect dialect) : GivingNo
 /// Lua's copy: each value passed through a global function put before the program's first line. A value given back by a
 /// call of another function may be more than one, and is then given on as it is.
 /// </summary>
-internal sealed partial class LuaGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class LuaGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["nil"], ReturnAloneGives: "nil", EndsTheValue: BlockGoesOn(), NotOneValue: AFunction());
 
@@ -111,7 +111,7 @@ internal sealed partial class LuaGivingNothing(BraceDialect dialect) : GivingNot
     /// Lua forgets a function whose last act is to return what another gives it - a tail call - so the call under Axiom's is
     /// then the line the program's function was called from; from inside a for, whose iterator has to be closed first, it does not.
     /// </summary>
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheStart(code, Dialect.BeforeTheFirstLine +
             " fixFinderAlready = {}; function fixFinderGave(id, ...) local value = ...;" +
@@ -124,7 +124,7 @@ internal sealed partial class LuaGivingNothing(BraceDialect dialect) : GivingNot
 }
 
 /// <summary>Ruby's copy: each value passed through a method put before the program's first line of code; a method gives back its last line.</summary>
-internal sealed partial class RubyGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class RubyGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } =
         new(["nil"], ReturnAloneGives: "nil", EndsTheValue: Modifier(), LastLineGivesBack: true, ValueAlone: NameAlone(), NotOneValue: ABlock());
@@ -141,7 +141,7 @@ internal sealed partial class RubyGivingNothing(BraceDialect dialect) : GivingNo
     private static partial Regex ABlock();
 
     /// <summary>return if x then a else b end gives back a or b; it is not a return alone that an if decides.</summary>
-    protected override bool CanBeChanged(string header, BraceFunction function, BraceCode code) =>
+    protected override bool CanBeChanged(string header, BraceFunction function, CodeLines code) =>
         !Enumerable.Range(function.Header, function.End - function.Header).Any(line => ReturnOfAnIf().IsMatch(code.Masked[line - 1]));
 
     [GeneratedRegex(@"\breturn\s+(?:if|unless|case|begin)\b.*\b(?:then|end)\b")]
@@ -150,7 +150,7 @@ internal sealed partial class RubyGivingNothing(BraceDialect dialect) : GivingNo
     protected override (string Before, string After) Passing(GivesNothing function) => ($"fixfinder_gave({function.Id}, \"{function.Function.Name}\", (", "))");
 
     /// <summary>The first line of code, past any comment written between =begin and =end.</summary>
-    private static int FirstLineOfCode(BraceCode code)
+    private static int FirstLineOfCode(CodeLines code)
     {
         var inAComment = false;
 
@@ -165,7 +165,7 @@ internal sealed partial class RubyGivingNothing(BraceDialect dialect) : GivingNo
         return 1;
     }
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         new LineChange(FirstLineOfCode(code), 0, 0,
             "$fixfinder_already = {}; def fixfinder_gave(id, name, value); return value if value.nil? || $fixfinder_already[id]; $fixfinder_already[id] = true;" +
@@ -180,7 +180,7 @@ internal sealed partial class RubyGivingNothing(BraceDialect dialect) : GivingNo
 /// Perl's copy: each single value passed through a sub after the program's last line of code, which Perl knows before any line
 /// runs. A list, and what gives a list where one is asked for, is not read: what it gives depends on how it was called.
 /// </summary>
-internal sealed partial class PerlGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class PerlGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } =
         new(["undef"], ReturnAloneGives: "undef", EndsTheValue: Modifier(), LastLineGivesBack: true, ValueAlone: ScalarAlone(), NotOneValue: AList());
@@ -200,7 +200,7 @@ internal sealed partial class PerlGivingNothing(BraceDialect dialect) : GivingNo
         return ($"main::fixfinder_gave({function.Id}, {(alone ? 1 : 0)}, ", ")");
     }
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) =>
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) =>
     [
         AtTheEnd(code,
             "; sub main::fixfinder_gave { no strict; no warnings; my ($id, $alone, @values) = @_; return wantarray ? @values : $values[-1] if @values != 1;" +
@@ -216,7 +216,7 @@ internal sealed partial class PerlGivingNothing(BraceDialect dialect) : GivingNo
 /// PowerShell's copy: a function gives back everything it writes and does not keep, so the whole function is run by one of
 /// Axiom's own put in its place after it, which gives on what it gave.
 /// </summary>
-internal sealed partial class PowerShellGivingNothing(BraceDialect dialect) : GivingNothing(dialect)
+internal sealed partial class PowerShellGivingNothing(BraceDialect dialect) : BraceGivingNothing(dialect)
 {
     public override GivingBack GivesBack { get; } = new(["$null"], ReturnAloneGives: "$null", LastLineGivesBack: true, ValueAlone: VariableAlone());
 
@@ -227,12 +227,12 @@ internal sealed partial class PowerShellGivingNothing(BraceDialect dialect) : Gi
     [GeneratedRegex(@"\$_\b|\$input\b|\bValueFromPipeline|^\s*(?:begin|process|end)\s*\{", RegexOptions.IgnoreCase)]
     private static partial Regex ReadsWhatIsPiped();
 
-    protected override bool CanBeChanged(string header, BraceFunction function, BraceCode code) =>
+    protected override bool CanBeChanged(string header, BraceFunction function, CodeLines code) =>
         !Enumerable.Range(function.Header, function.End - function.Header + 1).Any(line => ReadsWhatIsPiped().IsMatch(code.Masked[line - 1]));
 
     protected override (string Before, string After) Passing(GivesNothing function) => ("", "");
 
-    protected override IEnumerable<LineChange> ChangesTo(GivesNothing function, IReadOnlyList<string> lines, BraceCode code)
+    protected override IEnumerable<LineChange> ChangesTo(GivesNothing function, CodeLines code)
     {
         var (id, name) = (function.Id, function.Function.Name);
 
@@ -244,5 +244,5 @@ internal sealed partial class PowerShellGivingNothing(BraceDialect dialect) : Gi
             $" if ($env:{AskedBy} -eq '{id}') {{ return $null }}; return $fixFinderValue }}");
     }
 
-    protected override IEnumerable<LineChange> Helpers(IReadOnlyList<string> lines, BraceCode code) => [];
+    protected override IEnumerable<LineChange> Helpers(CodeLines code) => [];
 }
