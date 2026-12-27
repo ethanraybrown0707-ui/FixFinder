@@ -105,6 +105,24 @@ public class CNullOriginTests : IDisposable
         Assert.Equal(("drawn", "reads draw from {0}"), CNullOrigin.Read(source, 3));
     }
 
+    /// <summary>
+    /// A C++ method written outside its class, Member *Team::find(int id), is the class's - so team.find(3), on an object the
+    /// file declares as a Team, is a call to it, as it is to one written inside the class's braces.
+    /// </summary>
+    [Theory]
+    [InlineData("class Team {\npublic:\n    Member *find(int id);\n};\n\nMember *Team::find(int id) {\n    return nullptr;\n}\n", true)]
+    [InlineData("class Team {\npublic:\n    Member *find(int id) {\n        return nullptr;\n    }\n};\n", true)]
+    [InlineData("class Team {\npublic:\n    Member *find(int id);\n};\n\nMember *Shelf::find(int id) {\n    return nullptr;\n}\n", false)]
+    [InlineData("class Team {\npublic:\n    Member *find(int id);\n};\n\nMember *find(int id) {\n    return nullptr;\n}\n", false)]
+    public void ACppMethodIsItsClassesWhereverItIsWritten(string classAndMethod, bool isTheClasses)
+    {
+        string[] lines = (classAndMethod + "\nint main() {\n    Team team;\n    return 0;\n}").Split('\n');
+        var code = new BraceCode(CppDialect.Instance, lines, CppDialect.Instance.Blanked(lines));
+
+        Assert.Equal("Team", code.ClassOf("team"));
+        Assert.Equal(isTheClasses, code.InClass(code.Unique["find"], "Team"));
+    }
+
     [Theory]
     [InlineData("char *", "axiom_text(name)")]
     [InlineData("const char *", "axiom_text(name)")]

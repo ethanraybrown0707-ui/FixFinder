@@ -1531,9 +1531,13 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
         return type.Length > 0 && ClassLines(type) is not null ? type : null;
     }
 
-    /// <summary>Whether the function is written inside the file's class of that name.</summary>
+    /// <summary>
+    /// Whether the function is written inside the file's class of that name - or, as C++ writes a method outside its class,
+    /// with the class's name before its own: Member *Team::find(int id) {.
+    /// </summary>
     public bool InClass(BraceFunction function, string type) =>
-        ClassLines(type) is { } body && body.First < function.Header && function.End <= body.Last;
+        ClassLines(type) is { } body && (body.First < function.Header && function.End <= body.Last ||
+                                         Regex.IsMatch(masked[function.Header - 1], $@"(?<![\w:]){Regex.Escape(type)}\s*::\s*{Regex.Escape(function.Name)}\s*\("));
 
     /// <summary>The line the file's class of that name begins on and the line its body ends on, 1-based - or null.</summary>
     private (int First, int Last)? ClassLines(string type)

@@ -2401,8 +2401,9 @@ function, as in `strlen(name)`, is not followed: the line reads nothing through 
 C++ is followed the same way, built with g++. Its types are read with their namespaces, templates and `*` or `&` -
 `std::string *found`, `auto *ada`, `Node* head` - and `delete found;` is not taken for a declaration; a method called
 through the pointer is said as a call, *it calls length on `chosen`*; the C library's calls are read as C's when written
-`std::strchr`; and a `dynamic_cast` to a pointer is said to give back nullptr when the object is not of that type, as
-the C++ standard says it does. A nullptr is said as NULL, as the copy prints both, and the change offered checks the
+`std::strchr`; a call on an object the file declares as one of its classes, `team.find(3)`, is followed into the
+class's method whether it is written inside the class or after it as `Member *Team::find(int id)`; and a `dynamic_cast`
+to a pointer is said to give back nullptr when the object is not of that type, as the C++ standard says it does. A nullptr is said as NULL, as the copy prints both, and the change offered checks the
 pointer against `nullptr`. For `pick(shelf, 2, 1)`, which gave back the array's nullptr, Axiom said here *chosen is
 NULL on line 20 - it was made NULL on line 19*, that `pick` gave it back on line 11, `return shelf[at];`, and that its
 `return nullptr;` never ran in that call.
