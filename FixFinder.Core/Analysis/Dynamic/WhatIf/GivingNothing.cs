@@ -59,6 +59,7 @@ internal abstract partial class GivingNothing(BraceDialect dialect)
         ".rb" => new RubyGivingNothing(RubyNilOrigin.Dialect),
         ".pl" => new PerlGivingNothing(PerlUndefOrigin.Dialect),
         ".ps1" => new PowerShellGivingNothing(PowerShellNullOrigin.Dialect),
+        ".ex" or ".exs" => new ElixirGivingNothing(ElixirNilOrigin.Dialect),
         _ => null,
     };
 
@@ -67,7 +68,7 @@ internal abstract partial class GivingNothing(BraceDialect dialect)
     /// something back - leaving out one with a place that cannot be read, and one whose header says it cannot be changed so.
     /// </summary>
     /// <param name="lines">The file's lines as written, which a header's types are read from: the blanked ones change a Rust lifetime.</param>
-    public IReadOnlyList<GivesNothing> FunctionsOf(IReadOnlyList<string> lines, BraceCode code)
+    public virtual IReadOnlyList<GivesNothing> FunctionsOf(IReadOnlyList<string> lines, BraceCode code)
     {
         var givers = new List<GivesNothing>();
 
@@ -99,6 +100,12 @@ internal abstract partial class GivingNothing(BraceDialect dialect)
 
         return copy;
     }
+
+    /// <summary>
+    /// What a run of the copy said, in the program's own names: a language whose copy gives its functions names of Axiom's own
+    /// puts the program's back, so an error a run printed names only what the program has.
+    /// </summary>
+    public virtual string AsWritten(string said, BraceCode code) => said;
 
     /// <summary>Whether a function with this header gives what it returns straight to its caller: not a generator, which gives it bit by bit.</summary>
     protected virtual bool CanBeChanged(string header, BraceFunction function, BraceCode code) => true;

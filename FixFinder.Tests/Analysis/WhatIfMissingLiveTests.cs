@@ -127,6 +127,15 @@ public class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
             ]
         },
         {
+            "team.exs",
+            "defmodule Team do\n  def find_member([], _name), do: nil\n  def find_member([member | rest], name) do\n    if member.name == name do\n      member\n    else\n      find_member(rest, name)\n    end\n  end\nend\n\ndefmodule Shelf do\n  def price(prices, item) do\n    case Map.fetch(prices, item) do\n      {:ok, price} -> price\n      :error -> nil\n    end\n  end\nend\n\nteam = [%{name: \"Ada\", age: 36}, %{name: \"Alan\", age: 41}]\nalan = Team.find_member(team, \"Alan\")\nIO.puts(\"Alan is #{alan.age}\")\nprices = %{\"pen\" => 3}\ntotal = Shelf.price(prices, \"pen\") * 2\nIO.puts(\"Total #{total}\")\n",
+            [
+                // Alan is found by find_member's call to itself, which is its last expression: a tail call, which leaves no frame to say where it was made.
+                "`find_member` gives back nil on line 2, `def find_member([], _name), do: nil`. In a copy of the program in which the first of its calls to give back a value, which gave back `%{name: \"Alan\", age: 41}`, gave back nil instead, the program stopped on line 23 with BadMapError: expected a map, got: nil - as it is, it runs to its end.",
+                "`price` gives back nil on line 16, `:error -> nil`. In a copy of the program in which its call on line 25, which gave back `3`, gave back nil instead, the program stopped on line 25 with ArithmeticError: bad argument in arithmetic expression: nil * 2 - as it is, it runs to its end.",
+            ]
+        },
+        {
             "main.rb",
             "# frozen_string_literal: true\nMember = Struct.new(:name, :age)\n\ndef find_member(team, name)\n  team.each do |member|\n    return member if member.name == name\n  end\n  nil\nend\n\nclass Shelf\n  def initialize(prices)\n    @prices = prices\n  end\n\n  def price(item)\n    return nil unless @prices.key?(item)\n\n    found = @prices[item]\n    found\n  end\nend\n\nteam = [Member.new(\"Ada\", 36), Member.new(\"Alan\", 41)]\nada = find_member(team, \"Ada\")\nputs ada.name.upcase\nputs Shelf.new({ \"plum\" => 3 }).price(\"plum\") * 2\n",
             [

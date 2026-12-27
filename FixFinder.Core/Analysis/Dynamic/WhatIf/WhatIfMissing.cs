@@ -14,7 +14,8 @@ internal sealed record FirstGiven(int Line, string Value);
 /// <summary>
 /// Counterfactuals for the languages a copy of the program can be written in - what <see cref="WhatIfNone"/> does for Python:
 /// what the program would do if a function of its own that can give back nothing did so where it gave something back. Which
-/// functions can is read from their own code: a return of null, undefined, nil or None beside a return of a value.
+/// functions can is read from their own code: a return of null, undefined, nil or None beside a return of a value - or, in
+/// Elixir, which has no return, a nil where a clause ends beside a value where one ends.
 /// </summary>
 /// <remarks>
 /// The program is built once, as a copy in which every such function says what it gave first, and run as it is. When that run
@@ -86,7 +87,7 @@ public static partial class WhatIfMissing
                     var run = await runner.RunAsync(asItWasRun.WithEnvironment(asked), cancellationToken);
                     if (run.Outcome is RunOutcome.LaunchFailed or RunOutcome.Cancelled) continue;
 
-                    said.Add(Said(function, code, source.Path, run, FirstGivenIn(run, code, functions).GetValueOrDefault(function.Id), timeout));
+                    said.Add(language.AsWritten(Said(function, code, source.Path, run, FirstGivenIn(run, code, functions).GetValueOrDefault(function.Id), timeout), code));
                 }
 
                 return said;

@@ -54,7 +54,7 @@ public static partial class ElixirNilOrigin
     /// error is not one that says nil, or when no one name - or more than one - on the line fits it.
     /// </summary>
     /// <param name="type">The exception's type: BadMapError.</param>
-    /// <param name="message">Its message's first line: expected a map, got:.</param>
+    /// <param name="message">Its message: expected a map, got: - with what it was given after the colon, when the parser could read it.</param>
     /// <param name="rawText">All Elixir printed for it, in which the nil may be on a line of its own.</param>
     /// <param name="line">The line it stopped on, as written.</param>
     public static (string Doing, string? Name, string? CalledFunction)? Read(string? type, string? message, string rawText, string line) => type switch
@@ -76,7 +76,7 @@ public static partial class ElixirNilOrigin
     /// result read on, a map update, a Map function given more than one map - so no name is put forward that may not be the one.
     /// </summary>
     /// <param name="type">The exception's type: BadMapError.</param>
-    /// <param name="message">Its message's first line: expected a map, got:.</param>
+    /// <param name="message">Its message: expected a map, got: - with what it was given after the colon, when the parser could read it.</param>
     /// <param name="rawText">All Elixir printed for it, in which the nil is on a line of its own.</param>
     /// <param name="line">The line it stopped on, as written.</param>
     /// <param name="lineNumber">That line's number, which the fix names.</param>

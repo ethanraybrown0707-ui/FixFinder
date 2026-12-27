@@ -79,6 +79,24 @@ public class GivingNothingTests
 
         // Perl's last line may be a ; alone, which ends the statement above it.
         { "main.pl", "sub find {\n    my ($name) = @_;\n    return undef if $name eq '';\n    $name =~ s/a/b/\n    ;\n}\n", "" },
+
+        // Elixir has no return: where each clause ends is read - a clause on one line, the branches of an if, the clauses of a
+        // case and a cond, and an if written with its keywords. One function's clauses are one function.
+        { "shop.exs", "defmodule Shop do\n  def find([], _name), do: nil\n  def find([item | rest], name) do\n    if item.name == name do\n      item.price\n    else\n      find(rest, name)\n    end\n  end\nend\n", "find nil 2" },
+        { "shop.exs", "defmodule Shop do\n  def price(stock, name) do\n    case Map.fetch(stock, name) do\n      {:ok, item} -> item.price\n      :error -> nil\n    end\n  end\nend\n", "price nil 5" },
+        { "grades.ex", "defmodule Grades do\n  def grade(mark) do\n    cond do\n      mark >= 70 -> \"first\"\n      mark >= 40 -> \"pass\"\n      true -> nil\n    end\n  end\n\n  defp label(mark), do: if(mark > 0, do: \"ok\", else: nil)\nend\n", "grade nil 6, label nil 10" },
+        { "grades.ex", "defmodule Grades do\n  def grade(mark) do\n    unless mark < 40 do\n      \"pass\"\n    else\n      nil\n    end\n  end\nend\n", "grade nil 6" },
+
+        // Elixir: a head with no body above the clauses is one of them; the commas in a binary's pattern part no parameters.
+        { "text.ex", "defmodule Text do\n  def next(text)\n\n  def next(<<first, rest::binary>>), do: {first, rest}\n  def next(<<>>), do: nil\nend\n", "next nil 5" },
+
+        // Elixir: one that never gives nil written; an if with no else, whose nil is not written; a default, a callback and a
+        // clause written over two lines, which are not renamed; a def outside any module.
+        { "shop.exs", "defmodule Shop do\n  def add(a, b), do: a + b\n\n  def total(items) do\n    Enum.sum(items)\n  end\nend\n", "" },
+        { "shop.exs", "defmodule Shop do\n  def bonus(mark) do\n    if mark > 70 do\n      10\n    end\n  end\nend\n", "" },
+        { "shop.exs", "defmodule Shop do\n  def find(items, name \\\\ \"\") do\n    if name == \"\", do: nil, else: hd(items)\n  end\nend\n", "" },
+        { "shop.ex", "defmodule Shop do\n  use GenServer\n\n  @impl true\n  def handle_call(:get, _from, state) do\n    if state == [] do\n      nil\n    else\n      {:reply, state, state}\n    end\n  end\nend\n", "" },
+        { "shop.exs", "defmodule Shop do\n  def find(items,\n           name) do\n    if name == \"\", do: nil, else: hd(items)\n  end\nend\n", "" },
     };
 
     [Theory]
@@ -101,10 +119,41 @@ public class GivingNothingTests
 
         var copy = language.Copy(lines, read, functions);
 
+        // Elixir's copy renames a clause where it is written: with the program's name put back, the line is as it was.
         Assert.Equal(lines.Count, copy.Count);
         foreach (var line in functions.SelectMany(function => function.Lines))
-            Assert.Contains(lines[line - 1].Trim(), copy[line - 1]);
+            Assert.Contains(lines[line - 1].Trim(), language.AsWritten(copy[line - 1], read));
         Assert.NotEqual("", found);
+    }
+
+    /// <summary>
+    /// Elixir's copy: each clause renamed where its name is; the function of the old name put on the line the last clause ends
+    /// on, before a comment it ends with; Axiom's module before the first line of code.
+    /// </summary>
+    [Theory]
+    [InlineData(2, "  def axiom_inner_2([], _name), do: nil")]
+    [InlineData(3, "  def axiom_inner_2([item | rest], name) do # the rest")]
+    [InlineData(9, "  end; def find(axiom_1, axiom_2) do axiom_at = AxiomWhatIf.called_from(__MODULE__, :find, 2, __ENV__.file); AxiomWhatIf.gave(2, axiom_inner_2(axiom_1, axiom_2), axiom_at) end # found")]
+    [InlineData(10, "end")]
+    public void ElixirsClausesAreRenamedAndTheFunctionOfTheirNameIsPutAfterThem(int line, string expected)
+    {
+        var (language, lines, read) = Read("shop.exs",
+            "defmodule Shop do\n  def find([], _name), do: nil\n  def find([item | rest], name) do # the rest\n    if item.name == name do\n      item.price\n    else\n      find(rest, name)\n    end\n  end # found\nend\n");
+
+        var copy = language.Copy(lines, read, language.FunctionsOf(lines, read));
+
+        Assert.Equal(expected, copy[line - 1]);
+        Assert.StartsWith("defmodule AxiomWhatIf do def called_from(module, name, arity, file) do ", copy[0], StringComparison.Ordinal);
+        Assert.EndsWith(" end end end; defmodule Shop do", copy[0], StringComparison.Ordinal);
+    }
+
+    /// <summary>What a run of Elixir's copy printed names the program's function, never the name its clauses had in the copy.</summary>
+    [Fact]
+    public void AnErrorInARenamedElixirClauseNamesTheProgramsFunction()
+    {
+        var (language, _, read) = Read("shop.exs", "defmodule Shop do\n  def price(stock, name) do\n    case Map.fetch(stock, name) do\n      {:ok, item} -> item.price\n      :error -> nil\n    end\n  end\nend\n");
+
+        Assert.Equal("FunctionClauseError: no function clause matching in Shop.price/2", language.AsWritten("FunctionClauseError: no function clause matching in Shop.axiom_inner_2/2", read));
     }
 
     /// <summary>The value's own text is kept as written, on the line it was on, with Axiom's function around it.</summary>
@@ -134,7 +183,8 @@ public class GivingNothingTests
     [InlineData("main.cpp", true)]
     [InlineData("shop.cc", true)]
     [InlineData("main.f90", false)]
-    [InlineData("main.ex", false)]
+    [InlineData("main.ex", true)]
+    [InlineData("main.exs", true)]
     [InlineData("main.erl", false)]
     [InlineData("main.fsx", false)]
     [InlineData("main.ml", false)]

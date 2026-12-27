@@ -65,11 +65,23 @@ public class ElixirParserTests
     {
         var error = Parse("elixir/live-key-error.txt");
 
-        Assert.Equal(("KeyError", "key :agee not found in:"), (error.ExceptionType, error.Message));
+        Assert.Equal(("KeyError", "key :agee not found in: %{name: \"Ada\", age: 36}"), (error.ExceptionType, error.Message));
         Assert.Contains("* :age", error.RawText);
         Assert.Equal(("main.exs", 2), (error.Frames[0].File, error.Frames[0].Line));
         Assert.Equal(FrameOrigin.Runtime, error.Frames[1].Origin);
     }
+
+    /// <summary>
+    /// A message whose first line ends with a colon has what it was given on the line under the blank one: Elixir 1.20.4's
+    /// BadMapError, as a copy of a program gave it. A value written over more lines than one is not put in part.
+    /// </summary>
+    [Theory]
+    [InlineData("** (BadMapError) expected a map, got:\n\n    nil\n\n    team.exs:23: (file)\n", "expected a map, got: nil")]
+    [InlineData("** (BadMapError) expected a map, got:\n\n    %{\n      name: \"Ada\"\n    }\n\n    team.exs:23: (file)\n", "expected a map, got:")]
+    [InlineData("** (BadMapError) expected a map, got:\n    team.exs:23: (file)\n", "expected a map, got:")]
+    [InlineData("** (ArithmeticError) bad argument in arithmetic expression: nil * 2\n    team.exs:25: (file)\n", "bad argument in arithmetic expression: nil * 2")]
+    public void WhatAMessageEndingWithAColonWasGivenIsPutAfterIt(string printed, string message) =>
+        Assert.Equal(message, Registry.Parse(Fixtures.FromText(printed))?.Message);
 
     [Fact]
     public void AParagraphOfItsOwnBeforeTheCallsDoesNotEndTheMessage()

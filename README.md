@@ -3764,7 +3764,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Dart | yes | no | no | yes | yes | no | no |
 | Fortran | yes | no | no | no | no | no | no |
 | PowerShell | yes | no | no | yes | yes | no | no |
-| Elixir | yes | no | no | yes | no | no | no |
+| Elixir | yes | no | no | yes | yes | no | no |
 | Erlang | yes | no | no | yes | no | no | no |
 | F# | yes | no | no | yes | no | no | no |
 | TypeScript | yes | no | no | yes | yes | no | no |
@@ -3887,7 +3887,7 @@ A check of a program does all of this, as far as its language allows - Python, J
     December 2026, still stops with ZeroDivisionError: division by zero on line 8*. The command line keeps none, as it
     keeps no history.
 11. **Asks what if a function gave back nothing**, for a program in Python, Java, Scala, C#, JavaScript, TypeScript, Go,
-    Rust, C, C++, PHP, Dart, Lua, Ruby, Perl or PowerShell, run on its own with no arguments - not a notebook, a window, a
+    Rust, C, C++, PHP, Dart, Lua, Ruby, Perl, PowerShell or Elixir, run on its own with no arguments - not a notebook, a window, a
     server or a file of tests - that ends without an error. Each function or method whose own returns give back a value in
     one place and nothing in another - None, null, undefined, nil, undef, NULL, nullptr, $null or Java's `Optional.empty()`, or a
     `return` alone where the language makes that one of them - is tried, up to 6 of them in the order they are written,
@@ -3910,8 +3910,22 @@ A check of a program does all of this, as far as its language allows - Python, J
     `Team::find`, with `const` or `noexcept` after its parameters, or a template's `T *` - and the line of its call is
     not said either. A C++ function with a lambda written in it is left out, as the lambda's returns are its own, and a
     file with a raw string in it, `R"(...)"`, or a number with a `'` between its digits, `1'000`, is read as having no
-    functions, as C's way of telling code from text knows neither. Fortran, Elixir, Erlang, F# and OCaml programs are
-    not asked.
+    functions, as C's way of telling code from text knows neither.
+
+    Elixir has no `return`: a function gives back what its last expression gives. A function is tried when `nil` is
+    written where one of its clauses ends - a clause on one line, `do: nil`, or the branch of an `if`, `unless`, `case`
+    or `cond` a clause ends with - and something else where another ends; a `nil` it gives without one written, as an
+    `if` with no `else` does, is not said to be one of its places. In the copy each of its clauses is renamed on its own
+    line, and a function of the old name, put on the line the last clause ends on, passes what they give back through
+    Axiom's own, so the first call to give back a value is the first as the program runs, whichever clause gave it. Its
+    call's line is read from the stack as the function is entered; when a call the function made to itself as its last
+    expression gave the value, Elixir has left no record of that call, and the line is not said. A function with a
+    parameter given a default (`\\`), one an `@impl` names, and one with a clause written over more than one line before
+    its body are left out. An error the copy printed names the program's own function, never the copy's renamed one:
+    *`price` gives back nil on line 16, `:error -> nil`. In a copy of the program in which its call on line 25, which
+    gave back `3`, gave back nil instead, the program stopped on line 25 with ArithmeticError: bad argument in
+    arithmetic expression: nil * 2 - as it is, it runs to its end.* Fortran, Erlang, F# and OCaml programs are not
+    asked.
 
 ### How big a program can be
 

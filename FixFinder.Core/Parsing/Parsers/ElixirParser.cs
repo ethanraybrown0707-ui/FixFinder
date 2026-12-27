@@ -243,9 +243,31 @@ public sealed partial class ElixirParser : IStackTraceParser, IMultiErrorParser
             RawText = ParserHelpers.RawTextOf(lines, headerIndex, end),
             FirstLineSequence = lines[headerIndex].Sequence,
             ExceptionType = header.Groups["type"].Value,
-            Message = header.Groups["msg"].Value is { Length: > 0 } message ? message : null,
+            Message = header.Groups["msg"].Value is { Length: > 0 } message ? WithWhatItWasGiven(message, lines, headerIndex) : null,
             Frames = frames,
         };
+    }
+
+    /// <summary>
+    /// A message whose first line ends with a colon - expected a map, got: - says what it was given on a line of its own below,
+    /// after a blank one, indented: that value is put after the colon, when it is written whole on that line. Anything said
+    /// after it, as KeyError's Did you mean:, is not.
+    /// </summary>
+    private static string WithWhatItWasGiven(string message, IReadOnlyList<CapturedLine> lines, int headerIndex)
+    {
+        if (!message.EndsWith(':')) return message;
+
+        for (var index = headerIndex + 1; index < lines.Count && index <= headerIndex + 3; index++)
+        {
+            var text = lines[index].Text;
+            if (text.Trim().Length == 0) continue;
+            if (!char.IsWhiteSpace(text[0]) || FrameOf(text, 0) is not null) return message;
+
+            var given = text.Trim();
+            return PreciseFixes.Rules.RuleText.Balanced(given) ? $"{message} {given}" : message;
+        }
+
+        return message;
     }
 
     private static ErrorFrame? FrameOf(string text, int order)
