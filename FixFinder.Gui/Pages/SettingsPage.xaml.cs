@@ -245,8 +245,35 @@ public partial class SettingsPage : UserControl
         ClearStackExchangeKeyButton.IsEnabled = _stored.StackExchangeKey is not null;
     }
 
+    private void RefreshKeptChecksState()
+    {
+        var folder = Core.LocalFixes.KeptCompileChecks.UsualFolder;
+        KeptChecksStateText.Text = $"Compiles of fixes' copies kept: {Core.LocalFixes.KeptCompileChecks.Count(folder):N0}, in {folder}";
+    }
+
+    private void ClearKeptChecks_Click(object sender, RoutedEventArgs e)
+    {
+        var answer = MessageBox.Show(Window.GetWindow(this),
+            "Delete every compile of a fix's copy kept from earlier checks?\n\nNothing is lost: each is compiled again the next time a " +
+            "check needs it, which takes as long as the first time did.",
+            "Axiom", MessageBoxButton.OKCancel, MessageBoxImage.Question);
+        if (answer != MessageBoxResult.OK) return;
+
+        try
+        {
+            Core.LocalFixes.KeptCompileChecks.Clear(Core.LocalFixes.KeptCompileChecks.UsualFolder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(Window.GetWindow(this), $"Not every kept compile could be deleted: {ex.Message}", "Axiom", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        RefreshKeptChecksState();
+    }
+
     private void RefreshCacheState()
     {
+        RefreshKeptChecksState();
         if (_http is null) return;
 
         try

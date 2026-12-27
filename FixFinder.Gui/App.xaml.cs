@@ -48,6 +48,9 @@ public partial class App : Application
         // Before anything is run, so every run is given the time chosen.
         Core.Execution.TargetFactory.RunTimeLimit = preferences.RunTimeLimit;
 
+        // The compiles of fixes' copies are kept between checks, and from one time Axiom is open to the next.
+        Core.LocalFixes.KeptCompileChecks.KeepForThisProcess(Core.LocalFixes.KeptCompileChecks.UsualFolder);
+
         var window = new MainWindow(e.Args.FirstOrDefault(a => !a.StartsWith('-') && !a.StartsWith('/')));
 
         MainWindow = window;

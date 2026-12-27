@@ -12,6 +12,7 @@ using FixFinder.Core.Benchmarking.Reporting;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Http;
+using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Reporting;
 using FixFinder.Core.Sources;
 
@@ -46,6 +47,10 @@ public sealed class BenchmarkRunner(FixFinderHttpClient http)
             return (null, $"{manifest.Id} is outside the repository: give the folder it is in with --dataset-root");
 
         var depth = Depth ?? manifest.Depth;
+
+        // A benchmark measures a check from cold, as its numbers have always been: no compile kept from an earlier check is
+        // used, nor any kept from this one.
+        using var keptChecks = KeptCompileChecks.KeepHere(null);
         _checkedInPlace.Clear();
         _hashedInPlace.Clear();
         var copyFolder = Path.Combine(Path.GetTempPath(), "axiom-benchmark", $"{manifest.Id}-{Guid.NewGuid():N}");

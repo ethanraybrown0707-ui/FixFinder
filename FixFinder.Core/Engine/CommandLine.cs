@@ -2,6 +2,7 @@ using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Execution.Libraries;
 using FixFinder.Core.Http;
+using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
 using FixFinder.Core.Sources;
 
@@ -55,6 +56,9 @@ public static class CommandLine
                                       stage, as measured while it ran
           --trace <file>              write each stage's every start and end to a file as
                                       the check runs, for Perfetto or about:tracing
+          --cold                      compile every fix's copy afresh: use no compile kept
+                                      from an earlier check of the same program, and keep
+                                      none, as a first check would
 
         usage: axiom --fix-rules
 
@@ -122,6 +126,9 @@ public static class CommandLine
         // hardly matters, but anything that calls this in-process would otherwise be left with somebody's time for good.
         var limitBefore = TargetFactory.RunTimeLimit;
         TargetFactory.RunTimeLimit = asked.TimeLimit ?? preferences.RunTimeLimit;
+
+        // The compiles of fixes' copies kept from earlier checks are used, and this check's kept, unless --cold asks for none.
+        using var keptChecks = KeptCompileChecks.KeepHere(asked.Cold ? null : KeptCompileChecks.UsualFolder);
 
         try
         {
@@ -435,6 +442,9 @@ public static class CommandLine
 
         /// <summary>Where each stage's every start and end is written as the check runs, as --trace asks.</summary>
         public string? TraceFile { get; init; }
+
+        /// <summary>Whether every fix's copy is compiled afresh, with no compile kept from an earlier check, as --cold asks.</summary>
+        public bool Cold { get; init; }
     }
 
     /// <summary>How often each part of a check says what it is doing, when --progress asks it to.</summary>
@@ -473,6 +483,7 @@ public static class CommandLine
         CheckDepth? depth = null;
         var showProgress = false;
         var showProfile = false;
+        var cold = false;
         var format = DiagnosticFormat.MsBuild;
         CodeLanguage? language = null;
 
@@ -499,6 +510,12 @@ public static class CommandLine
             if (arg == "--profile")
             {
                 showProfile = true;
+                continue;
+            }
+
+            if (arg == "--cold")
+            {
+                cold = true;
                 continue;
             }
 
@@ -560,7 +577,7 @@ public static class CommandLine
         return file is null ? Refused("no program was named") : new Asked(Path.GetFullPath(file), format, language, expect, null)
         {
             HtmlReport = html, TimeLimit = timeLimit, Restore = restore, Depth = depth, ShowProgress = showProgress,
-            ShowProfile = showProfile, TraceFile = traceFile,
+            ShowProfile = showProfile, TraceFile = traceFile, Cold = cold,
         };
     }
 

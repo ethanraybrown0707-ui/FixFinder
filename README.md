@@ -2528,6 +2528,25 @@ sign-in and the files kept before a fix from there into its own folder, and leav
 **Settings**, an analysis is not written to the history at all: it is kept only until Axiom closes, and no failing input
 is kept or run again.
 
+**The compiles of fixes' copies are kept between checks.** Each fix is checked by compiling a copy of the file with it
+made, and what the compiler said - the lines it printed and its exit code, whether the copy compiled or not - is kept in
+the data folder's `fix-checks` folder, so the next check of a program that has not changed uses it rather than compiling
+the same copy again. Each is kept under a SHA-256 key of everything the compile depended on: the compiler and the
+arguments it was given, which hold the language version the program is built for; the copy itself; every file in the
+folders the compile reads; every file beside the compiler, by name, size and when it was written, so a compiler upgraded
+where it was is a different check; Axiom's own build, so one build never uses another's; and for Java, the program's
+other source roots, class path and processor path as well. A kept compile is read back as the compiler printed it, and
+its errors are parsed again by the same parsers, so it says what a new compile would; one that cannot be read, or is not
+what its name says, is deleted and compiled again. Up to 2,000 are kept, and past that the quarter used longest ago is
+deleted. They are kept for Python, Java, JavaScript, TypeScript, Ruby, PHP, Lua, Dart and PowerShell, whose check reads
+nothing but the copy and its toolchain - or, for Java, nothing the key does not list. C# and F# are not kept: their
+compiler is the .NET SDK `dotnet` chooses, which changes when an SDK is installed without `dotnet` itself changing; nor
+are C, C++, Go, Rust, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
+key does not list in full; Perl, whose check loads installed modules; or Elixir, which runs on an Erlang installed
+elsewhere. Those are remembered only while Axiom is open, as they were before. **Settings** says how many are kept and
+**Clear kept compiles** deletes them; `axiom <file> --cold` checks without using or keeping any, and `--benchmark`
+always starts cold, as its numbers always have. `--profile` says how many kept compiles a check used and kept.
+
 ## How the two checks work
 
 The **syntax check** asks the language's own tools for every error and warning, then runs the program to catch the error
@@ -4447,8 +4466,9 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
 | `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - the mode last chosen on the Analyse page otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here, or TypeScript whose Node.js does not strip types, is still read. |
 | `--progress` | Says what the check is doing as it goes, on standard error - for a file read in parts, how many parts and lines are done and about how long is left at the speed so far - each part of the check at most once every 5 seconds, with the time since the check started. Takes no value. |
-| `--profile` | Says where the check's time and memory went, on standard error as `profile:` lines: the time each stage took in all (building and running, reading the code - and inside it the logic checks, following values, and for a file read in parts each of its stages, from planning the parts to Java's parser and reporting findings - trying fixes, precise fixes), how many times it ran and its longest run; then what the check waited on - each stage's time with no other stage beside it, leaving out the stages it runs inside, the longest first, for those of 1% of the check or more: the check's critical path, time no other stage being faster would have taken off; then the processor time Axiom's own process used and its share of the computer's, how many times one of its threads waited for a lock another held, the most memory it held (sampled twice a second), what it allocated, its garbage collections and their pauses, and what it read from and wrote to disk. Stages that ran side by side are each counted in full. The programs Axiom started - compilers, Java's parser, the program itself - are processes of their own and are not counted. Takes no value. |
+| `--profile` | Says where the check's time and memory went, on standard error as `profile:` lines: the time each stage took in all (building and running, reading the code - and inside it the logic checks, following values, and for a file read in parts each of its stages, from planning the parts to Java's parser and reporting findings - trying fixes, precise fixes), how many times it ran and its longest run; then what the check waited on - each stage's time with no other stage beside it, leaving out the stages it runs inside, the longest first, for those of 1% of the check or more: the check's critical path, time no other stage being faster would have taken off; then the processor time Axiom's own process used and its share of the computer's, how many times one of its threads waited for a lock another held, how many compiles of fixes' copies kept from earlier checks it used and how many it kept, the most memory it held (sampled twice a second), what it allocated, its garbage collections and their pauses, and what it read from and wrote to disk. Stages that ran side by side are each counted in full. The programs Axiom started - compilers, Java's parser, the program itself - are processes of their own and are not counted. Takes no value. |
 | `--trace <file>` | Writes each stage's every start and end to the file as the check runs - one line each, never held in memory - as trace-event JSON, which [Perfetto](https://ui.perfetto.dev) and Chrome's about:tracing open, each part of a file read in parts on the thread it ran on. Also prints the `--profile` lines. |
+| `--cold` | Compiles every fix's copy afresh: no compile kept from an earlier check of the same program is used, and none from this check is kept - as a first check would, for timing a check from cold. Takes no value. |
 | `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
 | `--languages` | On its own, with no program: lists what Axiom does for each language it reads - built and run or only read, and which of its deeper steps each gets - worked out from the code that does each step; see [What each language gets](#what-each-language-gets). |
 

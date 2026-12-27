@@ -72,6 +72,14 @@ public static class CompileCheck
 
             if (key is not null && Remembered.TryGetValue(key, out var known)) return known;
 
+            // Kept from an earlier check - of this program, unchanged, with the same compiler and libraries - when one was.
+            var keptKey = key is null ? null : KeptCompileChecks.KeyFor(key, spec, source.Path);
+            if (keptKey is not null && KeptCompileChecks.Read(keptKey) is { } kept)
+            {
+                Remember(key!, kept);
+                return kept;
+            }
+
             var result = Path.GetExtension(copy).ToLowerInvariant() switch
             {
                 ".cs" when !CSharpDirectCompile.HasDirectives(Encoding.UTF8.GetString(bytes)) && ProgramLayout.CSharpProject(source.Path) is null =>
@@ -88,8 +96,8 @@ public static class CompileCheck
 
             if (key is not null && WorthRemembering(result, copy))
             {
-                if (Remembered.Count >= MostRemembered) Remembered.Clear();
-                Remembered[key] = result;
+                Remember(key, result);
+                if (keptKey is not null) KeptCompileChecks.Write(keptKey, result);
             }
 
             return result;
@@ -252,6 +260,15 @@ public static class CompileCheck
     }
 
     private static readonly ConcurrentDictionary<string, CheckResult> Remembered = new(StringComparer.Ordinal);
+
+    private static void Remember(string key, CheckResult result)
+    {
+        if (Remembered.Count >= MostRemembered) Remembered.Clear();
+        Remembered[key] = result;
+    }
+
+    /// <summary>Forgets every check remembered while Axiom has been open, as a new Axiom would start: for tests.</summary>
+    internal static void ForgetRemembered() => Remembered.Clear();
 
     private const int MostRemembered = 256;
 

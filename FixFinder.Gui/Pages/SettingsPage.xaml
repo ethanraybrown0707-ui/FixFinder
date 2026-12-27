@@ -162,7 +162,8 @@
                         <TextBlock Style="{StaticResource Hint}" Text="Axiom keeps its history, settings and encrypted keys in:"/>
                         <TextBlock x:Name="DataFolderText" AutomationProperties.AutomationId="DataFolderText" FontFamily="{StaticResource CodeFont}" FontSize="11.5"
                                    TextWrapping="Wrap" Margin="0,2,0,6"/>
-                        <TextBlock x:Name="CacheStateText" AutomationProperties.AutomationId="CacheStateText" Style="{StaticResource Hint}" Margin="0,0,0,12"/>
+                        <TextBlock x:Name="CacheStateText" AutomationProperties.AutomationId="CacheStateText" Style="{StaticResource Hint}" Margin="0,0,0,2"/>
+                        <TextBlock x:Name="KeptChecksStateText" AutomationProperties.AutomationId="KeptChecksStateText" Style="{StaticResource Hint}" Margin="0,0,0,12"/>
                         <WrapPanel>
                             <Button x:Name="OpenDataFolderButton" AutomationProperties.AutomationId="OpenDataFolderButton" Content="Open folder"
                                     Margin="0,0,8,8" Click="OpenDataFolder_Click"/>
@@ -170,6 +171,9 @@
                                     Margin="0,0,8,8" Click="ExportSettings_Click" ToolTip="Saves the choices on this page as a JSON file. Keys are never in it."/>
                             <Button x:Name="ClearCacheButton" AutomationProperties.AutomationId="ClearCacheButton" Content="Clear cache"
                                     Margin="0,0,8,8" Click="ClearCache_Click" ToolTip="Deletes the answers of searches made online, kept so a search is not sent twice."/>
+                            <Button x:Name="ClearKeptChecksButton" AutomationProperties.AutomationId="ClearKeptChecksButton" Content="Clear kept compiles"
+                                    Margin="0,0,8,8" Click="ClearKeptChecks_Click"
+                                    ToolTip="Deletes the compiles of fixes' copies kept so the next check of an unchanged program does not compile them again."/>
                             <Button x:Name="ResetSettingsButton" AutomationProperties.AutomationId="ResetSettingsButton" Content="Reset settings"
                                     Margin="0,0,8,8" Click="ResetSettings_Click" Foreground="{DynamicResource ErrorBrush}"
                                     ToolTip="Puts every choice on this page back as it was before any was made. The history and the keys are left as they are."/>

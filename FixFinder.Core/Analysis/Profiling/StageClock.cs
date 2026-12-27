@@ -65,6 +65,12 @@ public sealed record CheckProfile
     /// <summary>How many times one of Axiom's threads waited for a lock another of its threads held, over the check.</summary>
     public long LockWaits { get; init; }
 
+    /// <summary>How many compiles of a fix's copy were kept from an earlier check and used rather than compiled, over the check.</summary>
+    public long KeptCompilesUsed { get; init; }
+
+    /// <summary>How many compiles of a fix's copy were kept for a later check, over the check.</summary>
+    public long KeptCompilesWritten { get; init; }
+
     /// <summary>The share of the computer's processors Axiom's own process kept busy over the check, 0 to 1.</summary>
     public double ProcessorShare => Took > TimeSpan.Zero && LogicalProcessors > 0 ? ProcessorTime / (Took * LogicalProcessors) : 0;
 
@@ -92,6 +98,9 @@ public sealed record CheckProfile
                          $"have taken off: {string.Join("; ", waitedOn.Select(alone => $"{alone.Stage} {Seconds(alone.Alone)}"))}.";
         if (Took > TimeSpan.Zero)
             yield return $"Locks: one of Axiom's threads waited for a lock another held {LockWaits:N0} {(LockWaits == 1 ? "time" : "times")}.";
+        if (KeptCompilesUsed > 0 || KeptCompilesWritten > 0)
+            yield return $"Fixes' compiles: {KeptCompilesUsed:N0} kept from an earlier check used rather than compiled again, " +
+                         $"{KeptCompilesWritten:N0} kept for a later one.";
         yield return $"Memory: Axiom held at most {Megabytes(MostMemoryBytes)}, {Megabytes(MostHeapBytes)} of it .NET's heap, and allocated " +
                      $"{Megabytes(AllocatedBytes)} over the check; garbage collections {string.Join(" / ", Collections)} (youngest generation first), " +
                      $"pausing it for {Seconds(CollectionPauses)} in all.";
@@ -148,6 +157,8 @@ public sealed class StageClock : IDisposable
     private long _runningLastChangedAt;
     private readonly HashSet<string> _holdingAnother = new(StringComparer.Ordinal);
     private readonly long _lockWaitsAtStart;
+    private readonly long _keptCompilesUsedAtStart;
+    private readonly long _keptCompilesWrittenAtStart;
     private readonly bool _timing;
     private readonly long _startedAt = Stopwatch.GetTimestamp();
     private readonly TimeSpan _processorAtStart;
@@ -173,6 +184,8 @@ public sealed class StageClock : IDisposable
         _collectionsAtStart = [.. Enumerable.Range(0, GC.MaxGeneration + 1).Select(GC.CollectionCount)];
         _pausedAtStart = GC.GetTotalPauseDuration();
         _lockWaitsAtStart = Monitor.LockContentionCount;
+        _keptCompilesUsedAtStart = LocalFixes.KeptCompileChecks.Used;
+        _keptCompilesWrittenAtStart = LocalFixes.KeptCompileChecks.Written;
         _runningLastChangedAt = _startedAt;
         _diskAtStart = DiskCounters.OfThisProcess();
         _memorySampler = new Timer(_ => SampleMemory(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(500));
@@ -396,6 +409,8 @@ public sealed class StageClock : IDisposable
                 TraceFile = _trace is null ? null : _traceFile,
                 RanAlone = [.. _aloneTicks.OrderByDescending(alone => alone.Value).Select(alone => new StageAlone(alone.Key, Stopwatch.GetElapsedTime(0, alone.Value)))],
                 LockWaits = Monitor.LockContentionCount - _lockWaitsAtStart,
+                KeptCompilesUsed = LocalFixes.KeptCompileChecks.Used - _keptCompilesUsedAtStart,
+                KeptCompilesWritten = LocalFixes.KeptCompileChecks.Written - _keptCompilesWrittenAtStart,
             };
 
             if (_trace is not null)

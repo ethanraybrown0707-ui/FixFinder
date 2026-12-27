@@ -22,7 +22,10 @@ public class DataFolderTests : IDisposable
     [Fact]
     public void EveryFileFixFinderKeepsIsInItsDataFolder()
     {
-        var kept = new[] { CheckHistory.FilePath, Preferences.FilePath, CompiledLanguages.BuildRoot, TokenStore.FilePath };
+        var kept = new[]
+        {
+            CheckHistory.FilePath, Preferences.FilePath, CompiledLanguages.BuildRoot, TokenStore.FilePath, Core.LocalFixes.KeptCompileChecks.UsualFolder,
+        };
 
         Assert.All(kept, path => Assert.StartsWith(DataFolder.Root + Path.DirectorySeparatorChar, path, StringComparison.OrdinalIgnoreCase));
     }
