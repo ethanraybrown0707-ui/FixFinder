@@ -69,9 +69,9 @@ public class LanguageCapabilitiesTests
     {
         // Only a Java file is read in parts.
         Assert.Equal(["Java"], LanguageCapabilities.Rows().Where(row => CellOf(row.Language, "Read in parts") != "no").Select(row => row.Language));
-        // The C follower reads a C file alone, though gcc's parser reads C++'s crashes too.
+        // The C follower reads C++'s files too, with C++'s own way of writing functions and types.
         Assert.Equal("yes", CellOf("C", "Missing value followed back"));
-        Assert.Equal("no", CellOf("C++", "Missing value followed back"));
+        Assert.Equal("yes", CellOf("C++", "Missing value followed back"));
         // TypeScript is run by Node.js, so its crash is followed back as JavaScript's is - but no parser reads it into Axiom's form.
         Assert.Equal("yes", CellOf("TypeScript", "Missing value followed back"));
         Assert.Equal("no", CellOf("TypeScript", "Axiom's own form"));
@@ -98,7 +98,8 @@ public class LanguageCapabilitiesTests
         Assert.Equal(18, followed.Count);
         Assert.All(followed, parser => Assert.True(ProgramChecker.FollowsMissingValueIn(parser, "program.c"), parser));
         Assert.False(ProgramChecker.FollowsMissingValueIn("generic", "program.c"));
-        Assert.False(ProgramChecker.FollowsMissingValueIn("gcc", "program.cpp"));
+        Assert.True(ProgramChecker.FollowsMissingValueIn("gcc", "program.cpp"));
+        Assert.False(ProgramChecker.FollowsMissingValueIn("gcc", "program.h"));
     }
 
     /// <summary>`axiom --languages` prints a line for every language, and what each column says, and ends with nothing wrong.</summary>

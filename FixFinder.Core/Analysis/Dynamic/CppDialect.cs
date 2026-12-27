@@ -36,9 +36,63 @@ internal sealed partial class CppDialect : CNullOrigin.CDialect
     [GeneratedRegex(@"^(?<type>.*?[\s*&])(?<name>[A-Za-z_]\w*)\s*(?<array>(?:\[[^\]]*\]\s*)*)(?:=.*)?$")]
     private static partial Regex Parameter();
 
+    /// <summary>
+    /// A type as C++ writes one before a name: its words, its name with the namespaces and classes it is in, a template's
+    /// &lt; &gt;, and a * or &amp; - const std::vector&lt;int&gt; *, Node*, auto - with what comes between it and the name.
+    /// </summary>
+    private const string TypeWritten =
+        @"(?:(?:const|static|volatile|register|unsigned|signed|struct|class|enum|union|long|short|constexpr|mutable|thread_local)\s+)*" +
+        @"[A-Za-z_]\w*(?:\s*::\s*[A-Za-z_]\w*)*(?:\s*<[^;=(){}]*>)?(?:\s*::\s*[A-Za-z_]\w*)*(?:\s+const\b)?(?:\s*[*&]+\s*|\s+)";
+
+    /// <summary>The words that begin a statement and are no type, though a name follows them as one would follow a type: delete found;.</summary>
+    private const string NotAType = @"return|case|goto|if|else|for|while|do|switch|break|continue|default|typedef|using|throw|delete|co_return|co_yield|co_await";
+
+    /// <summary>
+    /// A line that gives a name a value and holds nothing else - int total = 0;, std::string *found = find(names, "Ada");,
+    /// total += mark;, count++; - with the type it is declared with, when it is.
+    /// </summary>
+    [GeneratedRegex(@"^(?!\s*(?:" + NotAType + @")\b)\s*(?:(?<type>" + TypeWritten + @")(?=[A-Za-z_]))?(?<name>[A-Za-z_]\w*)\s*(?:[-+*/%&|^]|<<|>>)?=(?!=)[^;]*;\s*$|^\s*(?<name>[A-Za-z_]\w*)\s*(?:\+\+|--)\s*;\s*$|^\s*(?:\+\+|--)\s*(?<name>[A-Za-z_]\w*)\s*;\s*$")]
+    private static partial Regex SetsAny();
+
+    /// <summary>A return and the like, a block's first line, and a declaration, whose name the lines after it use.</summary>
+    [GeneratedRegex(@"^\s*(?:" + NotAType + @"|try|catch|namespace|template)\b|^\s*" + TypeWritten + @"[A-Za-z_]\w*\s*(?:=|;|\[|,|\{)")]
+    private static partial Regex NotToSkip();
+
+    /// <summary>A call of a C library function as C++ names it, in the std namespace - std::strchr( - with a cast in front of it or not.</summary>
+    [GeneratedRegex(@"^(?<cast>\([^()]*\)\s*)?std\s*::\s*")]
+    private static partial Regex InTheStandardNamespace();
+
+    /// <summary>A dynamic_cast to a pointer, which gives back nullptr when the object is not of that type: dynamic_cast&lt;Dog *&gt;(animal).</summary>
+    [GeneratedRegex(@"^(?:\([^()]*\)\s*)?dynamic_cast\s*<[^;]*\*\s*>\s*\(")]
+    private static partial Regex DynamicCastToAPointer();
+
     public override IReadOnlyList<string> MissingWords { get; } = ["nullptr", "NULL"];
 
     public override string GuardOpening(string name) => $"if ({name} != nullptr) {{";
+
+    public override Regex SetsAnyName => SetsAny();
+
+    public override Regex NotAStatementToSkip => NotToSkip();
+
+    /// <summary>name = ...; or a declaration giving it a value, std::string *name = ...; - not return name = ...;, whose print would never run.</summary>
+    public override Regex Sets(string name) =>
+        new($@"^(?!\s*(?:{NotAType})\b)\s*(?:{TypeWritten})?{Regex.Escape(name)}\s*=(?!=)\s*(?<right>[^;]*[^;\s])\s*;\s*$");
+
+    /// <summary>A declaration of the name alone, with no value - Node *found; - and the type it declares it with; not delete found;.</summary>
+    public override string? DeclaredType(string masked, string name) =>
+        Regex.Match(masked, $@"^\s*(?!(?:{NotAType})\b)(?<type>{TypeWritten}){Regex.Escape(name)}\s*;\s*$") is { Success: true } declared
+            ? declared.Groups["type"].Value.Trim()
+            : null;
+
+    /// <summary>
+    /// C's library notes, for its functions called as C++ calls them too - std::strchr - and a dynamic_cast to a pointer,
+    /// which in the C++ standard's words gives back a null pointer when the object is not of the type it casts to.
+    /// </summary>
+    public override Documented? Library(string right, BraceCode code) =>
+        DynamicCastToAPointer().IsMatch(right)
+            ? new Documented("dynamic_cast to a pointer gives back nullptr when the object it is given is not of that type.",
+                "Decide what the program should do when the object is not of that type, and {check}.")
+            : base.Library(InTheStandardNamespace().Replace(right, "${cast}", 1), code);
 
     public override IReadOnlyList<string> Blanked(IReadOnlyList<string> lines) =>
         lines.Any(line => RawString().IsMatch(line) || DigitSeparator().IsMatch(line))

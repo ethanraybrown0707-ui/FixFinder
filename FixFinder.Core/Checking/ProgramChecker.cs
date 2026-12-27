@@ -872,7 +872,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// </summary>
     public static bool FollowsMissingValueIn(string languageId, string file) =>
         MissingValueFollowedFor.Contains(languageId) &&
-        (languageId != "gcc" || string.Equals(Path.GetExtension(file), ".c", StringComparison.OrdinalIgnoreCase));
+        (languageId != "gcc" || Analysis.Dynamic.CNullOrigin.Follows(file));
 
     /// <summary>
     /// When a program stopped on a missing value - Python's None, Java's and C#'s null, JavaScript's undefined - where it came from, from
@@ -1206,16 +1206,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Where a C program's NULL came from, and the change that skips it on the line it stopped on - for a crash on an address
-    /// in the first page of memory, which AddressSanitizer or Axiom's crash report names, in a .c file of the program. What
-    /// was NULL is the one pointer the line reads through that the program sets or is given.
+    /// Where a C or C++ program's NULL came from, and the change that skips it on the line it stopped on - for a crash on an
+    /// address in the first page of memory, which AddressSanitizer or Axiom's crash report names, in a C or C++ file of the
+    /// program. What was NULL is the one pointer the line reads through that the program sets or is given.
     /// </summary>
     private static async Task<Followed?> FollowCNullAsync(ParsedError error, ErrorFrame frame,
         string chosen, string? typed, int crashLine, CancellationToken cancellationToken)
     {
         if (!Analysis.Dynamic.CNullOrigin.ReadsThroughNull(error) || frame.File is not { } named) return null;
         if (ProgramFiles.Of(chosen).Where(file => string.Equals(Path.GetFullPath(file), Path.GetFullPath(named), StringComparison.OrdinalIgnoreCase)).ToList() is not [var file]) return null;
-        if (!string.Equals(Path.GetExtension(file), ".c", StringComparison.OrdinalIgnoreCase)) return null;
+        if (!Analysis.Dynamic.CNullOrigin.Follows(file)) return null;
         if (SourceFile.Read(file) is not { } source || Analysis.Dynamic.CNullOrigin.Read(source, crashLine) is not var (_, doing)) return null;
 
         var below = error.Frames.SkipWhile(each => !ReferenceEquals(each, frame)).Skip(1).FirstOrDefault();

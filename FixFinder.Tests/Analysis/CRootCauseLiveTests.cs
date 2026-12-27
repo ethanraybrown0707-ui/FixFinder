@@ -10,7 +10,7 @@ using Xunit.Abstractions;
 namespace FixFinder.Tests;
 
 /// <summary>
-/// C programs that stop reading through a NULL pointer, each checked the way the window checks a file: the finding for where
+/// C and C++ programs that stop reading through a NULL pointer, each checked the way the window checks a file: the finding for where
 /// it stopped says which pointer was NULL - the one the line reads through - the line that made it NULL and why, all of it
 /// printed by a copy of the program built with gcc, and what to do - and, for a crash inside an if, why that line ran, from a
 /// copy that prints what each condition read. Each row is checked twice: as this computer builds C (with
@@ -119,6 +119,67 @@ public partial class CRootCauseLiveTests(ITestOutputHelper output) : IDisposable
             9, "`if (count >= 0)` on line 8 was true - `count` was `0`" },
     ];
 
+    /// <summary>
+    /// C++ programs, followed as C's are, each as <see cref="Programs"/> gives them: a method written after its class that
+    /// gave back nullptr, std::strchr, and a virtual method called through a pointer an array gave back. A C++ program's
+    /// nullptr is said as NULL, as the copy prints both.
+    /// </summary>
+    public static IEnumerable<object[]> CppPrograms =>
+    [
+        new object[] { "team.cpp", "#include <cstdio>\n\nstruct Member {\n    int id;\n    int age;\n};\n\nclass Team {\npublic:\n    Member members[2] = { { 1, 36 }, { 2, 41 } };\n    Member *find(int id);\n};\n\nMember *Team::find(int id) {\n    for (int i = 0; i < 2; i++) {\n        if (members[i].id == id) {\n            return &members[i];\n        }\n    }\n    return nullptr;\n}\n\nint main() {\n    Team team;\n    Member *found = team.find(3);\n    std::printf(\"Age: %d\\n\", found->age);\n    return 0;\n}\n",
+            26, 25, "found is NULL on line 26 - it was made NULL on line 25",
+            "The program stopped on line 26: it reads age from `found`, but `found` is NULL there. `found` became NULL on line 25: `Member *found = team.find(3);`. `find` gave back NULL on line 20: `return nullptr;`. It was called with id = 3. Line 17, `return &members[i];`, never ran in that call: the if on line 16, `if (members[i].id == id) {`, was checked twice and was never true.",
+            "A copy of the program, printing a line wherever the NULL could come from, stopped on line 26 with the same access violation.|`found` was NULL when line 26 ran.|Line 25 was the last line to set `found` before line 26, and it set it to NULL.|`find`, called from line 25, ended on line 20, and what it gave back was NULL.|Line 17 did not run in that call.",
+            "Decide what `find` should give back on line 20, and whether its callers expect NULL. Or check `found` is not NULL before line 26 uses it.",
+            26, "    if (found != nullptr) {|        std::printf(\"Age: %d\\n\", found->age);|    }" },
+        new object[] { "names.cpp", "#include <cstdio>\n#include <cstring>\n\nint main() {\n    char line[] = \"Ann 30\";\n    char *comma = std::strchr(line, ',');\n    *comma = '\\0';\n    std::printf(\"Name: %s\\n\", line);\n    return 0;\n}\n",
+            7, 6, "comma is NULL on line 7 - it was made NULL on line 6",
+            "The program stopped on line 7: it writes where `comma` points, but `comma` is NULL there. `comma` became NULL on line 6: `char *comma = std::strchr(line, ',');`. strchr gives back NULL when the character it looks for is not there.",
+            "A copy of the program, printing a line wherever the NULL could come from, stopped on line 7 with the same access violation.|`comma` was NULL when line 7 ran.|Line 6 was the last line to set `comma` before line 7, and it set it to NULL.",
+            "Decide what the program should do when the character is not found, and check `comma` is not NULL before line 7 uses it.",
+            7, "    if (comma != nullptr) {|        *comma = '\\0';|    }" },
+        new object[] { "shelf.cpp", "#include <iostream>\n\nclass Book {\npublic:\n    int pages = 412;\n    virtual int length() const { return pages; }\n};\n\nBook *pick(Book *shelf[], int count, int at) {\n    if (at < count) {\n        return shelf[at];\n    }\n    return nullptr;\n}\n\nint main() {\n    Book dune;\n    Book *shelf[] = { &dune, nullptr };\n    Book *chosen = pick(shelf, 2, 1);\n    std::cout << chosen->length() << \"\\n\";\n    return 0;\n}\n",
+            20, 19, "chosen is NULL on line 20 - it was made NULL on line 19",
+            "The program stopped on line 20: it calls length on `chosen`, but `chosen` is NULL there. `chosen` became NULL on line 19: `Book *chosen = pick(shelf, 2, 1);`. `pick` gave back NULL on line 11: `return shelf[at];`. It was called with shelf = <address>, count = 2 and at = 1. Line 13, `return nullptr;`, never ran in that call.",
+            "A copy of the program, printing a line wherever the NULL could come from, stopped on line 20 with the same access violation.|`chosen` was NULL when line 20 ran.|Line 19 was the last line to set `chosen` before line 20, and it set it to NULL.|`pick`, called from line 19, ended on line 11, and what it gave back was NULL.|Line 13 did not run in that call.",
+            "Decide what `pick` should give back on line 11, and whether its callers expect NULL. Or check `chosen` is not NULL before line 20 uses it.",
+            20, "    if (chosen != nullptr) {|        std::cout << chosen->length() << \"\\n\";|    }" },
+    ];
+
+    [Theory]
+    [MemberData(nameof(CppPrograms))]
+    public async Task ACppNullIsFollowedBackToWhereItCameFrom(
+        string fileName, string code, int crashLine, int introducedLine, string title, string found, string evidence, string whatToDo,
+        int fixStart, string fixLines)
+    {
+        await CheckAndCompare(fileName, code, crashLine, introducedLine, title, found, evidence, whatToDo, fixStart, fixLines);
+    }
+
+    [Theory]
+    [MemberData(nameof(CppPrograms))]
+    public async Task ACppNullIsFollowedBackWithGccAlone(
+        string fileName, string code, int crashLine, int introducedLine, string title, string found, string evidence, string whatToDo,
+        int fixStart, string fixLines)
+    {
+        using var gccOnly = Toolchains.WithoutMsvc();
+        await CheckAndCompare(fileName, code, crashLine, introducedLine, title, found, evidence, whatToDo, fixStart, fixLines);
+    }
+
+    /// <summary>A C++ crash through nullptr inside an else if, as <see cref="Decisions"/> gives C's.</summary>
+    public static IEnumerable<object[]> CppDecisions =>
+    [
+        new object[] { "branch.cpp", "#include <cstdio>\n\nstruct Member {\n    int id;\n    int age;\n};\n\nvoid describe(const Member *member, int age) {\n    if (age > 65) {\n        std::printf(\"Retired\\n\");\n    } else if (age > 18) {\n        std::printf(\"Adult: %d\\n\", member->age);\n    }\n}\n\nint main() {\n    const Member *nobody = nullptr;\n    describe(nobody, 30);\n    return 0;\n}\n",
+            12, "`if (age > 65)` on line 9 was false - `age` was `30`\n`else if (age > 18)` on line 11 was true - `age` was `30`" },
+    ];
+
+    [Theory]
+    [MemberData(nameof(CppDecisions))]
+    public async Task WhyACppLineRanIsShownWithWhatEachConditionRead(string fileName, string code, int crashLine, string why)
+    {
+        using var gccOnly = Toolchains.WithoutMsvc();
+        await CheckDecisions(fileName, code, crashLine, why);
+    }
+
     /// <summary>Checks the program whole and compares the finding for where it stopped with the row.</summary>
     private async Task CheckAndCompare(
         string fileName, string code, int crashLine, int introducedLine, string title, string found, string evidence, string whatToDo,
@@ -131,6 +192,11 @@ public partial class CRootCauseLiveTests(ITestOutputHelper output) : IDisposable
         foreach (var step in FindingLayout.Path(stopped!)) output.WriteLine($"{step.Depth} {FindingLayout.PathLine(step)}");
 
         var cause = stopped!.RootCause!;
+        output.WriteLine($"title: {stopped.Title}");
+        output.WriteLine($"found: {WithoutAddresses(stopped.Found)}");
+        output.WriteLine($"evidence: {string.Join("|", cause.Evidence)}");
+        output.WriteLine($"what to do: {cause.WhatToDo}");
+        output.WriteLine($"fix: {stopped.Fix?.RuleId} {stopped.Fix?.StartLine} {string.Join("|", stopped.Fix?.NewLines ?? [])}");
         Assert.Equal(crashLine, stopped.Line);
         Assert.Equal(crashLine, cause.CrashLine);
         Assert.Equal(introducedLine, cause.IntroducedLine);
@@ -174,9 +240,10 @@ public partial class CRootCauseLiveTests(ITestOutputHelper output) : IDisposable
     /// </summary>
     private async Task<CheckReport?> Checked(string fileName, string code)
     {
-        if (!OperatingSystem.IsWindows() || Toolchains.FindGnu(cpp: false) is not { Name: "gcc" })
+        var cpp = Core.Analysis.Dynamic.CNullOrigin.IsCpp(fileName);
+        if (!OperatingSystem.IsWindows() || Toolchains.FindGnu(cpp) is not { Name: var builder } || builder != (cpp ? "g++" : "gcc"))
         {
-            output.WriteLine("Not run on this computer: gcc is not what builds C here, or this is not Windows.");
+            output.WriteLine($"Not run on this computer: {(cpp ? "g++ is not what builds C++" : "gcc is not what builds C")} here, or this is not Windows.");
             return null;
         }
 

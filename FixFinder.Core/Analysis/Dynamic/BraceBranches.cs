@@ -37,6 +37,7 @@ internal static partial class BraceBranches
         ".ex" or ".exs" => ElixirNilOrigin.Dialect,
         ".pl" or ".pm" => PerlUndefOrigin.Dialect,
         ".c" => CNullOrigin.Dialect,
+        ".cpp" or ".cc" or ".cxx" or ".c++" => CppDialect.Instance,
         ".ps1" => PowerShellNullOrigin.Dialect,
         _ => null,
     };

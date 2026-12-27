@@ -20,9 +20,9 @@ public class CNullOriginTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private SourceFile Program(string code)
+    private SourceFile Program(string code, string fileName = "members.c")
     {
-        var path = Path.Combine(_temp.Path, "members.c");
+        var path = Path.Combine(_temp.Path, fileName);
         File.WriteAllText(path, code);
         return SourceFile.Read(path)!;
     }
@@ -75,6 +75,34 @@ public class CNullOriginTests : IDisposable
         var source = Program("void show_age(struct member *member) {\n    printf(\"Age: %d\\n\", member->age);\n}\n");
 
         Assert.Equal(("member", "reads age from {0}"), CNullOrigin.Read(source, 2));
+    }
+
+    /// <summary>A C++ line is read as C's is, with C++'s types - std::string *, auto, Node* - and a method called through the pointer said as a call.</summary>
+    [Theory]
+    [InlineData("auto *ada = team.find(\"Ada\");\nstd::printf(\"%d\\n\", ada->age);", "ada", "reads age from {0}")]
+    [InlineData("std::string *found = lookup(names, \"Ada\");\nstd::size_t length = found->size();", "found", "calls size on {0}")]
+    [InlineData("Node* head = nullptr;\nhead->next = make(2);", "head", "sets next on {0}")]
+    [InlineData("const std::vector<int> *marks = load(file);\nint first = (*marks)[0];", "marks", "reads what {0} points to")]
+    [InlineData("int total = this->count;", null, null)]
+    [InlineData("Member *first = team.find(\"Ada\");\nMember *second = team.find(\"Alan\");\nint ages = first->age + second->age;", null, null)]
+    public void WhatWasNullOnACppLineIsTheOnePointerItReadsThrough(string body, string? name, string? doing)
+    {
+        var lines = body.Split('\n');
+        var source = Program("int main() {\n    " + string.Join("\n    ", lines) + "\n    return 0;\n}\n", "members.cpp");
+
+        var read = CNullOrigin.Read(source, 1 + lines.Length);
+
+        Assert.Equal(name, read?.Name);
+        Assert.Equal(doing, read?.Doing);
+    }
+
+    /// <summary>In C, a member called through the pointer is a pointer to a function, read from the struct.</summary>
+    [Fact]
+    public void AFunctionPointerCalledThroughACStructIsRead()
+    {
+        var source = Program("int main(void) {\n    struct shape *drawn = find_shape(shapes, 2);\n    drawn->draw(drawn);\n    return 0;\n}\n");
+
+        Assert.Equal(("drawn", "reads draw from {0}"), CNullOrigin.Read(source, 3));
     }
 
     [Theory]
@@ -139,4 +167,40 @@ public class CNullOriginTests : IDisposable
     [InlineData("    int first, second;", "second", null)]
     public void ADeclarationWithNoValueGivesTheNamesType(string line, string name, string? type) =>
         Assert.Equal(type, CNullOrigin.Dialect.DeclaredType(line, name));
+
+    /// <summary>C++'s types are read with their namespaces, templates and * or &amp; - and delete and throw are no types.</summary>
+    [Theory]
+    [InlineData("    std::string *found;", "found", "std::string *")]
+    [InlineData("    Node* head;", "head", "Node*")]
+    [InlineData("    const std::map<std::string, int> *counts;", "counts", "const std::map<std::string, int> *")]
+    [InlineData("    delete found;", "found", null)]
+    [InlineData("    throw error;", "error", null)]
+    [InlineData("    return found;", "found", null)]
+    public void ACppDeclarationWithNoValueGivesTheNamesType(string line, string name, string? type) =>
+        Assert.Equal(type, CppDialect.Instance.DeclaredType(line, name));
+
+    [Theory]
+    [InlineData("    std::string *found = lookup(names, \"Ada\");", "found", "lookup(names, \"Ada\")")]
+    [InlineData("    auto ada = team.find(\"Ada\");", "ada", "team.find(\"Ada\")")]
+    [InlineData("    found = nullptr;", "found", "nullptr")]
+    [InlineData("    return found = nullptr;", "found", null)]
+    [InlineData("    delete found;", "found", null)]
+    public void ACppLineSettingTheNameIsReadWithWhatItGives(string line, string name, string? right) =>
+        Assert.Equal(right, CppDialect.Instance.Sets(name).Match(line) is { Success: true } set ? set.Groups["right"].Value : null);
+
+    [Theory]
+    [InlineData("std::strchr(line, ',')", "strchr gives back NULL when the character it looks for is not there.")]
+    [InlineData("(char *)std::malloc(size)", "malloc gives back NULL when the memory asked for cannot be given.")]
+    [InlineData("dynamic_cast<Dog *>(animal)", "dynamic_cast to a pointer gives back nullptr when the object it is given is not of that type.")]
+    [InlineData("dynamic_cast<const Dog*>(animal)", "dynamic_cast to a pointer gives back nullptr when the object it is given is not of that type.")]
+    [InlineData("static_cast<Dog *>(animal)", null)]
+    [InlineData("dynamic_cast<Dog &>(animal)", null)]
+    [InlineData("team.find(\"Ada\")", null)]
+    public void ACallCppDocumentsAsGivingBackNullSaysWhen(string right, string? said)
+    {
+        string[] lines = ["int main() {", "    return 0;", "}"];
+        var code = new BraceCode(CppDialect.Instance, lines, CppDialect.Instance.Blanked(lines));
+
+        Assert.Equal(said, CppDialect.Instance.Library(right, code)?.Said);
+    }
 }

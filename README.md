@@ -2172,8 +2172,8 @@ given 2, `if n > 0:` was true with `n` as `2`, though the call given 0 reached t
 more than one line, and the else of a for, a while or a try, are left out with their chain, as what was decided there
 is not read here; and when the run does not record the call reaching one of the conditions, none is shown.
 
-Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C say it too, whatever the error, from
-a copy of the program that prints what each condition read - C's on Windows with gcc, where the copy is built with
+Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl, C and C++ say it too, whatever the error, from
+a copy of the program that prints what each condition read - C's and C++'s on Windows with gcc and g++, where the copy is built with
 Axiom's crash report, so the same crash is one of the same kind on the same line: through a null pointer when the
 program's was, or not. Their ifs, else ifs, elses and whiles are read from the blocks: a brace on the header's line or
 alone on the next, or, in Ruby and Lua, the block to its end, split where an elsif or else of its own starts - one
@@ -2396,7 +2396,16 @@ because the `if` above its other return was never true, with what it was called 
 `fopen`, `malloc`, `calloc`, `realloc`, `strchr`, `strrchr`, `memchr`, `strstr`, `strpbrk`, `getenv`, `bsearch`,
 `strtok` and `fgets` - with when each does; and a parameter the call gave NULL, followed to the caller's line that set
 what it passed. The change offered runs the line only when the pointer is not NULL. A NULL given to a library
-function, as in `strlen(name)`, is not followed: the line reads nothing through it itself. C++ is not followed.
+function, as in `strlen(name)`, is not followed: the line reads nothing through it itself.
+
+C++ is followed the same way, built with g++. Its types are read with their namespaces, templates and `*` or `&` -
+`std::string *found`, `auto *ada`, `Node* head` - and `delete found;` is not taken for a declaration; a method called
+through the pointer is said as a call, *it calls length on `chosen`*; the C library's calls are read as C's when written
+`std::strchr`; and a `dynamic_cast` to a pointer is said to give back nullptr when the object is not of that type, as
+the C++ standard says it does. A nullptr is said as NULL, as the copy prints both, and the change offered checks the
+pointer against `nullptr`. For `pick(shelf, 2, 1)`, which gave back the array's nullptr, Axiom said here *chosen is
+NULL on line 20 - it was made NULL on line 19*, that `pick` gave it back on line 11, `return shelf[at];`, and that its
+`return nullptr;` never ran in that call.
 
 A PowerShell script that calls a method on $null - `You cannot call a method on a null-valued expression.` - or takes an
 item out of it - `Cannot index into a null array.` - is followed too. PowerShell prints the error and carries on, so the
@@ -3740,7 +3749,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Python | yes | yes | .py | yes | yes | .py | no |
 | Java | yes | yes | yes | yes | yes | yes | yes |
 | C | yes | yes | no | yes | yes | yes | no |
-| C++ | yes | .cpp, .cc, .cxx | no | no | yes | .cpp, .cc | no |
+| C++ | yes | .cpp, .cc, .cxx | no | yes | yes | .cpp, .cc | no |
 | C# | yes | yes | no | yes | yes | yes | no |
 | JavaScript | yes | yes | .js, .cjs | yes | yes | .js, .mjs | no |
 | Go | yes | yes | yes | yes | yes | yes | no |

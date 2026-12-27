@@ -7,8 +7,9 @@ using FixFinder.Core.Parsing;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>
-/// The root cause of a C program stopping on a NULL pointer: the pointer the line read through, the line that gave it NULL,
-/// and - when one of the program's own functions gave it - which return gave back NULL and why the others never ran.
+/// The root cause of a C or C++ program stopping on a NULL pointer: the pointer the line read through, the line that gave it
+/// NULL, and - when one of the program's own functions gave it - which return gave back NULL and why the others never ran.
+/// A C++ program's nullptr is said as NULL, as the copy prints both.
 /// </summary>
 /// <remarks>
 /// A C program that reads through NULL is stopped by Windows with an access violation at an address in the first page of
@@ -23,8 +24,8 @@ public static partial class CNullOrigin
     /// <summary>The words the crash's message ends with when the address it read was in the first page of memory.</summary>
     public const string NullPointerWords = "(a null pointer)";
 
-    /// <summary>name-&gt;member, and whether the line sets the member: found-&gt;age = 31.</summary>
-    [GeneratedRegex(@"(?<![\w.>\]$])(?<name>[A-Za-z_]\w*)\s*->\s*(?<member>[A-Za-z_]\w*)(?<sets>\s*=(?!=))?")]
+    /// <summary>name-&gt;member, and whether the line sets the member - found-&gt;age = 31 - or calls it: found-&gt;size().</summary>
+    [GeneratedRegex(@"(?<![\w.>\]$])(?<name>[A-Za-z_]\w*)\s*->\s*(?<member>[A-Za-z_]\w*)(?:(?<sets>\s*=(?!=))|(?<calls>\s*\())?")]
     private static partial Regex ReadThroughArrow();
 
     /// <summary>*name where the * reads through it - at the start, or after ( , = return and the like - and not a multiplication.</summary>
@@ -39,6 +40,15 @@ public static partial class CNullOrigin
 
     /// <summary>How C is written, for a copy of a program in it that prints what each condition around a line read.</summary>
     internal static BraceDialect Dialect => C;
+
+    /// <summary>Whether a file is one of C++'s, which is followed as C is, with C++'s own way of writing functions and types.</summary>
+    public static bool IsCpp(string file) => CodeLanguage.Cpp.Extensions.Contains(Path.GetExtension(file), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether a crash in the file can be followed back: a file of C or of C++.</summary>
+    public static bool Follows(string file) => string.Equals(Path.GetExtension(file), ".c", StringComparison.OrdinalIgnoreCase) || IsCpp(file);
+
+    /// <summary>How the file's language is written: C's, or C++'s.</summary>
+    private static CDialect DialectOf(string file) => IsCpp(file) ? CppDialect.Instance : C;
 
     /// <summary>
     /// Whether the crash was a read or write through a NULL pointer: an access violation at an address in the first page of
@@ -59,7 +69,7 @@ public static partial class CNullOrigin
     {
         if (SourceFile.Read(file) is not { } source || Read(source, crashLine) is not var (name, doing)) return null;
 
-        var traced = await BraceMissingValue.TraceAsync(C, program, source, typed, crashLine, calledFrom, doing, "NULL", name, null,
+        var traced = await BraceMissingValue.TraceAsync(DialectOf(file), program, source, typed, crashLine, calledFrom, doing, "NULL", name, null,
             copy => ReadsThroughNull(copy), cancellationToken);
 
         if (traced?.Cause is { } cause && traced.Timeline.FirstOrDefault(history => history.Name == cause.Name)?.Changes is not [.., { Value: "NULL" }])
@@ -69,7 +79,7 @@ public static partial class CNullOrigin
 
     /// <summary>The change that makes the line it stopped on run only when the pointer is not NULL - or null for a line no such change suits.</summary>
     public static LocalFix? GuardFor(RootCause cause, SourceFile source, string doing) =>
-        BraceMissingValue.GuardFor(C, "c-null-guard", cause, source, doing);
+        BraceMissingValue.GuardFor(DialectOf(source.Path), "c-null-guard", cause, source, doing);
 
     /// <summary>
     /// What was NULL on the line and what the line did with it - the one pointer it reads through with -&gt;, a * or [ ] that the
@@ -80,16 +90,21 @@ public static partial class CNullOrigin
     {
         if (source.Line(crashLine) is null) return null;
 
-        var masked = C.Blanked(source.Lines);
-        var code = new BraceCode(C, source.Lines, masked);
+        var dialect = DialectOf(source.Path);
+        var masked = dialect.Blanked(source.Lines);
+        var code = new BraceCode(dialect, source.Lines, masked);
         var around = code.FunctionAround(crashLine);
         var line = masked[crashLine - 1];
 
         var readThrough = new List<(string Name, string Doing)>();
         foreach (Match arrow in ReadThroughArrow().Matches(line))
         {
+            // A C struct's member called is a pointer to a function, read from it; a C++ class's is a method, called on it.
             var member = arrow.Groups["member"].Value;
-            readThrough.Add((arrow.Groups["name"].Value, arrow.Groups["sets"].Success ? $"sets {member} on {{0}}" : $"reads {member} from {{0}}"));
+            readThrough.Add((arrow.Groups["name"].Value,
+                arrow.Groups["sets"].Success ? $"sets {member} on {{0}}"
+                : arrow.Groups["calls"].Success && IsCpp(source.Path) ? $"calls {member} on {{0}}"
+                : $"reads {member} from {{0}}"));
         }
 
         foreach (Match star in ReadThroughStar().Matches(line))
