@@ -4,7 +4,12 @@ using System.Text;
 
 namespace FixFinder.Core.Http;
 
-/// <summary>Serves GET requests from <c>HttpCache</c> before they reach the network.</summary>
+/// <summary>
+/// Serves GET requests from <c>HttpCache</c> before they reach the network. What is kept: a successful text response, and
+/// a server's word that there is no such page - 404 Not Found or 410 Gone - which HTTP lets be kept without being told to
+/// (RFC 9111, section 4.2.2), so that a source looking a page up by its address does not ask again at every check. A
+/// refusal, a rate limit or a server's error is never kept: none says anything that lasts.
+/// </summary>
 public sealed class HttpCacheHandler(HttpCache cache) : DelegatingHandler
 {
     private const int MaximumCachedBytes = 4 * 1024 * 1024;
@@ -43,31 +48,41 @@ public sealed class HttpCacheHandler(HttpCache cache) : DelegatingHandler
         }
 
         var response = await base.SendAsync(request, cancellationToken);
+        var isText = IsText(response.Content.Headers.ContentType);
+        var noSuchPage = SaysThereIsNoSuchPage(response.StatusCode);
 
-        if (response.IsSuccessStatusCode && IsText(response.Content.Headers.ContentType))
+        if (response.IsSuccessStatusCode && isText || noSuchPage)
         {
-            var body = await response.Content.ReadAsStringAsync(cancellationToken);
+            var body = isText ? await response.Content.ReadAsStringAsync(cancellationToken) : "";
+            var bodyFits = Encoding.UTF8.GetByteCount(body) <= MaximumCachedBytes;
 
-            if (Encoding.UTF8.GetByteCount(body) <= MaximumCachedBytes)
+            // A page that does not exist is kept even when what came with it is not text, or too long - without it then, as
+            // what matters is that the page is not there.
+            if (bodyFits || noSuchPage)
             {
                 Cache.Write(key, new CachedResponse(
                     HttpCache.Canonicalize(request.RequestUri),
                     request.Method.Method,
                     (int)response.StatusCode,
-                    response.Content.Headers.ContentType?.MediaType,
-                    body,
+                    isText && bodyFits ? response.Content.Headers.ContentType?.MediaType : null,
+                    bodyFits ? body : "",
                     DateTimeOffset.UtcNow));
             }
 
-            var replacement = new StringContent(body, Encoding.UTF8,
-                response.Content.Headers.ContentType?.MediaType ?? "text/plain");
+            if (isText)
+            {
+                var replacement = new StringContent(body, Encoding.UTF8,
+                    response.Content.Headers.ContentType?.MediaType ?? "text/plain");
 
-            response.Content.Dispose();
-            response.Content = replacement;
+                response.Content.Dispose();
+                response.Content = replacement;
+            }
         }
 
         return Stamp(response, "miss");
     }
+
+    private static bool SaysThereIsNoSuchPage(HttpStatusCode status) => status is HttpStatusCode.NotFound or HttpStatusCode.Gone;
 
     private static bool IsText(MediaTypeHeaderValue? contentType)
     {

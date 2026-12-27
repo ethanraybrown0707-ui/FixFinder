@@ -162,6 +162,48 @@ public class HttpCacheTests
         Assert.Equal(0, new HttpCache(folder.Path).Count);
     }
 
+    /// <summary>
+    /// A server's word that there is no such page is kept as a page is, so the next check does not ask again: still not
+    /// found, said as before, and now from the cache.
+    /// </summary>
+    [Theory]
+    [InlineData(HttpStatusCode.NotFound)]
+    [InlineData(HttpStatusCode.Gone)]
+    public async Task APageThatDoesNotExistIsKeptAsOneThatDoesIs(HttpStatusCode noSuchPage)
+    {
+        using var folder = new TempFolder();
+        var (client, transport) = Build(folder.Path, noSuchPage, "{\"message\":\"Not Found\"}");
+        using var _ = client;
+
+        var first = await client.GetAsync("https://docs.python.org/3/library/requests.html", "documentation");
+        var second = await client.GetAsync("https://docs.python.org/3/library/requests.html", "documentation");
+
+        Assert.False(first.Ok);
+        Assert.False(second.Ok);
+        Assert.Equal(noSuchPage, second.Status);
+        Assert.False(first.FromCache);
+        Assert.True(second.FromCache);
+        Assert.Equal(first.Failure, second.Failure);
+        Assert.Equal(first.Body, second.Body);
+        Assert.Equal(1, transport.Calls);
+    }
+
+    /// <summary>A server's error says nothing that lasts, so it is never kept: the next request asks again.</summary>
+    [Fact]
+    public async Task AServersErrorIsNeverStored()
+    {
+        using var folder = new TempFolder();
+        var (client, transport) = Build(folder.Path, HttpStatusCode.InternalServerError, "{\"message\":\"try again\"}");
+        using var _ = client;
+
+        await client.GetAsync("https://example.test/data", "test");
+        var second = await client.GetAsync("https://example.test/data", "test");
+
+        Assert.False(second.FromCache);
+        Assert.Equal(2, transport.Calls);
+        Assert.Equal(0, new HttpCache(folder.Path).Count);
+    }
+
     [Fact]
     public async Task ARateLimitRefusalSaysHowToRaiseTheLimit()
     {

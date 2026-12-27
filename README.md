@@ -4420,7 +4420,10 @@ offered as the fix.
 Without a key, Stack Overflow allows 300 requests a day and GitHub 10 searches a minute. A GitHub token with **no
 permissions selected** raises those limits; Axiom only reads public data, so do not give it more. Tokens are stored
 encrypted with Windows DPAPI under your account, and responses are cached as plain JSON under
-`%LOCALAPPDATA%\Axiom\cache`. Settings shows what is stored where, and which languages this computer can run.
+`%LOCALAPPDATA%\Axiom\cache` for 24 hours: each successful text response, and a server's word that a page does not
+exist - 404 Not Found or 410 Gone, which HTTP lets be kept without being told to - so a documentation page Axiom looks
+up by its address and does not find is not asked for again at every check. A refusal, a rate limit or a server's error
+is never kept. Settings shows what is stored where, and which languages this computer can run.
 
 ## From your editor
 
