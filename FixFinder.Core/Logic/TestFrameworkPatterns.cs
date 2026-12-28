@@ -108,7 +108,10 @@ public static partial class TestFrameworkPatterns
                 "never checked: pytest collected 2 tests of 4",
                 LocalFix.ReplaceLine(id, $"Name it as a test: test_{name}",
                     "pytest collects every function whose name starts with test, and runs it.",
-                    source.Path, index + 1, line[..at] + "test_" + line[at..]));
+                    source.Path, index + 1, line[..at] + "test_" + line[at..]))
+            {
+                NamedOnNoOtherLine = [name],
+            };
         }
     }
 
@@ -134,7 +137,10 @@ public static partial class TestFrameworkPatterns
                 $"test{(tests == 1 ? "" : "s")} never run{(tests == 1 ? "s" : "")}: pytest collected 2 tests of 4",
                 LocalFix.ReplaceLine(id, $"Name it as pytest looks for: {collected}",
                     "pytest looks in every class whose name starts with Test, and runs its test methods.",
-                    source.Path, type.Line + 1, written[..at] + collected + written[(at + type.Name.Length)..]));
+                    source.Path, type.Line + 1, written[..at] + collected + written[(at + type.Name.Length)..]))
+            {
+                NamedOnNoOtherLine = [type.Name],
+            };
         }
     }
 
@@ -452,7 +458,10 @@ public static partial class TestFrameworkPatterns
                     $"checks is never checked: unittest ran 3 tests of 5",
                     LocalFix.ReplaceLine(id, $"Name it as a test: test_{name}",
                         "unittest finds every method of a TestCase whose name starts with test, and runs it.",
-                        source.Path, line + 1, written[..at] + "test_" + written[at..]));
+                        source.Path, line + 1, written[..at] + "test_" + written[at..]))
+                {
+                    NamedOnNoOtherLine = [name],
+                };
             }
         }
     }

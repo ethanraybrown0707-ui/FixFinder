@@ -91,6 +91,27 @@ internal static class PythonBlocks
         return (header + 1, end);
     }
 
+    /// <summary>
+    /// Whether a line of Python is in a function, where a name given a value is the function's own: another function's name
+    /// spelt the same is another name. One that the function takes from outside, with global or nonlocal, is not its own.
+    /// </summary>
+    public static bool IsTheFunctionsOwn(IReadOnlyList<string> masked, int line, string name)
+    {
+        var indent = Indent(masked[line]).Length;
+        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        {
+            if (masked[above].Trim().Length == 0 || Indent(masked[above]).Length >= indent) continue;
+            indent = Indent(masked[above]).Length;
+            if (!System.Text.RegularExpressions.Regex.IsMatch(masked[above], @"^\s*(?:async\s+)?def\b")) continue;
+
+            var (first, end) = Body(masked, above);
+            return !Enumerable.Range(first, end - first).Any(inside => System.Text.RegularExpressions.Regex.IsMatch(masked[inside],
+                $@"^\s*(?:global|nonlocal)\b.*(?<!\w){System.Text.RegularExpressions.Regex.Escape(name)}(?!\w)"));
+        }
+
+        return false;
+    }
+
     public static IEnumerable<int> Statements(IReadOnlyList<string> masked, int first, int end) =>
         Enumerable.Range(first, Math.Max(0, end - first)).Where(i => masked[i].Trim().Length > 0);
 

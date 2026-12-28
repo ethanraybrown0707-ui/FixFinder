@@ -42,7 +42,7 @@ public sealed class PartCheckpoint : IDisposable
     /// Opens what was kept for this file, cut as <paramref name="outline"/> cuts it, in <paramref name="folder"/>: the parts
     /// already found in when it is the same file and the same cuts, or a fresh start otherwise.
     /// </summary>
-    public static PartCheckpoint Open(string folder, JavaFileOutline outline)
+    public static PartCheckpoint Open(string folder, FileOutline outline)
     {
         try
         {
@@ -115,7 +115,7 @@ public sealed class PartCheckpoint : IDisposable
     /// What makes two readings of a file the same: its path, size and time written, a hash of its first and last megabyte, how
     /// it is cut, and the build of Axiom reading it.
     /// </summary>
-    private static string IdentityOf(JavaFileOutline outline)
+    private static string IdentityOf(FileOutline outline)
     {
         const int megabyte = 1024 * 1024;
         using var stream = new FileStream(outline.File, FileMode.Open, FileAccess.Read, FileShare.Read);

@@ -100,7 +100,7 @@ public sealed class RunsAtOnceGovernorTests : IDisposable
 
     [Fact]
     public void OneRunNeedsJavasReaderAndAxiomsShareOfEachOfItsParts() =>
-        Assert.Equal((LargeFileBudget.MeasuredJavaRunMB + 4L * LargeFileBudget.MeasuredMemoryPerPartMB) * 1024 * 1024, LargeFileBudget.BytesOneRunNeeds(4));
+        Assert.Equal((LargeFileBudget.MeasuredJavaRunMB + 4L * LargeFileBudget.MeasuredMemoryPerPartMB) * 1024 * 1024, PartsCost.OfJava.BytesOneRunNeeds(4));
 
     /// <summary>
     /// Memory that runs short after the plan is made leaves the reading slower, never shorter: every part is read and the same
@@ -118,12 +118,12 @@ public sealed class RunsAtOnceGovernorTests : IDisposable
         var plenty = new MemoryNow(32L * 1024 * 1024 * 1024, 30L * 1024 * 1024 * 1024);
         var shortOfMemory = new MemoryNow(plenty.TotalBytes, LargeFileBudget.HeadroomBytes(plenty.TotalBytes) + 100L * 1024 * 1024);
 
-        var spare = await PartitionedJavaAnalysis.ReadAsync(file, new LargeFileBudget { Profile = ResourceProfile.Performance, LinesPerPart = 1_000, ReadMemory = () => plenty },
-            tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var spare = await PartitionedAnalysis.ReadAsync(file, new LargeFileBudget { Profile = ResourceProfile.Performance, LinesPerPart = 1_000, ReadMemory = () => plenty },
+            new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
         var memoryReads = 0;
-        var pressed = await PartitionedJavaAnalysis.ReadAsync(file,
+        var pressed = await PartitionedAnalysis.ReadAsync(file,
             new LargeFileBudget { Profile = ResourceProfile.Performance, LinesPerPart = 1_000, ReadMemory = () => Interlocked.Increment(ref memoryReads) == 1 ? plenty : shortOfMemory },
-            tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+            new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.Equal(spare.Parts, pressed.Parts);
         Assert.Equal(spare.Lines, pressed.Lines);

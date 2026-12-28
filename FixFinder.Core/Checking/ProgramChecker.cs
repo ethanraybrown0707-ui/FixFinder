@@ -244,17 +244,21 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private sealed record FollowedFix(IReadOnlyList<CodeFindingPlace> Removed, FixImpact Impact);
 
     /// <summary>
-    /// How the changes of one file read in parts were shown to compile: by compiling only the type each is in against the rest
+    /// How the changes of one file read in parts were shown to compile: in the part each is in, where a part compiles alone, as
+    /// Python's do; by compiling only the type each is in against the rest
     /// of the file compiled once, or in a copy of the whole file - counted as its findings are reported, side by side.
     /// </summary>
     internal sealed class PartsFixCompiles
     {
         private int _byItsTypeAlone;
         private int _inAWholeCopy;
+        private int _inItsPart;
 
         public void CountedByItsTypeAlone() => Interlocked.Increment(ref _byItsTypeAlone);
 
         public void CountedInAWholeCopy() => Interlocked.Increment(ref _inAWholeCopy);
+
+        public void CountedInItsPart() => Interlocked.Increment(ref _inItsPart);
 
         /// <summary>
         /// "; 75 fixes were compiled, up to 4 at once: 70 by compiling only the type each is in, against the rest of the file
@@ -263,6 +267,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         public string Said(int mostAtOnce)
         {
             var (byItsTypeAlone, inAWholeCopy) = (Volatile.Read(ref _byItsTypeAlone), Volatile.Read(ref _inAWholeCopy));
+            if (Volatile.Read(ref _inItsPart) is > 0 and var inItsPart)
+                return $"; {inItsPart:N0} {(inItsPart == 1 ? "fix was" : "fixes were")} compiled, up to {mostAtOnce} at once, each in a copy of the part it is in";
+
             var compiled = byItsTypeAlone + inAWholeCopy;
             if (compiled == 0) return "";
 
@@ -403,7 +410,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         // A web page or a stylesheet has nothing to run: it is read as it was saved, as the quick check reads any program.
         if (launch.OnlyRead) return await CheckCodeAsync(launch, cancellationToken);
 
-        // A Java file larger than Axiom reads whole is more than it can build as one program: it is read in parts, from its code.
+        // A Java file larger than Axiom reads whole is more than it can build as one program - a Python one still runs, beside its reading: it is read in parts, from its code.
         if (launch.ChosenFile is { } tooLargeToBuild && TooLargeToBuild(tooLargeToBuild))
         {
             Note($"{Path.GetFileName(tooLargeToBuild)} is {new FileInfo(tooLargeToBuild).Length / 1073741824.0:N1} GB, more than the " +
@@ -2657,10 +2664,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         var found = 0;
 
-        // A Java file too large to read whole on this computer is read in parts, beside the files read whole.
-        var inParts = allFiles.Where(file => Analysis.Partitioning.PartitionedJavaAnalysis.ReadsInParts(file, LargeFiles)).ToList();
+        // A Java or Python file too large to read whole on this computer is read in parts, beside the files read whole.
+        var inParts = allFiles.Where(file => Analysis.Partitioning.PartitionedAnalysis.ReadsInParts(file, LargeFiles)).ToList();
         IReadOnlyList<string> files = inParts.Count == 0 ? allFiles : [.. allFiles.Except(inParts, StringComparer.OrdinalIgnoreCase)];
-        var readingInParts = ReadInPartsAsync(inParts, cancellationToken);
+        var readingInParts = ReadInPartsAsync(launch, inParts, cancellationToken);
 
         NoteFilesTooLargeToRead(files);
         var sourcesRead = files.Select(SourceFile.Read).OfType<SourceFile>().ToList();
@@ -2744,19 +2751,20 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Reads each Java file too large to read whole in parts - every line of it, a part at a time, with every logic check and
+    /// Reads each Java or Python file too large to read whole in parts - every line of it, a part at a time, with every logic check and
     /// analysis - and reports what each part found at the file's own lines, with what was and was not looked for.
     /// </summary>
-    private async Task<IReadOnlyList<Analysis.Partitioning.PartsRead>> ReadInPartsAsync(IReadOnlyList<string> inParts, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<Analysis.Partitioning.PartsRead>> ReadInPartsAsync(LaunchPlan launch, IReadOnlyList<string> inParts, CancellationToken cancellationToken)
     {
         var allRead = new List<Analysis.Partitioning.PartsRead>();
         foreach (var file in inParts)
         {
             var name = Path.GetFileName(file);
-            if (JavaFrontend.FindTools(file) is not { } jdk)
+            if (Analysis.Partitioning.PartitionedAnalysis.ReaderFor(file, PythonInterpreter(launch)) is not { } reader)
             {
-                Note($"{name} is read in parts by Java's own parser, and no JDK was found on this computer, so it could not be read.");
-                NotLookedFor(CoveragePart.Files, $"{name}: read in parts by Java's own parser, and no JDK was found on this computer, so it was not read.");
+                var needed = file.EndsWith(".java", StringComparison.OrdinalIgnoreCase) ? "Java's own parser, and no JDK" : "Python's own parser, and no Python";
+                Note($"{name} is read in parts by {needed} was found on this computer, so it could not be read.");
+                NotLookedFor(CoveragePart.Files, $"{name}: read in parts by {needed} was found on this computer, so it was not read.");
                 continue;
             }
 
@@ -2764,20 +2772,21 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             {
                 Analysis.Partitioning.PartsRead read;
                 var fixCompiles = new PartsFixCompiles();
-                using (_stages.Time(Analysis.Partitioning.PartitionedJavaAnalysis.Stages.ReadingInParts, CheckStages.ReadingTheCode, name))
+                using (_stages.Time(Analysis.Partitioning.PartitionedAnalysis.Stages.ReadingInParts, CheckStages.ReadingTheCode, name))
                 {
                     // The whole file, read once for all of its findings - each is said with its line and the lines round it,
-                    // and its change compiled in a copy of the whole file - rather than read again, every byte, for each.
-                    var wholeFile = new Lazy<SourceFile?>(() => SourceFile.Read(file), LazyThreadSafetyMode.ExecutionAndPublication);
-                    read = await Analysis.Partitioning.PartitionedJavaAnalysis.ReadAsync(file, LargeFiles, jdk, Path.Combine(DataFolder.Root, "parts"),
-                        (found, token) => ReportPartFindingAsync(found, wholeFile.Value, fixCompiles, token), said => Progress?.Invoke(CheckLane.Logic, said), Log,
+                    // and its change compiled in a copy of the whole file - rather than read again, every byte, for each. Not
+                    // read at all where a part compiles alone: its findings are quoted from it, and compiled in it.
+                    var wholeFile = new Lazy<SourceFile?>(() => reader.PartsCompileAlone ? null : SourceFile.Read(file), LazyThreadSafetyMode.ExecutionAndPublication);
+                    read = await Analysis.Partitioning.PartitionedAnalysis.ReadAsync(file, LargeFiles, reader, Path.Combine(DataFolder.Root, "parts"),
+                        (found, token) => ReportPartFindingAsync(found, reader, wholeFile.Value, fixCompiles, token), said => Progress?.Invoke(CheckLane.Logic, said), Log,
                         cancellationToken, _stages, progressed => ReadingProgressed?.Invoke(progressed));
                 }
 
                 using (_stages.Time(CheckStages.AddingPartsFindings, CheckStages.ReadingTheCode))
                 {
                     lock (_gate) _rulesFoundInTheCode.UnionWith(read.Findings.Select(partFinding => partFinding.RuleId));
-                    AddAll(read.Findings.Concat(read.Problems.Select(problem => ParserProblemFinding(file, problem))));
+                    AddAll(read.Findings.Concat(read.Problems.Select(problem => ParserProblemFinding(file, reader, problem))));
                 }
                 LookedFor(CoveragePart.Files, read.FilesSaid);
                 foreach (var said in read.LogicChecksSaid) LookedFor(CoveragePart.LogicChecks, said);
@@ -2786,7 +2795,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 LookedFor(CoveragePart.Proofs, read.ProofsSaid);
                 NotLookedFor(CoveragePart.Values, $"What each fix in {name} changes, and which other mistakes it removes: both are worked out by reading the whole " +
                                                   "file with the fix made beside it as it is, which needs the memory reading it in parts saves, so neither was.");
-                Note($"{name} was read in {read.Parts:N0} parts, every one of its {read.Lines:N0} lines, in {read.Took.TotalMinutes:N0} minutes, {read.PlanSaid}" +
+                Note($"{name} was read in {Count(read.Parts, "part")}, every one of its {read.Lines:N0} lines, in {TimeSaid(read.Took)}, {read.PlanSaid}" +
                      (read.PartsFromBefore > 0 ? $", {read.PartsFromBefore:N0} of the parts taken from the check stopped part way before" : "") +
                      (read.ReadingTook > TimeSpan.Zero
                          ? $"; up to {read.RunsAtOnce} runs of parts were read at once, busy {read.RunsBusyShare:P0} of the time they could have been"
@@ -2808,12 +2817,24 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     /// <summary>
     /// A part's finding as the report says it: for a file small enough to read whole, quoted from the file and its change
-    /// compiled in a copy of it, as any finding's is; for a larger one, quoted from the part, its change shown but not compiled.
+    /// compiled in a copy of it, as any finding's is; for a larger one, quoted from the part, its change shown but not compiled -
+    /// or, in a language whose parts compile alone, compiled in a copy of the part, whatever the file's size.
     /// </summary>
     private async Task<Finding> ReportPartFindingAsync(
-        Analysis.Partitioning.PartFinding found, SourceFile? wholeFile, PartsFixCompiles fixCompiles, CancellationToken cancellationToken)
+        Analysis.Partitioning.PartFinding found, Analysis.Partitioning.PartsReader reader, SourceFile? wholeFile, PartsFixCompiles fixCompiles, CancellationToken cancellationToken)
     {
-        if (wholeFile is not { } whole) return await Analysis.Partitioning.PartitionedJavaAnalysis.ReportedUncompiled(found, cancellationToken);
+        if (reader.PartsCompileAlone)
+        {
+            var (inPart, saidOfPart, verifiedInPart) = await CheckFixInItsPartAsync(found, fixCompiles, cancellationToken);
+            var madeInPart = found.Logic is { } logicInPart
+                ? FindingFactory.FromPattern(logicInPart, found.Window, inPart, saidOfPart)
+                : FindingFactory.FromAnalysis(found.Analysis!, found.Window, inPart, saidOfPart);
+            if (found.ComesWithAChange) madeInPart = madeInPart with { Verified = verifiedInPart };
+            KeepCodeAround(madeInPart, found.CodeAround);
+            return madeInPart;
+        }
+
+        if (wholeFile is not { } whole) return await Analysis.Partitioning.PartitionedAnalysis.ReportedUncompiled(found, cancellationToken);
 
         Finding made;
         if (found.Logic is { } logic)
@@ -2833,6 +2854,22 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         KeepCodeAround(made, found.CodeAround);
         return made;
+    }
+
+    /// <summary>
+    /// Compiles a copy of the part a finding was made in with its change made there - the part's own lines, with the lines of
+    /// the file written round them - and says of which lines it was a copy.
+    /// </summary>
+    private async Task<(string? CheckedBy, bool Compiles, Verification Verified)> CheckFixInItsPartAsync(
+        Analysis.Partitioning.PartFinding found, PartsFixCompiles fixCompiles, CancellationToken cancellationToken)
+    {
+        if ((found.Logic?.Fix ?? found.Analysis?.Fix) is not { } fix) return (null, false, Verification.NotTested);
+
+        var part = found.Part;
+        var written = new SourceFile { Path = part.File, Lines = part.Written() };
+        var copied = part.OwnLines.Count == written.Count ? Path.GetFileName(part.File) : $"lines {part.FirstLine:N0} to {part.LastLine:N0} of {Path.GetFileName(part.File)}";
+        fixCompiles.CountedInItsPart();
+        return await CheckPatternFixAsync(written, fix with { StartLine = part.WrittenLineOf(fix.StartLine) }, cancellationToken, copied: copied);
     }
 
     /// <summary>
@@ -2868,19 +2905,25 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         }
     }
 
-    /// <summary>A mistake Java's parser found in a part of a file, at the file's own line, said as javac says it and read as the syntax lane reads javac.</summary>
-    private Finding ParserProblemFinding(string file, Analysis.Partitioning.PartProblem problem)
+    /// <summary>
+    /// A mistake a language's own parser found in a part of a file, at the file's own line, said as javac or Python says it and
+    /// read as the syntax lane reads what they say.
+    /// </summary>
+    private Finding ParserProblemFinding(string file, Analysis.Partitioning.PartsReader reader, Analysis.Partitioning.PartProblem problem)
     {
-        var said = new CapturedLine(0, StreamKind.StdErr, $"{file}:{problem.Line}: error: {problem.Message}", TimeSpan.Zero);
-        if (new ParserRegistry().Parse([said]) is { } parsed)
+        string[] asItsLanguageSaysIt = reader is Analysis.Partitioning.PythonPartsReader
+            ? [$"  File \"{file}\", line {problem.Line}", problem.Message]
+            : [$"{file}:{problem.Line}: error: {problem.Message}"];
+        IReadOnlyList<CapturedLine> said = [.. asItsLanguageSaysIt.Select((line, index) => new CapturedLine(index, StreamKind.StdErr, line, TimeSpan.Zero))];
+        if (new ParserRegistry().Parse(said) is { } parsed)
             return FindingFactory.FromError(parsed, FindingKind.Syntax, Severity.Error, Confidence.Certain, file);
 
         return new Finding
         {
             Kind = FindingKind.Syntax, Severity = Severity.Error, Confidence = Confidence.Certain, File = file, Line = problem.Line,
-            Title = problem.Message, Explanation = $"Java's parser: {problem.Message}.", Found = problem.Message,
-            WhyItMatters = "Java cannot build a program from code it cannot read.", SuggestedFix = $"Line {problem.Line}: {problem.Message}.",
-            CorrectedExample = "", RuleId = "java-parse-error",
+            Title = problem.Message, Explanation = $"{reader.Parser}: {problem.Message}.", Found = problem.Message,
+            WhyItMatters = $"{reader.Language} cannot build a program from code it cannot read.", SuggestedFix = $"Line {problem.Line}: {problem.Message}.",
+            CorrectedExample = "", RuleId = $"{reader.Language.ToLowerInvariant()}-parse-error",
         };
     }
 
@@ -3309,10 +3352,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// so the stage recorded is Compiled and nothing further is claimed from it. For a Java file read in parts
     /// (<paramref name="readInParts"/>), that the copy compiles may be shown by compiling only the type the change is
     /// in against the rest of the file compiled once - <see cref="OneTypeCompile"/> says when that stands for the whole -
-    /// and which way each change was compiled is counted, for the note the file is read in parts with.
+    /// and which way each change was compiled is counted, for the note the file is read in parts with. What the copy is of is
+    /// said as <paramref name="copied"/> - some of the file's lines - rather than by the file's name, when that is given.
     /// </remarks>
     private async Task<(string? CheckedBy, bool Compiles, Verification Verified)> CheckPatternFixAsync(
-        SourceFile source, LocalFix? fix, CancellationToken cancellationToken, PartsFixCompiles? readInParts = null)
+        SourceFile source, LocalFix? fix, CancellationToken cancellationToken, PartsFixCompiles? readInParts = null, string? copied = null)
     {
         if (fix is null || fix.ApplyTo(source) is not { } changed) return (null, false, Verification.NotTested);
 
@@ -3341,7 +3385,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 VerificationStage.Compiled, StageResult.Skipped, "There was nothing on this machine to compile it with."));
         }
 
-        var name = Path.GetFileName(source.Path);
+        var name = copied ?? Path.GetFileName(source.Path);
 
         if (after.Clean)
         {
@@ -3359,7 +3403,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             // error of its own - which is as much as compiling can show about a file that was already broken.
             return ($"A copy of {name} with this change adds no new errors.", true, Verification.NotTested.With(
                 VerificationStage.Compiled, StageResult.Inconclusive,
-                $"A copy of {name} with this change adds no new errors, but the file did not compile before it either."));
+                $"A copy of {name} with this change adds no new errors, but {(copied is null ? "the file" : "that part of the file")} did not compile before it either."));
         }
 
         return (null, false, Verification.NotTested.With(
@@ -3464,12 +3508,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     /// <summary>
     /// Whether a finding already kept and one arriving are the same mistake: in one file, and of one family on one line, or
-    /// with the same change, or a crash and the call or the line it went through. Each of these needs a line the two share -
+    /// with the same change, or one the language's parser refused twice, or a crash and the call or the line it went through. Each of these needs a line the two share -
     /// <see cref="FindingsByLine"/> looks for twins by them.
     /// </summary>
     internal static bool IsTwin(Finding kept, Finding arriving) =>
         string.Equals(kept.File, arriving.File, StringComparison.OrdinalIgnoreCase) &&
-        (SameFamily(kept, arriving) || SameFix(kept, arriving) || RefusedBy(kept, arriving) || RefusedBy(arriving, kept) ||
+        (SameFamily(kept, arriving) || SameFix(kept, arriving) || SameRefusal(kept, arriving) || RefusedBy(kept, arriving) || RefusedBy(arriving, kept) ||
          CrashedThrough(kept, arriving) || CrashedThrough(arriving, kept));
 
     /// <summary>One finding of a mistake found twice: the better of the two, with what only the other knows, and the surer certainty.</summary>
@@ -3643,7 +3687,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// Whether a file is read in parts on this computer. Comparing a fix with the code as it is, and reading the file again
     /// with a fix made, each read the whole file, which would need the memory reading it in parts saves: neither is done.
     /// </summary>
-    private bool ReadInParts(string file) => Analysis.Partitioning.PartitionedJavaAnalysis.ReadsInParts(file, LargeFiles);
+    private bool ReadInParts(string file) => Analysis.Partitioning.PartitionedAnalysis.ReadsInParts(file, LargeFiles);
 
     private bool CanCompare(LocalFix fix) => FixDiffs.Supports(fix.File) && _launch is not null && !ReadInParts(fix.File);
 
@@ -3945,6 +3989,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         error.Frames.Any(frame => frame.Line == line && frame.File is { } file &&
                                   string.Equals(Path.GetFileName(file), Path.GetFileName(call.File), StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// Whether two findings are one line the language's own parser refused, in the same words: reading a file in parts, it says
+    /// of a part what it says of the whole file as the program is built or run.
+    /// </summary>
+    private static bool SameRefusal(Finding a, Finding b) =>
+        a.Kind == FindingKind.Syntax && b.Kind == FindingKind.Syntax && a.Line is not null && a.Line == b.Line &&
+        a.Error?.Message is { Length: > 0 } said && said == b.Error?.Message;
+
     private static bool SameFix(Finding a, Finding b) =>
         a.Fix is { } x && b.Fix is { } y && x.StartLine == y.StartLine && x.RemoveCount == y.RemoveCount && x.NewLines.SequenceEqual(y.NewLines);
 
@@ -4101,6 +4153,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         await Task.WhenAll(tasks);
     }
+
+    /// <summary>How long something took, in whole seconds under two minutes and in whole minutes past them.</summary>
+    private static string TimeSaid(TimeSpan took) =>
+        took.TotalMinutes < 2 ? Count(Math.Max(1, (int)Math.Round(took.TotalSeconds)), "second") : Count((int)Math.Round(took.TotalMinutes), "minute");
 
     private static string Count(int count, string noun) => $"{count} {noun}{(count == 1 ? "" : "s")}";
 }

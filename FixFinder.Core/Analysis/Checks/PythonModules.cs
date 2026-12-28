@@ -40,6 +40,14 @@ internal sealed class PythonModules
     public CallTarget? Named(string name, IrFunction caller, SourceSpan calledAt) =>
         SourceFiles.FullPath(caller.Span.File) is { } file ? Named(name, file, hops: 0, TopLevelLine(caller, calledAt)) : null;
 
+    /// <summary>Whether a function written in a module itself is the one a call by its name runs, wherever in the module the call is.</summary>
+    public bool IsWhatItsNameRuns(IrFunction function) =>
+        SourceFiles.FullPath(function.Span.File) is { } file && ReferenceEquals(Named(function.Name, file, hops: 0)?.Function, function);
+
+    /// <summary>Whether the caller's module binds a name nowhere the program holds, and imports no other module's every name, which it could be.</summary>
+    public bool BindsNowhere(string name, IrFunction caller) =>
+        SourceFiles.FullPath(caller.Span.File) is { } file && _moduleOf.ContainsKey(file) && Bindings(file, name).Count == 0 && StarImports(file).Count == 0;
+
     /// <summary>The function helpers.total() runs, when helpers - or a.b in a.b.total() - is a module of the program.</summary>
     public CallTarget? Member(Expr holder, string key, IrFunction caller, SourceSpan calledAt) =>
         SourceFiles.FullPath(caller.Span.File) is { } file && DottedModule(holder, file, TopLevelLine(caller, calledAt)) is { } module &&
@@ -70,6 +78,9 @@ internal sealed class PythonModules
         }
 
         if (bindings is not [{ Value: { } value } binding] || binding.Line > topLevelLine) return null;
+
+        // Bound once in a part of a file, a name may be bound again in another.
+        if (_program.MayRunAMethodNotHeld?.Invoke(MethodsElsewhere.KeyOf("", name, 0)) == true) return null;
 
         // A star import made after the binding replaces it with the other module's, if that module has the name.
         if (stars.Any(star => star.Line > binding.Line && (star.Source is null || Bindings(star.Source, name).Count > 0))) return null;

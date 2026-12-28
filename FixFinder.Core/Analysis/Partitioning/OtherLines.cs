@@ -24,7 +24,7 @@ internal sealed record HeldFinding(int PartNumber, IReadOnlyList<string> Names, 
 internal static class OtherLines
 {
     /// <summary>For each finding held, whether a line outside its part names what it says no other line does. The file is read once for all of them.</summary>
-    public static async Task<IReadOnlyList<bool>> NameWhatEachRestsOnAsync(JavaFileOutline outline, IReadOnlyList<HeldFinding> held, CancellationToken stop)
+    public static async Task<IReadOnlyList<bool>> NameWhatEachRestsOnAsync(FileOutline outline, string commentMark, IReadOnlyList<HeldFinding> held, CancellationToken stop)
     {
         var named = new bool[held.Count];
         var waitingByName = held.SelectMany((finding, index) => finding.Names.Select(name => (Name: name, Index: index)))
@@ -39,7 +39,7 @@ internal static class OtherLines
             for (var line = part.FirstLine; line <= part.LastLine; line++)
             {
                 var text = await reader.ReadLineAsync(stop) ?? "";
-                foreach (var index in WaitingOnANameOf(text, waitingByName))
+                foreach (var index in WaitingOnANameOf(text, commentMark, waitingByName))
                 {
                     var finding = held[index];
                     if (finding.PartNumber == part.Number) continue;
@@ -53,27 +53,38 @@ internal static class OtherLines
     }
 
     /// <summary>The findings waiting on any name a line holds.</summary>
-    private static IReadOnlyList<int> WaitingOnANameOf(string text, Dictionary<string, int[]> waitingByName)
+    private static IReadOnlyList<int> WaitingOnANameOf(string text, string commentMark, Dictionary<string, int[]> waitingByName)
     {
         List<int>? found = null;
         var waitingBySpan = waitingByName.GetAlternateLookup<ReadOnlySpan<char>>();
-        var code = WithoutItsComment(text);
+        var code = WithoutItsComment(text, commentMark);
 
         for (var at = 0; at < code.Length;)
         {
             var start = at;
             while (at < code.Length && (char.IsLetterOrDigit(code[at]) || code[at] is '_' or '$')) at++;
-            if (at == start) at++;
-            else if (waitingBySpan.TryGetValue(code[start..at], out var waiting)) (found ??= []).AddRange(waiting);
+            if (at == start)
+            {
+                at++;
+                continue;
+            }
+
+            if (waitingBySpan.TryGetValue(code[start..at], out var waiting)) (found ??= []).AddRange(waiting);
+
+            // def append, where a finding turns on no line making a function of the name.
+            const string makesAFunction = "def ";
+            if (start >= makesAFunction.Length && code[(start - makesAFunction.Length)..start].SequenceEqual(makesAFunction) &&
+                waitingBySpan.TryGetValue(code[(start - makesAFunction.Length)..at], out var waitingOnAFunction))
+                (found ??= []).AddRange(waitingOnAFunction);
         }
 
         return found ?? (IReadOnlyList<int>)[];
     }
 
-    /// <summary>A line up to its // comment, on a line with no text on it and no other comment ending on it, where // can start nothing else.</summary>
-    private static ReadOnlySpan<char> WithoutItsComment(ReadOnlySpan<char> text)
+    /// <summary>A line up to its comment - // in Java, # in Python - on a line with no text on it and no other comment ending on it, where the mark can start nothing else.</summary>
+    private static ReadOnlySpan<char> WithoutItsComment(ReadOnlySpan<char> text, string commentMark)
     {
-        var comment = text.IndexOf("//", StringComparison.Ordinal);
+        var comment = text.IndexOf(commentMark, StringComparison.Ordinal);
         return comment < 0 || text.ContainsAny('"', '\'') || text.Contains("*/", StringComparison.Ordinal) ? text : text[..comment];
     }
 }

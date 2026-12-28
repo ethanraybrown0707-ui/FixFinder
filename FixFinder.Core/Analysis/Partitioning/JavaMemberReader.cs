@@ -575,7 +575,7 @@ public sealed record JavaFieldOutline(string Text, int Line);
 /// <param name="Declaration">Its declaration up to and with its {, on one line, its comments left out.</param>
 /// <param name="DeclaredOn">The line its declaration starts on.</param>
 /// <param name="EnclosingIndex">The class it is declared in, or -1 for a class of the file's own.</param>
-public sealed record JavaClassOutline(int Index, string Name, string Declaration, int DeclaredOn, int EnclosingIndex)
+public sealed record JavaClassOutline(int Index, string Name, string Declaration, int DeclaredOn, int EnclosingIndex) : IClassOutline
 {
     /// <summary>
     /// Whether it is an enum: its constants come first, so no part starts among them, and a part that starts after them has

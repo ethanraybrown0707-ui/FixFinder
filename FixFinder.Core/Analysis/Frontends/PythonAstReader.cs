@@ -3,8 +3,11 @@ using FixFinder.Core.Analysis.Ir;
 
 namespace FixFinder.Core.Analysis.Frontends;
 
-/// <summary>Turns one file's Python syntax tree, as JSON from <see cref="PythonAstScript"/>, into the IR.</summary>
-internal sealed class PythonAstReader(string file)
+/// <summary>
+/// Turns one file's Python syntax tree, as JSON from <see cref="PythonAstScript"/>, into the IR - or a part's of a file too
+/// large to read whole, with each line given the number it has in that file by <paramref name="fileLineOf"/>.
+/// </summary>
+internal sealed class PythonAstReader(string file, Func<int, int, int>? fileLineOf = null)
 {
     private readonly List<IrFunction> _functions = [];
     private readonly List<IrClass> _classes = [];
@@ -37,7 +40,10 @@ internal sealed class PythonAstReader(string file)
         Field(node, name) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt32(out var number) ? number : 0;
 
     private SourceSpan Span(JsonElement node) =>
-        new(file, Number(node, "lineno"), Number(node, "col_offset"), Number(node, "end_lineno"), Number(node, "end_col_offset"));
+        new(file, FileLine(node, "lineno"), Number(node, "col_offset"), FileLine(node, "end_lineno"), Number(node, "end_col_offset"));
+
+    private int FileLine(JsonElement node, string place) =>
+        Number(node, place) is var lineRead && (fileLineOf is null || lineRead <= 0) ? lineRead : fileLineOf!(lineRead, 0);
 
     private IReadOnlyList<Stmt> Block(JsonElement node, string name) => Items(node, name).SelectMany(Statement).ToList();
 

@@ -84,13 +84,13 @@ public sealed class FixCompilesAtOnceTests : IDisposable
         var mostGoing = 0;
         async Task<Finding> SlowReport(PartFinding found, CancellationToken stop)
         {
-            if (!found.ComesWithAChange) return await PartitionedJavaAnalysis.ReportedUncompiled(found, stop);
+            if (!found.ComesWithAChange) return await PartitionedAnalysis.ReportedUncompiled(found, stop);
             var going = Interlocked.Increment(ref reportsGoing);
             lock (_folder) mostGoing = Math.Max(mostGoing, going);
             try
             {
                 await Task.Delay(15, stop);
-                return await PartitionedJavaAnalysis.ReportedUncompiled(found, stop);
+                return await PartitionedAnalysis.ReportedUncompiled(found, stop);
             }
             finally
             {
@@ -98,12 +98,12 @@ public sealed class FixCompilesAtOnceTests : IDisposable
             }
         }
 
-        var oneAtATime = await PartitionedJavaAnalysis.ReadAsync(file, Paced(WithFree(0)), tools, null, SlowReport, null, null, CancellationToken.None);
+        var oneAtATime = await PartitionedAnalysis.ReadAsync(file, Paced(WithFree(0)), new JavaPartsReader(tools.Javac, tools.Java), null, SlowReport, null, null, CancellationToken.None);
         Assert.Equal(1, oneAtATime.FixCompilesAtOnce);
         Assert.Equal(1, mostGoing);
 
         mostGoing = 0;
-        var sideBySide = await PartitionedJavaAnalysis.ReadAsync(file, Paced(WithFree(100 * OneFixNeeds)), tools, null, SlowReport, null, null, CancellationToken.None);
+        var sideBySide = await PartitionedAnalysis.ReadAsync(file, Paced(WithFree(100 * OneFixNeeds)), new JavaPartsReader(tools.Javac, tools.Java), null, SlowReport, null, null, CancellationToken.None);
         Assert.True(mostGoing <= sideBySide.FixCompilesAtOnce, $"{mostGoing} at once, {sideBySide.FixCompilesAtOnce} allowed");
         if (sideBySide.FixCompilesAtOnce > 1) Assert.True(mostGoing > 1, $"{mostGoing} at once, {sideBySide.FixCompilesAtOnce} allowed");
 

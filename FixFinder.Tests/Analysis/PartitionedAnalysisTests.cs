@@ -121,8 +121,9 @@ public sealed class PartitionedAnalysisTests : IDisposable
     [Fact]
     public void ALineOfAPartIsGivenItsNumberInTheFileAndTheHeadersPiecesTheLinesTheyAreWrittenOn()
     {
-        var part = new FilePart(3, "Orders.java", 500, ["  int a() { return 1; }", "  int b() { return 2; }"], "class Orders { int x; int y;",
-            [new HeaderPlace(1, 7, true), new HeaderPlace(16, 9, false), new HeaderPlace(23, 12, false)], 1);
+        var part = new FilePart(3, "Orders.java", 500, ["  int a() { return 1; }", "  int b() { return 2; }"],
+            [new WrittenLine("class Orders { int x; int y;", [new HeaderPlace(1, 7, true), new HeaderPlace(16, 9, false), new HeaderPlace(23, 12, false)])],
+            [WrittenLine.ClosingBrace]);
 
         Assert.Equal(["class Orders { int x; int y;", "  int a() { return 1; }", "  int b() { return 2; }", "}"], part.Written());
         Assert.Equal(500, part.FileLineOf(2));
@@ -158,7 +159,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
         var file = Path.Combine(_folder, "Orders.java");
         await File.WriteAllTextAsync(file, ManyMethods(400, out _));
 
-        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedAnalysis.CharactersPerPart, CancellationToken.None);
 
         Assert.True(outline.Parts.Count > 5);
         Assert.Equal(1, outline.Parts[0].FirstLine);
@@ -208,13 +209,12 @@ public sealed class PartitionedAnalysisTests : IDisposable
         Assert.Empty(whole.Problems);
 
         // One line a part cuts at every place a cut can be made - after each member, an enum's constants among them.
-        var outline = await JavaFileOutline.ReadAsync(file, linesPerPart, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+        var outline = await JavaFileOutline.ReadAsync(file, linesPerPart, PartitionedAnalysis.CharactersPerPart, CancellationToken.None);
         var allLines = await File.ReadAllLinesAsync(file);
         var partFiles = new Dictionary<string, FilePart>(StringComparer.OrdinalIgnoreCase);
         foreach (var plan in outline.Parts)
         {
-            var (header, places) = outline.HeaderOf(plan);
-            var part = new FilePart(plan.Number, Path.GetFullPath(file), plan.FirstLine, allLines[(plan.FirstLine - 1)..plan.LastLine], header, places, plan.OpenAtEnd.Count);
+            var part = outline.PartOf(plan, allLines[(plan.FirstLine - 1)..plan.LastLine]);
             var folder = Directory.CreateDirectory(Path.Combine(_folder, $"part-{plan.Number}")).FullName;
             var partFile = Path.Combine(folder, "Orders.java");
             await File.WriteAllTextAsync(partFile, string.Join('\n', part.Written()) + "\n");
@@ -243,8 +243,8 @@ public sealed class PartitionedAnalysisTests : IDisposable
         var file = Path.Combine(_folder, "Orders.java");
         await File.WriteAllTextAsync(file, ManyMethods(2_000, out var divisionByZeroLine));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = 1_000, PartsAtOnce = 2 }, tools, null,
-            PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = 1_000, PartsAtOnce = 2 }, new JavaPartsReader(tools.Javac, tools.Java), null,
+            PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.True(read.Parts > 5);
         var division = Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
@@ -343,7 +343,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
         var code = FarApart(check.Contains("memo", StringComparison.Ordinal) ? MemoAskedAndNeverGiven : SearchAskingWhereItHasBeen, farBelow, out _);
         await File.WriteAllTextAsync(file, code.Replace("package shop;\n", "package shop;\nimport java.util.*;\n", StringComparison.Ordinal));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.True(read.Parts > 2);
         Assert.Equal(said ? 1 : 0, read.Findings.Count(finding => finding.RuleId == check));
@@ -363,7 +363,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
         var file = Path.Combine(_folder, "Shop.java");
         await File.WriteAllTextAsync(file, FarApart(Testing("first") + Testing("second") + Testing("third") + notTesting, Testing("last"), out _));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         var odd = Assert.Single(read.Findings, finding => finding.RuleId == "analysis-caller-unchecked");
         Assert.Contains("which 3 of the 4 places in lines 1 to 1000 that keep it test for null before using it", odd.Found + odd.Explanation, StringComparison.Ordinal);
@@ -385,7 +385,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
             out var bottom));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.True(read.Parts > 2);
         Assert.Equal(bottom + 2, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-null-used").Line);
@@ -432,7 +432,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int boxes(int items) {\n        return items / boxSize();\n    }\n",
         ], out var firstLines));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.True(read.Parts > 2);
         Assert.Equal(firstLines[1] + 1, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
@@ -454,17 +454,17 @@ public sealed class PartitionedAnalysisTests : IDisposable
         if (JavaFrontend.FindTools() is not { } tools) return;
         var file = Path.Combine(_folder, "Shop.java");
         var chain = new List<string> { "    static int step1() {\n        return 0;\n    }\n" };
-        for (var step = 2; step <= PartitionedJavaAnalysis.MostRoundsAcrossParts + 2; step++)
+        for (var step = 2; step <= PartitionedAnalysis.MostRoundsAcrossParts + 2; step++)
             chain.Add($"    static int step{step}() {{\n        return step{step - 1}();\n    }}\n");
-        chain.Add($"    static int boxes(int items) {{\n        return items / step{PartitionedJavaAnalysis.MostRoundsAcrossParts + 2}();\n    }}\n");
+        chain.Add($"    static int boxes(int items) {{\n        return items / step{PartitionedAnalysis.MostRoundsAcrossParts + 2}();\n    }}\n");
         await File.WriteAllTextAsync(file, SectionsFarApart(chain, out _));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
-        Assert.Equal(PartitionedJavaAnalysis.MostRoundsAcrossParts, read.AcrossParts.Rounds);
+        Assert.Equal(PartitionedAnalysis.MostRoundsAcrossParts, read.AcrossParts.Rounds);
         Assert.True(read.AcrossParts.ChainLeftOpen);
-        Assert.Contains(read.NotFollowedSaid, said => said.Contains($"past {PartitionedJavaAnalysis.MostRoundsAcrossParts} rounds of reading again", StringComparison.Ordinal));
+        Assert.Contains(read.NotFollowedSaid, said => said.Contains($"past {PartitionedAnalysis.MostRoundsAcrossParts} rounds of reading again", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -481,7 +481,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int boxes(int items) {\n        return items / perBox(\"large\");\n    }\n",
             out _));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
         Assert.Equal(0, read.AcrossParts.PartsReadAgain);
@@ -502,7 +502,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int perBox(int size) {\n        return 0;\n    }\n    static int boxes(int items) {\n        return items / perBox(\"large\");\n    }\n",
             out _));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.True(read.Parts > 2);
         Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
@@ -517,7 +517,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
         await File.WriteAllTextAsync(file, "public class Shop {\n    static int perBox(int size) { return 0; }\n    static int perBox(String size) { return 5; }\n" +
                                            "    static int boxes() { return 1; }\n    Shop() { }\n    Shop(int size) { }\n}\n");
 
-        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedAnalysis.CharactersPerPart, CancellationToken.None);
 
         var shop = Assert.Single(outline.Classes);
         Assert.Equal(["perBox"], shop.MethodNamesWrittenMoreThanOnce!);
@@ -550,7 +550,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int total(char comma, int count) { return ',' + count; }\n" +
             "}\n");
 
-        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedJavaAnalysis.CharactersPerPart, CancellationToken.None);
+        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedAnalysis.CharactersPerPart, CancellationToken.None);
 
         var shop = Assert.Single(outline.Classes);
         Assert.Equal(["boxes/*", "total/2"], shop.OverloadsNotToldApart!.Order(StringComparer.Ordinal));
@@ -575,7 +575,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
             out var bottom));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.Equal(bottom + 1, Assert.Single(read.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
         Assert.Equal(await DivisionsByZeroReadWholeAsync(file, tools), DivisionsByZeroIn(read));
@@ -596,7 +596,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
             out _));
 
-        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.DoesNotContain(read.Findings, finding => finding.RuleId == "analysis-division-by-zero");
         Assert.Empty(await DivisionsByZeroReadWholeAsync(file, tools));
@@ -652,7 +652,7 @@ public sealed class PartitionedAnalysisTests : IDisposable
         foreach (var pace in new[] { ResourceProfile.Eco, ResourceProfile.Balanced, ResourceProfile.Performance, ResourceProfile.Custom })
         {
             var budget = new LargeFileBudget { Profile = pace, LinesPerPart = 1_000, PartsAtOnce = 3 };
-            var read = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+            var read = await PartitionedAnalysis.ReadAsync(file, budget, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
             Assert.Contains(pace == ResourceProfile.Custom ? "as chosen in Settings" : $"({pace}", read.PlanSaid, StringComparison.Ordinal);
             findingsByPace[pace] = read.Findings
                 .Select(finding => $"{finding.RuleId} at {finding.Line}, changing line {finding.Fix?.StartLine} to {string.Join(" / ", finding.Fix?.NewLines ?? [])}")
@@ -678,10 +678,10 @@ public sealed class PartitionedAnalysisTests : IDisposable
         // Stopped once the first parts have been kept.
         using var stopping = new CancellationTokenSource();
         var partsSaid = 0;
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints,
-            PartitionedJavaAnalysis.ReportedUncompiled, said => { if (said.Contains(" parts, ", StringComparison.Ordinal) && ++partsSaid >= 1) stopping.Cancel(); }, null, stopping.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PartitionedAnalysis.ReadAsync(file, budget, new JavaPartsReader(tools.Javac, tools.Java), checkpoints,
+            PartitionedAnalysis.ReportedUncompiled, said => { if (said.Contains(" parts, ", StringComparison.Ordinal) && ++partsSaid >= 1) stopping.Cancel(); }, null, stopping.Token));
 
-        var again = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var again = await PartitionedAnalysis.ReadAsync(file, budget, new JavaPartsReader(tools.Javac, tools.Java), checkpoints, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.True(again.PartsFromBefore > 0);
         Assert.Equal(divisionByZeroLine, Assert.Single(again.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
@@ -704,13 +704,13 @@ public sealed class PartitionedAnalysisTests : IDisposable
             "    static int boxes(int items) {\n        return items / perBox();\n    }\n",
             out _));
         var budget = new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = 1_000, PartsAtOnce = 1 };
-        var neverStopped = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var neverStopped = await PartitionedAnalysis.ReadAsync(file, budget, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
         var checkpoints = Path.Combine(_folder, "kept");
 
         using var stopping = new CancellationTokenSource();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints,
-            PartitionedJavaAnalysis.ReportedUncompiled, said => { if (said.Contains(" parts, ", StringComparison.Ordinal)) stopping.Cancel(); }, null, stopping.Token));
-        var wentOn = await PartitionedJavaAnalysis.ReadAsync(file, budget, tools, checkpoints, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => PartitionedAnalysis.ReadAsync(file, budget, new JavaPartsReader(tools.Javac, tools.Java), checkpoints,
+            PartitionedAnalysis.ReportedUncompiled, said => { if (said.Contains(" parts, ", StringComparison.Ordinal)) stopping.Cancel(); }, null, stopping.Token));
+        var wentOn = await PartitionedAnalysis.ReadAsync(file, budget, new JavaPartsReader(tools.Javac, tools.Java), checkpoints, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
 
         Assert.True(wentOn.PartsFromBefore > 0);
         Assert.Equal(2, neverStopped.AcrossParts.FoundMore);

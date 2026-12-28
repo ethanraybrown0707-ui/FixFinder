@@ -31,9 +31,9 @@ public partial class MainWindow
         AnalysisMeasuresPanel.Visibility = Visibility.Visible;
         StagesExpander.Visibility = Visibility.Collapsed;
         AnalysisSpeedText.Text = "—";
-        AnalysisSpeedText.ToolTip = "Measured for a Java file read in parts. A file read whole is read at once.";
+        AnalysisSpeedText.ToolTip = "Measured for a file read in parts. A file read whole is read at once.";
         AnalysisTimeLeftText.Text = "—";
-        AnalysisTimeLeftText.ToolTip = "Worked out for a Java file read in parts, from the speed so far, once some of its lines are analysed.";
+        AnalysisTimeLeftText.ToolTip = "Worked out for a file read in parts, from the speed so far, once some of its lines are analysed.";
         AnalysisFoundText.Text = "0";
         ShowMeasuresNow();
 

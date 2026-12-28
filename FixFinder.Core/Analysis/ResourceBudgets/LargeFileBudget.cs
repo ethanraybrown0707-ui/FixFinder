@@ -74,7 +74,13 @@ public sealed class LargeFileBudget
     /// The size, in megabytes, from which a Java file is read in parts rather than whole: as large as a whole reading of it was
     /// measured to fit in half this computer's memory, and never more than <see cref="LocalFixes.SourceFile.LargestRead"/>.
     /// </summary>
-    public int ReadInPartsFromMB { get; set; } = DefaultReadInPartsFromMB();
+    public int ReadInPartsFromMB { get; set; } = DefaultReadInPartsFromMB(MeasuredMemoryPerJavaByte);
+
+    /// <summary>
+    /// The size, in megabytes, from which a Python file is read in parts rather than whole, worked out as
+    /// <see cref="ReadInPartsFromMB"/> is: Python's trees take more memory for each byte of code than Java's do.
+    /// </summary>
+    public int ReadPythonInPartsFromMB { get; set; } = DefaultReadInPartsFromMB(MeasuredMemoryPerPythonByte);
 
     /// <summary>How a file read in parts is paced; with <see cref="ResourceProfile.Custom"/>, by <see cref="PartsAtOnce"/> and <see cref="LinesPerPart"/>.</summary>
     public ResourceProfile Profile { get; set; } = ResourceProfile.Automatic;
@@ -109,7 +115,36 @@ public sealed class LargeFileBudget
     public const int MeasuredMemoryPerJavaByte = 873;
 
     /// <summary>
-    /// The memory Axiom's own process was measured to need reading a file one part at a time, in megabytes, for parts of
+    /// The most memory a whole check of a Python file was measured to hold for each byte of the file: 3,070 MB for a file of
+    /// 1,414,588 bytes - 40,360 lines of functions and classes of Python 3.13's own library, one after another - on 2026-12-28:
+    /// 2,275.7 bytes for each, taken as 2,276. The most of three: such files of 693,014 and 2,856,699 bytes held 894 MB and
+    /// 1,885 MB, 1,353 and 692 bytes for each. All with the Release build.
+    /// </summary>
+    public const int MeasuredMemoryPerPythonByte = 2_276;
+
+    /// <summary>
+    /// The memory Axiom's own process was measured to need reading a Python file one part at a time, in megabytes, for parts of
+    /// <see cref="DefaultLinesPerPart"/> lines: the most it held, 320 MB, within the least .NET heap limit it finished within,
+    /// 192 MB - it did not within 128 MB - reading 80,007 lines of functions and classes of Python 3.13's own library, with the
+    /// Release build on 2026-12-28.
+    /// </summary>
+    public const int MeasuredPythonFirstPartMB = 320;
+
+    /// <summary>
+    /// The memory Axiom's own process was measured to need for each Python part read at once past the first, in megabytes: the
+    /// same reading finished within a .NET heap limit of 384 MB four parts at a time, and not within 256 MB - (384 - 192) / 3 =
+    /// 64 MB a part. Those are the limits tried, not the least it could have finished within.
+    /// </summary>
+    public const int MeasuredMemoryPerPythonPartMB = 64;
+
+    /// <summary>
+    /// The memory one run of Python's own parser was measured to hold, in megabytes: at most 321 MB, reading the parts of that
+    /// file, one to a run, with Python 3.13 on 2026-12-28.
+    /// </summary>
+    public const int MeasuredPythonRunMB = 321;
+
+    /// <summary>
+    /// The memory Axiom's own process was measured to need reading a Java file one part at a time, in megabytes, for parts of
     /// <see cref="DefaultLinesPerPart"/> lines: the .NET heap limit it finished within, 320 MB - reading 1,001,140 lines of
     /// the billion-line file's workload classes (70 of them) in 143 s, on 2026-12-23; smaller limits were not tried at this part
     /// size - and the 67 MB it held besides its heap reading 2,502,850 lines with no limit (686 MB held, 619 MB of it heap).
@@ -118,7 +153,7 @@ public sealed class LargeFileBudget
     public const int MeasuredFirstPartMB = 320 + 67;
 
     /// <summary>
-    /// The memory Axiom's own process was measured to need for each part read at once past the first, in megabytes, for parts
+    /// The memory Axiom's own process was measured to need for each Java part read at once past the first, in megabytes, for parts
     /// of <see cref="DefaultLinesPerPart"/> lines. Reading 1,001,140 lines of the billion-line file's workload classes (70 of them)
     /// finished within .NET heap limits of 320 MB one part at a time, 640 MB four at a time and 1,024 MB eight at a time, on
     /// 2026-12-23, with Axiom's Debug build: (640 - 320) / 3 = 107 MB a part, the larger of the two steps - four to eight took
@@ -180,6 +215,10 @@ public sealed class LargeFileBudget
     [JsonIgnore]
     public long ReadInPartsFromBytes => ReadInPartsFromMB * 1024L * 1024;
 
+    /// <summary>The size from which a Python file is read in parts, in bytes.</summary>
+    [JsonIgnore]
+    public long ReadPythonInPartsFromBytes => ReadPythonInPartsFromMB * 1024L * 1024;
+
     /// <summary>Reads this computer's memory now - <see cref="MemoryNow.Read"/>, unless a test gives its own - for the plan and while the reading goes on.</summary>
     [JsonIgnore]
     public Func<MemoryNow> ReadMemory { get; set; } = MemoryNow.Read;
@@ -195,6 +234,7 @@ public sealed class LargeFileBudget
             MaxAnalysisMemoryMB = Within(MaxAnalysisMemoryMB, MemoryRange, defaults.MaxAnalysisMemoryMB),
             MaxSolverWork = MaxSolverWork >= SolverWorkRange.Least && MaxSolverWork <= SolverWorkRange.Most ? MaxSolverWork : defaults.MaxSolverWork,
             ReadInPartsFromMB = Within(ReadInPartsFromMB, ReadInPartsFromRange, defaults.ReadInPartsFromMB),
+            ReadPythonInPartsFromMB = Within(ReadPythonInPartsFromMB, ReadInPartsFromRange, defaults.ReadPythonInPartsFromMB),
             PartsAtOnce = Within(PartsAtOnce, PartsAtOnceRange, defaults.PartsAtOnce),
             LinesPerPart = Within(LinesPerPart, LinesPerPartRange, defaults.LinesPerPart),
             Profile = Enum.IsDefined(Profile) ? Profile : defaults.Profile,
@@ -206,37 +246,17 @@ public sealed class LargeFileBudget
     public static long HeadroomBytes(long totalBytes) => Math.Max(1024L * 1024 * 1024, totalBytes * 15 / 100);
 
     /// <summary>
-    /// The memory reading a file one part at a time was measured to take: Axiom's own process, and one run of Java's reader -
-    /// for parts of <see cref="DefaultLinesPerPart"/> lines.
-    /// </summary>
-    public static long FirstPartBytes => (MeasuredFirstPartMB + MeasuredJavaRunMB) * 1024L * 1024;
-
-    /// <summary>
-    /// The memory reading one more part at once was measured to take: Axiom's own share of it, and a quarter of a run of
-    /// Java's reader, which reads four parts at a time - for a part of <see cref="DefaultLinesPerPart"/> lines.
-    /// </summary>
-    public static long BytesPerPart => (MeasuredMemoryPerPartMB + MeasuredJavaRunMB / PartsPerJavaRun) * 1024L * 1024;
-
-    /// <summary>
-    /// The memory one more run of parts was measured to need: a run of Java's reader, and Axiom's own share of each of the
-    /// <paramref name="partsInTheRun"/> parts it reads - for parts of <see cref="DefaultLinesPerPart"/> lines.
-    /// </summary>
-    public static long BytesOneRunNeeds(int partsInTheRun) => (MeasuredJavaRunMB + (long)Math.Max(1, partsInTheRun) * MeasuredMemoryPerPartMB) * 1024L * 1024;
-
-    /// <summary>How many parts Java's reader reads in one run; as <see cref="Partitioning.PartitionedJavaAnalysis.PartsPerJavaRun"/>.</summary>
-    private const int PartsPerJavaRun = 4;
-
-    /// <summary>
     /// How to read a file in parts on this computer now, by <see cref="Profile"/>: the parts at once worked out from the
-    /// memory free at this moment and the processors, the lines in a part as chosen - and fewer only when not even one part
-    /// of them fits, which is said, as a part cut smaller can follow fewer calls between its methods.
+    /// memory free at this moment, what its language's parts were measured to take - Java's, when none is given - and the
+    /// processors, the lines in a part as chosen - and fewer only when not even one part of them fits, which is said, as a part
+    /// cut smaller can follow fewer calls between its methods.
     /// </summary>
-    public PartsPlan PlanNow() => PlanFor(ReadMemory(), Environment.ProcessorCount);
+    public PartsPlan PlanNow(PartsCost? cost = null) => PlanFor(ReadMemory(), Environment.ProcessorCount, cost);
 
     /// <summary>How to read a file in parts with the memory and processors given; see <see cref="PlanNow"/>.</summary>
-    public PartsPlan PlanFor(MemoryNow memory, int processors) => Plan(Profile, PartsAtOnce, LinesPerPart, memory, processors);
+    public PartsPlan PlanFor(MemoryNow memory, int processors, PartsCost? cost = null) => Plan(Profile, PartsAtOnce, LinesPerPart, memory, processors, cost ?? PartsCost.OfJava);
 
-    private static PartsPlan Plan(ResourceProfile profile, int chosenPartsAtOnce, int chosenLinesPerPart, MemoryNow memory, int processors)
+    private static PartsPlan Plan(ResourceProfile profile, int chosenPartsAtOnce, int chosenLinesPerPart, MemoryNow memory, int processors, PartsCost cost)
     {
         if (profile == ResourceProfile.Custom)
             return new PartsPlan(chosenPartsAtOnce, chosenLinesPerPart,
@@ -247,8 +267,8 @@ public sealed class LargeFileBudget
         var share = profile == ResourceProfile.Performance ? 0.75 : 0.5;
         var forPartsBytes = (long)(usableBytes * share);
         var byMemory = memory.TotalBytes <= 0 ? 1
-            : forPartsBytes < FirstPartBytes ? 0
-            : (int)Math.Min(1 + (forPartsBytes - FirstPartBytes) / BytesPerPart, PartsAtOnceRange.Most);
+            : forPartsBytes < cost.FirstPartBytes ? 0
+            : (int)Math.Min(1 + (forPartsBytes - cost.FirstPartBytes) / cost.BytesPerPart, PartsAtOnceRange.Most);
         var byProcessors = profile switch
         {
             ResourceProfile.Eco => 1,
@@ -279,13 +299,14 @@ public sealed class LargeFileBudget
     private static int Within(int value, (int Least, int Most) range, int otherwise) => value >= range.Least && value <= range.Most ? value : otherwise;
 
     /// <summary>
-    /// The largest Java file whose whole reading was measured to fit in half this computer's memory, in megabytes - 18 on a
-    /// computer of 32 GB, 2 on one of 4 GB - at least 1, and never past what Axiom reads whole.
+    /// The largest file whose whole reading was measured to fit in half this computer's memory, in megabytes, at the memory
+    /// its language takes for each byte - for Java 18 on a computer of 32 GB, 2 on one of 4 GB - at least 1, and never past what
+    /// Axiom reads whole.
     /// </summary>
-    private static int DefaultReadInPartsFromMB()
+    private static int DefaultReadInPartsFromMB(int memoryPerByte)
     {
         var installed = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
-        var fits = installed > 0 ? installed / 2 / MeasuredMemoryPerJavaByte / (1024 * 1024) : 2;
+        var fits = installed > 0 ? installed / 2 / memoryPerByte / (1024 * 1024) : 2;
         return (int)Math.Clamp(fits, ReadInPartsFromRange.Least, ReadInPartsFromRange.Most);
     }
 
@@ -293,7 +314,7 @@ public sealed class LargeFileBudget
     private static int DefaultPartsAtOnce()
     {
         var installed = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
-        return Plan(ResourceProfile.Automatic, 1, DefaultLinesPerPart, new MemoryNow(installed, installed), Environment.ProcessorCount).PartsAtOnce;
+        return Plan(ResourceProfile.Automatic, 1, DefaultLinesPerPart, new MemoryNow(installed, installed), Environment.ProcessorCount, PartsCost.OfJava).PartsAtOnce;
     }
 
     /// <summary>2048 MB, or half this computer's memory when that is less: a 2010 laptop with 2 GB is not asked for all of it.</summary>

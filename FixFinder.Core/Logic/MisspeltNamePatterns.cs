@@ -127,7 +127,10 @@ public static partial class MisspeltNamePatterns
                 $"giving {misspelt} a value makes {made}, and {meant} is left as it was",
                 LocalFix.ReplaceLine(id, $"Give the value to {meant}",
                     $"{meant} is the name the rest of the program reads, so giving it the value is what changes the result.",
-                    source.Path, index + 1, line[..nameGroup.Index] + meant + line[(nameGroup.Index + nameGroup.Length)..]));
+                    source.Path, index + 1, line[..nameGroup.Index] + meant + line[(nameGroup.Index + nameGroup.Length)..]))
+            {
+                NamedOnNoOtherLine = [misspelt],
+            };
         }
     }
 }

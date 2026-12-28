@@ -138,7 +138,10 @@ public static partial class PythonReviewPatterns
             LocalFix.Insert(id, "Call main at the end: if __name__ == \"__main__\": main()",
                 "Python runs a file from top to bottom, and a def only makes the function. Calling main at the end runs it; under " +
                 "if __name__ == \"__main__\": it runs when the file is the one run, and not when another file imports it.",
-                source.Path, source.Count + 1, ["", "", "if __name__ == \"__main__\":", "    main()"]));
+                source.Path, source.Count + 1, ["", "", "if __name__ == \"__main__\":", "    main()"]))
+        {
+            NamedOnNoOtherLine = ["main"],
+        };
     }
 
     private static LocalFix Replace(string id, string title, string explanation, SourceFile source, int line, string text) =>
@@ -240,7 +243,11 @@ public static partial class PythonReviewPatterns
                         $"changed collection. Assigning that result throws away the only name for it and leaves `{target}` holding None, so the " +
                         $"next line that uses `{target}` fails or prints None.",
                     File = source.Path, StartLine = i + 1, RemoveCount = 1, NewLines = corrected,
-                });
+                })
+            {
+                // A class with an append of its own may give back something else.
+                NamedOnNoOtherLine = method == "shuffle" ? [] : ["def " + method],
+            };
         }
     }
 
@@ -282,14 +289,18 @@ public static partial class PythonReviewPatterns
                 var after = code[(close + 1)..].TrimStart();
                 if (after.StartsWith(".format", StringComparison.Ordinal) || after.StartsWith('%')) continue;
 
-                if (Regex.Match(code, @"^\s*(?<name>[A-Za-z_]\w*)\s*=") is { Success: true } assigned && formatted.Contains(assigned.Groups["name"].Value)) continue;
+                var keptAs = Regex.Match(code, @"^\s*(?<name>[A-Za-z_]\w*)\s*=") is { Success: true } assigned ? assigned.Groups["name"].Value : null;
+                if (keptAs is not null && formatted.Contains(keptAs)) continue;
 
                 yield return new LogicFinding(id, i + 1,
                     $"the string {quote}{Shorten(text)}{quote} has `{{{names[0]}}}` in it but no `f` in front, so it prints the braces and the name instead of the value",
                     Replace(id, "Make it an f-string: put f before the quote",
                         $"Only an f-string fills in `{{...}}` with the value of what is inside. Without the `f`, `{{{names[0]}}}` is just text and is " +
                         "printed exactly as it is written.",
-                        source, i + 1, line[..prefixStart] + "f" + line[prefixStart..]));
+                        source, i + 1, line[..prefixStart] + "f" + line[prefixStart..]))
+                {
+                    NamedOnNoOtherLine = keptAs is null || IsTheFunctionsOwn(masked, i, keptAs) ? [] : [keptAs],
+                };
 
                 break;
             }
@@ -1033,7 +1044,10 @@ public static partial class PythonReviewPatterns
                                   "read. It is the usual way to loop in Python.",
                     File = source.Path, StartLine = header + 1, RemoveCount = end - header,
                     NewLines = [$"{loop.Groups["lead"].Value}for {item} in {collection}:", .. rewritten],
-                });
+                })
+            {
+                NamedOnNoOtherLine = IsTheFunctionsOwn(masked, header, index) ? [] : [index, item],
+            };
         }
     }
 
@@ -1057,7 +1071,10 @@ public static partial class PythonReviewPatterns
 
             yield return new LogicFinding(id, i + 1,
                 $"`{opened.Groups["name"].Value}` is opened and never closed, so what was written may not be saved and the file stays locked",
-                null);
+                null)
+            {
+                NamedOnNoOtherLine = IsTheFunctionsOwn(masked, i, opened.Groups["name"].Value) ? [] : [opened.Groups["name"].Value],
+            };
         }
     }
 

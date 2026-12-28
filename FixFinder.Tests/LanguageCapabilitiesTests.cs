@@ -67,8 +67,8 @@ public class LanguageCapabilitiesTests
     [Fact]
     public void EachCellIsTheAnswerOfTheStepItself()
     {
-        // Only a Java file is read in parts.
-        Assert.Equal(["Java"], LanguageCapabilities.Rows().Where(row => CellOf(row.Language, "Read in parts") != "no").Select(row => row.Language));
+        // Only a Python file and a Java one are read in parts.
+        Assert.Equal(["Python", "Java"], LanguageCapabilities.Rows().Where(row => CellOf(row.Language, "Read in parts") != "no").Select(row => row.Language));
         // The C follower reads C++'s files too, with C++'s own way of writing functions and types.
         Assert.Equal("yes", CellOf("C", "Missing value followed back"));
         Assert.Equal("yes", CellOf("C++", "Missing value followed back"));

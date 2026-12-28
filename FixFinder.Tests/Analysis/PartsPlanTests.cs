@@ -60,7 +60,7 @@ public sealed class PartsPlanTests : IDisposable
 
         // Half of what is free past the headroom: the first part, then one more for each further part's measured memory.
         var forParts = (memory.FreeBytes - LargeFileBudget.HeadroomBytes(memory.TotalBytes)) / 2;
-        var expected = forParts < LargeFileBudget.FirstPartBytes ? 1 : (int)(1 + (forParts - LargeFileBudget.FirstPartBytes) / LargeFileBudget.BytesPerPart);
+        var expected = forParts < PartsCost.OfJava.FirstPartBytes ? 1 : (int)(1 + (forParts - PartsCost.OfJava.FirstPartBytes) / PartsCost.OfJava.BytesPerPart);
         Assert.Equal(expected, plan.PartsAtOnce);
         Assert.True(plan.PartsAtOnce < 63);
         Assert.Contains("of free memory holds", plan.Why, StringComparison.Ordinal);

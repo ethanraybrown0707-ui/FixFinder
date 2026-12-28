@@ -15,7 +15,8 @@ public sealed record LogicFinding(string PatternId, int Line, string Message, Lo
     /// <summary>
     /// The names the finding is true of only because no other line of the file gives them anything - a set the file never adds
     /// to, and the functions handed it. A part of a file cannot show that: its finding is said only once the file's other
-    /// lines have been looked through for them. None for a finding that its own lines show.
+    /// lines have been looked through for them. A name written "def append" counts only where a line makes a function of it.
+    /// None for a finding that its own lines show.
     /// </summary>
     public IReadOnlyList<string> NamedOnNoOtherLine { get; init; } = [];
 }

@@ -44,7 +44,7 @@ public static class LanguageCapabilities
         new("Fix's effect", "what a fix changes in what the program does is worked out, by reading the file before and after it",
             language => Covered(language, FixDiffs.Supports)),
         new("Read in parts", "a file too large to read whole on the computer checking it is read in parts, every line of it",
-            language => Covered(language, PartitionedJavaAnalysis.CanReadInParts)),
+            language => Covered(language, PartitionedAnalysis.CanReadInParts)),
     ];
 
     /// <summary>Every language Axiom reads, each with its cells.</summary>

@@ -59,7 +59,7 @@
 
                         <TextBlock Text="Large files" Style="{StaticResource SettingName}" FontWeight="SemiBold" Margin="0,4,0,4"/>
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
-                                   Text="A file of 2 MB or more is read whole like any other. Its logic checks run a few at a time, each given a time of its own, and the report says which ran out of it and how many of its functions were followed. A Java file from the size below on - and any past 64 MB - is read in parts: every line of it, a part at a time, each cut between two members so no method is split, at the file's own line numbers, with what the parts cannot show said in the report."/>
+                                   Text="A file of 2 MB or more is read whole like any other. Its logic checks run a few at a time, each given a time of its own, and the report says which ran out of it and how many of its functions were followed. A Java or Python file from the sizes below on - and any past 64 MB - is read in parts: every line of it, a part at a time, each cut between two members or statements so no function is split, at the file's own line numbers, with what the parts cannot show said in the report."/>
 
                         <DockPanel Style="{StaticResource SettingRow}">
                             <ComboBox x:Name="LargeFileChecksAtOnceBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="LargeFileChecksAtOnceBox"
@@ -89,6 +89,12 @@
                             <ComboBox x:Name="ReadInPartsFromBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="ReadInPartsFromBox"
                                       AutomationProperties.Name="Size a Java file is read in parts from" SelectionChanged="LargeFileBudget_Changed"/>
                             <TextBlock Text="Read a Java file in parts from" Style="{StaticResource SettingName}"/>
+                        </DockPanel>
+
+                        <DockPanel Style="{StaticResource SettingRow}">
+                            <ComboBox x:Name="ReadPythonInPartsFromBox" Style="{StaticResource SettingChoice}" AutomationProperties.AutomationId="ReadPythonInPartsFromBox"
+                                      AutomationProperties.Name="Size a Python file is read in parts from" SelectionChanged="LargeFileBudget_Changed"/>
+                            <TextBlock Text="Read a Python file in parts from" Style="{StaticResource SettingName}"/>
                         </DockPanel>
 
                         <DockPanel Style="{StaticResource SettingRow}">

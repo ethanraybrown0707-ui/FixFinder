@@ -90,7 +90,7 @@ public partial class SettingsPage : UserControl
     /// <summary>The work following paths may do, counted as the solver counts it.</summary>
     private static readonly long[] SolverWorkChoices = [250_000, 1_000_000, 4_000_000, 16_000_000];
 
-    /// <summary>The sizes, in megabytes, a Java file can be read in parts from.</summary>
+    /// <summary>The sizes, in megabytes, a Java or Python file can be read in parts from.</summary>
     private static readonly int[] ReadInPartsFromChoices = [2, 4, 8, 16, 32, 64];
 
     /// <summary>How many parts can be read at once.</summary>
@@ -116,6 +116,7 @@ public partial class SettingsPage : UserControl
         Fill(LargeFileSolverWorkBox, SolverWorkChoices, budget.MaxSolverWork,
             work => work == Core.Analysis.Checks.PathFollowing.MostWorkPerProgram ? $"{work:N0} (the usual)" : work.ToString("N0"));
         Fill(ReadInPartsFromBox, ReadInPartsFromChoices, budget.ReadInPartsFromMB, megabytes => $"{megabytes} MB");
+        Fill(ReadPythonInPartsFromBox, ReadInPartsFromChoices, budget.ReadPythonInPartsFromMB, megabytes => $"{megabytes} MB");
         Fill(PartsAtOnceBox, PartsAtOnceChoices, budget.PartsAtOnce, count => count == 1 ? "One at a time" : $"{count} at once");
         Fill(LinesPerPartBox, LinesPerPartChoices, budget.LinesPerPart, lines => $"{lines:N0} lines");
 
@@ -150,9 +151,11 @@ public partial class SettingsPage : UserControl
         var defaults = Core.Analysis.ResourceBudgets.LargeFileBudget.Default;
         return $"On this computer the defaults are {defaults.MaxConcurrentUnits} at once, {TimeSaid(defaults.MostTimeEach)} each and {defaults.MaxAnalysisMemoryMB:N0} MB. " +
                "The work following paths may do is counted in constraints handed to the solver, not timed, so the same file gets the same report on a slow computer and a fast one. " +
-               $"A Java file is read in parts from {defaults.ReadInPartsFromMB} MB here - the largest whose whole reading was measured to fit in half this computer's memory. " +
+               $"A Java file is read in parts from {defaults.ReadInPartsFromMB} MB here and a Python one from {defaults.ReadPythonInPartsFromMB} MB - the largest of each whose whole reading " +
+               "was measured to fit in half this computer's memory. " +
                "Every pace reads every line with every check; they differ only in how many parts are read at once. " +
-               $"Read now, with the memory free at this moment, a file would be read {budget.PlanNow().Why}.";
+               $"Read now, with the memory free at this moment, a Java file would be read {budget.PlanNow().Why}, and a Python one " +
+               $"{budget.PlanNow(Core.Analysis.ResourceBudgets.PartsCost.OfPython).Why}.";
     }
 
     /// <summary>For the next analysis; one already running keeps the budget it started with.</summary>
@@ -164,6 +167,7 @@ public partial class SettingsPage : UserControl
             (LargeFileMemoryBox.SelectedItem as ComboBoxItem)?.Tag is not int megabytes ||
             (LargeFileSolverWorkBox.SelectedItem as ComboBoxItem)?.Tag is not long work ||
             (ReadInPartsFromBox.SelectedItem as ComboBoxItem)?.Tag is not int partsFrom ||
+            (ReadPythonInPartsFromBox.SelectedItem as ComboBoxItem)?.Tag is not int pythonPartsFrom ||
             (PartsAtOnceBox.SelectedItem as ComboBoxItem)?.Tag is not int partsAtOnce ||
             (LinesPerPartBox.SelectedItem as ComboBoxItem)?.Tag is not int linesPerPart ||
             (PaceBox.SelectedItem as ComboBoxItem)?.Tag is not Core.Analysis.ResourceBudgets.ResourceProfile pace) return;
@@ -171,7 +175,7 @@ public partial class SettingsPage : UserControl
         _preferences.LargeFiles = new Core.Analysis.ResourceBudgets.LargeFileBudget
         {
             MaxConcurrentUnits = atOnce, MaxUnitTimeSeconds = seconds, MaxAnalysisMemoryMB = megabytes, MaxSolverWork = work,
-            ReadInPartsFromMB = partsFrom, PartsAtOnce = partsAtOnce, LinesPerPart = linesPerPart, Profile = pace,
+            ReadInPartsFromMB = partsFrom, ReadPythonInPartsFromMB = pythonPartsFrom, PartsAtOnce = partsAtOnce, LinesPerPart = linesPerPart, Profile = pace,
         }.WithinRanges();
         ShowWhichPartsBoxesApply(pace);
         LargeFileBudgetSaidText.Text = LargeFileBudgetSaid(_preferences.LargeFiles);

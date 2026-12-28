@@ -90,7 +90,8 @@ public partial class MainWindow
             : $"{Environment.ProcessorCount} logical processors. Windows did not say how much memory this computer has.";
 
         var budget = _preferences.LargeFiles;
-        ResourcesPlanSaid.Text = $"A Java file read in parts now, at the {budget.Profile} pace chosen in Settings, would be read {budget.PlanNow().Why}.";
+        ResourcesPlanSaid.Text = $"A Java file read in parts now, at the {budget.Profile} pace chosen in Settings, would be read {budget.PlanNow().Why}; " +
+                                 $"a Python one, {budget.PlanNow(PartsCost.OfPython).Why}.";
     }
 
     /// <summary>The latest run of each benchmark dataset kept, with its recall and precision as measured.</summary>

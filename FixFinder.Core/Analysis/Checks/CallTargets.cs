@@ -131,13 +131,21 @@ public sealed class CallTargets(IrProgram program)
     }
 
     /// <summary>
-    /// The key of a Java method a call runs that is not in the program read but may be written elsewhere in its file - in
-    /// another part of a file read in parts: a method called by name or on this, or a class's method called on the class,
-    /// when that class in the program has no method of the name with as many parameters. Null for every other call, and
-    /// when the class has one, which the call runs or which makes the name an overload that is not told apart.
+    /// The key of a function a call runs that is not in the program read but may be written elsewhere in its file - in
+    /// another part of a file read in parts. In Java, a method called by name or on this, or a class's method called on the
+    /// class, when that class in the program has no method of the name with as many parameters; in Python, a function called
+    /// by a name the program binds nowhere. Null for every other call, and when the class has such a method, which the call
+    /// runs or which makes the name an overload that is not told apart.
     /// </summary>
     public string? ElsewhereKey(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
     {
+        // Code outside every function runs in order, before a function in a later part is there to call.
+        if (IsPython)
+            return call.Callee is Name { Identifier: var called } && caller.Name != IrFunction.ModuleBody && !callerLocals.Contains(called) &&
+                   !_nested[$"{caller.FullName}/{called}"].Any() && !Around(caller, called).Bound && Python.BindsNowhere(called, caller)
+                ? MethodsElsewhere.KeyOf("", called, 0)
+                : null;
+
         if (program.Language != SourceLanguage.Java) return null;
         var arguments = call.Arguments.Count;
 
@@ -156,6 +164,18 @@ public sealed class CallTargets(IrProgram program)
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// The key a function of the program is called by from the other parts of a file read in parts: a static method's, by its
+    /// class, name and number of parameters; in Python, that of a function written in the file itself, when its name stands
+    /// for it. Null for any other, as what a call to one runs is not known from the call.
+    /// </summary>
+    public string? KeyFromOtherParts(IrFunction function)
+    {
+        if (function.EnclosedBy is not (null or IrFunction.ModuleBody)) return null;
+        if (IsPython) return function.Owner is null && function.Name != IrFunction.ModuleBody && Python.IsWhatItsNameRuns(function) ? MethodsElsewhere.KeyOf("", function.Name, 0) : null;
+        return function is { IsStatic: true, Owner: { } owner } ? MethodsElsewhere.KeyOf(owner, function.Name, function.Parameters.Count) : null;
     }
 
     private string? KeyUnlessHeldHere(string owner, string method, int arguments) =>
@@ -223,8 +243,8 @@ public sealed class CallTargets(IrProgram program)
         if (Single(_classes[owner]) is not { } type) return null;
 
         var named = type.Methods.Where(m => m.Name == name).ToList();
-        if (IsPython) return Single(named) is { } method ? new CallTarget(method, bound && !method.IsStatic) : null;
         if (program.MayRunAMethodNotHeld?.Invoke(MethodsElsewhere.KeyOf(owner, name, arguments)) == true) return null;
+        if (IsPython) return Single(named) is { } method ? new CallTarget(method, bound && !method.IsStatic) : null;
 
         return Single(named.Where(m => m.Parameters.Count == arguments)) is { } overload ? new CallTarget(overload, false) : null;
     }

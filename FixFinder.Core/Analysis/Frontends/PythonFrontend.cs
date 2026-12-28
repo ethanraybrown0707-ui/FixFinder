@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using FixFinder.Core.Analysis.Ir;
+using FixFinder.Core.Analysis.Partitioning;
+using FixFinder.Core.Analysis.Profiling;
 using FixFinder.Core.Execution;
 
 namespace FixFinder.Core.Analysis.Frontends;
@@ -15,6 +17,50 @@ public static class PythonFrontend
 
     public static async Task<IrProgram> ReadAsync(IReadOnlyList<string> files, string interpreter, CancellationToken cancellationToken = default)
     {
+        IrProgram? program = null;
+        var why = await ParseAsync(files, interpreter, "", async output =>
+        {
+            using var document = await ReaderRuns.ReadJsonAsync(output, cancellationToken);
+            program = Read(document.RootElement);
+        }, StageClock.None, "", null, cancellationToken);
+        return program ?? Unread(files, why ?? "");
+    }
+
+    /// <summary>
+    /// Reads parts of a file too large to read whole, each into a program of its own, its lines given the numbers they have in
+    /// the file by <paramref name="partOf"/>. Each part is said with the problem, if any, that kept it from being read: Python
+    /// could not run, or the part could not be parsed - by the name of Python's own error for it.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<string, IrProgram>> ReadPartsAsync(IReadOnlyList<string> partFiles, string interpreter,
+        Func<string, (string File, Func<int, int, int> FileLineOf)> partOf, StageClock stages, string partNumbers, CancellationToken cancellationToken = default)
+    {
+        var programs = new Dictionary<string, IrProgram>(StringComparer.OrdinalIgnoreCase);
+        var why = await ParseAsync(partFiles, interpreter, " a-line-each", async output =>
+        {
+            using (stages.Time(PartitionedAnalysis.Stages.IntoAxiomsForm, PartitionedAnalysis.Stages.ReadingInParts, partNumbers))
+            {
+                await ReaderRuns.ReadEachLineAsync(output, entry =>
+                {
+                    var path = Path.GetFullPath(entry.GetProperty("path").GetString() ?? "");
+                    var (file, fileLineOf) = partOf(path);
+                    var (functions, classes, problems) = ReadEntry(entry, file, fileLineOf);
+                    programs[path] = ProgramStops.Lower(new IrProgram(SourceLanguage.Python, [file], classes, functions, problems));
+                }, cancellationToken);
+            }
+        }, stages, PartitionedAnalysis.Stages.PythonsParser, partNumbers, cancellationToken);
+
+        if (why is not null)
+            foreach (var part in partFiles) programs[Path.GetFullPath(part)] = Unread([partOf(part).File], why);
+        return programs;
+    }
+
+    /// <summary>
+    /// Runs Python's parser over the files and hands what it wrote to <paramref name="readOutput"/>; returns why it wrote
+    /// nothing, or null when it did. The run is timed as <paramref name="stage"/>, unless that is empty.
+    /// </summary>
+    private static async Task<string?> ParseAsync(IReadOnlyList<string> files, string interpreter, string options, Func<string, Task> readOutput,
+        StageClock stages, string stage, string? detail, CancellationToken cancellationToken)
+    {
         var folder = Path.Combine(Path.GetTempPath(), "FixFinder-analysis");
         var id = Guid.NewGuid().ToString("N");
         var script = Path.Combine(folder, $"ast-{id}.py");
@@ -28,19 +74,23 @@ public static class PythonFrontend
             await File.WriteAllLinesAsync(listing, files, new UTF8Encoding(false), cancellationToken);
 
             var allowed = ReaderRuns.TimeFor(files, ShortestParseTime);
-            var run = await new TargetRunner().RunAsync(new TargetSpec
+            TargetRunResult run;
+            using (stages.Time(stage, PartitionedAnalysis.Stages.ReadingInParts, detail))
             {
-                ExecutablePath = interpreter,
-                Arguments = $"-X utf8 \"{script}\" \"{output}\" \"{listing}\"",
-                WorkingDirectory = Path.GetDirectoryName(files[0]) ?? folder,
-                Timeout = allowed,
-            }, cancellationToken);
+                run = await new TargetRunner().RunAsync(new TargetSpec
+                {
+                    ExecutablePath = interpreter,
+                    Arguments = $"-X utf8 \"{script}\" \"{output}\" \"{listing}\"{options}",
+                    WorkingDirectory = Path.GetDirectoryName(files[0]) ?? folder,
+                    Timeout = allowed,
+                }, cancellationToken);
+            }
 
-            if (!File.Exists(output))
-                return Unread(files, ReaderRuns.WhyNothingWritten("Python could not read the program", run, allowed));
+            // The output is opened before the first file is read: one that ran to its end wrote every file's entry.
+            if (!File.Exists(output) || run.ExitCode != 0) return ReaderRuns.WhyNothingWritten("Python could not read the program", run, allowed);
 
-            using var document = await ReaderRuns.ReadJsonAsync(output, cancellationToken);
-            return Read(document.RootElement);
+            await readOutput(output);
+            return null;
         }
         finally
         {
@@ -61,21 +111,24 @@ public static class PythonFrontend
         {
             var path = entry.GetProperty("path").GetString() ?? "";
             files.Add(path);
-
-            if (entry.TryGetProperty("problem", out var problem))
-            {
-                problems.Add($"{Path.GetFileName(path)}: {problem.GetString()}");
-                continue;
-            }
-
-            var reader = new PythonAstReader(path);
-            var (moduleFunctions, moduleClasses) = reader.ReadModule(entry.GetProperty("tree"));
-            functions.AddRange(moduleFunctions);
-            classes.AddRange(moduleClasses);
-            problems.AddRange(reader.Problems);
+            var (fileFunctions, fileClasses, fileProblems) = ReadEntry(entry, path, null);
+            functions.AddRange(fileFunctions);
+            classes.AddRange(fileClasses);
+            problems.AddRange(fileProblems);
         }
 
         return ProgramStops.Lower(new IrProgram(SourceLanguage.Python, files, classes, functions, problems));
+    }
+
+    /// <summary>One file's entry of what Python's parser wrote: its functions and classes, or the problem that kept it from being read.</summary>
+    private static (IReadOnlyList<IrFunction> Functions, IReadOnlyList<IrClass> Classes, IReadOnlyList<string> Problems) ReadEntry(
+        JsonElement entry, string file, Func<int, int, int>? fileLineOf)
+    {
+        if (entry.TryGetProperty("problem", out var problem)) return ([], [], [$"{Path.GetFileName(file)}: {problem.GetString()}"]);
+
+        var reader = new PythonAstReader(file, fileLineOf);
+        var (functions, classes) = reader.ReadModule(entry.GetProperty("tree"));
+        return (functions, classes, reader.Problems);
     }
 
     private static IrProgram Unread(IReadOnlyList<string> files, string problem) =>

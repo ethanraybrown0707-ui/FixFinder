@@ -1879,8 +1879,8 @@ where it is at a turn of the mouse wheel, a click or any other key.
 - **Dashboard** says where the programs stand: the average health, the issues and the recommended actions over the
   last analysis of each program in the history, and how many programs have been analysed; the latest analysis - its
   program, when it was made, its errors, warnings and suggestions and its health - with **Open its findings**; this
-  computer - its logical processors, its memory and how much of it is free now, and how a Java file read in parts would
-  be read now at the pace chosen in **Settings**; and the accuracy measured - the latest benchmark run of each dataset on
+  computer - its logical processors, its memory and how much of it is free now, and how a Java or a Python file read
+  in parts would be read now at the pace chosen in **Settings**; and the accuracy measured - the latest benchmark run of each dataset on
   this computer, with its recall, its precision, its time and its date. A number the history did not keep - one from a
   check made before this version - shows as **—**, and its note says why.
 - **Analyse** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
@@ -3747,7 +3747,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 
 | Language | Built and run | Axiom's own form | Shown by running | Missing value followed back | What if nothing | Fix's effect | Read in parts |
 |---|---|---|---|---|---|---|---|
-| Python | yes | yes | .py | yes | yes | .py | no |
+| Python | yes | yes | .py | yes | yes | .py | .py |
 | Java | yes | yes | yes | yes | yes | yes | yes |
 | C | yes | yes | no | yes | yes | yes | no |
 | C++ | yes | .cpp, .cc, .cxx | no | yes | yes | .cpp, .cc | no |
@@ -3809,9 +3809,9 @@ Some limits are part of how Axiom works:
   is built as its Makefile or CMakeLists.txt builds it; without one, it is built with the other source files beside it
   only when its folder holds no more than 200 files and exactly one of them has a `main`, and otherwise on its own.
 - **Size.** A file is read whole up to 64 MB, over a million lines of code; from 2 MB each of its logic checks has a
-  time of its own, and the report names any that ran out of it. A Java file too large to read whole on the computer
-  it is checked on is read in parts instead, every line of it, and one larger than 64 MB is not built or run. A file
-  of another language larger than 64 MB is still built and run, but the logic checks do not read it and no fix is
+  time of its own, and the report names any that ran out of it. A Java or Python file too large to read whole on
+  the computer it is checked on is read in parts instead, every line of it; a Java one larger than 64 MB is not built or
+  run, and a Python one still is run. A file of another language larger than 64 MB is still built and run, but the logic checks do not read it and no fix is
   worked out in it, and a note says so. There is no limit on lines: what each size holds, how long checks of up to
   100,000 lines took, and how a file of 2.5 million lines read in parts went, is under How big a program can be, below.
 - **Build files.** A Makefile or CMakeLists.txt is read, never run, so what it would only know by running something -
@@ -3953,8 +3953,8 @@ changes - waits until the check's own reading has finished and then takes turns,
 Axiom: on the 150,000-line Java benchmark, those readings held 7.6 GB at once beside the check's own. Every reading
 still happens, only later.
 
-A Java file too large to read whole on the computer is read in parts, as *Reading a Java file in parts* says, below. A
-file of another language larger than 64 MB is still built and run, but the logic checks do not read it and no fix is
+A Java or Python file too large to read whole on the computer is read in parts, as *Reading a file in parts* says, below.
+A file of another language larger than 64 MB is still built and run, but the logic checks do not read it and no fix is
 worked out in it, and a note says so.
 
 Beyond that, a check reads the code of at most 200 of a program's files. A fix is tried in a copy of the program's
@@ -3982,12 +3982,16 @@ timed.
 A C# program is built with `dotnet build` before it runs, which took 6 seconds of the 100-line program's check. Telling
 Axiom what the program should print adds a run for each change the search for a fix tries.
 
-### Reading a Java file in parts
+### Reading a file in parts
 
-A Java file is read in parts when a whole reading of it would not fit in half the computer's memory, as measured: a whole
-check of the 3,402,076-byte file of 150 seeded mistakes in `benchmarks/java-mega-150k` held 2,831 MB, 873 bytes of memory
-for each byte of the file. That puts the line at 18 MB on a computer of 32 GB and 2 MB on one of 4 GB, never above 64 MB,
-and it can be chosen in Settings.
+A Java or Python file is read in parts when a whole reading of it would not fit in half the computer's memory, as
+measured: a whole check of the 3,402,076-byte Java file of 150 seeded mistakes in `benchmarks/java-mega-150k` held 2,831
+MB, 873 bytes of memory for each byte of the file. That puts the line at 18 MB on a computer of 32 GB and 2 MB on one of 4
+GB, never above 64 MB. A whole check of 1,414,588 bytes of Python - functions and classes of Python 3.13's own library,
+one after another - held 3,070 MB, 2,276 bytes for each byte, which puts Python's line at 7 MB on a computer of 32 GB and
+1 MB on one of 4 GB; files of 693,014 and 2,856,699 bytes made the same way held less for each byte, 1,353 and 692. Both
+lines can be chosen in Settings. What follows is how a Java file is read; *A Python file in parts*, below, says what is
+different for Python.
 
 The file is read once to find where to cut it - always between two members of a class, so no method is split, at about
 20,000 lines a part and never more than 4 MB of code - and to outline its classes and their fields. Then each part is
@@ -4060,6 +4064,36 @@ known of the names the line uses. The 150,000-line file of `benchmarks/java-mega
 20,000 lines on 2026-12-26: the same 61 findings in the same order, every part of each the same but the file's path,
 in 104 seconds whole and 28 seconds in parts.
 
+#### A Python file in parts
+
+A Python file is cut between two statements written directly in the file, or directly in a class - never inside a
+function, a block, a bracket or a text, before an `else`, `except` or `finally`, or between a decorator and what it
+decorates. A part is written with lines of the file round it, each as the file has it: the imports the file makes, and,
+for a part that starts inside a class, the class's statement and the lines that give its names their values. Each part is
+read by a run of its own of the program's Python, by every check a small file is read by. One of Axiom's own tests cuts
+every file of the library of the Python it runs with this way, and holds each cut to the statements Python's own `ast`
+module says the file has; another holds the logic checks to saying nothing of a part that they do not say of the whole
+file.
+
+A call to a function written in another part is followed as Java's static methods are, but by the function's name alone,
+as Python tells functions apart: a function is followed only when the file gives its name to nothing else - no second
+`def`, assignment, import or loop - and imports no module's every name with `*`. What rests on no line of the file doing
+something - a `main` never called, a name that nothing else spells - is held until every part has been read, as Java's
+is, and left out when a line of another part has the name. A finding's change is compiled in a copy of the part it is in,
+which a Python part can be alone, whatever the file's size, and the finding says of which lines it was a copy. A mistake
+in how the file is written stops Python's reading of its part, not of the others.
+
+Measured on 2026-12-28 with the Release build, on 80,007 lines (2,856,699 bytes) of functions and classes of Python
+3.13's own library, one after another: read whole, 419 seconds, 308 of them compiling 237 changes in copies of the whole
+file; in 4 parts of 20,000 lines, one at a time, 74 seconds. 433 findings are the same. 47 are made only of the whole file: 35
+calls judged by a function written in another part, 10 functions written twice, which the report says are not looked for
+across parts, a `main` never called and a result most other places check for `None`. 6 are made only in parts, each a
+variable that hides one of Python's own functions, which a check says once of what it reads: of the file, or of a part.
+Comparing the two showed 13 more made of the whole file that were wrong - a name in one function taken for the same name
+in another - and the checks that made them were corrected; the figures here are from after that.
+
+#### How many parts at once
+
 How many parts are read at once is the pace chosen in Settings:
 
 | Pace | Parts at once |
@@ -4073,7 +4107,9 @@ How many parts are read at once is the pace chosen in Settings:
 What a part needs was measured with Axiom's Debug build, for parts of 20,000 lines of the billion-line file's workload
 classes. One part at a time: 387 MB for Axiom - it finished within a .NET heap limit of 320 MB, and held 67 MB besides
 its heap - and 331 MB for a run of Java's parser, which reads four parts at a time. Each part at once past the first:
-107 MB for Axiom, and a quarter of a parser run. When not even one part of the chosen size fits in the memory free, the
+107 MB for Axiom, and a quarter of a parser run. For Python, with the Release build and that library's functions: one part
+at a time, 320 MB for Axiom, held within the least .NET heap limit it finished within, 192 MB, and 321 MB for a run of
+Python's parser, which reads one part; each part at once past the first, 64 MB for Axiom, and a parser run. When not even one part of the chosen size fits in the memory free, the
 parts are cut to a quarter of the lines, and the report says so, as a smaller part follows fewer of the calls between
 its methods.
 

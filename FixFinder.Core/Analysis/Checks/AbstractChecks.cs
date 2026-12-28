@@ -32,7 +32,7 @@ public static partial class AbstractChecks
     /// checked against too; read from the program when not given.
     /// </param>
     /// <param name="elsewhere">
-    /// For a program that is a part of a file read in parts, the static methods written in its other parts: what the part's
+    /// For a program that is a part of a file read in parts, the functions written in its other parts: what the part's
     /// own give back is offered to them, the calls to theirs are asked for, and what theirs give back is used where known.
     /// </param>
     public static IReadOnlyList<AnalysisFinding> Run(IrProgram program, SourceText source, AnalysisCache? cache = null, PathFollowing? following = null,
@@ -100,15 +100,14 @@ public static partial class AbstractChecks
             if (!changed) break;
         }
 
-        // What each static method gives back, offered to the other parts of a file read in parts when it says more than the
-        // method's declared type does - which a call to code not read is taken to give anyway.
+        // What each function a call names plainly gives back, offered to the other parts of a file read in parts when it says
+        // more than the function's declared type does - which a call to code not read is taken to give anyway.
         if (elsewhere?.Offered is { } offer)
         {
             foreach (var (function, evaluator, _) in functions)
             {
-                if (function is not { IsStatic: true, Owner: { } owner } || function.EnclosedBy is not (null or IrFunction.ModuleBody)) continue;
                 if (!summaries.TryGetValue(function, out var gives) || gives == evaluator.FromType(function.ReturnType)) continue;
-                offer(MethodsElsewhere.KeyOf(owner, function.Name, function.Parameters.Count), gives);
+                if (targets.KeyFromOtherParts(function) is { } key) offer(key, gives);
             }
         }
 

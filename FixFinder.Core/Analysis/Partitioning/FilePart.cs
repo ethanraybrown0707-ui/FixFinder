@@ -4,80 +4,65 @@ using System.Text.RegularExpressions;
 namespace FixFinder.Core.Analysis.Partitioning;
 
 /// <summary>
-/// A part of a file too large to read whole, cut between two members of a class so no method is ever split: its own lines,
-/// exactly as the file has them, and - for every part but the file's first - one line before them, written by Axiom, that
-/// declares the classes they belong to, and a closing brace after them for each class that goes on past the part.
+/// A part of a file too large to read whole, cut between two members of a class or two statements of the file so no method or
+/// function is ever split: its own lines, exactly as the file has them, and the lines Axiom writes round them for its
+/// language's parser to read it as code of the file - the file's imports, and the classes its lines belong to.
 /// </summary>
 /// <param name="Number">Which part it is, from 1, in the order the file holds them.</param>
 /// <param name="File">The file it is a part of, in full.</param>
 /// <param name="FirstLine">The file's line number of the part's first own line.</param>
 /// <param name="OwnLines">The part's own lines, as the file has them.</param>
-/// <param name="Header">The line Axiom puts before them - the file's package and imports, and each class open where the part starts - or null for a part that starts with the file's first line.</param>
-/// <param name="HeaderPlaces">Where each piece of the header starts on it, and the file's line that piece is written on: the imports, each class's declaration, each field's.</param>
-/// <param name="Closers">How many classes are still open where the part ends: Axiom closes each with a brace of its own after the part's lines.</param>
-public sealed partial record FilePart(int Number, string File, int FirstLine, IReadOnlyList<string> OwnLines, string? Header, IReadOnlyList<HeaderPlace> HeaderPlaces, int Closers)
+/// <param name="Header">The lines Axiom writes before them: the file's imports, and each class open where the part starts.</param>
+/// <param name="Footer">The lines Axiom writes after them: a brace for each Java class still open where the part ends; the imports a Python file makes past it.</param>
+public sealed partial record FilePart(int Number, string File, int FirstLine, IReadOnlyList<string> OwnLines, IReadOnlyList<WrittenLine> Header, IReadOnlyList<WrittenLine> Footer)
 {
     /// <summary>The file's line number of the part's last own line.</summary>
     public int LastLine => FirstLine + OwnLines.Count - 1;
 
-    /// <summary>The lines written to the part's own file: the header when there is one, the own lines, and a closing brace for each class left open.</summary>
-    public IReadOnlyList<string> Written()
-    {
-        var written = new List<string>(OwnLines.Count + 1 + Closers);
-        if (Header is not null) written.Add(Header);
-        written.AddRange(OwnLines);
-        for (var closer = 0; closer < Closers; closer++) written.Add("}");
-        return written;
-    }
-
-    /// <summary>How many lines Axiom wrote before the own lines: 1 for a header, 0 for none.</summary>
-    public int HeaderCount => Header is null ? 0 : 1;
+    /// <summary>The lines written to the part's own file: the header, the own lines and the footer.</summary>
+    public IReadOnlyList<string> Written() => [.. Header.Select(line => line.Text), .. OwnLines, .. Footer.Select(line => line.Text)];
 
     /// <summary>
-    /// The file's line a line of the part's own file stands for: an own line's number in the file; for the header, the line
-    /// the piece of it at <paramref name="column"/> is written on in the file - a field's declaration, a class's - or the
-    /// innermost class's declaration when no column is known; and the line after the part's last for a closing brace Axiom
-    /// added. Only an own line is in the part, so nothing found on another is kept as found in it.
+    /// The file's line a line of the part's own file stands for: an own line's number in the file; for one Axiom wrote, the
+    /// line the piece of it at <paramref name="column"/> is written on in the file - a field's declaration, a class's - or the
+    /// innermost class's declaration when no column is known; and the line after the part's last for one the file does not
+    /// have. Only an own line is in the part, so nothing found on another is kept as found in it.
     /// </summary>
     public int FileLineOf(int partLine, int column = 0)
     {
-        if (Header is not null && partLine == 1) return HeaderLineAt(column);
-        var ownIndex = partLine - 1 - HeaderCount;
-        if (ownIndex >= OwnLines.Count) return LastLine + 1;
-        return FirstLine + Math.Max(ownIndex, 0);
+        if (WrittenAt(partLine) is { } written)
+            return written.FileLineAt(column) ?? (partLine <= Header.Count ? Math.Max(FirstLine - 1, 1) : LastLine + 1);
+        return FirstLine + Math.Clamp(partLine - 1 - Header.Count, 0, OwnLines.Count);
     }
 
-    /// <summary>The file's line the piece of the header at a column (from 1) is written on; the innermost class's for no column.</summary>
-    private int HeaderLineAt(int column)
-    {
-        if (HeaderPlaces.Count == 0) return Math.Max(FirstLine - 1, 1);
-        if (column <= 0) return HeaderPlaces.LastOrDefault(place => place.IsClass)?.FileLine ?? HeaderPlaces[^1].FileLine;
-        var line = HeaderPlaces[0].FileLine;
-        foreach (var place in HeaderPlaces)
-        {
-            if (place.Column > column) break;
-            line = place.FileLine;
-        }
+    /// <summary>The line of the part's own file one of the part's own lines is written on, by its number in the file.</summary>
+    public int WrittenLineOf(int ownFileLine) => ownFileLine - FirstLine + 1 + Header.Count;
 
-        return line;
+    /// <summary>The line Axiom wrote at a line of the part's own file, or null when that is one of the part's own, or none.</summary>
+    private WrittenLine? WrittenAt(int partLine)
+    {
+        if (partLine >= 1 && partLine <= Header.Count) return Header[partLine - 1];
+        var inFooter = partLine - 1 - Header.Count - OwnLines.Count;
+        return inFooter >= 0 && inFooter < Footer.Count ? Footer[inFooter] : null;
     }
 
     /// <summary>
-    /// The lines of the file outside the part whose fields the header declares that hold any of the names, each with whether
-    /// the header has an initialiser for it, so that it is known when one on the line itself was left out as too long.
+    /// The lines of the file outside the part whose fields and imports Axiom wrote round it that hold any of the names, each
+    /// with whether the part was given all of the line, so that it is known when an initialiser on it was left out as too long.
     /// </summary>
     public IReadOnlyDictionary<int, bool> DeclaringLines(IReadOnlyList<string> names)
     {
         var declaring = new Dictionary<int, bool>();
-        if (Header is not { } header) return declaring;
-
-        for (var index = 0; index < HeaderPlaces.Count; index++)
+        foreach (var written in Header.Concat(Footer))
         {
-            if (HeaderPlaces[index].IsClass) continue;
-            var from = HeaderPlaces[index].Column - 1;
-            var piece = header[from..(index + 1 < HeaderPlaces.Count ? HeaderPlaces[index + 1].Column - 1 : header.Length)];
-            if (names.Any(name => Regex.IsMatch(piece, $@"(?<![\w$]){Regex.Escape(name)}(?![\w$])")))
-                declaring[HeaderPlaces[index].FileLine] = piece.Contains('=');
+            for (var index = 0; index < written.Places.Count; index++)
+            {
+                if (written.Places[index].IsClass) continue;
+                var from = written.Places[index].Column - 1;
+                var piece = written.Text[from..(index + 1 < written.Places.Count ? written.Places[index + 1].Column - 1 : written.Text.Length)];
+                if (names.Any(name => Regex.IsMatch(piece, $@"(?<![\w$]){Regex.Escape(name)}(?![\w$])")))
+                    declaring[written.Places[index].FileLine] = written.AsTheFileHasIt || piece.Contains('=');
+            }
         }
 
         return declaring;
@@ -91,8 +76,8 @@ public sealed partial record FilePart(int Number, string File, int FirstLine, IR
 
     /// <summary>
     /// A text a check wrote about the part, with every line it names given its number in the file: "line 12", "Line 12",
-    /// "lines 12 and 14", "lines 12 to 20". Null when it names a line Axiom wrote - the header or the closing brace - which
-    /// has no number of its own in the file.
+    /// "lines 12 and 14", "lines 12 to 20". Null when it names a line Axiom wrote that the file does not have as it is written -
+    /// several of its lines joined in one, or a closing brace - which has no number of its own there.
     /// </summary>
     public string? Renumbered(string text)
     {
@@ -103,7 +88,7 @@ public sealed partial record FilePart(int Number, string File, int FirstLine, IR
             {
                 if (!int.TryParse(number.Value, out var partLine)) return number.Value;
                 var fileLine = FileLineOf(partLine);
-                if (!Holds(fileLine)) namesAWrittenLine = true;
+                if (!Holds(fileLine) && WrittenAt(partLine) is not { AsTheFileHasIt: true }) namesAWrittenLine = true;
                 return fileLine.ToString(System.Globalization.CultureInfo.InvariantCulture);
             });
             return reference.Groups["word"].Value + numbers;
@@ -121,10 +106,6 @@ public sealed partial record FilePart(int Number, string File, int FirstLine, IR
     [GeneratedRegex(@"\d+")]
     private static partial Regex WholeNumber();
 }
-
-/// <summary>Where a piece of a part's header starts on it, from column 1, and the file's line that piece is written on.</summary>
-/// <param name="IsClass">Whether the piece is a class's declaration, rather than the imports or a field.</param>
-public sealed record HeaderPlace(int Column, int FileLine, bool IsClass);
 
 /// <summary>
 /// A file's lines as far as a part holds them, by their line numbers in the file: a line of the part gives its text, any

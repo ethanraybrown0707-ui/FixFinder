@@ -109,8 +109,8 @@ public partial class HelpPage : UserControl
             "time, and a check still reading when its time runs out is named in the report as not having finished. The values are followed through " +
             "the functions that hold a possible mistake first, and the report says how many of those were followed before the work allowed ran out. " +
             "How many checks run at once, the time each is given, the memory they share and the work allowed are set in Settings, under Large files. " +
-            "A Java file from the size set there - and any past " + $"{FixFinder.Core.LocalFixes.SourceFile.LargestRead / 1048576} MB - is read in parts: " +
-            "every line of it, a part at a time, each cut between two members so no method is split, with each finding at the file's own line, and " +
+            "A Java or Python file from the size set there for it - and any past " + $"{FixFinder.Core.LocalFixes.SourceFile.LargestRead / 1048576} MB - is read in parts: " +
+            "every line of it, a part at a time, each cut between two members or statements so no function is split, with each finding at the file's own line, and " +
             "the report says what reading in parts cannot show. How many parts are read at once follows the pace chosen in Settings and the memory " +
             "free when the reading starts, and the report says which. A file in another language past that size is still built and run, but the " +
             "logic checks do not read it, and a note says so."),
