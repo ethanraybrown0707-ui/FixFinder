@@ -10,8 +10,8 @@ namespace FixFinder.Tests;
 /// What the analyses predicted of a JavaScript function, tried for real: the function is called with the witness's values
 /// from the end of a copy of its file that keeps only the file's definitions, and only a run that stops with a TypeError
 /// on the predicted line makes the finding certain. The program's own top-level code never runs; its constants and
-/// requires do. A method, a function kept in a constant and an ES module are not run, and their findings stay as they
-/// were. The words each certain finding carries are those the runs here gave.
+/// requires do, and an ES module's imports. A method and a function kept in a constant are not run, and their findings stay
+/// as they were. The words each certain finding carries are those the runs here gave.
 /// </summary>
 public class JavaScriptConfirmationTests : IDisposable
 {
@@ -99,17 +99,38 @@ public class JavaScriptConfirmationTests : IDisposable
         Assert.All(both, finding => Assert.Null(finding.Confirmation));
     }
 
-    [Fact]
-    public async Task AnESModuleIsNotRun()
+    /// <summary>
+    /// An ES module is loaded under its own address with the copy in its place, by a Node.js that can give one, its imports
+    /// finding the files beside it; its list of exports, which names what was left out, is left out too.
+    /// </summary>
+    [Theory]
+    [InlineData("greet.js")]
+    [InlineData("greet.mjs")]
+    public async Task AnESModuleIsRunWithItsImports(string name)
     {
+        if (await NodeCanGiveAModulesCode() is false) return;
+
         const string code =
-            "import { readFileSync } from \"fs\";\n\nfunction greet(person) {\n    if (person === null) {\n        console.log(\"nobody\");\n" +
-            "    }\n    return \"hello \" + person.name;\n}\n\nconsole.log(greet({ name: \"sam\" }), readFileSync.name);\n";
-        if (await Tried(("greet.js", code)) is not { } findings) return;
+            "import { title } from \"./words.mjs\";\n\nexport function greet(person) {\n    if (person === null) {\n        console.log(\"nobody\");\n" +
+            "    }\n    return \"hello \" + title(person.name);\n}\n\nconst said = greet({ name: \"sam\" });\nwhile (said) { console.log(said); }\nexport {\n  said,\n};\n";
+        const string words = "export const title = (word) => word.charAt(0).toUpperCase() + word.slice(1);\n";
+        if (await Tried((name, code), ("words.mjs", words)) is not { } findings) return;
 
         var nothing = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used");
-        Assert.NotEqual(Confidence.Certain, nothing.Confidence);
-        Assert.Null(nothing.Confirmation);
+        Assert.Equal("Running `greet(null)` stopped with TypeError: Cannot read properties of null (reading 'name') on line 7.", nothing.Confirmation);
+        Assert.Equal(Confidence.Certain, nothing.Confidence);
+    }
+
+    /// <summary>Whether the Node.js here can be given a module's code by another program, as 22.15 and later can.</summary>
+    private async Task<bool> NodeCanGiveAModulesCode()
+    {
+        if (TargetFactory.FindOnPath("node") is not { } node) return false;
+
+        var asked = await new TargetRunner().RunAsync(new TargetSpec
+        {
+            ExecutablePath = node, Arguments = "-p \"typeof require('module').registerHooks\"", WorkingDirectory = _temp.Path,
+        }, CancellationToken.None);
+        return asked.Lines.Any(line => line.Text.Trim() == "function");
     }
 
     /// <summary>

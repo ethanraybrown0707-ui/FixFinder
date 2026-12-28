@@ -133,6 +133,7 @@ public sealed class Evaluator(SourceLanguage language)
         Member field when FieldName(field) is { } named && state.Knows(named) => state[named],
         Member { MemberName: "length" or "Length" or "Count" } measured when Evaluate(measured.Target, state).IsOnly(ValueKind.Sized) =>
             AbstractValue.Integer(Evaluate(measured.Target, state).Length.Meet(Interval.NonNegative)),
+        Name { SaidToBeThere: true } there when state[there.Identifier] is { MayBeNull: true, IsNull: false } value => value.WithoutNull() with { NullnessKnown = false },
         Name name => state.Knows(name.Identifier) ? state[name.Identifier]
             : IsPython && Builtins.Contains(name.Identifier) ? AbstractValue.Of(ValueKind.Function)
             : AbstractValue.Unknown,
@@ -282,8 +283,8 @@ public sealed class Evaluator(SourceLanguage language)
     {
         if (binary.Operator is BinaryOperator.And or BinaryOperator.Or)
         {
-            // JavaScript's && and || give back one of their sides, not true or false, so only the other languages' are worked out.
-            if (!IsPython) return language == SourceLanguage.JavaScript ? AbstractValue.Boolean : Decided(binary, state);
+            // Python's and JavaScript's give back one of their sides, not true or false: user && user.name is user where there is none.
+            if (!IsPython && language != SourceLanguage.JavaScript) return Decided(binary, state);
             var kept = TruthOf(Evaluate(binary.Left, state), holds: binary.Operator == BinaryOperator.Or);
             var otherwise = Evaluate(binary.Right, Assume(state, binary.Left, binary.Operator == BinaryOperator.And));
             return kept.IsImpossible ? otherwise : kept.Join(otherwise);
@@ -365,7 +366,7 @@ public sealed class Evaluator(SourceLanguage language)
                 return PatternTexts.AlwaysFindSomething(call) ? AbstractValue.Of(ValueKind.Object) : AbstractValue.Of(ValueKind.Object).Join(AbstractValue.Null);
 
             if (receiver.IsOnly(ValueKind.Text))
-                return IsPython ? TextMethod(method) : ManagedTextMethod(method, receiver);
+                return IsPython ? TextMethod(method) : language == SourceLanguage.JavaScript ? JavaScriptTextMethod(method) : ManagedTextMethod(method, receiver);
 
             if (!IsPython && receiver.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary))
             {
@@ -424,6 +425,19 @@ public sealed class Evaluator(SourceLanguage language)
             or "endsWith" or "EndsWith" or "matches" or "includes" => AbstractValue.Boolean,
         "split" or "Split" or "toCharArray" or "ToCharArray" => AbstractValue.Sized(ValueKind.List, Interval.NonNegative),
         _ => AbstractValue.Text(Interval.NonNegative),
+    };
+
+    /// <summary>What a text's own methods give in JavaScript. One that may find nothing - match, at - is left as not known.</summary>
+    private static AbstractValue JavaScriptTextMethod(string method) => method switch
+    {
+        "indexOf" or "lastIndexOf" or "search" => AbstractValue.Integer(new Interval(-1, double.PositiveInfinity)),
+        "localeCompare" => AbstractValue.Integer(Interval.Top),
+        "startsWith" or "endsWith" or "includes" or "isWellFormed" => AbstractValue.Boolean,
+        "split" => AbstractValue.Sized(ValueKind.List, Interval.NonNegative),
+        "charAt" or "concat" or "normalize" or "padEnd" or "padStart" or "repeat" or "replace" or "replaceAll" or "slice" or "substr" or "substring"
+            or "toLocaleLowerCase" or "toLocaleUpperCase" or "toLowerCase" or "toString" or "toUpperCase" or "toWellFormed" or "trim" or "trimEnd"
+            or "trimLeft" or "trimRight" or "trimStart" or "valueOf" => AbstractValue.Text(Interval.NonNegative),
+        _ => AbstractValue.Unknown,
     };
 
     private static AbstractValue TextMethod(string method) => method switch
@@ -497,8 +511,9 @@ public sealed class Evaluator(SourceLanguage language)
         return new AbstractValue(ValueKind.Range, arguments.Count < 3 ? items : new Interval(start.Low, stop.High - 1), arguments.Count < 3 ? count : Interval.NonNegative);
     }
 
-    private static AbstractValue ElementValue(AbstractValue target) =>
-        target.IsOnly(ValueKind.Text) ? AbstractValue.Text(Interval.Exactly(1))
+    /// <remarks>Past the end of a text JavaScript gives undefined, where the other languages fail: ""[0] is undefined.</remarks>
+    private AbstractValue ElementValue(AbstractValue target) =>
+        target.IsOnly(ValueKind.Text) ? AbstractValue.Text(Interval.Exactly(1)) with { NullnessKnown = language != SourceLanguage.JavaScript }
         : target.IsOnly(ValueKind.Range) ? AbstractValue.Integer(target.Number)
         : AbstractValue.Unknown;
 
@@ -534,7 +549,7 @@ public sealed class Evaluator(SourceLanguage language)
         };
 
         if (IsPython || !IsPrimitive(type.Name)) value = value with { NullnessKnown = false };
-        return type.Nullable ? value.Join(AbstractValue.Null) : value;
+        return type.Nullable ? value.Join(AbstractValue.NullOf(type.NothingIs)) : value;
     }
 
     /// <summary>
@@ -916,8 +931,29 @@ public sealed class Evaluator(SourceLanguage language)
             case Binary { Operator: BinaryOperator.Or } either:
                 return Assume(state, either.Left, true).Join(Assume(Assume(state, either.Left, false), either.Right, true));
 
+            // typeof x === "number" says what x is, and with it whether x is something.
+            case Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual } typed when TypeOfTest(typed) is var (asked, kind):
+                return OfKind(state, asked, kind, holds == (typed.Operator == BinaryOperator.Equal));
+
             case Binary comparison when Comparison(comparison.Operator):
                 return Compare(state, comparison, holds);
+
+            // a?.b holds where a is something and a.b holds; a test that changes a variable as it goes is not gone through twice.
+            case Conditional choice when !IrWalk.Within(choice).Any(part => part is AssignValue { ValueBeforeAssigning: true } or AssignValue { Value: Binary }):
+                return Assume(Assume(state, choice.Test, true), choice.WhenTrue, holds).Join(Assume(Assume(state, choice.Test, false), choice.WhenFalse, holds));
+
+            // for (const name in object) goes round no names where the object is null or undefined.
+            case MoreItems { NamesOf: { } walked } when holds:
+                return AssumeSomething(state, walked);
+
+            // An instance of anything is not nothing.
+            case Opaque { What: "instanceof", Parts: [var instance, ..] } when holds:
+                return AssumeSomething(state, instance);
+
+            // A list a program looks a value up in - names.includes(user?.name) - holds values that are there.
+            case Call { Callee: Member { MemberName: "includes", Target: var list }, Arguments: [{ Value: var soughtIn }] }
+                when holds && language == SourceLanguage.JavaScript && !Failures.HoldsNothing(list):
+                return AssumeSomething(state, soughtIn);
 
             case Call { Callee: Name { Identifier: "isinstance" }, Arguments: [{ Value: Name checkedName }, { Value: var typeExpression }] }
                 when IsPython && KindsNamed(typeExpression) is { } kinds:
@@ -943,10 +979,6 @@ public sealed class Evaluator(SourceLanguage language)
                 var present = state[testedName].WithoutNull();
                 return Store(state, testedName, test == "IsNullOrEmpty" && present.IsOnly(ValueKind.Text) ? present.WithLength(new Interval(1, double.PositiveInfinity)) : present);
 
-            // typeof x === 'number' says what x is, and that it is something: in JavaScript only null and undefined are neither.
-            case Binary { Operator: BinaryOperator.Equal } typed when holds && TypeOfTest(typed) is { } named:
-                return AssumeSomething(state, named);
-
             // A key tested for is in the map, so looking it up finds something: map.containsKey(key), map.has(key), key in map.
             case Call { Callee: Member { Target: var map, MemberName: "containsKey" or "ContainsKey" or "has" }, Arguments: [{ Value: var key }] } when holds:
                 return state.WithKey(IrText.Of(map), IrText.Of(key));
@@ -964,22 +996,46 @@ public sealed class Evaluator(SourceLanguage language)
                 return Store(state, sized.Identifier, measured.WithLength(holds ? new Interval(1, double.PositiveInfinity) : Interval.Exactly(0)));
 
             default:
-                return Truthy(Evaluate(condition, state), language) is { } known && known != holds ? AbstractState.Unreachable : state;
+                if (Truthy(Evaluate(condition, state), language) is { } known) return known == holds ? state : AbstractState.Unreachable;
+                return condition is Call { Arguments: var askedAbout } ? AfterBeingAsked(state, askedAbout) : state;
         }
     }
 
-    /// <summary>What a typeof test asks about, when what it is compared with rules out nothing at all.</summary>
-    private static Expr? TypeOfTest(Binary comparison)
+    /// <summary>
+    /// What is known once a function whose answer is not known was asked about a value that may be nothing - isReady(user),
+    /// !isMissing(user): it may have answered for just that, so on neither way is the value still said to be nothing.
+    /// </summary>
+    private AbstractState AfterBeingAsked(AbstractState state, IReadOnlyList<Argument> arguments)
     {
-        var (tested, named) = (comparison.Left, comparison.Right) switch
+        foreach (var argument in arguments)
         {
-            (Opaque { What: "typeof", Parts: [var left] }, Literal { Kind: LiteralKind.Text, Value: string what }) => (left, what),
-            (Literal { Kind: LiteralKind.Text, Value: string what }, Opaque { What: "typeof", Parts: [var right] }) => (right, what),
-            _ => (null, null),
-        };
+            if (Followed(argument.Value) is { } name && state[name] is { MayBeNull: true, IsNull: false } value)
+                state = Store(state, name, value.WithoutNull() with { NullnessKnown = false });
+        }
 
-        // typeof null is "object", and an undefined value answers "undefined", so neither says the value is there.
-        return tested is not null && named is not ("undefined" or "object") ? tested : null;
+        return state;
+    }
+
+    /// <summary>What a typeof test asks about, and the kind it asks for.</summary>
+    internal static (Expr Asked, string Kind)? TypeOfTest(Binary comparison) => (comparison.Left, comparison.Right) switch
+    {
+        (Opaque { What: "typeof", Parts: [var left] }, Literal { Kind: LiteralKind.Text, Value: string kind }) => (left, kind),
+        (Literal { Kind: LiteralKind.Text, Value: string kind }, Opaque { What: "typeof", Parts: [var right] }) => (right, kind),
+        _ => null,
+    };
+
+    /// <summary>What a typeof test says of whether a value is nothing: typeof null is "object" and typeof undefined "undefined", and no other kind is either's.</summary>
+    private AbstractState OfKind(AbstractState state, Expr asked, string kind, bool isOfIt)
+    {
+        if (isOfIt && kind is not ("undefined" or "object")) return AssumeSomething(state, asked);
+        if (Followed(asked) is not { } name) return state;
+
+        return (kind, isOfIt) switch
+        {
+            ("undefined", true) => Store(state, name, StrictlyEqual(state[name], NothingKind.Undefined)),
+            ("undefined", false) or ("object", true) => Store(state, name, StrictlyDifferent(state[name], NothingKind.Undefined)),
+            _ => state,
+        };
     }
 
     /// <summary>What must hold for a value to be something: a chain that gives nothing when its start is nothing must have got past it.</summary>
@@ -1049,7 +1105,15 @@ public sealed class Evaluator(SourceLanguage language)
     {
         if (!Failures.EmptyIsFalse(language))
         {
-            if (!holds) return value.Kept(ValueKind.Numeric | ValueKind.Text | ValueKind.Null) is var falsy && falsy.IsImpossible ? value : TruthOfFalsy(falsy);
+            if (!holds)
+            {
+                var kept = value.Kept(ValueKind.Numeric | ValueKind.Text | ValueKind.Null);
+                if (kept.IsImpossible) return value;
+
+                // A 1 or an undefined that was left out only by assumption is the undefined, where it is false.
+                var falsy = TruthOfFalsy(kept);
+                return falsy.IsImpossible && !value.NullnessKnown ? AbstractValue.Null : falsy;
+            }
 
             // Anything that is not a number, a text or nothing is true in JavaScript, however empty it is.
             var certain = value.Kept(~(ValueKind.Numeric | ValueKind.Text | ValueKind.Null));
@@ -1130,7 +1194,12 @@ public sealed class Evaluator(SourceLanguage language)
         if (IsNullLiteral(comparison.Right) || IsNullLiteral(comparison.Left))
         {
             var (other, nothing) = IsNullLiteral(comparison.Right) ? (comparison.Left, (Literal)comparison.Right) : (comparison.Right, (Literal)comparison.Left);
-            if (Followed(other) is not { } checkedName) return state;
+            if (Followed(other) is not { } checkedName)
+            {
+                // a?.b != null got past a; a?.b !== null need not have, as undefined is not null.
+                var gotPast = op == BinaryOperator.NotEqual && (!comparison.Strict || nothing.Nothing == NothingKind.Undefined);
+                return gotPast && IsAChain(other) ? AssumeSomething(state, other) : state;
+            }
 
             var value = state[checkedName];
             return op switch
@@ -1145,6 +1214,9 @@ public sealed class Evaluator(SourceLanguage language)
 
         if (op is BinaryOperator.Is or BinaryOperator.IsNot) return state;
 
+        state = PastNothing(PastNothing(state, comparison, comparison.Left, comparison.Right, holds), comparison, comparison.Right, comparison.Left, holds);
+        if (!state.IsReachable) return state;
+
         var ordering = op is BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual;
         var left = OrConstant(comparison.Left, Evaluate(comparison.Left, state), comparison.Right);
         var right = OrConstant(comparison.Right, Evaluate(comparison.Right, state), comparison.Left);
@@ -1152,6 +1224,12 @@ public sealed class Evaluator(SourceLanguage language)
         {
             left = AsNumberWhenComparedWithOne(left, right);
             right = AsNumberWhenComparedWithOne(right, left);
+        }
+        // "1" == 1 holds in JavaScript, so only === says that something equal to a number is one.
+        if (op == BinaryOperator.Equal && (language != SourceLanguage.JavaScript || comparison.Strict))
+        {
+            left = AsTheNumberWrittenOut(left, comparison.Right, right);
+            right = AsTheNumberWrittenOut(right, comparison.Left, left);
         }
         if (!left.IsNumber || !right.IsNumber) return state;
 
@@ -1186,6 +1264,23 @@ public sealed class Evaluator(SourceLanguage language)
         state = Refine(state, comparison.Right, rightAllowed, op == BinaryOperator.NotEqual ? left.Number : null, integers);
         return ordering && integers ? Remember(state, comparison.Left, op, comparison.Right) : state;
     }
+
+    /// <summary>
+    /// What a comparison that came out true says of a side that may be nothing: equal to a value that is something, it is
+    /// something too, and a?.size > 3 or a?.id === b.id got past a, as undefined is neither more nor less than anything.
+    /// </summary>
+    private AbstractState PastNothing(AbstractState state, Binary comparison, Expr side, Expr other, bool holds)
+    {
+        var equal = comparison.Operator == (holds ? BinaryOperator.Equal : BinaryOperator.NotEqual);
+        if (IsAChain(side)) return equal || holds && comparison.Operator != BinaryOperator.NotEqual ? AssumeSomething(state, side) : state;
+        if (!equal || Followed(side) is not { } name || !state[name].MayBeNull) return state;
+
+        var compared = Evaluate(other, state);
+        return compared is { MayBeNull: false, NullnessKnown: true, IsImpossible: false } ? AssumeSomething(state, side) : state;
+    }
+
+    /// <summary>Whether an expression is a?.b, which is nothing where a is.</summary>
+    private static bool IsAChain(Expr expression) => expression is Conditional { WhenFalse: Literal { Kind: LiteralKind.Null } };
 
     /// <summary>
     /// Whether what is known of a variable past a bound rules out <paramref name="left"/> <paramref name="op"/>
@@ -1280,6 +1375,15 @@ public sealed class Evaluator(SourceLanguage language)
     /// <summary>Something ordered against a number must be a number itself, or the comparison would have failed.</summary>
     private static AbstractValue AsNumberWhenComparedWithOne(AbstractValue value, AbstractValue other) =>
         value.IsUnknown && other.IsNumber ? new AbstractValue(ValueKind.Integer | ValueKind.Real, Interval.Top, Interval.Empty) : value;
+
+    /// <summary>Something equal to a number written out is that number: after answer != 1 fails, answer is 1, and so not 2.</summary>
+    private static AbstractValue AsTheNumberWrittenOut(AbstractValue value, Expr comparedWith, AbstractValue other) =>
+        value.IsUnknown && other.IsNumber && other.Number.IsExact && IsANumberWrittenOut(comparedWith)
+            ? new AbstractValue(ValueKind.Integer | ValueKind.Real, other.Number, Interval.Empty)
+            : value;
+
+    private static bool IsANumberWrittenOut(Expr expression) =>
+        (expression is Unary { Operator: UnaryOperator.Negate, Operand: var negated } ? negated : expression) is Literal { Kind: LiteralKind.Integer or LiteralKind.Real };
 
     private AbstractState Known(AbstractState state, Expr side, AbstractValue value) =>
         side is Name name && state[name.Identifier].IsUnknown && value.IsNumber ? Store(state, name.Identifier, value) : state;

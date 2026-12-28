@@ -17,11 +17,11 @@ namespace FixFinder.Core.Analysis.Abstract;
 public sealed class Nesting
 {
     private readonly IrProgram _program;
-    private readonly Dictionary<string, IrFunction> _byName;
+    private readonly EnclosingFunctions _enclosing;
     private readonly Dictionary<IrFunction, HashSet<string>> _freeNames = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>The functions written inside each function, by the name of the function they are inside.</summary>
-    private readonly Dictionary<string, List<IrFunction>> _writtenInside = new(StringComparer.Ordinal);
+    /// <summary>The functions written inside each function.</summary>
+    private readonly Dictionary<IrFunction, List<IrFunction>> _writtenInside = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Every function but a module's own code, by the file it is in: what a module's variables can be changed by.</summary>
     private readonly Dictionary<string, List<IrFunction>> _inFile = new(StringComparer.OrdinalIgnoreCase);
@@ -29,9 +29,7 @@ public sealed class Nesting
     public Nesting(IrProgram program)
     {
         _program = program;
-        _byName = program.AllFunctions
-            .GroupBy(function => function.FullName, StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.First(), StringComparer.Ordinal);
+        _enclosing = new EnclosingFunctions(program.AllFunctions);
 
         foreach (var inner in program.AllFunctions)
         {
@@ -42,9 +40,9 @@ public sealed class Nesting
                 written.Add(inner);
             }
 
-            foreach (var outerName in EnclosingNames(inner))
+            foreach (var outer in _enclosing.Around(inner))
             {
-                if (!_writtenInside.TryGetValue(outerName, out var inside)) _writtenInside[outerName] = inside = [];
+                if (!_writtenInside.TryGetValue(outer, out var inside)) _writtenInside[outer] = inside = [];
                 inside.Add(inner);
             }
         }
@@ -60,7 +58,7 @@ public sealed class Nesting
 
         var inside = function.Name == IrFunction.ModuleBody
             ? _inFile.GetValueOrDefault(function.Span.File)
-            : _writtenInside.GetValueOrDefault(function.FullName);
+            : _writtenInside.GetValueOrDefault(function);
         foreach (var other in inside ?? [])
         {
             if (ReferenceEquals(other, function)) continue;
@@ -106,21 +104,5 @@ public sealed class Nesting
                 IrWalk.FreeNames(function, assigningDeclares: _program.Language == SourceLanguage.Python), StringComparer.Ordinal);
 
     /// <summary>The functions a function is written inside, from the one around it outwards.</summary>
-    public IEnumerable<IrFunction> AroundIt(IrFunction inner) => EnclosingNames(inner).Select(name => _byName.GetValueOrDefault(name)).OfType<IrFunction>();
-
-    /// <summary>The names of the functions a function is written inside, from the one around it outwards.</summary>
-    private List<string> EnclosingNames(IrFunction inner)
-    {
-        var enclosing = new List<string>();
-
-        for (var parent = inner.EnclosedBy; parent is not null && parent != IrFunction.ModuleBody; parent = _byName.GetValueOrDefault(parent)?.EnclosedBy)
-        {
-            // Two functions written on one line can each name the other as their parent, and following that is a walk
-            // with no end.
-            if (enclosing.Contains(parent, StringComparer.Ordinal)) break;
-            enclosing.Add(parent);
-        }
-
-        return enclosing;
-    }
+    public IEnumerable<IrFunction> AroundIt(IrFunction inner) => _enclosing.Around(inner);
 }

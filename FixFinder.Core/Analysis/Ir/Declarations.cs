@@ -16,6 +16,15 @@ public sealed record IrType(string Name, IReadOnlyList<IrType> Arguments, bool N
 
     public bool IsUnknown => Name == "?";
 
+    /// <summary>For a type that may hold nothing, which nothing: TypeScript's <c>user?: User</c> may be undefined and <c>User | null</c> null.</summary>
+    public NothingKind NothingIs { get; init; }
+
+    /// <summary>
+    /// Whether the program's own words leave no room for nothing: TypeScript's <c>user: User</c>, not <c>user?: User</c>,
+    /// <c>user: User | null</c> or <c>user: any</c>.
+    /// </summary>
+    public bool SaidToBeThere { get; init; }
+
     /// <summary>
     /// A binary floating-point type - float or double, whatever the language calls it. Dividing one by zero gives
     /// infinity or NaN rather than an error. C#'s decimal is not one: dividing a decimal by zero does fail.
@@ -23,7 +32,8 @@ public sealed record IrType(string Name, IReadOnlyList<IrType> Arguments, bool N
     public bool IsFloatingPoint => Name is "float" or "double" or "Float" or "Double" or "Single" or "float32" or "float64";
 
     public override string ToString() =>
-        (Arguments.Count == 0 ? Name : $"{Name}[{string.Join(", ", Arguments)}]") + (Nullable ? "?" : "");
+        (Arguments.Count == 0 ? Name : $"{Name}[{string.Join(", ", Arguments)}]") +
+        (!Nullable ? "" : NothingIs switch { NothingKind.Null => " | null", NothingKind.Undefined => " | undefined", _ => "?" });
 }
 
 /// <summary>How a parameter takes its argument: in order, only by name, or all the rest (*args, **kwargs).</summary>
@@ -67,6 +77,12 @@ public sealed record IrFunction(
 
     /// <summary>The function this one is written inside - it can see and change that function's variables - or the module.</summary>
     public string? EnclosedBy { get; init; }
+
+    /// <summary>
+    /// Whether it is a method written in an object - JavaScript's <c>{ draw() { ... } }</c> - so that it is called on the
+    /// object, and its name alone means something else, even in its own code.
+    /// </summary>
+    public bool IsMethodOfAnObject { get; init; }
 
     /// <summary>Names this function declares as belonging to an outer scope (Python's global and nonlocal).</summary>
     public IReadOnlyList<string> OuterNames { get; init; } = [];

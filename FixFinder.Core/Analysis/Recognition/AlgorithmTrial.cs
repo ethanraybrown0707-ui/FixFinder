@@ -29,7 +29,7 @@ namespace FixFinder.Core.Analysis.Recognition;
 /// gave.
 /// </summary>
 /// <remarks>
-/// For a Python function at the top of its file, or a JavaScript one at the top of a CommonJS file, whose parameters
+/// For a Python function at the top of its file, or a JavaScript or TypeScript one at the top of its, whose parameters
 /// are the list, what a search looks for, and a length - n, count, size, length - or have defaults; it is called from a
 /// copy of the file's definitions alone, as the confirmations call one, so the program's own top-level code never runs.
 /// For a static Java method whose list is an int[], a List&lt;Integer&gt; or an ArrayList&lt;Integer&gt;, what a search
@@ -210,7 +210,7 @@ public static partial class AlgorithmTrial
     /// <summary>
     /// The part each of the function's parameters plays, in their order - the list, what a search looks for, the list's
     /// length, or none for one left to its default - or null when the function cannot be called that way: not a Python
-    /// function at the top of its file, a JavaScript one at the top of a CommonJS file nor a static Java method over an
+    /// function at the top of its file, a JavaScript or TypeScript one at the top of its nor a static Java method over an
     /// int[], or a parameter that is none of those and has no default.
     /// </summary>
     private static List<(string Name, string? Role)>? Roles(AlgorithmSeen recognition, IrProgram program)
@@ -218,7 +218,7 @@ public static partial class AlgorithmTrial
         var language = Path.GetExtension(recognition.File).ToLowerInvariant() switch
         {
             ".py" => SourceLanguage.Python,
-            ".js" or ".cjs" => SourceLanguage.JavaScript,
+            ".js" or ".cjs" or ".mjs" or ".ts" or ".mts" or ".cts" => SourceLanguage.JavaScript,
             ".java" => SourceLanguage.Java,
             _ => (SourceLanguage?)null,
         };
@@ -617,7 +617,7 @@ public static partial class AlgorithmTrial
         var language = Path.GetExtension(recognition.File).ToLowerInvariant() switch
         {
             ".java" => "Java",
-            ".js" or ".cjs" => "JavaScript",
+            ".js" or ".cjs" or ".mjs" or ".ts" or ".mts" or ".cts" => "JavaScript",
             _ => null,
         };
 
@@ -909,7 +909,7 @@ public static partial class AlgorithmTrial
     /// <summary>
     /// The function called once on each trial, from the end of a copy of its file that keeps only the file's
     /// definitions, compiled by Node under the program's own name: what it gave back, the list after the call, or what
-    /// it threw. Null when the file cannot be copied so - an ES module - or the run gave no answer for every trial.
+    /// it threw. Null when the file cannot be copied so or the run gave no answer for every trial.
     /// </summary>
     private static Task<IReadOnlyList<Result>?> RunJavaScriptAsync(AlgorithmSeen recognition, List<(string Name, string? Role)> roles, IReadOnlyList<Trial> trials,
         IrProgram program, string node, CancellationToken cancellationToken) =>
@@ -917,7 +917,7 @@ public static partial class AlgorithmTrial
 
     /// <summary>
     /// A copy of a JavaScript file's definitions alone with the trial's calls at its end, compiled by Node under the
-    /// program's own name, and what it printed for each trial; null for a file that cannot be copied so - an ES module.
+    /// program's own name, and what it printed for each trial; null for a file that cannot be copied so.
     /// </summary>
     private static async Task<IReadOnlyList<Result>?> RunJavaScriptCopyAsync(string chosenFile, string calls, IReadOnlyList<Trial> trials,
         IrProgram program, string node, CancellationToken cancellationToken) =>
@@ -925,7 +925,7 @@ public static partial class AlgorithmTrial
 
     /// <summary>
     /// A copy of a JavaScript file's definitions alone with <paramref name="calls"/> at its end, compiled by Node under the
-    /// program's own name, and the run; null for a file that cannot be copied so - an ES module - or a copy not made.
+    /// program's own name, and the run; null for a file that cannot be copied so, or a copy not made.
     /// </summary>
     private static async Task<TargetRunResult?> RanJavaScriptCopyAsync(string chosenFile, string calls, IrProgram program, string node,
         CancellationToken cancellationToken)
@@ -938,13 +938,13 @@ public static partial class AlgorithmTrial
         {
             Directory.CreateDirectory(folder);
             var copy = Path.Combine(folder, CopyFile);
-            await File.WriteAllTextAsync(copy, string.Join("\n", kept) + "\n" + calls, new UTF8Encoding(false), cancellationToken);
+            await File.WriteAllTextAsync(copy, string.Join("\n", kept.Lines) + "\n" + calls, new UTF8Encoding(false), cancellationToken);
             await File.WriteAllTextAsync(Path.Combine(folder, LoaderFile), JavaScriptConfirmation.Loader, new UTF8Encoding(false), cancellationToken);
 
             return await new TargetRunner().RunAsync(new TargetSpec
             {
                 ExecutablePath = node,
-                Arguments = $"\"{Path.Combine(folder, LoaderFile)}\" \"{file}\" \"{copy}\"",
+                Arguments = JavaScriptConfirmation.LoaderArguments(folder, LoaderFile, file, copy, kept.IsModule),
                 WorkingDirectory = Path.GetDirectoryName(file)!,
                 Timeout = JavaScriptTimeout,
                 StandardInput = "",
@@ -967,7 +967,7 @@ public static partial class AlgorithmTrial
     /// <summary>A Python or JavaScript function declared at the top of its file, by the name it is called.</summary>
     private static IrFunction? TopLevelFunction(string name, string file, IrProgram program) =>
         Identifier().IsMatch(name)
-            ? program.AllFunctions.FirstOrDefault(each => each.FullName == name && each.Owner is null && each.EnclosedBy is null or IrFunction.ModuleBody &&
+            ? program.AllFunctions.FirstOrDefault(each => each.FullName == name && each is { Owner: null, IsMethodOfAnObject: false } && each.EnclosedBy is null or IrFunction.ModuleBody &&
                                                           string.Equals(Path.GetFullPath(each.Span.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             : null;
 
@@ -1257,7 +1257,7 @@ public static partial class AlgorithmTrial
                     outcome.error = ((failure && failure.name) || "Error") + (failure && failure.message ? ": " + String(failure.message).slice(0, 200) : "");
                 }
                 outcome.after = fixfinderPlain(list, 0);
-                require("fs").writeSync(1, "{{Said}}" + JSON.stringify(outcome) + "\n");
+                (process.getBuiltinModule ?? require)("fs").writeSync(1, "{{Said}}" + JSON.stringify(outcome) + "\n");
             });
             process.exit(0);
         })();

@@ -150,7 +150,7 @@ internal static partial class OverwrittenBeforeRead
                                 if (ParameterChangeLost.HandsItToACall(value, copy)) continue;
 
                                 yield return new AnalysisFinding(ParameterChangeLost.CheckId, given.Span,
-                                    ParameterChangeLost.Said(program, function, copy, Quoted(value, source), given.Span.Line, source),
+                                    ParameterChangeLost.Said(program, function, copy, Said(value, source), given.Span.Line, source),
                                     Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                                 {
                                     Function = function.FullName,
@@ -159,7 +159,7 @@ internal static partial class OverwrittenBeforeRead
                             }
 
                             yield return new AnalysisFinding(NeverReadCheckId, given.Span,
-                                $"`{IrText.AsWritten(name)}` is given `{Quoted(value, source)}` on line {given.Span.Line}, and no line after it reads `{IrText.AsWritten(name)}` " +
+                                $"`{IrText.AsWritten(name)}` is given `{Said(value, source)}` on line {given.Span.Line}, and no line after it reads `{IrText.AsWritten(name)}` " +
                                 $"before `{IrText.AsWritten(function.Name)}` ends, so " +
                                 (givenBack ? "what that call gives back is never used - the call itself still runs" : $"the value from line {given.Span.Line} is never used"),
                                 givenBack ? Severity.Suggestion : Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
@@ -422,14 +422,8 @@ internal static partial class OverwrittenBeforeRead
         IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.WithinAndApart).Any(part =>
             part.Expression is Call { Callee: Name { Identifier: "locals" or "vars" or "eval" or "exec" or "dir" } });
 
-    /// <summary>A value as a message names it: one written out, such as None, in the program's own words.</summary>
-    private static string Said(Expr value, SourceText source) => value is Literal ? Quoted(value, source) : IrText.AsWritten(value);
-
-    /// <summary>The value as the program writes it, where its line holds it; as the IR writes it back otherwise.</summary>
-    private static string Quoted(Expr value, SourceText source) =>
-        value.Span.EndLine == value.Span.Line && value.Span.EndColumn > value.Span.Column && source.Of(value.Span) is { Length: > 0 } written
-            ? written
-            : IrText.AsWritten(value);
+    /// <summary>A value as a message names it: as the program writes it, where its lines hold it; as the IR writes it back otherwise.</summary>
+    private static string Said(Expr value, SourceText source) => source.Whole(value.Span) is { Length: > 0 } written ? written : IrText.AsWritten(value);
 
     /// <summary>
     /// The first line giving the name a value worked out from something - not a starting value such as 0 - when every line

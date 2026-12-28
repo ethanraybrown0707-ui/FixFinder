@@ -75,6 +75,9 @@ public abstract class FileOutline
     /// </summary>
     public abstract bool MethodWrittenOnce(string key);
 
+    /// <summary>Whether the file itself, outside every class and function, is known to give a name a value somewhere.</summary>
+    public virtual bool GivesAValueTo(string name) => false;
+
     /// <summary>
     /// Whether a call by a key could run a function of the file other than one a part holds, as the file gives the name more
     /// than one meaning. A part's reading does not take such a call to run the one function it holds.

@@ -532,6 +532,30 @@ public sealed class PythonPartsTests : IDisposable
         Assert.True(onlyInParts.IsEmpty, $"{onlyInParts.Count}:\n" + string.Join('\n', onlyInParts.Order().Take(30)));
     }
 
+    /// <summary>
+    /// A search on every pass is slow in a list and quick in a set, and which it is may be written in another part: nothing is
+    /// said of it then, and the report says so. A name no part gives a value is still said to be one Axiom cannot see.
+    /// </summary>
+    [Fact]
+    public async Task ASearchOfWhatAnotherPartDefinesIsCountedAndNotSaid()
+    {
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+        var filler = string.Concat(Enumerable.Range(0, 120).Select(number => $"def filler_{number}(value):\n    return value + {number}\n\n\n"));
+        var code = "KNOWN = {'a', 'b'}\nEXTRA = KNOWN | {'c'}\n\n\n" + filler +
+                   "def counted(words, others, wide):\n    kept = 0\n    allowed = EXTRA if wide else KNOWN\n    for word in words:\n        if word in KNOWN:\n            kept += 1\n" +
+                   "        if word in others:\n            kept += 1\n        if word in allowed:\n            kept += 1\n    return kept\n";
+        var file = Path.Combine(_folder, "words.py");
+        await File.WriteAllTextAsync(file, code);
+
+        var read = await PartitionedAnalysis.ReadAsync(file, new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = 60, PartsAtOnce = 2 },
+            new PythonPartsReader(python), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(read.Parts > 1);
+        var searched = Assert.Single(read.Findings, finding => finding.RuleId == "analysis-repeated-search");
+        Assert.Equal(code.Split('\n').ToList().FindIndex(line => line.Contains("in others:")) + 1, searched.Line);
+        Assert.Contains(read.NotFollowedSaid, said => said.StartsWith("2 possible slow searches in words.py were left out", StringComparison.Ordinal));
+    }
+
     /// <summary>A Python file is read in parts from the size set for Python, a Java file from the size set for Java, and a notebook's script never.</summary>
     [Fact]
     public async Task EachLanguageIsReadInPartsFromTheSizeSetForIt()

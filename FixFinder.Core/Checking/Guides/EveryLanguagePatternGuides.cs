@@ -3881,13 +3881,6 @@ internal static class EveryLanguagePatternGuides
               longest = max(longest, length + 1)
             end if
             """),
-        Overwritten("logic-typescript-overwritten-before-read",
-            """
-            function area(width: number, height: number): number {
-              const result = width * height;
-              return result;
-            }
-            """),
         Overwritten("logic-ruby-overwritten-before-read",
             """
             def area(width, height)
@@ -3945,15 +3938,6 @@ internal static class EveryLanguagePatternGuides
               integer, intent(in) :: width, height
               area = width * height
             end function area
-            """),
-        ComparisonsOfOneNumber("logic-typescript-comparisons-of-one-number",
-            """
-            if (mark >= 0 && mark <= 100) {
-              console.log("a mark out of 100");
-            }
-            if (answer !== 1 && answer !== 2) {
-              console.log("neither 1 nor 2");
-            }
             """),
         ComparisonsOfOneNumber("logic-ruby-comparisons-of-one-number",
             """
@@ -4253,15 +4237,6 @@ internal static class EveryLanguagePatternGuides
             let () = Array.sort compare marks
             let () = Printf.printf "%b\n" (contains marks 5)
             """),
-        CountOutOfStep("logic-typescript-count-out-of-step",
-            """
-            pop(): number | undefined {
-              if (this.items.length > 0) {
-                this.size -= 1;
-              }
-              return this.items.pop();
-            }
-            """),
         CountOutOfStep("logic-ruby-count-out-of-step",
             """
             def pop
@@ -4493,18 +4468,6 @@ internal static class EveryLanguagePatternGuides
                 true -> "F"
             end,
             """),
-        FlagNeverSet("logic-typescript-flag-never-set",
-            """
-            let found = false;
-            for (const mark of marks) {
-              if (mark === wanted) {
-                found = true;
-              }
-            }
-            if (found) {
-              console.log("present");
-            }
-            """),
         FlagNeverSet("logic-ruby-flag-never-set",
             """
             found = false
@@ -4622,15 +4585,6 @@ internal static class EveryLanguagePatternGuides
             let found = ref false in
             List.iter (fun mark -> if mark = wanted then found := true) marks;
             if !found then print_endline "present"
-            """),
-        ParameterIgnored("logic-typescript-parameter-ignored",
-            """
-            function totalPrice(price: number, quantity: number): number {
-              if (quantity < 1) {
-                quantity = 1;
-              }
-              return price * quantity;
-            }
             """),
         ParameterIgnored("logic-ruby-parameter-ignored",
             """

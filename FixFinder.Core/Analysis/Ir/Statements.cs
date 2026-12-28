@@ -89,7 +89,11 @@ public sealed record AssertThat(SourceSpan Span, Expr Condition, Expr? Message) 
 
 public sealed record SwitchCase(IReadOnlyList<Expr> Labels, IReadOnlyList<Stmt> Body, bool FallsThrough);
 
-public sealed record Switch(SourceSpan Span, Expr Subject, IReadOnlyList<SwitchCase> Cases) : Stmt(Span);
+public sealed record Switch(SourceSpan Span, Expr Subject, IReadOnlyList<SwitchCase> Cases) : Stmt(Span)
+{
+    /// <summary>Whether a case is chosen as JavaScript's === would: <c>case null</c> is not where undefined goes.</summary>
+    public bool Strict { get; init; }
+}
 
 /// <summary>What a <see cref="Using"/> block is for: a lock held while it runs, a resource closed after it, or - Python's with - either.</summary>
 public enum UsingPurpose { Either, Lock, Resource }

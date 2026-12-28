@@ -72,11 +72,10 @@ public class LanguageCapabilitiesTests
         // The C follower reads C++'s files too, with C++'s own way of writing functions and types.
         Assert.Equal("yes", CellOf("C", "Missing value followed back"));
         Assert.Equal("yes", CellOf("C++", "Missing value followed back"));
-        // TypeScript is run by Node.js, so its crash is followed back as JavaScript's is - but no parser reads it into Axiom's form.
-        Assert.Equal("yes", CellOf("TypeScript", "Missing value followed back"));
-        Assert.Equal("no", CellOf("TypeScript", "Axiom's own form"));
-        // JavaScript's failing inputs are run in a .js or .cjs file, not an .mjs.
-        Assert.Equal(".js, .cjs", CellOf("JavaScript", "Shown by running"));
+        // TypeScript is run by Node.js, and read as the JavaScript it runs: everything done for JavaScript is done for it.
+        Assert.Equal(CellsOf("JavaScript"), CellsOf("TypeScript"));
+        Assert.Equal("yes", CellOf("TypeScript", "Axiom's own form"));
+        Assert.Equal("yes", CellOf("TypeScript", "Shown by running"));
         // Python's what-if is its own, and a Python program read into Axiom's form is asked.
         Assert.Equal("yes", CellOf("Python", "What if nothing"));
         // C++'s copy is written as C's is, in every kind of C++ file Axiom runs.

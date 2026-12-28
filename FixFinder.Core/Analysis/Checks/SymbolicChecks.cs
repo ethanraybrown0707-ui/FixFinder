@@ -114,7 +114,16 @@ public static class SymbolicChecks
         var parameter = function.Parameters.FirstOrDefault(candidate => IrText.AsWritten(candidate.Name) == culprit);
         var others = witness.Facts.Where(fact => fact != itself).ToList();
         if (parameter is not null)
-            others.Insert(0, parameter.Default is Literal { Kind: LiteralKind.Null } && state != "0" && state != "empty" ? "it is left out" : $"it is passed {(state == "empty" ? "an empty one" : state)}");
+            others.Insert(0, state switch
+            {
+                "0" => "it is passed 0",
+                "empty" => "it is passed an empty one",
+
+                // JavaScript gives a parameter nothing was passed for the value undefined.
+                "undefined" => "it is left out or passed undefined",
+                _ when parameter.Default is Literal { Kind: LiteralKind.Null } => "it is left out",
+                _ => $"it is passed {state}",
+            });
         return (string.Join(" and ", others), parameter is null);
     }
 

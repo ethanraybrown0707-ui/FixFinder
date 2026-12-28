@@ -703,6 +703,7 @@ public static partial class PartitionedAnalysis
 
         var problems = new List<PartProblem>();
         var leftOut = logic.LeftOut;
+        var turningOnValuesElsewhere = 0;
         string? notRead = null;
         var tally = new PartTally { LogicChecksRun = logic.ChecksRun, LogicGaveUp = logic.GaveUp };
         IReadOnlyList<AlgorithmSeen> recognised = [];
@@ -751,6 +752,12 @@ public static partial class PartitionedAnalysis
                 foreach (var found in analysed.Concat(proven.Findings))
                 {
                     if (!part.Holds(found.Span.Line) || !string.Equals(found.Span.File, part.File, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (found.GivenNoValueHere.Any(outline.GivesAValueTo))
+                    {
+                        turningOnValuesElsewhere++;
+                        continue;
+                    }
+
                     // A change reaching past the part's own lines would be worked out from lines it does not hold.
                     var ownChange = found.Fix is { } change && part.Holds(change.StartLine) && part.Holds(change.StartLine + Math.Max(change.RemoveCount, 1) - 1);
                     toReport.Add(new PartFinding(part, window, null, ownChange ? found : found with { Fix = null }));
@@ -800,7 +807,7 @@ public static partial class PartitionedAnalysis
         {
             Number = part.Number, FirstLine = part.FirstLine, LastLine = part.LastLine, Findings = [], Problems = problems,
             Recognised = recognised, MostComplex = mostComplex,
-            Tally = tally with { LeftOutForWrittenLines = leftOut, NotRead = notRead },
+            Tally = tally with { LeftOutForWrittenLines = leftOut, LeftOutForValuesElsewhere = turningOnValuesElsewhere, NotRead = notRead },
         }, toReport);
     }
 
@@ -957,6 +964,12 @@ public static partial class PartitionedAnalysis
             notFollowed.Add((namedInOthers == 1 ? $"1 possible mistake in {name} was" : $"{Number(namedInOthers)} possible mistakes in {name} were") +
                             " left out: each would say no line of the file ever puts anything into a collection, as no line of the part it was found in does, " +
                             "but a line of another part has the name of that collection, or of a function handed it, and may be the one that does.");
+
+        var turningOnOthers = tallies.Sum(tally => (long)tally.LeftOutForValuesElsewhere);
+        if (turningOnOthers > 0)
+            notFollowed.Add((turningOnOthers == 1 ? $"1 possible slow search in {name} was" : $"{Number(turningOnOthers)} possible slow searches in {name} were") +
+                            " left out: each looks through something another part gives its value, and a search is slow in a list but not in a set - " +
+                            "which of them it is cannot be told from the part the search is in.");
 
         var proven = tallies.Sum(tally => (long)tally.PropertiesProven);
         var broken = tallies.Sum(tally => (long)tally.PropertiesBroken);

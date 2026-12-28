@@ -81,6 +81,9 @@ public sealed record PartTally
     /// </summary>
     public int LeftOutForOtherLines { get; init; }
 
+    /// <summary>Findings left out because they turn on what a name holds, which another part gives it.</summary>
+    public int LeftOutForValuesElsewhere { get; init; }
+
     public int PropertiesProven { get; init; }
 
     public int PropertiesBroken { get; init; }

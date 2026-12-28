@@ -6,9 +6,10 @@ namespace FixFinder.Core.Analysis.Frontends;
 /// FixFinder's own JavaScript reader: tokens in, IR out, one file at a time. It follows the shapes real programs are
 /// written in - declarations, classes, arrow functions, destructuring, optional chaining, template literals, modules -
 /// and where a piece cannot be represented exactly it is kept as something unknown rather than guessed at. A variable
-/// declared again inside a block gets a name of its own, so the outer one keeps its value.
+/// declared again inside a block gets a name of its own, so the outer one keeps its value. TypeScript is read once Node.js
+/// has taken its types out, with the types beside it.
 /// </summary>
-internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
+internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens, TypeScriptTypes? types = null)
 {
     private readonly List<IrFunction> _functions = [];
     private readonly List<IrClass> _classes = [];
@@ -20,6 +21,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
     private int _steps;
     private int _temporaries;
     private readonly HashSet<string> _named = new(StringComparer.Ordinal);
+    private HashSet<string> _saidToBeThere = new(StringComparer.Ordinal);
     private readonly List<ModuleImport> _imports = [];
     private readonly List<(string Key, Expr? Value)> _exported = [];
 
@@ -54,6 +56,12 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
     private JsToken? At(int ahead) => _at + ahead < tokens.Count ? tokens[_at + ahead] : null;
 
     private JsToken Take() => tokens[Math.Min(_at++, tokens.Count - 1)];
+
+    /// <summary>The type TypeScript writes after a name, where the file is TypeScript and writes one.</summary>
+    private IrType TypeOf(JsToken name) => types?.After(name) ?? IrType.Unknown;
+
+    /// <summary>Whether TypeScript's writer says after a token that what it ends is there: user!, (user as User).</summary>
+    private bool SaidToBeThere(JsToken last) => types?.SaysItIsThere(last) == true;
 
     /// <summary>A name for a function written inside another; two on the same line are told apart.</summary>
     private string Nested(string what, int line)
@@ -539,9 +547,10 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             if (Current.Kind is not (JsTokenKind.Identifier or JsTokenKind.Keyword)) break;
 
+            var type = TypeScriptTypes.Something(TypeOf(start));
             var declared = Declare(Take().Text);
             var initial = Eat("=") ? Assignment() : new Literal(From(start), LiteralKind.Null, NothingKind.Undefined);
-            statements.Add(new Declare(From(start), declared, IrType.Unknown, initial) { WholeFunction = wholeFunction, Constant = constant });
+            statements.Add(new Declare(From(start), declared, type, initial) { WholeFunction = wholeFunction, Constant = constant });
             if (constant && AtTopLevel && Required(initial) is (var specifier, var part)) _imports.Add(new ModuleImport(declared, specifier, part));
             if (_at == mark) _at++;
         }
@@ -581,6 +590,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
     private IEnumerable<Stmt> ForStatement(SourceSpan span) => InScope(() =>
     {
+        Eat("await");
         Expect("(");
 
         var setup = new List<Stmt>();
@@ -604,7 +614,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 Expect(")");
                 var body = Block();
 
-                var walked = over ? items : Opaque.Of(span, "the names in an object", items);
+                var walked = over ? items : Opaque.Of(span, IrText.ObjectsNames, items);
                 var bound = pattern is not null
                     ? pattern.Count > 0 ? new Name(span, pattern[0]) : null
                     : declaring && target is Name named ? new Name(named.Span, Declare(named.Identifier)) : target;
@@ -657,7 +667,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         }
 
         Expect("}");
-        return [new Switch(span, subject, cases)];
+        return [new Switch(span, subject, cases) { Strict = true }];
     }
 
     private IEnumerable<Stmt> TryStatement(SourceSpan span)
@@ -688,7 +698,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
     // ---- Functions and classes ----
 
     private IrFunction Function(JsToken start, string? name, bool isAsync, string? owner = null, bool isConstructor = false, bool isStatic = false,
-        bool isGenerator = false)
+        bool isGenerator = false, bool isMethodOfAnObject = false)
     {
         isGenerator |= Eat("*");
         var given = name ?? (Current.Kind is JsTokenKind.Identifier or JsTokenKind.Keyword && !Is("(") ? Take().Text : Nested("function", start.Line));
@@ -709,6 +719,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             IsGenerator = isGenerator,
             IsStatic = isStatic,
             IsConstructor = isConstructor,
+            IsMethodOfAnObject = isMethodOfAnObject,
             EnclosedBy = _enclosing[^1],
         };
 
@@ -739,9 +750,10 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             }
             else if (Current.Kind is JsTokenKind.Identifier or JsTokenKind.Keyword)
             {
+                var type = TypeOf(Current);
                 var name = Declare(Take().Text);
                 var given = Eat("=") ? Assignment() : null;
-                parameters.Add(new IrParameter(From(start), name, IrType.Unknown, given));
+                parameters.Add(new IrParameter(From(start), name, given is null ? type : NeverLeftOut(type), given));
             }
             else
             {
@@ -755,6 +767,14 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         Expect(")");
         return parameters;
     }
+
+    /// <summary>The type of a parameter with a default, which takes its place wherever undefined is given - and never where null is.</summary>
+    private static IrType NeverLeftOut(IrType type) => !type.Nullable ? type : type.NothingIs switch
+    {
+        NothingKind.Undefined => type with { Nullable = false, NothingIs = default },
+        NothingKind.NullOrUndefined => type with { NothingIs = NothingKind.Null },
+        _ => type,
+    };
 
     private IrClass Class(JsToken start)
     {
@@ -787,6 +807,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             var generator = Eat("*");
             Eat("#");
+            var memberType = TypeOf(Current);
             var memberName = Current.Kind is JsTokenKind.Identifier or JsTokenKind.Keyword or JsTokenKind.Text or JsTokenKind.Number
                 ? Take().Text
                 : Is("[") ? SkipComputedName() : "?";
@@ -799,7 +820,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
             }
 
             var initial = Eat("=") ? Assignment() : null;
-            fields.Add(new IrField(From(memberStart), memberName, IrType.Unknown, initial, isStatic));
+            fields.Add(new IrField(From(memberStart), memberName, memberType, initial, isStatic));
             EndStatement();
             if (_at == mark) _at++;
         }
@@ -878,6 +899,10 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         return target;
     }
 
+    /// <summary>A name a program can give a variable, among them the words JavaScript keeps for only some places: set => set(1).</summary>
+    private static bool IsAName(JsToken token) =>
+        token.Kind == JsTokenKind.Identifier || token is { Kind: JsTokenKind.Keyword, Text: "async" or "of" or "get" or "set" };
+
     /// <summary>Whether what follows is an arrow function: a name or a parameter list with => after it.</summary>
     private bool IsArrowAhead()
     {
@@ -887,7 +912,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         var token = At(at - _at);
         if (token is null) return false;
 
-        if (token.Kind is JsTokenKind.Identifier) return At(at - _at + 1) is { Text: "=>" };
+        if (IsAName(token)) return At(at - _at + 1) is { Text: "=>" };
         if (token.Text != "(") return false;
 
         var depth = 0;
@@ -921,7 +946,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
         _enclosing.Add(name);
 
         List<IrParameter> parameters;
-        if (Current.Kind == JsTokenKind.Identifier)
+        if (IsAName(Current))
         {
             var only = Current;
             parameters = [new IrParameter(Span(only), Declare(Take().Text), IrType.Unknown)];
@@ -952,7 +977,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
     {
         var own = IrWalk.LocalNames(function, assigningDeclares: false);
         return IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names)
-            .Where(n => n != "this" && !own.Contains(n))
+            .Where(n => n is not ("this" or "super") && !own.Contains(n))
             .Distinct(StringComparer.Ordinal)
             .ToList();
     }
@@ -1167,11 +1192,15 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
                 continue;
             }
 
-            return value;
+            return AsSaid(value);
         }
 
         return value;
     }
+
+    /// <summary>A chain the writer says found something - list.at(0)?.name! - gives a value that is not known, and is not nothing.</summary>
+    private Expr AsSaid(Expr value) =>
+        value is Conditional { WhenFalse: Literal { Kind: LiteralKind.Null } } && SaidToBeThere(tokens[_at - 1]) ? Opaque.Of(value.Span, "a value said to be there", value) : value;
 
     private Expr Tail(Expr value, JsToken start)
     {
@@ -1283,12 +1312,13 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             case JsTokenKind.Template:
                 _at++;
-                var parts = (start.Parts ?? []).Select(part => Inside(part, start)).ToArray();
+                var saidToBeThere = types?.SaidToBeThereWithin(start).ToHashSet(StringComparer.Ordinal) ?? _saidToBeThere;
+                var parts = (start.Parts ?? []).Select(part => Inside(part, start, saidToBeThere)).ToArray();
                 return Opaque.Of(span, "formatted text", parts);
 
             case JsTokenKind.Identifier:
                 _at++;
-                return new Name(span, Resolve(start.Text));
+                return new Name(span, Resolve(start.Text)) { SaidToBeThere = SaidToBeThere(start) || _saidToBeThere.Contains(start.Text) };
         }
 
         switch (start.Text)
@@ -1344,7 +1374,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             case "this" or "super":
                 _at++;
-                return new Name(span, "this");
+                return new Name(span, start.Text);
 
             case "true":
                 _at++;
@@ -1356,6 +1386,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             case "null" or "undefined":
                 var nothing = Take().Text == "null" ? NothingKind.Null : NothingKind.Undefined;
+                if (SaidToBeThere(start)) return Opaque.Of(span, "a value said to be there");
                 return new Literal(span, LiteralKind.Null, nothing);
 
             case "new":
@@ -1374,14 +1405,14 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
     }
 
     /// <summary>The code inside a template's ${...}, read on its own and written down as part of the template.</summary>
-    private Expr Inside(string code, JsToken start)
+    private Expr Inside(string code, JsToken start, HashSet<string> saidToBeThere)
     {
         var lexer = new JsLexer(code);
         var here = lexer.Tokens()
             .Select(token => token with { Line = start.Line, Column = start.Column, EndLine = start.EndLine, EndColumn = start.EndColumn })
             .ToList();
 
-        var inner = new JsParser(file, here);
+        var inner = new JsParser(file, here) { _saidToBeThere = saidToBeThere };
         inner._scopes.AddRange(_scopes);
         var (functions, _) = inner.Parse();
 
@@ -1442,7 +1473,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens)
 
             if (Is("("))
             {
-                var method = Function(memberStart, key is Literal { Value: string named } ? named : "?", isAsync, isGenerator: yielding);
+                var method = Function(memberStart, key is Literal { Value: string named } ? named : "?", isAsync, isGenerator: yielding, isMethodOfAnObject: true);
                 values.Add(Opaque.Of(method.Span, "lambda expression"));
             }
             else if (Eat(":"))

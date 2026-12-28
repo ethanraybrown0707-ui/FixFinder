@@ -449,7 +449,7 @@ found there; calling the functions it recognised with inputs of its own, and cou
 call themselves, when it did; and what the program printed against what you said it should, when you said. Under *Not
 looked for*: a program read as it was saved and not built or run, or one that did not build or could not be started; a
 file too large to read, or the files past the 200 it reads; a language whose values it does not follow - Ruby, PHP,
-TypeScript and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
+Rust and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
 read; functions not followed one path at a time, or only part of the way, because the work or time a check gives that
 ran out first; a logic check that gave up reading a file; JavaScript's checks kept out of a TypeScript file whose types
 Node.js could not take out, with why; functions it recognised but did not call; and, with no expected output given,
@@ -1099,6 +1099,17 @@ them out of file after file, and ends 10 seconds after the last: on this project
 fails on a file - code nested 2,000 deep makes Node's fail, and then fail on every file after it while that Node.js
 runs - is ended there: the file is given once more to a Node.js started afresh, and when that one fails too,
 JavaScript's checks are said to read none of it, in Node's own words, while the next file goes to a fresh Node.js.
+**Every value is followed through a TypeScript file**, as through a JavaScript one, once Node.js has taken its types out -
+an `enum`, a `namespace` or a parameter property, which Node.js cannot take out, leaves the file unread, and the report says
+so. The types say more than JavaScript does: a list from a `Set`, so `known.includes(word)` in a loop is said to be slow
+only of a list; and what may be missing - `user?: User` may be undefined, `User | null` may be null, and a parameter
+declared plain `User` is taken at its word. So is the code's own word that something is there, `user!` and `user as User`.
+A type that says nothing either way - `any`, `unknown`, one the caller chooses, or one written in a way this does not read,
+such as `User["name"]` - claims nothing. On 1,141 TypeScript files of three open projects - Vue's core, Excalidraw and
+TheAlgorithms' TypeScript - it first said 113 things, many of them wrong when read against the code, and each cause of a
+wrong one was mended. It now says 26 in 15 to 19 seconds on this project's own computer, each read against the code and
+none found wrong - 14 of them a list searched in a loop - and reads all but the 91 files Node.js itself cannot take the
+types out of.
 TypeScript is tested with Node.js 24.19 and TypeScript 7.0.2.
 
 None of these versions is chosen by hand: each program's is worked out from its project and its own code, every time it
@@ -3127,25 +3138,23 @@ leaves the loop. States left unsettled also misjudged code before such a loop: i
 where g++'s build prints `0 1 2`, as were loops in TheAlgorithms' `graph/topological_sort_by_kahns_algo.cpp` and
 `graph/kosaraju.cpp`.
 
-In TypeScript, Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Fortran, whose values are not followed through the code,
-a logic check finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
+In Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Fortran, whose values are not followed through the code, a logic
+check finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
 statement giving the same plain variable a value - `$result = $width * $height;`, then `$result = $width * $width;` - the
 second neither declaring it again, nor reading it, even inside its text, nor given only under a modifier such as `if
 ready`. A starting value given first is left alone, and so is a second value that names a function or method the file
 defines, which may read the variable from where it is, and two lines inside a block whose rescue, catch or except reads
-the variable, as an error on the second line takes the first value there. A TypeScript file is read with JavaScript's
-checks, as every TypeScript file is, and this one says it only of TypeScript: a JavaScript file's values are followed
-through the code. Rust's compiler says it itself - value assigned is never read - as Elixir's, OCaml's and F#'s say a
+the variable, as an error on the second line takes the first value there. Rust's compiler says it itself - value assigned is never read - as Elixir's, OCaml's and F#'s say a
 variable is unused, and Erlang does not let a variable be given a second value.
 
 **A value passed in and never used** is a parameter given a new value, on every way through the function, before
 anything reads the one the caller passed - `quantity = 1` at the start of `total_price(price, quantity)` - so the function
 works the same whatever it is given: `total_price(4, 3)` gave 4 where 12 was meant in fifteen of its sixteen languages
-here, OCaml not being run. Python, Java, C#, JavaScript, Go, C and C++ have it followed through the code, with the ways an
-exception can go; a way that reaches the end without a new value leaves the parameter unread rather than replaced, which
+here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C and C++ have it followed through the code, with
+the ways an exception can go; a way that reaches the end without a new value leaves the parameter unread rather than
+replaced, which
 is not said. A C++ reference and a C# `ref` or `out` parameter are left alone, as giving one a value gives the caller's
-variable it, and so is a parameter a nested function or a lambda uses. TypeScript, Ruby, PHP, Lua, Perl, Dart and
-PowerShell have a logic check for the plainest case: the first line of the function to name the parameter is at the
+variable it, and so is a parameter a nested function or a lambda uses. Ruby, PHP, Lua, Perl, Dart and PowerShell have a logic check for the plainest case: the first line of the function to name the parameter is at the
 function's own depth, not inside an if or a loop, and gives it a value that does not read it, even inside its text.
 PHP's `&$counts`, PowerShell's `[ref]`, Dart's `this.width` and Ruby's `&block` are left alone. F# and OCaml do not give
 a variable a new value, so their check finds a `let` of the parameter's name that hides it before anything reads it.
@@ -3156,11 +3165,10 @@ variables unless declared `value`.
 **A flag a loop never sets** is a flag set to false - or 0 - just before a loop with an if in it, and tested by an if after
 the loop, when nothing in the function ever gives it another value: `if found` after the loop is never true and `if not
 found` always is, so a search for 2 in 1, 2, 3 printed `found it` and then `missing` in eighteen of its nineteen
-languages here, OCaml not being run. Python, Java, C#, JavaScript, Go, C and C++ have it followed through the code: no
-assignment, increment, loop variable, handler or call it is passed to as C#'s `out` or `ref` may give it a value, and a
+languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C and C++ have it followed through the
+code: no assignment, increment, loop variable, handler or call it is passed to as C#'s `out` or `ref` may give it a value, and a
 parameter, a name a nested function or a lambda shares, and one whose address is taken are left alone. A switch such as
-`debug = False` is not one: nothing is said unless the flag is set just before a loop that searches. TypeScript, Ruby,
-PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, F# and OCaml have a logic check: the flag set off on the line
+`debug = False` is not one: nothing is said unless the flag is set just before a loop that searches. Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, F# and OCaml have a logic check: the flag set off on the line
 before the loop's header, no line naming it but conditions that read it, and the first line from the loop's end to name
 it an if of the flag or of not the flag - `unless found`, `if (-not $found)`, `if (.not. found) then`, OCaml's `if
 !found`. A line handing the flag to a call - as PHP's references, Perl's `\$found`, PowerShell's `[ref]` and Fortran's
@@ -3169,9 +3177,8 @@ arguments let a call set it - leaves it alone. Elixir and Erlang do not let a lo
 **A count left out of step** is a class keeping a list and a number saying how many it holds, where one method changes
 both - `push` puts an item in and adds 1 - and another changes only one: `pop` takes an item out and leaves the number
 as it was, so three pushes and a pop said 3 where 2 were left, in all fifteen of its languages here. Python, Java, C#,
-JavaScript, Go and C++ have it found by comparing what each method does to the object's fields - `append`, `push_back`,
-`Add`, `pop`, `RemoveAt`, Go's `append` and slicing - and TypeScript, Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and
-Rust by a logic check reading each method's lines in the language's own words: `@items << item`,
+JavaScript, TypeScript, Go and C++ have it found by comparing what each method does to the object's fields - `append`, `push_back`,
+`Add`, `pop`, `RemoveAt`, Go's `append` and slicing - and Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Rust by a logic check reading each method's lines in the language's own words: `@items << item`,
 `$this->items[] = $item`, `table.insert(self.items, item)`, `push @{ $self->{items} }, $item`, `$this.size++`. The two
 are kept together when one method adds an item and 1, or takes one out and 1, and the number's name has to say it
 counts - size, count, length, len, num, top or n - so a running total of pushes is not taken for one. A method calling
@@ -3215,9 +3222,8 @@ a condition naming it, checks it, and the read is left alone. Scala's and Fortra
 the file declares is taken as one. F#, OCaml, Elixir and Erlang answer not found with an option or an atom a caller
 has to match, and have no check of it.
 
-The fourteen languages whose values are not followed through the code - TypeScript, Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala,
-Fortran, Rust, Elixir, Erlang, F# and OCaml - have a logic check for **two comparisons of one number** that decide less
-than they seem to, which the analyses find in the other seven as a condition that can never be true or is always true:
+The thirteen languages whose values are not followed through the code - Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, Elixir, Erlang, F# and OCaml - have a logic check for **two comparisons of one number** that decide less
+than they seem to, which the analyses find in the other eight as a condition that can never be true or is always true:
 `mark > 100 && mark < 0`, which no number makes true, so what it decides never happens; `answer != 1 || answer != 2`,
 which every number makes true; and `score >= 50 && score > 40`, whose second half adds nothing - often a range with one
 side facing the wrong way. Each comparison is of the same name with a number, written either way round, in the
@@ -3598,8 +3604,10 @@ program's own code never runs and every line keeps its number. Node compiles the
 requires find the program's other files, and a parameter the inputs leave free is given `undefined`, as a call that
 leaves it out gives it. JavaScript divides by zero into Infinity and reads past the end of a list as `undefined`, so
 only a value read from null or undefined is tried, and only a TypeError on the predicted line makes the finding Certain:
-*Running `greet(null)` stopped with TypeError: Cannot read properties of null (reading 'name') on line 5.* An ES module,
-a method and a function kept in a constant leave the finding as it was.
+*Running `greet(null)` stopped with TypeError: Cannot read properties of null (reading 'name') on line 5.* A module - a
+file with an `import` or an `export` - is copied as one, its imports finding what they find when the program runs, and a
+TypeScript file is copied with its types, for Node.js to take out as it does when it runs the file itself. A method and a
+function kept in a constant leave the finding as it was.
 
 Each of these runs is held up against the claim, too - a **prosecutor's pass**. When the inputs worked out are every
 value the failing way turns on - each a parameter's, written exactly as a whole number, nothing, true or false, or a
@@ -3752,7 +3760,7 @@ Python, Java and C# are checked most thoroughly.
 | Elixir | 15 | 38 | 29 |
 | Erlang | 13 | 29 | 23 |
 | F# | 17 | 42 | 33 |
-| TypeScript | 49 | 101 | 26 |
+| TypeScript | 49 | 96 | 26 |
 
 A guide is the explanation, the reason it matters and the example shown for one kind of mistake. Every logic check has
 one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
@@ -3779,7 +3787,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | C | yes | yes | no | yes | yes | yes | no |
 | C++ | yes | .cpp, .cc, .cxx | no | yes | yes | .cpp, .cc | no |
 | C# | yes | yes | no | yes | yes | yes | no |
-| JavaScript | yes | yes | .js, .cjs | yes | yes | .js, .mjs | no |
+| JavaScript | yes | yes | yes | yes | yes | yes | no |
 | Go | yes | yes | yes | yes | yes | yes | no |
 | Scala | yes | no | no | yes | .scala | no | no |
 | OCaml | yes | no | no | yes | yes | no | no |
@@ -3794,7 +3802,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Elixir | yes | no | no | yes | yes | no | no |
 | Erlang | yes | no | no | yes | yes | no | no |
 | F# | yes | no | no | yes | yes | no | no |
-| TypeScript | yes | no | no | yes | yes | no | no |
+| TypeScript | yes | yes | yes | yes | yes | yes | no |
 | HTML | no | no | no | no | no | no | no |
 | CSS | no | no | no | no | no | no | no |
 | SCSS | no | no | no | no | no | no | no |
@@ -3867,11 +3875,11 @@ A check of a program does all of this, as far as its language allows - Python, J
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
 2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 556 fix rules across the languages; an error
    past the twelfth is listed without one.
-3. **Reads the code for logic mistakes** with 1,303 logic checks, each written for one language or several - the table
+3. **Reads the code for logic mistakes** with 1,298 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
-4. **Follows every value through the code** with 54 analyses, for Python, Java, C#, JavaScript, Go, C and C++, each read
-   by its own language's parser, and recognises from the same reading which of 18 algorithms a function is written as,
+4. **Follows every value through the code** with 54 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C and C++,
+   each read by its own language's parser, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or
    leave a name undefined; it finds functions written twice, and classes of 250 methods or more; and it works out
@@ -3882,7 +3890,7 @@ A check of a program does all of this, as far as its language allows - Python, J
    when the copy no longer fails that way, and prints what it should when that was given. Up to 5 fixes have what they
    change in the program's behaviour worked out by reading the code before and after them, and up to 3 have their file
    read again with them made, to find which of the other findings each removes.
-6. **Tries what it predicted for real**, in Python, Java, Go and JavaScript: a crash the analyses predict is run with
+6. **Tries what it predicted for real**, in Python, Java, Go, JavaScript and TypeScript: a crash the analyses predict is run with
    the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first, no more
    of them going at once than the computer has processors and each one's time counted from when it starts, and with
    more predicted than that, those in the functions to look at first are run and the check says how many were not - and a

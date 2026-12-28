@@ -100,6 +100,9 @@ internal sealed class JsLexer(string source)
     private JsToken Made(JsTokenKind kind, string text, int line, int column, bool newline, object? value = null, IReadOnlyList<string>? parts = null) =>
         _previous = new JsToken(kind, text, line, column, _line, Column, newline, value, parts);
 
+    /// <summary>What JavaScript reads as space: what .NET does, and the byte-order mark, which Node.js writes over part of a type it takes out.</summary>
+    internal static bool IsSpace(char c) => char.IsWhiteSpace(c) || c == '\uFEFF';
+
     private bool SkipSpace()
     {
         var newline = false;
@@ -117,7 +120,7 @@ internal sealed class JsLexer(string source)
                 continue;
             }
 
-            if (char.IsWhiteSpace(c))
+            if (IsSpace(c))
             {
                 _at++;
                 continue;
@@ -367,23 +370,8 @@ internal sealed class JsLexer(string source)
             if (At() == '$' && At(1) == '{')
             {
                 _at += 2;
-                var depth = 1;
                 var from = _at;
-                while (_at < source.Length && depth > 0)
-                {
-                    if (At() == '{') depth++;
-                    else if (At() == '}') depth--;
-                    else if (At() == '\n')
-                    {
-                        _line++;
-                        _lineStart = _at + 1;
-                    }
-
-                    if (depth > 0) _at++;
-                }
-
-                parts.Add(source[from.._at]);
-                _at++;
+                parts.Add(source[from..PastCode()]);
                 continue;
             }
 
@@ -398,6 +386,23 @@ internal sealed class JsLexer(string source)
 
         _at++;
         return Made(JsTokenKind.Template, source[start..Math.Min(_at, source.Length)], line, column, newline, value.ToString(), parts);
+    }
+
+    /// <summary>
+    /// Goes past the code in a template's ${...} and the bracket that ends it, and says where that bracket is. It is read
+    /// token by token, as a text, a pattern or another template in it can hold brackets of its own.
+    /// </summary>
+    private int PastCode()
+    {
+        _previous = null;
+        for (var open = 1; ;)
+        {
+            var token = Next();
+            if (token.Kind == JsTokenKind.End) return Math.Min(_at, source.Length);
+            if (token.Kind != JsTokenKind.Punctuator) continue;
+            if (token.Text == "{") open++;
+            else if (token.Text == "}" && --open == 0) return _at - 1;
+        }
     }
 
     private JsToken Regex(int line, int column, bool newline)

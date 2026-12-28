@@ -7,8 +7,8 @@ namespace FixFinder.Core.Logic;
 /// <summary>
 /// A flag a loop never sets, in the languages whose values FixFinder does not follow through the code: <c>found = false</c>
 /// on the line before a loop with an if in it, nothing in the loop or after it changing the flag, and an if after the loop
-/// testing it - so <c>if found</c> is never true and <c>if not found</c> always is. TypeScript, Ruby, PHP, Lua, Perl, Dart,
-/// PowerShell, Scala, Fortran, Rust, F# and OCaml; Python, Java, C#, JavaScript, Go, C and C++ have it found by following
+/// testing it - so <c>if found</c> is never true and <c>if not found</c> always is. Ruby, PHP, Lua, Perl, Dart, PowerShell,
+/// Scala, Fortran, Rust, F# and OCaml; Python, Java, C#, JavaScript, TypeScript, Go, C and C++ have it found by following
 /// the code, analysis-flag-never-set.
 /// </summary>
 /// <remarks>
@@ -27,13 +27,10 @@ public static partial class FlagNeverSetPatterns
     /// for not the flag.
     /// </summary>
     private sealed record Dialect(string Language, IReadOnlySet<string> Files, Syntax Syntax, Regex SetOff, Regex LoopHeader, string Test,
-        bool IgnoreCase = false, bool OnlyTypeScript = false);
+        bool IgnoreCase = false);
 
     private static readonly Dialect[] Dialects =
     [
-        new("typescript", CodePattern.Files(".js", ".mjs", ".cjs"), Syntax.CLike,
-            new(@"^\s*(?:let|var)\s+(?<flag>(?>[A-Za-z_$][\w$]*))\s*=\s*(?<off>false)\s*;?\s*$"), BraceLoop(),
-            @"^\s*if\s*\(\s*(?<negated>!\s*)?{F}\s*\)\s*\{?", OnlyTypeScript: true),
         new("ruby", CodePattern.Files(".rb"), Syntax.Python,
             new(@"^\s*(?<flag>(?>[a-z_]\w*))\s*=\s*(?<off>false)\s*$"), RubyLoop(),
             @"^\s*(?:if\s+(?:(?<negated>!|not\s+))?{F}|(?<negated>unless)\s+{F})\s*(?:then\s*)?$"),
@@ -77,7 +74,6 @@ public static partial class FlagNeverSetPatterns
 
     private static IEnumerable<LogicFinding> NeverSet(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
     {
-        if (dialect.OnlyTypeScript && !TypeScriptCheck.IsTypeScript(source.Path)) yield break;
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
 
         for (var set = 0; set < masked.Count; set++)

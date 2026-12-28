@@ -49,6 +49,8 @@ public sealed class PythonFileOutline : FileOutline
     /// <summary>Whether the file itself binds a function's name: a call to print, or to a name of another module, is to nothing a part holds.</summary>
     public override bool MayWrite(string key) => Names.Binds(MethodsElsewhere.ClassOfKey(key), MethodsElsewhere.MethodOfKey(key));
 
+    public override bool GivesAValueTo(string name) => Names.Binds(NamesBound.InTheFile, name);
+
     /// <summary>
     /// Reads the file a line at a time and plans its parts, each ending after the last line of a statement -
     /// <see cref="FileOutline.PartPlanner"/> says which - so what is written above the next one stays with it.

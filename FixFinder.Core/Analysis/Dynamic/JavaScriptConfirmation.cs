@@ -22,11 +22,12 @@ namespace FixFinder.Core.Analysis.Dynamic;
 /// a JavaScript program is reading from null or undefined - and that is the one tried. The copy keeps each top-level
 /// statement that only defines something - a function, a class, a constant, a require - and leaves every other one as an
 /// empty line, so the program's own top-level code never runs and every line keeps its number. It is compiled by Node
-/// under the program's own file name, so its own requires find what they find when the program runs. Only a function
-/// declared at the top of a CommonJS file - not async, not a generator, not a method - whose every parameter the witness
-/// gives a value JavaScript can write down, or leaves free: a free parameter is given undefined, as a call that leaves it
-/// out gives it. An ES module, a file whose top-level statements share a line with one that runs, and a value that was
-/// typed in leave the finding as it was.
+/// under the program's own file name, so its own requires find what they find when the program runs; an ES module is loaded
+/// under its own address, the copy given in its place, by a Node.js that can do so - 22.15 or later. A TypeScript file's copy
+/// has its types taken out, as Node.js takes them out to run it. Only a function declared at the top of a file - not async,
+/// not a generator, not a method - whose every parameter the witness gives a value JavaScript can write down, or leaves free:
+/// a free parameter is given undefined, as a call that leaves it out gives it. A file whose top-level statements share a line
+/// with one that runs, and a value that was typed in, leave the finding as it was.
 /// </remarks>
 public static partial class JavaScriptConfirmation
 {
@@ -47,8 +48,8 @@ public static partial class JavaScriptConfirmation
     public static bool Runnable(AnalysisFinding finding) =>
         finding.WitnessValues is { Count: > 0 } && finding.CheckId == "analysis-null-used" && finding.Function is not null && RunsIn(finding.Span.File);
 
-    /// <summary>Whether a failing input worked out for a function of this file can be run here: a JavaScript file's, as .js or .cjs.</summary>
-    public static bool RunsIn(string file) => Path.GetExtension(file).ToLowerInvariant() is ".js" or ".cjs";
+    /// <summary>Whether a failing input worked out for a function of this file can be run here: a file Node.js runs, JavaScript or TypeScript.</summary>
+    public static bool RunsIn(string file) => Path.GetExtension(file).ToLowerInvariant() is ".js" or ".cjs" or ".mjs" || TypeScriptCheck.IsTypeScript(file);
 
     /// <summary>
     /// Runs the failing inputs worked out that can be run, at most <paramref name="mostRuns"/>: a run that fails as worked out
@@ -133,18 +134,21 @@ public static partial class JavaScriptConfirmation
         foreach (var parameter in function.Parameters)
         {
             if (parameter.Kind != ParameterKind.Normal || !Identifier().IsMatch(IrText.AsWritten(parameter.Name))) return null;
-            var value = finding.WitnessValues!.FirstOrDefault(witnessed => witnessed.Parameter == parameter.Name) is { } given ? JavaScriptValue(given) : "undefined";
+            var value = finding.WitnessValues!.FirstOrDefault(witnessed => witnessed.Parameter == parameter.Name) is { } given ? JavaScriptValue(given, parameter.Type) : "undefined";
             if (value is null) return null;
             arguments.Add(value);
         }
 
         if (await DefinitionsOfAsync(file, program, cancellationToken) is not { } kept) return null;
-        IReadOnlyList<string> written = kept;
+        var written = kept.Lines;
         if (changes.Count > 0)
         {
-            if (SourceFile.Read(file) is not { } original || !InsideWhatIsKept(changes, kept, original.Lines) ||
-                CalledAgain.WithChanges(kept, changes) is not { } changedKept) return null;
-            written = changedKept;
+            if (SourceFile.Read(file) is not { } original || !InsideWhatIsKept(changes, kept.Written, original.Lines) ||
+                CalledAgain.WithChanges(kept.Written, changes) is not { } changedKept) return null;
+
+            // The change is written as the file is, types and all, so they are taken out of the changed copy.
+            if (WithoutTypes(file, changedKept) is not { } changedWithoutTypes) return null;
+            written = changedWithoutTypes;
         }
 
         var called = $"{function.Name}({string.Join(", ", arguments)})";
@@ -153,13 +157,13 @@ public static partial class JavaScriptConfirmation
         {
             Directory.CreateDirectory(folder);
             var copy = Path.Combine(folder, CopyFile);
-            await File.WriteAllTextAsync(copy, string.Join("\n", written) + "\n" + CallAtTheEnd(called, file), new UTF8Encoding(false), cancellationToken);
+            await File.WriteAllTextAsync(copy, string.Join("\n", written) + "\n" + CallAtTheEnd(called, kept.IsModule ? "import.meta.url" : JsonSerializer.Serialize(file)), new UTF8Encoding(false), cancellationToken);
             await File.WriteAllTextAsync(Path.Combine(folder, LoaderFile), Loader, new UTF8Encoding(false), cancellationToken);
 
             var ran = await new TargetRunner().RunAsync(new TargetSpec
             {
                 ExecutablePath = node,
-                Arguments = $"\"{Path.Combine(folder, LoaderFile)}\" \"{file}\" \"{copy}\"",
+                Arguments = LoaderArguments(folder, LoaderFile, file, copy, kept.IsModule),
                 WorkingDirectory = Path.GetDirectoryName(file)!,
                 Timeout = RunTimeout,
                 StandardInput = "",
@@ -195,11 +199,17 @@ public static partial class JavaScriptConfirmation
     }
 
     /// <summary>
-    /// A JavaScript file with only its definitions kept - each top-level statement that runs anything left as empty lines -
-    /// for code put at its end to call its functions; null for an ES module, a file that cannot be read, or one whose kept
-    /// and left statements share a line.
+    /// A file with only its definitions kept: as Node.js runs it, and as it is written - the same but for TypeScript's types -
+    /// and whether it is an ES module.
     /// </summary>
-    internal static async Task<string[]?> DefinitionsOfAsync(string file, IrProgram program, CancellationToken cancellationToken)
+    internal sealed record Definitions(IReadOnlyList<string> Lines, IReadOnlyList<string> Written, bool IsModule);
+
+    /// <summary>
+    /// A JavaScript or TypeScript file with only its definitions kept - each top-level statement that runs anything left as
+    /// empty lines - for code put at its end to call its functions; null for a file that cannot be read, one whose types
+    /// Node.js cannot take out, or one whose kept and left statements share a line.
+    /// </summary>
+    internal static async Task<Definitions?> DefinitionsOfAsync(string file, IrProgram program, CancellationToken cancellationToken)
     {
         var moduleBody = program.AllFunctions.FirstOrDefault(each => each.Name == IrFunction.ModuleBody &&
                                                                      string.Equals(Path.GetFullPath(each.Span.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase));
@@ -215,39 +225,61 @@ public static partial class JavaScriptConfirmation
             return null;
         }
 
-        var lines = source.Replace("\r\n", "\n").Split('\n');
-        return lines.Any(line => ModuleSyntax().IsMatch(line)) ? null : DefinitionsOnly(lines, moduleBody.Body);
+        var written = source.Replace("\r\n", "\n").Split('\n');
+        if (WithoutTypes(file, written) is not { } lines) return null;
+
+        var isModule = Path.GetExtension(file).ToLowerInvariant() is ".mjs" or ".mts" ||
+                       Path.GetExtension(file).ToLowerInvariant() is not (".cjs" or ".cts") && lines.Any(line => ModuleSyntax().IsMatch(line));
+        if (LinesLeftOut([.. lines], moduleBody.Body, isModule) is not { } leftOut) return null;
+
+        IReadOnlyList<string> Kept(IReadOnlyList<string> all) => [.. all.Select((text, index) => leftOut.Contains(index + 1) ? "" : text)];
+        return new Definitions(Kept(lines), Kept(written), isModule);
     }
 
+    /// <summary>A file's lines as Node.js runs them: TypeScript's with its types taken out; null when they cannot be.</summary>
+    private static IReadOnlyList<string>? WithoutTypes(string file, IReadOnlyList<string> lines) =>
+        TypeScriptCheck.IsTypeScript(file) ? TypeScriptCheck.StrippedLines(lines) : lines;
+
     /// <summary>
-    /// The file with each top-level statement that runs anything left as empty lines: a statement reaches from its first
-    /// line to the line before the next one starts, and the lines before the first are kept - comments, a #! line. Null
-    /// when a statement that is kept shares a line with one that is not, which no line-by-line copy can split.
+    /// The lines of each top-level statement that runs anything: a statement reaches from its first line to the line before
+    /// the next one starts, and the lines before the first are kept - comments, a #! line. A module's lists of what it exports
+    /// are left out too, as they may name what is; its functions are called from inside it. Null when a statement that is kept
+    /// shares a line with one that is not, which no line-by-line copy can split.
     /// </summary>
-    private static string[]? DefinitionsOnly(string[] lines, IReadOnlyList<Stmt> topLevel)
+    private static HashSet<int>? LinesLeftOut(string[] lines, IReadOnlyList<Stmt> topLevel, bool isModule)
     {
-        var starts = topLevel.Where(statement => statement.Span.Line >= 1).Select(statement => (statement.Span.Line, Kept: Defines(statement))).ToList();
+        var starts = topLevel.Where(statement => statement.Span.Line >= 1).Select(statement => (statement.Span.Line, Kept: Defines(statement, isModule))).ToList();
         if (starts.GroupBy(start => start.Line).Any(sameLine => sameLine.Select(start => start.Kept).Distinct().Count() > 1)) return null;
 
-        var kept = (string[])lines.Clone();
+        var leftOut = new HashSet<int>();
         var ordered = starts.DistinctBy(start => start.Line).OrderBy(start => start.Line).ToList();
         for (var index = 0; index < ordered.Count; index++)
         {
             if (ordered[index].Kept) continue;
             var lastLine = index + 1 < ordered.Count ? ordered[index + 1].Line - 1 : lines.Length;
-            for (var line = ordered[index].Line; line <= lastLine && line <= lines.Length; line++) kept[line - 1] = "";
+            for (var line = ordered[index].Line; line <= lastLine && line <= lines.Length; line++) leftOut.Add(line);
         }
-        return kept;
+
+        for (var line = 1; isModule && line <= lines.Length; line++)
+        {
+            if (!ExportList().IsMatch(lines[line - 1])) continue;
+            while (line < lines.Length && !lines[line - 1].Contains('}')) leftOut.Add(line++);
+            leftOut.Add(line);
+        }
+
+        return leftOut;
     }
 
     /// <summary>
     /// Whether a top-level statement only defines something: a function, a class, a name with nothing given, or a value made
-    /// of literals, names, functions and requires - nothing that calls the program's code, makes an object or waits.
+    /// of literals, names, functions, requires and a module's imports - nothing that calls the program's code, makes an object
+    /// or waits.
     /// "use strict" and other strings standing alone are kept, as they change how the rest is read.
     /// </summary>
-    private static bool Defines(Stmt statement) => statement switch
+    private static bool Defines(Stmt statement, bool isModule) => statement switch
     {
         Declare { Initial: null } => true,
+        Declare { Initial: Opaque { What: "imported" } } => isModule,
         Declare { Initial: { } value } => IrWalk.Within(value).All(part => part switch
         {
             Call { Callee: Name { Identifier: "require" } } => true,
@@ -263,14 +295,14 @@ public static partial class JavaScriptConfirmation
     /// The call put at the end of the copy, inside the file's own scope: what it threw - its name, the line of the
     /// program's own file it came from on the stack, and its message - written out in one line, then Node is ended.
     /// </summary>
-    private static string CallAtTheEnd(string called, string file) => $$"""
+    private static string CallAtTheEnd(string called, string ownAddress) => $$"""
         ;(function () {
             let fixfinderSaid = "{{NothingThrown}}";
             try {
                 {{called}};
             } catch (fixfinderFailure) {
                 const fixfinderFrames = String(fixfinderFailure && fixfinderFailure.stack).split("\n");
-                const fixfinderOwnFrame = fixfinderFrames.find(frame => frame.includes({{JsonSerializer.Serialize(file + ":")}})) || "";
+                const fixfinderOwnFrame = fixfinderFrames.find(frame => frame.includes({{ownAddress}} + ":")) || "";
                 const fixfinderLine = /:(\d+):\d+\)?\s*$/.exec(fixfinderOwnFrame);
                 const fixfinderName = (fixfinderFailure && fixfinderFailure.name) || typeof fixfinderFailure;
                 const fixfinderMessage = String(fixfinderFailure && fixfinderFailure.message).replace(/[|\r\n]+/g, " ");
@@ -280,25 +312,45 @@ public static partial class JavaScriptConfirmation
         })();
         """;
 
-    /// <summary>Compiles the copy as the program's own file - its name, its folder's modules - so its requires resolve as the program's do.</summary>
+    /// <summary>
+    /// Compiles the copy as the program's own file - its name, its folder's modules - so its requires and its imports resolve as
+    /// the program's do. A module is loaded under its own address, and the copy given for it; a Node.js before 22.15 cannot give
+    /// one, and nothing is run.
+    /// </summary>
     internal const string Loader = """
         const Module = require("module");
         const path = require("path");
         const fs = require("fs");
-        const [, , programPath, copyPath] = process.argv;
-        const programModule = new Module(programPath, null);
-        programModule.filename = programPath;
-        programModule.paths = Module._nodeModulePaths(path.dirname(programPath));
-        programModule._compile(fs.readFileSync(copyPath, "utf8"), programPath);
+        const { pathToFileURL } = require("url");
+        const [, , programPath, copyPath, kind] = process.argv;
+        const copy = fs.readFileSync(copyPath, "utf8");
+        if (kind === "module") {
+            if (typeof Module.registerHooks !== "function") process.exit(0);
+            const programAddress = pathToFileURL(programPath).href;
+            Module.registerHooks({
+                load: (address, context, nextLoad) =>
+                    address === programAddress ? { format: "module", source: copy, shortCircuit: true } : nextLoad(address, context),
+            });
+            import(programAddress);
+        } else {
+            const programModule = new Module(programPath, null);
+            programModule.filename = programPath;
+            programModule.paths = Module._nodeModulePaths(path.dirname(programPath));
+            programModule._compile(copy, programPath);
+        }
         """;
 
+    /// <summary>The arguments that run the loader on a copy of a program's file.</summary>
+    internal static string LoaderArguments(string folder, string loader, string file, string copy, bool isModule) =>
+        $"--no-warnings \"{Path.Combine(folder, loader)}\" \"{file}\" \"{copy}\" {(isModule ? "module" : "commonjs")}";
+
     /// <summary>A witness's value as JavaScript writes it; null when it cannot be written.</summary>
-    private static string? JavaScriptValue(WitnessValue value)
+    private static string? JavaScriptValue(WitnessValue value, IrType type)
     {
         var count = value.Value.IsInteger && value.Value >= 0 && value.Value <= LongestList ? (int)value.Value.Numerator : -1;
         return value.Kind switch
         {
-            WitnessKind.Nothing => "null",
+            WitnessKind.Nothing => type is { Nullable: true, NothingIs: NothingKind.Undefined } ? "undefined" : "null",
             WitnessKind.Truth => value.Value.IsZero ? "false" : "true",
             WitnessKind.WholeNumber or WitnessKind.Number when value.Value.IsInteger => value.Value.Numerator.ToString(CultureInfo.InvariantCulture),
             WitnessKind.WholeNumber or WitnessKind.Number => value.Value.ToDouble().ToString("R", CultureInfo.InvariantCulture),
@@ -312,6 +364,10 @@ public static partial class JavaScriptConfirmation
     private static partial Regex Identifier();
 
     /// <summary>An ES module's import or export, which a CommonJS copy cannot hold.</summary>
-    [GeneratedRegex(@"^\s*(?:import\s*[\w{*""']|export\s)")]
+    [GeneratedRegex(@"^\s*(?:import\s*[\w{*""']|export(?:\s|[{*]))")]
     private static partial Regex ModuleSyntax();
+
+    /// <summary>A module's list of what it exports: export { total }.</summary>
+    [GeneratedRegex(@"^\s*export\s*\{")]
+    private static partial Regex ExportList();
 }

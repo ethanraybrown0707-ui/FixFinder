@@ -7,9 +7,9 @@ namespace FixFinder.Core.Logic;
 /// <summary>
 /// A parameter given a value before anything reads the one the caller passed - <c>function totalPrice(price, quantity)</c>
 /// and then <c>quantity = 1</c> - so whatever the caller passes for it is never used, in the languages whose values FixFinder
-/// does not follow through the code: TypeScript, Ruby, PHP, Lua, Perl, Dart and PowerShell, and F# and OCaml, where a let of
-/// the parameter's name hides it. Python, Java, C#, JavaScript, Go, C and C++ have it found by following every way through
-/// the function, analysis-parameter-ignored.
+/// does not follow through the code: Ruby, PHP, Lua, Perl, Dart and PowerShell, and F# and OCaml, where a let of the
+/// parameter's name hides it. Python, Java, C#, JavaScript, TypeScript, Go, C and C++ have it found by following every way
+/// through the function, analysis-parameter-ignored.
 /// </summary>
 /// <remarks>
 /// The first line of the function to name the parameter has to be at the function's own depth - not inside an if or a loop,
@@ -30,12 +30,10 @@ public static partial class ParameterIgnoredPatterns
     /// <c>value</c>.
     /// </summary>
     private sealed record Dialect(string Language, IReadOnlySet<string> Files, Syntax Syntax, Regex Header, Regex Name, string Replaced,
-        bool LetHidesIt = false, bool IgnoreCase = false, bool OnlyTypeScript = false);
+        bool LetHidesIt = false, bool IgnoreCase = false);
 
     private static readonly Dialect[] Dialects =
     [
-        new("typescript", CodePattern.Files(".js", ".mjs", ".cjs"), Syntax.CLike, TypeScriptHeader(), PlainName(),
-            @"^\s*{N}\s*=(?![=>])\s*(?<value>[^;]+?)\s*;?\s*$", OnlyTypeScript: true),
         new("ruby", CodePattern.Files(".rb"), Syntax.Python, RubyHeader(), RubyName(),
             @"^\s*{N}\s*=(?![=~>])\s*(?<value>\S.*)$"),
         new("php", CodePattern.Files(".php"), Syntax.CLike, PhpHeader(), PhpName(),
@@ -62,7 +60,6 @@ public static partial class ParameterIgnoredPatterns
 
     private static IEnumerable<LogicFinding> ReplacedBeforeRead(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
     {
-        if (dialect.OnlyTypeScript && !TypeScriptCheck.IsTypeScript(source.Path)) yield break;
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
 
         for (var header = 0; header < masked.Count; header++)
@@ -166,10 +163,6 @@ public static partial class ParameterIgnoredPatterns
         return -1;
     }
 
-    /// <summary>function name(...) {, a method name(...) {, constructor(...) {, (a, b) => {, all on one line.</summary>
-    [GeneratedRegex(@"^\s*(?:(?:export|default|async|public|private|protected|static|override|readonly)\s+)*(?:function\s*\*?\s*(?>[\w$]*)\s*|(?!(?:if|for|while|switch|catch|with|return)\b)(?>[\w$]+)\s*|(?:const|let|var)\s+(?>[\w$]+)\s*=\s*(?:async\s*)?)\((?<parameters>[^()]*)\)\s*(?:=>\s*)?\{\s*$")]
-    private static partial Regex TypeScriptHeader();
-
     /// <summary>def name(a, b = 1) or def name a, b - not an endless def name(a) = value.</summary>
     [GeneratedRegex(@"^\s*def\s+(?:self\.)?(?>[\w?!]+)(?:\s*\((?<parameters>[^()]*)\)|\s+(?<parameters>[^=#]+)|)\s*$")]
     private static partial Regex RubyHeader();
@@ -220,7 +213,7 @@ public static partial class ParameterIgnoredPatterns
     [GeneratedRegex(@"^\s*[~?(]?\s*(?<name>[a-z_]\w*)")]
     private static partial Regex CurriedName();
 
-    /// <summary>width, ...rest, width = 1, as TypeScript's are once Node has blanked their types.</summary>
+    /// <summary>width, ...rest, width = 1.</summary>
     [GeneratedRegex(@"^\s*(?:\.\.\.)?(?<name>[A-Za-z_$][\w$]*)\s*(?:=.*)?$")]
     private static partial Regex PlainName();
 

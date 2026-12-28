@@ -7,8 +7,8 @@ namespace FixFinder.Core.Logic;
 /// <summary>
 /// A value worked out and then lost, in the languages whose values FixFinder does not follow through the code: a variable is
 /// given a value, and the very next line gives it another without reading it - <c>$area = $width * $height;</c>, then
-/// <c>$area = $width * $width;</c> - so the first is never used. Python, Java, C#, JavaScript, Go, C and C++ have the same
-/// mistake found by following every way through the function, analysis-overwritten-before-read; Rust's compiler, Elixir's and
+/// <c>$area = $width * $width;</c> - so the first is never used. Python, Java, C#, JavaScript, TypeScript, Go, C and C++ have the
+/// same mistake found by following every way through the function, analysis-overwritten-before-read; Rust's compiler, Elixir's and
 /// OCaml's and F#'s say it themselves, and Erlang does not let a variable be given a second value.
 /// </summary>
 /// <remarks>
@@ -24,15 +24,13 @@ public static partial class OverwrittenPatterns
 {
     /// <summary>
     /// How one language gives a variable a value: the words that declare one, what its names look like, and whether case
-    /// matters. TypeScript is read with JavaScript's files, as every TypeScript file is, but said only of a TypeScript file:
-    /// a JavaScript file's values are followed through the code instead.
+    /// matters.
     /// </summary>
     private sealed record Dialect(string Language, IReadOnlySet<string> Files, Syntax Syntax, string Declares, string NamePattern,
-        string Modifiers = "", bool IgnoreCase = false, bool OnlyTypeScript = false);
+        string Modifiers = "", bool IgnoreCase = false);
 
     private static readonly Dialect[] Dialects =
     [
-        new("typescript", CodePattern.Files(".js", ".mjs", ".cjs"), Syntax.CLike, @"(?:let|var)\s+", @"[A-Za-z_$][\w$]*", OnlyTypeScript: true),
         new("ruby", CodePattern.Files(".rb"), Syntax.Python, "", @"[a-z_]\w*", Modifiers: @"\s(?:if|unless|while|until|rescue)\s"),
         new("php", CodePattern.Files(".php"), Syntax.CLike, "", @"\$[A-Za-z_]\w*"),
         new("lua", CodePattern.Files(".lua"), Syntax.Lua, @"local\s+", @"[A-Za-z_]\w*"),
@@ -51,8 +49,6 @@ public static partial class OverwrittenPatterns
 
     private static IEnumerable<LogicFinding> Overwritten(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
     {
-        if (dialect.OnlyTypeScript && !TypeScriptCheck.IsTypeScript(source.Path)) yield break;
-
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
         // The name is taken whole, never given back a letter at a time, a type written after it is at most a line's worth, and
         // the value is the rest of the line, its end trimmed afterwards: else a line of one 100,000-letter word, or of text

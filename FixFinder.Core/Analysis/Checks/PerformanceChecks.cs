@@ -119,6 +119,7 @@ public static class PerformanceChecks
                 FoundBy)
             {
                 Function = function.FullName,
+                GivenNoValueHere = what.Lookup == Lookup.NotKnown ? evidence.GivenNoValue(search.Collection.Identifier) : [],
                 Fix = what.Lookup == Lookup.FromTheStart ? SetBeforeTheLoop.For(program, function, loop, search.Collection.Identifier, what, source) : null,
             });
         }
@@ -132,7 +133,7 @@ public static class PerformanceChecks
 
         if (what.Lookup == Lookup.FromTheStart)
         {
-            return $"`{name}` is a {what.Kind ?? "collection"}, so {doing} looks through it from the start on every pass of the loop " +
+            return $"`{name}` is {(what.Kind is { } kind ? $"{(kind[0] is 'a' or 'i' ? "an" : "a")} {kind}" : "a collection")}, so {doing} looks through it from the start on every pass of the loop " +
                    $"that begins on line {loop.Span.Line} - the work grows with the number of passes times the length of `{name}`";
         }
 

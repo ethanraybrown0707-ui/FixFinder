@@ -11,7 +11,10 @@ internal enum Lookup
     /// <summary>A list, an array, a tuple or a string: a search compares the items one at a time from the start.</summary>
     FromTheStart,
 
-    /// <summary>A set, a dictionary, a map or a range: a search goes straight to where the item would be.</summary>
+    /// <summary>
+    /// A set, a dictionary, a map or a range: a search goes straight to where the item would be. In JavaScript, an object of
+    /// a class that is not Array too, whose search is a method of its own.
+    /// </summary>
     Direct,
 }
 
@@ -180,13 +183,40 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
     }
 
     /// <summary>
+    /// The names what a name holds turns on that neither the function nor the code outside every function gives a value: the
+    /// name itself, or one it is given, however many names on - error_on = ILLEGAL_CHARS, which nothing read here defines.
+    /// </summary>
+    public IReadOnlyList<string> GivenNoValue(string name)
+    {
+        var (seen, unseen) = (new HashSet<string>(StringComparer.Ordinal) { name }, new List<string>());
+        var toLookAt = new Queue<string>([name]);
+        while (toLookAt.TryDequeue(out var next))
+        {
+            var given = Definitions(function, next).ToList();
+            if (given.Count == 0 && TopLevelCode() is { } module) given = Definitions(module, next).ToList();
+            if (given.Count == 0) unseen.Add(next);
+            foreach (var behind in given.Select(definition => definition.Value).OfType<Expr>().SelectMany(NamesItMayBe).Where(seen.Add)) toLookAt.Enqueue(behind);
+        }
+
+        return unseen;
+    }
+
+    /// <summary>The names a value is one of, or is made of as a set is of two: known, first if short else second, letters - vowels.</summary>
+    private static IEnumerable<string> NamesItMayBe(Expr value) => value switch
+    {
+        Name name => [name.Identifier],
+        Conditional choice => NamesItMayBe(choice.WhenTrue).Concat(NamesItMayBe(choice.WhenFalse)),
+        Binary binary => NamesItMayBe(binary.Left).Concat(NamesItMayBe(binary.Right)),
+        _ => [],
+    };
+
+    /// <summary>
     /// A name the function does not give a value to: a global, whose module-level assignments say what it is, or a field,
     /// whose declared type does. Either way other code can reach it, so it is never fresh.
     /// </summary>
     private Evidence Outside(string name)
     {
-        var module = FunctionIndex.Named(program, IrFunction.ModuleBody).FirstOrDefault(topLevelCode =>
-            !ReferenceEquals(topLevelCode, function) && string.Equals(topLevelCode.Span.File, function.Span.File, StringComparison.OrdinalIgnoreCase));
+        var module = TopLevelCode();
 
         if (module is not null && Definitions(module, name).ToList() is { Count: > 0 } global)
             return Combined(global) with { Fresh = false };
@@ -194,6 +224,9 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         var field = program.Classes.Where(c => c.Name == function.Owner).SelectMany(c => c.Fields).FirstOrDefault(f => f.Name == name);
         return field is not null ? FromType(field.Type) with { Fresh = false } : Evidence.NotKnown;
     }
+
+    private IrFunction? TopLevelCode() => FunctionIndex.Named(program, IrFunction.ModuleBody).FirstOrDefault(topLevelCode =>
+        !ReferenceEquals(topLevelCode, function) && string.Equals(topLevelCode.Span.File, function.Span.File, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>What a declared type says, by the names the languages' own libraries give their collections.</summary>
     public Evidence FromType(IrType type)
@@ -260,6 +293,9 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         {
             "Array" when Language == SourceLanguage.JavaScript => new Evidence(Lookup.FromTheStart, "array"),
             "Set" or "Map" or "WeakSet" or "WeakMap" when Language == SourceLanguage.JavaScript => Evidence.Direct,
+
+            // new DisjointSet(5) is no array and no string: its find is one of its own.
+            _ when Language == SourceLanguage.JavaScript => Evidence.Direct,
             _ => Evidence.NotKnown,
         };
     }

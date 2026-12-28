@@ -296,7 +296,8 @@ public static class CfgBuilder
             JumpTo(head, loop.Span);
 
             _current = head;
-            Seal(new Branch(loop.Span, new MoreItems(loop.Span, items), body.Id, (otherwise ?? after).Id));
+            var namesOf = loop.Items is Opaque { What: IrText.ObjectsNames, Parts: [Name or Member] and [var walked] } ? walked : null;
+            Seal(new Branch(loop.Span, new MoreItems(loop.Span, items) { NamesOf = namesOf }, body.Id, (otherwise ?? after).Id));
 
             _current = body;
             Emit(new AssignInstruction(loop.Span, loop.Target, new NextItem(loop.Span, items)));
@@ -332,7 +333,7 @@ public static class CfgBuilder
                 if (choice.Cases[i].Labels.Count == 0) continue;
 
                 var matches = choice.Cases[i].Labels
-                    .Select(label => (Expr)new Binary(label.Span, BinaryOperator.Equal, subject, label))
+                    .Select(label => (Expr)new Binary(label.Span, BinaryOperator.Equal, subject, label) { Strict = choice.Strict })
                     .Aggregate((left, right) => new Binary(choice.Span, BinaryOperator.Or, left, right));
 
                 var next = NewBlock();

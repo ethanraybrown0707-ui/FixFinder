@@ -14,6 +14,9 @@ public static class IrText
     /// </summary>
     public const char DeclaredAgain = '\'';
 
+    /// <summary>What JavaScript's for (const name in object) goes through: none, where the object is null or undefined.</summary>
+    public const string ObjectsNames = "the names in an object";
+
     public static string Of(Expr expression) => Write(expression, nested: false, written: false);
 
     /// <summary>
@@ -40,6 +43,7 @@ public static class IrText
         Name name => written ? AsWritten(name.Identifier) : name.Identifier,
         Unary unary => Symbol(unary.Operator) + Write(unary.Operand, nested: true, written),
         Binary binary => Grouped($"{Write(binary.Left, true, written)} {Symbol(binary.Operator)} {Write(binary.Right, true, written)}", nested),
+        Conditional choice when written && AsShortened(choice) is var (shortened, isAChain) => Grouped(shortened, nested && !isAChain),
         Conditional choice => Grouped($"{Write(choice.Test, true, written)} ? {Write(choice.WhenTrue, true, written)} : {Write(choice.WhenFalse, true, written)}", nested),
         Call call => $"{Write(call.Callee, true, written)}({Arguments(call.Arguments, written)})",
         Member member => $"{Write(member.Target, true, written)}.{member.MemberName}",
@@ -58,9 +62,27 @@ public static class IrText
         AssignValue assigned => Grouped($"{Write(assigned.Target, true, written)} := {Write(assigned.Value, true, written)}", nested),
         MoreItems more => $"more({Write(more.Items, false, written)})",
         NextItem next => $"next({Write(next.Items, false, written)})",
+        Opaque { What: ObjectsNames, Parts: [var walked] } when written => Write(walked, nested, written),
         Opaque opaque => $"<{opaque.What}>",
         _ => expression.GetType().Name,
     };
+
+    /// <summary>
+    /// a ?? b and a?.b as the program writes them: the reader keeps each as a test for nothing, whose span is the whole
+    /// expression's, with a name of the reader's own for a value it would otherwise work out twice.
+    /// </summary>
+    private static (string Text, bool IsAChain)? AsShortened(Conditional choice)
+    {
+        if (choice.Test is not Binary { Operator: BinaryOperator.NotEqual, Right: Literal { Kind: LiteralKind.Null } } test || test.Span != choice.Span) return null;
+
+        var (value, again) = test.Left is AssignValue { Target: var held, Value: var worked } ? (worked, held) : (test.Left, test.Left);
+        var (first, name, whenThere) = (Write(value, nested: true, written: true), Write(again, nested: true, written: true), Write(choice.WhenTrue, nested: true, written: true));
+        if (whenThere == name) return ($"{first} ?? {Write(choice.WhenFalse, nested: true, written: true)}", false);
+        if (!whenThere.StartsWith(name, StringComparison.Ordinal) || choice.WhenFalse is not Literal { Kind: LiteralKind.Null }) return null;
+
+        var rest = whenThere[name.Length..];
+        return (rest.StartsWith('.') ? $"{first}?{rest}" : $"{first}?.{rest}", true);
+    }
 
     private static string Grouped(string text, bool nested) => nested ? $"({text})" : text;
 

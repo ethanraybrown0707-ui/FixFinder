@@ -306,13 +306,15 @@ public sealed partial class SymbolicExecutor
 
             foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, Named(parameter.Name), SymbolOrigin.Parameter, start, parameter.Name));
 
-            if (parameter.Default is Literal { Kind: LiteralKind.Null })
+            // Left out where it has None or null for its default, or given nothing where TypeScript's type says it may be.
+            var declaredMissing = _language == SourceLanguage.JavaScript && parameter.Type.Nullable;
+            if (declaredMissing || parameter.Default is Literal { Kind: LiteralKind.Null })
             {
                 var nulls = starts.Select(start =>
                 {
                     var none = start.Copy();
-                    Set(none, parameter.Name, SymNull.Value);
-                    none.Facts = none.Facts.Add($"{Named(parameter.Name)} is {NullWord}");
+                    Set(none, parameter.Name, declaredMissing ? SymNull.Of(parameter.Type.NothingIs) : SymNull.Value);
+                    none.Facts = none.Facts.Add($"{Named(parameter.Name)} is {(declaredMissing ? Failures.Nothing(_language, parameter.Type.NothingIs) : NullWord)}");
                     none.NullParameters = none.NullParameters.Add(parameter.Name);
                     return none;
                 }).ToList();

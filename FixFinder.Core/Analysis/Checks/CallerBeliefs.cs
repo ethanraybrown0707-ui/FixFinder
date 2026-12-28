@@ -134,6 +134,10 @@ internal static class CallerBeliefs
         {
             if (Assigns(statement, variable)) return (false, false, null);
 
+            // invariant(user, "..."), Objects.requireNonNull(user), assertNotNull(user): refused there when it is nothing.
+            if (statement is Evaluate { Value: Call { Arguments: var refused } guard } && guard.CalleeName is { } guarding && Refuses(guarding) &&
+                refused.Any(argument => IsVariable(argument.Value, variable))) return (true, false, null);
+
             var tests = statement switch
             {
                 If branch => [branch.Condition],
@@ -156,6 +160,12 @@ internal static class CallerBeliefs
 
         return (false, false, null);
     }
+
+    /// <summary>Whether a call by this name stands for a test that stops the program, or the function, when it fails.</summary>
+    private static bool Refuses(string called) =>
+        StartsARefusal.Any(start => called.StartsWith(start, StringComparison.OrdinalIgnoreCase)) || called.Contains("NotNull", StringComparison.OrdinalIgnoreCase);
+
+    private static readonly string[] StartsARefusal = ["assert", "invariant", "require", "ensure", "expect", "check", "verify", "guard", "must", "throwIf"];
 
     private static bool Assigns(Stmt statement, string variable) =>
         statement is Assign { Target: Name { Identifier: var name } } && name == variable || statement is Declare { Variable: var declared } && declared == variable;

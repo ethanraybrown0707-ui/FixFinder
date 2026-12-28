@@ -164,15 +164,15 @@ public sealed class AnalysisCache
     private sealed class Reachable
     {
         private readonly Dictionary<string, List<IrFunction>> _byName = new(StringComparer.Ordinal);
-        private readonly Dictionary<string, IrFunction> _byFullName = new(StringComparer.Ordinal);
+        private readonly EnclosingFunctions _enclosing;
         private readonly Dictionary<IrFunction, HashSet<string>> _named = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<IrFunction, List<IrFunction>> _called = new(ReferenceEqualityComparer.Instance);
 
         public Reachable(IReadOnlyList<IrFunction> functions, CallTargets targets, bool isPython)
         {
+            _enclosing = new EnclosingFunctions(functions);
             foreach (var function in functions)
             {
-                _byFullName.TryAdd(function.FullName, function);
                 Add(function.Name, function);
                 if (function.Owner is { } owner) Add(owner[(owner.LastIndexOf('.') + 1)..], function);
                 _named[function] = NamesIn(function);
@@ -210,8 +210,10 @@ public sealed class AnalysisCache
 
                 // A function written inside another shares its variables. Code at the top level is in every key already,
                 // so it is not followed from here - its calls have nothing to do with this function.
-                if (function.EnclosedBy is { } enclosing && _byFullName.TryGetValue(enclosing, out var outer) && HasOwnLines(outer) && found.Add(outer))
-                    pending.Enqueue(outer);
+                foreach (var outer in _enclosing.StraightAround(function))
+                {
+                    if (found.Add(outer)) pending.Enqueue(outer);
+                }
 
                 foreach (var name in _named.GetValueOrDefault(function) ?? [])
                 {

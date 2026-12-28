@@ -55,7 +55,7 @@ public static partial class AlgorithmTrial
 
     /// <summary>
     /// The pair's two functions as they can be called, or null when they cannot be: not Python functions at the top of their
-    /// file, JavaScript ones at the top of a CommonJS file nor static methods of the same Java class; a parameter neither
+    /// file, JavaScript or TypeScript ones at the top of theirs nor static methods of the same Java class; a parameter neither
     /// the value, a key both take by the same name, nor one with a default; or, in Java, values and keys that are not an
     /// int or a String, or a value the one gives back that the other does not take.
     /// </summary>
@@ -64,7 +64,7 @@ public static partial class AlgorithmTrial
         var language = Path.GetExtension(recognition.File).ToLowerInvariant() switch
         {
             ".py" => SourceLanguage.Python,
-            ".js" or ".cjs" => SourceLanguage.JavaScript,
+            ".js" or ".cjs" or ".mjs" or ".ts" or ".mts" or ".cts" => SourceLanguage.JavaScript,
             ".java" => SourceLanguage.Java,
             _ => (SourceLanguage?)null,
         };
@@ -328,7 +328,7 @@ public static partial class AlgorithmTrial
                 } catch (failure) {
                     outcome.error = ((failure && failure.name) || "Error") + (failure && failure.message ? ": " + String(failure.message).slice(0, 200) : "");
                 }
-                require("fs").writeSync(1, "{{Said}}" + JSON.stringify(outcome) + "\n");
+                (process.getBuiltinModule ?? require)("fs").writeSync(1, "{{Said}}" + JSON.stringify(outcome) + "\n");
             });
             process.exit(0);
         })();

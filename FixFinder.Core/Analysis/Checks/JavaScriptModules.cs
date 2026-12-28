@@ -14,10 +14,13 @@ internal sealed class JavaScriptModules
     /// <summary>How many names and files one call is followed through - a module passing on another's export - before giving up.</summary>
     private const int MostHops = 8;
 
-    /// <summary>How a relative specifier can leave out the end of a file's name, in the order Node tries them.</summary>
-    private static readonly string[] Endings = ["", ".js", ".mjs", ".cjs"];
+    /// <summary>
+    /// How a relative specifier can leave out the end of a file's name, in the order Node tries them - and TypeScript's, which
+    /// Node.js wants written out and a build tool does not.
+    /// </summary>
+    private static readonly string[] Endings = ["", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"];
 
-    private static readonly string[] Indexes = ["index.js", "index.mjs", "index.cjs"];
+    private static readonly string[] Indexes = ["index.js", "index.mjs", "index.cjs", "index.ts"];
 
     private readonly Dictionary<string, IrFunction> _moduleOf;
     private readonly ILookup<string, IrFunction> _functionsIn;

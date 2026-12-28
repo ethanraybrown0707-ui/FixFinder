@@ -4,7 +4,7 @@ using FixFinder.Core.Logic;
 namespace FixFinder.Tests;
 
 /// <summary>
-/// A value passed in and never used, in TypeScript, Ruby, PHP, Lua, Perl, Dart and PowerShell, and in F# and OCaml, where a
+/// A value passed in and never used, in Ruby, PHP, Lua, Perl, Dart and PowerShell, and in F# and OCaml, where a
 /// let of the parameter's name hides it: total price gives quantity 1 before anything reads it. Left alone in each: each
 /// found program put right, a parameter read first, one given another value only sometimes, one read inside text before it
 /// is given another, the caller's own variable - PHP's &amp;$counts, PowerShell's [ref] - Dart's this.width and Ruby's
@@ -28,7 +28,6 @@ public class ParameterIgnoredPatternsTests
         { "price.pl", "use strict;\nuse warnings;\n\nsub total_price {\n    my ($price, $quantity) = @_;\n    $quantity = 1;\n    return $price * $quantity;\n}\n\nprint total_price(4, 3), \"\\n\";\n", "6|logic-perl-parameter-ignored|`$quantity` is given `1` on line 6 before anything reads it, so the value the caller passes for `$quantity` is never used" },
         { "price.ps1", "function Get-TotalPrice($price, $quantity) {\n    $quantity = 1\n    return $price * $quantity\n}\n\nGet-TotalPrice 4 3\n", "2|logic-powershell-parameter-ignored|`$quantity` is given `1` on line 2 before anything reads it, so the value the caller passes for `$quantity` is never used" },
         { "price.rb", "def total_price(price, quantity)\n  quantity = 1\n  price * quantity\nend\n\nputs total_price(4, 3)\n", "2|logic-ruby-parameter-ignored|`quantity` is given `1` on line 2 before anything reads it, so the value the caller passes for `quantity` is never used" },
-        { "price.ts", "function totalPrice(price: number, quantity: number): number {\n  quantity = 1;\n  return price * quantity;\n}\n\nconsole.log(totalPrice(4, 3));\n", "2|logic-typescript-parameter-ignored|`quantity` is given `1` on line 2 before anything reads it, so the value the caller passes for `quantity` is never used" },
     };
 
     /// <summary>The file, and a program the check must leave alone: each found program put right, and the near misses.</summary>
@@ -42,7 +41,6 @@ public class ParameterIgnoredPatternsTests
         { "price.pl", "use strict;\nuse warnings;\n\nsub total_price {\n    my ($price, $quantity) = @_;\n    return $price * $quantity;\n}\n\nprint total_price(4, 3), \"\\n\";\n" },
         { "price.ps1", "function Get-TotalPrice($price, $quantity) {\n    return $price * $quantity\n}\n\nGet-TotalPrice 4 3\n" },
         { "price.rb", "def total_price(price, quantity)\n  price * quantity\nend\n\nputs total_price(4, 3)\n" },
-        { "price.ts", "function totalPrice(price: number, quantity: number): number {\n  return price * quantity;\n}\n\nconsole.log(totalPrice(4, 3));\n" },
         { "near.dart", "class Box {\n  int width;\n\n  Box(this.width);\n\n  int widen(int extra) {\n    extra = extra < 0 ? 0 : extra;\n    return width + extra;\n  }\n}\n\nint atLeastOne(int quantity) {\n  if (quantity < 1) {\n    quantity = 1;\n  }\n  return quantity;\n}\n\nString cleaned(String name) {\n  name = name.trim();\n  return name.toUpperCase();\n}\n\nvoid main() {\n  print('${Box(3).widen(-1)} ${atLeastOne(0)} ${cleaned(\"  ann \")}');\n}\n" },
         { "near.fsx", "let cleaned (name: string) =\n    let name = name.Trim()\n    name.ToUpper()\n\nlet atLeastOne quantity =\n    let quantity = if quantity < 1 then 1 else quantity\n    quantity\n\nprintfn \"%s %d\" (cleaned \"  ann \") (atLeastOne 0)\n" },
         { "near.lua", "local function cleaned(name)\n  name = name:match(\"^%s*(.-)%s*$\")\n  return name:upper()\nend\n\nlocal function at_least_one(quantity)\n  if quantity < 1 then\n    quantity = 1\n  end\n  return quantity\nend\n\nlocal function with_default(size)\n  size = size or 1\n  return size\nend\n\nprint(cleaned(\"  ann \"), at_least_one(0), with_default())\n" },
@@ -51,7 +49,6 @@ public class ParameterIgnoredPatternsTests
         { "near.pl", "use strict;\nuse warnings;\n\nsub cleaned {\n    my ($name) = @_;\n    $name =~ s/^\\s+|\\s+$//g;\n    return uc $name;\n}\n\nsub at_least_one {\n    my $quantity = shift;\n    if ($quantity < 1) {\n        $quantity = 1;\n    }\n    return $quantity;\n}\n\nsub logged {\n    my ($step) = @_;\n    print \"step $step\\n\";\n    $step = 2;\n    return $step;\n}\n\nprint cleaned(\"  ann \"), \" \", at_least_one(0), \" \", logged(5), \"\\n\";\n" },
         { "near.ps1", "function Get-Cleaned($name) {\n    $name = $name.Trim()\n    return $name.ToUpper()\n}\n\nfunction Get-AtLeastOne {\n    param([int]$quantity)\n    if ($quantity -lt 1) {\n        $quantity = 1\n    }\n    return $quantity\n}\n\nfunction Reset-Count([ref]$count) {\n    $count.Value = 0\n}\n\n$total = 5\nReset-Count ([ref]$total)\nGet-Cleaned \"  ann \"\nGet-AtLeastOne 0\n$total\n" },
         { "near.rb", "def cleaned(name)\n  name = name.strip\n  name.upcase\nend\n\ndef at_least_one(quantity)\n  quantity = 1 if quantity < 1\n  quantity\nend\n\ndef logged(step)\n  puts \"step #{step}\"\n  step = 2\n  step\nend\n\ndef each_twice(items, &block)\n  block = proc { |item| item }\n  items.map { |item| block.call(item) * 2 }\nend\n\np cleaned(\"  ann \"), at_least_one(0), logged(5), each_twice([1, 2]) { |item| item }\n" },
-        { "near.ts", "function cleaned(name: string): string {\n  name = name.trim();\n  return name.toUpperCase();\n}\n\nfunction atLeastOne(quantity: number): number {\n  if (quantity < 1) {\n    quantity = 1;\n  }\n  return quantity;\n}\n\nfunction logged(step: number): number {\n  console.log(`step ${step}`);\n  step = 2;\n  return step;\n}\n\nconsole.log(cleaned(\"  ann \"), atLeastOne(0), logged(5));\n" },
         { "price.js", "function totalPrice(price, quantity) {\n  quantity = 1;\n  return price * quantity;\n}\n\nconsole.log(totalPrice(4, 3));\n" },
     };
 

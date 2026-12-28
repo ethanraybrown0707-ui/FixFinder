@@ -11,7 +11,7 @@ namespace FixFinder.Core.Analysis.Recognition;
 
 /// <summary>
 /// A function that works out the same answers again and again: a Python function at the top of its file, or a JavaScript
-/// one at the top of a CommonJS file, of one parameter, that calls itself twice or more and nothing else -
+/// or TypeScript one at the top of its, of one parameter, that calls itself twice or more and nothing else -
 /// return fib(n - 1) + fib(n - 2) - called with 5, 10, 15, 20 and 25, each call counted, and called again with each answer
 /// kept once it is worked out - by functools.cache in Python, and in a Map in JavaScript. When the kept answers give back
 /// the same answer for every number and, at the largest, a tenth of the calls or fewer, the counts are a finding on the
@@ -53,7 +53,7 @@ public static partial class AlgorithmTrial
         program.Language is not (SourceLanguage.Python or SourceLanguage.JavaScript) ? [] :
         [.. program.Functions.Where(function =>
             // At the top of its file: written inside nothing but the file's own code, which is how the reader says it.
-            function.Owner is null && function.EnclosedBy is null or IrFunction.ModuleBody && function.Name != IrFunction.ModuleBody &&
+            function is { Owner: null, IsMethodOfAnObject: false } && function.EnclosedBy is null or IrFunction.ModuleBody && function.Name != IrFunction.ModuleBody &&
             function.OuterNames.Count == 0 &&
             function.Parameters is [{ Kind: ParameterKind.Normal }] &&
             (chosenFile is null || SameFile(function.Span.File, chosenFile)) &&

@@ -23,17 +23,15 @@ public static partial class OneNumberComparisonPatterns
 {
     /// <summary>
     /// How one language writes a comparison and joins two: its and, its or, its not, what its names look like, its
-    /// comparisons, and whether case matters. TypeScript is read with JavaScript's files, as every TypeScript file is, and said
-    /// only of a TypeScript file.
+    /// comparisons, and whether case matters.
     /// </summary>
     private sealed record Dialect(string Language, IReadOnlySet<string> Files, Syntax Syntax, string And, string Or, string Not, string Name,
-        string Comparisons, bool IgnoreCase = false, bool OnlyTypeScript = false);
+        string Comparisons, bool IgnoreCase = false);
 
     private const string CLikeComparisons = @"===|!==|<=|>=|==|!=|(?<![<>=!-])<(?![<=>])|(?<![<>=!-])>(?![>=])";
 
     private static readonly Dialect[] Dialects =
     [
-        new("typescript", CodePattern.Files(".js", ".mjs", ".cjs"), Syntax.CLike, "&&", @"\|\|", "!", @"[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*", CLikeComparisons, OnlyTypeScript: true),
         new("ruby", CodePattern.Files(".rb"), Syntax.Python, @"&&|\band\b", @"\|\||\bor\b", @"!|\bnot\b", @"@{0,2}[a-z_]\w*(?:\.[a-z_]\w*)*", @"<=(?!>)|>=|==|!=|(?<![<>=!-])<(?![<=>])|(?<![<>=!-])>(?![>=])"),
         new("php", CodePattern.Files(".php"), Syntax.CLike, @"&&|\band\b", @"\|\||\bor\b", "!", @"\$[A-Za-z_]\w*(?:->[A-Za-z_]\w*)*", @"===|!==|<=(?!>)|>=|==|!=|<>|(?<![<>=!-])<(?![<=>])|(?<![<>=!-])>(?![>=])"),
         new("lua", CodePattern.Files(".lua"), Syntax.Lua, @"\band\b", @"\bor\b", @"\bnot\b", @"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*", @"<=|>=|==|~=|(?<![<>=~])<(?![<=])|(?<![<>=~])>(?![>=])"),
@@ -60,8 +58,6 @@ public static partial class OneNumberComparisonPatterns
 
     private static IEnumerable<LogicFinding> Decided(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
     {
-        if (dialect.OnlyTypeScript && !TypeScriptCheck.IsTypeScript(source.Path)) yield break;
-
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
         var number = @"-?\d+(?:\.\d+)?(?:[eEdD][-+]?\d+)?(?:_\w+|[A-Za-z]{1,3}\d{0,2})?";
         var comparison = new Regex($@"(?<![\w$@.%>-])(?:(?<name>(?>{dialect.Name}))\s*(?<op>{dialect.Comparisons})\s*(?<number>(?>{number}))|(?<first>(?>{number}))\s*(?<op2>{dialect.Comparisons})\s*(?<name2>(?>{dialect.Name})))(?![\w$.(\[%])",

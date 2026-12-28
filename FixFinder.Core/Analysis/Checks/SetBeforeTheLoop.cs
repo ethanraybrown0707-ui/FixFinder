@@ -283,27 +283,17 @@ internal static partial class SetBeforeTheLoop
         }
 
         var atTop = function.Name == IrFunction.ModuleBody;
-        var byName = program.AllFunctions.GroupBy(f => f.FullName).ToDictionary(g => g.Key, g => g.First());
+        var enclosing = new EnclosingFunctions(program.AllFunctions);
 
         foreach (var other in program.AllFunctions.Where(f => !ReferenceEquals(f, function)))
         {
-            if (!atTop && !NestedIn(byName, other, function)) continue;
+            if (!atTop && !enclosing.Around(other).Any(outer => ReferenceEquals(outer, function))) continue;
 
             var names = IrWalk.Statements(other.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names);
             if (names.Contains(collection) || other.OuterNames.Contains(collection)) return false;
         }
 
         return true;
-    }
-
-    private static bool NestedIn(Dictionary<string, IrFunction> byName, IrFunction inner, IrFunction outer)
-    {
-        for (var enclosing = inner.EnclosedBy; enclosing is not null; enclosing = byName.GetValueOrDefault(enclosing)?.EnclosedBy)
-        {
-            if (enclosing == outer.FullName) return true;
-        }
-
-        return false;
     }
 
     /// <summary>Whether, inside the loop, the list is only searched, measured, read or looped over.</summary>

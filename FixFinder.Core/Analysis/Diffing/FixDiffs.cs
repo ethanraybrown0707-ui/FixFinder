@@ -10,7 +10,8 @@ namespace FixFinder.Core.Analysis.Diffing;
 public static class FixDiffs
 {
     public static bool Supports(string file) =>
-        Path.GetExtension(file).ToLowerInvariant() is ".py" or ".java" or ".cs" or ".go" or ".js" or ".mjs" or ".c" or ".cpp" or ".cc" or ".h" or ".hpp";
+        Path.GetExtension(file).ToLowerInvariant() is ".py" or ".java" or ".cs" or ".go" or ".js" or ".mjs" or ".cjs" or
+            ".ts" or ".mts" or ".cts" or ".c" or ".cpp" or ".cc" or ".h" or ".hpp";
 
     /// <summary>The fix's effect in sentences, or null when the file cannot be read in both versions.</summary>
     /// <param name="notBefore">
@@ -56,7 +57,7 @@ public static class FixDiffs
             ".java" when JavaFrontend.FindTools(file) is { } tools => await JavaFrontend.ReadAsync([file], tools.Javac, tools.Java, cancellationToken),
             ".cs" => await CSharpFrontend.ReadAsync([file], cancellationToken),
             ".go" when GoFrontend.FindGo(file) is { } go => await GoFrontend.ReadAsync([file], go, cancellationToken),
-            ".js" or ".mjs" => await JavaScriptFrontend.ReadAsync([file], cancellationToken),
+            ".js" or ".mjs" or ".cjs" or ".ts" or ".mts" or ".cts" => await JavaScriptFrontend.ReadAsync([file], cancellationToken),
             ".c" or ".cpp" or ".cc" or ".h" or ".hpp" => await CFrontend.ReadAsync([file], cancellationToken),
             _ => null,
         };

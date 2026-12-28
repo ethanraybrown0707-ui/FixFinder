@@ -29,6 +29,9 @@ public sealed class Concurrency(IrProgram program, SourceText source)
 
     public IReadOnlyList<AnalysisFinding> Check()
     {
+        // JavaScript runs a program's code on one thread: a worker has variables of its own.
+        if (program.Language == SourceLanguage.JavaScript) return [];
+
         var bodies = Bodies();
         foreach (var body in bodies) LostUpdates(body);
         foreach (var body in bodies) StaleReads(body);
@@ -153,8 +156,13 @@ public sealed class Concurrency(IrProgram program, SourceText source)
             case Call { Callee: var callee } started when IsPython && callee is Name { Identifier: "Thread" } or Member { MemberName: "Thread" }:
                 if (started.Arguments.FirstOrDefault(a => a.Name == "target") is { } target) yield return (target.Value, false);
                 break;
-            case Call { Callee: Member { MemberName: "submit" or "execute" or "map" or "runAsync" or "supplyAsync" } method, Arguments: [var runs, ..] }:
-                yield return (runs.Value, method.MemberName == "map");
+            // A pool's map runs on several threads at once in Python; a Java stream's does only when it is asked to.
+            case Call { Callee: Member { MemberName: "map", Target: var mapped }, Arguments: [var runs, ..] }
+                when IsPython || IrWalk.Within(mapped).Any(part => part is Call { Callee: Member { MemberName: "parallel" or "parallelStream" } }):
+                yield return (runs.Value, true);
+                break;
+            case Call { Callee: Member { MemberName: "submit" or "execute" or "runAsync" or "supplyAsync" }, Arguments: [var runs, ..] }:
+                yield return (runs.Value, false);
                 break;
             case Opaque { What: "go", Parts: [Call { Callee: var goroutine }] }:
                 yield return (goroutine, false);

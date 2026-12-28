@@ -38,6 +38,12 @@ public sealed record AnalysisFinding(
     /// <summary>What the variables held each time the line ran, recorded during the run that confirmed it.</summary>
     public StateTrace? State { get; init; }
 
+    /// <summary>
+    /// The names the finding turns on that no code read gives a value, so that what they hold could not be told: read in a
+    /// part of a file, ones that another part may give it.
+    /// </summary>
+    public IReadOnlyList<string> GivenNoValueHere { get; init; } = [];
+
     /// <summary>A change to the program that removes what was found, when one can be written that changes nothing else.</summary>
     public LocalFixes.LocalFix? Fix { get; init; }
 
@@ -74,6 +80,27 @@ public sealed class SourceText
             return line[span.Column..span.EndColumn];
 
         return line.Trim();
+    }
+
+    /// <summary>
+    /// All of the code a span covers, as the program writes it, each line of several joined to the next by a space. Null when
+    /// its place is not known, or it may have a comment among it.
+    /// </summary>
+    public string? Whole(SourceSpan span)
+    {
+        if (span.EndLine < span.Line || span.EndLine == span.Line && span.EndColumn <= span.Column) return null;
+
+        var covered = new List<string>();
+        for (var number = span.Line; number <= span.EndLine; number++)
+        {
+            if (Line(span.File, number) is not { } line) return null;
+            var (from, to) = (number == span.Line ? span.Column : 0, number == span.EndLine ? span.EndColumn : line.Length);
+            if (from > to || to > line.Length) return null;
+            covered.Add(line[from..to].Trim());
+        }
+
+        var hasAComment = covered.Count > 1 && covered.Any(line => line.Contains("//", StringComparison.Ordinal) || line.Contains('#') || line.Contains("/*", StringComparison.Ordinal));
+        return hasAComment ? null : string.Join(' ', covered.Where(line => line.Length > 0));
     }
 
     public string? Line(string file, int number)

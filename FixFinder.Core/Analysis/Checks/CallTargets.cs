@@ -32,11 +32,11 @@ public sealed class CallTargets(IrProgram program)
     private PythonModules Python => _python ??= new PythonModules(program);
 
     private readonly ILookup<string, IrFunction> _topLevel = program.Functions
-        .Where(f => f.Owner is null && f.Name != IrFunction.ModuleBody && f.EnclosedBy is null or IrFunction.ModuleBody)
+        .Where(f => f is { Owner: null, IsMethodOfAnObject: false } && f.Name != IrFunction.ModuleBody && f.EnclosedBy is null or IrFunction.ModuleBody)
         .ToLookup(f => f.Name, StringComparer.Ordinal);
 
     private readonly ILookup<string, IrFunction> _nested = program.Functions
-        .Where(f => f.EnclosedBy is { } outer && outer != IrFunction.ModuleBody)
+        .Where(f => !f.IsMethodOfAnObject && f.EnclosedBy is { } outer && outer != IrFunction.ModuleBody)
         .ToLookup(f => $"{f.EnclosedBy}/{f.Name}", StringComparer.Ordinal);
 
     private readonly ILookup<string, IrClass> _classes = program.Classes.ToLookup(c => c.Name, StringComparer.Ordinal);

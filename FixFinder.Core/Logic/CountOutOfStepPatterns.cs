@@ -7,8 +7,8 @@ namespace FixFinder.Core.Logic;
 /// <summary>
 /// A count left out of step with what it counts, in the languages whose classes FixFinder does not follow through the code:
 /// one method of a class puts an item in a list field and adds 1 to a count field, and another takes an item out and leaves
-/// the count as it was - or the other way round - so the count no longer says how many items there are. TypeScript, Ruby,
-/// PHP, Lua, Perl, Dart, PowerShell, Scala and Rust; Python, Java, C#, JavaScript, Go and C++ have it found by comparing
+/// the count as it was - or the other way round - so the count no longer says how many items there are. Ruby,
+/// PHP, Lua, Perl, Dart, PowerShell, Scala and Rust; Python, Java, C#, JavaScript, TypeScript, Go and C++ have it found by comparing
 /// what each method does, analysis-count-out-of-step.
 /// </summary>
 /// <remarks>
@@ -28,15 +28,13 @@ public static partial class CountOutOfStepPatterns
     /// patterns, with <c>{F}</c> for the field as the language writes it.
     /// </summary>
     private sealed record Dialect(string Language, IReadOnlySet<string> Files, Syntax Syntax, Regex? Owner, Regex Method, string Field, string OwnCall,
-        string Adds, string TakesOut, string Constructor, bool IgnoreCase = false, bool OnlyTypeScript = false, bool BareFields = false);
+        string Adds, string TakesOut, string Constructor, bool IgnoreCase = false, bool BareFields = false);
 
     private const string CallAdds = @"{F}\s*\.\s*(?:push|append|add|insert|unshift|push_back|push_front|addLast|addFirst|Add|Push|Enqueue|Insert)\s*\(";
     private const string CallTakesOut = @"{F}\s*\.\s*(?:pop|shift|remove\w*|pop_back|pop_front|removeLast|removeFirst|removeAt|Remove\w*|Pop|Dequeue)\s*\(";
 
     private static readonly Dialect[] Dialects =
     [
-        new("typescript", CodePattern.Files(".js", ".mjs", ".cjs"), Syntax.CLike, ClassBlock(), BraceMethod(), @"\bthis\.{N}(?![\w$])", @"\bthis\.{M}\s*\(",
-            CallAdds, CallTakesOut, "constructor", OnlyTypeScript: true),
         new("ruby", CodePattern.Files(".rb"), Syntax.Python, RubyClass(), RubyMethod(), @"@{N}\b", @"(?:\bself\.|(?<![\w.@:]))(?:{M})\b(?!\s*=[^=])",
             @"{F}\s*(?:<<|\.\s*(?:push|append|unshift|prepend|insert)\b)", @"{F}\s*\.\s*(?:pop|shift|delete\w*|slice!)\b", "initialize"),
         new("php", CodePattern.Files(".php"), Syntax.CLike, ClassBlock(), PhpMethod(), @"\$this->{N}\b", @"\$this->{M}\s*\(",
@@ -68,7 +66,6 @@ public static partial class CountOutOfStepPatterns
 
     private static IEnumerable<LogicFinding> OutOfStep(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
     {
-        if (dialect.OnlyTypeScript && !TypeScriptCheck.IsTypeScript(source.Path)) yield break;
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
         var methods = Methods(masked, dialect);
         var inAnyCase = dialect.IgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -281,10 +278,6 @@ public static partial class CountOutOfStepPatterns
     /// <summary>class Stack {, export class Stack extends Base {, PowerShell's class Stack {, and PHP's class Stack with its brace below.</summary>
     [GeneratedRegex(@"^\s*(?:export\s+)?(?:default\s+)?(?:abstract\s+|final\s+)?class\s+(?<owner>(?>\w+))\b[^{]*\{?\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex ClassBlock();
-
-    /// <summary>A TypeScript method: name(...) {, with its modifiers.</summary>
-    [GeneratedRegex(@"^(?>\s*)(?:(?:public|private|protected|static|async|override|readonly)\s+)*(?!(?:if|for|while|switch|catch|function|return)\b)(?<name>(?>[\w$]+))\s*\([^()]*\)\s*\{\s*$")]
-    private static partial Regex BraceMethod();
 
     [GeneratedRegex(@"^\s*class\s+(?<owner>(?>\w+))")]
     private static partial Regex RubyClass();

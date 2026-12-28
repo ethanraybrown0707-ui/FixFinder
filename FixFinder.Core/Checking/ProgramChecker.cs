@@ -3302,7 +3302,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>
     /// The language whose parser reads a file of this kind into Axiom's own form - where values are followed, paths searched and
     /// proofs made - or null for a kind none reads. <see cref="ReadProgramAsync"/> reads a program only when this gives every one of
-    /// its files the same language, or C and C++ alone, which one parser reads.
+    /// its files the same language, or C and C++ alone, which one parser reads. TypeScript is read as the JavaScript that runs.
     /// </summary>
     public static SourceLanguage? ReadIntoAxiomsFormAs(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
@@ -3310,7 +3310,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ".java" => SourceLanguage.Java,
         ".cs" => SourceLanguage.CSharp,
         ".go" => SourceLanguage.Go,
-        ".js" or ".mjs" or ".cjs" => SourceLanguage.JavaScript,
+        ".js" or ".mjs" or ".cjs" or ".ts" or ".mts" or ".cts" => SourceLanguage.JavaScript,
         ".c" or ".h" => SourceLanguage.C,
         ".cpp" or ".cc" or ".cxx" or ".hpp" or ".hh" => SourceLanguage.Cpp,
         _ => null,

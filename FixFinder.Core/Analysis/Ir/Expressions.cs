@@ -57,7 +57,11 @@ public sealed record Literal(SourceSpan Span, LiteralKind Kind, object? Value) :
     public NothingKind Nothing => Value is NothingKind kind ? kind : NothingKind.NullOrUndefined;
 }
 
-public sealed record Name(SourceSpan Span, string Identifier) : Expr(Span);
+public sealed record Name(SourceSpan Span, string Identifier) : Expr(Span)
+{
+    /// <summary>Whether the program says here that the variable holds something: TypeScript's <c>user!</c> and <c>user as User</c>.</summary>
+    public bool SaidToBeThere { get; init; }
+}
 
 public sealed record Unary(SourceSpan Span, UnaryOperator Operator, Expr Operand) : Expr(Span);
 
@@ -105,7 +109,11 @@ public sealed record CollectionLiteral(SourceSpan Span, CollectionKind Kind, IRe
 public sealed record AssignValue(SourceSpan Span, Expr Target, Expr Value, bool ValueBeforeAssigning = false) : Expr(Span);
 
 /// <summary>Whether a for-each loop has another item to give.</summary>
-public sealed record MoreItems(SourceSpan Span, Expr Items) : Expr(Span);
+public sealed record MoreItems(SourceSpan Span, Expr Items) : Expr(Span)
+{
+    /// <summary>The object whose names JavaScript's for (const name in object) goes through: there are none of null's.</summary>
+    public Expr? NamesOf { get; init; }
+}
 
 /// <summary>The next item a for-each loop takes from what it walks through.</summary>
 public sealed record NextItem(SourceSpan Span, Expr Items) : Expr(Span);

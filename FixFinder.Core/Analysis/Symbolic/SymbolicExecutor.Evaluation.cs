@@ -37,6 +37,7 @@ public sealed partial class SymbolicExecutor
         {
             Literal { Kind: LiteralKind.Real } real when KeepsProofs => Inexactly(real, path),
             Literal literal => Constant(literal),
+            Name { SaidToBeThere: true } there when Read(there.Identifier, path) is SymNull => SymUnknown.Value,
             Name name => Read(name.Identifier, path),
             Member field when FieldName(field) is { } named => Read(named, path),
             Member member => MemberValue(member, path),
@@ -89,6 +90,8 @@ public sealed partial class SymbolicExecutor
 
     /// <summary>The name when it is a parameter that still holds what was passed in, so a symbol for it stands for an input.</summary>
     private string? InputName(string? name, Path path) => name is not null && IsParameter(name) && !path.Reassigned.Contains(name) ? name : null;
+
+    private bool IsSaidToBeThere(string parameter) => _graph.Function.Parameters.Any(each => each.Name == parameter && each.Type.SaidToBeThere);
 
     private bool IsOwn(string name) => _locals.Contains(name) || name.StartsWith('$') || name == "this";
 
@@ -350,6 +353,8 @@ public sealed partial class SymbolicExecutor
         Binary { Operator: BinaryOperator.And } both => Choose(both, both.Left, path) ? Truth(both.Right, path) : Condition.False,
         Binary { Operator: BinaryOperator.Or } either => Choose(either, either.Left, path) ? Condition.True : Truth(either.Right, path),
         Binary comparison when IsComparison(comparison.Operator) => Compare(comparison, path),
+        Opaque { What: "instanceof", Parts: [var instance, ..] } => OfAnInstance(expression, instance, path),
+        Call asked => Answer(asked, path),
         _ when VariableOf(expression) is { } name && !_volatile.Contains(name) && Evaluate(expression, path) is SymUnknown => Flag(name, path),
         _ => TruthOf(Evaluate(expression, path)),
     };
@@ -372,15 +377,47 @@ public sealed partial class SymbolicExecutor
         return Condition.Of(Constraint.AtLeast(bit, 1));
     }
 
-    /// <summary>What a typeof test asks about, when what it is compared with is a kind nothing can have.</summary>
-    private static Expr? TypeOfTest(Binary comparison) => (comparison.Left, comparison.Right) switch
+    /// <summary>An instance of anything is not nothing.</summary>
+    private Condition OfAnInstance(Expr test, Expr instance, Path path)
     {
-        (Opaque { What: "typeof", Parts: [var left] }, Literal { Kind: LiteralKind.Text, Value: string what }) when Present(what) => left,
-        (Literal { Kind: LiteralKind.Text, Value: string what }, Opaque { What: "typeof", Parts: [var right] }) when Present(what) => right,
-        _ => null,
+        var answer = TruthOf(Evaluate(test, path));
+        return IsNothingHere(instance, path) ? Condition.False : answer;
+    }
+
+    /// <summary>
+    /// Whether what a call gives back is true. A list a program looks a value up in - names.includes(user?.name) - holds
+    /// values that are there, so nothing is not in it. And a function whose answer is not known, asked about a value that
+    /// is nothing on this path - isReady(user) - may answer the other way for just that, so the path may be one the
+    /// program never takes.
+    /// </summary>
+    private Condition Answer(Call asked, Path path)
+    {
+        var answer = TruthOf(Evaluate(asked, path));
+        if (answer is Known || !asked.Arguments.Any(argument => IsNothingHere(argument.Value, path))) return answer;
+
+        if (_language == SourceLanguage.JavaScript && asked is { Callee: Member { MemberName: "includes", Target: var list }, Arguments.Count: 1 } && !Failures.HoldsNothing(list))
+            return Condition.False;
+
+        path.OutsideDecided = true;
+        return answer;
+    }
+
+    /// <summary>Whether an expression just worked out was nothing: a variable that holds nothing, or a?.b where the path has a as nothing.</summary>
+    private bool IsNothingHere(Expr expression, Path path) => expression switch
+    {
+        Name { SaidToBeThere: false } name => Read(name.Identifier, path) is SymNull,
+        Conditional { Test: Binary { Left: var start }, WhenFalse: Literal { Kind: LiteralKind.Null } } => IsNothingHere(start is AssignValue { Target: var held } ? held : start, path),
+        _ => false,
     };
 
-    private static bool Present(string kind) => kind is "number" or "string" or "boolean" or "function" or "bigint" or "symbol";
+    /// <summary>What typeof of nothing is, against the kind a test asks for: "object" for null and "undefined" for undefined. Null where which nothing it is decides, and is not known.</summary>
+    private static bool? NothingIsOfKind(SymNull nothing, string kind) => (kind, nothing.Is) switch
+    {
+        ("undefined" or "object", NothingKind.NullOrUndefined) => null,
+        ("undefined", var which) => which == NothingKind.Undefined,
+        ("object", var which) => which == NothingKind.Null,
+        _ => false,
+    };
 
     private static bool IsComparison(BinaryOperator op) =>
         op is BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater
@@ -403,9 +440,9 @@ public sealed partial class SymbolicExecutor
     {
         var op = comparison.Operator;
 
-        // typeof nothing is never "number", "string", "boolean" or "function", whichever way round the test is written.
-        if (op is BinaryOperator.Equal or BinaryOperator.NotEqual && TypeOfTest(comparison) is { } asked && Evaluate(asked, path) is SymNull)
-            return op == BinaryOperator.Equal ? Condition.False : Condition.True;
+        if (op is BinaryOperator.Equal or BinaryOperator.NotEqual && Abstract.Evaluator.TypeOfTest(comparison) is var (asked, kind) && Evaluate(asked, path) is SymNull nothingAsked &&
+            NothingIsOfKind(nothingAsked, kind) is { } isOfIt)
+            return isOfIt == (op == BinaryOperator.Equal) ? Condition.True : Condition.False;
 
         if (IsNullLiteral(comparison.Right) || IsNullLiteral(comparison.Left))
         {
@@ -422,7 +459,9 @@ public sealed partial class SymbolicExecutor
                 {
                     other = SymNull.Value;
                     if (name is not null) Changed(path, name, SymNull.Value);
-                    if (parameter is null) path.OutsideDecided = true;
+
+                    // A test of a parameter whose own type leaves no room for nothing - user: User, then user?.name - does not say it can be.
+                    if (parameter is null || IsSaidToBeThere(parameter)) path.OutsideDecided = true;
                     else path.NullParameters = path.NullParameters.Add(parameter);
                     path.Facts = path.Facts.Add($"{Subject(tested)} is {NullWord}");
                 }
@@ -1266,6 +1305,9 @@ public sealed partial class SymbolicExecutor
             case "nullable value":
                 foreach (var part in opaque.Parts) Evaluate(part, path);
                 return new SymOther("nullable value");
+
+            case IrText.ObjectsNames when opaque.Parts is [var walked] && Evaluate(walked, path) is SymNull:
+                return new SymSequence(CollectionKind.List, 0, []);
 
             case "await" or "yield":
                 foreach (var part in opaque.Parts) Evaluate(part, path);
