@@ -86,9 +86,6 @@ public static partial class ExactFitPatterns
                 if (!Regex.IsMatch(room, @"^[$@]?[A-Za-z_]\w*$") || weight.Length == 0) continue;
                 var roomLeft = Spaceless(room + "-" + weight);
 
-                // What fits exactly may have a test of its own - if weight == j: ... elif weight < j: - and is then not left out.
-                if (AskedEqual(masked, weight, room, options)) continue;
-
                 foreach (var (taken, from) in GuardedLines(masked, line, wording))
                 {
                     if (EntryGiven().Match(masked[taken][from..]) is not { Success: true } given) continue;
@@ -100,6 +97,10 @@ public static partial class ExactFitPatterns
 
                     var conditionStart = masked[line].IndexOf(condition, wording.Start, StringComparison.Ordinal);
                     if (conditionStart < 0) continue;
+
+                    // What fits exactly may have a test of its own - if weight == j: ... elif weight < j: - and is then not left out.
+                    // Asked last, as it is the one question here that looks through the whole file.
+                    if (AskedEqual(masked, weight, room, options)) break;
                     var signAt = conditionStart + compared.Groups["sign"].Index;
                     var sign = compared.Groups["sign"].Value;
                     var told = $"Line {line + 1} asks `{condition}` before line {taken + 1} reads `{table}` at `{room} - {weight}`. When `{weight}` is exactly " +

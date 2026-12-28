@@ -118,13 +118,9 @@ public static partial class ReversalPatterns
     /// <summary>The lines of the loop the line is in, by indentation - its header's block.</summary>
     private static List<int> LoopLines(IReadOnlyList<string> masked, int line)
     {
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line, pastBracesAlone: true))
         {
-            if (masked[above].Trim().Length == 0 || masked[above].Trim() == "{") continue;
             var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
             if (!Regex.IsMatch(masked[above], @"^\s*(?:\}\s*)?(?:while|for|do|loop|until|foreach)\b", RegexOptions.IgnoreCase)) continue;
 
             var lines = new List<int>();

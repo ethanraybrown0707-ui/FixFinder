@@ -121,9 +121,10 @@ public static partial class WrongValuePatterns
     {
         foreach (var (name, first, end) in Scopes(masked, dialect))
         {
-            var lines = Enumerable.Range(first, end - first).ToList();
+            // The lines that give a value back or print, found once for the scope and only when an assignment needs them.
+            List<Shown>? shown = null;
 
-            foreach (var at in lines)
+            for (var at = first; at < end; at++)
             {
                 if (dialect.Assignment.Match(masked[at]) is not { Success: true } worked) continue;
 
@@ -133,17 +134,21 @@ public static partial class WrongValuePatterns
 
                 // Worked out for nothing as the code stands: the name is read nowhere in its function but on its own line - a
                 // declaration that only names it does not read it.
-                if (lines.Any(line => line != at && Mentions(masked[line], target) && !(dialect.Syntax == Syntax.Fortran && Declares().IsMatch(masked[line])))) continue;
+                if (WordLines.HoldingBetween(masked, target, first, end).Any(line =>
+                        line != at && Mentions(masked[line], target) && !(dialect.Syntax == Syntax.Fortran && Declares().IsMatch(masked[line])))) continue;
 
-                foreach (var later in lines.Where(line => line > at))
+                shown ??= ShownIn(dialect, masked, givesBack: name is not null, first, end);
+                foreach (var (later, givenBack, prints) in shown)
                 {
-                    if (name is not null && GivesBack(dialect, masked, later, end) is { } given && from.Contains(given.Value) && NamedFor(name, target))
+                    if (later <= at) continue;
+
+                    if (name is not null && givenBack is { } given && from.Contains(given.Value) && NamedFor(name, target))
                     {
                         yield return Returned(id, source, at, later, given, target, name);
                         break;
                     }
 
-                    if (dialect.Print.IsMatch(masked[later]) && Printed(source.Lines[later], masked[later], target, from) is { } printed)
+                    if (prints && Printed(source.Lines[later], masked[later], target, from) is { } printed)
                     {
                         yield return Printing(id, source, at, later, printed, target);
                         break;
@@ -191,14 +196,31 @@ public static partial class WrongValuePatterns
         }
     }
 
-    /// <summary>What a function gives back on the line: the name after return, or - for a language that gives back its last line - the name alone on its last line.</summary>
-    private static Group? GivesBack(Dialect dialect, IReadOnlyList<string> masked, int line, int end)
-    {
-        if (dialect.Return?.Match(masked[line]) is { Success: true } returned) return returned.Groups["value"];
+    /// <summary>A line of a scope that shows a value: the name it gives back, if it gives one back, and whether it prints.</summary>
+    private sealed record Shown(int Line, Group? GivenBack, bool Prints);
 
+    /// <summary>
+    /// The lines of a scope that give a name back or print, in order. A function gives back the name after return, or - for a
+    /// language that gives back its last line - the name alone on its last line; the top level gives nothing back.
+    /// </summary>
+    private static List<Shown> ShownIn(Dialect dialect, IReadOnlyList<string> masked, bool givesBack, int first, int end)
+    {
         // The last line with code on it, before the function's end.
-        var last = Enumerable.Range(line, end - line).LastOrDefault(each => masked[each].Trim().Length > 0 && !Regex.IsMatch(masked[each], @"^\s*(?:end|\})\s*$"));
-        return last == line && dialect.LastValue?.Match(masked[line]) is { Success: true } alone ? alone.Groups["value"] : null;
+        var last = end - 1;
+        while (last >= first && (masked[last].Trim().Length == 0 || Regex.IsMatch(masked[last], @"^\s*(?:end|\})\s*$"))) last--;
+
+        var shown = new List<Shown>();
+        for (var line = first; line < end; line++)
+        {
+            Group? givenBack = null;
+            if (givesBack && dialect.Return?.Match(masked[line]) is { Success: true } returned) givenBack = returned.Groups["value"];
+            else if (givesBack && line == last && dialect.LastValue?.Match(masked[line]) is { Success: true } alone) givenBack = alone.Groups["value"];
+
+            var prints = dialect.Print.IsMatch(masked[line]);
+            if (givenBack is not null || prints) shown.Add(new Shown(line, givenBack, prints));
+        }
+
+        return shown;
     }
 
     private static HashSet<string> Names(string code) => [.. Name().Matches(code).Select(name => name.Value)];

@@ -103,19 +103,19 @@ public static partial class SharedListPatterns
 
             // The first later line that changes the list through either name - before either is given another list.
             var givenAgain = new Regex($@"^\s*(?:[A-Za-z_][\w<>\[\], ]*?\s+)?{sigil}(?:{Regex.Escape(copy)}|{Regex.Escape(original.Value)})\s*:?=(?!=)");
+            var changesOriginal = language.Changes(original.Value);
+            var changesCopy = language.Changes(copy);
+            var inAnyCase = changesOriginal.Options.HasFlag(RegexOptions.IgnoreCase);
             int? changedAt = null;
             var changedThrough = "";
-            for (var later = index + 1; later < masked.Count && changedAt is null; later++)
+            foreach (var later in EitherNamed(masked, original.Value, copy, index + 1, inAnyCase))
             {
                 if (givenAgain.IsMatch(masked[later])) break;
 
-                foreach (var name in new[] { original.Value, copy })
-                {
-                    if (!language.Changes(name).IsMatch(masked[later])) continue;
-                    changedAt = later;
-                    changedThrough = name;
-                    break;
-                }
+                changedThrough = changesOriginal.IsMatch(masked[later]) ? original.Value : changesCopy.IsMatch(masked[later]) ? copy : "";
+                if (changedThrough.Length == 0) continue;
+                changedAt = later;
+                break;
             }
 
             if (changedAt is not { } change) continue;
@@ -123,7 +123,7 @@ public static partial class SharedListPatterns
             // The other name read after the change - read from the lines as written, so f"{backup}" and `${backup}` count.
             var other = changedThrough == copy ? original.Value : copy;
             var otherRead = new Regex($@"(?<![\w$.]){sigil}{Regex.Escape(other)}\b(?!\s*=(?!=))");
-            if (!Enumerable.Range(change + 1, masked.Count - change - 1).Any(after => otherRead.IsMatch(source.Lines[after]))) continue;
+            if (!WordLines.HoldingBetween(source.Lines, other, change + 1, masked.Count).Any(after => otherRead.IsMatch(source.Lines[after]))) continue;
 
             var line = source.Lines[index];
             var kind = made.IsList ? "list" : language.ArrayIsCalled;
@@ -137,6 +137,22 @@ public static partial class SharedListPatterns
                 LocalFix.ReplaceLine(id, $"Make a copy: {Shown(copy)} = {language.Sigil}{copied}",
                     $"{language.Sigil}{copied} makes a new {kind} with the same items, so a change to one no longer shows in the other.",
                     source.Path, index + 1, line[..original.Index] + copied + line[(original.Index + original.Length)..]));
+        }
+    }
+
+    /// <summary>The lines from <paramref name="first"/> on that name either list, in order.</summary>
+    private static IEnumerable<int> EitherNamed(IReadOnlyList<string> masked, string original, string copy, int first, bool inAnyCase)
+    {
+        using var originals = WordLines.HoldingBetween(masked, original, first, masked.Count, inAnyCase).GetEnumerator();
+        using var copies = WordLines.HoldingBetween(masked, copy, first, masked.Count, inAnyCase).GetEnumerator();
+        int Next(IEnumerator<int> lines) => lines.MoveNext() ? lines.Current : masked.Count;
+
+        var (nextOriginal, nextCopy) = (Next(originals), Next(copies));
+        while (Math.Min(nextOriginal, nextCopy) is var line && line < masked.Count)
+        {
+            yield return line;
+            if (nextOriginal == line) nextOriginal = Next(originals);
+            if (nextCopy == line) nextCopy = Next(copies);
         }
     }
 }

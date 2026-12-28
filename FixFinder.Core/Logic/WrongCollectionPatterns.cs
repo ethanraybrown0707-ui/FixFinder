@@ -66,6 +66,9 @@ public static partial class WrongCollectionPatterns
 
     private static IEnumerable<LogicFinding> WrongLists(string id, SourceFile source, IReadOnlyList<string> masked, Regex loop)
     {
+        // The file's loops by the list each goes through, found once: the earlier ones are asked for at every loop that may be wrong.
+        var loops = new Lazy<ILookup<string, LoopRead>>(() => Loops(masked, loop).ToLookup(each => each.Items, StringComparer.Ordinal));
+
         for (var line = 0; line < masked.Count; line++)
         {
             if (loop.Match(masked[line]) is not { Success: true } going) continue;
@@ -75,7 +78,8 @@ public static partial class WrongCollectionPatterns
             if (item.Length < 3 || items.Value.Contains(item, StringComparison.OrdinalIgnoreCase)) continue;
 
             // The list the item's name says, when the file has it: heights for height.
-            var meant = Plurals(item).FirstOrDefault(plural => plural != items.Value && masked.Where((_, other) => other != line).Any(text => Names(text, plural)));
+            var meant = Plurals(item).FirstOrDefault(plural => plural != items.Value && 
+                WordLines.Holding(masked, plural).Any(other => other != line && Names(masked[other], plural)));
             if (meant is null || Plurals(SingularOf(items.Value)).Contains(item)) continue;
 
             // A loop that fills that list - letters.append(...) for each letter of text - is building it from the list it goes
@@ -84,7 +88,7 @@ public static partial class WrongCollectionPatterns
 
             // And why it was meant, from an earlier loop over the same list: one that named its items for the list - the loop this
             // one was copied from - or one that filled the list the item's name says, counts from arr.
-            var earlier = EarlierLoops(masked, line, loop).Where(each => each.Items == items.Value).ToList();
+            var earlier = loops.Value[items.Value].Where(each => each.Header < line && each.End <= line).ToList();
             var copied = earlier.Any(each => Plurals(each.Item).Contains(items.Value));
             var filled = earlier.Any(each => Enumerable.Range(each.Header + 1, each.End - each.Header - 1).Any(body => Names(masked[body], meant)));
             if (!copied && !filled) continue;
@@ -105,19 +109,15 @@ public static partial class WrongCollectionPatterns
         }
     }
 
-    /// <summary>A loop above the line: its first line, where its body ends, and the names of its item and its list.</summary>
-    private sealed record EarlierLoop(int Header, int End, string Item, string Items);
+    /// <summary>A loop of the file: its first line, where its body ends, and the names of its item and its list.</summary>
+    private sealed record LoopRead(int Header, int End, string Item, string Items);
 
-    private static IEnumerable<EarlierLoop> EarlierLoops(IReadOnlyList<string> masked, int before, Regex loop)
+    private static IEnumerable<LoopRead> Loops(IReadOnlyList<string> masked, Regex loop)
     {
-        for (var header = 0; header < before; header++)
+        for (var header = 0; header < masked.Count; header++)
         {
-            if (loop.Match(masked[header]) is not { Success: true } going) continue;
-
-            var end = BodyEnd(masked, header);
-            if (end > before) continue;
-
-            yield return new EarlierLoop(header, end, going.Groups["item"].Value, going.Groups["items"].Value);
+            if (loop.Match(masked[header]) is { Success: true } going)
+                yield return new LoopRead(header, BodyEnd(masked, header), going.Groups["item"].Value, going.Groups["items"].Value);
         }
     }
 

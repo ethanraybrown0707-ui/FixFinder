@@ -33,17 +33,31 @@ internal static partial class CCode
                                  m.Groups["header"].Value.Equals(header, StringComparison.OrdinalIgnoreCase));
 
     public static (int Header, int End) EnclosingFunction(IReadOnlyList<string> masked, int index)
+        => EnclosingFunctions(masked)[index];
+
+    /// <summary>What <see cref="EnclosingFunction"/> gives for each line of the file, worked out for all of them at once.</summary>
+    public static (int Header, int End)[] EnclosingFunctions(IReadOnlyList<string> masked)
     {
         var depths = Brackets.BraceDepths(masked);
+        var functions = new (int Header, int End)[masked.Count];
 
-        var start = index;
-        while (start > 0 && depths[start] > 0) start--;
-        if (masked[start].Trim() == "{" && start > 0) start--;
+        // The nearest line at or above each that is in no braces, or the file's first; and for a { alone, the line above it.
+        var header = 0;
+        for (var line = 0; line < masked.Count; line++)
+        {
+            if (depths[line] <= 0) header = line;
+            functions[line].Header = header > 0 && masked[header].Trim() == "{" ? header - 1 : header;
+        }
 
-        var end = index;
-        while (end + 1 < masked.Count && depths[end + 1] > 0) end++;
+        // The line before the nearest one below each that is in no braces, or the file's last.
+        var end = masked.Count - 1;
+        for (var line = masked.Count - 1; line >= 0; line--)
+        {
+            functions[line].End = end;
+            if (depths[line] <= 0) end = line - 1;
+        }
 
-        return (start, end);
+        return functions;
     }
 
     public static string ReplaceEach(string line, IEnumerable<Match> hits, Func<Match, string> replacement)

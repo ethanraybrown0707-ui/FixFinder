@@ -62,10 +62,31 @@ public static partial class TestFrameworkPatterns
     [GeneratedRegex(@"^def\s+(?<name>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)\s*(?:->\s*[^:]+)?:")]
     private static partial Regex TopLevelFunction();
 
+    /// <summary>
+    /// Whether the file says the name, as the pattern writes it - on its own, or called - more than the once it is defined:
+    /// looked for on the lines holding the name, each read on into the next line of code when the name ends it, as a call's
+    /// bracket may be there.
+    /// </summary>
+    private static bool IsSaidAgain(IReadOnlyList<string> masked, string name, string pattern)
+    {
+        var said = new Regex(pattern);
+        var times = 0;
+        foreach (var line in WordLines.Holding(masked, name))
+        {
+            var text = masked[line];
+            var ends = text.Length;
+            if (text.AsSpan().TrimEnd().EndsWith(name, StringComparison.Ordinal) && BraceBlocks.NextCode(masked, line + 1) is var next and > 0) text += "\n" + masked[next];
+
+            times += said.Matches(text).Count(match => match.Index < ends);
+            if (times > 1) return true;
+        }
+
+        return false;
+    }
+
     private static IEnumerable<LogicFinding> PytestTestNeverRun(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         if (!PytestFile(source, masked)) yield break;
-        var code = string.Join("\n", masked);
         // A file of unittest's TestCases is unittest's, and a function there that is not a test is checked as unittest checks it.
         if (!masked.Any(line => Regex.IsMatch(line, @"^def\s+test\w*\s*\("))) yield break;
 
@@ -78,7 +99,7 @@ public static partial class TestFrameworkPatterns
             var body = IndentedBody(masked, index);
             if (!Enumerable.Range(body.First, body.End - body.First).Any(line => Regex.IsMatch(masked[line], @"^\s*assert\b"))) continue;
             // A helper the tests call is not a test.
-            if (Regex.Matches(code, $@"(?<![\w.]){Regex.Escape(name)}\b").Count > 1) continue;
+            if (IsSaidAgain(masked, name, $@"(?<![\w.]){Regex.Escape(name)}\b")) continue;
 
             var line = source.Lines[index];
             var at = function.Groups["name"].Index;
@@ -95,9 +116,10 @@ public static partial class TestFrameworkPatterns
     {
         if (!PytestFile(source, masked)) yield break;
         var classes = PythonClasses(masked);
+        var classesByName = classes.ToLookup(type => type.Name, StringComparer.Ordinal);
         foreach (var type in classes)
         {
-            if (type.Name.StartsWith("Test", StringComparison.Ordinal) || IsTestCase(type, classes) || (type.Bases.Trim().Length > 0 && type.Bases.Trim() != "object")) continue;
+            if (type.Name.StartsWith("Test", StringComparison.Ordinal) || IsTestCase(type, classesByName) || (type.Bases.Trim().Length > 0 && type.Bases.Trim() != "object")) continue;
             // Tests written for pytest: test_ methods with bare asserts.
             var tests = MethodsOf(masked, type).Count(method => method.Name.StartsWith("test", StringComparison.Ordinal) &&
                 Enumerable.Range(method.Body.First, method.Body.End - method.Body.First).Any(inside => Regex.IsMatch(masked[inside], @"^\s*assert\b")));
@@ -174,7 +196,6 @@ public static partial class TestFrameworkPatterns
     private static IEnumerable<LogicFinding> JavaTestMissingAnnotation(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         if (!JupiterTests(masked)) yield break;
-        var code = string.Join("\n", masked);
 
         for (var index = 0; index < masked.Count; index++)
         {
@@ -185,7 +206,7 @@ public static partial class TestFrameworkPatterns
             if (Regex.IsMatch(name, "^(?:setUp|setup|tearDown|teardown|init|before|after|main)$", RegexOptions.IgnoreCase)) continue;
             if (BraceBlocks.Body(masked, index) is not { } body ||
                 !Enumerable.Range(body.First, body.End - body.First).Any(line => Regex.IsMatch(masked[line], @"\bassert\w*\s*\(|\bfail\s*\("))) continue;
-            if (Regex.Matches(code, $@"\b{Regex.Escape(name)}\s*\(").Count > 1) continue;
+            if (IsSaidAgain(masked, name, $@"\b{Regex.Escape(name)}\s*\(")) continue;
 
             var annotation = Annotation(masked, "Test");
             yield return new LogicFinding(id, index + 1,
@@ -230,7 +251,6 @@ public static partial class TestFrameworkPatterns
     private static IEnumerable<LogicFinding> JavaSetUpNotAnnotated(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         if (!JupiterTests(masked)) yield break;
-        var code = string.Join("\n", masked);
 
         for (var index = 0; index < masked.Count; index++)
         {
@@ -239,7 +259,7 @@ public static partial class TestFrameworkPatterns
             var tearing = Regex.IsMatch(name, "^(?:tearDown|teardown|cleanUp|cleanup|after)$");
             if (!tearing && !Regex.IsMatch(name, "^(?:setUp|setup|init|before)$")) continue;
             if (AnnotationsAbove(masked, index).Count > 0 || method.Groups["modifiers"].Value.Contains("static", StringComparison.Ordinal)) continue;
-            if (Regex.Matches(code, $@"\b{Regex.Escape(name)}\s*\(").Count > 1) continue;
+            if (IsSaidAgain(masked, name, $@"\b{Regex.Escape(name)}\s*\(")) continue;
 
             var annotation = Annotation(masked, tearing ? "AfterEach" : "BeforeEach");
             yield return new LogicFinding(id, index + 1,
@@ -320,7 +340,7 @@ public static partial class TestFrameworkPatterns
 
             var name = head.Groups["name"].Value;
             var function = "test_" + name;
-            if (Regex.Matches(code, $@"\b{Regex.Escape(function)}\s*\(").Count > 1) continue;
+            if (IsSaidAgain(masked, function, $@"\b{Regex.Escape(function)}\s*\(")) continue;
             var exported = Regex.IsMatch(code, $@"-export\s*\(\s*\[[^\]]*\b{Regex.Escape(function)}\s*/\s*0");
 
             var line = source.Lines[index];
@@ -377,9 +397,22 @@ public static partial class TestFrameworkPatterns
             .ToList();
 
     /// <summary>Whether a class is a TestCase - derives from unittest's TestCase, or from a class of the file that does.</summary>
-    private static bool IsTestCase(PythonClass type, IReadOnlyList<PythonClass> classes, int depth = 0) =>
+    private static bool IsTestCase(PythonClass type, ILookup<string, PythonClass> classesByName, int depth = 0) =>
         Regex.IsMatch(type.Bases, @"\b(?:IsolatedAsync)?TestCase\b") ||
-        (depth < 10 && classes.Any(other => other.Name != type.Name && Regex.IsMatch(type.Bases, $@"(?<![\w.]){Regex.Escape(other.Name)}\b") && IsTestCase(other, classes, depth + 1)));
+        (depth < 10 && BaseName().Matches(type.Bases).Select(name => name.Value).Distinct().Where(name => name != type.Name)
+            .SelectMany(name => classesByName[name]).Any(other => IsTestCase(other, classesByName, depth + 1)));
+
+    /// <summary>The classes of the file that are TestCases.</summary>
+    private static IEnumerable<PythonClass> TestCases(IReadOnlyList<string> masked)
+    {
+        var classes = PythonClasses(masked);
+        var classesByName = classes.ToLookup(type => type.Name, StringComparer.Ordinal);
+        return classes.Where(type => IsTestCase(type, classesByName));
+    }
+
+    /// <summary>A name a class derives from, written on its own - not one reached through a module, as unittest.TestCase is.</summary>
+    [GeneratedRegex(@"(?<![\w.])\w+")]
+    private static partial Regex BaseName();
 
     /// <summary>The methods of a class: each one's header line, name and body.</summary>
     private static IEnumerable<(int Line, string Name, (int First, int End) Body)> MethodsOf(IReadOnlyList<string> masked, PythonClass type)
@@ -403,16 +436,14 @@ public static partial class TestFrameworkPatterns
 
     private static IEnumerable<LogicFinding> PythonTestNeverRun(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var classes = PythonClasses(masked);
-        var code = string.Join("\n", masked);
-        foreach (var type in classes.Where(type => IsTestCase(type, classes)))
+        foreach (var type in TestCases(masked))
         {
             foreach (var (line, name, body) in MethodsOf(masked, type))
             {
                 if (name.StartsWith("test", StringComparison.Ordinal) || name.StartsWith('_') || UnittestOwn.Contains(name) || Decorated(masked, line)) continue;
                 if (!Enumerable.Range(body.First, body.End - body.First).Any(inside => PythonAssertion().IsMatch(masked[inside]))) continue;
                 // A helper the tests call is not a test.
-                if (Regex.Matches(code, $@"(?<![\w]){Regex.Escape(name)}\b").Count > 1) continue;
+                if (IsSaidAgain(masked, name, $@"(?<![\w]){Regex.Escape(name)}\b")) continue;
 
                 var written = source.Lines[line];
                 var at = written.IndexOf("def " + name, StringComparison.Ordinal) + 4;
@@ -473,8 +504,7 @@ public static partial class TestFrameworkPatterns
 
     private static IEnumerable<LogicFinding> PythonSetUpMisspelt(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var classes = PythonClasses(masked);
-        foreach (var type in classes.Where(type => IsTestCase(type, classes)))
+        foreach (var type in TestCases(masked))
         {
             var methods = MethodsOf(masked, type).ToList();
             foreach (var (line, name, _) in methods)
@@ -568,8 +598,7 @@ public static partial class TestFrameworkPatterns
 
     private static IEnumerable<LogicFinding> PythonTestChecksNothing(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var classes = PythonClasses(masked);
-        foreach (var type in classes.Where(type => IsTestCase(type, classes)))
+        foreach (var type in TestCases(masked))
         {
             foreach (var (line, name, body) in MethodsOf(masked, type))
             {
@@ -594,7 +623,6 @@ public static partial class TestFrameworkPatterns
 
     private static IEnumerable<LogicFinding> RubyTestNeverRun(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var code = string.Join("\n", masked);
         var ownNames = new HashSet<string>(StringComparer.Ordinal) { "setup", "teardown", "before_setup", "after_setup", "before_teardown", "after_teardown", "initialize" };
         for (var index = 0; index < masked.Count; index++)
         {
@@ -617,7 +645,7 @@ public static partial class TestFrameworkPatterns
                     Regex.IsMatch(masked[after], @"^\s*end\b") && IndentOf(masked[after]) == method.Groups["indent"].Length, -1);
                 if (end < 0) continue;
                 if (!Enumerable.Range(line + 1, end - line - 1).Any(inside => Regex.IsMatch(masked[inside], @"^\s*(?:assert|refute)\w*\b"))) continue;
-                if (Regex.Matches(code, $@"(?<![\w.:]){Regex.Escape(name)}(?![\w?!])").Count > 1) continue;
+                if (IsSaidAgain(masked, name, $@"(?<![\w.:]){Regex.Escape(name)}(?![\w?!])")) continue;
 
                 var written = source.Lines[line];
                 var at = written.IndexOf("def " + name, StringComparison.Ordinal) + 4;
@@ -688,7 +716,6 @@ public static partial class TestFrameworkPatterns
     private static IEnumerable<LogicFinding> GoTestNeverRun(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         if (!source.Path.EndsWith("_test.go", StringComparison.OrdinalIgnoreCase)) yield break;
-        var code = string.Join("\n", masked);
 
         for (var index = 0; index < masked.Count; index++)
         {
@@ -696,7 +723,7 @@ public static partial class TestFrameworkPatterns
             var name = function.Groups["name"].Value;
             if (name.StartsWith("Test", StringComparison.Ordinal)) continue;
             // A helper the tests call, with the *testing.T handed on, is not a test.
-            if (Regex.Matches(code, $@"\b{Regex.Escape(name)}\b").Count > 1) continue;
+            if (IsSaidAgain(masked, name, $@"\b{Regex.Escape(name)}\b")) continue;
 
             var bare = name.StartsWith("test", StringComparison.OrdinalIgnoreCase) ? name[4..] : name;
             var testName = "Test" + (bare.Length == 0 ? "It" : char.ToUpperInvariant(bare[0]) + bare[1..]);

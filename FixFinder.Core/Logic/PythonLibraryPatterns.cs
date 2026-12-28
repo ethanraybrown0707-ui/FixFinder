@@ -43,14 +43,8 @@ public static partial class PythonLibraryPatterns
     /// <summary>Whether a line is inside an async def: the nearest def or class it is written under is one.</summary>
     private static bool InsideAsyncDef(IReadOnlyList<string> masked, int index)
     {
-        var indent = masked[index].Length - masked[index].TrimStart().Length;
-        for (var above = index - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, index))
         {
-            if (masked[above].Trim().Length == 0) continue;
-            var outer = masked[above].Length - masked[above].TrimStart().Length;
-            if (outer >= indent) continue;
-
-            indent = outer;
             if (AsyncDef().IsMatch(masked[above])) return true;
             if (OtherScope().IsMatch(masked[above])) return false;
         }
@@ -286,15 +280,10 @@ public static partial class PythonLibraryPatterns
     /// <summary>The variable of the nearest for loop a line is inside, by its indentation - or null when it is inside none.</summary>
     private static string? EnclosingLoopVariable(IReadOnlyList<string> masked, int index)
     {
-        var indent = masked[index].Length - masked[index].TrimStart().Length;
-        for (var above = index - 1; above >= 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, index))
         {
-            if (masked[above].Trim().Length == 0) continue;
-            var aboveIndent = masked[above].Length - masked[above].TrimStart().Length;
-            if (aboveIndent >= indent) continue;
             if (ForHeader().Match(masked[above]) is { Success: true } loop) return loop.Groups["variable"].Value;
             if (Regex.IsMatch(masked[above], @"^\s*(?:def|class)\b")) return null;
-            indent = aboveIndent;
         }
 
         return null;

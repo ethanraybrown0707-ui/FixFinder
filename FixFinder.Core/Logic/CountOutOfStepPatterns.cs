@@ -71,14 +71,25 @@ public static partial class CountOutOfStepPatterns
         if (dialect.OnlyTypeScript && !TypeScriptCheck.IsTypeScript(source.Path)) yield break;
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
         var methods = Methods(masked, dialect);
+        var inAnyCase = dialect.IgnoreCase ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+        var declaredNames = new Lazy<Dictionary<int, Dictionary<string, List<int>>>>(() => DeclaredNames(masked));
 
         foreach (var owner in methods.GroupBy(method => method.Owner))
         {
             var names = owner.Select(method => method.Name).ToHashSet(StringComparer.Ordinal);
-            var fields = FieldsOf(owner, masked, dialect);
-            var changes = owner
+            var bodies = owner
                 .Where(method => !string.Equals(method.Name, dialect.Constructor, StringComparison.OrdinalIgnoreCase) && method.Name != owner.Key)
-                .Select(method => (Method: method, Changes: ChangesOf(method, masked, fields, dialect, options), Delegates: CallsItsOwn(method, masked, names, dialect, options)))
+                .Select(method => (Method: method, Words: WordLines.Between(masked, method.Header + 1, method.End, inAnyCase)))
+                .ToList();
+            var fields = dialect.BareFields
+                ? DeclaredFieldsOf(owner, masked, declaredNames.Value, bodies.SelectMany(body => body.Words).ToHashSet(StringComparer.Ordinal))
+                : FieldsOf(owner, masked, dialect);
+            var fieldsByWord = fields.Select((name, order) => (Name: name, Order: order)).ToLookup(field => field.Name, inAnyCase);
+            var namesByWord = names.Select((name, order) => (Name: name, Order: order)).ToLookup(method => method.Name.TrimEnd('?', '!'), inAnyCase);
+            var patterns = new Dictionary<string, FieldPatterns>(StringComparer.Ordinal);
+            var changes = bodies
+                .Select(body => (body.Method, Changes: ChangesOf(body.Method, masked, NamedIn(body.Words, fieldsByWord), patterns, dialect, options),
+                    Delegates: CallsItsOwn(body.Method, masked, NamedIn(body.Words, namesByWord), dialect, options)))
                 .ToList();
 
             // The rule the class keeps: a list and a count one method changes together, the same way.
@@ -112,6 +123,10 @@ public static partial class CountOutOfStepPatterns
                 }
         }
     }
+
+    /// <summary>The names that are among a method's words, in the order they were found.</summary>
+    private static IEnumerable<string> NamedIn(HashSet<string> words, ILookup<string, (string Name, int Order)> byWord) =>
+        words.SelectMany(word => byWord[word]).OrderBy(each => each.Order).Select(each => each.Name);
 
     private static bool Has(List<(string Field, Kind Kind, int Line)> changes, string field, Kind kind) =>
         changes.Any(change => change.Field == field && change.Kind == kind);
@@ -162,64 +177,94 @@ public static partial class CountOutOfStepPatterns
         return methods;
     }
 
-    /// <summary>
-    /// The class's fields: every name the language's field pattern finds in its methods - and, where a field may be named
-    /// bare, the names declared in the class's own body, between its methods.
-    /// </summary>
-    private static HashSet<string> FieldsOf(IEnumerable<Method> methods, IReadOnlyList<string> masked, Dialect dialect)
+    /// <summary>The names the file declares at each depth of it, each with the lines that do, in order.</summary>
+    private static Dictionary<int, Dictionary<string, List<int>>> DeclaredNames(IReadOnlyList<string> masked)
     {
-        var fields = new HashSet<string>(StringComparer.Ordinal);
-        var list = methods.OrderBy(method => method.Header).ToList();
-        if (dialect.BareFields)
+        var declaredAtDepths = new Dictionary<int, Dictionary<string, List<int>>>();
+        for (var line = 0; line < masked.Count; line++)
         {
-            if (list.Count == 0) return fields;
-            var bodyIndent = CodeText.Indentation(masked[list[0].Header]).Length;
-            for (var line = 0; line < masked.Count; line++)
-                if (CodeText.Indentation(masked[line]).Length == bodyIndent && !list.Any(method => line >= method.Header && line < method.End) &&
-                    DeclaredField().Match(masked[line]) is { Success: true } declared)
-                    fields.Add(declared.Groups["name"].Value);
-            return fields;
+            if (DeclaredField().Match(masked[line]) is not { Success: true } declared) continue;
+
+            var depth = CodeText.Indentation(masked[line]).Length;
+            if (!declaredAtDepths.TryGetValue(depth, out var declaredHere)) declaredAtDepths[depth] = declaredHere = new(StringComparer.Ordinal);
+            var name = declared.Groups["name"].Value;
+            if (!declaredHere.TryGetValue(name, out var lines)) declaredHere[name] = lines = [];
+            lines.Add(line);
         }
 
+        return declaredAtDepths;
+    }
+
+    /// <summary>
+    /// The class's fields, where a field may be named bare: of the words in its methods, those declared as deep as its methods
+    /// are, on a line outside them, in the order the file declares them.
+    /// </summary>
+    private static List<string> DeclaredFieldsOf(IEnumerable<Method> methods, IReadOnlyList<string> masked, Dictionary<int, Dictionary<string, List<int>>> declaredNames, HashSet<string> words)
+    {
+        var list = methods.OrderBy(method => method.Header).ToList();
+        if (!declaredNames.TryGetValue(CodeText.Indentation(masked[list[0].Header]).Length, out var declaredHere)) return [];
+
+        return [.. words.Where(declaredHere.ContainsKey)
+            .Select(word => (Name: word, Line: declaredHere[word].FirstOrDefault(line => !list.Any(method => line >= method.Header && line < method.End), -1)))
+            .Where(field => field.Line >= 0)
+            .OrderBy(field => field.Line)
+            .Select(field => field.Name)];
+    }
+
+    /// <summary>The class's fields: every name the language's field pattern finds in its methods.</summary>
+    private static List<string> FieldsOf(IEnumerable<Method> methods, IReadOnlyList<string> masked, Dialect dialect)
+    {
+        var fields = new HashSet<string>(StringComparer.Ordinal);
         var anyField = new Regex(dialect.Field.Replace("{N}", @"(?<name>[A-Za-z_]\w*)"), dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None);
-        foreach (var method in list)
+        foreach (var method in methods.OrderBy(method => method.Header))
             for (var line = method.Header; line < method.End; line++)
                 foreach (Match field in anyField.Matches(masked[line]))
                     fields.Add(field.Groups["name"].Value);
-        return fields;
+        return [.. fields];
+    }
+
+    /// <summary>How the language writes each kind of change to one field, made once for the class's methods.</summary>
+    private sealed record FieldPatterns(Regex Mention, Regex Adds, Regex TakesOut, Regex Up, Regex Down, Regex Given)
+    {
+        public static FieldPatterns For(string field, Dialect dialect, RegexOptions options)
+        {
+            var written = dialect.Field.Replace("{N}", Regex.Escape(field));
+            return new FieldPatterns(
+                new Regex(written, options),
+                new Regex(dialect.Adds.Replace("{F}", written), options),
+                new Regex(dialect.TakesOut.Replace("{F}", written), options),
+                new Regex($@"(?:{written})\s*(?:\+=\s*1\b|\+\+)|\+\+\s*(?:{written})|(?:{written})\s*=\s*(?:{written})\s*\+\s*1\b", options),
+                new Regex($@"(?:{written})\s*(?:-=\s*1\b|--)|--\s*(?:{written})|(?:{written})\s*=\s*(?:{written})\s*-\s*1\b", options),
+                new Regex($@"(?:{written})\s*(?<![=!<>])=(?!=)|(?:{written})\s*:=", options));
+        }
     }
 
     /// <summary>Every change a method's lines make to a field: an item added or taken out, 1 added or taken off, or another value.</summary>
-    private static List<(string Field, Kind Kind, int Line)> ChangesOf(Method method, IReadOnlyList<string> masked, HashSet<string> fields, Dialect dialect, RegexOptions options)
+    private static List<(string Field, Kind Kind, int Line)> ChangesOf(Method method, IReadOnlyList<string> masked, IEnumerable<string> fields,
+        Dictionary<string, FieldPatterns> patterns, Dialect dialect, RegexOptions options)
     {
         var changes = new List<(string, Kind, int)>();
         foreach (var field in fields)
         {
-            var written = dialect.Field.Replace("{N}", Regex.Escape(field));
-            var mention = new Regex(written, options);
-            var adds = new Regex(dialect.Adds.Replace("{F}", written), options);
-            var takesOut = new Regex(dialect.TakesOut.Replace("{F}", written), options);
-            var up = new Regex($@"(?:{written})\s*(?:\+=\s*1\b|\+\+)|\+\+\s*(?:{written})|(?:{written})\s*=\s*(?:{written})\s*\+\s*1\b", options);
-            var down = new Regex($@"(?:{written})\s*(?:-=\s*1\b|--)|--\s*(?:{written})|(?:{written})\s*=\s*(?:{written})\s*-\s*1\b", options);
-            var given = new Regex($@"(?:{written})\s*(?<![=!<>])=(?!=)|(?:{written})\s*:=", options);
+            if (!patterns.TryGetValue(field, out var read)) patterns[field] = read = FieldPatterns.For(field, dialect, options);
 
             for (var line = method.Header + 1; line < method.End; line++)
             {
                 var text = masked[line];
-                if (!mention.IsMatch(text)) continue;
+                if (!read.Mention.IsMatch(text)) continue;
                 // 1 added or taken off first, as Scala's size += 1 reads as its list's += item does.
-                if (up.IsMatch(text)) changes.Add((field, Kind.CountedUp, line));
-                else if (down.IsMatch(text)) changes.Add((field, Kind.CountedDown, line));
-                else if (adds.IsMatch(text)) changes.Add((field, Kind.Added, line));
-                else if (takesOut.IsMatch(text)) changes.Add((field, Kind.TakenOut, line));
-                else if (given.IsMatch(text)) changes.Add((field, Kind.GivenAnotherValue, line));
+                if (read.Up.IsMatch(text)) changes.Add((field, Kind.CountedUp, line));
+                else if (read.Down.IsMatch(text)) changes.Add((field, Kind.CountedDown, line));
+                else if (read.Adds.IsMatch(text)) changes.Add((field, Kind.Added, line));
+                else if (read.TakesOut.IsMatch(text)) changes.Add((field, Kind.TakenOut, line));
+                else if (read.Given.IsMatch(text)) changes.Add((field, Kind.GivenAnotherValue, line));
             }
         }
         return changes;
     }
 
     /// <summary>Whether the method calls another of the class's methods, which may keep the rule for it.</summary>
-    private static bool CallsItsOwn(Method method, IReadOnlyList<string> masked, HashSet<string> names, Dialect dialect, RegexOptions options)
+    private static bool CallsItsOwn(Method method, IReadOnlyList<string> masked, IEnumerable<string> names, Dialect dialect, RegexOptions options)
     {
         var others = names.Where(name => name != method.Name).Select(Regex.Escape).ToList();
         if (others.Count == 0) return false;

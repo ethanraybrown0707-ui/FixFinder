@@ -325,14 +325,8 @@ public static partial class ShortestPathPatterns
         }
 
         // The loop the line is in, going through the place's edges.
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line))
         {
-            if (masked[above].Trim().Length == 0) continue;
-            var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
-
             // The innermost loop is the one through the edges - its place named in its first line, or in the lines under it, int next = edge[0].
             // A { on a line of its own belongs to the line above it, as C# writes it.
             var headerLine = above;
@@ -667,13 +661,8 @@ public static partial class ShortestPathPatterns
     private static bool InLoopsOver(IReadOnlyList<string> masked, int line, string[] names, RegexOptions options)
     {
         var looped = new HashSet<string>(options.HasFlag(RegexOptions.IgnoreCase) ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line))
         {
-            if (masked[above].Trim().Length == 0) continue;
-            var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
             var header = masked[above].Trim() == "{" && above > 0 ? masked[above - 1] : masked[above];
             foreach (var name in names)
             {
@@ -836,13 +825,8 @@ public static partial class ShortestPathPatterns
     private static List<int> OutermostLoopLines(IReadOnlyList<string> masked, int line)
     {
         var outermost = -1;
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line))
         {
-            if (masked[above].Trim().Length == 0) continue;
-            var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
             var header = masked[above].Trim() == "{" && above > 0 ? masked[above - 1] : masked[above];
             if (Regex.IsMatch(header, @"^\s*(?:\}\s*)?(?:for|foreach|while|do)\b|\.each\b|\.times\b", RegexOptions.IgnoreCase)) outermost = above;
         }
@@ -863,13 +847,9 @@ public static partial class ShortestPathPatterns
     /// <summary>The lines of the loop the line is in, by indentation - the innermost loop's block.</summary>
     private static List<int> LoopLines(IReadOnlyList<string> masked, int line)
     {
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line))
         {
-            if (masked[above].Trim().Length == 0) continue;
             var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
             var header = masked[above].Trim() == "{" && above > 0 ? masked[above - 1] : masked[above];
             if (!Regex.IsMatch(header, @"^\s*(?:\}\s*)?(?:for|foreach|while|do)\b|\.each\b|\.times\b", RegexOptions.IgnoreCase)) continue;
             var lines = new List<int>();

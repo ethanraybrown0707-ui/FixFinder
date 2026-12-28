@@ -85,15 +85,20 @@ public static partial class NotFoundAsPositionPatterns
         var declaredLists = dialect.ListsDeclared ? DeclaredLists(masked, dialect, options) : null;
         var given = new Regex(dialect.Given, options);
 
+        // The functions each line names, outside their own lines, in the order the file defines them: only those can be called on it.
+        var namedOn = new List<(string Function, Regex ReadAtItsAnswer)>?[masked.Count];
+        foreach (var (function, header, end) in answeringNotFound)
+        {
+            var readAtItsAnswer = new Regex(dialect.Read.Replace("{P}", $@"{Regex.Escape(function)}\s*\([^()]*(?:\([^()]*\)[^()]*)*\)"), options);
+            foreach (var line in WordLines.Holding(masked, function, dialect.IgnoreCase))
+                if (line < header || line >= end) (namedOn[line] ??= []).Add((function, readAtItsAnswer));
+        }
+
         for (var line = 0; line < masked.Count; line++)
         {
-            foreach (var (function, header, end) in answeringNotFound)
+            foreach (var (function, straight) in namedOn[line] ?? [])
             {
-                if (line >= header && line < end) continue;
-                var called = Regex.Escape(function);
-
                 // Read straight at the call's answer: names[find(names, "dan")].
-                var straight = new Regex(dialect.Read.Replace("{P}", $@"{called}\s*\([^()]*(?:\([^()]*\)[^()]*)*\)"), options);
                 if (straight.Match(masked[line]) is { Success: true } readAtCall && IsAList(readAtCall.Groups["list"].Value, declaredLists))
                 {
                     yield return Found(id, function, readAtCall.Groups["list"].Value, line, line, dialect);
@@ -105,7 +110,7 @@ public static partial class NotFoundAsPositionPatterns
                     !string.Equals(LastPart(assigned.Groups["called"].Value), function, dialect.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) continue;
                 var place = assigned.Groups["name"].Value;
                 var mention = new Regex($@"(?<![\w$@]){Regex.Escape(place)}(?![\w$])", options);
-                var used = Enumerable.Range(line + 1, masked.Count - line - 1).FirstOrDefault(later => mention.IsMatch(masked[later]), -1);
+                var used = WordLines.HoldingBetween(masked, place, line + 1, masked.Count, dialect.IgnoreCase).FirstOrDefault(later => mention.IsMatch(masked[later]), -1);
                 if (used < 0 || Checks(masked[used], place, options)) continue;
 
                 var read = new Regex(dialect.Read.Replace("{P}", Regex.Escape(place)), options).Match(masked[used]);

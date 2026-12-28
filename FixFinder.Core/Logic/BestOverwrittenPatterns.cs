@@ -172,22 +172,9 @@ public static partial class BestOverwrittenPatterns
     private static bool ComparedLaterThisTimeRound(IReadOnlyList<string> masked, int line, string best, RegexOptions options)
     {
         // The loop around the line: the nearest line above, less indented, that heads one.
-        var indent = CodeText.Indentation(masked[line]).Length;
-        var loopIndent = -1;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
-        {
-            if (masked[above].Trim().Length == 0 || masked[above].Trim() == "{") continue;
-            var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
-            if (LoopHeader().IsMatch(masked[above]))
-            {
-                loopIndent = width;
-                break;
-            }
-        }
-
-        if (loopIndent < 0) return false;
+        var loop = EnclosingLines.Of(masked, line, pastBracesAlone: true).FirstOrDefault(above => LoopHeader().IsMatch(masked[above]), -1);
+        if (loop < 0) return false;
+        var loopIndent = CodeText.Indentation(masked[loop]).Length;
         var name = Regex.Escape(best);
         var sign = @"(?:<=|>=|==|<(?![<=])|>(?![>=])|-le\b|-ge\b|-lt\b|-gt\b|-eq\b|\.le\.|\.ge\.|\.lt\.|\.gt\.|\.eq\.)";
         var compared = new Regex($@"(?<![\w$@.]){name}\s*{sign}|{sign}\s*{name}(?![\w(\[.])", options);
@@ -217,14 +204,10 @@ public static partial class BestOverwrittenPatterns
         if (TestWord().Match(masked[line]) is { Success: true } ownTest && Reaching.Written(masked[line], ownTest.Index + ownTest.Length, dialect.ColonEnds) is { } own)
             guards.Add(new Guard(own.Condition, false));
 
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line, pastBracesAlone: true))
         {
             var text = masked[above];
-            if (text.Trim().Length == 0 || text.Trim() == "{") continue;
             var width = CodeText.Indentation(text).Length;
-            if (width >= indent) continue;
-            indent = width;
             if (LoopHeader().IsMatch(text)) break;
 
             var isElse = Regex.IsMatch(text, @"^\s*(?:\}\s*)?(?:else\b|elif\b|elsif\b|elseif\b)", RegexOptions.IgnoreCase);

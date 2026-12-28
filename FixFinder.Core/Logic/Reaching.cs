@@ -225,13 +225,9 @@ internal static partial class Reaching
     /// </summary>
     internal static (int Heading, int Opening)? InnermostLoop(IReadOnlyList<string> masked, int first, int line)
     {
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= first && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line))
         {
-            if (masked[above].Trim().Length == 0) continue;
-            var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
+            if (above < first) break;
 
             // A { on a line of its own belongs to the line above it, as C# writes it.
             var heading = masked[above].Trim() == "{" && above > first ? above - 1 : above;

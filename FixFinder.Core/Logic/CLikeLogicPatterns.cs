@@ -382,6 +382,7 @@ public static partial class CLikeLogicPatterns
     private static IEnumerable<LogicFinding> UninitialisedTotal(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         var depths = Brackets.BraceDepths(masked);
+        var functions = CCode.EnclosingFunctions(masked);
 
         for (var i = 0; i < masked.Count; i++)
         {
@@ -392,7 +393,7 @@ public static partial class CLikeLogicPatterns
 
             var name = declaration.Groups["name"].Value;
             var n = Regex.Escape(name);
-            var (_, end) = CCode.EnclosingFunction(masked, i);
+            var end = functions[i].End;
 
             var use = Enumerable.Range(i + 1, Math.Max(0, end - i)).FirstOrDefault(k => Regex.IsMatch(masked[k], $@"(?<![\w.>]){n}(?!\w)"), -1);
             if (use < 0) continue;
@@ -418,6 +419,8 @@ public static partial class CLikeLogicPatterns
 
     private static IEnumerable<LogicFinding> StringLiteralModified(string id, SourceFile source, IReadOnlyList<string> masked)
     {
+        var functions = CCode.EnclosingFunctions(masked);
+
         for (var i = 0; i < masked.Count; i++)
         {
             var declaration = Regex.Match(source.Lines[i], @"^(?<lead>\s*)char\s*\*\s*(?<name>[A-Za-z_]\w*)\s*=\s*(?<literal>""(?:[^""\\]|\\.)*"")\s*;(?<tail>.*)$");
@@ -425,7 +428,7 @@ public static partial class CLikeLogicPatterns
 
             var name = declaration.Groups["name"].Value;
             var n = Regex.Escape(name);
-            var (_, end) = CCode.EnclosingFunction(masked, i);
+            var end = functions[i].End;
             var later = Enumerable.Range(i + 1, Math.Max(0, end - i)).ToList();
 
             if (later.Any(k => Regex.IsMatch(masked[k], $@"(?<![\w.>*]){n}\s*=(?!=)"))) continue;

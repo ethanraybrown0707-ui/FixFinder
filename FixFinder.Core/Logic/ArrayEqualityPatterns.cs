@@ -45,7 +45,14 @@ public static partial class ArrayEqualityPatterns
     /// </summary>
     private static IEnumerable<LogicFinding> Compared(string id, SourceFile source, IReadOnlyList<string> masked, Func<string, string, string> sameItems, string method)
     {
-        bool IsArray(string name) => masked.Any(line => ArrayDeclared(name).IsMatch(line));
+        // Each name is looked up once, on the lines that hold it: every name against every line took a file of 20,000 lines 25 seconds.
+        var arrays = new Dictionary<string, bool>(StringComparer.Ordinal);
+        bool IsArray(string name)
+        {
+            if (arrays.TryGetValue(name, out var known)) return known;
+            var declared = ArrayDeclared(name);
+            return arrays[name] = WordLines.Holding(masked, name).Any(line => declared.IsMatch(masked[line]));
+        }
 
         for (var index = 0; index < masked.Count; index++)
         {

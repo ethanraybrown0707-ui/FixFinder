@@ -127,13 +127,7 @@ public static partial class DeadCodePatterns
     private static partial Regex RubyDefinition();
 
     /// <summary>The line that holds a line - the nearest line above it with less indentation - or -1 at the top of the file.</summary>
-    private static int Holder(IReadOnlyList<string> masked, int line)
-    {
-        var indent = IndentOf(masked[line]);
-        for (var above = line - 1; above >= 0; above--)
-            if (masked[above].Trim().Length > 0 && IndentOf(masked[above]) < indent) return above;
-        return -1;
-    }
+    private static int Holder(IReadOnlyList<string> masked, int line) => EnclosingLines.Closest(masked, line);
 
     /// <summary>
     /// A function defined twice in one place - the same name, at the same indentation, held by the same line - with nothing in

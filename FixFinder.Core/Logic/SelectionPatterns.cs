@@ -196,18 +196,11 @@ public static partial class SelectionPatterns
         if (TestWord().Match(masked[line]) is { Success: true } own && Reaching.Written(masked[line], own.Index + own.Length, dialect.ColonEnds) is { } written)
             return written.Condition;
 
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
-        {
-            if (masked[above].Trim().Length == 0 || masked[above].Trim() == "{") continue;
-            var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            if (TestWord().Match(masked[above]) is { Success: true } test && Reaching.Written(masked[above], test.Index + test.Length, dialect.ColonEnds) is { } wording)
-                return wording.Condition;
-            return null;
-        }
-
-        return null;
+        var above = EnclosingLines.Of(masked, line, pastBracesAlone: true).FirstOrDefault(-1);
+        return above >= 0 && TestWord().Match(masked[above]) is { Success: true } test &&
+               Reaching.Written(masked[above], test.Index + test.Length, dialect.ColonEnds) is { } wording
+            ? wording.Condition
+            : null;
     }
 
     /// <summary>The count the place is asked to be at or past - k &gt;= C, k &gt; C, C &lt;= k, C &lt; k, $k -ge C, k .gt. C - when C is not a number alone.</summary>

@@ -224,7 +224,8 @@ public static partial class ElixirLogicPatterns
             var afterBlock = onOneLine.Success ? index + 1 : index + 2;
             var given = new Regex($@"^\s*{Regex.Escape(name)}\s*=(?![=~>])");
             var read = new Regex($@"(?<![\w.]){Regex.Escape(name)}\b(?!\s*=(?![=~>]))");
-            if (!masked.Take(index).Any(line => given.IsMatch(line)) || !source.Lines.Skip(afterBlock).Any(line => read.IsMatch(line))) continue;
+            if (!WordLines.HoldingBetween(masked, name, 0, index).Any(line => given.IsMatch(masked[line])) ||
+                !WordLines.HoldingBetween(source.Lines, name, afterBlock, source.Lines.Count).Any(line => read.IsMatch(source.Lines[line]))) continue;
 
             if (ElixirBlocks.KeptFix(id, source, index + 1, name) is not { } fix) continue;
 

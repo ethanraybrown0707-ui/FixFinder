@@ -90,6 +90,7 @@ public static partial class BuiltNeverReadPatterns
     {
         var lines = source.Lines;
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
+        var sharedNames = SharedNames(masked, dialect);
 
         for (var declared = 0; declared < masked.Count; declared++)
         {
@@ -97,7 +98,7 @@ public static partial class BuiltNeverReadPatterns
 
             var name = made.Groups["name"].Value;
             var mention = Mention(name, dialect, options);
-            if (NamedOutside(lines, masked, name, dialect, options)) continue;
+            if (sharedNames.Any(shared => mention.IsMatch(shared.Text, shared.NamesFrom))) continue;
 
             // The block the variable is made in ends at the first line indented less than it.
             var indent = CodeText.Indentation(masked[declared]).Length;
@@ -151,10 +152,17 @@ public static partial class BuiltNeverReadPatterns
         return new Regex($@"(?<![\w$]){Regex.Escape(name)}(?![\w$])", options);
     }
 
-    /// <summary>Python's global and nonlocal names, and PHP's global ones, belong to more than the block.</summary>
-    private static bool NamedOutside(IReadOnlyList<string> lines, IReadOnlyList<string> masked, string name, Dialect dialect, RegexOptions options) =>
-        dialect.Language is "python" or "php" &&
-        masked.Any(line => Regex.IsMatch(line, $@"^\s*(?:global|nonlocal)\b.*(?<![\w$]){Regex.Escape(name)}(?![\w$])", options));
+    /// <summary>
+    /// The lines whose names belong to more than the block - Python's global and nonlocal ones, and PHP's global ones - each
+    /// with where its names start.
+    /// </summary>
+    private static List<(string Text, int NamesFrom)> SharedNames(IReadOnlyList<string> masked, Dialect dialect) =>
+        dialect.Language is "python" or "php"
+            ? [.. masked.Select(line => (Text: line, Shared: SharesNames().Match(line))).Where(each => each.Shared.Success).Select(each => (each.Text, each.Shared.Length))]
+            : [];
+
+    [GeneratedRegex(@"^\s*(?:global|nonlocal)\b")]
+    private static partial Regex SharesNames();
 
     /// <summary>Whether what an add puts in names the variable itself - read from the line as written, as text is blanked in the masked one.</summary>
     private static bool NamesItInWhatIsAdded(string written, Match added, Regex mention) =>

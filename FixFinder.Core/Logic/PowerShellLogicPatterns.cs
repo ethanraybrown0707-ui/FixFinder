@@ -55,7 +55,7 @@ public static partial class PowerShellLogicPatterns
             // The function's name where a command starts: at the start of a line, after (, = or |.
             var call = new Regex($@"(?:^|[(=|;])\s*{Regex.Escape(function)}(?<values>(?:\s+[^)|;]*)?)(?=\)|\||;|$)", RegexOptions.IgnoreCase);
 
-            for (var index = 0; index < masked.Count; index++)
+            foreach (var index in WordLines.Holding(masked, function, inAnyCase: true))
             {
                 if (FunctionWithParameters().IsMatch(masked[index]) || call.Match(masked[index]) is not { Success: true } called) continue;
 
@@ -123,7 +123,7 @@ public static partial class PowerShellLogicPatterns
         {
             var call = new Regex($@"(?<![\w-]){Regex.Escape(function)}\s+(?<values>[^\s,()|;]+(?:\s*,\s*[^\s,()|;]+)+)(?=\s*(?:\)|$|\||;))", RegexOptions.IgnoreCase);
 
-            for (var index = 0; index < masked.Count; index++)
+            foreach (var index in WordLines.Holding(masked, function, inAnyCase: true))
             {
                 if (FunctionWithParameters().IsMatch(masked[index]) || call.Match(masked[index]) is not { Success: true } called) continue;
                 if (called.Groups["values"].Value.Split(',').Length != parameters) continue;
@@ -318,7 +318,7 @@ public static partial class PowerShellLogicPatterns
         {
             var called = new Regex($@"(?<![\w-]){Regex.Escape(function)}\((?<arguments>[^()]*,[^()]*)\)", RegexOptions.IgnoreCase);
 
-            for (var index = 0; index < masked.Count; index++)
+            foreach (var index in WordLines.Holding(masked, function, inAnyCase: true))
             {
                 if (FunctionDeclared().IsMatch(masked[index]) || called.Match(masked[index]) is not { Success: true } call) continue;
 

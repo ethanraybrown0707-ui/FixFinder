@@ -105,13 +105,9 @@ public static partial class TwoStepPatterns
     /// <summary>The tests of the loop the line is in - its own first line among them, if it asks something - nearest first.</summary>
     private static IEnumerable<(int Line, Reaching.Wording Wording)> LoopTests(IReadOnlyList<string> masked, int line, Dialect dialect)
     {
-        var indent = CodeText.Indentation(masked[line]).Length;
-        for (var above = line - 1; above >= 0 && indent > 0; above--)
+        foreach (var above in EnclosingLines.Of(masked, line, pastBracesAlone: true))
         {
-            if (masked[above].Trim().Length == 0 || masked[above].Trim() == "{") continue;
             var width = CodeText.Indentation(masked[above]).Length;
-            if (width >= indent) continue;
-            indent = width;
             if (!Regex.IsMatch(masked[above], @"^\s*(?:\}\s*)?(?:while|for|do|loop|until)\b", RegexOptions.IgnoreCase)) continue;
 
             var lines = new List<int> { above };

@@ -206,14 +206,13 @@ public static partial class VisitedPatterns
         var parameters = new Lazy<List<string>>(() => [.. functionsRead.Value.SelectMany(function => function.Parameters ?? [])]);
         var said = new HashSet<string>(names);
         var conditions = masked.Where(InCondition).ToList();
-        var comparison = dialect.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         foreach (var form in dialect.Forms)
         {
             // A parameter holding the set: a line names it with the form's type, where the language declares one, and a
             // function's parameter has its name. Only read when the set is not made empty here, as the file's functions are.
             bool IsAParameter(string set) =>
-                masked.Any(text => text.Contains(set, comparison) && (form.Typed is null || Regex.IsMatch(text, form.Typed))) &&
+                WordLines.Holding(masked, set, dialect.IgnoreCase).Any(at => form.Typed is null || Regex.IsMatch(masked[at], form.Typed)) &&
                 parameters.Value.Any(each => Holds(each, set, form, dialect));
 
             var asked = conditions.SelectMany(text => form.Asked.Matches(text)).Select(ask => ask.Groups["set"].Value).Distinct(names).ToList();
@@ -223,11 +222,12 @@ public static partial class VisitedPatterns
 
                 var name = Regex.Escape(set);
                 var added = new Regex(form.Added.Replace("{s}", name, StringComparison.Ordinal), options);
-                if (masked.Any(text => added.IsMatch(text))) continue;
+                var named = WordLines.Holding(masked, set, dialect.IgnoreCase);
+                if (named.Any(at => added.IsMatch(masked[at]))) continue;
 
                 // Only a set made empty here, or a parameter, can be one the file shows is only ever empty.
                 var made = new Regex(MadeTemplate(form).Replace("{s}", name, StringComparison.Ordinal), options);
-                var madeHere = masked.Any(text => text.Contains(set, comparison) && made.IsMatch(text));
+                var madeHere = named.Any(at => made.IsMatch(masked[at]));
                 if (!madeHere && !IsAParameter(set)) continue;
 
                 var functions = functionsRead.Value;
@@ -300,7 +300,7 @@ public static partial class VisitedPatterns
         }
 
         int? madeLine = null;
-        for (var line = 0; line < masked.Count; line++)
+        foreach (var line in WordLines.Holding(masked, set, dialect.IgnoreCase))
         {
             var text = masked[line];
             if (!named.IsMatch(text)) continue;
@@ -330,7 +330,7 @@ public static partial class VisitedPatterns
         // Each function taking it is called here, and every call gives it the set, or an empty one.
         foreach (var (function, at) in taking)
         {
-            var calls = Enumerable.Range(0, masked.Count).Where(line => line != function.Header)
+            var calls = WordLines.Holding(masked, function.Name, dialect.IgnoreCase).Where(line => line != function.Header)
                 .SelectMany(line => Calls(masked[line], function.Name, options, dialect.Blocks == Blocks.Braces).Select(call => (Line: line, Call: call))).ToList();
             if (calls.Count == 0) return null;
 
@@ -374,7 +374,7 @@ public static partial class VisitedPatterns
     /// </summary>
     private static Search? SearchesWith(IReadOnlyList<string> masked, Dialect dialect, Form form, string set, List<Function> functions, RegexOptions options)
     {
-        for (var line = 0; line < masked.Count; line++)
+        foreach (var line in WordLines.Holding(masked, set, dialect.IgnoreCase))
         {
             if (!InCondition(masked[line]) || !form.Asked.Matches(masked[line]).Any(each => SameName(each.Groups["set"].Value, set, dialect))) continue;
 
@@ -411,16 +411,7 @@ public static partial class VisitedPatterns
     {
         if (blocks != Blocks.Braces)
         {
-            var indent = CodeText.Indentation(masked[line]).Length;
-            for (var above = line - 1; above >= 0 && indent > 0; above--)
-            {
-                if (masked[above].Trim().Length == 0) continue;
-                var width = CodeText.Indentation(masked[above]).Length;
-                if (width >= indent) continue;
-                indent = width;
-                yield return above;
-            }
-
+            foreach (var above in EnclosingLines.Of(masked, line)) yield return above;
             yield break;
         }
 

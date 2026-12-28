@@ -169,11 +169,13 @@ public static partial class FortranLogicPatterns
         var declared = Declared(masked);
         var reported = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
+        // The line starting the program, function or subroutine the loop is in.
+        var unitStart = 0;
+
         for (var loopLine = 0; loopLine < masked.Count; loopLine++)
         {
+            if (UnitStart().IsMatch(masked[loopLine])) unitStart = loopLine;
             if (!DoStart().IsMatch(masked[loopLine])) continue;
-
-            var unitStart = Enumerable.Range(0, loopLine + 1).Reverse().FirstOrDefault(index => UnitStart().IsMatch(masked[index]), 0);
 
             for (var index = loopLine + 1; index < masked.Count && !DoEnd().IsMatch(masked[index]); index++)
             {
