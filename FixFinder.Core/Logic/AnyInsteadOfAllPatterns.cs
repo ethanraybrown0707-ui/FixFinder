@@ -142,7 +142,7 @@ public static partial class AnyInsteadOfAllPatterns
             if (!header.Success) continue;
             var parameters = header.Groups["parameters"].Value.Split(',').Select(parameter => parameter.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? "").ToList();
             var indent = CodeText.Indentation(masked[line]).Length;
-            for (var below = line + 1; below < masked.Count && (masked[below].Trim().Length == 0 || CodeText.Indentation(masked[below]).Length > indent); below++)
+            for (var below = line + 1; below < masked.Count && !CodeText.EndsBlock(masked[below], indent); below++)
             {
                 if (Remainder().Match(masked[below]) is not { Success: true } made) continue;
                 var at = parameters.IndexOf(made.Groups["number"].Value);
@@ -173,7 +173,7 @@ public static partial class AnyInsteadOfAllPatterns
         for (var below = after; below < masked.Count && below < after + 4; below++)
         {
             if (masked[below].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[below]).Length < indent) break;
+            if (CodeText.EndsBlock(masked[below], indent - 1)) break;
             guarded.Add(masked[below]);
         }
 

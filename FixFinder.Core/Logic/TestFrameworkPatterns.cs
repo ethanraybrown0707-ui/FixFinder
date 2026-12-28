@@ -128,6 +128,9 @@ public static partial class TestFrameworkPatterns
                 Enumerable.Range(method.Body.First, method.Body.End - method.Body.First).Any(inside => Regex.IsMatch(masked[inside], @"^\s*assert\b")));
             if (tests == 0) continue;
 
+            // A class that derives from it has its tests, and pytest runs them there.
+            if (classes.Any(other => BaseName().Matches(other.Bases).Any(name => name.Value == type.Name))) continue;
+
             var stem = Regex.Replace(type.Name, "Tests?$", "");
             var collected = "Test" + (stem.Length > 0 ? stem : type.Name);
             var written = source.Lines[type.Line];
@@ -160,6 +163,8 @@ public static partial class TestFrameworkPatterns
             var value = line[(parts[0].Start + offset)..(parts[0].End + offset)].Trim();
             var expected = line[(parts[1].Start + offset)..(parts[1].End + offset)].Trim();
             // A message - text in quotes, an f-string, or text built with % or format - is what the second part is for.
+            // assert False, ("unknown", outcome) always fails, and shows the two: there is nothing to compare.
+            if (Regex.IsMatch(value, @"^(?:True|False|None|\d+)$") || Regex.IsMatch(expected, @"^\((?=.*[A-Za-z_""'])(?!\s*(?:True|False|None)\b)")) continue;
             if (!Regex.IsMatch(expected, @"^(?:-?\d+(?:\.\d+)?|True|False|None|\[[^\]]*\]|\([^)]*\))$") ||
                 Regex.IsMatch(value, @"==|!=|<|>|\bin\b|\bis\b|\bnot\b|\band\b|\bor\b|^(?:isinstance|callable|all|any|hasattr)\(")) continue;
 
@@ -369,7 +374,7 @@ public static partial class TestFrameworkPatterns
         for (var line = header + 1; line < masked.Count; line++)
         {
             if (masked[line].Trim().Length == 0) continue;
-            if (IndentOf(masked[line]) <= indent) break;
+            if (CodeText.EndsBlock(masked[line], indent)) break;
             end = line + 1;
         }
         return (header + 1, end);
@@ -490,6 +495,9 @@ public static partial class TestFrameworkPatterns
                 Enumerable.Range(method.Body.First, method.Body.End - method.Body.First).Any(inside => Regex.IsMatch(masked[inside], @"\bself\s*\.\s*assert\w*\s*\("))).ToList();
             if (tests.Count == 0) continue;
 
+            // Tests kept in a class of their own for TestCases to share - class ListTests(SharedTests, unittest.TestCase) - run there.
+            if (classes.Any(other => BaseName().Matches(other.Bases).Any(name => name.Value == type.Name))) continue;
+
             var written = source.Lines[type.Line];
             var nameEnd = written.IndexOf(type.Name, StringComparison.Ordinal) + type.Name.Length;
             var colon = written.IndexOf(':', nameEnd);
@@ -499,7 +507,10 @@ public static partial class TestFrameworkPatterns
                 $"test{(tests.Count == 1 ? "" : "s")} never run{(tests.Count == 1 ? "s" : "")}, and self.assertEqual is not even a method of it",
                 LocalFix.ReplaceLine(id, $"Make it a TestCase: class {type.Name}({testCase}):",
                     $"Deriving from {testCase} gives the class its assert methods, and makes unittest run its tests.",
-                    source.Path, type.Line + 1, written[..nameEnd] + $"({testCase})" + written[colon..]));
+                    source.Path, type.Line + 1, written[..nameEnd] + $"({testCase})" + written[colon..]))
+            {
+                NamedOnNoOtherLine = [type.Name],
+            };
         }
     }
 
@@ -580,6 +591,9 @@ public static partial class TestFrameworkPatterns
         for (var index = 0; index < masked.Count; index++)
         {
             if (!Regex.IsMatch(masked[index], @"^\s*try\s*:\s*$")) continue;
+
+            // Only a test's own assertion passing for one that held is what this says: elsewhere, catching it can be what is meant.
+            if (PythonScopes.FunctionAround(masked, index) is not { } around || !Regex.IsMatch(masked[around.Header], @"\bdef\s+test")) continue;
             var tryBody = IndentedBody(masked, index);
             if (!Enumerable.Range(tryBody.First, tryBody.End - tryBody.First).Any(inside => PythonAssertion().IsMatch(masked[inside]))) continue;
 
@@ -613,8 +627,12 @@ public static partial class TestFrameworkPatterns
             {
                 if (!name.StartsWith("test", StringComparison.Ordinal) || Decorated(masked, line)) continue;
                 var lines = Enumerable.Range(body.First, body.End - body.First).Select(inside => masked[inside]).ToList();
-                // Anything that can fail it: an assertion, raise, fail, a helper of its own class or one named for checking.
-                if (lines.Any(inside => PythonAssertion().IsMatch(inside) || Regex.IsMatch(inside, @"\braise\b|\bself\s*\.\s*\w+\s*\(|\b(?:assert|check|verify|expect|ensure)\w*\s*\(", RegexOptions.IgnoreCase))) continue;
+                // Anything that can fail it: an assertion - self.assertEqual given a shorter name too - raise, fail, a helper of its
+                // own class or one named for checking.
+                if (lines.Any(inside => PythonAssertion().IsMatch(inside) || Regex.IsMatch(inside, @"\bself\s*\.\s*assert\w*") || Regex.IsMatch(inside, @"\braise\b|\bself\s*\.\s*\w+\s*\(|\b(?:assert|check|verify|expect|ensure)\w*\s*\(", RegexOptions.IgnoreCase))) continue;
+                // check = self.checked, and check(...) after it.
+                if (lines.Select(inside => Regex.Match(inside, @"^\s*(?<name>\w+)\s*=\s*self\s*\.\s*\w+\s*$")).Where(named => named.Success)
+                    .Any(named => lines.Any(inside => Regex.IsMatch(inside, $@"(?<![\w.]){named.Groups["name"].Value}\s*\(")))) continue;
                 if (lines.All(inside => inside.Trim().Length == 0 || inside.Trim() == "pass" || inside.Trim() == "...")) continue;
 
                 yield return new LogicFinding(id, line + 1,

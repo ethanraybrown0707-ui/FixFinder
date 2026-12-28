@@ -123,7 +123,7 @@ public static partial class LeafFlattenedAgainPatterns
             {
                 if (masked[below].Trim().Length == 0) continue;
                 if (masked[below].Trim() == "{" && CodeText.Indentation(masked[below]).Length == indent && lines.Count == 0) continue;
-                if (CodeText.Indentation(masked[below]).Length <= indent) break;
+                if (CodeText.EndsBlock(masked[below], indent)) break;
                 lines.Add(below);
             }
 

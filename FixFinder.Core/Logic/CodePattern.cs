@@ -80,13 +80,14 @@ internal static class PythonBlocks
 {
     public static string Indent(string line) => CodeText.Indentation(line);
 
-    public static (int First, int End) Body(IReadOnlyList<string> lines, int header)
+    /// <summary>The lines of the block a header heads, read from the masked lines: a comment, or a text's own lines, at the margin does not end it.</summary>
+    public static (int First, int End) Body(IReadOnlyList<string> masked, int header)
     {
-        var indent = Indent(lines[header]).Length;
+        var indent = Indent(masked[header]).Length;
         var end = header + 1;
 
-        while (end < lines.Count && (lines[end].Trim().Length == 0 || Indent(lines[end]).Length > indent)) end++;
-        while (end > header + 1 && lines[end - 1].Trim().Length == 0) end--;
+        while (end < masked.Count && !CodeText.EndsBlock(masked[end], indent)) end++;
+        while (end > header + 1 && masked[end - 1].Trim().Length == 0) end--;
 
         return (header + 1, end);
     }
@@ -112,10 +113,17 @@ internal static class PythonBlocks
         return false;
     }
 
+    /// <summary>The lines of a block that hold code: not blank, not a comment, and not one that only goes on with a statement above it.</summary>
     public static IEnumerable<int> Statements(IReadOnlyList<string> masked, int first, int end) =>
-        Enumerable.Range(first, Math.Max(0, end - first)).Where(i => masked[i].Trim().Length > 0);
+        Enumerable.Range(first, Math.Max(0, end - first)).Where(i => masked[i].Trim().Length > 0 && !CodeText.GoesOnWithAStatement(masked[i].AsSpan().TrimStart()) &&
+                                                                       !(i > 0 && masked[i - 1].TrimEnd().EndsWith('\\')));
 
-    public static int[] OpenBrackets(IReadOnlyList<string> masked)
+    /// <summary>How many brackets are open as each line starts, counted once for a file's lines and kept while they are.</summary>
+    public static int[] OpenBrackets(IReadOnlyList<string> masked) => BracketsCounted.GetValue(masked, CountOpenBrackets);
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IReadOnlyList<string>, int[]> BracketsCounted = new();
+
+    private static int[] CountOpenBrackets(IReadOnlyList<string> masked)
     {
         var open = new int[masked.Count];
         var depth = 0;

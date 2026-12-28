@@ -90,12 +90,12 @@ public static partial class FlagNeverSetPatterns
 
             // The loop's lines: deeper than its header, with its own end at the header's indentation.
             var loopEnd = loop + 1;
-            while (loopEnd < masked.Count && (IsBlank(masked[loopEnd]) || CodeText.Indentation(masked[loopEnd]).Length > indent)) loopEnd++;
+            while (loopEnd < masked.Count && !CodeText.EndsBlock(masked[loopEnd], indent)) loopEnd++;
             if (!Enumerable.Range(loop + 1, loopEnd - loop - 1).Any(line => AnIf().IsMatch(masked[line]))) continue;
 
             // The block the flag is set in ends at the first line indented less than it.
             var blockEnd = loopEnd;
-            while (blockEnd < masked.Count && (IsBlank(masked[blockEnd]) || CodeText.Indentation(masked[blockEnd]).Length >= indent)) blockEnd++;
+            while (blockEnd < masked.Count && !CodeText.EndsBlock(masked[blockEnd], indent - 1)) blockEnd++;
 
             // Mentions in code, not in text - "found it" names nothing - and none of them may give the flag a value or hand it
             // to a call that may; a condition before the test may read it.

@@ -155,7 +155,7 @@ public static partial class SubListSumPatterns
         for (var at = opening + 1; at < masked.Count; at++)
         {
             if (masked[at].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[at]).Length <= indent) break;
+            if (CodeText.EndsBlock(masked[at], indent)) break;
             lines.Add(at);
         }
 

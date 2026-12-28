@@ -610,6 +610,24 @@ public static partial class CodeText
         return blanked;
     }
 
+    /// <summary>
+    /// Whether a masked line ends a block indented by <paramref name="indent"/>: code indented no more than what heads it. A
+    /// blank line does not, nor a comment, nor one that goes on with a statement of the block's.
+    /// </summary>
+    public static bool EndsBlock(string maskedLine, int indent)
+    {
+        var code = maskedLine.AsSpan().TrimStart();
+        return code.Length > 0 && maskedLine.Length - code.Length <= indent && !GoesOnWithAStatement(code);
+    }
+
+    /// <summary>
+    /// Whether a masked line's code can only go on with a statement begun above it, however it is indented: a ) or ] closing
+    /// what is open, a comma, or - after a text of many lines, whose own lines and quotes are blank - .format(...) or % (...).
+    /// </summary>
+    public static bool GoesOnWithAStatement(ReadOnlySpan<char> code) =>
+        code.Length > 0 && (code[0] is ')' or ']' or ',' ||
+                            code.Length > 1 && (code[0] == '.' && char.IsAsciiLetterLower(code[1]) || code[0] == '%' && code[1] is ' ' or '('));
+
     public static IReadOnlyList<string> MaskAll(IReadOnlyList<string> lines, Syntax syntax)
     {
         string? open = null;

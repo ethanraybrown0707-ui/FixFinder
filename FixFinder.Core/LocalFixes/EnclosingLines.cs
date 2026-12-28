@@ -53,7 +53,8 @@ internal static class EnclosingLines
         {
             var text = masked[line];
             var width = WidthBeforeCode(text);
-            var headsNothing = width == text.Length || pastBracesAlone && text.AsSpan(width).TrimEnd() is "{";
+            // Nor does a line that goes on with a statement begun above it, however it is indented.
+            var headsNothing = width == text.Length || pastBracesAlone && text.AsSpan(width).TrimEnd() is "{" || CodeText.GoesOnWithAStatement(text.AsSpan(width));
 
             var closest = open.Count - 1;
             while (closest >= 0 && open[closest].Width >= width) closest--;

@@ -72,7 +72,7 @@ public static partial class BranchOrder
         while (true)
         {
             var end = header + 1;
-            while (end < lines.Count && (masked[end].Trim().Length == 0 || CodeText.Indentation(masked[end]).Length > lead.Length)) end++;
+            while (end < lines.Count && !CodeText.EndsBlock(masked[end], lead.Length)) end++;
             var last = end - 1;
             while (last > header && masked[last].Trim().Length == 0) last--;
 

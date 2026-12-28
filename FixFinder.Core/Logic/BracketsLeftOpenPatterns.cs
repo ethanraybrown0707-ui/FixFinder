@@ -109,7 +109,7 @@ public static partial class BracketsLeftOpenPatterns
             // The loop's own lines, and the first statement after them.
             var indent = CodeText.Indentation(masked[loop.Heading]).Length;
             var after = loop.Opening + 1;
-            while (after < masked.Count && (masked[after].Trim().Length == 0 || CodeText.Indentation(masked[after]).Length > indent)) after++;
+            while (after < masked.Count && !CodeText.EndsBlock(masked[after], indent)) after++;
             if (after < masked.Count && Regex.IsMatch(masked[after], @"^\s*(?:\}|end(?:\s+do)?)\s*$", RegexOptions.IgnoreCase) && CodeText.Indentation(masked[after]).Length == indent) after++;
             while (after < masked.Count && masked[after].Trim().Length == 0) after++;
             if (after >= masked.Count) continue;

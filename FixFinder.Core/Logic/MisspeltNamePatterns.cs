@@ -119,6 +119,12 @@ public static partial class MisspeltNamePatterns
                                         OneLetterApart(misspelt.TrimStart('$'), word.TrimStart('$')) && Occurrence(word).IsMatch(masked[index][value.Index..]));
             if (meant is null) continue;
 
+            // PFLOAT = POINTER(FLOAT) makes a constant named after another, and __all__ is one of Python's own names.
+            if (!misspelt.Any(char.IsLower) || misspelt.StartsWith("__", StringComparison.Ordinal)) continue;
+
+            // https_request = http_request gives it a second name, on purpose.
+            if (value.Value.TrimEnd(' ', '\t', ';') == meant) continue;
+
             var line = source.Lines[index];
             var nameGroup = assigned.Groups["name"];
 

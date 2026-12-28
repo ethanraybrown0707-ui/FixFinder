@@ -100,6 +100,7 @@ public static partial class SharedListPatterns
             var copy = named.Groups["copy"].Value;
             var original = named.Groups["original"];
             if (!lists.TryGetValue(original.Value, out var made) || copy == original.Value) continue;
+            if (id == "logic-python-list-shared" && !IsAListThere(masked, index, original.Value, language.Made)) continue;
 
             // The first later line that changes the list through either name - before either is given another list.
             var givenAgain = new Regex($@"^\s*(?:[A-Za-z_][\w<>\[\], ]*?\s+)?{sigil}(?:{Regex.Escape(copy)}|{Regex.Escape(original.Value)})\s*:?=(?!=)");
@@ -120,6 +121,9 @@ public static partial class SharedListPatterns
 
             if (changedAt is not { } change) continue;
 
+            // In Python, whose blocks its indentation shows, a change in another branch is not made once this line has run.
+            if (id == "logic-python-list-shared" && !PythonScopes.CanBothRun(masked, PythonBlocks.OpenBrackets(masked), index, change)) continue;
+
             // The other name read after the change - read from the lines as written, so f"{backup}" and `${backup}` count.
             var other = changedThrough == copy ? original.Value : copy;
             var otherRead = new Regex($@"(?<![\w$.]){sigil}{Regex.Escape(other)}\b(?!\s*=(?!=))");
@@ -138,6 +142,22 @@ public static partial class SharedListPatterns
                     $"{language.Sigil}{copied} makes a new {kind} with the same items, so a change to one no longer shows in the other.",
                     source.Path, index + 1, line[..original.Index] + copied + line[(original.Index + original.Length)..]));
         }
+    }
+
+    /// <summary>
+    /// Whether what Python's name holds at a line is a list made in its own function, or outside any: a parameter of the same
+    /// name, or a value of another function's, is not that list.
+    /// </summary>
+    private static bool IsAListThere(IReadOnlyList<string> masked, int line, string name, Regex made)
+    {
+        var given = new Regex($@"^\s*{Regex.Escape(name)}\s*(?::[^=]*)?=(?!=)");
+        bool MakesIt(int at) => made.Matches(masked[at]).Any(match => match.Groups["name"].Value == name);
+        var function = PythonScopes.FunctionAround(masked, line);
+        for (var above = line - 1; above >= (function?.First ?? 0); above--)
+            if (given.IsMatch(masked[above])) return MakesIt(above);
+
+        return function is { } own && !Regex.IsMatch(masked[own.Header], $@"\(.*(?<!\w){Regex.Escape(name)}(?!\w)") &&
+               Enumerable.Range(0, masked.Count).Any(at => masked[at].Length > 0 && !char.IsWhiteSpace(masked[at][0]) && MakesIt(at));
     }
 
     /// <summary>The lines from <paramref name="first"/> on that name either list, in order.</summary>

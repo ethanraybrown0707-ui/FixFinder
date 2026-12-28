@@ -287,7 +287,7 @@ public static partial class SortingPatterns
                 {
                     if (CodeText.Indentation(masked[below]).Length <= width && masked[below].Trim() is not ("}" or "end")) break;
                     inner.Add(below);
-                    if (CodeText.Indentation(masked[below]).Length <= width) break;
+                    if (CodeText.EndsBlock(masked[below], width)) break;
                 }
             }
 
@@ -1513,7 +1513,7 @@ public static partial class SortingPatterns
             var indent = CodeText.Indentation(masked[line]).Length;
             foreach (var above in function.Body.Where(above => above < line).Reverse())
             {
-                if (masked[above].Trim().Length == 0 || CodeText.Indentation(masked[above]).Length >= indent) continue;
+                if (!CodeText.EndsBlock(masked[above], indent - 1)) continue;
                 indent = CodeText.Indentation(masked[above]).Length;
                 heads.Add(above);
             }

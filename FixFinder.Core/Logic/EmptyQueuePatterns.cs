@@ -80,6 +80,10 @@ public static partial class EmptyQueuePatterns
     [GeneratedRegex(@"(?<![\w$.@-])(?:return|break|exit|last|raise|throw)\b", RegexOptions.IgnoreCase)]
     private static partial Regex WayOut();
 
+    /// <summary>A line opening what a mistake in is caught: try, or Ruby's begin.</summary>
+    [GeneratedRegex(@"^\s*(?:\}?\s*try|begin)\b")]
+    private static partial Regex InATry();
+
     private static IEnumerable<LogicFinding> TakenFromEmpty(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
     {
         var options = dialect.IgnoreCase ? RegexOptions.IgnoreCase : RegexOptions.None;
@@ -114,6 +118,9 @@ public static partial class EmptyQueuePatterns
             // No test - nor the loop's own - names the queue, or where its next item is.
             var named = new Regex($@"(?<![\w$@]){Regex.Escape(next ?? queue)}(?!\w)", options);
             if (body.Any(line => Asks(masked[line], named))) continue;
+
+            // Taken in a try, what an empty queue does is caught: try: item = queue.pop() except IndexError: break.
+            if (EnclosingLines.Of(masked, takenLine, pastBracesAlone: true).Any(around => InATry().IsMatch(masked[around]))) continue;
 
             // What a take gives on an empty queue - Java's poll, JavaScript's shift - asked about: if (item == null) break.
             if (Regex.Match(masked[takenLine], $@"(?<item>{Name})\s*(?::=|=(?!=))[^=]*$", options) is { Success: true } given)

@@ -72,7 +72,7 @@ public sealed partial class PythonOffByOneRange : ILocalFixRule
         // The loop the line is in: the nearest line above it that is indented less, if it is a loop over one position too many.
         for (var lineAbove = number - 2; lineAbove >= 0; lineAbove--)
         {
-            if (masked[lineAbove].Trim().Length == 0 || CodeText.Indentation(masked[lineAbove]).Length >= indent) continue;
+            if (!CodeText.EndsBlock(masked[lineAbove], indent - 1)) continue;
             if (LoopOneTooFar().Match(masked[lineAbove]) is not { Success: true } loop) return null;
 
             var items = loop.Groups["items"].Value;

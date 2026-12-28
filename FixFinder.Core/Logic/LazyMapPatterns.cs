@@ -70,9 +70,12 @@ public static partial class LazyMapPatterns
     {
         var namesInCode = masked.SelectMany(code => Regex.Matches(code, @"[A-Za-z_]\w*")).Select(found => found.Value).ToHashSet(StringComparer.Ordinal);
 
+        var open = PythonBlocks.OpenBrackets(masked);
+
         for (var index = 0; index < masked.Count; index++)
         {
-            if (PythonMapStatement().Match(masked[index]) is not { Success: true } map) continue;
+            // Inside a call's brackets, map(...) on a line of its own is handed to the call, which can go through it.
+            if (open[index] != 0 || PythonMapStatement().Match(masked[index]) is not { Success: true } map) continue;
 
             var line = source.Lines[index];
             var indent = map.Groups["indent"].Value;

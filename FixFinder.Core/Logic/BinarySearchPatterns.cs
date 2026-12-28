@@ -214,7 +214,7 @@ public static partial class BinarySearchPatterns
         var indent = CodeText.Indentation(masked[header]).Length;
         var end = header + 1;
         if (end < masked.Count && masked[end].Trim() == "{" && CodeText.Indentation(masked[end]).Length == indent) end++;
-        while (end < masked.Count && (masked[end].Trim().Length == 0 || CodeText.Indentation(masked[end]).Length > indent)) end++;
+        while (end < masked.Count && !CodeText.EndsBlock(masked[end], indent)) end++;
         return end;
     }
 

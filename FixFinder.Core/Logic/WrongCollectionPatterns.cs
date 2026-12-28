@@ -82,6 +82,9 @@ public static partial class WrongCollectionPatterns
                 WordLines.Holding(masked, plural).Any(other => other != line && Names(masked[other], plural)));
             if (meant is null || Plurals(SingularOf(items.Value)).Contains(item)) continue;
 
+            // In Python, whose functions its indentation shows, a list of that name in another function is not one this loop can read.
+            if (id == "logic-python-wrong-list" && !PythonScopes.WhereGiven(masked, line, meant).Any) continue;
+
             // A loop that fills that list - letters.append(...) for each letter of text - is building it from the list it goes
             // through, which is the one it means: going through the list it fills would change it while it is gone through.
             if (Enumerable.Range(line + 1, BodyEnd(masked, line) - line - 1).Any(body => Fills(masked[body], meant))) continue;
@@ -130,7 +133,7 @@ public static partial class WrongCollectionPatterns
         var indent = CodeText.Indentation(masked[header]).Length;
         var end = header + 1;
         if (end < masked.Count && masked[end].Trim() == "{" && CodeText.Indentation(masked[end]).Length == indent) end++;
-        while (end < masked.Count && (masked[end].Trim().Length == 0 || CodeText.Indentation(masked[end]).Length > indent)) end++;
+        while (end < masked.Count && !CodeText.EndsBlock(masked[end], indent)) end++;
         return end;
     }
 

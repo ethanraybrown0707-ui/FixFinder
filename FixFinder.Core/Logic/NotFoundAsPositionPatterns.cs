@@ -84,6 +84,7 @@ public static partial class NotFoundAsPositionPatterns
         if (answeringNotFound.Count == 0) yield break;
         var declaredLists = dialect.ListsDeclared ? DeclaredLists(masked, dialect, options) : null;
         var given = new Regex(dialect.Given, options);
+        int[]? open = null;
 
         // The functions each line names, outside their own lines, in the order the file defines them: only those can be called on it.
         var namedOn = new List<(string Function, Regex ReadAtItsAnswer)>?[masked.Count];
@@ -110,7 +111,9 @@ public static partial class NotFoundAsPositionPatterns
                     !string.Equals(LastPart(assigned.Groups["called"].Value), function, dialect.IgnoreCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) continue;
                 var place = assigned.Groups["name"].Value;
                 var mention = new Regex($@"(?<![\w$@]){Regex.Escape(place)}(?![\w$])", options);
-                var used = WordLines.HoldingBetween(masked, place, line + 1, masked.Count, dialect.IgnoreCase).FirstOrDefault(later => mention.IsMatch(masked[later]), -1);
+                // In Python, whose blocks its indentation shows, a line of another branch of the same choice is not after it.
+                var used = WordLines.HoldingBetween(masked, place, line + 1, masked.Count, dialect.IgnoreCase).FirstOrDefault(later =>
+                    mention.IsMatch(masked[later]) && (dialect.Language != "python" || PythonScopes.CanBothRun(masked, open ??= PythonBlocks.OpenBrackets(masked), line, later)), -1);
                 if (used < 0 || Checks(masked[used], place, options)) continue;
 
                 var read = new Regex(dialect.Read.Replace("{P}", Regex.Escape(place)), options).Match(masked[used]);
@@ -161,7 +164,7 @@ public static partial class NotFoundAsPositionPatterns
 
             var indent = CodeText.Indentation(masked[line]).Length;
             var end = line + 1;
-            while (end < masked.Count && (masked[end].Trim().Length == 0 || masked[end].Trim() == "{" || CodeText.Indentation(masked[end]).Length > indent)) end++;
+            while (end < masked.Count && (masked[end].Trim() == "{" || !CodeText.EndsBlock(masked[end], indent))) end++;
 
             var body = Enumerable.Range(line + 1, Math.Max(0, end - line - 1)).Select(each => masked[each]).ToList();
 

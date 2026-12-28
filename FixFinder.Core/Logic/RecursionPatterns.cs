@@ -438,7 +438,7 @@ public static partial class RecursionPatterns
         for (var line = header + 1; line < masked.Count; line++)
         {
             if (masked[line].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[line]).Length <= indent.Length) break;
+            if (CodeText.EndsBlock(masked[line], indent.Length)) break;
             lines.Add(line);
         }
 

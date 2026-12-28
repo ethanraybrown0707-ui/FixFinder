@@ -209,14 +209,7 @@ public sealed class PythonPartsTests : IDisposable
     public async Task EveryFileOfPythonsOwnLibraryIsCutWherePythonsParserSays()
     {
         if (PythonFrontend.FindInterpreter() is not { } python) return;
-        var asked = await new TargetRunner().RunAsync(new TargetSpec
-        {
-            ExecutablePath = python, Arguments = "-c \"import sysconfig; print(sysconfig.get_paths()['stdlib'])\"", WorkingDirectory = _folder, Timeout = TimeSpan.FromSeconds(30),
-        }, CancellationToken.None);
-        var library = asked.Lines.Select(line => line.Text.Trim()).FirstOrDefault(Directory.Exists);
-        Assert.NotNull(library);
-        List<string> files = [.. Directory.EnumerateFiles(library, "*.py", SearchOption.AllDirectories).Where(file => new FileInfo(file).Length < 2 * 1024 * 1024)];
-        Assert.True(files.Count > 200);
+        var files = await LibraryFilesAsync(python);
 
         var different = new System.Collections.Concurrent.ConcurrentBag<string>();
         var compared = 0;
@@ -322,6 +315,36 @@ public sealed class PythonPartsTests : IDisposable
         Assert.Contains($"{lines} of its {lines} lines were read", read.FilesSaid, StringComparison.Ordinal);
         Assert.Contains("logic checks for Python read each", string.Join('\n', read.LogicChecksSaid), StringComparison.Ordinal);
         Assert.DoesNotContain("Java", string.Join('\n', [read.FilesSaid, .. read.LogicChecksSaid, .. read.ValuesSaid, .. read.NotFollowedSaid]), StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A mistake in how a file is written stops Python at its line, whether it is reading the file or one of its parts: a check
+    /// that does both says it once, on its line, and what the other parts hold is still found.
+    /// </summary>
+    [Fact]
+    public async Task AMistakeInHowAFileReadInPartsIsWrittenIsSaidOnce()
+    {
+        if (PythonFrontend.FindInterpreter() is null) return;
+        var code = ManyFunctions(26_000, out var divisionByZeroLine);
+        var noColonOn = code.Count(character => character == '\n') + 1;
+        var file = Path.Combine(_folder, "orders.py");
+        await File.WriteAllTextAsync(file, code + "def last(x)\n    return x\n");
+        Assert.True(new FileInfo(file).Length > 1024 * 1024);
+        var launch = TargetFactory.FromFile(file);
+        Assert.True(launch.Ok, launch.Problem);
+
+        using var http = new FixFinderHttpClient();
+        var checker = new ProgramChecker(http, new FixSourceRegistry())
+        {
+            Language = CodeLanguage.Of(file)!,
+            LargeFiles = new LargeFileBudget { Profile = ResourceProfile.Custom, ReadPythonInPartsFromMB = 1, LinesPerPart = 20_000, PartsAtOnce = 2 },
+        };
+        var report = await checker.CheckCodeAsync(launch);
+
+        Assert.Contains(report.Notes, note => note.StartsWith("orders.py was read in ", StringComparison.Ordinal));
+        Assert.Equal(noColonOn, Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Syntax).Line);
+        Assert.Equal(divisionByZeroLine, Assert.Single(report.Findings, finding => finding.RuleId == "analysis-division-by-zero").Line);
+        Assert.Contains(report.Coverage.NotLookedFor, said => said.Contains("through 1 part of orders.py: it could not be read", StringComparison.Ordinal));
     }
 
     /// <summary>A file whose first lines and last lines are far apart, with small functions between them: what is at the top and at the bottom is in different parts.</summary>
@@ -433,6 +456,80 @@ public sealed class PythonPartsTests : IDisposable
         var comparedByIdentity = Assert.Single(report.Findings, finding => finding.Line == code.Count(character => character == '\n') && finding.Fix is not null);
         Assert.Equal(StageResult.Passed, comparedByIdentity.Verified.ResultOf(VerificationStage.Compiled));
         Assert.Contains(report.Findings, finding => finding.RuleId == "analysis-division-by-zero");
+    }
+
+    /// <summary>
+    /// Python's own library, each file cut after every statement: what the logic checks say of a part, its whole file says
+    /// there too - or, for a claim turning on a name no other line holds, another line holds it, and nothing is said.
+    /// </summary>
+    [Fact]
+    public async Task ThePartsOfPythonsLibraryAreSaidNothingOfThatTheirWholeFileIsNot()
+    {
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+        var onlyInParts = new System.Collections.Concurrent.ConcurrentBag<string>();
+        await Parallel.ForEachAsync((await LibraryFilesAsync(python)).Where(file => new FileInfo(file).Length < 200_000), async (file, stop) =>
+        {
+            var whole = FixFinder.Core.Logic.LogicPatterns.Scan(FixFinder.Core.LocalFixes.SourceFile.Read(file)!).Select(found => (found.PatternId, found.Line)).ToHashSet();
+            var outline = await PythonFileOutline.ReadAsync(file, 1, PartitionedAnalysis.CharactersPerPart, stop);
+            var lines = await File.ReadAllLinesAsync(file, stop);
+            var folder = Directory.CreateDirectory(Path.Combine(_folder, Guid.NewGuid().ToString("N"))).FullName;
+            var partFile = Path.Combine(folder, Path.GetFileName(file));
+            foreach (var plan in outline.Parts)
+            {
+                var part = outline.PartOf(plan, lines[(plan.FirstLine - 1)..plan.LastLine]);
+                await File.WriteAllTextAsync(partFile, string.Join('\n', part.Written()) + "\n", stop);
+                foreach (var found in FixFinder.Core.Logic.LogicPatterns.Scan(FixFinder.Core.LocalFixes.SourceFile.ReadOnce(partFile)!))
+                {
+                    var line = part.FileLineOf(found.Line);
+                    if (!part.Holds(line) || whole.Contains((found.PatternId, line)) || SaidOnceAFile.Contains(found.PatternId)) continue;
+                    var outside = lines.Where((_, at) => at + 1 < plan.FirstLine || at + 1 > plan.LastLine).ToList();
+                    if (found.NamedOnNoOtherLine.Any(name => outside.Any(other => System.Text.RegularExpressions.Regex.IsMatch(other, $@"(?<!\w){name}(?!\w)")))) continue;
+                    onlyInParts.Add($"{found.PatternId} {file}:{line} {found.Message}");
+                }
+            }
+        });
+
+        Assert.True(onlyInParts.IsEmpty, $"{onlyInParts.Count}:\n" + string.Join('\n', onlyInParts.Order().Take(20)));
+    }
+
+    /// <summary>The checks that say a thing of the first line it is true of in a file, and so of the first in each part.</summary>
+    private static readonly HashSet<string> SaidOnceAFile = ["logic-python-shadowed-builtin"];
+
+    private async Task<List<string>> LibraryFilesAsync(string python)
+    {
+        var asked = await new TargetRunner().RunAsync(new TargetSpec
+        {
+            ExecutablePath = python, Arguments = "-c \"import sysconfig; print(sysconfig.get_paths()['stdlib'])\"", WorkingDirectory = _folder, Timeout = TimeSpan.FromSeconds(30),
+        }, CancellationToken.None);
+        var library = asked.Lines.Select(line => line.Text.Trim()).FirstOrDefault(Directory.Exists);
+        Assert.NotNull(library);
+        List<string> files = [.. Directory.EnumerateFiles(library, "*.py", SearchOption.AllDirectories).Where(file => new FileInfo(file).Length < 2 * 1024 * 1024).Order(StringComparer.Ordinal)];
+        Assert.True(files.Count > 200);
+        return files;
+    }
+
+    /// <summary>Everything the checks and the analyses find in a file read in parts of 60 lines, the file read as one part finds.</summary>
+    [Fact]
+    public async Task WhatIsFoundInPartsOfPythonsLibraryIsFoundInTheWholeFile()
+    {
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+        var files = (await LibraryFilesAsync(python)).Where(file => new FileInfo(file).Length is > 8_000 and < 60_000).ToList();
+        files = [.. files.Where((_, at) => at % Math.Max(1, files.Count / 48) == 0)];
+
+        async Task<PartsRead> ReadInPartsOfAsync(string file, int lines) =>
+            await PartitionedAnalysis.ReadAsync(file, new LargeFileBudget { Profile = ResourceProfile.Custom, LinesPerPart = lines, PartsAtOnce = 2 }, new PythonPartsReader(python),
+                null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+        var onlyInParts = new System.Collections.Concurrent.ConcurrentBag<string>();
+        await Parallel.ForEachAsync(files, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 3) }, async (file, _) =>
+        {
+            var (whole, parts) = (await ReadInPartsOfAsync(file, 1_000_000), await ReadInPartsOfAsync(file, 60));
+            Assert.Equal(whole.Problems.Count, parts.Problems.Count);
+            var foundWhole = whole.Findings.Select(found => (found.RuleId, found.Line)).ToHashSet();
+            foreach (var found in parts.Findings.Where(found => !foundWhole.Contains((found.RuleId, found.Line)) && !SaidOnceAFile.Contains(found.RuleId)))
+                onlyInParts.Add($"{found.RuleId} {file}:{found.Line} {found.Title}");
+        });
+
+        Assert.True(onlyInParts.IsEmpty, $"{onlyInParts.Count}:\n" + string.Join('\n', onlyInParts.Order().Take(30)));
     }
 
     /// <summary>A Python file is read in parts from the size set for Python, a Java file from the size set for Java, and a notebook's script never.</summary>

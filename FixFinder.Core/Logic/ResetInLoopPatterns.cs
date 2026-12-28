@@ -120,7 +120,7 @@ public static partial class ResetInLoopPatterns
         for (var lineIndex = firstIndented + 1; lineIndex < masked.Count; lineIndex++)
         {
             if (masked[lineIndex].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[lineIndex]).Length <= headerIndent) break;
+            if (CodeText.EndsBlock(masked[lineIndex], headerIndent)) break;
             lastIndented = lineIndex;
         }
 
@@ -135,7 +135,7 @@ public static partial class ResetInLoopPatterns
         for (var lineIndex = close + 1; lineIndex < masked.Count; lineIndex++)
         {
             if (masked[lineIndex].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[lineIndex]).Length < headerIndent) yield break;
+            if (CodeText.EndsBlock(masked[lineIndex], headerIndent - 1)) yield break;
             yield return lineIndex;
         }
     }

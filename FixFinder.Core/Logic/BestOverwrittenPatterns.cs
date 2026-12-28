@@ -110,6 +110,8 @@ public static partial class BestOverwrittenPatterns
             }
 
             if (Regex.IsMatch(value, @"^[-+]?\d+(?:\.\d+)?$|^(?:None|null|nil|undef|\$null|true|false|float\(.*\)|-?inf\w*|[\w.]*(?:MAX|MIN)_?VALUE\w*|\w*Infinity)$", RegexOptions.IgnoreCase)) continue;
+            // max_length=amt, is handed to a call, or is one of an object's members, and a text is no best to keep.
+            if (value.EndsWith(',') || Regex.IsMatch(value, @"^[rRbBfFuU]{0,2}[""'`]")) continue;
             if (AlreadyChosen().IsMatch(value) || Regex.IsMatch(value, $@"(?<![\w$@]){Regex.Escape(best)}(?!\w)", options)) continue;
             if (!Reaching.InALoop(masked, 0, line)) continue;
             if (!Compared(masked, best, options)) continue;
@@ -118,7 +120,13 @@ public static partial class BestOverwrittenPatterns
             if (ComparedLaterThisTimeRound(masked, line, best, options)) continue;
 
             var guards = Guards(masked, line, dialect, afterTest);
-            if (guards.Any(guard => MakesItBetter(guard.Condition, guard.TurnedRound, value, best, way, options))) continue;
+            var keptWithIt = GivenBeside(masked, line);
+            if (guards.Any(guard => MakesItBetter(guard.Condition, guard.TurnedRound, value, best, way, keptWithIt, options))) continue;
+
+            // if length > maxlen: maxlen = next(limits) - 1 - a limit gone past, and the next one taken: no value is asked about
+            // and then kept, as a best's is.
+            if (guards.Count > 0 && Regex.IsMatch(guards[0].Condition, $@"(?<![\w$@.]){Regex.Escape(best)}(?!\w)", options) &&
+                !NamesIn(value).Intersect(NamesIn(guards[0].Condition).Where(name => name != best), StringComparer.Ordinal).Any()) continue;
 
             var larger = way != Way.Smaller;
             var told = guards.Count == 0
@@ -134,6 +142,28 @@ public static partial class BestOverwrittenPatterns
             };
         }
     }
+
+    /// <summary>A test that a name holds nothing yet: not nearest, !nearest, nearest is None, nearest == null.</summary>
+    [GeneratedRegex(@"^(?:(?:not\s+|!\s*)(?<name>[$@]?\w+)|(?<name>[$@]?\w+)\s*(?:===?|\bis\b|-eq)\s*(?:null|None|nil|undefined|NULL|nullptr|\$null))$")]
+    private static partial Regex NothingFoundYet();
+
+    /// <summary>The names given a value on the lines beside one, indented as it is: what is kept together with a best.</summary>
+    private static HashSet<string> GivenBeside(IReadOnlyList<string> masked, int line)
+    {
+        var indent = CodeText.Indentation(masked[line]).Length;
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var step in (int[])[-1, 1])
+            for (var beside = line + step; beside >= 0 && beside < masked.Count; beside += step)
+            {
+                if (masked[beside].Trim().Length == 0) continue;
+                if (CodeText.Indentation(masked[beside]).Length != indent || Given().Match(masked[beside]) is not { Success: true } given) break;
+                names.Add(given.Groups["best"].Value);
+            }
+
+        return names;
+    }
+
+    private static IEnumerable<string> NamesIn(string code) => Regex.Matches(code, @"[$@]?[A-Za-z_]\w*").Select(name => name.Value);
 
     /// <summary>Which way the name's best goes, from its words - or null for a name that is not a best, or names where one is.</summary>
     private static Way? WayOf(string name)
@@ -181,7 +211,7 @@ public static partial class BestOverwrittenPatterns
         for (var below = line + 1; below < masked.Count; below++)
         {
             if (masked[below].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[below]).Length <= loopIndent) break;
+            if (CodeText.EndsBlock(masked[below], loopIndent)) break;
             if (compared.IsMatch(masked[below])) return true;
         }
 
@@ -239,9 +269,12 @@ public static partial class BestOverwrittenPatterns
     /// Whether a test makes sure the value is no worse than the best where the line runs: every one of its or's says so - in one
     /// of its and's - or, turned round, one of its or's turned round does.
     /// </summary>
-    private static bool MakesItBetter(string condition, bool turnedRound, string value, string best, Way way, RegexOptions options)
+    private static bool MakesItBetter(string condition, bool turnedRound, string value, string best, Way way, IReadOnlySet<string> keptWithIt, RegexOptions options)
     {
         var ors = Split(Unwrapped(condition), @"\|\||(?<![\w$@])or(?!\w)|-or\b|\.or\.");
+
+        // not nearest or distance < best, where nearest is kept on the line beside best: nothing is found yet, so any value is better.
+        if (!turnedRound) ors = [.. ors.Where(each => NothingFoundYet().Match(each.Trim()) is not { Success: true } nothing || !keptWithIt.Contains(nothing.Groups["name"].Value))];
         if (!turnedRound)
             return ors.All(each => Split(each, @"&&|(?<![\w$@])and(?!\w)|-and\b|\.and\.").Any(part => Says(part, false, value, best, way, options)));
 

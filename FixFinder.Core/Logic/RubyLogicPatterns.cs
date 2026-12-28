@@ -226,7 +226,7 @@ public static partial class RubyLogicPatterns
             // The block: the heading's own line, for { }, and the lines indented under it, for do ... end.
             var headingIndent = CodeText.Indentation(masked[index]).Length;
             var blockEnd = index + 1;
-            while (blockEnd < masked.Count && (masked[blockEnd].Trim().Length == 0 || CodeText.Indentation(masked[blockEnd]).Length > headingIndent)) blockEnd++;
+            while (blockEnd < masked.Count && !CodeText.EndsBlock(masked[blockEnd], headingIndent)) blockEnd++;
 
             var array = range.Groups["array"].Value;
             var variable = range.Groups["variable"].Value;

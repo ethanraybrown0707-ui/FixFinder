@@ -29,7 +29,7 @@ public sealed partial class PythonMissingSelf : ILocalFixRule
         for (var i = classes[0] + 1; i < masked.Count; i++)
         {
             if (masked[i].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[i]).Length <= indent) break;
+            if (CodeText.EndsBlock(masked[i], indent)) break;
             if (Regex.IsMatch(masked[i], $@"^\s+(?:async\s+)?def\s+{method}\s*\(")) defs.Add(i);
         }
 
@@ -198,7 +198,7 @@ public sealed partial class PythonInitTypo : ILocalFixRule
         for (var i = starts[0] + 1; i < masked.Count; i++)
         {
             if (masked[i].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[i]).Length <= indent) break;
+            if (CodeText.EndsBlock(masked[i], indent)) break;
             if (Def().Match(masked[i]) is { Success: true } def) defs.Add((i, def));
         }
 
@@ -247,7 +247,7 @@ public sealed partial class PythonDunderStrReturn : ILocalFixRule
         for (var i = defs[0] + 1; i < masked.Count; i++)
         {
             if (masked[i].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[i]).Length <= indent) break;
+            if (CodeText.EndsBlock(masked[i], indent)) break;
             if (Return().IsMatch(masked[i])) returns.Add(i);
         }
 

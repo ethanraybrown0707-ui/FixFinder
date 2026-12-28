@@ -67,6 +67,9 @@ public static partial class PythonReviewPatterns
                 // Read from the line as written, as masking blanks text; the match must start in code, not inside text or a comment.
                 if (match.Index >= masked[i].Length || masked[i][match.Index] is not ('"' or '\'')) continue;
 
+                // Compared, joined or turned round first - kind == "a" or "e" in word - the first text is not a condition by itself.
+                if (Regex.IsMatch(masked[i][..match.Index], @"(?:[=!<>]=|[<>+*/%,&|^-]|\b(?:in|is|not|and))\s*$")) continue;
+
                 var texts = Regex.Split(match.Groups["texts"].Value, @"\s+or\s+");
                 var container = match.Groups["container"].Value;
                 var negated = match.Groups["negated"].Success;
@@ -159,6 +162,9 @@ public static partial class PythonReviewPatterns
         for (var i = 0; i < masked.Count; i++)
         {
             if (OrConstantRegex().Match(masked[i]) is not { Success: true } match) continue;
+
+            // n != 1 and "s" or "" chooses between two values, as "s" if n != 1 else "" does: nothing is compared with "s".
+            if (Regex.IsMatch(match.Groups["rest"].Value, @"^\s+and\b") && Regex.IsMatch(masked[i][(match.Index + match.Length)..], @"^\s*or\b")) continue;
 
             var joins = match.Groups["join"].Captures.Select(c => c.Value).Distinct().ToList();
             var op = match.Groups["op"].Value;
@@ -256,11 +262,13 @@ public static partial class PythonReviewPatterns
 
     private static IEnumerable<LogicFinding> MissingFPrefix(string id, SourceFile source, IReadOnlyList<string> masked)
     {
-        var defined = DefinedNames(masked);
-        var formatted = masked.SelectMany(l => Regex.Matches(l, @"(?<![\w.])(?<name>[A-Za-z_]\w*)\.format(?:_map)?\(")).Select(m => m.Groups["name"].Value).ToHashSet();
+        var formatted = masked.SelectMany(l => Regex.Matches(l, @"(?<!\w)(?<name>[A-Za-z_]\w*)\.format(?:_map)?\b")).Select(m => m.Groups["name"].Value).ToHashSet();
+        var open = OpenBrackets(masked);
+        HashSet<string>? outside = null;
 
         for (var i = 0; i < masked.Count; i++)
         {
+            if (!source.Lines[i].Contains('{')) continue;
             var line = source.Lines[i];
             var code = masked[i];
 
@@ -284,10 +292,18 @@ public static partial class PythonReviewPatterns
 
                 var text = line[(start + 1)..close];
                 var names = Placeholder().Matches(text).Select(m => m.Groups["name"].Value).ToList();
-                if (names.Count == 0 || !names.All(defined.Contains)) continue;
+                if (names.Count == 0) continue;
 
-                var after = code[(close + 1)..].TrimStart();
-                if (after.StartsWith(".format", StringComparison.Ordinal) || after.StartsWith('%')) continue;
+                // Named in the braces is what this line can read: a name only another function has is a place kept for a value.
+                outside ??= PythonScopes.GivenOutsideFunctions(masked);
+                var readHere = PythonScopes.NamesWithin(masked, i, outside);
+                if (!names.All(readHere.Contains)) continue;
+
+                // Filled in by the statement it is in - .format() or % after it, or a line of it further on - or handed to a
+                // function, which may fill it in: only what prints, writes or raises shows it as it is written.
+                var statement = string.Join('\n', Enumerable.Range(i, PythonScopes.EndOfStatement(masked, open, i) - i + 1).Select(inside => masked[inside]))[(start + 1)..];
+                if (Regex.IsMatch(statement, @"\.[\s\\]*format(?:_map)?\s*\(") || code[(close + 1)..].TrimStart().StartsWith('%')) continue;
+                if (PythonScopes.CallAround(masked, open, i, prefixStart) is { } handedTo && !ShowsWhatItIsHanded().IsMatch(handedTo)) continue;
 
                 var keptAs = Regex.Match(code, @"^\s*(?<name>[A-Za-z_]\w*)\s*=") is { Success: true } assigned ? assigned.Groups["name"].Value : null;
                 if (keptAs is not null && formatted.Contains(keptAs)) continue;
@@ -307,10 +323,34 @@ public static partial class PythonReviewPatterns
         }
     }
 
+    /// <summary>What shows, writes or keeps a text as it is handed it: print, input, file.write, lines.append, ValueError.</summary>
+    [GeneratedRegex(@"^(?:print|input|exit|sys\.exit|[\w.]*\.(?:write|append)|\w*(?:Error|Exception))$")]
+    private static partial Regex ShowsWhatItIsHanded();
+
     private static string Shorten(string text) => text.Length <= 40 ? text : text[..37] + "...";
 
     [GeneratedRegex(@"(?<![\w.])(?<object>(?!(?:str|bytes|dict|list|set|self)\b(?!\())[A-Za-z_]\w*(?:\[[^\]]*\]|\([^()]*\))?)\.(?<method>upper|lower|strip|lstrip|rstrip|title|capitalize|swapcase|split|isdigit|isalpha|isalnum|isupper|islower|isspace|isnumeric|isdecimal|istitle)\b(?!\s*\()")]
     private static partial Regex UncalledMethod();
+
+    /// <summary>The methods of text whose names objects give their own fields too: a book's title, a range's upper and lower.</summary>
+    [GeneratedRegex(@"^(?:title|upper|lower|split|strip)$")]
+    private static partial Regex MayBeAFieldsName();
+
+    /// <summary>
+    /// Whether the code shows that a name holds text where a line reads it: it is given text, input() or str(), said to be a
+    /// str, taken from a split, or has a method only text has called on it.
+    /// </summary>
+    private static bool IsShownToBeText(IReadOnlyList<string> masked, int line, string written)
+    {
+        if (Regex.IsMatch(written, @"^(?:input|str)\s*\(")) return true;
+        var name = Regex.Match(written, @"^\w+").Value;
+        var n = Regex.Escape(name);
+        var showsText = new Regex($@"^\s*{n}\s*=\s*(?:[rRfFuU]{{0,2}}[""']|input\s*\(|str\s*\(|.*\.(?:strip|lower|upper|title|read|readline|replace|join|format|capitalize)\s*\([^()]*\)\s*$)|" +
+                                  $@"(?<![\w.]){n}(?:\[[^\]]*\])?\.(?:strip|lower|upper|split|startswith|endswith|isdigit|isalpha|isalnum|isspace|splitlines|capitalize)\s*\(|" +
+                                  $@"(?<![\w.]){n}\s*:\s*str\b|\bfor\s+{n}\s+in\s+(?:input\s*\(|.*\.split(?:lines)?\s*\()");
+        var (first, end) = PythonScopes.FunctionAround(masked, line) is { } function ? (function.Header, function.End) : (0, masked.Count);
+        return Enumerable.Range(first, end - first).Any(inside => showsText.IsMatch(masked[inside]));
+    }
 
     private static IEnumerable<LogicFinding> MethodNotCalled(string id, SourceFile source, IReadOnlyList<string> masked)
     {
@@ -320,6 +360,10 @@ public static partial class PythonReviewPatterns
             {
                 var before = masked[i][..call.Index];
                 if (Regex.IsMatch(before, @"(?:key\s*=|map\(|filter\(|sorted\([^)]*,)\s*$")) continue;
+
+                // An object may have a title, or an upper bound, of its own: those are text's methods only where the code shows it is text.
+                var isText = IsShownToBeText(masked, i, call.Groups["object"].Value);
+                if (!isText && MayBeAFieldsName().IsMatch(call.Groups["method"].Value)) continue;
 
                 var line = source.Lines[i];
                 var end = call.Index + call.Length;
@@ -334,7 +378,7 @@ public static partial class PythonReviewPatterns
                         $"A method only runs when it is called with brackets. `{name}` names the method; `{name}()` runs it and gives its result.",
                         source, i + 1, line[..end] + "()" + line[end..]))
                 {
-                    Confidence = inCondition ? Confidence.Certain : Confidence.Likely,
+                    Confidence = inCondition && isText ? Confidence.Certain : Confidence.Likely,
                 };
 
                 break;
@@ -355,11 +399,14 @@ public static partial class PythonReviewPatterns
 
             var collection = loop.Groups["collection"].Value;
             var c = Regex.Escape(collection);
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             var statements = Statements(masked, first, end).ToList();
 
             var changing = statements.FirstOrDefault(s => Regex.IsMatch(masked[s], $@"(?<![\w.]){c}\s*\.\s*(?:remove|pop|append|insert|extend|clear|popitem)\s*\(|^\s*del\s+{c}\s*\["), -1);
             if (changing < 0) continue;
+
+            // self.clear(...) is the class's own method, and a name given another list first is no longer what the loop goes over.
+            if (collection == "self" || statements.TakeWhile(s => s < changing).Any(s => Regex.IsMatch(masked[s], $@"^\s*{c}\s*=(?!=)"))) continue;
 
             var nextStatement = statements.SkipWhile(s => s <= changing).FirstOrDefault(-1);
             if (nextStatement >= 0 && Indent(lines[nextStatement]).Length >= Indent(lines[changing]).Length &&
@@ -432,6 +479,20 @@ public static partial class PythonReviewPatterns
     [GeneratedRegex(@"^(?<lead>\s*)def\s+(?<name>[A-Za-z_]\w*)\s*\(")]
     private static partial Regex FunctionHeader();
 
+    /// <summary>
+    /// Whether a call by a function's name, or by self and a method's, runs the one written at a line: the method is its class's
+    /// own and the class has no other of its name, or the function is all its name stands for where the call is written.
+    /// </summary>
+    private static bool RunsTheFunctionAt(IReadOnlyList<string> masked, int header, bool ofAClass, int call, string name)
+    {
+        if (!ofAClass) return PythonScopes.WhereGiven(masked, call, name) is { HandedIn: false, Lines: [var only] } && only == header;
+
+        var itsClass = PythonScopes.ClassOf(masked, header);
+        return PythonScopes.HeadersAround(masked, call).FirstOrDefault(around => masked[around].TrimStart().StartsWith("class", StringComparison.Ordinal), -1) == itsClass &&
+               LocalFixes.WordLines.Holding(masked, name).Count(line => Regex.IsMatch(masked[line], $@"^\s*(?:async\s+)?def\s+{Regex.Escape(name)}\s*\(") &&
+                                                                        PythonScopes.ClassOf(masked, line) == itsClass) == 1;
+    }
+
     private static IEnumerable<LogicFinding> PrintInsteadOfReturn(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         var lines = source.Lines;
@@ -443,7 +504,7 @@ public static partial class PythonReviewPatterns
             var name = def.Groups["name"].Value;
             if (name.StartsWith("__", StringComparison.Ordinal)) continue;
 
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             var body = Statements(masked, first, end).ToList();
 
             if (body.Any(s => Regex.IsMatch(masked[s], @"^\s*(?:return\s+\S|yield\b)|\bawait\b"))) continue;
@@ -451,11 +512,13 @@ public static partial class PythonReviewPatterns
             var prints = body.Where(s => Regex.IsMatch(masked[s], @"^\s*print\s*\(")).ToList();
             if (prints.Count == 0) continue;
 
-            var f = Regex.Escape(name);
-            var usedAsValue = masked.Select((text, index) => (text, index))
-                .FirstOrDefault(x => x.index != header &&
-                                     Regex.IsMatch(x.text, $@"(?:[=+\-*/%<>,(\[]|\breturn|\bif|\bwhile|\band|\bor|\bnot|\bin)\s*(?<![\w.]){f}\s*\(") &&
-                                     !Regex.IsMatch(x.text, $@"^\s*def\s"), (text: "", index: -1)).index;
+            // A method is called through its object - self.total() - and total() alone is something else, Python's own list() among them.
+            var ofAClass = PythonScopes.IsInAClassItself(masked, header);
+            var f = (ofAClass ? @"self\." : "") + Regex.Escape(name);
+            var usedAsValue = LocalFixes.WordLines.Holding(masked, name)
+                .FirstOrDefault(use => use != header &&
+                                       Regex.IsMatch(masked[use], $@"(?:[=+\-*/%<>,(\[]|\breturn|\bif|\bwhile|\band|\bor|\bnot|\bin)\s*(?<![\w.]){f}\s*\(") &&
+                                       !Regex.IsMatch(masked[use], @"^\s*def\s") && RunsTheFunctionAt(masked, header, ofAClass, use, name), -1);
 
             if (usedAsValue < 0) continue;
 
@@ -488,12 +551,13 @@ public static partial class PythonReviewPatterns
         {
             if (FunctionHeader().Match(masked[header]) is not { Success: true } def) continue;
 
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             var body = Statements(masked, first, end).Where(k => open[k] == 0).ToList();
             if (body.Count == 0) continue;
 
             if (body.Any(k => Regex.IsMatch(masked[k], @"^\s*(?:async\s+)?def\s|\byield\b"))) continue;
-            if (!body.Any(k => Regex.IsMatch(masked[k], @"^\s*return\s+\S"))) continue;
+            if (!body.Any(k => Regex.IsMatch(masked[k], @"^\s*return\s+(?!None\s*$)\S"))) continue;
+            if (PythonScopes.AlwaysLeaves(masked, open, first, end)) continue;
 
             var indent = Indent(lines[body[0]]).Length;
             var top = body.Where(k => Indent(lines[k]).Length == indent).ToList();
@@ -507,12 +571,13 @@ public static partial class PythonReviewPatterns
 
             if (Regex.IsMatch(text, @"^\s*(?:if|elif|else)\b"))
             {
-                var start = top.FindLastIndex(k => Regex.IsMatch(masked[k], @"^\s*if\b"));
-                if (start < 0) continue;
+                // The if the last branch belongs to: the else of a try, or of a loop, is not one of an if's branches.
+                var start = top.FindLastIndex(k => !Regex.IsMatch(masked[k], @"^\s*(?:elif|else)\b"));
+                if (start < 0 || !Regex.IsMatch(masked[top[start]], @"^\s*if\b")) continue;
 
                 var branches = top.Skip(start).ToList();
                 var hasElse = Regex.IsMatch(masked[branches[^1]], @"^\s*else\s*:");
-                var allReturn = branches.All(b => EndsInReturn(lines, masked, open, b));
+                var allReturn = branches.All(b => PythonScopes.AlwaysLeaves(masked, open, Body(masked, b).First, Body(masked, b).End));
 
                 if (hasElse && allReturn) continue;
                 when = hasElse ? "one of its branches finishes without a return" : "none of the `if` branches matches";
@@ -533,18 +598,6 @@ public static partial class PythonReviewPatterns
                 Confidence = when.StartsWith("the loop", StringComparison.Ordinal) ? Confidence.Possible : Confidence.Likely,
             };
         }
-    }
-
-    private static bool EndsInReturn(IReadOnlyList<string> lines, IReadOnlyList<string> masked, int[] open, int branch)
-    {
-        var (first, end) = Body(lines, branch);
-        var inner = Statements(masked, first, end).Where(k => open[k] == 0).ToList();
-        if (inner.Count == 0) return false;
-
-        var indent = Indent(lines[inner[0]]).Length;
-        var last = inner.Last(k => Indent(lines[k]).Length == indent);
-
-        return Regex.IsMatch(masked[last], @"^\s*(?:return|raise)\b|^\s*(?:sys\.)?exit\s*\(");
     }
 
     private static IEnumerable<LogicFinding> FloorDivisionAverage(string id, SourceFile source, IReadOnlyList<string> masked)
@@ -578,20 +631,25 @@ public static partial class PythonReviewPatterns
     {
         var lines = source.Lines;
         var attributes = masked.SelectMany(l => Regex.Matches(l, @"\bself\.(?<name>[A-Za-z_]\w*)\s*(?:[-+*/]|//)?=(?!=)")).Select(m => m.Groups["name"].Value).ToHashSet();
+        var open = OpenBrackets(masked);
 
         for (var header = 0; header < masked.Count; header++)
         {
             if (!Regex.IsMatch(masked[header], @"^\s*def\s+\w+\s*\(\s*self\b")) continue;
 
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
 
             for (var k = first; k < end; k++)
             {
                 var assignment = Regex.Match(masked[k], @"^(?<lead>\s*)(?<name>[A-Za-z_]\w*)\s*=(?!=)\s*(?<value>.*\bself\.\k<name>\b.*)$");
                 if (!assignment.Success) continue;
 
+                // Inside a call's brackets, title=self.title, hands the call a title: it makes no variable.
                 var name = assignment.Groups["name"].Value;
-                if (!attributes.Contains(name)) continue;
+                if (open[k] != 0 || !attributes.Contains(name)) continue;
+
+                // memo = self.memo only gives it a shorter name, and memo = self.memo = {} does set the object's own.
+                if (Regex.IsMatch(assignment.Groups["value"].Value, $@"^self\.{name}\s*(?:=(?!=).*)?$")) continue;
 
                 var n = Regex.Escape(name);
                 if (Enumerable.Range(k + 1, end - k - 1).Any(later => Regex.IsMatch(masked[later], $@"(?<![\w.]){n}(?!\w)"))) continue;
@@ -662,51 +720,77 @@ public static partial class PythonReviewPatterns
         "sorted", "open", "id", "map", "filter", "zip", "any", "all", "abs", "round", "next", "iter", "format", "bool", "chr", "ord",
     ];
 
+    /// <summary>A value that is not a function: a number, text, a list, a dictionary, what a built-in works out, or arithmetic.</summary>
+    [GeneratedRegex(@"^(?![^""']*\blambda\b)(?:[-+]?\d|[rRbBfFuU]{0,2}[""']|(?:True|False|None)\b|(?:\[|\{|\()(?!.*[\]})]\s*[\[.(])|(?:input|int|float|str|len|sum|list|dict|set|tuple|sorted|range|open|round|abs|bool|ord|chr)\s*\(.*\)\s*$|.*[\w\])]\s*(?:[-+*/%]|//)\s*[\w(""'])")]
+    private static partial Regex HoldsNoFunction();
+
+    /// <summary>Whether the lines use a name as a value, not a function: read an item or a part of it, work with it, or go through it.</summary>
+    private static bool IsUsedAsAValue(IReadOnlyList<string> masked, int from, int to, string name)
+    {
+        var n = Regex.Escape(name);
+        var used = new Regex($@"(?<![\w.]){n}\s*(?:\[|\.[a-z]|[-+*/%<>]|==|!=)|(?:[-+*/%<>]|==|!=|\bin)\s*{n}(?!\w|\s*\()|\blen\s*\(\s*{n}\s*\)");
+        return Enumerable.Range(from, Math.Max(0, to - from)).Any(line => used.IsMatch(masked[line]));
+    }
+
     private static IEnumerable<LogicFinding> ShadowedBuiltin(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         var builtins = Builtins.ToHashSet(StringComparer.Ordinal);
-        var reported = new HashSet<string>(StringComparer.Ordinal);
+        var reported = new HashSet<(string Name, bool Fails)>();
+        var open = OpenBrackets(masked);
 
         for (var i = 0; i < masked.Count; i++)
         {
-            var named = new List<string>();
+            var given = Regex.Match(masked[i], @"^\s*(?<name>[A-Za-z_]\w*)\s*(?:(?<adds>[-+*/]|//)?=(?!=)\s*(?<value>.*)$)|^\s*for\s+(?<name>[A-Za-z_]\w*)\s+in\b");
 
-            if (Regex.Match(masked[i], @"^\s*(?<name>[A-Za-z_]\w*)\s*(?:[-+*/]|//)?=(?!=)|^\s*for\s+(?<name>[A-Za-z_]\w*)\s+in\b") is { Success: true } assigned &&
-                builtins.Contains(assigned.Groups["name"].Value))
-                named.Add(assigned.Groups["name"].Value);
-
-            var isParameter = false;
-
-            if (Regex.Match(masked[i], @"^\s*(?:async\s+)?def\s+\w+\s*\((?<parameters>[^)]*)\)") is { Success: true } def)
+            // type="text" inside a call's brackets is what the call is handed, and a name in a class is the class's own field.
+            if (given.Success && builtins.Contains(given.Groups["name"].Value) && open[i] == 0 && !PythonScopes.IsInAClassItself(masked, i))
             {
-                isParameter = true;
-                named.AddRange(def.Groups["parameters"].Value.Split(',')
-                    .Select(p => p.Split('=', ':')[0].Trim().TrimStart('*'))
-                    .Where(builtins.Contains));
+                var name = given.Groups["name"].Value;
+                var function = IsTheFunctionsOwn(masked, i, name) ? PythonScopes.FunctionAround(masked, i) : null;
+                var to = function?.End ?? masked.Count;
+                var called = CallOf(name, i + 1, to);
+
+                // Whether calling it fails is known only where what it holds is: every value it is given up to the call.
+                var fails = called >= 0 && Enumerable.Range(i, called - i)
+                    .Select(line => Regex.Match(masked[line], $@"^\s*(?:{name}\s*(?<adds>[-+*/]|//)?=(?!=)\s*(?<value>.*)$|for\s+{name}\s+in\b)"))
+                    .Where(each => each.Success)
+                    .All(each => each.Groups["adds"].Success || (each.Groups["value"].Success ? HoldsNoFunction().IsMatch(each.Groups["value"].Value) : IsUsedAsAValue(masked, i + 1, to, name)));
+                if (!reported.Add((name, fails))) continue;
+
+                yield return Hides(name, i, called, fails, function is null ? "program" : "function", Rename(id, source, masked, name, i, to));
             }
 
-            foreach (var name in named)
+            if (Regex.Match(masked[i], @"^\s*(?:async\s+)?def\s+\w+\s*\((?<parameters>[^)]*)\)") is not { Success: true } def) continue;
+            foreach (var parameter in def.Groups["parameters"].Value.Split(','))
             {
-                if (!reported.Add(name)) continue;
+                var name = parameter.Split('=', ':')[0].Trim().TrimStart('*');
+                if (!builtins.Contains(name)) continue;
 
-                var (from, to) = isParameter ? Body(source.Lines, i) : (i + 1, masked.Count);
-                var called = Enumerable.Range(from, Math.Max(0, to - from))
-                    .FirstOrDefault(k => Regex.IsMatch(masked[k], $@"(?<![\w.]){name}\s*\(") && !Regex.IsMatch(masked[k], @"^\s*def\s"), -1);
+                // A function can be handed another to call - def keep(filter, items) - so what is called is taken for a value only
+                // where the function uses it as one, or its header says it is.
+                var (from, to) = Body(masked, i);
+                var called = CallOf(name, from, to);
+                var isAValue = IsUsedAsAValue(masked, from, to, name) || Regex.IsMatch(parameter, @"[:=]\s*(?:(?:int|str|float|bool|list|dict|set|tuple)\b|[\d""'\[{])");
+                if (called < 0 || !isAValue || !reported.Add((name, true))) continue;
 
-                if (called < 0 && isParameter) continue;
-
-                yield return new LogicFinding(id, i + 1,
-                    called >= 0
-                        ? $"`{name}` is also the name of Python's own `{name}()`, and this line replaces it - so calling `{name}(...)` on line {called + 1} fails"
-                        : $"`{name}` is also the name of Python's own `{name}()`, and this line hides it for the rest of the program",
-                    isParameter ? null : Rename(id, source, masked, name, i))
-                {
-                    Severity = called >= 0 ? Severity.Error : Severity.Suggestion,
-                    Confidence = called >= 0 ? Confidence.Certain : Confidence.Likely,
-                    Kind = called >= 0 ? FindingKind.Logic : FindingKind.Style,
-                };
+                yield return Hides(name, i, called, true, "function", null);
             }
         }
+
+        int CallOf(string name, int from, int to) => Enumerable.Range(from, Math.Max(0, to - from))
+            .FirstOrDefault(k => Regex.IsMatch(masked[k], $@"(?<![\w.]){name}\s*\(") && !Regex.IsMatch(masked[k], @"^\s*(?:async\s+)?def\s"), -1);
+
+        LogicFinding Hides(string name, int line, int called, bool fails, string where, LocalFix? fix) =>
+            new(id, line + 1,
+                fails
+                    ? $"`{name}` is also the name of Python's own `{name}()`, and this line replaces it - so calling `{name}(...)` on line {called + 1} fails"
+                    : $"`{name}` is also the name of Python's own `{name}()`, and this line hides it for the rest of the {where}",
+                fix)
+            {
+                Severity = fails ? Severity.Error : Severity.Suggestion,
+                Confidence = fails ? Confidence.Certain : Confidence.Likely,
+                Kind = fails ? FindingKind.Logic : FindingKind.Style,
+            };
     }
 
     private static readonly Dictionary<string, string> NewNames = new()
@@ -719,18 +803,23 @@ public static partial class PythonReviewPatterns
         ["range"] = "span", ["sorted"] = "ordered",
     };
 
-    private static LocalFix? Rename(string id, SourceFile source, IReadOnlyList<string> masked, string name, int from)
+    private static LocalFix? Rename(string id, SourceFile source, IReadOnlyList<string> masked, string name, int from, int to)
     {
         if (!NewNames.TryGetValue(name, out var replacement) || DefinedNames(masked).Contains(replacement)) return null;
 
         var use = new Regex($@"(?<![\w.]){Regex.Escape(name)}(?![\w(])(?!\s*\()");
-        var last = Enumerable.Range(from, masked.Count - from).LastOrDefault(k => use.IsMatch(masked[k]), -1);
+        var last = Enumerable.Range(from, to - from).LastOrDefault(k => use.IsMatch(masked[k]), -1);
         if (last < 0) return null;
 
+        var open = OpenBrackets(masked);
         var renamed = Enumerable.Range(from, last - from + 1).Select(k =>
         {
             var line = source.Lines[k];
-            foreach (var hit in use.Matches(masked[k]).Reverse()) line = line[..hit.Index] + replacement + line[(hit.Index + hit.Length)..];
+
+            // show(type=type): the name before the = is the call's own, and stays as the call has it.
+            foreach (var hit in use.Matches(masked[k]).Reverse().Where(hit =>
+                         !Regex.IsMatch(masked[k][(hit.Index + hit.Length)..], @"^\s*=(?!=)") || PythonScopes.CallAround(masked, open, k, hit.Index) is null))
+                line = line[..hit.Index] + replacement + line[(hit.Index + hit.Length)..];
             return line;
         }).ToList();
 
@@ -753,11 +842,12 @@ public static partial class PythonReviewPatterns
         {
             if (open[i] != 0 || !Regex.IsMatch(masked[i], @"^\s*(?:return\b|break\s*$|continue\s*$|raise\b|sys\.exit\s*\(|exit\s*\(|quit\s*\()")) continue;
             if (Indent(lines[i]).Length == 0 && Regex.IsMatch(masked[i], @"^(?:return|break|continue)\b")) continue;
-            if (masked[i].TrimEnd().EndsWith('\\') || masked[i].Count(c => c is '(' or '[' or '{') > masked[i].Count(c => c is ')' or ']' or '}')) continue;
+            if (PythonScopes.EndOfStatement(masked, open, i) != i) continue;
 
             var next = i + 1;
             while (next < masked.Count && masked[next].Trim().Length == 0) next++;
-            if (next >= masked.Count) continue;
+            // What follows a text of many lines goes on with the statement: return """...""" % (title,).
+            if (next >= masked.Count || CodeText.GoesOnWithAStatement(masked[next].AsSpan().TrimStart())) continue;
 
             if (Indent(lines[next]).Length != Indent(lines[i]).Length) continue;
             if (Regex.IsMatch(masked[next], @"^\s*(?:else|elif|except|finally|case)\b|^\s*(?:def|class|@)")) continue;
@@ -779,7 +869,7 @@ public static partial class PythonReviewPatterns
             var indent = first.Groups["lead"].Value.Length;
             var seen = new Dictionary<string, int> { [Normalise(lines[i], first.Groups["condition"])] = i };
 
-            for (var k = Body(lines, i).End; k < masked.Count; k = Body(lines, k).End)
+            for (var k = Body(masked, i).End; k < masked.Count; k = Body(masked, k).End)
             {
                 while (k < masked.Count && masked[k].Trim().Length == 0) k++;
                 if (k >= masked.Count || Indent(lines[k]).Length != indent) break;
@@ -811,10 +901,13 @@ public static partial class PythonReviewPatterns
         {
             if (!Regex.IsMatch(masked[header], @"^\s*while\s+(?:True|1)\s*:\s*$")) continue;
 
-            var (first, end) = Body(source.Lines, header);
+            var (first, end) = Body(masked, header);
             var body = Enumerable.Range(first, Math.Max(0, end - first)).Select(k => masked[k]);
 
-            if (body.Any(l => Regex.IsMatch(l, @"\b(?:break|return|raise|exit|quit|os\._exit)\b"))) continue;
+            // A generator gives each value as it is asked for, and stops when nothing asks; a loop in a try ends when a line of it fails.
+            if (body.Any(l => Regex.IsMatch(l, @"\b(?:break|return|raise|exit|quit|os\._exit|yield)\b"))) continue;
+            if (PythonScopes.HeadersAround(masked, header).TakeWhile(around => !Regex.IsMatch(masked[around], @"^\s*(?:async\s+)?def\b"))
+                .Any(around => Regex.IsMatch(masked[around], @"^\s*try\b"))) continue;
 
             yield return new LogicFinding(id, header + 1,
                 "nothing inside this `while True` loop can end it - there is no break, return, raise or exit - so the program never gets past it",
@@ -831,7 +924,7 @@ public static partial class PythonReviewPatterns
 
             var index = Regex.Escape(loop.Groups["index"].Value);
             var collection = Regex.Escape(loop.Groups["collection"].Value);
-            var (first, end) = Body(source.Lines, header);
+            var (first, end) = Body(masked, header);
             var body = string.Join("\n", Enumerable.Range(first, Math.Max(0, end - first)).Select(k => masked[k]));
 
             if (!Regex.IsMatch(body, $@"{collection}\s*\[\s*{index}\s*\]")) continue;
@@ -876,7 +969,7 @@ public static partial class PythonReviewPatterns
         {
             if (Regex.Match(masked[i], @"^(?<lead>\s*)except\b(?<what>[^:]*):\s*$") is not { Success: true } handler) continue;
 
-            var (first, end) = Body(lines, i);
+            var (first, end) = Body(masked, i);
             var body = Statements(masked, first, end).ToList();
             if (body is not [var only] || masked[only].Trim() != "pass") continue;
 
@@ -906,7 +999,7 @@ public static partial class PythonReviewPatterns
         {
             if (!Regex.IsMatch(masked[header], @"^\s*class\s+\w+")) continue;
 
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             var memberIndent = first < end ? Indent(lines[Statements(masked, first, end).FirstOrDefault(first)]).Length : -1;
             var body = string.Join("\n", Enumerable.Range(first, Math.Max(0, end - first)).Select(k => masked[k]));
 
@@ -1002,6 +1095,29 @@ public static partial class PythonReviewPatterns
         }
     }
 
+    /// <summary>Whether a loop's variable is read outside the loop, where it is the same variable - other loops over the name, and lines that only give it a value, aside.</summary>
+    private static bool IsReadOutside(IReadOnlyList<string> masked, int header, int end, string name)
+    {
+        var n = Regex.Escape(name);
+        var loopsOverIt = new Regex($@"\bfor\s+(?:[^:]*(?<!\w))?{n}(?!\w)[^:]*?\bin\b");
+        var onlyGivesIt = new Regex($@"^\s*{n}\s*=(?!=)(?!.*(?<![\w.]){n}(?!\w))");
+        var reads = new Regex($@"(?<![\w.]){n}(?!\w)");
+        var function = PythonScopes.FunctionAround(masked, header);
+        var (first, last) = function is { } own ? (own.First, own.End) : (0, masked.Count);
+
+        for (var line = first; line < last; line++)
+        {
+            if (line == header) line = end;
+            if (line >= last) break;
+            if (!reads.IsMatch(masked[line]) || onlyGivesIt.IsMatch(masked[line])) continue;
+            if (function is null && IsTheFunctionsOwn(masked, line, name)) continue;
+            if (!loopsOverIt.IsMatch(masked[line])) return true;
+            if (Regex.IsMatch(masked[line], @"^\s*for\b")) line = Body(masked, line).End - 1;
+        }
+
+        return false;
+    }
+
     private static IEnumerable<LogicFinding> RangeLenLoop(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         var lines = source.Lines;
@@ -1014,7 +1130,7 @@ public static partial class PythonReviewPatterns
 
             var index = loop.Groups["index"].Value;
             var collection = loop.Groups["collection"].Value;
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             if (end <= first) continue;
 
             var bodyText = string.Join("\n", Enumerable.Range(first, end - first).Select(k => masked[k]));
@@ -1025,6 +1141,9 @@ public static partial class PythonReviewPatterns
             var itemUses = Regex.Matches(bodyText, $@"(?<![\w.]){c}\s*\[\s*{i}\s*\]").Count;
 
             if (uses == 0 || uses != itemUses || Regex.IsMatch(bodyText, $@"{c}\s*\[\s*{i}\s*\]\s*(?:[-+*/]|//)?=(?!=)")) continue;
+
+            // The position the loop stopped at, read outside it, is what looping over the items would not have.
+            if (IsReadOutside(masked, header, end, index)) continue;
 
             var item = Singular(collection);
             if (item == collection || defined.Contains(item)) item = "item";
@@ -1093,13 +1212,16 @@ public static partial class PythonReviewPatterns
             if (lineIndex == openedOn) continue;
             var line = masked[lineIndex];
 
+            // Handed to a function named for closing it: _sync_close(f).
+            if (Regex.IsMatch(line, $@"(?i:close)\w*\s*\(\s*{escapedName}\s*[,)]")) return true;
+
             if (Regex.IsMatch(line, $@"(?<![=!<>])=\s*{escapedName}\s*$")) return true;
-            if (Regex.IsMatch(line, $@"\.(?:append|appendleft|add|insert|extend|put|push)\((?:[^()]*,)?\s*{escapedName}\s*\)")) return true;
+            if (Regex.IsMatch(line, $@"\.(?:append|appendleft|add|insert|extend|put|push|set\w*)\((?:[^()]*,)?\s*{escapedName}\s*\)")) return true;
 
             if (Regex.Match(line, @"^\s*(?:return|yield)\b(?<returned>.*)$") is not { Success: true } statement) continue;
             var returned = statement.Groups["returned"].Value;
             foreach (Match use in Regex.Matches(returned, $@"(?<![\w.]){escapedName}\b(?!\s*[.\[(])"))
-                if (ReturnedWhole(returned, use.Index)) return true;
+                if (ReturnedWhole(masked, returned, use.Index)) return true;
         }
 
         return false;
@@ -1112,7 +1234,11 @@ public static partial class PythonReviewPatterns
     /// Whether the name at a place in what a return gives back is given back itself - alone, or in a tuple, list,
     /// dictionary or object of a class around it - rather than passed to a function or used as an index.
     /// </summary>
-    private static bool ReturnedWhole(string returned, int nameAt)
+    /// <summary>A function that reads a file it is handed and leaves it open: json.load, csv.reader, list, len, sum.</summary>
+    [GeneratedRegex(@"^(?:\w*load|reader|len|list|tuple|set|dict|sum|max|min|any|all|sorted|str|enumerate|map|filter|zip|next|iter)$")]
+    private static partial Regex OnlyReadsAFile();
+
+    private static bool ReturnedWhole(IReadOnlyList<string> masked, string returned, int nameAt)
     {
         var bracketsSkipped = 0;
         for (var position = nameAt - 1; position >= 0; position--)
@@ -1128,7 +1254,9 @@ public static partial class PythonReviewPatterns
 
             var calleeName = called.Groups["callee"].Value.Split('.')[^1];
             if (WordsBeforeAGroup.Contains(calleeName)) continue;
-            if (!Regex.IsMatch(calleeName, @"^_*[A-Z]")) return false;
+
+            // An object made from it keeps it, and a function this file does not show may; one that reads it does not.
+            if (OnlyReadsAFile().IsMatch(calleeName) || masked.Any(line => Regex.IsMatch(line, $@"^\s*(?:async\s+)?def\s+{Regex.Escape(calleeName)}\s*\("))) return false;
         }
 
         return true;

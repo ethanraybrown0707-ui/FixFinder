@@ -225,7 +225,7 @@ public static partial class SortedSearchPatterns
 
             var headerIndent = CodeText.Indentation(masked[header]).Length;
             var end = header + 1;
-            while (end < masked.Count && (masked[end].Trim().Length == 0 || masked[end].Trim() == "{" || CodeText.Indentation(masked[end]).Length > headerIndent)) end++;
+            while (end < masked.Count && (masked[end].Trim() == "{" || !CodeText.EndsBlock(masked[end], headerIndent))) end++;
 
             // Perl's parameters are taken in the body: my ($items, $wanted) = @_;.
             if (dialect.Language == "perl")

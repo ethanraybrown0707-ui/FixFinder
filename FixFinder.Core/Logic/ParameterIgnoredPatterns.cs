@@ -76,7 +76,7 @@ public static partial class ParameterIgnoredPatterns
             if (first < 0 || CodeText.Indentation(masked[first]).Length <= headerIndent) continue;
             var bodyIndent = CodeText.Indentation(masked[first]).Length;
             var end = first;
-            while (end < masked.Count && (IsBlank(masked[end]) || CodeText.Indentation(masked[end]).Length > headerIndent)) end++;
+            while (end < masked.Count && !CodeText.EndsBlock(masked[end], headerIndent)) end++;
 
             var (names, taken) = Parameters(function.Groups["parameters"].Value, masked, first, end, bodyIndent, dialect);
             foreach (var name in names)

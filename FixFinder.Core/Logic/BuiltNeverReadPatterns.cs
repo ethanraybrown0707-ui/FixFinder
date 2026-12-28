@@ -103,7 +103,7 @@ public static partial class BuiltNeverReadPatterns
             // The block the variable is made in ends at the first line indented less than it.
             var indent = CodeText.Indentation(masked[declared]).Length;
             var end = declared + 1;
-            while (end < masked.Count && (IsBlank(masked[end]) || CodeText.Indentation(masked[end]).Length >= indent)) end++;
+            while (end < masked.Count && !CodeText.EndsBlock(masked[end], indent - 1)) end++;
 
             var adding = new Regex(dialect.Adding.Replace("{N}", Regex.Escape(name)).Replace("{B}", Regex.Escape(name.TrimStart('@', '%'))), options);
             var additions = 0;
@@ -116,11 +116,24 @@ public static partial class BuiltNeverReadPatterns
             }
             if (!onlyAdded || additions == 0) continue;
 
+            // A class's own field, and a name outside any function, can be read by another file - except where the file only runs as a program.
+            if (dialect.Language == "python" && PythonScopes.FunctionAround(masked, declared) is null &&
+                !PythonScopes.HeadersAround(masked, declared).Any(around => Regex.IsMatch(masked[around], @"^if\s+__name__\s*=="))) continue;
+
+            // Outside any function, another part of the file can read it too.
+            IReadOnlyList<string> namedOnNoOtherLine = dialect.Language == "python" && !PythonBlocks.IsTheFunctionsOwn(masked, declared, name) ? [name] : [];
+
+            // Where a variable belongs to its whole function, not to the block it is made in, a line past the block can read it.
+            if (dialect.Language is "python" or "ruby" or "php" or "powershell" && IsNamedOutsideTheBlock(masked, declared, end, mention)) continue;
+
             var givenBack = LastLineGivesBack(lines, masked, declared, end, indent, dialect);
             if (givenBack is null)
             {
                 yield return new LogicFinding(id, declared + 1,
-                    $"`{name}` is filled but never read - nothing gives it back or uses it - so everything put in it is lost", null);
+                    $"`{name}` is filled but never read - nothing gives it back or uses it - so everything put in it is lost", null)
+                {
+                    NamedOnNoOtherLine = namedOnNoOtherLine,
+                };
                 continue;
             }
 
@@ -137,6 +150,25 @@ public static partial class BuiltNeverReadPatterns
                 : new LogicFinding(id, givenBack.Line + 1,
                     $"`{name}` is filled but never read: the function gives back `{value}`, and nothing uses `{name}`, so everything put in it is lost", null);
         }
+    }
+
+    /// <summary>A line opening a function: def, function.</summary>
+    [GeneratedRegex(@"^\s*(?:async\s+)?(?:(?:public|private|protected|static|final|abstract)\s+)*(?:def|function)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex OpensAFunction();
+
+    /// <summary>Whether a line of the function a block is in - or of the file, for one in none - names the variable outside that block.</summary>
+    private static bool IsNamedOutsideTheBlock(IReadOnlyList<string> masked, int declared, int end, Regex mention)
+    {
+        var header = EnclosingLines.Of(masked, declared, pastBracesAlone: true).FirstOrDefault(around => OpensAFunction().IsMatch(masked[around]), -1);
+        var (first, last) = (0, masked.Count);
+        if (header >= 0)
+        {
+            var indent = CodeText.Indentation(masked[header]).Length;
+            (first, last) = (header + 1, end);
+            while (last < masked.Count && !CodeText.EndsBlock(masked[last], indent)) last++;
+        }
+
+        return Enumerable.Range(first, declared - first).Concat(Enumerable.Range(end, last - end)).Any(line => mention.IsMatch(masked[line]));
     }
 
     /// <summary>Any mention of the name: Perl's array by its @, $# and its items' $, its hash by %, and its items' $ and @.</summary>

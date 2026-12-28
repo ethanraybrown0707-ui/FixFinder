@@ -38,19 +38,9 @@ public static partial class PythonLogicPatterns
 
     private static string Indent(string line) => CodeText.Indentation(line);
 
-    private static (int First, int End) Body(IReadOnlyList<string> lines, int header)
-    {
-        var indent = Indent(lines[header]).Length;
-        var end = header + 1;
+    private static (int First, int End) Body(IReadOnlyList<string> masked, int header) => PythonBlocks.Body(masked, header);
 
-        while (end < lines.Count && (lines[end].Trim().Length == 0 || Indent(lines[end]).Length > indent)) end++;
-        while (end > header + 1 && lines[end - 1].Trim().Length == 0) end--;
-
-        return (header + 1, end);
-    }
-
-    private static IEnumerable<int> Statements(IReadOnlyList<string> masked, int first, int end) =>
-        Enumerable.Range(first, Math.Max(0, end - first)).Where(i => masked[i].Trim().Length > 0);
+    private static IEnumerable<int> Statements(IReadOnlyList<string> masked, int first, int end) => PythonBlocks.Statements(masked, first, end);
 
     private static LocalFix Replace(string id, string title, string explanation, SourceFile source, int line, string text) =>
         LocalFix.ReplaceLine(id, title, explanation, source.Path, line, text);
@@ -61,7 +51,7 @@ public static partial class PythonLogicPatterns
     private static IEnumerable<LogicFinding> IsLiteral(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         var values = masked
-            .Select(l => Regex.Match(l, @"^\s*(?<name>[A-Za-z_]\w*)\s*=\s*(?:-?\d+(?:\.\d+)?\s*$|""|'|(?:int|float|str|input|len)\s*\()"))
+            .Select(l => GivenANumberOrText().Match(l))
             .Where(m => m.Success)
             .Select(m => m.Groups["name"].Value)
             .ToHashSet(StringComparer.Ordinal);
@@ -71,7 +61,11 @@ public static partial class PythonLogicPatterns
             var hits = IsLiteralRegex().Matches(masked[i]).ToList();
 
             hits.AddRange(Regex.Matches(masked[i], @"(?<=(?<![\w.])(?<a>[A-Za-z_]\w*)\s+)\bis(?<not>\s+not)?\s+(?=(?<b>[A-Za-z_]\w*)(?![\w.(]))")
-                .Where(m => values.Contains(m.Groups["a"].Value) && values.Contains(m.Groups["b"].Value) && m.Groups["b"].Value is not ("None" or "True" or "False")));
+                .Where(m => values.Contains(m.Groups["a"].Value) && values.Contains(m.Groups["b"].Value) && m.Groups["b"].Value is not ("None" or "True" or "False") &&
+                            // usage is SUPPRESS asks for the one value made to stand for something, which is what is is for.
+                            m.Groups["b"].Value.Any(char.IsLower) &&
+                            // A name of the same spelling in another function is another variable.
+                            new[] { "a", "b" }.All(side => PythonScopes.IsOnlyGiven(masked, i, m.Groups[side].Value, given => GivenANumberOrText().IsMatch(given)))));
 
             if (hits.Count == 0) continue;
 
@@ -88,6 +82,10 @@ public static partial class PythonLogicPatterns
                     source, i + 1, corrected));
         }
     }
+
+    /// <summary>A name given a number or a text: 3, "yes", int(...), input(...), len(...).</summary>
+    [GeneratedRegex(@"^\s*(?<name>[A-Za-z_]\w*)\s*=\s*(?:-?\d+(?:\.\d+)?\s*$|""|'|(?:int|float|str|input|len)\s*\()")]
+    private static partial Regex GivenANumberOrText();
 
     [GeneratedRegex(@"^(?<lead>\s*)assert\s*\((?<inner>.*)\)\s*$")]
     private static partial Regex AssertRegex();
@@ -149,7 +147,7 @@ public static partial class PythonLogicPatterns
 
             var name = defaults[0].Groups["name"].Value;
             var value = defaults[0].Groups["value"];
-            var (first, end) = Body(lines, i);
+            var (first, end) = Body(masked, i);
             var body = string.Join("\n", Enumerable.Range(first, end - first).Select(k => masked[k]));
             var n = Regex.Escape(name);
 
@@ -202,15 +200,21 @@ public static partial class PythonLogicPatterns
     private static IEnumerable<LogicFinding> ResultDiscarded(string id, SourceFile source, IReadOnlyList<string> masked)
     {
         var lines = source.Lines;
+        var open = PythonBlocks.OpenBrackets(masked);
 
         for (var i = 0; i < masked.Count; i++)
         {
+            // line.strip() on a line of its own inside a call's brackets is what the call is handed.
+            if (open[i] != 0) continue;
+
             if (StringMethodStatement().Match(masked[i]) is { Success: true } call)
             {
                 var name = call.Groups["name"].Value;
                 var n = Regex.Escape(name);
 
-                var isText = lines.Take(i).Any(l => Regex.IsMatch(l, $@"^\s*{n}\s*=\s*(?:input\s*\(|str\s*\(|[rRfFbBuU]{{0,2}}[""']|{n}\.\w+\()"));
+                // What the name was last given above, in this function or where this one reads it from - not in another function.
+                var isText = PythonScopes.WhereGiven(masked, i, name).Lines.LastOrDefault(given => given < i, -1) is >= 0 and var last &&
+                             Regex.IsMatch(lines[last], $@"^\s*{n}\s*=\s*(?:input\s*\(|str\s*\(|[rRfFbBuU]{{0,2}}[""']|{n}\.\w+\()");
                 if (!isText) continue;
 
                 var method = call.Groups["method"].Value;
@@ -255,7 +259,7 @@ public static partial class PythonLogicPatterns
         {
             if (LoopRegex().Match(masked[header]) is not { Success: true } loop) continue;
 
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             var statements = Statements(masked, first, end).ToList();
             if (statements.Count < 4) continue;
 
@@ -297,7 +301,7 @@ public static partial class PythonLogicPatterns
         {
             if (!LoopRegex().IsMatch(masked[header])) continue;
 
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             var statements = Statements(masked, first, end).ToList();
             if (statements.Count < 2) continue;
 
@@ -316,8 +320,11 @@ public static partial class PythonLogicPatterns
             for (var k = end; k < masked.Count && !usedAfter; k++)
             {
                 if (masked[k].Trim().Length == 0) continue;
-                if (Indent(lines[k]).Length < headerIndent) break;
-                usedAfter = Regex.IsMatch(masked[k], $@"(?<![\w.]){n}(?!\w)");
+                if (CodeText.EndsBlock(masked[k], headerIndent - 1)) break;
+
+                // Set again before it is read, what the loop left in it is never seen; x= in a call's brackets is the call's own.
+                if (Regex.IsMatch(masked[k], $@"^\s*{n}\s*=(?!=)(?!.*(?<![\w.]){n}(?!\w))")) break;
+                usedAfter = Regex.IsMatch(masked[k], $@"(?<![\w.]){n}(?!\w)(?!\s*=(?!=))");
             }
 
             if (!usedAfter) continue;
@@ -376,7 +383,7 @@ public static partial class PythonLogicPatterns
 
             var name = loop.Groups["name"].Value;
             var n = Regex.Escape(name);
-            var (first, end) = Body(lines, header);
+            var (first, end) = Body(masked, header);
             if (end <= first) continue;
 
             var body = Enumerable.Range(first, end - first).Select(k => masked[k]).ToList();

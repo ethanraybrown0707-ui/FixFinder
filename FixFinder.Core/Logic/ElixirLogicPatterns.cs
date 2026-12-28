@@ -71,7 +71,7 @@ public static partial class ElixirLogicPatterns
     {
         var indent = CodeText.Indentation(masked[heading]).Length;
         var end = heading + 1;
-        while (end < masked.Count && (masked[end].Trim().Length == 0 || CodeText.Indentation(masked[end]).Length > indent)) end++;
+        while (end < masked.Count && !CodeText.EndsBlock(masked[end], indent)) end++;
         return end;
     }
 

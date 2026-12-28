@@ -170,7 +170,7 @@ public static partial class CountOutOfStepPatterns
             var end = line + 1;
             while (end < masked.Count && IsBlank(masked[end])) end++;
             if (end < masked.Count && masked[end].Trim() == "{" && CodeText.Indentation(masked[end]).Length == indent) end++;
-            while (end < masked.Count && (IsBlank(masked[end]) || CodeText.Indentation(masked[end]).Length > indent)) end++;
+            while (end < masked.Count && !CodeText.EndsBlock(masked[end], indent)) end++;
             methods.Add(new Method(methodOwner, header.Groups["name"].Value, line, end));
         }
 

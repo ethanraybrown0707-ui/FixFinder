@@ -171,7 +171,7 @@ public static partial class WrongValuePatterns
 
                 var indent = CodeText.Indentation(masked[header]).Length;
                 var end = header + 1;
-                while (end < masked.Count && (masked[end].Trim().Length == 0 || CodeText.Indentation(masked[end]).Length > indent)) end++;
+                while (end < masked.Count && !CodeText.EndsBlock(masked[end], indent)) end++;
                 if (end == header + 1) continue;
 
                 for (var line = header; line < end; line++) inFunctions[line] = true;

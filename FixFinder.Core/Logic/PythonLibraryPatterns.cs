@@ -178,6 +178,7 @@ public static partial class PythonLibraryPatterns
 
     private static IEnumerable<LogicFinding> IteratorUsedTwice(string id, SourceFile source, IReadOnlyList<string> masked)
     {
+        int[]? open = null;
         for (var index = 0; index < masked.Count; index++)
         {
             if (IteratorMade().Match(masked[index]) is not { Success: true } made) continue;
@@ -186,10 +187,16 @@ public static partial class PythonLibraryPatterns
             var readsAll = ReadsAll(name);
             var givenAgain = new Regex($@"^\s*{Regex.Escape(name)}\s*=(?!=)");
             var reads = new List<int>();
-            for (var later = index + 1; later < masked.Count && !givenAgain.IsMatch(masked[later]); later++)
+            // A function's own variable is read in that function: another's of the same name is another.
+            var end = PythonBlocks.IsTheFunctionsOwn(masked, index, name) ? PythonScopes.FunctionAround(masked, index)!.Value.End : masked.Count;
+            for (var later = index + 1; later < end && !givenAgain.IsMatch(masked[later]); later++)
                 reads.AddRange(readsAll.Matches(masked[later]).Select(_ => later));
 
-            if (reads.Count < 2) continue;
+            // The first read, and the first after it that can run once it has: not the other branch of an if, nor past a return.
+            open ??= PythonBlocks.OpenBrackets(masked);
+            var second = reads.Count < 2 ? -1 : reads.FindIndex(1, later => later == reads[0] || PythonScopes.CanBothRun(masked, open, reads[0], later));
+            if (second < 0) continue;
+            reads = [reads[0], reads[second]];
 
             var line = source.Lines[index];
             var madeGroup = made.Groups["made"];

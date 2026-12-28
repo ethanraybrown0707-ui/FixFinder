@@ -249,7 +249,7 @@ public sealed partial class PythonThisForSelf : ILocalFixRule
 
         for (var k = number - 2; k >= 0; k--)
         {
-            if (masked[k].Trim().Length == 0 || CodeText.Indentation(masked[k]).Length >= indent) continue;
+            if (!CodeText.EndsBlock(masked[k], indent - 1)) continue;
 
             if (AnyDef().IsMatch(masked[k]))
             {

@@ -355,7 +355,7 @@ public static partial class SubsetsWithoutFirstPatterns
         for (; at < end; at++)
         {
             if (masked[at].Trim().Length == 0) continue;
-            if (CodeText.Indentation(masked[at]).Length <= indent) break;
+            if (CodeText.EndsBlock(masked[at], indent)) break;
             lines.Add(at);
         }
 
