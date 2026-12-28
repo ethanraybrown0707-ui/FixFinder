@@ -3815,7 +3815,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
   searched for an input that breaks a line, and proofs are made. A program is read so only when every one of its files
   is of one of these languages - C and C++ together count as one.
 - **Shown by running** - a failing input worked out by reading the code is run, to show the mistake happens. For
-  JavaScript, only an input that leaves a value missing is run.
+  JavaScript and TypeScript, only an input that leaves a value missing is run.
 - **Missing value followed back** - after a crash on a missing value - None, null, nil, undefined - a second run follows
   it back to the line that gave it.
 - **What if nothing** - the program is run again with a function of its own giving back nothing where it gave back a
@@ -3825,6 +3825,25 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 - **Read in parts** - a file too large to read whole on the computer checking it is read in parts, every line of it.
 
 A step that needs a language's own tools - Python, a JDK, Go, Node.js - runs only where they are installed.
+
+### The hundred languages it is being built towards
+
+Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
+December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 21 of them today, and
+follows every value through 8**: Python, Java, C, C++, C#, JavaScript, TypeScript and Go. A dialect is a language of its
+own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
+its files can be opened, or a pattern matched in them.
+
+| Group | Read today | Not read yet |
+|---|---|---|
+| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, PowerShell | Kotlin, Swift, SQL, Bash |
+| 2 | Ruby, Dart, Scala, Lua, Perl, Fortran, Elixir, Erlang, F#, OCaml | Objective-C, R, MATLAB, Julia, Solidity, COBOL, Assembly, Ada, Haskell, Groovy |
+| 3 | none | all 25, from ABAP and PL/SQL to Structured Text |
+| 4 | none | all 20, from Ladder Logic and Simulink to Caml |
+| 5 | none | all 20, from ML and Q to Scratch |
+
+`axiom --languages` names every one not read yet, and `axiom --languages --json` gives all hundred for a program to read:
+each with how many of the rules and checks read it, and what each step in the table above does for it.
 
 Some limits are part of how Axiom works:
 
@@ -4627,7 +4646,7 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--trace <file>` | Writes each stage's every start and end to the file as the check runs - one line each, never held in memory - as trace-event JSON, which [Perfetto](https://ui.perfetto.dev) and Chrome's about:tracing open, each part of a file read in parts on the thread it ran on. Also prints the `--profile` lines. |
 | `--cold` | Compiles every fix's copy afresh: no compile kept from an earlier check of the same program is used, and none from this check is kept - as a first check would, for timing a check from cold. Takes no value. |
 | `--fix-rules` | On its own, with no program: lists how many of Axiom's rules read each language and each kind of mistake, and each of the fix engine's own rules with what it answers - see [How a fix is checked](#how-a-fix-is-checked). |
-| `--languages` | On its own, with no program: lists what Axiom does for each language it reads - built and run or only read, and which of its deeper steps each gets - worked out from the code that does each step; see [What each language gets](#what-each-language-gets). |
+| `--languages` | On its own, with no program: lists what Axiom does for each language it reads - built and run or only read, and which of its deeper steps each gets - worked out from the code that does each step; see [What each language gets](#what-each-language-gets). `--languages --json` gives [the hundred languages](#the-hundred-languages-it-is-being-built-towards) as JSON. |
 
 At `standard` or `deep` it compiles and runs the program, exactly as the window does, and only ever the one named on its command line. Only
 findings go to standard output; what it says about the run goes to standard error, so an editor never mistakes it for a

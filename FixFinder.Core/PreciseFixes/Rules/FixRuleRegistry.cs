@@ -10,7 +10,7 @@ using FixFinder.Core.PreciseFixes.Rules.Variables;
 namespace FixFinder.Core.PreciseFixes.Rules;
 
 /// <summary>One entry of the catalogue: a rule's metadata, and which of Axiom's sets of rules it belongs to.</summary>
-/// <param name="Kind">"error rule", "logic check" or "fix-engine rule".</param>
+/// <param name="Kind"><see cref="FixRuleRegistry.ErrorRule"/>, <see cref="FixRuleRegistry.LogicCheck"/> or <see cref="FixRuleRegistry.FixEngineRule"/>.</param>
 public sealed record CatalogueEntry(FixRuleMetadata Metadata, string Kind);
 
 /// <summary>
@@ -26,6 +26,15 @@ public sealed record CatalogueEntry(FixRuleMetadata Metadata, string Kind);
 /// </remarks>
 public static class FixRuleRegistry
 {
+    /// <summary>The kind of a rule that reads an error.</summary>
+    public const string ErrorRule = "error rule";
+
+    /// <summary>The kind of a check that recognises a mistake in the code.</summary>
+    public const string LogicCheck = "logic check";
+
+    /// <summary>The kind of the fix engine's own rules.</summary>
+    public const string FixEngineRule = "fix-engine rule";
+
     /// <summary>The fix engine's own rules, each answering findings of the analyses that come with no change of their own.</summary>
     public static IReadOnlyList<IPreciseFixRule> PreciseRules { get; } =
     [
@@ -54,10 +63,10 @@ public static class FixRuleRegistry
     [
         .. LocalFixEngine.Rules
             .Where(rule => rule is not LogicPatternRule)
-            .Select(rule => new CatalogueEntry(Described(rule.Id, FixRuleTrigger.Error, LanguagesOfErrorRule(rule.Id)), "error rule")),
+            .Select(rule => new CatalogueEntry(Described(rule.Id, FixRuleTrigger.Error, LanguagesOfErrorRule(rule.Id)), ErrorRule)),
         .. LogicPatterns.All
-            .Select(pattern => new CatalogueEntry(Described(pattern.Id, FixRuleTrigger.CodeShape, LanguagesOf(pattern.Extensions)), "logic check")),
-        .. PreciseRules.Select(rule => new CatalogueEntry(rule.Metadata, "fix-engine rule")),
+            .Select(pattern => new CatalogueEntry(Described(pattern.Id, FixRuleTrigger.CodeShape, LanguagesOf(pattern.Extensions)), LogicCheck)),
+        .. PreciseRules.Select(rule => new CatalogueEntry(rule.Metadata, FixEngineRule)),
     ]);
 
     /// <summary>How many rules of the catalogue read each language, the most first.</summary>

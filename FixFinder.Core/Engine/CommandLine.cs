@@ -65,11 +65,14 @@ public static class CommandLine
           lists the rules Axiom works fixes out with: how many read each language and
           each kind of mistake, and the fix engine's own rules with what each answers
 
-        usage: axiom --languages
+        usage: axiom --languages [--json]
 
           lists what Axiom does for each language it reads - built and run or only
-          read, its rules and checks, and which of its deeper steps it gets - worked
-          out from the code that does each
+          read, and which of its deeper steps it gets - worked out from the code that
+          does each, and which of the hundred languages it is being built to check it
+          does not read yet
+          --json                      the hundred as JSON, each with how many of
+                                      Axiom's rules and checks read it
 
         usage: axiom --benchmark <manifest.json> [options]
 
@@ -102,6 +105,12 @@ public static class CommandLine
         if (args.Count == 1 && args[0] == "--languages")
         {
             foreach (var line in LanguageCapabilities.Said()) await output.WriteLineAsync(line);
+            return NothingWrong;
+        }
+
+        if (args is ["--languages", "--json"])
+        {
+            await output.WriteLineAsync(LanguageInventory.AsJson());
             return NothingWrong;
         }
 
@@ -378,9 +387,9 @@ public static class CommandLine
         var catalogue = PreciseFixes.Rules.FixRuleRegistry.Catalogue;
         var lines = new List<string>
         {
-            $"{catalogue.Count} rules: {catalogue.Count(entry => entry.Kind == "error rule")} that read an error, " +
-            $"{catalogue.Count(entry => entry.Kind == "logic check")} logic checks that recognise a mistake in the code, and " +
-            $"{catalogue.Count(entry => entry.Kind == "fix-engine rule")} of the fix engine's own.",
+            $"{catalogue.Count} rules: {catalogue.Count(entry => entry.Kind == PreciseFixes.Rules.FixRuleRegistry.ErrorRule)} that read an error, " +
+            $"{catalogue.Count(entry => entry.Kind == PreciseFixes.Rules.FixRuleRegistry.LogicCheck)} logic checks that recognise a mistake in the code, and " +
+            $"{catalogue.Count(entry => entry.Kind == PreciseFixes.Rules.FixRuleRegistry.FixEngineRule)} of the fix engine's own.",
             "",
             "By language (a rule can read more than one):",
         };

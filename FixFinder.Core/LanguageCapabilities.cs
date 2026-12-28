@@ -16,7 +16,17 @@ public static class LanguageCapabilities
     public sealed record Column(string Heading, string Meaning, Func<CodeLanguage, string> CellOf);
 
     /// <summary>One language's row: its name, and its cells in the order of <see cref="Columns"/>.</summary>
-    public sealed record Row(string Language, IReadOnlyList<string> Cells);
+    public sealed record Row(string Language, IReadOnlyList<string> Cells)
+    {
+        /// <summary>The cell under a heading of <see cref="Columns"/>.</summary>
+        public string CellUnder(string heading) => Cells[Columns.TakeWhile(column => column.Heading != heading).Count()];
+    }
+
+    /// <summary>The heading of the column of the languages whose every value is followed.</summary>
+    public const string OwnForm = "Axiom's own form";
+
+    /// <summary>What a cell says of a language none of whose files a step covers.</summary>
+    public const string NotCovered = "no";
 
     /// <summary>
     /// The extensions that are a way in to a language's files rather than one of them - a project, a solution, an archive, a
@@ -28,8 +38,8 @@ public static class LanguageCapabilities
     [
         new("Built and run", "the program is built where it has to be and run, and its crashes and what it printed are read - " +
                              "otherwise it is only read, as saved",
-            language => language.IsOnlyRead ? "no" : "yes"),
-        new("Axiom's own form", "read by its language's parser into Axiom's own form, where every value is followed, paths are " +
+            language => language.IsOnlyRead ? NotCovered : "yes"),
+        new(OwnForm, "read by its language's parser into Axiom's own form, where every value is followed, paths are " +
                                 "searched for an input that breaks a line, and proofs are made",
             language => Covered(language, file => ProgramChecker.ReadIntoAxiomsFormAs(file) is not null)),
         new("Shown by running", "a failing input worked out by reading the code is run, to show the mistake happens",
@@ -90,6 +100,8 @@ public static class LanguageCapabilities
         lines.Add("");
         lines.Add("A cell that names extensions covers files of those kinds alone. What each column says:");
         lines.AddRange(Columns.Select(column => $"  {column.Heading}: {column.Meaning}."));
+        lines.Add("");
+        lines.AddRange(LanguageInventory.Said());
         return lines;
     }
 
@@ -101,9 +113,9 @@ public static class LanguageCapabilities
     {
         var kinds = language.Extensions.Where(extension => !WaysIn.Contains(extension)).ToList();
         var covered = kinds.Where(extension => covers("program" + extension)).ToList();
-        return covered.Count == 0 ? "no" : covered.Count == kinds.Count ? "yes" : string.Join(", ", covered);
+        return covered.Count == 0 ? NotCovered : covered.Count == kinds.Count ? "yes" : string.Join(", ", covered);
     }
 
     /// <summary>As <see cref="Covered"/>, for a part of Axiom that runs the program: a language that is only read has none.</summary>
-    private static string RunCovered(CodeLanguage language, Func<string, bool> covers) => language.IsOnlyRead ? "no" : Covered(language, covers);
+    private static string RunCovered(CodeLanguage language, Func<string, bool> covers) => language.IsOnlyRead ? NotCovered : Covered(language, covers);
 }

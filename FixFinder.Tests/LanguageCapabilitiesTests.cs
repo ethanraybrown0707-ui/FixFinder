@@ -124,6 +124,74 @@ public class LanguageCapabilitiesTests
         Assert.All(LanguageCapabilities.Columns, column => Assert.Contains($"  {column.Heading}: {column.Meaning}.", lines));
     }
 
+    /// <summary>The hundred languages are the ones they were fixed as, in their five groups, none twice.</summary>
+    [Fact]
+    public void TheHundredLanguagesAreFixed()
+    {
+        var targets = LanguageInventory.Targets;
+
+        Assert.Equal(Enumerable.Range(1, 100), targets.Select(target => target.Number));
+        Assert.Equal(100, targets.Select(target => target.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        Assert.Equal([15, 20, 25, 20, 20], targets.GroupBy(target => target.Tier).OrderBy(tier => tier.Key).Select(tier => tier.Count()));
+        Assert.Equal((36, "ABAP"), (targets[35].Number, targets[35].Name));
+        Assert.Equal((61, "Ladder Logic"), (targets[60].Number, targets[60].Name));
+        Assert.Equal((81, "ML"), (targets[80].Number, targets[80].Name));
+        Assert.Equal((100, "Scratch"), (targets[99].Number, targets[99].Name));
+    }
+
+    /// <summary>
+    /// Every language Axiom runs is one of the hundred, and is said to be read; a dialect of one it reads is not - Caml is not
+    /// OCaml, nor JScript JavaScript.
+    /// </summary>
+    [Fact]
+    public void OnlyWhatAxiomReadsIsSaidToBeReadOfTheHundred()
+    {
+        Assert.Equal(
+            CodeLanguage.All.Where(language => language is { IsAny: false, IsOnlyRead: false }).Select(language => language.Name).Order(StringComparer.Ordinal),
+            LanguageInventory.Read.Select(target => target.Name).Order(StringComparer.Ordinal));
+        foreach (var dialect in new[] { "Caml", "JScript", "C++/CLI", "Bourne shell", "Transact-SQL" })
+            Assert.Null(LanguageInventory.Targets.Single(target => target.Name == dialect).ReadAs);
+    }
+
+    /// <summary>The README's count of the hundred, and the languages of each group it says are read, are the code's.</summary>
+    [Fact]
+    public void TheReadmeSaysWhichOfTheHundredAreRead()
+    {
+        var readme = File.ReadAllText(Path.Combine(Repository(), "README.md")).Replace("\r\n", "\n");
+        var followed = LanguageInventory.Read.Count(target => CellOf(target.Name, LanguageCapabilities.OwnForm) != LanguageCapabilities.NotCovered);
+
+        Assert.Contains($"**It reads {LanguageInventory.Read.Count} of them today, and\nfollows every value through {followed}**", readme);
+        foreach (var tier in LanguageInventory.Targets.GroupBy(target => target.Tier))
+        {
+            var read = string.Join(", ", tier.Where(target => target.ReadAs is not null).Select(target => target.Name));
+            Assert.Contains($"\n| {tier.Key} | {(read.Length > 0 ? read : "none")} | ", readme);
+        }
+    }
+
+    /// <summary>`axiom --languages --json` gives the hundred for a program to read, saying of each what the table says.</summary>
+    [Fact]
+    public async Task TheHundredLanguagesAreGivenAsJson()
+    {
+        var output = new StringWriter();
+        var errors = new StringWriter();
+
+        Assert.Equal(0, await CommandLine.RunAsync(["--languages", "--json"], output, errors));
+        Assert.Equal("", errors.ToString());
+
+        using var json = System.Text.Json.JsonDocument.Parse(output.ToString());
+        var languages = json.RootElement.GetProperty("languages").EnumerateArray().ToList();
+        Assert.Equal(100, languages.Count);
+        foreach (var language in languages)
+        {
+            var name = language.GetProperty("name").GetString()!;
+            var read = LanguageInventory.Read.Any(target => target.Name == name);
+            Assert.Equal(read, language.GetProperty("read").GetBoolean());
+            Assert.Equal(read, language.GetProperty("logicChecks").GetInt32() > 0);
+            Assert.Equal(read ? CellsOf(name) : LanguageCapabilities.Columns.Select(_ => LanguageCapabilities.NotCovered),
+                language.GetProperty("steps").EnumerateObject().Select(step => step.Value.GetString()!));
+        }
+    }
+
     /// <summary>
     /// Every language the rule catalogue names is one Axiom reads, under the name it gives it, or "other files" - so no rule is
     /// counted under a name nothing else uses.
