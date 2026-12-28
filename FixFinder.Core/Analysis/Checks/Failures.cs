@@ -8,6 +8,12 @@ namespace FixFinder.Core.Analysis.Checks;
 /// </summary>
 public static class Failures
 {
+    /// <summary>The check for a Rust number of a type with nothing below 0, a usize or a u32, taken below it.</summary>
+    public const string BelowZero = "analysis-below-zero";
+
+    /// <summary>What taking a Rust number of such a type below 0 fails with, in a program built with cargo run or rustc.</summary>
+    public const string TakingBelowZero = "the panic \"attempt to subtract with overflow\"";
+
     /// <summary>What the language calls this nothing: JavaScript's undefined when it is that one, or else its null.</summary>
     public static string Nothing(SourceLanguage language, NothingKind kind) => kind == NothingKind.Undefined ? "undefined" : Nothing(language);
 
@@ -19,6 +25,7 @@ public static class Failures
         SourceLanguage.C => "NULL",
         SourceLanguage.Cpp => "nullptr",
         SourceLanguage.PowerShell => "$null",
+        SourceLanguage.Rust => "None",
         _ => "null",
     };
 
@@ -67,15 +74,29 @@ public static class Failures
     public static string Thrown(SourceLanguage language, string exception) =>
         language == SourceLanguage.PowerShell && exception == "RuntimeException" ? "an error" : exception;
 
-    public static string DividingByZero(SourceLanguage language) => language switch
+    /// <param name="forWhatIsLeft">Whether it is what is left over that was asked for, with %, which Rust says in words of its own.</param>
+    public static string DividingByZero(SourceLanguage language, bool forWhatIsLeft = false) => language switch
     {
+        SourceLanguage.Rust when forWhatIsLeft => "the panic \"attempt to calculate the remainder with a divisor of zero\"",
         SourceLanguage.Python => "ZeroDivisionError",
         SourceLanguage.CSharp => "a DivideByZeroException",
         SourceLanguage.Go => "a panic - integer divide by zero",
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - dividing by zero usually stops the program",
         SourceLanguage.PowerShell => "the error \"Attempted to divide by zero.\"",
+        SourceLanguage.Rust => "the panic \"attempt to divide by zero\"",
         _ => "an ArithmeticException",
     };
+
+    /// <summary>What taking a value out of a None fails with in Rust: unwrap() has words of its own, and expect(...) says the ones it is given.</summary>
+    /// <param name="taking">The code that takes it out: <c>marks.first().expect("no marks")</c>.</param>
+    public static string TakingOutOfNone(string taking)
+    {
+        var words = taking.LastIndexOf(".expect(", StringComparison.Ordinal);
+        if (words < 0) return UsingNothing(SourceLanguage.Rust);
+
+        var given = taking[(words + ".expect(".Length)..].TrimEnd(')', ' ');
+        return given.Length > 2 && given[0] == '"' && given.IndexOf('"', 1) == given.Length - 1 && !given.Contains('\\') ? $"the panic {given}" : "a panic with the words `expect` is given";
+    }
 
     /// <param name="takingAnItem">Whether the value was indexed rather than read from, which Python reports differently.</param>
     public static string UsingNothing(SourceLanguage language, bool takingAnItem = false) => language switch
@@ -85,6 +106,7 @@ public static class Failures
         SourceLanguage.Go => "a panic - nil pointer dereference",
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - going through a null pointer usually stops the program",
         SourceLanguage.JavaScript => "a TypeError",
+        SourceLanguage.Rust => "the panic \"called `Option::unwrap()` on a `None` value\"",
         SourceLanguage.PowerShell => takingAnItem ? "the error \"Cannot index into a null array.\"" : "the error \"You cannot call a method on a null-valued expression.\"",
         _ => "a NullPointerException",
     };
@@ -100,6 +122,7 @@ public static class Failures
         SourceLanguage.Go => "a panic - index out of range",
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - it reads or writes past the end of the array",
         SourceLanguage.PowerShell => "the error \"Index was outside the bounds of the array.\"",
+        SourceLanguage.Rust => "the panic \"index out of bounds\"",
         _ => "an IndexOutOfBoundsException",
     };
 
@@ -157,6 +180,10 @@ public static class Failures
             ("analysis-fixed-size-array", SourceLanguage.PowerShell) => ["NotSupportedException"],
             ("analysis-changed-while-looping", SourceLanguage.PowerShell) => ["InvalidOperationException"],
 
+            // Everything that goes wrong in Rust is a panic, which a test marked #[should_panic] is there to see.
+            ("analysis-division-by-zero" or "analysis-null-used" or "analysis-index-out-of-range" or "analysis-empty-collection" or
+                "analysis-assert-always-fails" or BelowZero, SourceLanguage.Rust) => [RustForms.Panic],
+
             ("analysis-type-mismatch" or "analysis-wrong-arguments", SourceLanguage.Python) => ["TypeError"],
             ("analysis-assert-always-fails", SourceLanguage.Python or SourceLanguage.Java) => ["AssertionError"],
             _ => null,
@@ -198,7 +225,7 @@ public static class Failures
     {
         if (language == SourceLanguage.JavaScript) return false;
         if (leftIsWhole && rightIsWhole) return true;
-        if (language != SourceLanguage.Go) return false;
+        if (language is not (SourceLanguage.Go or SourceLanguage.Rust)) return false;
 
         return leftIsWhole && !leftIsLiteral && !rightIsReal || rightIsWhole && !rightIsLiteral && !leftIsReal;
     }
@@ -224,8 +251,8 @@ public static class Failures
     /// <summary>Whether dividing gives a fraction rather than a whole number: JavaScript has one number type, and Python's / always does.</summary>
     public static bool DivisionGivesReal(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.JavaScript;
 
-    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python, JavaScript or PowerShell, whose int becomes a Double.</summary>
-    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell);
+    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python, JavaScript or PowerShell, whose int becomes a Double, nor in Rust, which stops.</summary>
+    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Rust);
 
     /// <summary>
     /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined and PowerShell $null rather
@@ -249,7 +276,7 @@ public static class Failures
     /// Whether an ordinary call can fail in a way that skips the code after it. Go has no exceptions - only a panic,
     /// which is not something ordinary code guards against - so a lock released after a call is not a warning.
     /// </summary>
-    public static bool CallsCanThrow(SourceLanguage language) => language is not SourceLanguage.Go;
+    public static bool CallsCanThrow(SourceLanguage language) => language is not (SourceLanguage.Go or SourceLanguage.Rust);
 
     /// <summary>
     /// Whether what a method was called on can itself be nothing. In Go it can, and <c>if c == nil</c> at the top of a

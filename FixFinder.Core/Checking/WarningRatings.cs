@@ -26,8 +26,8 @@ public static class WarningRatings
         new(new Regex("^"), names, new WarningRating(kind, severity, confidence), "ocaml");
 
     /// <summary>rustc's warnings, by the names of its lints: unused_variables, unconditional_recursion.</summary>
-    private static Rule RustNames(string[] names, FindingKind kind, Severity severity, Confidence confidence) =>
-        new(new Regex("^"), names, new WarningRating(kind, severity, confidence), "rust");
+    private static Rule RustNames(string[] names, FindingKind kind, Severity severity, Confidence confidence, string? samePattern = null) =>
+        new(new Regex("^"), names, new WarningRating(kind, severity, confidence, samePattern), "rust");
 
     /// <summary>Ruby's warnings, by their words: "found `= literal' in conditional, should be ==".</summary>
     private static Rule RubyWords(string message, FindingKind kind, Severity severity, Confidence confidence, string? samePattern = null) =>
@@ -58,11 +58,14 @@ public static class WarningRatings
 
         // A function that cannot return without calling itself overflows the stack; code after a return never runs; a
         // Result or a changed copy thrown away changes nothing; a value stored and never read was meant for something.
-        RustNames(["unconditional_recursion"], FindingKind.Logic, Severity.Warning, Confidence.Certain),
-        RustNames(["unreachable_code", "unreachable_patterns", "unused_comparisons"], FindingKind.Logic, Severity.Warning, Confidence.Certain),
-        RustNames(["unused_must_use", "unused_assignments"], FindingKind.Logic, Severity.Warning, Confidence.Likely),
+        RustNames(["unconditional_recursion"], FindingKind.Logic, Severity.Warning, Confidence.Certain, "analysis-recursion-never-ends"),
+        RustNames(["unused_comparisons"], FindingKind.Logic, Severity.Warning, Confidence.Certain, FindingFactory.TestDecidesNothing),
+        RustNames(["unreachable_code", "unreachable_patterns"], FindingKind.Logic, Severity.Warning, Confidence.Certain),
+        RustNames(["unused_assignments"], FindingKind.Logic, Severity.Warning, Confidence.Likely, FindingFactory.ValueNeverRead),
+        RustNames(["unused_must_use"], FindingKind.Logic, Severity.Warning, Confidence.Likely),
+        RustNames(["unused_variables"], FindingKind.Style, Severity.Suggestion, Confidence.Certain, FindingFactory.ValueNeverRead),
         RustNames(
-            ["unused_variables", "unused_mut", "dead_code", "unused_imports", "unused_parens", "non_snake_case", "non_camel_case_types",
+            ["unused_mut", "dead_code", "unused_imports", "unused_parens", "non_snake_case", "non_camel_case_types",
              "non_upper_case_globals", "while_true"],
             FindingKind.Style, Severity.Suggestion, Confidence.Certain),
 

@@ -69,6 +69,8 @@ public static class ConceptMap
         new(Concepts.UnclosedPair) { ExceptionTypes = ["compile error"], Message = Words(@"^mismatched closing delimiter|^unclosed delimiter|^this file contains an unclosed delimiter") },
         RustPanic(Concepts.DivisionByZero, @"^attempt to divide by zero|^attempt to calculate the remainder with a divisor of zero"),
         RustPanic(Concepts.PositionOutOfRange, @"^index out of bounds|^removal index|^insertion index"),
+        new(Concepts.DivisionByZero) { Codes = ["unconditional_panic"], Message = Words(@": attempt to (?:divide|calculate the remainder)") },
+        new(Concepts.PositionOutOfRange) { Codes = ["unconditional_panic"], Message = Words(@": index out of bounds") },
         RustPanic(Concepts.NothingThere, @"Option::unwrap\(\)` on a `None` value"),
         RustPanic(Concepts.TextToNumber, @"Parse(?:Int|Float)Error"),
         RustPanic(Concepts.MissingKey, @"^no entry found for key"),

@@ -112,6 +112,9 @@ public sealed class CallTargets(IrProgram program)
 
                     SourceLanguage.C or SourceLanguage.Cpp => Native(name, arguments, caller),
 
+                    // A Rust function called by its name alone is one of no type's own, whichever file and module it is in.
+                    SourceLanguage.Rust => Single(_topLevel[name].Where(function => function.Parameters.Count == arguments)) is { } free ? new CallTarget(free, false) : null,
+
                     // PowerShell looks for a function in every scope open at the time, so one written anywhere may be meant.
                     SourceLanguage.PowerShell => Single(_byFullName[name]) is { Owner: null } only ? new CallTarget(only, false) : null,
                     _ => ClassOf(caller) is { } within ? Method(within, name, arguments, bound: false) : null,

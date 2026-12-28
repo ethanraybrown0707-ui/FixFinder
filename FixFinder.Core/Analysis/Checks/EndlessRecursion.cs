@@ -184,6 +184,7 @@ internal static class EndlessRecursion
         SourceLanguage.CSharp => ".NET ends the whole program with Stack overflow.",
         SourceLanguage.JavaScript => "Node.js stops it with RangeError: Maximum call stack size exceeded",
         SourceLanguage.Go => "Go stops it with fatal error: stack overflow",
+        SourceLanguage.Rust => "Rust ends the whole program, saying that the thread \"has overflowed its stack\"",
         SourceLanguage.PowerShell => "PowerShell stops it with the error \"The script failed due to call depth overflow.\"",
         _ => null,
     };

@@ -190,6 +190,10 @@ public sealed partial class SymbolicExecutor
         /// <summary>The number each typed text was read as, so reading the same text twice gives the same number.</summary>
         public ImmutableDictionary<(int, bool), LinearTerm> Parsed = ImmutableDictionary<(int, bool), LinearTerm>.Empty;
         public ImmutableDictionary<string, LinearTerm> Truths = ImmutableDictionary<string, LinearTerm>.Empty;
+
+        /// <summary>The tests of Rust's the path went one way at without following them, each by what it asks, and what the first was asked of.</summary>
+        public ImmutableDictionary<string, LinearTerm> Asked = ImmutableDictionary<string, LinearTerm>.Empty;
+        public string? AskedOf;
         public bool Approximated;
 
         /// <summary>
@@ -759,7 +763,8 @@ public sealed partial class SymbolicExecutor
         $"|{string.Join("&", path.Constraints.Select(c => c.ToString()).Order(StringComparer.Ordinal))}" +
         $"|{string.Join(",", path.Taken.OrderBy(p => p.Key, StringComparer.Ordinal))}|{string.Join(",", path.Visits.OrderBy(p => p.Key))}" +
         $"|{string.Join(",", path.Limits.OrderBy(p => p.Key))}|{string.Join(",", path.Facts)}|{path.Approximated}|{path.Unfollowed.IsEmpty}" +
-        $"|{string.Join(",", path.Truths.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}";
+        $"|{string.Join(",", path.Truths.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}" +
+        $"|{string.Join(",", path.Asked.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}";
 
     private static string Render(SymbolicValue value) => value switch
     {

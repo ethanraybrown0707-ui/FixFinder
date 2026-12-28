@@ -136,6 +136,18 @@ public static partial class FindingFactory
 
             // The errors Windows PowerShell 5.1 prints for what the analyses find.
             (_, var said, ".ps1" or ".psm1") => PowerShellFamily(said),
+
+            // The panics rustc 1.98.1's programs were seen to stop with. A position past the end is found by a check of its own too.
+            ("panic", "attempt to divide by zero" or "attempt to calculate the remainder with a divisor of zero", ".rs") => "analysis-division-by-zero",
+            ("panic", "attempt to subtract with overflow", ".rs") => Analysis.Checks.Failures.BelowZero,
+            ("panic", "called `Option::unwrap()` on a `None` value", ".rs") => "analysis-null-used",
+            ("panic", var said, ".rs") when said.StartsWith("index out of bounds", StringComparison.Ordinal) => "logic-rust-range-to-length",
+
+            // rustc 1.98.1 refuses to build a line it works out would always panic, naming the panic.
+            ("compile error", var said, ".rs") when said.StartsWith("this operation will panic at runtime: attempt to ", StringComparison.Ordinal) => "analysis-division-by-zero",
+            ("compile error", var said, ".rs") when said.StartsWith("this operation will panic at runtime: index out of bounds", StringComparison.Ordinal) => "logic-rust-range-to-length",
+            ("compile error", var said, ".rs") when said.StartsWith("this arithmetic operation will overflow", StringComparison.Ordinal) && said.Contains(" - ", StringComparison.Ordinal) =>
+                Analysis.Checks.Failures.BelowZero,
             var (type, _, _) => CrashExplainedBy.GetValueOrDefault(type ?? ""),
         };
 
@@ -170,6 +182,7 @@ public static partial class FindingFactory
         ("analysis-text-built-in-loop", ".java" or ".cs") => "logic-string-built-in-loop",
         ("analysis-loop-never-ends", ".py" or ".pyw") => "logic-python-loop-never-advances",
         (_, ".ps1" or ".psm1") => PowerShellPatternFor.GetValueOrDefault(checkId),
+        (_, ".rs") => RustPatternFor.GetValueOrDefault(checkId),
         ("analysis-loop-never-ends", ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".cs" or ".js" or ".mjs" or ".cjs") => "logic-loop-never-advances",
         _ => null,
     };
@@ -187,6 +200,30 @@ public static partial class FindingFactory
         ["analysis-never-true"] = "logic-powershell-comparisons-of-one-number",
         ["analysis-always-true"] = "logic-powershell-comparisons-of-one-number",
     };
+
+    /// <summary>
+    /// The pattern check that finds in a Rust program what an analysis also does, on the same line. Two find a test that decides
+    /// nothing - an else if that can never run, and two comparisons of one number - so those two are one family here.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> RustPatternFor = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["analysis-index-out-of-range"] = "logic-rust-range-to-length",
+        ["analysis-loop-never-runs"] = "logic-rust-loop-never-runs",
+        ["analysis-loop-never-ends"] = "logic-rust-loop-never-advances",
+        ["analysis-loop-can-get-stuck"] = "logic-rust-halving-never-stops",
+        ["analysis-flag-never-set"] = "logic-rust-flag-never-set",
+        ["analysis-count-out-of-step"] = "logic-rust-count-out-of-step",
+        ["analysis-never-true"] = TestDecidesNothing,
+        ["analysis-always-true"] = TestDecidesNothing,
+        ["logic-rust-branch-never-reached"] = TestDecidesNothing,
+        ["analysis-overwritten-before-read"] = ValueNeverRead,
+        ["analysis-parameter-change-lost"] = ValueNeverRead,
+    };
+
+    internal const string TestDecidesNothing = "logic-rust-comparisons-of-one-number";
+
+    /// <summary>rustc warns of a value nothing reads on the line that gives it, whether another replaces it or the function ends.</summary>
+    internal const string ValueNeverRead = "analysis-value-never-read";
 
     [GeneratedRegex(@"^Cannot (?:read|set) properties of (?:undefined|null)\b")]
     private static partial Regex ReadOfNothing();
@@ -273,7 +310,7 @@ public static partial class FindingFactory
             Fix = fix,
             Change = fix is not null ? CodeChange.From(fix, source) : null,
             CameFrom = FixOrigin.OwnRule(fix?.RuleId),
-            Family = finding.PatternId,
+            Family = RustPatternFor.GetValueOrDefault(finding.PatternId) ?? finding.PatternId,
         };
     }
 

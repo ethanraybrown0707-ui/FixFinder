@@ -33,6 +33,9 @@ public static class IrText
         return expression;
     }
 
+    /// <summary>The text an expression was given to be shown as, or null where it was given none.</summary>
+    internal static string? Kept(Expr expression) => _anyOwnText && OwnText.TryGetValue(expression, out var text) ? text : null;
+
     public static string Of(Expr expression) => Write(expression, nested: false, written: false);
 
     /// <summary>

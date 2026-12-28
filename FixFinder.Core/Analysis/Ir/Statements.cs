@@ -12,7 +12,11 @@ public sealed record Evaluate(SourceSpan Span, Expr Value) : Stmt(Span)
     public bool NeverReturns { get; init; }
 }
 
-public sealed record Assign(SourceSpan Span, Expr Target, Expr Value, BinaryOperator? Compound = null) : Stmt(Span);
+public sealed record Assign(SourceSpan Span, Expr Target, Expr Value, BinaryOperator? Compound = null) : Stmt(Span)
+{
+    /// <summary>For Rust's <c>left -= 1</c>: see <see cref="Binary.HasToFit"/>.</summary>
+    public IrType? HasToFit { get; init; }
+}
 
 public sealed record Declare(SourceSpan Span, string Variable, IrType Type, Expr? Initial) : Stmt(Span)
 {
@@ -50,7 +54,11 @@ public enum Lifetime
     Borrowed,
 }
 
-public sealed record If(SourceSpan Span, Expr Condition, IReadOnlyList<Stmt> Then, IReadOnlyList<Stmt> Else) : Stmt(Span);
+public sealed record If(SourceSpan Span, Expr Condition, IReadOnlyList<Stmt> Then, IReadOnlyList<Stmt> Else) : Stmt(Span)
+{
+    /// <summary>Whether this is one arm of a match, which has to have an arm for every value: that the last of them always holds is no mistake.</summary>
+    public bool TestsACase { get; init; }
+}
 
 public sealed record While(SourceSpan Span, Expr Condition, IReadOnlyList<Stmt> Body, IReadOnlyList<Stmt> Else, bool TestsFirst = true)
     : Stmt(Span);

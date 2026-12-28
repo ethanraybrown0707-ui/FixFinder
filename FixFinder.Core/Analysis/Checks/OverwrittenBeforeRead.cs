@@ -106,9 +106,9 @@ internal static partial class OverwrittenBeforeRead
 
             // A parameter is given its value by the caller; when every way through the function gives it another before
             // anything reads it, whatever the caller passes is never used. Where nothing reads the other value either, that is said
-            // instead, with how to give it to the caller.
+            // instead, with how to give it to the caller. rustc says it of every parameter, on the line that names it.
             var (neverUsed, lost) = (new List<AnalysisFinding>(), new HashSet<SourceSpan>());
-            foreach (var parameter in parameters)
+            foreach (var parameter in program.Language == SourceLanguage.Rust ? [] : parameters)
             {
                 if (liveIn[graph.Entry].Contains(parameter.Name) || FirstGivenOnEveryWay(graph, parameter.Name) is not { } replaced) continue;
 

@@ -129,6 +129,51 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
         """,
     ];
 
+    private static readonly string[] Rust =
+    [
+        """
+        use std::collections::HashMap;
+        const LEAST: usize = 3;
+        #[derive(Debug, Clone)]
+        struct Student<'a> { name: &'a str, marks: Vec<i32> }
+        impl<'a> Student<'a> {
+            fn best(&self) -> Option<i32> { self.marks.iter().copied().max() }
+            fn last(&self) -> i32 { self.marks[self.marks.len() - 1] }
+        }
+        fn counts(words: &[String]) -> HashMap<&str, usize> {
+            let mut seen = HashMap::new();
+            for (i, word) in words.iter().enumerate() {
+                if i < LEAST { *seen.entry(word.as_str()).or_insert(0) += 1; }
+            }
+            seen
+        }
+        fn main() {
+            let ana = Student { name: r#"An"a"#, marks: vec![70, 80] };
+            println!("{} {:?} {}", ana.name, ana.best(), ana.last() as f64 / 2.0);
+        }
+        """,
+        """
+        enum Shape { Circle(f64), Oblong { wide: f64, high: f64 }, Nothing }
+        fn area(shape: &Shape) -> f64 {
+            match shape {
+                Shape::Circle(r) if *r > 0.0 => 3.14 * r.powi(2),
+                Shape::Oblong { wide, high } => wide * high,
+                Shape::Circle(_) | Shape::Nothing => 0.0,
+            }
+        }
+        fn halve(mut left: u64) -> Result<u32, String> {
+            let mut rounds = 0u32;
+            let ended = 'out: loop {
+                while left > 1 { left /= 2; rounds += 1; if rounds > 0xFF { break 'out false; } }
+                break true;
+            };
+            let Some(first) = Some(rounds) else { return Err(format!("{left}")); };
+            let add = |a: u32| -> u32 { a + first };
+            if let (true, 1..=9) = (ended, add(1)) { Ok(first) } else { Err("no".to_string())? }
+        }
+        """,
+    ];
+
     /// <summary>One of five kinds of damage, done to a program at a place the seed picks.</summary>
     private static (string Source, string What) Mangle(string source, Random random)
     {
@@ -286,6 +331,12 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
     public async Task TheJavaScriptReaderSurvivesAnythingItIsGiven()
     {
         Report(await AttackAsync(JavaScript, ".js", files => JavaScriptFrontend.ReadAsync(files), seed: 20260925));
+    }
+
+    [Fact]
+    public async Task TheRustReaderSurvivesAnythingItIsGiven()
+    {
+        Report(await AttackAsync(Rust, ".rs", files => RustFrontend.ReadAsync(files), seed: 2015));
     }
 
     [Fact]

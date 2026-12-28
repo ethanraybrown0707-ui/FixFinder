@@ -3201,8 +3201,18 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.PowerShellConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, powerShell, stop);
             }
 
+            // A Rust function is called from a main written at the end of a copy of its file, where all it can come to run stays in the program.
+            if (!_codeOnly && program.Language == SourceLanguage.Rust && findings.Any(Analysis.Dynamic.RustConfirmation.Runnable) && RustToolchains.Usual is { } rustc)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
+                var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.RustConfirmation.Runnable);
+                findings = await Analysis.Dynamic.RustConfirmation.ConfirmAsync(findings, program, rustc, cancellationToken, runFirst, mostRuns);
+                var confirmedIn = program;
+                lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.RustConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, rustc, stop);
+            }
+
             // What those runs made certain, kept for the fix engine to make the same calls again with each fix.
-            if (program.Language is SourceLanguage.Java or SourceLanguage.Go or SourceLanguage.JavaScript or SourceLanguage.PowerShell)
+            if (program.Language is SourceLanguage.Java or SourceLanguage.Go or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Rust)
             {
                 var certainByRunning = findings.Where(found => found.Confidence == Confidence.Certain && found.Confirmation?.StartsWith("Running ", StringComparison.Ordinal) == true).ToList();
                 lock (_gate) _confirmedByRunning = certainByRunning;
@@ -3325,6 +3335,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ".c" or ".h" => SourceLanguage.C,
         ".cpp" or ".cc" or ".cxx" or ".hpp" or ".hh" => SourceLanguage.Cpp,
         ".ps1" or ".psm1" => SourceLanguage.PowerShell,
+        ".rs" => SourceLanguage.Rust,
         _ => null,
     };
 
@@ -3355,6 +3366,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (AllReadAs(SourceLanguage.C, SourceLanguage.Cpp)) return CFrontend.ReadAsync(files, cancellationToken);
 
         if (AllReadAs(SourceLanguage.PowerShell)) return PowerShellFrontend.FindPowerShell() is { } powerShell ? PowerShellFrontend.ReadAsync(files, powerShell, cancellationToken) : null;
+
+        if (AllReadAs(SourceLanguage.Rust)) return RustFrontend.ReadAsync(files, cancellationToken);
 
         return null;
     }
@@ -3453,10 +3466,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         lock (_gate)
         {
             var twin = _findings.FirstOrDefault(kept => IsTwin(kept, finding));
-            if (twin is not null)
+            while (twin is not null)
             {
                 _findings.Remove(twin);
                 finding = JoinedWithTwin(finding, twin);
+                twin = _findings.FirstOrDefault(kept => IsTwinOfJoined(kept, finding));
             }
 
             _findings.Add(SaidWithAwaitedRootCause(finding));
@@ -3483,10 +3497,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             foreach (var arrived in findings)
             {
                 var finding = arrived;
-                if (kept.FirstTwinOf(finding, IsTwin) is { } twin)
+                var twin = kept.FirstTwinOf(finding, IsTwin);
+                while (twin is not null)
                 {
                     kept.Remove(twin);
                     finding = JoinedWithTwin(finding, twin);
+                    twin = kept.FirstTwinOf(finding, IsTwinOfJoined);
                 }
 
                 kept.Add(SaidWithAwaitedRootCause(finding));
@@ -3532,17 +3548,32 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         (SameFamily(kept, arriving) || SameFix(kept, arriving) || SameRefusal(kept, arriving) || RefusedBy(kept, arriving) || RefusedBy(arriving, kept) ||
          CrashedThrough(kept, arriving) || CrashedThrough(arriving, kept));
 
+    /// <summary>
+    /// Whether a finding kept is the same mistake as two just joined, which can link two that were apart: a loop one step too long
+    /// is found on its own line, and the read past the end on the next, until the crash of that read brings the loop's change. Only
+    /// the line or the change is looked at, as each call a crash went through can be a mistake of its own.
+    /// </summary>
+    internal static bool IsTwinOfJoined(Finding kept, Finding joined) =>
+        string.Equals(kept.File, joined.File, StringComparison.OrdinalIgnoreCase) && (SameFamily(kept, joined) || SameFix(kept, joined));
+
     /// <summary>One finding of a mistake found twice: the better of the two, with what only the other knows, and the surer certainty.</summary>
     private static Finding JoinedWithTwin(Finding arriving, Finding twin)
     {
         // A call that breaks a contract is where the mistake is, so it is kept, with the crash its check raised.
         var better = RefusedBy(arriving, twin) || Explains(arriving, twin) ? arriving
             : RefusedBy(twin, arriving) || Explains(twin, arriving) ? twin
+            : IsRefusedByTheCompiler(arriving) != IsRefusedByTheCompiler(twin) ? (IsRefusedByTheCompiler(arriving) ? arriving : twin)
             : Outranks(arriving, twin) ? arriving : twin;
         var other = ReferenceEquals(better, arriving) ? twin : arriving;
         var surest = (Confidence)Math.Min((int)arriving.Confidence, (int)twin.Confidence);
         return Joined(better, other) with { Confidence = surest };
     }
+
+    /// <summary>
+    /// Whether a finding is that the compiler would not build the program. rustc refuses a division it works out to be by zero, and
+    /// that nothing was built is what comes first of a mistake an analysis found too.
+    /// </summary>
+    private static bool IsRefusedByTheCompiler(Finding finding) => finding is { Kind: FindingKind.Syntax, Error: not null };
 
     /// <summary>The finding said with the root cause waiting for it, when it is the one that was awaited. Called holding the gate.</summary>
     private Finding SaidWithAwaitedRootCause(Finding finding)
@@ -3980,7 +4011,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// or which input empties the list. A crash with a change the analysis lacks is kept instead, as the change ranks first.
     /// </summary>
     private static bool Explains(Finding found, Finding crash) =>
-        found.Error is null && crash.Error is not null && found.RuleId.StartsWith("analysis-", StringComparison.Ordinal) &&
+        found.Error is null && crash is { Error: not null, Kind: not FindingKind.Syntax } && found.RuleId.StartsWith("analysis-", StringComparison.Ordinal) &&
         (found.Fix is not null || crash.Fix is null) && (SameFamily(found, crash) || CrashedThrough(found, crash));
 
     /// <summary>
@@ -4001,9 +4032,17 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static bool RefusedBy(Finding call, Finding crash) =>
         call.RuleId == "analysis-contract-broken" && call.Line is { } line &&
         crash.Error is { ShortExceptionType: { Length: > 0 } raised } error &&
-        (call.Found ?? "").Contains($"it raises {raised}", StringComparison.Ordinal) &&
+        SaysItIsRefused(call.Found ?? "", raised, crash.Line) &&
         error.Frames.Any(frame => frame.Line == line && frame.File is { } file &&
                                   string.Equals(Path.GetFileName(file), Path.GetFileName(call.File), StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Whether what a broken contract says is that its check raises this error. Every error of a Rust program's is a panic, so one
+    /// there is the check's only when it came from the line the check is on.
+    /// </summary>
+    private static bool SaysItIsRefused(string said, string raised, int? crashedOn) => raised == RustForms.Panic
+        ? said.Contains($"it panics (line {crashedOn})", StringComparison.Ordinal) || said.Contains($"it panics (line {crashedOn} of ", StringComparison.Ordinal)
+        : said.Contains($"it raises {raised}", StringComparison.Ordinal);
 
     /// <summary>
     /// Whether two findings are one line the language's own parser refused, in the same words: reading a file in parts, it says

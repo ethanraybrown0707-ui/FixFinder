@@ -841,11 +841,13 @@ public static partial class AbstractChecks
             IReadOnlyList<string>? raises = null) =>
             findings.Add(new AnalysisFinding(id, span, message, severity, confidence, kind, FoundBy) { Raises = raises });
 
-        private string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
+        private string Quote(Expr expression) =>
+            IsRust && IrText.Kept(expression) is { } kept ? kept : source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
         /// <param name="asCallee">Whether this is what a call runs, which some languages allow on nothing.</param>
         private void Inspect(Expr expression, AbstractState state, bool asCallee = false)
         {
+            if (IsRust) CheckRust(expression, state);
             switch (expression)
             {
                 case Binary { Operator: BinaryOperator.And } both:
@@ -1118,14 +1120,14 @@ public static partial class AbstractChecks
             if (!IsPython && !integersOnly) return;
 
             var range = divisor.Number;
-            var failure = Failures.DividingByZero(evaluator.Language);
+            var failure = Failures.DividingByZero(evaluator.Language, forWhatIsLeft: binary.Operator == BinaryOperator.Modulo);
 
             if (range.IsExact && range.Low == 0)
             {
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` is always 0 here, so `{Quote(binary)}` fails with {failure}", Severity.Error, Confidence.Certain);
             }
-            else if (range.Contains(0) && !range.IsTop && (range.Low == 0 || range.High == 0) && binary.Right is not Literal && Followable(binary.Right) && !CountsWhatIsWalked(binary))
+            else if (range.Contains(0) && !range.IsTop && (range.Low == 0 || range.High == 0 || IsRust && MadeFromWhatStartsAtZero(binary.Right, state)) && binary.Right is not Literal && Followable(binary.Right) && !CountsWhatIsWalked(binary))
             {
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` can still be 0 here, so `{Quote(binary)}` can fail with {failure}", Severity.Error, Confidence.Possible);
@@ -1179,6 +1181,7 @@ public static partial class AbstractChecks
             Call { Callee: Member { Target: Name sized, MemberName: "length" or "size" or "Count" }, Arguments.Count: 0 } => IsOwnCollection(sized.Identifier),
             Unary unary => Followable(unary.Operand),
             Binary binary => Followable(binary.Left) && Followable(binary.Right),
+            Cast { Value: var made } when IsRust => Followable(made),
             _ => false,
         };
 
@@ -1500,8 +1503,8 @@ public static partial class AbstractChecks
                 }
 
                 Report("analysis-contract-broken", call.Span,
-                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it {(IsPowerShell ? "throws" : "raises")} {Failures.Thrown(evaluator.Language, precondition.Raises)} ({Places.Line(precondition.Span, call.Span)})",
-                    Severity.Error, Confidence.Certain, raises: [precondition.Raises]);
+                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it {(IsRust ? "panics" : $"{(IsPowerShell ? "throws" : "raises")} {Failures.Thrown(evaluator.Language, precondition.Raises)}")} ({Places.Line(precondition.Span, call.Span)})",
+                    Severity.Error, Confidence.Certain, raises: [IsRust ? RustForms.Panic : precondition.Raises]);
                 return;
             }
         }

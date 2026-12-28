@@ -21,8 +21,10 @@ namespace FixFinder.Core.Analysis.Checks;
 /// Only what the code plainly shows is used: linear arithmetic over whole numbers, lengths nothing in the loop changes,
 /// and loop bodies that call nothing able to change things out of sight. Anything else, and the loop is left alone.
 /// </remarks>
-internal sealed class LoopReasoning(IrFunction function, SourceLanguage language, Action<AnalysisFinding> report)
+internal sealed class LoopReasoning(IrFunction written, SourceLanguage language, Action<AnalysisFinding> report)
 {
+    private readonly IrFunction function = Plainly(written);
+
     public const string StuckRule = "analysis-loop-can-get-stuck";
 
     /// <summary>How many ways through a loop body are followed; a body with more is left alone.</summary>
@@ -32,7 +34,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
     private static readonly HashSet<string> HarmlessCalls = new(StringComparer.Ordinal)
     {
         "print", "len", "str", "repr", "int", "float", "abs", "min", "max", "sum", "sorted", "list", "tuple", "format", "round",
-        "println", "WriteLine", "Write", "printf", "puts", "size", "length", "get", "charAt",
+        "println", "WriteLine", "Write", "printf", "puts", "size", "length", "get", "charAt", "floor", "Floor", "trunc", "Truncate",
     };
 
     private readonly ConstraintSolver _solver = new();
@@ -86,6 +88,69 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
 
         public LinearTerm Fresh(string what) => Of($"{what} #{_shown.Count}", what);
 
+        /// <summary>
+        /// A value the code works out in a way that is not followed. The loop does not choose it - a % b is never b - so no
+        /// state that rests on its being one number or another is known to come about.
+        /// </summary>
+        public LinearTerm NotFollowed(string what)
+        {
+            var value = Fresh(what);
+            _notFollowed.Add(value.Symbols.Single());
+            return value;
+        }
+
+        public int CountNotFollowed => _notFollowed.Count;
+
+        public void IsNotFollowed(string name) => _notFollowed.Add(Of(name).Symbols.Single());
+
+        public LinearTerm? IfKnown(string name) => NumberOf(name) is { } number ? LinearTerm.Symbol(number) : null;
+
+        public string? NameOf(int symbol) => _numbers.FirstOrDefault(pair => pair.Value == symbol && pair.Key == _shown[symbol]).Key;
+
+        public bool RestsOnWhatIsNotFollowed(LinearTerm term) => term.Symbols.Any(_notFollowed.Contains);
+
+        /// <summary>
+        /// Whether what is not followed settles a test: <c>step &gt; 0</c>, where step is what a call gave. What a list holds can
+        /// be anything, so a test of that can come out either way whatever it is compared with.
+        /// </summary>
+        public bool IsSettledByWhatIsNotFollowed(Constraint test) => test.Term.Symbols.Any(_notFollowed.Contains) && !test.Term.Symbols.Any(_held.Contains);
+
+        /// <summary>What a list holds at a place, which is one value for as long as the place is the same.</summary>
+        public LinearTerm Held(string list, LinearTerm place, string shown)
+        {
+            var held = Of($"what {list} holds at {string.Join(" ", place.Coefficients.OrderBy(part => part.Key).Select(part => $"{part.Value}*{part.Key}"))} {place.Constant}", shown);
+            _held.Add(held.Symbols.Single());
+            if (place.Symbols.Any()) IsWorkedOutFrom(held, place);
+            return held;
+        }
+
+        private readonly HashSet<int> _held = [];
+        private readonly HashSet<int> _notFollowed = [];
+        private readonly Dictionary<int, IReadOnlyList<int>> _workedOutFrom = [];
+
+        /// <summary>Keeps what a quantity of its own was worked out from: the middle, from where the search starts and ends.</summary>
+        public void IsWorkedOutFrom(LinearTerm made, LinearTerm source) => _workedOutFrom[made.Symbols.Single()] = [.. source.Symbols];
+
+        /// <summary>Every quantity a term rests on, through each it was worked out from.</summary>
+        public IEnumerable<int> RestsOn(LinearTerm term)
+        {
+            var reached = new HashSet<int>();
+            var waiting = new Stack<int>(term.Symbols);
+            while (waiting.TryPop(out var symbol))
+            {
+                if (!reached.Add(symbol) || !_workedOutFrom.TryGetValue(symbol, out var sources)) continue;
+                foreach (var source in sources) waiting.Push(source);
+            }
+
+            return reached;
+        }
+
+        /// <summary>
+        /// What is true of only some of the states a loop can be in, though of enough to look for one it stays in: that a half
+        /// PowerShell rounds came out even, which is the way it rounds one exactly between two.
+        /// </summary>
+        public List<Constraint> OfTheStatesLookedAt { get; } = [];
+
         public string ShownAs(int number) => _shown[number];
 
         public int? NumberOf(string key) => _numbers.TryGetValue(key, out var number) ? number : null;
@@ -121,16 +186,23 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 if (a.IsConstant) return b * a.Constant;
                 return b.IsConstant ? a * b.Constant : null;
 
-            case Binary { Operator: BinaryOperator.FloorDivide or BinaryOperator.Divide, Right: Literal { Kind: LiteralKind.Integer, Value: var divisor } } halved
-                when Convert.ToInt64(divisor) > 0 && (halved.Operator == BinaryOperator.FloorDivide || !IsPython):
-                if (Linear(halved.Left, values, quantities) is not { } dividend) return null;
-                var by = new Rational(Convert.ToInt64(divisor), 1);
-                var quotient = quantities.Fresh($"({IrText.AsWritten(halved)})");
-                quantities.Facts.Add(Constraint.AtMost(quotient * by, dividend));
-                quantities.Facts.Add(Constraint.AtMost(dividend, quotient * by + LinearTerm.Of(by - Rational.One)));
-                // Java, C and C# round towards zero, which is flooring only for what is not negative.
-                if (!IsPython) quantities.Facts.Add(Constraint.AtLeast(dividend, LinearTerm.Of(0)));
-                return quotient;
+            case Binary { Operator: BinaryOperator.FloorDivide or BinaryOperator.Divide } halved
+                when halved.Operator == BinaryOperator.FloorDivide || DividesWholeNumbers && !IsDecimal(halved.Left, _decimals):
+                return Shared(halved, Rounding.Down);
+
+            // int((low + high) / 2) and Math.floor(...) cut the fraction off; PowerShell's [int] goes to the nearest whole number.
+            case var rounded when Rounded(rounded) is var (whole, _) && DividedBy(whole) is null:
+                return IsDecimal(whole, _decimals) ? null : Linear(whole, values, quantities);
+
+            case var rounded when Rounded(rounded) is var (shared, how):
+                return Shared((Binary)shared, how);
+
+            case Cast { Value: var asDecimal } made when IsDecimal(made, _decimals):
+                return Linear(asDecimal, values, quantities);
+
+            case Binary { Operator: BinaryOperator.ShiftLeft, Right: Literal { Kind: LiteralKind.Integer, Value: var doublings } } doubled
+                when Convert.ToInt64(doublings) is >= 0 and <= 30:
+                return Linear(doubled.Left, values, quantities) is { } once ? once * new Rational(1L << (int)Convert.ToInt64(doublings), 1) : null;
 
             // A shift right by k halves k times, rounding down: (low + high) >>> 1, the midpoint that cannot overflow. The
             // readers write >> and >>> alike; >>> reads a negative as a large positive, so it floors only what is not negative.
@@ -139,6 +211,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 if (Linear(shifted.Left, values, quantities) is not { } shiftedValue) return null;
                 var halvedBy = new Rational(1L << (int)Convert.ToInt64(places), 1);
                 var shiftedQuotient = quantities.Fresh($"({IrText.AsWritten(shifted)})");
+                quantities.IsWorkedOutFrom(shiftedQuotient, shiftedValue);
                 quantities.Facts.Add(Constraint.AtMost(shiftedQuotient * halvedBy, shiftedValue));
                 quantities.Facts.Add(Constraint.AtMost(shiftedValue, shiftedQuotient * halvedBy + LinearTerm.Of(halvedBy - Rational.One)));
                 if (!IsPython) quantities.Facts.Add(Constraint.AtLeast(shiftedValue, LinearTerm.Of(0)));
@@ -147,7 +220,105 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             default:
                 return LengthOf(expression) is { } measured ? quantities.Of($"length of {measured}", IrText.AsWritten(expression)) : null;
         }
+
+        LinearTerm? Shared(Binary halved, Rounding how)
+        {
+            if (DividedBy(halved) is not { } divisor || Linear(halved.Left, values, quantities) is not { } dividend) return null;
+            var by = new Rational(divisor, 1);
+            var quotient = quantities.Fresh($"({IrText.AsWritten(halved)})");
+            quantities.IsWorkedOutFrom(quotient, dividend);
+
+            if (how == Rounding.ToNearest)
+            {
+                // Within a half either way; one exactly between two goes to the even one, so 0.5 is 0 and 1.5 is 2.
+                var twice = new Rational(2, 1);
+                quantities.Facts.Add(Constraint.AtMost(quotient * by * twice, dividend * twice + LinearTerm.Of(by)));
+                quantities.Facts.Add(Constraint.AtMost(dividend * twice, quotient * by * twice + LinearTerm.Of(by)));
+                quantities.OfTheStatesLookedAt.Add(Constraint.Same(quotient, quantities.Fresh("half of the rounded number") * twice));
+                return quotient;
+            }
+
+            quantities.Facts.Add(Constraint.AtMost(quotient * by, dividend));
+            quantities.Facts.Add(Constraint.AtMost(dividend, quotient * by + LinearTerm.Of(by - Rational.One)));
+            // Java, C and C# round towards zero, which is flooring only for what is not negative.
+            if (!IsPython || halved.Operator != BinaryOperator.FloorDivide) quantities.Facts.Add(Constraint.AtLeast(dividend, LinearTerm.Of(0)));
+            return quotient;
+        }
     }
+
+    /// <summary>
+    /// The function with each loop and each store in one form, whichever its language's reader gives: <c>low = middle;</c> as a
+    /// statement that stores, where C, C++ and JavaScript write a value that stores too, and <c>for low &lt; high { }</c> as the
+    /// while loop it is.
+    /// </summary>
+    private static IrFunction Plainly(IrFunction written) =>
+        IrWalk.Statements(written.Body).Any(statement => !ReferenceEquals(InOneForm(statement), statement)) ? new IrRewrite(expression => expression, InOneForm).Function(written) : written;
+
+    private static Stmt InOneForm(Stmt statement) => statement switch
+    {
+        Evaluate { Value: AssignValue { Target: Name } stored } => new Assign(stored.Span, stored.Target, stored.Value),
+        For { Setup: [], Step: [], Condition: { } holds } loop => new While(loop.Span, holds, loop.Body, []),
+        _ => statement,
+    };
+
+    private static bool StoresWithin(Expr expression) => expression is AssignValue || IrWalk.Children(expression).Any(StoresWithin);
+
+    private enum Rounding { Down, ToNearest }
+
+    /// <summary>Whether <c>/</c> gives a whole number for two whole numbers: 7 / 2 is 3.5 in Python, JavaScript and PowerShell.</summary>
+    private bool DividesWholeNumbers => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell);
+
+    /// <summary>The whole number above 0 a division is by, written out - 2, or 2.0 - or null.</summary>
+    private static long? DividedBy(Expr expression) => expression switch
+    {
+        Binary { Operator: BinaryOperator.Divide or BinaryOperator.FloorDivide, Right: Literal { Kind: LiteralKind.Integer, Value: var whole } } when Convert.ToInt64(whole) > 0 => Convert.ToInt64(whole),
+        Binary { Operator: BinaryOperator.Divide, Right: Literal { Kind: LiteralKind.Real, Value: double real } } when real is >= 1 and <= 1e6 && real == Math.Floor(real) => (long)real,
+        _ => null,
+    };
+
+    /// <summary>What is made a whole number, and how: the inside of int(...), Math.floor(...) and (int) (...), or null.</summary>
+    private (Expr Inner, Rounding How)? Rounded(Expr expression) => expression switch
+    {
+        Call { Callee: Member { Target: Name { Identifier: "Math" or "math" }, MemberName: "floor" or "Floor" or "trunc" or "Truncate" }, Arguments: [{ Value: var inner }] } => (inner, Rounding.Down),
+        Call { Callee: Name { Identifier: "int" }, Arguments: [{ Value: var inner }] } when IsPython => (inner, Rounding.Down),
+        Binary { Operator: BinaryOperator.BitOr, Left: var inner, Right: Literal { Kind: LiteralKind.Integer, Value: 0L } } when language == SourceLanguage.JavaScript => (inner, Rounding.Down),
+        Cast { Type.Name: "int" or "long" or "uint" or "ulong", Value: var inner } => (inner, IsPowerShell ? Rounding.ToNearest : Rounding.Down),
+        _ => null,
+    };
+
+    /// <summary>The function's variables declared to hold decimals, or first given one.</summary>
+    private readonly HashSet<string> _decimals = DecimalsOf(written);
+
+    private static HashSet<string> DecimalsOf(IrFunction function)
+    {
+        var decimals = function.Parameters.Where(parameter => IsDecimal(parameter.Type)).Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal);
+        foreach (var declared in IrWalk.Statements(function.Body).OfType<Declare>())
+            if (IsDecimal(declared.Type) || declared.Type.IsUnknown && declared.Initial is { } initial && IsDecimal(initial, decimals)) decimals.Add(declared.Variable);
+        return decimals;
+    }
+
+    /// <summary>The function's variables declared of a type with no numbers below 0: C#'s uint, Go's uint, C's size_t, Rust's usize.</summary>
+    private readonly HashSet<string> _neverBelowZero =
+    [
+        .. written.Parameters.Where(parameter => HasNoNumbersBelowZero(parameter.Type, language)).Select(parameter => parameter.Name),
+        .. IrWalk.Statements(written.Body).OfType<Declare>().Where(declared => HasNoNumbersBelowZero(declared.Type, language)).Select(declared => declared.Variable),
+    ];
+
+    private static bool HasNoNumbersBelowZero(IrType type, SourceLanguage language) =>
+        type.Name is "uint" or "ulong" or "ushort" or "UInt16" or "UInt32" or "UInt64" or "u8" or "u16" or "u32" or "u64" or "u128" or "usize" || type.Name == "byte" && language != SourceLanguage.Java;
+
+    private static bool IsDecimal(IrType type) => type.Name is "double" or "float" or "decimal" or "float64" or "float32" or "long double" or "Double" or "Float";
+
+    /// <summary>Whether a value is said to be a decimal, by a type it is given or by one it is worked out from.</summary>
+    private static bool IsDecimal(Expr expression, IReadOnlySet<string> decimals) => expression switch
+    {
+        Literal { Kind: LiteralKind.Real } => true,
+        Name { Identifier: var name } => decimals.Contains(name),
+        Cast { Type: var type } => IsDecimal(type),
+        Unary { Operand: var operand } => IsDecimal(operand, decimals),
+        Binary { Operator: BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply or BinaryOperator.Divide } worked => IsDecimal(worked.Left, decimals) || IsDecimal(worked.Right, decimals),
+        _ => false,
+    };
 
     /// <summary>The collection an expression measures: len(a), a.length, a.Length, a.size(), a.Count, a.length().</summary>
     private static string? LengthOf(Expr expression) => expression switch
@@ -518,6 +689,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
         SourceLanguage.Python => $"len({IrText.AsWritten(access.Collection)})",
         SourceLanguage.Java => access.ByMethod ? $"{IrText.AsWritten(access.Collection)}.size()" : $"{IrText.AsWritten(access.Collection)}.length",
         SourceLanguage.PowerShell => $"{IrText.AsWritten(access.Collection)}.Count",
+        SourceLanguage.Rust => $"{IrText.AsWritten(access.Collection)}.len()",
         _ => $"{IrText.AsWritten(access.Collection)}.Length",
     };
 
@@ -533,7 +705,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             (SourceLanguage.Java, true) => "an IndexOutOfBoundsException",
             (SourceLanguage.Java, false) => "an ArrayIndexOutOfBoundsException",
             (SourceLanguage.CSharp, _) => "an IndexOutOfRangeException",
-            (SourceLanguage.PowerShell, _) => Failures.OutsideTheList(SourceLanguage.PowerShell),
+            (SourceLanguage.PowerShell or SourceLanguage.Go or SourceLanguage.Rust, _) => Failures.OutsideTheList(language),
             _ => "undefined behaviour - reading memory outside the array",
         };
 
@@ -564,7 +736,14 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
     // While loops: inductive invariants, and a state one time round leaves unchanged.
 
     /// <summary>One way through a loop body: the conditions it takes, what each variable ends as, what it does, and whether it leaves the loop.</summary>
-    private sealed record Way(List<Constraint> Conditions, Dictionary<string, LinearTerm> Values, List<string> Taken, bool Leaves);
+    private sealed record Way(List<Constraint> Conditions, Dictionary<string, LinearTerm> Values, List<string> Taken, bool Leaves)
+    {
+        /// <summary>The variables the way's tests read, which have to be the same again for the same way to be taken again.</summary>
+        public IReadOnlySet<string> Tested { get; init; } = new HashSet<string>();
+
+        /// <summary>Whether a test of the way could not be written as one the solver settles, so whether anything takes the way is not known.</summary>
+        public bool HasATestNotRead { get; init; }
+    }
 
     /// <summary>
     /// A while loop that can come back round with nothing changed. Its body is followed one time round with every variable
@@ -581,12 +760,13 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             Declare { Variable: var declared } => new[] { declared },
             _ => [],
         }).Distinct(StringComparer.Ordinal).ToList();
-        var conditionNames = IrWalk.Names(loop.Condition).Distinct(StringComparer.Ordinal).ToList();
         var own = IrWalk.LocalNames(function, assigningDeclares: language.AssigningDeclares());
+        var conditionNames = IrWalk.Names(loop.Condition).Distinct(StringComparer.Ordinal).Where(name => name != "len" || own.Contains(name)).ToList();
 
         if (changed.Count == 0 || !conditionNames.Any(changed.Contains) || !conditionNames.All(n => own.Contains(n) || LengthsIn(loop.Condition).Contains(n))) return;
         if (IrWalk.Statements(loop.Body).Any(s => s is While or For or ForEach or Try or Switch)) return;
         if (IrWalk.Statements(loop.Body).SelectMany(IrWalk.Expressions).SelectMany(Effects.CallsIn).Any(c => !HarmlessCalls.Contains(c.CalleeName ?? ""))) return;
+        if (IrWalk.Statements(loop.Body).SelectMany(IrWalk.Expressions).Append(loop.Condition).Any(StoresWithin)) return;
 
         var quantities = new Quantities();
         var start = changed.Concat(conditionNames).Distinct(StringComparer.Ordinal).ToDictionary(n => n, n => quantities.Of(n), StringComparer.Ordinal);
@@ -595,19 +775,122 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
         if (Condition(loop.Condition, AtStart, quantities) is not { } holds) return;
         if (Ways(loop.Body, quantities, start) is not { Count: > 0 } ways) return;
 
-        var invariants = Invariants(loop, holds, ways, quantities, start, changed);
+        quantities.Facts.AddRange(start.Where(pair => _neverBelowZero.Contains(pair.Key)).Select(pair => Constraint.AtLeast(pair.Value, LinearTerm.Of(0))));
+        var entry = EntryValues(loop, quantities, changed);
+        LearnWhatIsNotFollowed(loop, changed, own, entry, quantities);
+        var invariants = Invariants(holds, ways, quantities, start, entry);
 
-        foreach (var way in ways.Where(w => !w.Leaves))
+        foreach (var way in ways.Where(w => w is { Leaves: false, HasATestNotRead: false }))
         {
+            if (Deciding(way).Any(name => !way.Values[name].Equals(start[name]) && quantities.RestsOnWhatIsNotFollowed(way.Values[name])) || way.Conditions.Any(quantities.IsSettledByWhatIsNotFollowed)) continue;
+
             var unchanged = changed.Select(name => Constraint.Same(way.Values[name], start[name])).ToList();
-            var stuck = new List<Constraint>([.. quantities.Facts, .. holds, .. invariants, .. way.Conditions, .. unchanged]);
+            var stuck = new List<Constraint>([.. quantities.Facts, .. quantities.OfTheStatesLookedAt, .. holds, .. invariants, .. way.Conditions, .. unchanged]);
 
             if (Solve(stuck) is not { IsSatisfiable: true, Model: { } model }) continue;
 
-            ReportStuck(loop, way, model, quantities, conditionNames.Where(changed.Contains).ToList(), invariants, quantities);
+            var moved = conditionNames.Where(changed.Contains).ToList();
+            var movedBy = moved.SelectMany(name => way.Values[name].Symbols).Select(quantities.NameOf).OfType<string>().Except(changed).Distinct(StringComparer.Ordinal).ToList();
+            ReportStuck(loop, way, model, quantities, moved, movedBy, invariants, quantities);
             return;
         }
+
+        // The variables that decide whether the loop goes round again the same way: those its condition and the way's tests read,
+        // and those they are worked out from.
+        HashSet<string> Deciding(Way way)
+        {
+            var bySymbol = start.ToDictionary(pair => pair.Value.Symbols.Single(), pair => pair.Key);
+            var deciding = conditionNames.Concat(way.Tested).Where(start.ContainsKey).ToHashSet(StringComparer.Ordinal);
+            for (var before = 0; before != deciding.Count;)
+            {
+                before = deciding.Count;
+                deciding.UnionWith(deciding.SelectMany(name => quantities.RestsOn(way.Values[name])).Select(symbol => bySymbol.GetValueOrDefault(symbol)).OfType<string>().ToList());
+            }
+
+            return deciding;
+        }
     }
+
+    /// <summary>
+    /// Which of the values a loop rests on are not known here, though they are not any number at all either. What a loop uses
+    /// and never changes is what it was given - a step that is always 5 is 5 in every state the loop can be in - and what it
+    /// does change starts as the code before it leaves it. A parameter nothing else changes, or what is typed in, can be
+    /// anything; so can how long a list is. Whatever a call gives, or several lines give between them, is one number not known.
+    /// </summary>
+    private void LearnWhatIsNotFollowed(While loop, IReadOnlyList<string> changed, IReadOnlySet<string> own, IReadOnlyDictionary<string, LinearTerm> entry, Quantities quantities)
+    {
+        var within = IrWalk.Statements(loop.Body).ToHashSet<Stmt>(ReferenceEqualityComparer.Instance);
+        var givenBefore = IrWalk.Statements(function.Body).Where(statement => !within.Contains(statement)).SelectMany(Given).ToLookup(each => each.Name, each => each.Value, StringComparer.Ordinal);
+        var names = own.Concat(IrWalk.Statements(loop.Body).SelectMany(IrWalk.Expressions).Append(loop.Condition).SelectMany(IrWalk.Names)).Distinct(StringComparer.Ordinal).ToList();
+        LinearTerm? NotChanged(string name) => changed.Contains(name) ? null : quantities.Of(name);
+
+        var learned = changed.ToHashSet(StringComparer.Ordinal);
+        for (var before = -1; before != learned.Count;)
+        {
+            before = learned.Count;
+            foreach (var name in names.Where(name => quantities.NumberOf(name) is not null && learned.Add(name)).ToList())
+            {
+                if (own.Contains(name) && CanBeAnything(name)) continue;
+                if (own.Contains(name) && !IsHandedOut(name) && givenBefore[name].ToList() is [{ } only] && Linear(only, NotChanged, quantities) is { } known)
+                    quantities.Facts.Add(Constraint.Same(quantities.Of(name), known));
+                else quantities.IsNotFollowed(name);
+            }
+        }
+
+        // A fact about what is not known tells nothing more of the one than of the other.
+        for (var before = -1; before != quantities.CountNotFollowed;)
+        {
+            before = quantities.CountNotFollowed;
+            foreach (var name in learned.Where(name => !changed.Contains(name) && own.Contains(name) && !CanBeAnything(name) && givenBefore[name].ToList() is [{ } only] &&
+                                                       Linear(only, NotChanged, quantities) is { } known && quantities.RestsOnWhatIsNotFollowed(known)).ToList()) quantities.IsNotFollowed(name);
+        }
+
+        foreach (var name in changed)
+            if (entry.TryGetValue(name, out var starts) ? quantities.RestsOnWhatIsNotFollowed(starts) : own.Contains(name) && !CanBeAnything(name)) quantities.IsNotFollowed(name);
+
+        bool IsHandedOut(string name) => function.AddressTaken.Contains(name) || function.Parameters.Any(parameter => parameter.Name == name && parameter.ByReference);
+
+        bool CanBeAnything(string name) => IsReadIn(name) || givenBefore[name].ToList() is var given && given.All(value => value is not null && IsTypedIn(value)) &&
+                                           (given.Count > 0 || function.Parameters.Any(parameter => parameter.Name == name) && !function.AddressTaken.Contains(name));
+    }
+
+    /// <summary>Whether C's scanf is what the variable's address is given to, and nothing else is: <c>scanf("%d", &amp;count)</c>.</summary>
+    private bool IsReadIn(string name)
+    {
+        if (!function.AddressTaken.Contains(name)) return false;
+        var everything = IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).ToList();
+        var given = everything.OfType<Call>().Where(call => call.CalleeName is "scanf" or "scanf_s").SelectMany(call => call.Arguments).Select(argument => argument.Value).Count(IsItsAddress);
+        return given > 0 && given == everything.Count(IsItsAddress);
+
+        bool IsItsAddress(Expr value) => value is Opaque { What: "address of", Parts: [Name { Identifier: var taken }] } && taken == name;
+    }
+
+    /// <summary>What a statement gives which variables, and the value where it is one written out: null for one changed some other way.</summary>
+    private static IEnumerable<(string Name, Expr? Value)> Given(Stmt statement)
+    {
+        var plainly = statement switch
+        {
+            Assign { Target: Name { Identifier: var target }, Compound: null, Value: var value } => [(target, value)],
+            Assign { Target: var target } => IrWalk.Names(target).Select(name => (name, (Expr?)null)),
+            Declare { Variable: var declared, Initial: { } initial } => [(declared, initial)],
+            ForEach { Target: var each } => IrWalk.Names(each).Select(name => (name, (Expr?)null)),
+            OpaqueStmt { MayAssign: var names } => names.Select(name => (name, (Expr?)null)),
+            Using { Variable: { } used } => IrWalk.Names(used).Select(name => (name, (Expr?)null)),
+            _ => (IEnumerable<(string, Expr?)>)[],
+        };
+
+        return plainly.Concat(IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<AssignValue>().SelectMany(stored => IrWalk.Names(stored.Target)).Select(name => (name, (Expr?)null)));
+    }
+
+    /// <summary>Whether a value is what someone types as the program runs, or a number made of it: <c>int(input())</c>.</summary>
+    private bool IsTypedIn(Expr value) => value switch
+    {
+        _ when Dynamic.InputsToTry.Asks(value, language) => true,
+        Opaque { What: var what } => what.StartsWith("typed ", StringComparison.Ordinal),
+        Cast { Value: var inner } => IsTypedIn(inner),
+        Call { CalleeName: "int" or "float" or "Parse" or "ToInt32" or "ToInt64" or "parseInt" or "parseDouble" or "parseLong", Arguments: [{ Value: var inner }] } => IsTypedIn(inner),
+        _ => false,
+    };
 
     /// <summary>The collections a condition measures - len(a) - whose lengths the loop body cannot change, having no calls that could.</summary>
     private static HashSet<string> LengthsIn(Expr condition)
@@ -642,6 +925,56 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             BinaryOperator.Equal => [Constraint.Same(a, b)],
             _ => null,
         };
+    }
+
+    /// <summary>
+    /// The states in which a test comes out one way, each as constraints that all hold: <c>a and b</c> fails where a fails, and
+    /// where a holds and b fails. Null for a test the solver has no words for.
+    /// </summary>
+    private List<List<Constraint>>? Cases(Expr test, bool holds, Func<string, LinearTerm?> values, Quantities quantities)
+    {
+        switch (test)
+        {
+            case Unary { Operator: UnaryOperator.Not, Operand: var denied }:
+                return Cases(denied, !holds, values, quantities);
+
+            case Binary { Operator: BinaryOperator.And or BinaryOperator.Or } both:
+                var bothAreSettled = holds == (both.Operator == BinaryOperator.And);
+                var first = Cases(both.Left, holds, values, quantities);
+                var second = Cases(both.Right, holds, values, quantities);
+                if (first is null || second is null) return null;
+                if (bothAreSettled) return Together(first, second);
+                return Cases(both.Left, !holds, values, quantities) is { } otherwise ? [.. first, .. Together(otherwise, second)] : null;
+
+            case Name { Identifier: var name } when values(name) is { } truth:
+                return [[holds ? Constraint.Different(truth, LinearTerm.Of(0)) : Constraint.Same(truth, LinearTerm.Of(0))]];
+
+            case Binary comparison when Number(comparison.Left) is { } left && Number(comparison.Right) is { } right:
+                Constraint? compared = comparison.Operator switch
+                {
+                    BinaryOperator.Less => Constraint.Below(left, right),
+                    BinaryOperator.LessOrEqual => Constraint.AtMost(left, right),
+                    BinaryOperator.Greater => Constraint.Above(left, right),
+                    BinaryOperator.GreaterOrEqual => Constraint.AtLeast(left, right),
+                    BinaryOperator.NotEqual => Constraint.Different(left, right),
+                    BinaryOperator.Equal => Constraint.Same(left, right),
+                    _ => null,
+                };
+                return compared is null ? null : [[holds ? compared : compared.Negated()]];
+
+            default:
+                return null;
+        }
+
+        static List<List<Constraint>> Together(List<List<Constraint>> one, List<List<Constraint>> other) => [.. one.SelectMany(first => other.Select(second => (List<Constraint>)[.. first, .. second]))];
+
+        // What a list holds at a place is one value for as long as the place is the same, as nothing in such a loop writes to one.
+        LinearTerm? Number(Expr side)
+        {
+            if (Linear(side, values, quantities) is { } worked) return worked;
+            if (side is not ElementAccess { Target: Name { Identifier: var holder }, Key: var key } || Linear(key, values, quantities) is not { } place) return null;
+            return quantities.Held(holder, place, IrText.AsWritten(side));
+        }
     }
 
     /// <summary>
@@ -686,23 +1019,25 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
                 var assigned = compound is { } op ? new Binary(statement.Span, op, new Name(statement.Span, name), value) : value;
                 var values = new Dictionary<string, LinearTerm>(way.Values, StringComparer.Ordinal)
                 {
-                    [name] = Linear(assigned, Current, quantities) ?? quantities.Fresh($"`{IrText.AsWritten(value)}`"),
+                    [name] = Linear(assigned, Current, quantities) ?? quantities.NotFollowed($"`{IrText.AsWritten(value)}`"),
                 };
                 return [way with { Values = values, Taken = [.. way.Taken, $"`{IrText.AsWritten(name)} = {IrText.AsWritten(assigned)}`"] }];
 
             case If branch:
-                var test = Condition(branch.Condition, Current, quantities);
                 if (Ways(branch.Then, quantities, way.Values) is not { } yes || Ways(branch.Else, quantities, way.Values) is not { } no) return null;
+                return [.. Taking(yes, holds: true), .. Taking(no, holds: false)];
 
-                var result = new List<Way>();
-                foreach (var then in yes)
-                    result.Add(new Way([.. way.Conditions, .. test ?? [], .. then.Conditions], then.Values,
-                        [.. way.Taken, $"`{IrText.AsWritten(branch.Condition)}` being true", .. then.Taken], then.Leaves));
-
-                foreach (var otherwise in no)
-                    result.Add(new Way([.. way.Conditions, .. test is [var single] ? [single.Negated()] : Array.Empty<Constraint>(), .. otherwise.Conditions], otherwise.Values,
-                        [.. way.Taken, $"`{IrText.AsWritten(branch.Condition)}` being false", .. otherwise.Taken], otherwise.Leaves));
-                return result;
+                IEnumerable<Way> Taking(List<Way> ways, bool holds)
+                {
+                    var cases = Cases(branch.Condition, holds, Current, quantities);
+                    return ways.SelectMany(after => (cases ?? [[]]).Select(each => after with
+                    {
+                        Conditions = [.. way.Conditions, .. each, .. after.Conditions],
+                        Taken = [.. way.Taken, $"`{IrText.AsWritten(branch.Condition)}` being {(holds ? "true" : "false")}", .. after.Taken],
+                        Tested = way.Tested.Concat(after.Tested).Concat(IrWalk.Names(branch.Condition)).ToHashSet(StringComparer.Ordinal),
+                        HasATestNotRead = way.HasATestNotRead || after.HasATestNotRead || cases is null,
+                    }));
+                }
 
             case Declare { Variable: var declared, Initial: { } initial }:
                 return Follow(new Assign(statement.Span, new Name(statement.Span, declared), initial), way, quantities);
@@ -728,10 +1063,9 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
     /// condition hold. The candidates: the condition's relation relaxed by one step (lo ≤ hi from lo &lt; hi), and each
     /// variable's entry value as a bound below and above - of which only those its updates respect survive.
     /// </summary>
-    private List<Constraint> Invariants(While loop, List<Constraint> holds, List<Way> ways, Quantities quantities,
-        IReadOnlyDictionary<string, LinearTerm> start, IReadOnlyList<string> changed)
+    private List<Constraint> Invariants(List<Constraint> holds, List<Way> ways, Quantities quantities,
+        IReadOnlyDictionary<string, LinearTerm> start, IReadOnlyDictionary<string, LinearTerm> entry)
     {
-        var entry = EntryValues(loop, quantities, changed);
         var entering = entry.Select(pair => Constraint.Same(start[pair.Key], pair.Value)).ToList();
 
         var candidates = holds.Select(condition => condition.Relation switch
@@ -849,9 +1183,9 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
     }
 
     private void ReportStuck(While loop, Way way, IReadOnlyDictionary<int, Rational> model, Quantities quantities, IReadOnlyList<string> moved,
-        IReadOnlyList<Constraint> invariants, Quantities shown)
+        IReadOnlyList<string> movedBy, IReadOnlyList<Constraint> invariants, Quantities shown)
     {
-        var state = moved
+        var state = moved.Concat(movedBy)
             .Select(name => quantities.NumberOf(name) is { } symbol && model.TryGetValue(symbol, out var value) ? $"`{IrText.AsWritten(name)}` is {value}" : null)
             .OfType<string>()
             .ToList();

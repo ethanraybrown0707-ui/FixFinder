@@ -198,7 +198,7 @@ public static class InputsToTry
     }
 
     /// <summary>Whether an expression asks for what is typed, in the program's own language: the reads the executor follows.</summary>
-    private static bool Asks(Expr expression, SourceLanguage language) => (language, expression) switch
+    internal static bool Asks(Expr expression, SourceLanguage language) => (language, expression) switch
     {
         (SourceLanguage.Python, Call { Callee: Name { Identifier: "input" } }) => true,
         (SourceLanguage.CSharp, Call { Callee: Member { Target: Name { Identifier: "Console" }, MemberName: "ReadLine" } }) => true,

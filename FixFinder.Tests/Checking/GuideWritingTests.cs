@@ -25,6 +25,7 @@ public class GuideWritingTests
         ["Go patterns"] = GoPatternGuides.All,
         ["Rust"] = RustGuides.All,
         ["Rust patterns"] = RustPatternGuides.All,
+        ["Rust's analyses"] = RustAnalysisGuides.All,
         ["Ruby"] = RubyGuides.All,
         ["Ruby patterns"] = RubyPatternGuides.All,
         ["PHP"] = PhpGuides.All,

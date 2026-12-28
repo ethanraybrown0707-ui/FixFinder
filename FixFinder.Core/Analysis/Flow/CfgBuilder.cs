@@ -85,7 +85,7 @@ public static class CfgBuilder
                     break;
 
                 case Assign assign:
-                    var value = assign.Compound is { } compound ? new Binary(assign.Span, compound, assign.Target, assign.Value) : assign.Value;
+                    var value = assign.Compound is { } compound ? new Binary(assign.Span, compound, assign.Target, assign.Value) { HasToFit = assign.HasToFit } : assign.Value;
                     Emit(new AssignInstruction(assign.Span, assign.Target, value));
                     break;
 
@@ -198,7 +198,9 @@ public static class CfgBuilder
             var otherwise = branch.Else.Count > 0 ? NewBlock() : null;
             var after = NewBlock();
 
+            _testingCases = branch.TestsACase;
             Condition(branch.Condition, then.Id, (otherwise ?? after).Id);
+            _testingCases = false;
 
             _current = then;
             Lower(branch.Then);

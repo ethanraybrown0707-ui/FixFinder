@@ -3,9 +3,10 @@ namespace FixFinder.Core.Analysis.Ir;
 /// <summary>
 /// A function with each of its expressions changed by a rule, from the innermost out: the rule is given each expression
 /// once what is inside it has been changed. What the rule leaves alone stays the very object it was, and an expression
-/// written in two places - the i of i++, both the place written and the value read - is changed once and still shared.
+/// written in two places - the i of i++, both the place written and the value read - is changed once and still shared. A
+/// second rule, where one is given, is told each statement in the same way.
 /// </summary>
-public sealed class IrRewrite(Func<Expr, Expr> rule)
+public sealed class IrRewrite(Func<Expr, Expr> rule, Func<Stmt, Stmt>? ofStatements = null)
 {
     private readonly Dictionary<Expr, Expr> _done = new(ReferenceEqualityComparer.Instance);
 
@@ -33,7 +34,9 @@ public sealed class IrRewrite(Func<Expr, Expr> rule)
 
     public IReadOnlyList<Stmt> Block(IReadOnlyList<Stmt> block) => Same(block, Statement);
 
-    public Stmt Statement(Stmt statement) => statement switch
+    public Stmt Statement(Stmt statement) => ofStatements is null ? Within(statement) : ofStatements(Within(statement));
+
+    private Stmt Within(Stmt statement) => statement switch
     {
         Evaluate evaluate => Changed(evaluate.Value) is var value && ReferenceEquals(value, evaluate.Value) ? evaluate : evaluate with { Value = value },
         Assign assign => (Changed(assign.Target), Changed(assign.Value)) is var (target, value) &&

@@ -19,7 +19,7 @@ public static class SymbolicChecks
 
     private static readonly HashSet<string> Settled = new(StringComparer.Ordinal)
     {
-        "analysis-division-by-zero", "analysis-null-used", "analysis-index-out-of-range", "analysis-empty-collection",
+        "analysis-division-by-zero", "analysis-null-used", "analysis-index-out-of-range", "analysis-empty-collection", Failures.BelowZero,
     };
 
     /// <summary>Whether following paths settles what this check found - fails for the inputs found, or no path makes it fail.</summary>
@@ -36,7 +36,9 @@ public static class SymbolicChecks
             OwnTypes = evaluator.OwnTypes,
             Addresses = evaluator.Addresses,
             LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
-            Quoted = evaluator.Language == SourceLanguage.PowerShell ? expression => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression) : null,
+            Quoted = evaluator.Language is SourceLanguage.PowerShell or SourceLanguage.Rust
+                ? expression => IrText.Kept(expression) ?? (source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression))
+                : null,
         }.Explore();
         following?.Add(report);
         var refined = new List<AnalysisFinding>();
@@ -51,7 +53,13 @@ public static class SymbolicChecks
 
             var mayDrop = report.Complete && finding.Confidence == Confidence.Possible;
 
-            if (report.Outcomes.TryGetValue((finding.CheckId, finding.Span), out var outcome))
+            var isThere = report.Outcomes.TryGetValue((finding.CheckId, finding.Span), out var outcome);
+
+            // Most of Rust's numbers are of a type that starts at 0, which says nothing of whether one is ever 0: only a way the
+            // code can go that makes it 0 does.
+            if (evaluator.Language == SourceLanguage.Rust && finding.Confidence == Confidence.Possible && outcome?.Witness is not { Facts.Count: > 0 }) continue;
+
+            if (isThere && outcome is not null)
             {
                 // A line that could fail, now shown to fail for the inputs found: said as that - "When `flag` is False, `items`
                 // is empty here, so `items.pop()` fails" - in place of "can still be empty here", which said only that it might.
@@ -100,6 +108,7 @@ public static class SymbolicChecks
         "analysis-null-used" => none,
         "analysis-division-by-zero" => "0",
         "analysis-empty-collection" => "empty",
+        Failures.BelowZero => "below 0",
         _ => null,
     };
 
@@ -152,6 +161,7 @@ public static class SymbolicChecks
         var none = Failures.Nothing(language, outcome.Nothing ?? NothingKind.NullOrUndefined);
 
         var onNothing = $"`{whole}` fails with {OnNothing(language, whole, culprit, SetAt(function, span))}";
+        var onZero = Failures.DividingByZero(language, forWhatIsLeft: language == SourceLanguage.Rust && check == "analysis-division-by-zero" && TakesWhatIsLeft(function, span));
         var state = FailingState(check, none);
 
         if (!outcome.Forced)
@@ -165,7 +175,8 @@ public static class SymbolicChecks
                     var fails = check switch
                     {
                         "analysis-null-used" => onNothing,
-                        "analysis-division-by-zero" => $"`{whole}` fails with {Failure(language, "zero")}",
+                        "analysis-division-by-zero" => $"`{whole}` fails with {onZero}",
+                        Failures.BelowZero => $"it fails with {Failures.TakingBelowZero}",
                         _ => $"`{whole}` fails with {Failure(language, "empty")}",
                     };
                     return $"`{culprit}` can be {state} here,{(besides.Length == 0 ? "" : $" when {besides},")} and then {fails}";
@@ -176,9 +187,10 @@ public static class SymbolicChecks
 
             var failing = check switch
             {
-                "analysis-division-by-zero" => $"`{culprit}` is 0 when {when}, so `{whole}` fails with {Failure(language, "zero")}",
+                "analysis-division-by-zero" => $"`{culprit}` is 0 when {when}, so `{whole}` fails with {onZero}",
                 "analysis-index-out-of-range" => $"`{culprit}` is outside the list when {when}, so `{whole}` fails with {Failure(language, "index")}",
                 "analysis-null-used" => $"`{culprit}` is {none} when {when}, so {onNothing}",
+                Failures.BelowZero => $"`{culprit}` is below 0 when {when}, so it fails with {Failures.TakingBelowZero}",
                 _ => $"`{culprit}` is empty when {when}, so `{whole}` fails with {Failure(language, "empty")}",
             };
             return unfollowed is { Count: > 0 } tested ? $"{failing} - Axiom cannot tell what {ListsOf(tested, Quote)} by then, so this may never happen" : failing;
@@ -193,18 +205,20 @@ public static class SymbolicChecks
             var example = said.Length == 0 ? "," : $" - for example when {said} -";
             return check switch
             {
-                "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here{example} so `{whole}` fails with {Failure(language, "zero")}",
+                "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here{example} so `{whole}` fails with {onZero}",
                 "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here{example} so `{whole}` fails with {Failure(language, "index")}",
                 "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here{example} so {onNothing}",
+                Failures.BelowZero => $"On one way through the code `{culprit}` is always below 0 here{example} so it fails with {Failures.TakingBelowZero}",
                 _ => $"On one way through the code `{culprit}` is always empty here{example} so `{whole}` fails with {Failure(language, "empty")}",
             };
         }
 
         return check switch
         {
-            "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here, so `{whole}` fails with {Failure(language, "zero")}",
+            "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here, so `{whole}` fails with {onZero}",
             "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here, so `{whole}` fails with {Failure(language, "index")}",
             "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here, so {onNothing}",
+            Failures.BelowZero => $"On one way through the code `{culprit}` is always below 0 here, so it fails with {Failures.TakingBelowZero}",
             _ => $"On one way through the code `{culprit}` is always empty here, so `{whole}` fails with {Failure(language, "empty")}",
         };
     }
@@ -238,7 +252,13 @@ public static class SymbolicChecks
 
     /// <summary>What using nothing fails with, which in Python depends on the use: AttributeError for x.name, TypeError for x[0] and for walking it.</summary>
     private static string OnNothing(SourceLanguage language, string whole, string culprit, string? propertySet) =>
-        language == SourceLanguage.PowerShell && propertySet is not null ? Failures.SettingAPropertyOfNothing(propertySet) : Failures.UsingNothing(language, takingAnItem: !whole.StartsWith(culprit + ".", StringComparison.Ordinal));
+        language == SourceLanguage.Rust ? Failures.TakingOutOfNone(whole)
+        : language == SourceLanguage.PowerShell && propertySet is not null ? Failures.SettingAPropertyOfNothing(propertySet) : Failures.UsingNothing(language, takingAnItem: !whole.StartsWith(culprit + ".", StringComparison.Ordinal));
+
+    /// <summary>Whether the division at a place asks for what is left over: <c>total % groups</c>, or <c>total %= groups</c>.</summary>
+    private static bool TakesWhatIsLeft(IrFunction function, SourceSpan span) =>
+        IrWalk.Statements(function.Body).Any(statement => statement is Assign { Compound: BinaryOperator.Modulo } && statement.Span == span ||
+            IrWalk.Expressions(statement).SelectMany(IrWalk.Within).Any(part => part is Binary { Operator: BinaryOperator.Modulo } && part.Span == span));
 
     /// <summary>The property given a value at a place, where one is: Name in $user.Name = "Ann".</summary>
     private static string? SetAt(IrFunction function, SourceSpan span) =>
@@ -246,7 +266,6 @@ public static class SymbolicChecks
 
     private static string Failure(SourceLanguage language, string kind) => kind switch
     {
-        "zero" => Failures.DividingByZero(language),
         "index" => Failures.OutsideTheList(language),
         _ => Failures.TakingFromEmpty(language),
     };

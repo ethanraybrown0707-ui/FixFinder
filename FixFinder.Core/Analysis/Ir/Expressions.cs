@@ -72,6 +72,12 @@ public sealed record Binary(SourceSpan Span, BinaryOperator Operator, Expr Left,
     /// null == undefined but null !== undefined.
     /// </summary>
     public bool Strict { get; init; }
+
+    /// <summary>
+    /// The whole-number type Rust's answer has to fit: a program built with cargo run or rustc stops where it does not, with
+    /// "attempt to subtract with overflow", so whatever comes after has an answer the type can hold. Null where nothing says so.
+    /// </summary>
+    public IrType? HasToFit { get; init; }
 }
 
 public sealed record Conditional(SourceSpan Span, Expr Test, Expr WhenTrue, Expr WhenFalse) : Expr(Span);

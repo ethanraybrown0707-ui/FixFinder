@@ -37,6 +37,43 @@ public class RightAndWrongTwinsTests(ITestOutputHelper output) : IDisposable
             print(clicks)
             """, "parameter-change-lost@2" },
 
+        // What is left over from a division is below what it was divided by, so the pair of a greatest common divisor always moves.
+        { "a greatest common divisor", "divisor.py", """
+            def greatest(first, second):
+                while second != 0:
+                    kept = second
+                    second = first % second
+                    first = kept
+                return first
+            """, "" },
+        { "a greatest common divisor in JavaScript", "divisor.js", """
+            function greatest(first, second) {
+              while (second !== 0) {
+                const kept = second;
+                second = first % second;
+                first = kept;
+              }
+              return first;
+            }
+
+            console.log(greatest(12, 18));
+            """, "" },
+
+        // A step that is one number, worked out before the loop, is not any number at all, as one passed in is.
+        { "a step worked out before the loop", "turns.py", """
+            def within(angle):
+                turn = 2.5 * 2
+                while angle >= turn:
+                    angle -= turn
+                return angle
+            """, "" },
+        { "a step passed in, which can be 0", "turns.py", """
+            def within(angle, turn):
+                while angle > 0:
+                    angle -= turn
+                return angle
+            """, "loop-can-get-stuck@2" },
+
         // Inside a loop over a list, a count of that list taken before the loop is no longer 0.
         { "a share of the count of what a loop goes through", "share.py", """
             def shares(names):

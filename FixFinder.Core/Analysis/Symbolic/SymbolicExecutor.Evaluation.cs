@@ -32,7 +32,7 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue Evaluate(Expr expression, Path path)
     {
         Record(expression.Span);
-        if (IsPowerShell && PowerShellValue(expression, path) is { } byItsOwnRules) return byItsOwnRules;
+        if ((IsPowerShell ? PowerShellValue(expression, path) : IsRust ? RustValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
 
         return expression switch
         {
@@ -365,6 +365,7 @@ public sealed partial class SymbolicExecutor
         Opaque { What: "instanceof", Parts: [var instance, ..] } => OfAnInstance(expression, instance, path),
         Call asked => Answer(asked, path),
         _ when VariableOf(expression) is { } name && !_volatile.Contains(name) && Evaluate(expression, path) is SymUnknown => Flag(name, path),
+        Opaque asked when IsRust && !KeepsProofs && Evaluate(expression, path) is SymUnknown => Asked(asked, path),
         _ => TruthOf(Evaluate(expression, path), path),
     };
 
@@ -1261,6 +1262,10 @@ public sealed partial class SymbolicExecutor
             ("int" or "long" or "short" or "byte" or "char", SymNumber { Whole: true } number) => number,
             ("int" or "long" or "short" or "byte" or "char", SymNumber) => Approximate(true),
             ("double" or "float" or "decimal", SymNumber number) => number with { Whole = false },
+
+            // Rust's usize and u8 take a fraction without what is after the point, and a true as 1.
+            ("sbyte" or "ushort" or "uint" or "ulong", not SymNumber { Whole: true }) when IsRust => Approximate(true),
+            ("int" or "long" or "short" or "byte", SymTruth) when IsRust => Approximate(true),
             _ => value,
         };
     }

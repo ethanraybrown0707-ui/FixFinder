@@ -44,7 +44,8 @@ public static class LanguageCapabilities
             language => Covered(language, file => ProgramChecker.ReadIntoAxiomsFormAs(file) is not null)),
         new("Shown by running", "a failing input worked out by reading the code is run, to show the mistake happens",
             language => RunCovered(language, file => Confirmation.RunsIn(file) || JavaConfirmation.RunsIn(file) || GoConfirmation.RunsIn(file) ||
-                                                     JavaScriptConfirmation.RunsIn(file) || PowerShellConfirmation.RunsIn(file))),
+                                                     JavaScriptConfirmation.RunsIn(file) || PowerShellConfirmation.RunsIn(file) ||
+                                                     RustConfirmation.RunsIn(file))),
         new("Missing value followed back", "after a crash on a missing value - None, null, nil, undefined - a second run follows " +
                                            "it back to the line that gave it",
             language => RunCovered(language, file => language.ParserIds.Any(parser => ProgramChecker.FollowsMissingValueIn(parser, file)))),

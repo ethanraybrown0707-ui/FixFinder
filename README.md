@@ -737,6 +737,21 @@ kept - `let sorted = marks.sort()` - described below with the other languages' o
 `else if` that can never run and a count down written as `10..0`, both described below with the other code no run can
 reach. Rust is tested with rustc 1.98.1.
 
+**Every value is followed through a Rust program**, read by Axiom's own reader, as rustc keeps the tree it reads a file
+into to itself. What Rust does was measured first, in programs rustc 1.98.1 built, and is what the analyses take it to do:
+`marks.len() - 1` for an empty list stops a debug build with "attempt to subtract with overflow", as a `usize` holds
+nothing below 0 - the same line built with `-O` goes on with 18446744073709551615 - while `checked_sub`, `saturating_sub`
+and `7.0 / 0.0` do not stop; `% 0` has words of its own, "attempt to calculate the remainder with a divisor of zero"; and
+`expect` stops with the text it is given. So a `usize` that can go below 0, an `unwrap()` of an `Option` that can still be
+None, a division by `marks.len()`, a position past the end, a call an `assert!` of the function's own refuses and a loop
+that comes back to where it was are each said with the panic they give. What rustc warns of or refuses to build, a logic
+check finds and an analysis works out is one finding. The reader was tried on three open-source projects - ripgrep,
+TheAlgorithms' Rust and rustlings, 749 files - and refuses 6 of them, unfinished exercises that rustfmt, Rust's own
+formatter, refuses too. Each file read by itself, the analyses made 159 claims at first. Each was read against the code, and
+what made the false ones false was mended; they now make 47, of which 29 are of a division by a number that can be 0, or
+of taking away from one that can. Read together, as Axiom reads a program, ripgrep's 105 files draw none. A crate's code, a trait's and what a macro of the program's own writes are not followed, and neither is
+a whole number growing past the largest its type holds.
+
 A **Ruby** program - an `.rb` file - is read by `ruby -wc` before it runs, which checks every file of the program and
 runs none of it: a syntax error is found there, and so are Ruby's warnings - an `=` in a condition, a variable never
 used. The files it brings in with `require_relative` are checked with it, and a crash in one of them is placed there.
@@ -2979,7 +2994,8 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | Using a file after it is closed | `handle.readline()` after the `with` block that opened it |
 | Using a connection or a socket after it is closed | `conn.execute(...)` after `conn.close()` - a sqlite3 connection, or a socket in Python, Java or C# |
 | Sending on a socket before connecting it | `socket.socket()`, then `sendall` with no `connect`; `new Socket()`, then `getOutputStream()`; `new TcpClient()`, then `GetStream()` |
-| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go and PowerShell |
+| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PowerShell and Rust |
+| A number taken below 0 that its type cannot hold (Rust) | `marks.len() - 1` when `marks` is empty, as a `usize` holds nothing below 0 |
 | Changing the size of an array (PowerShell) | `$marks = 70, 80`, then `$marks.Add(90)`, as a PowerShell array never changes size |
 | A sum too big for an int | `days * 24 * 60 * 60 * 1000` with `days` 365, which wraps round to 1471228928 - Java, C#, C, C++, and Go for an `int32` |
 | A lock that is not always released | `lock.lock()`, then a `return` before `unlock()` |
@@ -3192,7 +3208,7 @@ arguments let a call set it - leaves it alone. Elixir and Erlang do not let a lo
 both - `push` puts an item in and adds 1 - and another changes only one: `pop` takes an item out and leaves the number
 as it was, so three pushes and a pop said 3 where 2 were left, in all fifteen of its languages here. Python, Java, C#,
 JavaScript, TypeScript, Go and C++ have it found by comparing what each method does to the object's fields - `append`, `push_back`,
-`Add`, `pop`, `RemoveAt`, Go's `append` and slicing - and Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Rust by a logic check reading each method's lines in the language's own words: `@items << item`,
+`Add`, `pop`, `RemoveAt`, Go's `append` and slicing, and Rust's `push` and `pop` - and Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Rust by a logic check reading each method's lines in the language's own words: `@items << item`,
 `$this->items[] = $item`, `table.insert(self.items, item)`, `push @{ $self->{items} }, $item`, `$this.size++`. The two
 are kept together when one method adds an item and 1, or takes one out and 1, and the number's name has to say it
 counts - size, count, length, len, num, top or n - so a running total of pushes is not taken for one. A method calling
@@ -3236,7 +3252,7 @@ a condition naming it, checks it, and the read is left alone. Scala's and Fortra
 the file declares is taken as one. F#, OCaml, Elixir and Erlang answer not found with an option or an atom a caller
 has to match, and have no check of it.
 
-The twelve languages whose values are not followed through the code - Ruby, PHP, Lua, Perl, Dart, Scala, Fortran, Rust, Elixir, Erlang, F# and OCaml - and PowerShell have a logic check for **two comparisons of one number** that decide less
+The eleven languages whose values are not followed through the code - Ruby, PHP, Lua, Perl, Dart, Scala, Fortran, Elixir, Erlang, F# and OCaml - and PowerShell and Rust have a logic check for **two comparisons of one number** that decide less
 than they seem to, which the analyses find in the other eight as a condition that can never be true or is always true:
 `mark > 100 && mark < 0`, which no number makes true, so what it decides never happens; `answer != 1 || answer != 2`,
 which every number makes true; and `score >= 50 && score > 40`, whose second half adds nothing - often a range with one
@@ -3374,7 +3390,17 @@ is kept on its own, and the loop is no longer said to be able to get stuck with 
 from another of the loop's variables - `fibonacciNum = fibonacciNumPrevious` just after `fibonacciNumPrevious = 1` - is
 followed too. Within them, a state that one time round leaves
 unchanged is a loop that never ends - the binary search that sets `lo = mid` gets stuck when `hi` is `lo + 1`, and the
-finding shows that state and the invariants that make it reachable.
+finding shows that state and the invariants that make it reachable. How the middle is worked out is each language's own: a
+whole number cut down in Java, C, C#, Go and Rust, and by `//`, `int(...)` or `Math.floor(...)` in Python and JavaScript;
+rounded to the nearest, a half to the even number, by PowerShell's `[int]`, so a search there stays on 0 and 1 but not on 1
+and 2; and between the two for decimals, where nothing is said, as a decimal between 0 and 1 is neither. A state is only one the
+loop can be in where each number in it can be what it says. A parameter may be given any number its type holds - none below
+0 for Go's `uint` or Rust's `usize` - what is typed in may be any, and so may what a list holds; but what a call or a sum
+that is not followed gave is one number, and not a known one, so `while left > 0` that takes away a `step` such a call gave
+is not said to be able to get stuck. Changed to be so on 2026-12-28, the check was run before and after over 4,672 files of
+Python's library, Go's own source, and open-source C, C++, Go, JavaScript and TypeScript: it says two more loops can get
+stuck, and none fewer. Both can: TheAlgorithms' C++ `modular_inverse(-1, 0)` adds 0 to a number below 0 until it is not
+below 0, and its JavaScript `gridGetX(0, 0)` takes 0 columns away until none are left over.
 
 **Taint**: text the person running the program controls - what they type, the program's arguments, its environment -
 is followed through assignments, joining and formatting text, and the program's own functions in both directions, to
@@ -3628,7 +3654,11 @@ type and each kind of statement in them has to be on Axiom's lists - `Where-Obje
 and `> file` are not - or nothing is called and the finding is left as it was. The copy keeps the functions called, and the
 names the script gives a plain value, on their own lines. An error stops only the statement it happens in, so what counts
 is the error PowerShell gave: *Running `Get-Mean -Marks @()` gave the error "Attempted to divide by zero." on line 4.* An
-error the function catches, or silences, neither makes the finding Certain nor is held against it.
+error the function catches, or silences, neither makes the finding Certain nor is held against it. A Rust function is called
+from a `main` written at the end of a copy of its file, built by rustc as a debug build, and the program's own `main` never
+runs. It is called only when nothing it can come to run - by a name, a method, a macro or a value's `drop` - reaches a file,
+another program, a connection or the computer's settings, or is `unsafe`: *Running `average(&[])` stopped with a panic -
+attempt to divide by zero - on line 3.*
 
 Each of these runs is held up against the claim, too - a **prosecutor's pass**. When the inputs worked out are every
 value the failing way turns on - each a parameter's, written exactly as a whole number, nothing, true or false, or a
@@ -3812,7 +3842,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Go | yes | yes | yes | yes | yes | yes | no |
 | Scala | yes | no | no | yes | .scala | no | no |
 | OCaml | yes | no | no | yes | yes | no | no |
-| Rust | yes | no | no | yes | yes | no | no |
+| Rust | yes | yes | yes | yes | yes | no | no |
 | Ruby | yes | no | no | yes | yes | no | no |
 | PHP | yes | no | no | yes | yes | no | no |
 | Lua | yes | no | no | yes | yes | no | no |
@@ -3837,7 +3867,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
   is of one of these languages - C and C++ together count as one.
 - **Shown by running** - a failing input worked out by reading the code is run, to show the mistake happens. For
   JavaScript and TypeScript, only an input that leaves a value missing is run; for PowerShell, only a function that does
-  nothing but work out values.
+  nothing but work out values; for Rust, only a function that reaches no file, program or connection outside its own.
 - **Missing value followed back** - after a crash on a missing value - None, null, nil, undefined - a second run follows
   it back to the line that gave it.
 - **What if nothing** - the program is run again with a function of its own giving back nothing where it gave back a
@@ -3846,13 +3876,13 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 - **Fix's effect** - what a fix changes in what the program does is worked out, by reading the file before and after it.
 - **Read in parts** - a file too large to read whole on the computer checking it is read in parts, every line of it.
 
-A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShell - runs only where they are installed.
+A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShell, rustc - runs only where they are installed.
 
 ### The hundred languages it is being built towards
 
 Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
 December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 21 of them today, and
-follows every value through 9**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go and PowerShell. A dialect is a language of its
+follows every value through 10**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PowerShell and Rust. A dialect is a language of its
 own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
 its files can be opened, or a pattern matched in them.
 
@@ -3919,8 +3949,8 @@ A check of a program does all of this, as far as its language allows - Python, J
 3. **Reads the code for logic mistakes** with 1,298 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
-4. **Follows every value through the code** with 54 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and PowerShell,
-   each read by its own language's parser, and recognises from the same reading which of 18 algorithms a function is written as,
+4. **Follows every value through the code** with 55 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PowerShell and Rust,
+   each read by its own language's parser or a reader of Axiom's own, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or
    leave a name undefined; it finds functions written twice, and classes of 250 methods or more; and it works out
@@ -3931,8 +3961,8 @@ A check of a program does all of this, as far as its language allows - Python, J
    when the copy no longer fails that way, and prints what it should when that was given. Up to 5 fixes have what they
    change in the program's behaviour worked out by reading the code before and after them, and up to 3 have their file
    read again with them made, to find which of the other findings each removes.
-6. **Tries what it predicted for real**, in Python, Java, Go, JavaScript and TypeScript: a crash the analyses predict is run with
-   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go, which builds each run first, no more
+6. **Tries what it predicted for real**, in Python, Java, Go, JavaScript, TypeScript, PowerShell and Rust: a crash the analyses predict is run with
+   the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go and Rust, which build each run first, no more
    of them going at once than the computer has processors and each one's time counted from when it starts, and with
    more predicted than that, those in the functions to look at first are run and the check says how many were not - and a
    Python, Java or C# program that asks questions is given an answer for each way through it, up to 6 sets of answers,

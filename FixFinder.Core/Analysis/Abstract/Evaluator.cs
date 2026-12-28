@@ -120,14 +120,15 @@ public sealed partial class Evaluator(SourceLanguage language)
         names.Aggregate(state, (forgetting, name) => forgetting.Without(name));
 
     /// <summary>The kinds of collection whose length other code can change once it has been handed one.</summary>
-    private ValueKind Shared => Failures.ListsKeepTheirLength(language)
+    /// <remarks>Rust lets nothing be changed through one name while another can read it, and what a call is lent to change the reader forgets.</remarks>
+    private ValueKind Shared => IsRust ? ValueKind.Nothing : Failures.ListsKeepTheirLength(language)
         ? ValueKind.Set | ValueKind.Dictionary
         : ValueKind.List | ValueKind.Set | ValueKind.Dictionary;
 
     private bool IsPython => language == SourceLanguage.Python;
 
     public AbstractValue Evaluate(Expr expression, AbstractState state) =>
-        IsPowerShell && PowerShellValue(expression, state) is { } byItsOwnRules ? byItsOwnRules : EvaluateAsShared(expression, state);
+        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
 
     private AbstractValue EvaluateAsShared(Expr expression, AbstractState state) => expression switch
     {
@@ -530,7 +531,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     {
         var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : type.Name switch
         {
-            "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.PowerShell =>
+            "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.PowerShell or SourceLanguage.Rust =>
                 AbstractValue.Integer(new Interval(0, 255)),
             "byte" or "Byte" or "sbyte" => AbstractValue.Integer(new Interval(-128, 127)),
             "short" or "Short" or "Int16" => AbstractValue.Integer(new Interval(short.MinValue, short.MaxValue)),

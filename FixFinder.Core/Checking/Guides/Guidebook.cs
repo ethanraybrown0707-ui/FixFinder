@@ -33,7 +33,7 @@ public static class Guidebook
     /// </summary>
     internal static IEnumerable<IReadOnlyList<GuideEntry>> AllTables =>
     [
-        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, OCamlGuides.All, RustGuides.All, RubyGuides.All, PhpGuides.All, LuaGuides.All, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
+        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, OCamlGuides.All, RustTable, RubyGuides.All, PhpGuides.All, LuaGuides.All, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
     ];
 
     private static readonly IReadOnlyList<GuideEntry> JavaTable = [.. JavaGuides.All, .. AnalysisGuides.Java];
@@ -41,6 +41,7 @@ public static class Guidebook
     private static readonly IReadOnlyList<GuideEntry> NativeTable = [.. NativeGuides.All, .. AnalysisGuides.Native];
     private static readonly IReadOnlyList<GuideEntry> JavaScriptTable = [.. JavaScriptGuides.All, .. AnalysisGuides.JavaScript];
     private static readonly IReadOnlyList<GuideEntry> GoTable = [.. GoGuides.All, .. AnalysisGuides.Go];
+    private static readonly IReadOnlyList<GuideEntry> RustTable = [.. RustGuides.All, .. RustAnalysisGuides.All];
     private static readonly IReadOnlyList<GuideEntry> PowerShellTable = [.. PowerShellGuides.All, .. PowerShellAnalysisGuides.All];
 
     /// <summary>TypeScript's own messages first, then JavaScript's - what a TypeScript program is once its types are stripped.</summary>
@@ -56,7 +57,7 @@ public static class Guidebook
         ".go" => GoTable,
         ".scala" or ".sc" => ScalaGuides.All,
         ".ml" or ".mli" => OCamlGuides.All,
-        ".rs" => RustGuides.All,
+        ".rs" => RustTable,
         ".rb" => RubyGuides.All,
         ".php" => PhpGuides.All,
         ".lua" => LuaGuides.All,

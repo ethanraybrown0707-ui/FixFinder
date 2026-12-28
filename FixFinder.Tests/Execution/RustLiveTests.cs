@@ -97,8 +97,32 @@ public class RustLiveTests(ITestOutputHelper output) : IDisposable
 
         var crash = Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Runtime);
         Assert.Equal(4, crash.Line);
-        Assert.Contains("index out of bounds", crash.Title);
-        Assert.Contains("Positions start at 0", crash.Explanation);
+        Assert.Equal("Asking for a position that does not exist", crash.Title);
+        Assert.Equal("index out of bounds: the len is 3 but the index is 3", crash.Error?.Message);
+        Assert.Contains("the panic \"index out of bounds\"", crash.Explanation);
+    }
+
+    /// <summary>
+    /// A mistake rustc, a logic check, an analysis and a run each find is said once: what is found on each line, for programs whose
+    /// one mistake several of them see.
+    /// </summary>
+    [Theory]
+    [InlineData("fn area(width: i32, height: i32) -> i32 {\n    let mut result = width * height;\n    result = width * width;\n    result\n}\n\nfn main() {\n    println!(\"{}\", area(2, 3));\n}\n", 2)]
+    [InlineData("fn total(price: i32, mut quantity: i32) -> i32 {\n    quantity = 1;\n    price * quantity\n}\n\nfn main() {\n    println!(\"{}\", total(4, 3));\n}\n", 1)]
+    [InlineData("fn any(marks: &[i32]) -> bool {\n    let count = marks.len();\n    if count >= 0 {\n        return true;\n    }\n    false\n}\n\nfn main() {\n    println!(\"{}\", any(&[1]));\n}\n", 3)]
+    [InlineData("fn grade(score: i32) -> char {\n    if score >= 50 {\n        'P'\n    } else if score >= 70 {\n        'A'\n    } else {\n        'F'\n    }\n}\n\nfn main() {\n    println!(\"{}\", grade(80));\n}\n", 4)]
+    [InlineData("fn main() {\n    let people = 0;\n    println!(\"{}\", 12 / people);\n}\n", 3)]
+    [InlineData("fn main() {\n    let marks = [1, 2, 3];\n    let i = 5;\n    println!(\"{}\", marks[i]);\n}\n", 4)]
+    [InlineData("fn main() {\n    let count: usize = 0;\n    println!(\"{}\", count - 1);\n}\n", 3)]
+    [InlineData("fn average(marks: &[i32]) -> i32 {\n    let total: i32 = marks.iter().sum();\n    total / marks.len() as i32\n}\n\nfn main() {\n    println!(\"{}\", average(&[]));\n}\n", 3)]
+    [InlineData("fn last(marks: &[i32]) -> usize {\n    marks.len() - 1\n}\n\nfn main() {\n    println!(\"{}\", last(&[]));\n}\n", 2)]
+    public async Task OneMistakeIsSaidOnce(string code, int line)
+    {
+        if (!Available()) return;
+
+        var report = await CheckAsync(Write(Path.Combine($"once{line}{code.Length}", "main.rs"), code));
+
+        Assert.Equal(line, Assert.Single(report.Findings, finding => finding.Kind is not (FindingKind.Style or FindingKind.Performance)).Line);
     }
 
     [Fact]
@@ -132,7 +156,9 @@ public class RustLiveTests(ITestOutputHelper output) : IDisposable
 
         var crash = Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Runtime);
         Assert.Equal((Path.Combine(_temp.Path, "package", "src", "average.rs"), 2), (crash.File, crash.Line!.Value));
-        Assert.Contains("divide by zero", crash.Title);
+        Assert.Equal("Dividing by something that can be zero", crash.Title);
+        Assert.Contains("fails with the panic \"attempt to divide by zero\"", crash.Explanation);
+        if (report.Run?.Error is not null) Assert.Equal("attempt to divide by zero", crash.Error?.Message);
 
         var launch = TargetFactory.FromFile(main);
         Assert.Contains("as Rust 2021 - the edition its Cargo.toml gives", launch.Explanation);
@@ -259,7 +285,7 @@ public class RustLiveTests(ITestOutputHelper output) : IDisposable
     {
         if (!Available() || RustToolchains.Usual is not { } rustc) return;
 
-        var examples = RustGuides.All.Concat(RustPatternGuides.All).Select(entry => entry.Guide.Example).Where(example => example.Length > 0).Distinct().ToList();
+        var examples = RustGuides.All.Concat(RustPatternGuides.All).Concat(RustAnalysisGuides.All).Select(entry => entry.Guide.Example).Where(example => example.Length > 0).Distinct().ToList();
         var failed = new List<string>();
 
         foreach (var (example, number) in examples.Select((example, index) => (example, index + 1)))

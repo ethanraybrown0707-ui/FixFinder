@@ -53,6 +53,11 @@ internal static class AnyLanguageAnalysisGuides
             "With those inputs the promise is broken: the code after it works with a value it was told it could not have.",
             "Run it with the inputs the finding gives. Then decide which is wrong - the code, or the promise - and change that one, or refuse those inputs where they come in."),
 
+        Guide("analysis-below-zero", "A number taken below what its type holds",
+            "Some types of whole number hold nothing below 0. Axiom followed the values along one way through the code and found this subtraction can go below it.",
+            "The answer is not one the type can hold, so the program stops here, or carries on with a very large number in its place.",
+            "Check that there is enough to take away before taking it."),
+
         Guide("analysis-division-by-zero", "Dividing by something that can be zero",
             "Nothing can be split into zero parts, so a number divided by 0 has no answer. Axiom followed the values along one way through the code and found the number on the bottom of the division can be 0 by this line.",
             "What it does depends on the language and the kind of number: it can stop the program, or give a value that is no real number and spreads through everything worked out from it.",
