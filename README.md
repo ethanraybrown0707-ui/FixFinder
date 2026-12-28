@@ -4351,6 +4351,40 @@ Not measured: on an older or slower processor, with less memory than this comput
 this computer's solid-state one, on Windows 10, with an older graphics card, or on a 32-bit Windows - the 32-bit exe
 was opened here, on this 64-bit Windows, which runs 32-bit programs too.
 
+### Temporary files
+
+What Axiom makes while it checks a program - copies with a fix made in them, what compilers write, what Java's and
+Python's parsers print - goes in folders named `FixFinder-...` and `axiom-...` in the computer's temp folder, each deleted
+by the step that made it. One is kept for longer: a large Java file is compiled whole once and kept until Axiom closes,
+or four others have been, so each fix is compiled against it rather than with it. Until 2026-12-28 that one was never
+deleted: on this computer 27 were left, 51 MB each, 1.4 GB in all. It is now deleted as Axiom closes, and anything left
+by an Axiom that was ended in the middle of a check - closed from Task Manager, or by the computer going off - is
+deleted by the next check once it is a day old and no Axiom still open holds it. Only folders named the way Axiom names
+one used once are ever deleted: the parsers built once for every check, a notebook's script and pasted code stay.
+
+`--profile` says the most those folders held at once while the check ran, looked at every 3 seconds, and what the
+programs Axiom started - compilers, Java's parser, the program itself - read and wrote beside what Axiom did itself.
+Windows counts files and what passes from one program to another together, so those are not disk use alone.
+
+Two checks of the 1,500,000-line file of `benchmarks/java-monster-1500k`, 31.8 MB of Java, were measured on 2026-12-28
+with the Release build at standard depth, the second with what the first had kept. The temp folder was watched from
+outside Axiom as well, twice a second; 37 MB of files were in Axiom's folders there before the first:
+
+| | First check | Second check |
+|---|---:|---:|
+| The check took | 118 s | 99 s |
+| Most in the temp folder at once, as `--profile` said | 133 MB | 235 MB |
+| Most in the temp folder at once, watched from outside | 158 MB | 271 MB |
+| Read and written by Axiom itself | 1,055 MB and 311 MB | 1,024 MB and 311 MB |
+| Read and written by the programs it started | 783 MB and 694 MB | 695 MB and 694 MB |
+
+Both found the same 661 findings, line for line. The most held at once differs from one check to the next with which
+compiles run side by side, each with a copy of the file, and `--profile`, looking less often, can miss the highest moment.
+Nothing of either check was left in the temp folder once it ended. During the second, the disk lost 7.8 GB of free
+space in one step, none of it in the temp folder: Windows' page file, which grows when the programs open ask for more
+memory together than it has set aside, was 15.4 GB afterwards, with another program holding 10 GB of memory open. How big
+it was before was not looked at.
+
 ### The tests Axiom itself passes
 
 Axiom's own tests are in `FixFinder.Tests`, most of them run once for each program, mistake or language they are

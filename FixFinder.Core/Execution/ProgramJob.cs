@@ -24,9 +24,45 @@ internal sealed class ProgramJob : IDisposable
     /// <summary>JobObjectExtendedLimitInformation, the kind of limits SetInformationJobObject is given.</summary>
     private const int ExtendedLimitInformation = 9;
 
+    /// <summary>JobObjectBasicAndIoAccountingInformation: the processor time, and the bytes read and written, of every program a job held.</summary>
+    private const int BasicAndInputOutputAccounting = 8;
+
+    private static readonly object Counting = new();
+    private static readonly HashSet<ProgramJob> StillOpen = [];
+    private static (long Read, long Written) _byEndedPrograms;
+
     private IntPtr _handle;
 
-    private ProgramJob(IntPtr handle) => _handle = handle;
+    private ProgramJob(IntPtr handle)
+    {
+        _handle = handle;
+        lock (Counting) StillOpen.Add(this);
+    }
+
+    /// <summary>
+    /// The bytes every program Axiom has started and held in a job has read and written so far, with the programs those started:
+    /// files, and what passes between programs - Windows counts the two together.
+    /// </summary>
+    public static (long Read, long Written) MovedByPrograms()
+    {
+        lock (Counting)
+        {
+            var (read, written) = _byEndedPrograms;
+            foreach (var job in StillOpen)
+            {
+                var (jobRead, jobWritten) = job.Moved();
+                read += jobRead;
+                written += jobWritten;
+            }
+
+            return (read, written);
+        }
+    }
+
+    private (long Read, long Written) Moved() =>
+        QueryInformationJobObject(_handle, BasicAndInputOutputAccounting, out var counted, (uint)Marshal.SizeOf<Accounting>(), IntPtr.Zero)
+            ? ((long)counted.InputOutput.ReadTransferCount, (long)counted.InputOutput.WriteTransferCount)
+            : (0, 0);
 
     /// <summary>A new job holding the program, just started - or null when Windows would not make one, or put the program in it.</summary>
     public static ProgramJob? Hold(Process process)
@@ -60,10 +96,17 @@ internal sealed class ProgramJob : IDisposable
     /// <summary>Closes the job, which ends whatever is still in it.</summary>
     public void Dispose()
     {
-        if (_handle == IntPtr.Zero) return;
+        lock (Counting)
+        {
+            if (_handle == IntPtr.Zero) return;
 
-        CloseHandle(_handle);
-        _handle = IntPtr.Zero;
+            var (read, written) = Moved();
+            _byEndedPrograms = (_byEndedPrograms.Read + read, _byEndedPrograms.Written + written);
+            StillOpen.Remove(this);
+
+            CloseHandle(_handle);
+            _handle = IntPtr.Zero;
+        }
     }
 
     // JOBOBJECT_BASIC_LIMIT_INFORMATION, IO_COUNTERS and JOBOBJECT_EXTENDED_LIMIT_INFORMATION, as Windows lays them out.
@@ -102,6 +145,26 @@ internal sealed class ProgramJob : IDisposable
         public UIntPtr PeakProcessMemoryUsed;
         public UIntPtr PeakJobMemoryUsed;
     }
+
+    // JOBOBJECT_BASIC_AND_IO_ACCOUNTING_INFORMATION.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Accounting
+    {
+        public long TotalUserTime;
+        public long TotalKernelTime;
+        public long ThisPeriodTotalUserTime;
+        public long ThisPeriodTotalKernelTime;
+        public uint TotalPageFaultCount;
+        public uint TotalProcesses;
+        public uint ActiveProcesses;
+        public uint TotalTerminatedProcesses;
+        public InputOutputCounts InputOutput;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool QueryInformationJobObject(IntPtr job, int informationClass, out Accounting information, uint length, IntPtr returnedLength);
 
     [DllImport("kernel32.dll", EntryPoint = "CreateJobObjectW", CharSet = CharSet.Unicode, SetLastError = true)]
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

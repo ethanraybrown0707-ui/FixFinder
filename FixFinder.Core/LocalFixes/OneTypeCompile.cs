@@ -161,7 +161,7 @@ internal static class OneTypeCompile
 
         _ = compile.Value.ContinueWith(task =>
         {
-            if (task.IsCompletedSuccessfully && task.Result.Compiled is { } done) DeleteFolder(done.Folder);
+            if (task.IsCompletedSuccessfully && task.Result.Compiled is { } done) AxiomsTempFolders.LetGo(done.Folder);
         }, TaskScheduler.Default);
     }
 
@@ -193,6 +193,7 @@ internal static class OneTypeCompile
             if (await server.CompileAsync(arguments, Timeout, CancellationToken.None) is not { } reply || !Clean(reply, javac.OutputEncoding)) return cannot;
 
             kept = true;
+            AxiomsTempFolders.Hold(folder);
             return new WholeCompile(new Compiled(folder, copy, arguments, Path.Combine(folder, "out"), javac.OutputEncoding, server, headerEnd, types), AskAgain: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

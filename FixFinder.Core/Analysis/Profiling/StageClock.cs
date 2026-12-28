@@ -21,7 +21,8 @@ public sealed record StageAlone(string Stage, TimeSpan Alone);
 /// <summary>
 /// Where a check's time and memory went, as measured while it ran: each stage's time, and what Axiom's own process used -
 /// processor time, memory, garbage collection, disk. The programs Axiom started - a compiler, Java's parser, the program
-/// itself - are processes of their own, and none of their processor time, memory or disk is counted here.
+/// itself - are processes of their own: what they read and wrote is counted beside Axiom's, and their processor time and
+/// memory are not.
 /// </summary>
 public sealed record CheckProfile
 {
@@ -52,9 +53,23 @@ public sealed record CheckProfile
     /// <summary>How long .NET paused Axiom's threads to collect garbage over the check, in all.</summary>
     public required TimeSpan CollectionPauses { get; init; }
 
-    /// <summary>What Axiom's own process read from and wrote to disk over the check; null where Windows' counters are not there to ask.</summary>
+    /// <summary>
+    /// What Axiom's own process read and wrote over the check - its files, and what passed between it and the programs it
+    /// started, which Windows counts together; null where Windows' counters are not there to ask.
+    /// </summary>
     public long? BytesRead { get; init; }
     public long? BytesWritten { get; init; }
+
+    /// <summary>What the programs Axiom started and ran in a job of their own read and wrote over the check, counted the same way; null where BytesRead is.</summary>
+    public long? BytesReadByPrograms { get; init; }
+    public long? BytesWrittenByPrograms { get; init; }
+
+    /// <summary>
+    /// The most Axiom's folders in the computer's temp folder were seen holding at once over the check, looked at every few
+    /// seconds, and what they held as it began; null when it could not be counted.
+    /// </summary>
+    public long? MostTemporaryBytes { get; init; }
+    public long? TemporaryBytesAtStart { get; init; }
 
     /// <summary>The file each stage's every start and end was written to, for a trace viewer; null when none was asked for.</summary>
     public string? TraceFile { get; init; }
@@ -105,11 +120,20 @@ public sealed record CheckProfile
                      $"{Megabytes(AllocatedBytes)} over the check; garbage collections {string.Join(" / ", Collections)} (youngest generation first), " +
                      $"pausing it for {Seconds(CollectionPauses)} in all.";
         if (BytesRead is { } read && BytesWritten is { } written)
-            yield return $"Disk: Axiom read {Megabytes(read)} and wrote {Megabytes(written)}.";
-        yield return "Not counted: the programs Axiom started - compilers, Java's parser, the program itself - which are processes of their own. " +
+            yield return $"Read and written, files and what passed between programs together: Axiom read {Megabytes(read)} and wrote {Megabytes(written)}" +
+                         (BytesReadByPrograms is { } theirsRead && BytesWrittenByPrograms is { } theirsWritten
+                             ? $"; the programs it started - compilers, Java's parser, the program itself - read {Megabytes(theirsRead)} and wrote {Megabytes(theirsWritten)}."
+                             : ".");
+        if (MostTemporaryBytes is { } mostAtOnce && TemporaryBytesAtStart is { } before)
+            yield return $"Temporary files: Axiom's folders in the temp folder held at most {Megabytes(mostAtOnce)} at once, looked at every " +
+                         $"{TemporaryLookedAtEvery.TotalSeconds:0} seconds; {Megabytes(before)} of files were there as the check began.";
+        yield return "Not counted: the processor time and memory of the programs Axiom started, which are processes of their own. " +
                      "Axiom does no work on a graphics card.";
         if (TraceFile is { } trace) yield return $"Every stage's start and end was written to {trace}.";
     }
+
+    /// <summary>How often Axiom's temporary folders are measured while a check runs.</summary>
+    internal static readonly TimeSpan TemporaryLookedAtEvery = TimeSpan.FromSeconds(3);
 
     /// <summary>A stage is said among what the check waited on when it ran alone for at least this share of the check.</summary>
     private const double MostlyWaitedOnShare = 0.01;
@@ -166,7 +190,13 @@ public sealed class StageClock : IDisposable
     private readonly int[] _collectionsAtStart = [];
     private readonly TimeSpan _pausedAtStart;
     private readonly (long Read, long Written)? _diskAtStart;
+    private readonly (long Read, long Written) _movedByProgramsAtStart;
     private readonly Timer? _memorySampler;
+    private readonly Timer? _temporarySampler;
+    private int _measuringTemporary;
+    private long _temporaryAtStart = NotMeasured;
+    private long _mostTemporary = NotMeasured;
+    private const long NotMeasured = -1;
     private long _mostMemory;
     private long _mostHeap;
     private StreamWriter? _trace;
@@ -188,7 +218,9 @@ public sealed class StageClock : IDisposable
         _keptCompilesWrittenAtStart = LocalFixes.KeptCompileChecks.Written;
         _runningLastChangedAt = _startedAt;
         _diskAtStart = DiskCounters.OfThisProcess();
+        _movedByProgramsAtStart = Execution.ProgramJob.MovedByPrograms();
         _memorySampler = new Timer(_ => SampleMemory(), null, TimeSpan.Zero, TimeSpan.FromMilliseconds(500));
+        _temporarySampler = new Timer(_ => SampleTemporary(), null, TimeSpan.Zero, CheckProfile.TemporaryLookedAtEvery);
 
         if (traceFile is null) return;
         try
@@ -367,6 +399,24 @@ public sealed class StageClock : IDisposable
         InterlockedMax(ref _mostHeap, heap);
     }
 
+    /// <summary>Measures Axiom's temporary folders, unless the last look at them has not finished.</summary>
+    private void SampleTemporary()
+    {
+        if (Interlocked.Exchange(ref _measuringTemporary, 1) == 1) return;
+        try
+        {
+            if (Execution.AxiomsTempFolders.BytesNow() is not { } bytes) return;
+            Interlocked.CompareExchange(ref _temporaryAtStart, bytes, NotMeasured);
+            InterlockedMax(ref _mostTemporary, bytes);
+        }
+        finally
+        {
+            Volatile.Write(ref _measuringTemporary, 0);
+        }
+    }
+
+    private static long? Measured(long bytes) => bytes == NotMeasured ? null : bytes;
+
     private static void InterlockedMax(ref long most, long seen)
     {
         var before = Interlocked.Read(ref most);
@@ -384,6 +434,8 @@ public sealed class StageClock : IDisposable
         if (!_timing) return Empty;
         SampleMemory();
         _memorySampler?.Dispose();
+        SampleTemporary();
+        _temporarySampler?.Dispose();
 
         lock (_gate)
         {
@@ -392,6 +444,7 @@ public sealed class StageClock : IDisposable
             TimeSpan processorTime;
             using (var process = Process.GetCurrentProcess()) processorTime = process.TotalProcessorTime - _processorAtStart;
             var disk = DiskCounters.OfThisProcess();
+            var movedByPrograms = Execution.ProgramJob.MovedByPrograms();
             _finished = new CheckProfile
             {
                 Took = Stopwatch.GetElapsedTime(_startedAt),
@@ -406,6 +459,10 @@ public sealed class StageClock : IDisposable
                 CollectionPauses = GC.GetTotalPauseDuration() - _pausedAtStart,
                 BytesRead = disk is { } now && _diskAtStart is { } then ? now.Read - then.Read : null,
                 BytesWritten = disk is { } nowWritten && _diskAtStart is { } thenWritten ? nowWritten.Written - thenWritten.Written : null,
+                BytesReadByPrograms = disk is null ? null : movedByPrograms.Read - _movedByProgramsAtStart.Read,
+                BytesWrittenByPrograms = disk is null ? null : movedByPrograms.Written - _movedByProgramsAtStart.Written,
+                MostTemporaryBytes = Measured(Interlocked.Read(ref _mostTemporary)),
+                TemporaryBytesAtStart = Measured(Interlocked.Read(ref _temporaryAtStart)),
                 TraceFile = _trace is null ? null : _traceFile,
                 RanAlone = [.. _aloneTicks.OrderByDescending(alone => alone.Value).Select(alone => new StageAlone(alone.Key, Stopwatch.GetElapsedTime(0, alone.Value)))],
                 LockWaits = Monitor.LockContentionCount - _lockWaitsAtStart,

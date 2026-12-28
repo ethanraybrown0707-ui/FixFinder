@@ -336,7 +336,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>Starts timing, once: a check that hands itself to the quick check is timed as one.</summary>
     private void StartTiming()
     {
-        if (ReferenceEquals(_stages, StageClock.None)) _stages = StageClock.Start(TraceFile);
+        if (!ReferenceEquals(_stages, StageClock.None)) return;
+        AxiomsTempFolders.ClearLeftBehindOnce();
+        _stages = StageClock.Start(TraceFile);
     }
 
     /// <summary>Writes a moment the person caused - stopping the check - to the trace, when one is being written.</summary>
