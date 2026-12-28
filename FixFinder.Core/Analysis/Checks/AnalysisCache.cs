@@ -71,7 +71,7 @@ public sealed class AnalysisCache
         var contextHash = Hash(context.ToString());
 
         var owning = new HashSet<IrFunction>(ownLines, ReferenceEqualityComparer.Instance);
-        var reachable = new Reachable(functions, new CallTargets(program), program.Language == SourceLanguage.Python);
+        var reachable = new Reachable(functions, new CallTargets(program), program.Language.AssigningDeclares());
         var keys = new Dictionary<IrFunction, string>(ReferenceEqualityComparer.Instance);
 
         foreach (var function in functions)
@@ -168,7 +168,7 @@ public sealed class AnalysisCache
         private readonly Dictionary<IrFunction, HashSet<string>> _named = new(ReferenceEqualityComparer.Instance);
         private readonly Dictionary<IrFunction, List<IrFunction>> _called = new(ReferenceEqualityComparer.Instance);
 
-        public Reachable(IReadOnlyList<IrFunction> functions, CallTargets targets, bool isPython)
+        public Reachable(IReadOnlyList<IrFunction> functions, CallTargets targets, bool assigningDeclares)
         {
             _enclosing = new EnclosingFunctions(functions);
             foreach (var function in functions)
@@ -176,7 +176,7 @@ public sealed class AnalysisCache
                 Add(function.Name, function);
                 if (function.Owner is { } owner) Add(owner[(owner.LastIndexOf('.') + 1)..], function);
                 _named[function] = NamesIn(function);
-                _called[function] = Called(function, targets, isPython);
+                _called[function] = Called(function, targets, assigningDeclares);
             }
         }
 
@@ -184,9 +184,9 @@ public sealed class AnalysisCache
         /// The functions a function's calls are found to run. A name alone misses one imported under a name of its own -
         /// import { total as sum } - or exported as default, whose code the analysis still depends on.
         /// </summary>
-        private static List<IrFunction> Called(IrFunction function, CallTargets targets, bool isPython)
+        private static List<IrFunction> Called(IrFunction function, CallTargets targets, bool assigningDeclares)
         {
-            var locals = IrWalk.LocalNames(function, assigningDeclares: isPython);
+            var locals = IrWalk.LocalNames(function, assigningDeclares);
             return IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(Effects.CallsIn)
                 .Select(call => targets.Resolve(call, function, locals)?.Function)
                 .OfType<IrFunction>()

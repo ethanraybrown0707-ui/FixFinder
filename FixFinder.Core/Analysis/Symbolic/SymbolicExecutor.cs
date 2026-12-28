@@ -331,7 +331,7 @@ public sealed partial class SymbolicExecutor
     /// <summary>What the program's own language calls nothing - None, nil, NULL, nullptr or null - in the inputs a witness names.</summary>
     private string NullWord => Failures.Nothing(_language);
 
-    private string TrueWord => IsPython ? "True" : "true";
+    private string TrueWord => Failures.True(_language);
 
     /// <summary>The function's parameters and variables declared as C or C++ pointers - their type ends in a star - worked out once.</summary>
     private IReadOnlySet<string> DeclaredPointers => _declaredPointers ??= _language is SourceLanguage.C or SourceLanguage.Cpp
@@ -342,7 +342,7 @@ public sealed partial class SymbolicExecutor
 
     private IReadOnlySet<string>? _declaredPointers;
 
-    private string FalseWord => IsPython ? "False" : "false";
+    private string FalseWord => Failures.False(_language);
 
     private void Run(Path path)
     {
@@ -365,6 +365,7 @@ public sealed partial class SymbolicExecutor
                 }
 
                 var work = path.Copy();
+                _beforeStep = path;
                 _symbols.StartRun(path.SymbolsMadeBefore);
                 try
                 {
@@ -386,6 +387,7 @@ public sealed partial class SymbolicExecutor
             }
 
             var next = path.Copy();
+            _beforeStep = path;
             _symbols.StartRun(path.SymbolsMadeBefore);
             try
             {
@@ -516,13 +518,7 @@ public sealed partial class SymbolicExecutor
     {
         if (block.ExceptionTargets.Count == 0 || block.Instructions.Count == 0) return;
 
-        var assigned = block.Instructions.SelectMany(i => i switch
-        {
-            AssignInstruction assign => IrWalk.Names(assign.Target).Concat(Assigned(assign.Value)),
-            DeclareInstruction declare => [declare.Variable],
-            EvaluateInstruction evaluate => Assigned(evaluate.Value),
-            _ => [],
-        }).ToHashSet(StringComparer.Ordinal);
+        var assigned = block.Instructions.SelectMany(AssignedBy).ToHashSet(StringComparer.Ordinal);
 
         foreach (var handler in block.ExceptionTargets)
         {
@@ -671,10 +667,10 @@ public sealed partial class SymbolicExecutor
 
         if (items is SymUnknown && name is not null) items = AsSequence(more.Items, path);
 
-        Dereferenced(more.Span, path, more.Items, items);
+        if (!IsPowerShell) Dereferenced(more.Span, path, more.Items, items);
 
         var position = name is null ? 0 : path.Taken.GetValueOrDefault(name);
-        var another = items switch
+        var another = IsPowerShell ? HasAnother(items, position) : items switch
         {
             SymSequence sequence => Condition.Of(Constraint.AtLeast(sequence.Length, position + 1)),
             SymText text => Condition.Of(Constraint.AtLeast(text.Length, position + 1)),
@@ -767,7 +763,7 @@ public sealed partial class SymbolicExecutor
 
     private static string Render(SymbolicValue value) => value switch
     {
-        SymNumber number => $"N({number.Term},{number.Whole})",
+        SymNumber number => $"N({number.Term},{number.Whole}{(number.CouldBeWhole ? "?" : "")})",
         SymText text => $"T({text.Length},{text.Known},{text.TypedAt})",
         SymSequence sequence => $"S({sequence.Kind},{sequence.Length},[{string.Join(",", sequence.Items?.Select(Render) ?? [])}])",
         SymRange range => $"R({range.Start},{range.Stop},{range.Step})",
@@ -800,7 +796,7 @@ public sealed partial class SymbolicExecutor
 
         if (collection is not null && VariableOf(collection) is { } held && outcome.SharedWith.Count == 0)
         {
-            var sharing = (path.Aliases.GetValueOrDefault(held) ?? []).Where(other => !other.StartsWith('$')).Order(StringComparer.Ordinal).ToList();
+            var sharing = (path.Aliases.GetValueOrDefault(held) ?? []).Where(other => !MadeNames.IsMade(other)).Order(StringComparer.Ordinal).ToList();
             if (sharing.Count > 0 && failing.Any(@case => Solve(path.Constraints.AddRange(@case)).IsSatisfiable))
             {
                 outcome.Collection = held;

@@ -26,6 +26,32 @@ public class RightAndWrongTwinsTests(ITestOutputHelper output) : IDisposable
     /// <summary>What the program is about, its file, its code, and what is found in it: each check, without "analysis-", and its line.</summary>
     public static TheoryData<string, string, string, string> Programs => new()
     {
+        // A parameter given a value that nothing reads is said once: that the caller never sees it.
+        { "a parameter reset for the caller", "counts.py", """
+            def reset(clicks):
+                clicks = 0
+
+
+            clicks = 4
+            reset(clicks)
+            print(clicks)
+            """, "parameter-change-lost@2" },
+
+        // Inside a loop over a list, a count of that list taken before the loop is no longer 0.
+        { "a share of the count of what a loop goes through", "share.py", """
+            def shares(names):
+                count = len(names)
+                for name in names:
+                    print(name, 100 / count)
+            """, "" },
+        { "the same share worked out after the loop", "share.py", """
+            def shares(names):
+                count = len(names)
+                for name in names:
+                    print(name)
+                return 100 / count
+            """, "division-by-zero@5" },
+
         // A function of the program's own that always raises never comes back to the line after the call.
         { "a helper that always raises", "users.py", """
             def refuse(name):

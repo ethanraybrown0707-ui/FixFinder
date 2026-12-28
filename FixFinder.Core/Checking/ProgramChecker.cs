@@ -3190,8 +3190,19 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.JavaScriptConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, node, stop);
             }
 
+            // A PowerShell function is called in a copy of its file that keeps only the file's functions, where all it does is work out values.
+            if (!_codeOnly && program.Language == SourceLanguage.PowerShell && findings.Any(f => f.WitnessValues is { Count: > 0 }) &&
+                PowerShellFrontend.FindPowerShell() is { } powerShell)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
+                var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.PowerShellConfirmation.Runnable);
+                findings = await Analysis.Dynamic.PowerShellConfirmation.ConfirmAsync(findings, program, powerShell, cancellationToken, runFirst, mostRuns);
+                var confirmedIn = program;
+                lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.PowerShellConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, powerShell, stop);
+            }
+
             // What those runs made certain, kept for the fix engine to make the same calls again with each fix.
-            if (program.Language is SourceLanguage.Java or SourceLanguage.Go or SourceLanguage.JavaScript)
+            if (program.Language is SourceLanguage.Java or SourceLanguage.Go or SourceLanguage.JavaScript or SourceLanguage.PowerShell)
             {
                 var certainByRunning = findings.Where(found => found.Confidence == Confidence.Certain && found.Confirmation?.StartsWith("Running ", StringComparison.Ordinal) == true).ToList();
                 lock (_gate) _confirmedByRunning = certainByRunning;
@@ -3313,6 +3324,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ".js" or ".mjs" or ".cjs" or ".ts" or ".mts" or ".cts" => SourceLanguage.JavaScript,
         ".c" or ".h" => SourceLanguage.C,
         ".cpp" or ".cc" or ".cxx" or ".hpp" or ".hh" => SourceLanguage.Cpp,
+        ".ps1" or ".psm1" => SourceLanguage.PowerShell,
         _ => null,
     };
 
@@ -3341,6 +3353,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return files.Any(Analysis.Frontends.JsxReader.HoldsJsx) ? null : JavaScriptFrontend.ReadAsync(files, cancellationToken);
 
         if (AllReadAs(SourceLanguage.C, SourceLanguage.Cpp)) return CFrontend.ReadAsync(files, cancellationToken);
+
+        if (AllReadAs(SourceLanguage.PowerShell)) return PowerShellFrontend.FindPowerShell() is { } powerShell ? PowerShellFrontend.ReadAsync(files, powerShell, cancellationToken) : null;
 
         return null;
     }

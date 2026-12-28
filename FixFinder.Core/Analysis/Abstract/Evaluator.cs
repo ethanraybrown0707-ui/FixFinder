@@ -5,7 +5,7 @@ using FixFinder.Core.Analysis.Ir;
 namespace FixFinder.Core.Analysis.Abstract;
 
 /// <summary>What each expression could be worth, how each step changes the variables, and what a condition tells us.</summary>
-public sealed class Evaluator(SourceLanguage language)
+public sealed partial class Evaluator(SourceLanguage language)
 {
     private static readonly HashSet<string> Builtins = new(StringComparer.Ordinal)
     {
@@ -126,7 +126,10 @@ public sealed class Evaluator(SourceLanguage language)
 
     private bool IsPython => language == SourceLanguage.Python;
 
-    public AbstractValue Evaluate(Expr expression, AbstractState state) => expression switch
+    public AbstractValue Evaluate(Expr expression, AbstractState state) =>
+        IsPowerShell && PowerShellValue(expression, state) is { } byItsOwnRules ? byItsOwnRules : EvaluateAsShared(expression, state);
+
+    private AbstractValue EvaluateAsShared(Expr expression, AbstractState state) => expression switch
     {
         Literal literal => Constant(literal),
         Cast cast => CastValue(cast, state),
@@ -527,7 +530,7 @@ public sealed class Evaluator(SourceLanguage language)
     {
         var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : type.Name switch
         {
-            "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp =>
+            "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.PowerShell =>
                 AbstractValue.Integer(new Interval(0, 255)),
             "byte" or "Byte" or "sbyte" => AbstractValue.Integer(new Interval(-128, 127)),
             "short" or "Short" or "Int16" => AbstractValue.Integer(new Interval(short.MinValue, short.MaxValue)),
@@ -544,6 +547,7 @@ public sealed class Evaluator(SourceLanguage language)
             "dict" or "Dictionary" or "Map" or "HashMap" => AbstractValue.Of(ValueKind.Dictionary),
             "set" or "HashSet" or "Set" => AbstractValue.Of(ValueKind.Set),
             "tuple" => AbstractValue.Of(ValueKind.Tuple),
+            PowerShellForms.WalkedType when IsPowerShell => AbstractValue.Of(ValueKind.List | ValueKind.Tuple),
             "None" => AbstractValue.Null,
             _ => AbstractValue.Unknown,
         };
@@ -654,6 +658,11 @@ public sealed class Evaluator(SourceLanguage language)
                 return Store(state, owner.Identifier, dictionary with { Length = new Interval(dictionary.Length.Low, dictionary.Length.High + 1) })
                     .WithKey(IrText.Of(owner), IrText.Of(key));
 
+            // $settings.Name = 'a' puts a key in a hashtable that did not have it, as $settings['Name'] = 'a' does.
+            case Member { Target: Name keyed } when IsPowerShell && state[keyed.Identifier].IsOnly(ValueKind.Dictionary):
+                var table = state[keyed.Identifier];
+                return Store(state, keyed.Identifier, table with { Length = new Interval(table.Length.Low, table.Length.High + 1) });
+
             default:
                 return state;
         }
@@ -689,8 +698,8 @@ public sealed class Evaluator(SourceLanguage language)
         return state;
     }
 
-    /// <summary>The control-flow graph's own temporaries - $items0, $result2 - which the program never names.</summary>
-    private static bool IsHidden(string name) => name.StartsWith('$');
+    /// <summary>The control-flow graph's own temporaries - ~items0, ~result2 - which the program never names.</summary>
+    private static bool IsHidden(string name) => MadeNames.IsMade(name);
 
     /// <summary>
     /// What is known of these variables is lost: code that holds their address may have changed them - and so it is by
@@ -782,13 +791,17 @@ public sealed class Evaluator(SourceLanguage language)
             var length = collection.Length;
             var changed = method switch
             {
-                _ when Growing.Contains(method) => collection.IsOnly(ValueKind.Set) ? new Interval(length.Low, length.High + 1) : length.Add(Interval.Exactly(1)),
+                // Putting something in a queue or a stack always leaves one more; adding to a set may find it there already.
+                _ when Growing.Contains(method) => collection.IsOnly(ValueKind.Set) && !(IsPowerShell && method is "Enqueue" or "Push" or "AddFirst" or "AddLast")
+                    ? new Interval(length.Low, length.High + 1)
+                    : length.Add(Interval.Exactly(1)),
                 // A dictionary's pop with something to give back when the key is missing may take nothing out.
                 "pop" when IsPython && call.Arguments.Count == 2 => new Interval(Math.Max(0, length.Low - 1), length.High),
                 _ when CertainlyShrinking.Contains(method) || IsPython && method == "remove" =>
                     length.Subtract(Interval.Exactly(1)).Meet(Interval.NonNegative) is { IsEmpty: false } fewer ? fewer : Interval.Exactly(0),
                 _ when MaybeShrinking.Contains(method) => new Interval(Math.Max(0, length.Low - 1), length.High),
                 "clear" => Interval.Exactly(0),
+                "Clear" when IsPowerShell => Interval.Exactly(0),
                 "extend" or "update" => new Interval(length.Low, double.PositiveInfinity),
                 _ when LeavesLength.Contains(method) => length,
 
@@ -968,6 +981,10 @@ public sealed class Evaluator(SourceLanguage language)
                 when holds && IsPython && !state.Knows(asked) && Followed(shown) is { } shownName && Failures.RulesOutNothing(asked, arguments):
                 return Store(state, shownName, state[shownName].WithoutNull());
 
+            // if ($marks.Count) is whether there are any.
+            case Member { MemberName: "Count" or "Length" } size when IsPowerShell && LengthOf(size, state) is not null:
+                return Compare(state, new Binary(size.Span, BinaryOperator.NotEqual, size, new Literal(size.Span, LiteralKind.Integer, 0L)), holds);
+
             case Name truthName:
                 return Store(state, truthName.Identifier, TruthOf(state[truthName.Identifier], holds));
 
@@ -1082,8 +1099,9 @@ public sealed class Evaluator(SourceLanguage language)
         if (value.IsNull) return false;
 
         // Nothing that was left out only by assumption is false, so a value whose every kind seen is true may still be false.
-        if (!value.NullnessKnown) return TruthOfWhatIsSeen(value, emptyIsFalse) == false ? false : null;
-        return TruthOfWhatIsSeen(value, emptyIsFalse);
+        var seen = language == SourceLanguage.PowerShell ? PowerShellTruthOfWhatIsSeen(value) : TruthOfWhatIsSeen(value, emptyIsFalse);
+        if (!value.NullnessKnown) return seen == false ? false : null;
+        return seen;
     }
 
     private static bool? TruthOfWhatIsSeen(AbstractValue value, bool emptyIsFalse)
@@ -1103,6 +1121,8 @@ public sealed class Evaluator(SourceLanguage language)
     /// </summary>
     private AbstractValue TruthOf(AbstractValue value, bool holds)
     {
+        if (IsPowerShell) return PowerShellTruthOf(value, holds);
+
         if (!Failures.EmptyIsFalse(language))
         {
             if (!holds)
@@ -1189,6 +1209,8 @@ public sealed class Evaluator(SourceLanguage language)
 
     private AbstractState Compare(AbstractState state, Binary comparison, bool holds)
     {
+        if (IsPowerShell && PowerShellComparison(state, comparison, holds) is { } compared) return compared;
+
         var op = holds ? comparison.Operator : Opposite(comparison.Operator);
 
         if (IsNullLiteral(comparison.Right) || IsNullLiteral(comparison.Left))
@@ -1327,7 +1349,7 @@ public sealed class Evaluator(SourceLanguage language)
     private string? BoundRead(Expr bound, AbstractState state) => bound switch
     {
         Name { Identifier: var name } when Followable(name) && state[name].IsOnly(ValueKind.Integer | ValueKind.Boolean) => name,
-        _ when language is not (SourceLanguage.C or SourceLanguage.Cpp) && LengthOf(bound) is { Identifier: var text } && Followable(text) &&
+        _ when language is not (SourceLanguage.C or SourceLanguage.Cpp) && LengthOf(bound, state) is { Identifier: var text } && Followable(text) &&
                state[text].MayBe(ValueKind.Text) && state[text].IsOnly(ValueKind.Text | ValueKind.Null) => text,
         _ => null,
     };
@@ -1399,11 +1421,28 @@ public sealed class Evaluator(SourceLanguage language)
                 if (excluded is { IsExact: true } single) refined = Excluding(refined, single.Low, integers);
                 return Store(state, name.Identifier, refined);
 
-            case var measuring when LengthOf(measuring) is { } sized:
+            case var measuring when LengthOf(measuring, state) is { } sized:
                 var measured = state[sized.Identifier];
+
+                // $null.Count is 0, so a variable whose count is not 0 is something.
+                if (IsPowerShell)
+                {
+                    var isSomething = !allowed.Contains(0) || excluded is { IsExact: true, Low: 0 };
+                    if (measured.MayBeNull && !isSomething) return state;
+                    if (isSomething) measured = measured.WithoutNull() with { NullnessKnown = true };
+                }
+
                 var lengthAllowed = allowed.Meet(Interval.NonNegative);
                 var kept = measured.WithLength(lengthAllowed);
-                if (excluded is { IsExact: true } lengthExcluded) kept = kept with { Length = Excluding(AbstractValue.Integer(kept.Length), lengthExcluded.Low, true).Number };
+                if (excluded is { IsExact: true } lengthExcluded)
+                {
+                    var others = Excluding(AbstractValue.Integer(kept.Length), lengthExcluded.Low, true);
+
+                    // Empty and yet not of size 0: no such collection, so the code is never reached this way.
+                    if (others.IsImpossible && kept.IsOnly(ValueKind.Sized)) return AbstractState.Unreachable;
+                    kept = kept with { Length = others.Number };
+                }
+
                 return Store(state, sized.Identifier, kept);
 
             default:
@@ -1412,8 +1451,9 @@ public sealed class Evaluator(SourceLanguage language)
     }
 
     /// <summary>The variable whose length this expression reads: len(x), x.length, x.length(), x.size(), x.Length or x.Count.</summary>
-    private Name? LengthOf(Expr expression) => expression switch
+    private Name? LengthOf(Expr expression, AbstractState state) => expression switch
     {
+        _ when IsPowerShell => expression is Member { Target: Name measured, MemberName: "Count" or "Length" } read && MeasuresItself(read.MemberName, state[measured.Identifier]) ? measured : null,
         Call { Callee: Name { Identifier: "len" }, Arguments: [{ Value: Name sized }] } when IsPython => sized,
         Member { Target: Name sized, MemberName: "length" or "Length" or "Count" } when !IsPython => sized,
         Call { Callee: Member { Target: Name sized, MemberName: "length" or "size" or "Count" }, Arguments.Count: 0 } when !IsPython => sized,

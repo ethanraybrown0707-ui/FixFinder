@@ -124,7 +124,7 @@ internal sealed class ProgramNames(IrProgram program, SourceText source)
     public HashSet<string> LocalsOf(IrFunction function)
     {
         if (_locals.TryGetValue(function, out var known)) return known;
-        return _locals[function] = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
+        return _locals[function] = IrWalk.LocalNames(function, assigningDeclares: program.Language.AssigningDeclares());
     }
 
     /// <summary>

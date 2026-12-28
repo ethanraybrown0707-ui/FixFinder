@@ -27,6 +27,9 @@ public sealed record Precondition(Expr Failure, string Raises, SourceSpan Span)
     /// <see cref="Failure"/> is its opposite, placed at the whole assert, and quoting it gave the assert's own words.
     /// </summary>
     public Expr? Asserted { get; init; }
+
+    /// <summary>For a parameter that says in words of its own what it takes - PowerShell's [ValidateRange(1, 10)] - what that is.</summary>
+    public string? Takes { get; init; }
 }
 
 /// <summary>
@@ -92,7 +95,10 @@ public static class Contracts
     {
         If { Else.Count: 0, Then: [.., Throw thrown] then } guard
             when then.Take(then.Count - 1).All(s => s is Evaluate { Value: Call }) && ReadsOnly(guard.Condition, parameters) && !StopsTheProgram(thrown) =>
-            new Precondition(guard.Condition, Raised(thrown), guard.Span),
+            new Precondition(guard.Condition, Raised(thrown), guard.Span)
+            {
+                Takes = thrown.Exception is NewObject { Type.Name: PowerShellForms.RefusedArgument, Arguments: [{ Value: Literal { Value: string takes } }] } ? takes : null,
+            },
 
         AssertThat check when ReadsOnly(check.Condition, parameters) =>
             new Precondition(new Unary(check.Span, UnaryOperator.Not, check.Condition), check.StopsTheProgram ? "abort" : "AssertionError", check.Span)

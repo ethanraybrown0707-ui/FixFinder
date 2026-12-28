@@ -27,7 +27,7 @@ internal static class CallerBeliefs
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, string foundBy)
     {
-        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript)) return [];
+        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell)) return [];
 
         var kept = program.AllFunctions.SelectMany(function => KeptIn(function.Body, function, program.Language)).ToList();
         var findings = new List<AnalysisFinding>();

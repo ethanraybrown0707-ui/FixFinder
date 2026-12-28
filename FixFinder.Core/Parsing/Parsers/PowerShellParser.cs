@@ -180,11 +180,13 @@ public sealed partial class PowerShellParser : IStackTraceParser
         }
         else
         {
-            // The message is the line before the place, and the lines before it that were cut to fit.
+            // The message is the line before the place, and the lines before it that were cut to fit. .NET says which argument it
+            // refused on a line of its own, after what is wrong with it.
             start = at - 1;
+            var argument = start > searchFrom && lines[start].Text.StartsWith("Parameter name: ", StringComparison.Ordinal) ? start-- : -1;
             while (start > searchFrom && lines[start - 1].Text.Length >= CutLength) start--;
             if (start < searchFrom) return null;
-            message = string.Concat(Enumerable.Range(start, at - start).Select(index => lines[index].Text)).Trim();
+            message = string.Concat(Enumerable.Range(start, at - start).Select(index => index == argument ? " " + lines[index].Text : lines[index].Text)).Trim();
         }
 
         var category = "";

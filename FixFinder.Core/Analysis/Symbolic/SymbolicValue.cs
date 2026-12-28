@@ -115,7 +115,14 @@ public sealed class SymbolTable
 /// <summary>A value on one path through a function, in terms of symbols for what is not known.</summary>
 public abstract record SymbolicValue;
 
-public sealed record SymNumber(LinearTerm Term, bool Whole) : SymbolicValue;
+public sealed record SymNumber(LinearTerm Term, bool Whole) : SymbolicValue
+{
+    /// <summary>
+    /// For a number not known to be whole, whether it may be: in PowerShell nothing says which kind of number a value given to
+    /// a function is, and dividing by 0 is an error for one kind and Infinity for the other.
+    /// </summary>
+    public bool CouldBeWhole { get; init; }
+}
 
 public sealed record SymTruth(Condition Condition) : SymbolicValue;
 

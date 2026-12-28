@@ -20,13 +20,13 @@ internal static class ChangedBeforeRefusing
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, string foundBy)
     {
-        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript)) yield break;
+        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell)) yield break;
 
         foreach (var type in program.Classes)
         {
             var fields = type.Fields.Where(f => !f.IsStatic).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
             var constructors = type.Methods.Where(m => m.IsConstructor).ToList();
-            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.CSharp
+            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell
                 ? fields
                 : constructors.SelectMany(constructor => SetBy(constructor, program.Language)).ToHashSet(StringComparer.Ordinal);
 
@@ -36,7 +36,7 @@ internal static class ChangedBeforeRefusing
 
                 var receiver = program.Language == SourceLanguage.Python ? method.Parameters[0].Name : "this";
                 var given = method.Parameters.Select(p => p.Name).Where(n => n != receiver).ToHashSet(StringComparer.Ordinal);
-                var locals = IrWalk.LocalNames(method, assigningDeclares: program.Language == SourceLanguage.Python);
+                var locals = IrWalk.LocalNames(method, assigningDeclares: program.Language.AssigningDeclares());
                 var changed = new Dictionary<string, (SourceSpan At, string Written)>(StringComparer.Ordinal);
 
                 string? FieldOf(Expr target) => target switch
@@ -62,10 +62,11 @@ internal static class ChangedBeforeRefusing
                     if (tested.FirstOrDefault(f => !putBack.Contains(f)) is not { } leftChanged) continue;
 
                     var (changedAt, shown) = changed[leftChanged];
-                    var raises = Raised(thrown);
+                    var raises = Failures.Thrown(program.Language, Raised(thrown));
+                    var caught = raises == "an error" ? "the error" : raises;
                     yield return new AnalysisFinding(CheckId, thrown.Span,
                         $"`{IrText.AsWritten(method.Name)}` changes `{shown}` on line {changedAt.Line} and then {(program.Language == SourceLanguage.Python ? "raises" : "throws")} " +
-                        $"{raises} on line {thrown.Span.Line} without putting it back, so a caller that catches {raises} finds `{shown}` already changed by the call that was refused",
+                        $"{raises} on line {thrown.Span.Line} without putting it back, so a caller that catches {caught} finds `{shown}` already changed by the call that was refused",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                     {
                         Function = method.FullName,

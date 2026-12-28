@@ -111,6 +111,9 @@ public sealed class CallTargets(IrProgram program)
                     SourceLanguage.Go => Single(_topLevel[name].Where(f => f.Parameters.Count == arguments)) is { } packaged ? new CallTarget(packaged, false) : null,
 
                     SourceLanguage.C or SourceLanguage.Cpp => Native(name, arguments, caller),
+
+                    // PowerShell looks for a function in every scope open at the time, so one written anywhere may be meant.
+                    SourceLanguage.PowerShell => Single(_byFullName[name]) is { Owner: null } only ? new CallTarget(only, false) : null,
                     _ => ClassOf(caller) is { } within ? Method(within, name, arguments, bound: false) : null,
                 };
 
@@ -211,7 +214,7 @@ public sealed class CallTargets(IrProgram program)
     /// its own code, and a check asks for them at every call it follows.
     /// </summary>
     internal IReadOnlySet<string> LocalsOf(IrFunction function) =>
-        _localsOf.TryGetValue(function, out var known) ? known : _localsOf[function] = IrWalk.LocalNames(function, assigningDeclares: IsPython);
+        _localsOf.TryGetValue(function, out var known) ? known : _localsOf[function] = IrWalk.LocalNames(function, assigningDeclares: program.Language.AssigningDeclares());
 
     /// <summary>
     /// A C or C++ function called by name. In a C++ method the class's own methods come first, as C++ looks there before

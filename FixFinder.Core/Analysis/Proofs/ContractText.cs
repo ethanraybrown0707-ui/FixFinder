@@ -23,7 +23,7 @@ public static class ContractText
     /// The name the value a function gives back is held under while its promises are checked: icontract's result, JML's
     /// \result, C#'s Contract.Result&lt;T&gt;(). It starts with $, which no program's own name can, so it never meets one.
     /// </summary>
-    public const string ResultName = "$result";
+    public const string ResultName = MadeNames.Result;
 
     /// <param name="renamed">
     /// Names to read as others: a deal post-condition's own name for the result - lambda r: r &gt; 0 - read as the result,

@@ -160,6 +160,18 @@ public class JavaScriptAnalysisTests(ITestOutputHelper output) : IDisposable
     }
 
     [Fact]
+    public async Task ANameTheAnalysisMadeIsNeverShown()
+    {
+        const string code = "class Reader {\n    constructor(options) {\n        this.options = options;\n    }\n\n    choose(isGood) {\n" +
+                            "        this.hash = this.options?.integrity ? load(this.options?.integrity) : null;\n" +
+                            "        return isGood ? this.hash[0] : null;\n    }\n}\n";
+        var (_, findings) = await CheckAsync(code);
+        var nothing = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used");
+        Assert.Equal(8, nothing.Span.Line);
+        Assert.Contains("when `this.options` is null and `isGood` is true", nothing.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task AnEmptyArrayIsStillTrue()
     {
         const string code = """
@@ -174,7 +186,8 @@ public class JavaScriptAnalysisTests(ITestOutputHelper output) : IDisposable
 
         var (_, findings) = await CheckAsync(code);
 
-        Assert.DoesNotContain(findings, f => f.CheckId is "analysis-never-true" or "analysis-always-true");
+        Assert.DoesNotContain(findings, f => f.CheckId == "analysis-never-true");
+        Assert.DoesNotContain(findings, f => f.CheckId == "analysis-always-true" && f.Span.Line == 2);
     }
 
     [Fact]

@@ -101,7 +101,7 @@ public sealed class Nesting
         _freeNames.TryGetValue(function, out var known)
             ? known
             : _freeNames[function] = new HashSet<string>(
-                IrWalk.FreeNames(function, assigningDeclares: _program.Language == SourceLanguage.Python), StringComparer.Ordinal);
+                IrWalk.FreeNames(function, assigningDeclares: _program.Language.AssigningDeclares()), StringComparer.Ordinal);
 
     /// <summary>The functions a function is written inside, from the one around it outwards.</summary>
     public IEnumerable<IrFunction> AroundIt(IrFunction inner) => _enclosing.Around(inner);

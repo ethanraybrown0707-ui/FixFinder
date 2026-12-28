@@ -32,6 +32,7 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue Evaluate(Expr expression, Path path)
     {
         Record(expression.Span);
+        if (IsPowerShell && PowerShellValue(expression, path) is { } byItsOwnRules) return byItsOwnRules;
 
         return expression switch
         {
@@ -93,7 +94,7 @@ public sealed partial class SymbolicExecutor
 
     private bool IsSaidToBeThere(string parameter) => _graph.Function.Parameters.Any(each => each.Name == parameter && each.Type.SaidToBeThere);
 
-    private bool IsOwn(string name) => _locals.Contains(name) || name.StartsWith('$') || name == "this";
+    private bool IsOwn(string name) => _locals.Contains(name) || MadeNames.IsMade(name) || name == "this";
 
     private SymbolicValue Read(string name, Path path) =>
         path.Store.TryGetValue(name, out var value) ? value
@@ -196,6 +197,8 @@ public sealed partial class SymbolicExecutor
     private string Subject(Expr expression) => expression switch
     {
         Name name => Named(name.Identifier),
+        Call call when IsPowerShell => $"what `{Quote(call)}` returns",
+        _ when IsPowerShell => $"`{Quote(expression)}`",
         Call call => $"what `{IrText.AsWritten(call)}` returns",
         _ => $"`{IrText.AsWritten(expression)}`",
     };
@@ -206,13 +209,13 @@ public sealed partial class SymbolicExecutor
         Proofs.ContractText.ResultName => "the value it gives back",
 
         // The graph's own copy of what a loop goes through is what the program wrote there.
-        _ when variable.StartsWith('$') && HeldByTheGraph.TryGetValue(variable, out var written) => $"`{IrText.AsWritten(written)}`",
+        _ when MadeNames.IsMade(variable) && HeldByTheGraph.TryGetValue(variable, out var written) => $"`{IrText.AsWritten(written)}`",
         _ => $"`{IrText.AsWritten(variable)}`",
     };
 
     private Dictionary<string, Expr> HeldByTheGraph => _heldByTheGraph ??= _graph.Blocks.SelectMany(block => block.Instructions).OfType<AssignInstruction>()
         .Select(assign => (Name: (assign.Target as Name)?.Identifier ?? "", assign.Value))
-        .Where(held => held.Name.StartsWith('$'))
+        .Where(held => MadeNames.IsMade(held.Name))
         .GroupBy(held => held.Name, StringComparer.Ordinal)
         .Where(held => held.Count() == 1)
         .ToDictionary(held => held.Key, held => held.First().Value, StringComparer.Ordinal);
@@ -223,6 +226,7 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
     {
         if (OwnTypes.Contains(type.Name)) return SymUnknown.Value;
+        if (IsPowerShell && type.Name is "Queue" or "Stack" or "LinkedList") return new SymSequence(CollectionKind.Set, Length(describes, SymbolOrigin.Length, path, variable));
 
         var lengthOrigin = origin == SymbolOrigin.Input ? SymbolOrigin.TextLength : SymbolOrigin.Length;
 
@@ -251,7 +255,7 @@ public sealed partial class SymbolicExecutor
                 return new SymText(characters);
 
             case "list" or "List" or "ArrayList" or "LinkedList" or "array" or "tuple" or "IList" or "ICollection" or "Collection" or "Deque"
-                or "ArrayDeque" or "Stack" or "Queue" or "Vector" or "IReadOnlyList" or "IReadOnlyCollection":
+                or "ArrayDeque" or "Stack" or "Queue" or "Vector" or "IReadOnlyList" or "IReadOnlyCollection" or PowerShellForms.WalkedType:
                 return new SymSequence(type.Name == "tuple" ? CollectionKind.Tuple : CollectionKind.List, Length(describes, lengthOrigin, path, variable));
 
             case "set" or "Set" or "HashSet" or "TreeSet" or "ISet" or "SortedSet":
@@ -316,7 +320,12 @@ public sealed partial class SymbolicExecutor
         // Tested for truth before it was measured: a collection is true exactly when it is not empty, so the flag that
         // stood for its truth and the length it has now must agree - at least one item when true, none when false.
         if (name is not null && path.Truths.TryGetValue(name, out var flag))
-            path.Constraints = path.Constraints.AddRange([Constraint.AtLeast(made.Length, flag), Constraint.AtMost(made.Length, flag * LongestCollection)]);
+            path.Constraints = path.Constraints.AddRange([
+                Constraint.AtLeast(made.Length, flag),
+
+                // In PowerShell a list of one item that is false is false too.
+                Constraint.AtMost(made.Length, flag * LongestCollection + LinearTerm.Of(IsPowerShell ? 1 : 0)),
+            ]);
 
         if (name is not null) Changed(path, name, made);
         return made;
@@ -356,7 +365,7 @@ public sealed partial class SymbolicExecutor
         Opaque { What: "instanceof", Parts: [var instance, ..] } => OfAnInstance(expression, instance, path),
         Call asked => Answer(asked, path),
         _ when VariableOf(expression) is { } name && !_volatile.Contains(name) && Evaluate(expression, path) is SymUnknown => Flag(name, path),
-        _ => TruthOf(Evaluate(expression, path)),
+        _ => TruthOf(Evaluate(expression, path), path),
     };
 
     /// <summary>
@@ -380,7 +389,7 @@ public sealed partial class SymbolicExecutor
     /// <summary>An instance of anything is not nothing.</summary>
     private Condition OfAnInstance(Expr test, Expr instance, Path path)
     {
-        var answer = TruthOf(Evaluate(test, path));
+        var answer = TruthOf(Evaluate(test, path), path);
         return IsNothingHere(instance, path) ? Condition.False : answer;
     }
 
@@ -392,7 +401,7 @@ public sealed partial class SymbolicExecutor
     /// </summary>
     private Condition Answer(Call asked, Path path)
     {
-        var answer = TruthOf(Evaluate(asked, path));
+        var answer = TruthOf(Evaluate(asked, path), path);
         if (answer is Known || !asked.Arguments.Any(argument => IsNothingHere(argument.Value, path))) return answer;
 
         if (_language == SourceLanguage.JavaScript && asked is { Callee: Member { MemberName: "includes", Target: var list }, Arguments.Count: 1 } && !Failures.HoldsNothing(list))
@@ -423,6 +432,8 @@ public sealed partial class SymbolicExecutor
         op is BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater
             or BinaryOperator.GreaterOrEqual or BinaryOperator.Is or BinaryOperator.IsNot;
 
+    private Condition TruthOf(SymbolicValue value, Path path) => IsPowerShell ? PowerShellTruth(value, path) : TruthOf(value);
+
     private static Condition TruthOf(SymbolicValue value) => value switch
     {
         SymTruth truth => truth.Condition,
@@ -438,6 +449,8 @@ public sealed partial class SymbolicExecutor
 
     private Condition Compare(Binary comparison, Path path)
     {
+        if (IsPowerShell) return PowerShellCompare(comparison, path);
+
         var op = comparison.Operator;
 
         if (op is BinaryOperator.Equal or BinaryOperator.NotEqual && Abstract.Evaluator.TypeOfTest(comparison) is var (asked, kind) && Evaluate(asked, path) is SymNull nothingAsked &&
@@ -689,6 +702,8 @@ public sealed partial class SymbolicExecutor
             return Lookup(call, SymUnknown.Value, null, path);
         }
 
+        if (IsPowerShell) return PowerShellCall(call, path);
+
         if (IsPython && call.Callee is Name { Identifier: var function } && !path.Store.ContainsKey(function) && !IsOwn(function) && Builtins.Contains(function))
             return Builtin(function, call, path);
 
@@ -780,6 +795,7 @@ public sealed partial class SymbolicExecutor
         {
             var failing = OutcomeAt("analysis-null-used", span, target);
             failing.Nothing = failing.Nothing is { } before ? Nothings.Either(before, nothing.Is) : nothing.Is;
+            GoesOnWithout([]);
             Certain("analysis-null-used", span, path, target);
         }
 
@@ -798,11 +814,15 @@ public sealed partial class SymbolicExecutor
         for (var position = 0; position < call.Arguments.Count && position < arguments.Count; position++)
             if (call.Arguments[position].Value is Name { Identifier: var passed } && arguments[position] is SymSequence sequence &&
                 LeavesArgumentAlone?.Invoke(call, position) != true)
-                Changed(path, passed, new SymSequence(sequence.Kind, ApproximateLength(path)));
+                Changed(path, passed, new SymSequence(sequence.Kind, LengthAfterOtherCode(sequence, path)));
 
         if (call.Callee is Member { Target: Name { Identifier: var owner } } && path.Store.GetValueOrDefault(owner) is SymSequence changed)
-            Changed(path, owner, new SymSequence(changed.Kind, ApproximateLength(path)));
+            Changed(path, owner, new SymSequence(changed.Kind, LengthAfterOtherCode(changed, path)));
     }
+
+    /// <summary>How many items a collection has once other code has had it: any number, but an array of PowerShell's as many as before.</summary>
+    private LinearTerm LengthAfterOtherCode(SymSequence given, Path path) =>
+        IsPowerShell && given.Kind == CollectionKind.Tuple ? given.Length : ApproximateLength(path);
 
     private SymbolicValue Builtin(string function, Call call, Path path)
     {
@@ -1336,6 +1356,8 @@ public sealed partial class SymbolicExecutor
 
     private void Assign(Expr target, SymbolicValue value, Path path, Expr? source)
     {
+        if (IsPowerShell && PowerShellAssign(target, path)) return;
+
         switch (target)
         {
             case Name name:

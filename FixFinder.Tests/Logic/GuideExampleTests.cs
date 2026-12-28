@@ -103,7 +103,8 @@ public class GuideExampleTests : IDisposable
             ["JavaScript's analyses"] = (AnalysisGuides.JavaScript, ".js"), ["Go"] = (GoGuides.All, ".go"), ["Go's analyses"] = (AnalysisGuides.Go, ".go"),
             ["Scala"] = (ScalaGuides.All, ".scala"), ["OCaml"] = (OCamlGuides.All, ".ml"), ["Rust"] = (RustGuides.All, ".rs"), ["Ruby"] = (RubyGuides.All, ".rb"),
             ["PHP"] = (PhpGuides.All, ".php"), ["Lua"] = (LuaGuides.All, ".lua"), ["Perl"] = (PerlGuides.All, ".pl"), ["Dart"] = (DartGuides.All, ".dart"),
-            ["Fortran"] = (FortranGuides.All, ".f90"), ["PowerShell"] = (PowerShellGuides.All, ".ps1"), ["Elixir"] = (ElixirGuides.All, ".exs"),
+            ["Fortran"] = (FortranGuides.All, ".f90"), ["PowerShell"] = (PowerShellGuides.All, ".ps1"),
+            ["PowerShell's analyses"] = (PowerShellAnalysisGuides.All, ".ps1"), ["Elixir"] = (ElixirGuides.All, ".exs"),
             ["Erlang"] = (ErlangGuides.All, ".erl"), ["F#"] = (FSharpGuides.All, ".fsx"), ["TypeScript"] = (TypeScriptGuides.All, ".ts"),
         };
 

@@ -126,6 +126,22 @@ public class OtherLanguageParserTests
         Assert.Equal(["You cannot call a method on a null-valued expression.", "Attempted to divide by zero."], errors.Select(error => error.Message));
     }
 
+    /// <summary>What Windows PowerShell 5.1 printed for $l[0] = 1 on an empty list, and for its RemoveAt(4), whose message was cut to fit.</summary>
+    [Theory]
+    [InlineData("Index was out of range. Must be non-negative and less than the size of the collection.\nParameter name: index",
+        "Index was out of range. Must be non-negative and less than the size of the collection. Parameter name: index")]
+    [InlineData("Exception calling \"RemoveAt\" with \"1\" argument(s): \"Index was out of range. Must be non-negative and less than the \n" +
+                "size of the collection.\nParameter name: index\"",
+        "Exception calling \"RemoveAt\" with \"1\" argument(s): \"Index was out of range. Must be non-negative and less than the size of the collection. Parameter name: index\"")]
+    public void APowerShellMessageThatNamesTheArgumentOnALineOfItsOwnIsReadWhole(string printed, string message)
+    {
+        var record = printed + "\nAt C:\\work\\list.ps1:2 char:1\n+ $l[0] = 1\n+ ~~~~~~~~~\n    + CategoryInfo          : OperationStopped: (:) [], ArgumentOutOfRangeException\n" +
+                     "    + FullyQualifiedErrorId : System.ArgumentOutOfRangeException";
+        var captured = record.Split('\n').Select((line, order) => new CapturedLine(order, StreamKind.StdErr, line, TimeSpan.Zero)).ToList();
+
+        Assert.Equal(message, Assert.Single(PowerShellParser.RunErrors(captured)).Message);
+    }
+
     [Fact]
     public void DartKeepsTheSubtypeWithTheType()
     {

@@ -227,7 +227,8 @@ internal static class InnerLoopSharesCounter
             .Concat(IrWalk.Statements(function.Body).SelectMany(ReplacedEachTimeRound.GivenNames))
             .Select(IrText.AsWritten)
             .ToHashSet(StringComparer.Ordinal);
-        return OwnCounterNames.FirstOrDefault(name => name != counter && !used.Contains(name)) ?? $"{IrText.AsWritten(counter)}_inner";
+        var dollar = counter.StartsWith('$') ? "$" : "";
+        return OwnCounterNames.Select(name => dollar + name).FirstOrDefault(name => name != counter && !used.Contains(name)) ?? $"{IrText.AsWritten(counter)}_inner";
     }
 
     /// <summary>Every statement in a block, however deep, with the block that holds it and where in it it stands.</summary>

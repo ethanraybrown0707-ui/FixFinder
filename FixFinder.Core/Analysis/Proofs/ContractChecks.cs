@@ -144,7 +144,7 @@ public static class ContractChecks
         IReadOnlySet<string> ownTypes, IrFunction original)
     {
         var graph = CfgBuilder.Build(asking);
-        var locals = IrWalk.LocalNames(asking, assigningDeclares: program.Language == SourceLanguage.Python);
+        var locals = IrWalk.LocalNames(asking, assigningDeclares: program.Language.AssigningDeclares());
         var report = new SymbolicExecutor(graph, program.Language, locals, nesting.Volatile(original), AbstractChecks.DeclaredTypes(asking))
         {
             KeepsProofs = true,

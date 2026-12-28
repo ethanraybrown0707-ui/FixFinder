@@ -18,7 +18,22 @@ public static class Failures
         SourceLanguage.Go => "nil",
         SourceLanguage.C => "NULL",
         SourceLanguage.Cpp => "nullptr",
+        SourceLanguage.PowerShell => "$null",
         _ => "null",
+    };
+
+    public static string True(SourceLanguage language) => language switch
+    {
+        SourceLanguage.Python => "True",
+        SourceLanguage.PowerShell => "$true",
+        _ => "true",
+    };
+
+    public static string False(SourceLanguage language) => language switch
+    {
+        SourceLanguage.Python => "False",
+        SourceLanguage.PowerShell => "$false",
+        _ => "false",
     };
 
     /// <summary>The members None has as well, so asking for one of them says nothing.</summary>
@@ -45,12 +60,20 @@ public static class Failures
     public static bool HoldsNothing(Expr collection) =>
         collection is CollectionLiteral { Items: var items } && items.Any(item => item is Literal { Kind: LiteralKind.Null });
 
+    /// <summary>
+    /// What a message calls an error a function throws: the name of its class, but for PowerShell's <c>throw 'not enough money'</c>, which
+    /// makes a RuntimeException that nobody wrote.
+    /// </summary>
+    public static string Thrown(SourceLanguage language, string exception) =>
+        language == SourceLanguage.PowerShell && exception == "RuntimeException" ? "an error" : exception;
+
     public static string DividingByZero(SourceLanguage language) => language switch
     {
         SourceLanguage.Python => "ZeroDivisionError",
         SourceLanguage.CSharp => "a DivideByZeroException",
         SourceLanguage.Go => "a panic - integer divide by zero",
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - dividing by zero usually stops the program",
+        SourceLanguage.PowerShell => "the error \"Attempted to divide by zero.\"",
         _ => "an ArithmeticException",
     };
 
@@ -62,8 +85,13 @@ public static class Failures
         SourceLanguage.Go => "a panic - nil pointer dereference",
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - going through a null pointer usually stops the program",
         SourceLanguage.JavaScript => "a TypeError",
+        SourceLanguage.PowerShell => takingAnItem ? "the error \"Cannot index into a null array.\"" : "the error \"You cannot call a method on a null-valued expression.\"",
         _ => "a NullPointerException",
     };
+
+    /// <summary>What PowerShell says when a property of $null is given a value; reading one gives $null, with no error.</summary>
+    public static string SettingAPropertyOfNothing(string property) =>
+        $"the error \"The property '{property}' cannot be found on this object. Verify that the property exists and can be set.\"";
 
     public static string OutsideTheList(SourceLanguage language) => language switch
     {
@@ -71,13 +99,14 @@ public static class Failures
         SourceLanguage.CSharp => "an index out of range exception",
         SourceLanguage.Go => "a panic - index out of range",
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - it reads or writes past the end of the array",
+        SourceLanguage.PowerShell => "the error \"Index was outside the bounds of the array.\"",
         _ => "an IndexOutOfBoundsException",
     };
 
     public static string TakingFromEmpty(SourceLanguage language) => language switch
     {
         SourceLanguage.Python => "IndexError",
-        SourceLanguage.CSharp => "an InvalidOperationException",
+        SourceLanguage.CSharp or SourceLanguage.PowerShell => "an InvalidOperationException",
         _ => "a NoSuchElementException",
     };
 
@@ -119,6 +148,14 @@ public static class Failures
             ("analysis-empty-collection", SourceLanguage.Python) => failing is Call { Callee: Member { MemberName: "pop" or "popleft" } } ? ["IndexError"] : null,
             ("analysis-empty-collection", SourceLanguage.Java) => JavaTakingRaises(failing, declared),
             ("analysis-empty-collection", SourceLanguage.CSharp) => ["InvalidOperationException"],
+
+            // PowerShell raises each as an error a catch block of any of the types above it takes.
+            ("analysis-division-by-zero", SourceLanguage.PowerShell) => ["DivideByZeroException"],
+            ("analysis-null-used", SourceLanguage.PowerShell) => ["RuntimeException"],
+            ("analysis-index-out-of-range", SourceLanguage.PowerShell) => ["IndexOutOfRangeException"],
+            ("analysis-empty-collection", SourceLanguage.PowerShell) => ["InvalidOperationException"],
+            ("analysis-fixed-size-array", SourceLanguage.PowerShell) => ["NotSupportedException"],
+            ("analysis-changed-while-looping", SourceLanguage.PowerShell) => ["InvalidOperationException"],
 
             ("analysis-type-mismatch" or "analysis-wrong-arguments", SourceLanguage.Python) => ["TypeError"],
             ("analysis-assert-always-fails", SourceLanguage.Python or SourceLanguage.Java) => ["AssertionError"],
@@ -172,8 +209,8 @@ public static class Failures
     /// </summary>
     public static bool NothingCanBeIndexed(SourceLanguage language) => language is SourceLanguage.Go;
 
-    /// <summary>Whether walking through nothing goes wrong: in Go, ranging over a nil slice, map or channel is allowed.</summary>
-    public static bool NothingCanBeWalked(SourceLanguage language) => language is SourceLanguage.Go;
+    /// <summary>Whether walking through nothing goes wrong: ranging over a nil slice, map or channel in Go, or over $null in PowerShell, goes round no times.</summary>
+    public static bool NothingCanBeWalked(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.PowerShell;
 
     /// <summary>
     /// Whether a method can run on nothing. A Go method with a pointer receiver runs even when the pointer is nil - the
@@ -181,17 +218,20 @@ public static class Failures
     /// </summary>
     public static bool NothingCanRunMethods(SourceLanguage language) => language is SourceLanguage.Go;
 
+    /// <summary>Whether reading a property of nothing goes wrong: PowerShell's $null gives $null for any, with no error.</summary>
+    public static bool ReadingAPropertyOfNothingFails(SourceLanguage language) => language is not SourceLanguage.PowerShell;
+
     /// <summary>Whether dividing gives a fraction rather than a whole number: JavaScript has one number type, and Python's / always does.</summary>
     public static bool DivisionGivesReal(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.JavaScript;
 
-    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python or JavaScript.</summary>
-    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript);
+    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python, JavaScript or PowerShell, whose int becomes a Double.</summary>
+    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell);
 
     /// <summary>
-    /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined rather than failing, so
-    /// the mistake shows up later, where that undefined is used.
+    /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined and PowerShell $null rather
+    /// than failing, so the mistake shows up later, where that is used.
     /// </summary>
-    public static bool ReadingPastTheEndFails(SourceLanguage language) => language is not SourceLanguage.JavaScript;
+    public static bool ReadingPastTheEndFails(SourceLanguage language) => language is not (SourceLanguage.JavaScript or SourceLanguage.PowerShell);
 
     /// <summary>
     /// Whether an empty collection counts as false. It does in Python; in JavaScript every object and array is true,

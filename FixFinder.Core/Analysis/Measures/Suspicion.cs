@@ -92,7 +92,7 @@ public static class Suspicion
         ("duplicate logic", 5, ["analysis-duplicate-function"]),
         ("abnormal dataflow", 15, ["analysis-uninitialised-read", "analysis-stale-read", "analysis-count-out-of-step", "analysis-flag-never-set",
                                    "analysis-changed-while-looping", "-modified-while-looping", "analysis-null-used", "analysis-division-by-zero",
-                                   "analysis-index-out-of-range", "analysis-empty-collection", "analysis-not-a-number", "analysis-integer-overflow"]),
+                                   "analysis-index-out-of-range", "analysis-empty-collection", "analysis-not-a-number", "analysis-integer-overflow", "analysis-fixed-size-array"]),
         ("circular dependency", 10, ["analysis-circular-import"]),
         ("copy-paste candidate", 10, ["-copied-line"]),
         (SecuritySignal, 40, ["analysis-code-injection", "analysis-command-injection", "analysis-sql-injection"]),

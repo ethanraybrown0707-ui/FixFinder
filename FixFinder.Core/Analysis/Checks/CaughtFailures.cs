@@ -61,6 +61,18 @@ internal static class CaughtFailures
         {
             ["RangeError"] = "Error", ["TypeError"] = "Error",
         },
+
+        // PowerShell hands a catch block the .NET exception behind its own, so either's name catches the error.
+        [SourceLanguage.PowerShell] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["SystemException"] = "Exception", ["RuntimeException"] = "SystemException", ["MethodInvocationException"] = "RuntimeException",
+            ["DivideByZeroException"] = "ArithmeticException", ["ArithmeticException"] = "RuntimeException",
+            ["IndexOutOfRangeException"] = "RuntimeException",
+            ["ArgumentOutOfRangeException"] = "ArgumentException", ["ArgumentException"] = "RuntimeException",
+            ["WriteErrorException"] = "ActionPreferenceStopException", ["ActionPreferenceStopException"] = "RuntimeException",
+            [PowerShellForms.RefusedArgument] = "ParameterBindingException", ["ParameterBindingException"] = "RuntimeException",
+            ["InvalidOperationException"] = "MethodInvocationException", ["NotSupportedException"] = "MethodInvocationException",
+        },
     };
 
     /// <summary>The findings that are not about a failure the function catches itself.</summary>
@@ -68,6 +80,10 @@ internal static class CaughtFailures
     public static IEnumerable<AnalysisFinding> Uncaught(
         IEnumerable<AnalysisFinding> findings, IrFunction function, IrProgram program, IReadOnlyDictionary<string, IrType> declared)
     {
+        // A script told to say nothing of its errors - $ErrorActionPreference = 'SilentlyContinue' - and a function with a trap
+        // expect them, wherever they come from.
+        if (IrWalk.Statements(function.Body).Any(statement => statement is OpaqueStmt { What: PowerShellForms.ErrorsExpected })) yield break;
+
         foreach (var finding in findings)
         {
             var raised = finding.Raises ?? Failures.Raised(finding.CheckId, program.Language, Failing(function, finding.Span), declared);
@@ -135,10 +151,11 @@ internal static class CaughtFailures
     {
         var wanted = Simple(caught);
         var type = Simple(raised);
+        var spelling = program.Language == SourceLanguage.PowerShell ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         for (var steps = 0; type is not null && steps < 32; steps++)
         {
-            if (type == wanted) return true;
+            if (type.Equals(wanted, spelling)) return true;
             type = Parent(type, program);
         }
 

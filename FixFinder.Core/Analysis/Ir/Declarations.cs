@@ -1,6 +1,15 @@
 namespace FixFinder.Core.Analysis.Ir;
 
-public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go }
+public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell }
+
+public static class SourceLanguages
+{
+    /// <summary>
+    /// Whether giving a name a value in a function makes it a variable of the function's own, as in Python and PowerShell,
+    /// where no variable is declared first.
+    /// </summary>
+    public static bool AssigningDeclares(this SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.PowerShell;
+}
 
 /// <summary>A type as the source declared it, or as far as it could be worked out.</summary>
 public sealed record IrType(string Name, IReadOnlyList<IrType> Arguments, bool Nullable = false)

@@ -215,7 +215,7 @@ public sealed class Protocols(
     /// made: open and new never give back None, null or an object the program already had. So the usual cleanup,
     /// if (writer != null) writer.close() in a finally block, is not read as leaving the file open on the way it skips.
     /// </summary>
-    private static State NarrowedFor(Branch branch, int next, State state)
+    private State NarrowedFor(Branch branch, int next, State state)
     {
         if (branch.WhenTrue == branch.WhenFalse || SameObjectTest(branch.Condition, state) is not { } test) return state;
         if (next != (test.SameWhenTrue ? branch.WhenTrue : branch.WhenFalse)) return state;
@@ -229,8 +229,15 @@ public sealed class Protocols(
     /// A test of whether a tracked variable is one object - by identity (is, is not) with anything that is not itself made in
     /// this function, or by == and != with null or None - and whether it is that object when the test is true.
     /// </summary>
-    private static (string Name, bool SameWhenTrue)? SameObjectTest(Expr condition, State state)
+    private (string Name, bool SameWhenTrue)? SameObjectTest(Expr condition, State state)
     {
+        // A file or a thread is always true in these languages, so where if ($log) or if log: comes out false the variable holds none.
+        if (language is SourceLanguage.PowerShell or SourceLanguage.Python or SourceLanguage.JavaScript)
+        {
+            if (condition is Name { Identifier: var asked } && MadeHere(state, asked)) return (asked, false);
+            if (condition is Unary { Operator: UnaryOperator.Not, Operand: Name { Identifier: var denied } } && MadeHere(state, denied)) return (denied, true);
+        }
+
         if (condition is not Binary { Operator: var comparison, Left: var left, Right: var right }) return null;
 
         var sameWhenTrue = comparison switch
@@ -446,6 +453,7 @@ public sealed class Protocols(
     {
         SourceLanguage.Python => "Open it with `with open(...) as f:`, which closes it however the function ends",
         SourceLanguage.CSharp => "Declare it with `using`, which disposes of it however the method ends",
+        SourceLanguage.PowerShell => "Close it in a finally block, which runs however the function ends",
         _ => "Open it in a try-with-resources - try (var reader = ...) { ... } - which closes it however the method ends",
     };
 
@@ -714,6 +722,7 @@ public sealed class Protocols(
             (Resource.Socket, SourceLanguage.Java) => "a SocketException (Socket is closed)",
             (_, SourceLanguage.Python) => "ValueError: I/O operation on closed file",
             (_, SourceLanguage.CSharp) => "an ObjectDisposedException",
+            (_, SourceLanguage.PowerShell) => "an ObjectDisposedException: \"Cannot read from a closed TextReader.\" or \"Cannot write to a closed TextWriter.\"",
             _ => "an IOException (Stream closed)",
         };
 

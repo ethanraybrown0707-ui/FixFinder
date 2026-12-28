@@ -76,11 +76,14 @@ internal static partial class OverwrittenBeforeRead
                     _ => [],
                 })
                 .ToHashSet(StringComparer.Ordinal);
-            var readOutOfSight = ReadOutOfSight(function, source);
+            var readOutOfSight = ReadOutOfSight(function, source, program.Language);
 
             // A C# ref or out parameter, or a C++ reference, is another name for the caller's variable, so the caller reads what it is given.
             var readByTheCaller = function.Parameters.Where(parameter => parameter.ByReference).Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal);
-            var neverReadWatched = watched.Where(name => !keptOrNamedByAStatement.Contains(name) && !readOutOfSight.Contains(name) && !readByTheCaller.Contains(name))
+            // What a PowerShell script block sets, other code may read: a block handed to Pester's BeforeEach or psake's properties runs in
+            // the scope of what comes after it.
+            var ownsWhatItSets = program.Language != SourceLanguage.PowerShell || !function.Name.StartsWith(PowerShellForms.BlockName, StringComparison.Ordinal);
+            var neverReadWatched = watched.Where(name => ownsWhatItSets && !keptOrNamedByAStatement.Contains(name) && !readOutOfSight.Contains(name) && !readByTheCaller.Contains(name))
                 .ToHashSet(StringComparer.Ordinal);
             var readOnlyByItself = new HashSet<string>(StringComparer.Ordinal);
 
@@ -102,19 +105,21 @@ internal static partial class OverwrittenBeforeRead
             }
 
             // A parameter is given its value by the caller; when every way through the function gives it another before
-            // anything reads it, whatever the caller passes is never used.
+            // anything reads it, whatever the caller passes is never used. Where nothing reads the other value either, that is said
+            // instead, with how to give it to the caller.
+            var (neverUsed, lost) = (new List<AnalysisFinding>(), new HashSet<SourceSpan>());
             foreach (var parameter in parameters)
             {
                 if (liveIn[graph.Entry].Contains(parameter.Name) || FirstGivenOnEveryWay(graph, parameter.Name) is not { } replaced) continue;
 
                 var replacedWith = GivenBy(replaced) is var (_, value) ? $"`{Said(value, source)}`" : "a new value";
-                yield return new AnalysisFinding(ParameterCheckId, replaced.Span,
+                neverUsed.Add(new AnalysisFinding(ParameterCheckId, replaced.Span,
                     $"`{IrText.AsWritten(parameter.Name)}` is given {replacedWith} on line {replaced.Span.Line} before anything reads it, so the value the caller " +
                     $"passes for `{IrText.AsWritten(parameter.Name)}` is never used",
                     Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                 {
                     Function = function.FullName,
-                };
+                });
             }
 
             foreach (var block in graph.Blocks)
@@ -127,7 +132,7 @@ internal static partial class OverwrittenBeforeRead
                     // already holds what the caller passed: reset(count) giving count 0 is a change the caller never sees.
                     var copy = function.Parameters.FirstOrDefault(parameter => parameter.Name == name && !parameter.ByReference);
                     var startingValue = IsAStartingValue(value);
-                    if (startingValue && copy is null) continue;
+                    if (startingValue && copy is null || program.Language == SourceLanguage.PowerShell && IsKeptFromBeingPrinted(value)) continue;
 
                     // Giving a parameter null or None lets go of what it refers to - old JavaScript did it so as not to keep
                     // memory - and is no value the caller was meant to see.
@@ -149,6 +154,7 @@ internal static partial class OverwrittenBeforeRead
                             {
                                 if (ParameterChangeLost.HandsItToACall(value, copy)) continue;
 
+                                lost.Add(given.Span);
                                 yield return new AnalysisFinding(ParameterChangeLost.CheckId, given.Span,
                                     ParameterChangeLost.Said(program, function, copy, Said(value, source), given.Span.Line, source),
                                     Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
@@ -182,6 +188,8 @@ internal static partial class OverwrittenBeforeRead
                     };
                 }
             }
+
+            foreach (var ignored in neverUsed.Where(ignored => !lost.Contains(ignored.Span))) yield return ignored;
         }
     }
 
@@ -199,10 +207,29 @@ internal static partial class OverwrittenBeforeRead
         Unary { Operand: Literal } => true,
         CollectionLiteral { Items.Count: 0 } => true,
         NewObject { Arguments.Count: 0 } => true,
+
+        // [string]$name = $null and String name = (String) null: the type is only what the nothing is taken to be.
+        Cast typed => IsAStartingValue(typed.Value),
         NextItem => true,
         Opaque or AssignValue => true,
         _ => false,
     };
+
+    /// <summary>
+    /// Whether a PowerShell variable may be given the value only so that it is not printed: what a statement gives and nothing takes is
+    /// part of the output, so a script writes <c>$removed = $list.Remove($name)</c> of a method it calls for what it does. A call that by
+    /// its name only finds something out - Get-Item, [regex]::Escape() - has no other use than what it gives.
+    /// </summary>
+    private static bool IsKeptFromBeingPrinted(Expr value) => value switch
+    {
+        Cast converted => IsKeptFromBeingPrinted(converted.Value),
+        Call { CalleeName: { } called } => !OnlyFindsOut().IsMatch(called),
+        Call => true,
+        _ => false,
+    };
+
+    [GeneratedRegex(@"^(?:(?:Get|Measure|Select|Compare|ConvertTo|ConvertFrom|Join|Split|Resolve|Test|Format)-|(?:Get|To|Parse$|Escape|Combine$|Trim|Split$|Replace$|Substring$|NewGuid$))", RegexOptions.IgnoreCase)]
+    private static partial Regex OnlyFindsOut();
 
     /// <summary>
     /// The names a nested function or a lambda of this function uses, which may be read whenever they are called - a lambda's
@@ -210,7 +237,7 @@ internal static partial class OverwrittenBeforeRead
     /// </summary>
     private static HashSet<string> SeenByOtherCode(IrProgram program, IrFunction function, SourceText source)
     {
-        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var seen = new HashSet<string>(NamesOf(program.Language));
 
         foreach (var nested in FunctionIndex.Within(program, function))
             seen.UnionWith(IrWalk.Statements(nested.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Names));
@@ -220,11 +247,17 @@ internal static partial class OverwrittenBeforeRead
         {
             seen.UnionWith(IrWalk.Names(lambda));
             for (var line = lambda.Span.Line; line <= Math.Max(lambda.Span.Line, lambda.Span.EndLine); line++)
-                if (source.Line(lambda.Span.File, line) is { } written) seen.UnionWith(Word().Matches(written).Select(word => word.Value));
+                if (source.Line(lambda.Span.File, line) is { } written) seen.UnionWith(NamesIn(written));
         }
 
         return seen;
     }
+
+    /// <summary>The names a line may write: each word, and each with the dollar sign that starts it where names have one.</summary>
+    private static IEnumerable<string> NamesIn(string written) => Word().Matches(written).SelectMany(word => new[] { word.Value, "$" + word.Value });
+
+    /// <summary>How a program's names are told apart: PowerShell takes no notice of their case.</summary>
+    private static StringComparer NamesOf(SourceLanguage language) => language == SourceLanguage.PowerShell ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 
     /// <summary>Whether the value given at that instruction can be read: by a later instruction of the block before the name is given another, by a block after it, or by a handler an exception can reach.</summary>
     private static bool ReadAfter(ControlFlowGraph graph, BasicBlock block, int index, string name, IReadOnlyList<HashSet<string>> liveIn)
@@ -297,9 +330,9 @@ internal static partial class OverwrittenBeforeRead
     /// Names read where the function's graph does not show them: in a comprehension's element and conditions, which run
     /// apart with names of their own, and in a statement a reader keeps only as words - Python's del items[key] among them.
     /// </summary>
-    private static HashSet<string> ReadOutOfSight(IrFunction function, SourceText source)
+    private static HashSet<string> ReadOutOfSight(IrFunction function, SourceText source, SourceLanguage language)
     {
-        var read = new HashSet<string>(StringComparer.Ordinal);
+        var read = new HashSet<string>(NamesOf(language));
 
         foreach (var statement in IrWalk.Statements(function.Body))
         {
@@ -309,7 +342,7 @@ internal static partial class OverwrittenBeforeRead
 
             if (statement is not OpaqueStmt { Parts.Count: 0 } keptAsWords) continue;
             for (var line = keptAsWords.Span.Line; line <= Math.Max(keptAsWords.Span.Line, keptAsWords.Span.EndLine); line++)
-                if (source.Line(keptAsWords.Span.File, line) is { } written) read.UnionWith(Word().Matches(written).Select(word => word.Value));
+                if (source.Line(keptAsWords.Span.File, line) is { } written) read.UnionWith(NamesIn(written));
         }
 
         return read;
@@ -329,20 +362,20 @@ internal static partial class OverwrittenBeforeRead
     }
 
     /// <summary>
-    /// The words a line writes as variables: its comment cut off - after # in Python, after // or /* in the languages
+    /// The words a line writes as variables: its comment cut off - after # in Python and PowerShell, after // or /* in the languages
     /// written with braces - and leaving out a word after a dot, which names a member, not the variable. Text in quotes is
     /// kept, as a format or a template string can read a variable inside it.
     /// </summary>
     private static HashSet<string> VariablesWritten(string line, SourceLanguage language)
     {
-        var code = WithoutComment(line, language == SourceLanguage.Python);
+        var code = WithoutComment(line, language is SourceLanguage.Python or SourceLanguage.PowerShell);
         return Word().Matches(code)
             .Where(word => code[..word.Index].TrimEnd() is not [.., '.'])
-            .Select(word => word.Value)
-            .ToHashSet(StringComparer.Ordinal);
+            .SelectMany(word => new[] { word.Value, "$" + word.Value })
+            .ToHashSet(NamesOf(language));
     }
 
-    /// <summary>The line up to its comment: the first # outside quotes in Python, the first // or /* in the others.</summary>
+    /// <summary>The line up to its comment: the first # outside quotes in Python and PowerShell, the first // or /* in the others.</summary>
     private static string WithoutComment(string line, bool hashStartsAComment)
     {
         char? quote = null;
@@ -574,7 +607,7 @@ internal static partial class OverwrittenBeforeRead
     [GeneratedRegex(@"[A-Za-z_][A-Za-z0-9_]*")]
     private static partial Regex Word();
 
-    /// <summary>A name the program wrote, not one a reader made up for itself - $iterator, or a temporary with a number.</summary>
-    [GeneratedRegex(@"^[A-Za-z][A-Za-z0-9_]*$")]
+    /// <summary>A name the program wrote, not one a reader made up for itself: a dollar sign may start one, as it does every variable's in PowerShell.</summary>
+    [GeneratedRegex(@"^\$?[A-Za-z][A-Za-z0-9_]*$")]
     private static partial Regex OwnName();
 }

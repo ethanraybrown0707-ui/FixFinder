@@ -82,7 +82,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     private SourceLanguage Language => program.Language;
 
     /// <summary>Whether the places where text runs as code, a shell command or SQL are known in a language's code.</summary>
-    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp;
+    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell;
 
     /// <summary>
     /// How many places in a function's own code text runs as code, a shell command or SQL - eval and exec, os.system, a
@@ -95,7 +95,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
     public IReadOnlyList<AnalysisFinding> Check()
     {
-        if (Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp)) return [];
+        if (!KnowsWhereTextRuns(Language)) return [];
 
         var graphs = new Dictionary<IrFunction, ControlFlowGraph>(ReferenceEqualityComparer.Instance);
         foreach (var function in program.AllFunctions)
@@ -248,6 +248,11 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
                 Sinks(function, state, evaluate.Value, reporting);
                 break;
 
+            // PowerShell's Invoke-Expression, which can change any variable, is kept as a statement of its own.
+            case ForgetInstruction forget:
+                foreach (var part in forget.Parts) Sinks(function, state, part, reporting);
+                break;
+
             case DeclareInstruction declare:
                 state.Remove(declare.Variable);
                 break;
@@ -328,6 +333,10 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             case AssignValue assigned:
                 return Carried(function, assigned.Value, state);
 
+            // Text made text again is the same text.
+            case Cast { Type.Name: "string" or "String" } text:
+                return Carried(function, text.Value, state);
+
             default:
                 return [];
         }
@@ -351,6 +360,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             new Origin("from the environment, read", environment.Span, SaysWhere: true),
         Member { Target: Name { Identifier: "os" }, MemberName: "environ" } environment when IsPython =>
             new Origin("from the environment, read", environment.Span, SaysWhere: true),
+        Opaque { What: PowerShellForms.TypedText } typed when Language == SourceLanguage.PowerShell => new Origin("the user typed", typed.Span, SaysWhere: true),
         Call { Callee: Member { MemberName: "nextLine" or "next" or "readLine" }, Arguments.Count: 0 } read when !IsPython =>
             new Origin("read in", read.Span, SaysWhere: true),
         Call { Callee: Member { Target: Name { Identifier: "IO" }, MemberName: "readln" } } typed when Language == SourceLanguage.Java =>
@@ -435,11 +445,15 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             { Callee: Member { MemberName: "executeQuery" or "executeUpdate" or "execute" or "addBatch" or "prepareStatement" or "prepareCall" } }
                 when Language == SourceLanguage.Java => SqlRule,
             { Callee: Member { Target: Name { Identifier: "Process" }, MemberName: "Start" } } when Language == SourceLanguage.CSharp => CommandRule,
+            { CalleeName: var command } when Language == SourceLanguage.PowerShell && (Is(command, "Invoke-Expression") || Is(command, "iex")) => CodeRule,
             _ => null,
         };
 
         return rule is null ? null : new Sink(rule, call.Span, call);
     }
+
+    /// <summary>Whether a command is the one of this name: PowerShell takes no notice of its case.</summary>
+    private static bool Is(string? command, string name) => string.Equals(command, name, StringComparison.OrdinalIgnoreCase);
 
     private string Message(Sink sink, Origin source)
     {
@@ -447,7 +461,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
         var call = $"{IrText.AsWritten(sink.Call.Callee)}(...)";
         var runs = sink.Rule switch
         {
-            CodeRule => "as Python code",
+            CodeRule => IsPython ? "as Python code" : "as PowerShell code",
             CommandRule => IsPython ? "as a shell command" : "as a command",
             _ => "as SQL",
         };
@@ -461,7 +475,10 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
         return sink.Rule switch
         {
-            CodeRule => $"{what} - so whatever is typed runs, with every permission the program has. For a number use int() or float(); for a Python literal, ast.literal_eval()",
+            CodeRule => $"{what} - so whatever is typed runs, with every permission the program has. " +
+                (IsPython
+                    ? "For a number use int() or float(); for a Python literal, ast.literal_eval()"
+                    : "Call the command itself, with the text as one of its arguments, which PowerShell passes on and never runs"),
             CommandRule => Language switch
             {
                 SourceLanguage.Python => $"{what} - so typing `;` and another command runs that too. Pass the command as a list to subprocess.run, without shell=True",

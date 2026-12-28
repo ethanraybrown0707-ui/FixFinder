@@ -17,9 +17,10 @@ public static partial class Reproduction
 
     /// <summary>
     /// What a confirming run ran: "Running `take(flag=False)` stopped with ...", or "Running the program, typing `5` then
-    /// `0` stopped with ...".
+    /// `0` stopped with ..."; in PowerShell, where an error stops only its statement, "Running `Get-Mean -Marks @()` gave the
+    /// error ...".
     /// </summary>
-    [GeneratedRegex(@"^Running (?<ran>.+?) stopped with ")]
+    [GeneratedRegex(@"^Running (?<ran>.+?) (?:stopped with|(?<carriedOn>gave the error)) ")]
     private static partial Regex ConfirmedBy();
 
     public static string? For(Finding finding)
@@ -29,7 +30,7 @@ public static partial class Reproduction
         {
             var ran = confirmed.Groups["ran"].Value;
             return ran.StartsWith('`')
-                ? $"Call {ran} - Axiom did, and that call stopped here."
+                ? $"Call {ran} - Axiom did, and that call {(confirmed.Groups["carriedOn"].Success ? "gave this error" : "stopped")} here."
                 : $"Run {ran} - Axiom did, and that run stopped here.";
         }
 

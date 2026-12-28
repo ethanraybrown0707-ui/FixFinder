@@ -130,6 +130,12 @@ public static partial class FindingFactory
             ("RecursionError", _, ".py" or ".pyw") => "analysis-recursion-never-ends",
             ("StackOverflowError", _, ".java") => "analysis-recursion-never-ends",
             ("RangeError", "Maximum call stack size exceeded", _) => "analysis-recursion-never-ends",
+
+            // Node.js 24 of a missing value asked for a part of itself, or given one.
+            ("TypeError", var said, ".js" or ".mjs" or ".cjs" or ".jsx" or ".ts" or ".mts" or ".cts") when ReadOfNothing().IsMatch(said) => "analysis-null-used",
+
+            // The errors Windows PowerShell 5.1 prints for what the analyses find.
+            (_, var said, ".ps1" or ".psm1") => PowerShellFamily(said),
             var (type, _, _) => CrashExplainedBy.GetValueOrDefault(type ?? ""),
         };
 
@@ -163,9 +169,54 @@ public static partial class FindingFactory
         ("analysis-resource-not-closed", ".py" or ".pyw") => "logic-python-file-not-closed",
         ("analysis-text-built-in-loop", ".java" or ".cs") => "logic-string-built-in-loop",
         ("analysis-loop-never-ends", ".py" or ".pyw") => "logic-python-loop-never-advances",
+        (_, ".ps1" or ".psm1") => PowerShellPatternFor.GetValueOrDefault(checkId),
         ("analysis-loop-never-ends", ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".cs" or ".js" or ".mjs" or ".cjs") => "logic-loop-never-advances",
         _ => null,
     };
+
+    /// <summary>The pattern check that finds in a PowerShell script what an analysis also does, on the same line.</summary>
+    private static readonly IReadOnlyDictionary<string, string> PowerShellPatternFor = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["analysis-loop-never-ends"] = "logic-powershell-loop-never-advances",
+        ["analysis-loop-can-get-stuck"] = "logic-powershell-halving-never-stops",
+        ["analysis-recursion-never-ends"] = "logic-powershell-recursion-never-stops",
+        ["analysis-overwritten-before-read"] = "logic-powershell-overwritten-before-read",
+        ["analysis-parameter-ignored"] = "logic-powershell-parameter-ignored",
+        ["analysis-flag-never-set"] = "logic-powershell-flag-never-set",
+        ["analysis-count-out-of-step"] = "logic-powershell-count-out-of-step",
+        ["analysis-never-true"] = "logic-powershell-comparisons-of-one-number",
+        ["analysis-always-true"] = "logic-powershell-comparisons-of-one-number",
+    };
+
+    [GeneratedRegex(@"^Cannot (?:read|set) properties of (?:undefined|null)\b")]
+    private static partial Regex ReadOfNothing();
+
+    /// <summary>The analysis that finds what a PowerShell error says went wrong, by the words of its message; null for any other error.</summary>
+    public static string? PowerShellFamily(string said) =>
+        PowerShellSaysOf.Where(each => said.Contains(each.Words, StringComparison.Ordinal)).Select(each => each.CheckId).FirstOrDefault();
+
+    /// <summary>Whether PowerShell has an error, in words of its own, for what an analysis finds.</summary>
+    public static bool PowerShellSays(string checkId) => PowerShellSaysOf.Any(each => each.CheckId == checkId);
+
+    private static readonly IReadOnlyList<(string Words, string CheckId)> PowerShellSaysOf =
+    [
+        ("You cannot call a method on a null-valued expression.", "analysis-null-used"),
+        ("Cannot index into a null array.", "analysis-null-used"),
+        ("cannot be found on this object. Verify that the property exists and can be set.", "analysis-null-used"),
+        ("Input string was not in a correct format.", "analysis-not-a-number"),
+        ("Cannot validate argument on parameter", "analysis-contract-broken"),
+        ("Cannot bind argument to parameter", "analysis-contract-broken"),
+        ("Attempted to divide by zero.", "analysis-division-by-zero"),
+        ("Collection was of a fixed size.", "analysis-fixed-size-array"),
+        ("Collection was modified; enumeration operation may not execute.", "analysis-changed-while-looping"),
+        ("Stack empty.", "analysis-empty-collection"),
+        ("Queue empty.", "analysis-empty-collection"),
+        ("Index was outside the bounds of the array.", "analysis-index-out-of-range"),
+        ("Index was out of range. Must be non-negative and less than the size of the collection.", "analysis-index-out-of-range"),
+        ("Cannot read from a closed TextReader.", "analysis-used-after-close"),
+        ("Cannot write to a closed TextWriter.", "analysis-used-after-close"),
+        ("The script failed due to call depth overflow.", "logic-powershell-recursion-never-stops"),
+    ];
 
     private static readonly Dictionary<string, string> CrashExplainedBy = new(StringComparer.Ordinal)
     {

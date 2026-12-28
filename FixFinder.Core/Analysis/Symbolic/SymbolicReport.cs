@@ -15,7 +15,7 @@ public sealed record Witness(IReadOnlyList<string> Facts, IReadOnlyList<WitnessV
     /// <summary>What a witness says when the way fails for every input, so there are no values to name.</summary>
     public const string AnyInput = "whatever the input";
 
-    public override string ToString() => Facts.Count == 0 ? AnyInput : string.Join(" and ", Facts);
+    public override string ToString() => Facts.Count == 0 ? AnyInput : string.Join(" and ", Facts.Distinct());
 
     /// <summary>A witness said after what fails: "when `b` is 3", or "whatever the input" - never "when whatever the input".</summary>
     public static string When(string witness) => witness == AnyInput ? witness : $"when {witness}";

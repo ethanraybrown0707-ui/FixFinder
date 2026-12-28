@@ -39,6 +39,18 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
 
     private bool IsPython => language == SourceLanguage.Python;
 
+    private bool IsPowerShell => language == SourceLanguage.PowerShell;
+
+    /// <summary>Whether everything a PowerShell function gives a variable is an array, or it is a parameter that turns what it is given into one.</summary>
+    private bool IsAnArray(string collection)
+    {
+        var given = IrWalk.Statements(function.Body).OfType<Assign>().Where(assign => assign.Target is Name { Identifier: var set } && set == collection).ToList();
+        var taken = function.Parameters.Any(parameter => parameter.Name == collection);
+        return (taken || given.Count > 0) && (!taken || function.Parameters.All(parameter => parameter.Name != collection || parameter.Type.Name == "tuple")) &&
+               given.All(assign => assign.Value is CollectionLiteral { Kind: CollectionKind.Tuple } or Cast { Type.Name: "tuple" } or NewObject { Type.Name: "array" }
+                   or Opaque { What: PowerShellForms.ItemsOf or PowerShellForms.Range });
+    }
+
     public void Check()
     {
         foreach (var statement in IrWalk.Statements(function.Body))
@@ -276,6 +288,8 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
 
             foreach (var access in IrWalk.Expressions(statement).SelectMany(Accesses))
             {
+                // PowerShell gives $null for an item past the end: only setting one is an error, and only an array's certainly is this one.
+                if (IsPowerShell && !(statement is Assign { Target: var written } && ReferenceEquals(written, access.Whole) && IsAnArray(access.Collection))) continue;
                 if (Changed(loop.Body, access.Collection) || IsKeyed(access.Collection)) continue;
                 Settle(loop, access);
             }
@@ -457,8 +471,8 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             }
         }
 
-        // A negative index counts back from the end in Python, so only Java, C and C# fail below zero.
-        if (!IsPython && lowest is not null)
+        // A negative index counts back from the end in Python and PowerShell, so only Java, C and C# fail below zero.
+        if (!IsPython && !IsPowerShell && lowest is not null)
         {
             var inside = Constraint.AtLeast(index, LinearTerm.Of(0));
             if (OutsideAt(At(lowest), inside))
@@ -503,6 +517,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
     {
         SourceLanguage.Python => $"len({IrText.AsWritten(access.Collection)})",
         SourceLanguage.Java => access.ByMethod ? $"{IrText.AsWritten(access.Collection)}.size()" : $"{IrText.AsWritten(access.Collection)}.length",
+        SourceLanguage.PowerShell => $"{IrText.AsWritten(access.Collection)}.Count",
         _ => $"{IrText.AsWritten(access.Collection)}.Length",
     };
 
@@ -518,6 +533,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             (SourceLanguage.Java, true) => "an IndexOutOfBoundsException",
             (SourceLanguage.Java, false) => "an ArrayIndexOutOfBoundsException",
             (SourceLanguage.CSharp, _) => "an IndexOutOfRangeException",
+            (SourceLanguage.PowerShell, _) => Failures.OutsideTheList(SourceLanguage.PowerShell),
             _ => "undefined behaviour - reading memory outside the array",
         };
 
@@ -566,7 +582,7 @@ internal sealed class LoopReasoning(IrFunction function, SourceLanguage language
             _ => [],
         }).Distinct(StringComparer.Ordinal).ToList();
         var conditionNames = IrWalk.Names(loop.Condition).Distinct(StringComparer.Ordinal).ToList();
-        var own = IrWalk.LocalNames(function, assigningDeclares: IsPython);
+        var own = IrWalk.LocalNames(function, assigningDeclares: language.AssigningDeclares());
 
         if (changed.Count == 0 || !conditionNames.Any(changed.Contains) || !conditionNames.All(n => own.Contains(n) || LengthsIn(loop.Condition).Contains(n))) return;
         if (IrWalk.Statements(loop.Body).Any(s => s is While or For or ForEach or Try or Switch)) return;

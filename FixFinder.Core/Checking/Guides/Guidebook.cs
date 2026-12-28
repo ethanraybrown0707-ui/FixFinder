@@ -12,7 +12,7 @@ public static class Guidebook
 
         if (ruleId is { Length: > 0 })
         {
-            var byRule = table.Concat(LogicGuides.All).FirstOrDefault(entry => entry.RuleIds.Contains(ruleId, StringComparer.Ordinal));
+            var byRule = table.Concat(LogicGuides.For(LanguageName(file))).FirstOrDefault(entry => entry.RuleIds.Contains(ruleId, StringComparer.Ordinal));
             if (byRule is not null) return byRule.Guide;
         }
 
@@ -33,7 +33,7 @@ public static class Guidebook
     /// </summary>
     internal static IEnumerable<IReadOnlyList<GuideEntry>> AllTables =>
     [
-        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, OCamlGuides.All, RustGuides.All, RubyGuides.All, PhpGuides.All, LuaGuides.All, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellGuides.All, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All,
+        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, OCamlGuides.All, RustGuides.All, RubyGuides.All, PhpGuides.All, LuaGuides.All, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
     ];
 
     private static readonly IReadOnlyList<GuideEntry> JavaTable = [.. JavaGuides.All, .. AnalysisGuides.Java];
@@ -41,9 +41,10 @@ public static class Guidebook
     private static readonly IReadOnlyList<GuideEntry> NativeTable = [.. NativeGuides.All, .. AnalysisGuides.Native];
     private static readonly IReadOnlyList<GuideEntry> JavaScriptTable = [.. JavaScriptGuides.All, .. AnalysisGuides.JavaScript];
     private static readonly IReadOnlyList<GuideEntry> GoTable = [.. GoGuides.All, .. AnalysisGuides.Go];
+    private static readonly IReadOnlyList<GuideEntry> PowerShellTable = [.. PowerShellGuides.All, .. PowerShellAnalysisGuides.All];
 
     /// <summary>TypeScript's own messages first, then JavaScript's - what a TypeScript program is once its types are stripped.</summary>
-    private static readonly IReadOnlyList<GuideEntry> TypeScriptTable = [.. TypeScriptGuides.All, .. JavaScriptGuides.All];
+    private static readonly IReadOnlyList<GuideEntry> TypeScriptTable = [.. TypeScriptGuides.All, .. JavaScriptGuides.All, .. AnalysisGuides.JavaScript];
 
     private static IReadOnlyList<GuideEntry> TableFor(string file) => Path.GetExtension(file).ToLowerInvariant() switch
     {
@@ -62,7 +63,7 @@ public static class Guidebook
         ".pl" or ".pm" => PerlGuides.All,
         ".dart" => DartGuides.All,
         ".f90" or ".f95" or ".f03" or ".f08" => FortranGuides.All,
-        ".ps1" => PowerShellGuides.All,
+        ".ps1" or ".psm1" => PowerShellTable,
         ".exs" or ".ex" => ElixirGuides.All,
         ".erl" => ErlangGuides.All,
         ".fsx" => FSharpGuides.All,
@@ -88,7 +89,7 @@ public static class Guidebook
         ".pl" or ".pm" => "Perl",
         ".dart" => "Dart",
         ".f90" or ".f95" or ".f03" or ".f08" => "Fortran",
-        ".ps1" => "PowerShell",
+        ".ps1" or ".psm1" => "PowerShell",
         ".exs" or ".ex" => "Elixir",
         ".erl" => "Erlang",
         ".fsx" => "F#",

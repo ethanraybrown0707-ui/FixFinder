@@ -108,16 +108,17 @@ public class PowerShellRootCauseLiveTests(ITestOutputHelper output) : IDisposabl
 
     /// <summary>
     /// PowerShell takes $Found for $found, which the copy's prints, written for one, would not follow - so a script that writes
-    /// the variable both ways is not followed, and its finding says only what PowerShell printed.
+    /// the variable both ways is not followed back, and its finding says what reading the script shows, which takes them for one.
     /// </summary>
     [Fact]
     public async Task AVariableWrittenTwoWaysIsNotFollowed()
     {
         if (await CheckAsync("two_ways.ps1", "$Found = $null\nWrite-Output $found.ToUpper()\n") is not { } report) return;
 
-        var printed = Assert.Single(report.Findings, finding => finding.RuleId == "InvokeMethodOnNull");
+        var printed = Assert.Single(report.Findings, finding => finding.Error?.ErrorCode == "InvokeMethodOnNull");
         Assert.Null(printed.RootCause);
-        Assert.StartsWith("It printed an error and carried on: ", printed.Title, StringComparison.Ordinal);
+        Assert.Equal("Calling a method on something that is $null", printed.Title);
+        Assert.StartsWith("`$found` is $null here", printed.Found, StringComparison.Ordinal);
     }
 
     /// <summary>

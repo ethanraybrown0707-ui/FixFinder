@@ -21,8 +21,8 @@ internal static partial class SameAnswerAlways
 {
     public const string CheckId = "analysis-same-answer-always";
 
-    /// <summary>A name that asks a yes-or-no question: is_ or isX or IsX, and the like - has, can, should, contains.</summary>
-    [GeneratedRegex(@"^(?:(?:is|has|can|should|contains|was|are|does|needs|allows|matches)_|(?:is|has|can|should|contains|was|are|does|needs|allows|matches)[A-Z0-9]|(?:Is|Has|Can|Should|Contains|Was|Are|Does|Needs|Allows|Matches)[A-Z0-9])")]
+    /// <summary>A name that asks a yes-or-no question: is_ or isX or IsX, and the like - has, can, should, contains - or PowerShell's Test-X.</summary>
+    [GeneratedRegex(@"^(?:(?:is|has|can|should|contains|was|are|does|needs|allows|matches)_|(?:is|has|can|should|contains|was|are|does|needs|allows|matches)[A-Z0-9]|(?:Is|Has|Can|Should|Contains|Was|Are|Does|Needs|Allows|Matches)[A-Z0-9]|Test-[A-Za-z])")]
     private static partial Regex AsksAQuestion();
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, IEnumerable<IrFunction> functions, string foundBy)
@@ -58,8 +58,11 @@ internal static partial class SameAnswerAlways
     /// <summary>What a return gives back, when it is true or false written out; null for anything else, which ends the matter.</summary>
     private static bool? Answer(Return leave) => leave.Value is Literal { Kind: LiteralKind.Boolean, Value: bool answer } ? answer : null;
 
-    /// <summary>True or false as the language writes it: True in Python, true in the rest.</summary>
-    private static string Written(bool answer, SourceLanguage language) => language == SourceLanguage.Python
-        ? (answer ? "True" : "False")
-        : (answer ? "true" : "false");
+    /// <summary>True or false as the language writes it: True in Python, $true in PowerShell, true in the rest.</summary>
+    private static string Written(bool answer, SourceLanguage language) => language switch
+    {
+        SourceLanguage.Python => answer ? "True" : "False",
+        SourceLanguage.PowerShell => answer ? "$true" : "$false",
+        _ => answer ? "true" : "false",
+    };
 }

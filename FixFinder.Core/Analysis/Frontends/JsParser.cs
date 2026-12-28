@@ -126,7 +126,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens, TypeS
     {
         if (value is Name or Literal) return (value, value);
 
-        var name = new Name(span, $"$v{_temporaries++}");
+        var name = new Name(span, MadeNames.For("v", _temporaries++));
         return (new AssignValue(span, name, value), name);
     }
 

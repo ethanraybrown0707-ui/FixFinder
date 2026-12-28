@@ -21,7 +21,8 @@ namespace FixFinder.Core.Analysis.Checks;
 /// <para>
 /// What each language then does, as it was run here: Python 3.13 stops with RecursionError: maximum recursion depth exceeded,
 /// Java 21 with StackOverflowError, .NET 10 ends the whole program with "Stack overflow.", Node.js with RangeError: Maximum
-/// call stack size exceeded, and Go with fatal error: stack overflow. C and C++ are not here: gcc -Wall already warns of it,
+/// call stack size exceeded, Go with fatal error: stack overflow, and PowerShell 5.1 with "The script failed due to call depth
+/// overflow.", after which the script carries on. C and C++ are not here: gcc -Wall already warns of it,
 /// "infinite recursion detected".
 /// </para>
 /// </remarks>
@@ -183,6 +184,7 @@ internal static class EndlessRecursion
         SourceLanguage.CSharp => ".NET ends the whole program with Stack overflow.",
         SourceLanguage.JavaScript => "Node.js stops it with RangeError: Maximum call stack size exceeded",
         SourceLanguage.Go => "Go stops it with fatal error: stack overflow",
+        SourceLanguage.PowerShell => "PowerShell stops it with the error \"The script failed due to call depth overflow.\"",
         _ => null,
     };
 }

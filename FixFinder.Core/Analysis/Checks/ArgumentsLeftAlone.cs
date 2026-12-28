@@ -147,7 +147,7 @@ public sealed class ArgumentsLeftAlone(IrProgram program, CallTargets targets)
     {
         var number = _numberOf[function];
         if (!_localsOf.TryGetValue(number, out var locals))
-            _localsOf[number] = locals = IrWalk.LocalNames(function, assigningDeclares: IsPython);
+            _localsOf[number] = locals = IrWalk.LocalNames(function, assigningDeclares: _program.Language.AssigningDeclares());
         return locals;
     }
 

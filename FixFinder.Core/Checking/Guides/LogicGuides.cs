@@ -561,6 +561,15 @@ internal static class LogicGuides
         .. Shared,
     ];
 
+    private static readonly IReadOnlyList<GuideEntry> OfNoOneLanguage =
+        [.. AnyLanguageAnalysisGuides.All, .. All.Where(entry => !AnalysisGuides.All.Contains(entry, ReferenceEqualityComparer.Instance))];
+
+    /// <summary>
+    /// The guides a file of this language is explained with where its own have none: those the analyses have for Python speak of
+    /// None and AttributeError, so only a Python file is given them, and any other is given ones that hold of every language.
+    /// </summary>
+    internal static IReadOnlyList<GuideEntry> For(string languageName) => languageName == "Python" ? All : OfNoOneLanguage;
+
     /// <summary>The guides written in this file, apart from those the other pattern files add.</summary>
     internal static IReadOnlyList<GuideEntry> SharedGuides => Shared;
 }

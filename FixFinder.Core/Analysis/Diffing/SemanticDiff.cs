@@ -117,7 +117,7 @@ public static class SemanticDiff
     }
 
     private static SymbolicReport Explore(IrProgram program, IrFunction function, ControlFlowGraph graph) =>
-        new SymbolicExecutor(graph, program.Language, IrWalk.LocalNames(function, program.Language == SourceLanguage.Python),
+        new SymbolicExecutor(graph, program.Language, IrWalk.LocalNames(function, program.Language.AssigningDeclares()),
             Scopes.Volatile(program, function), new Dictionary<string, IrType>())
         {
             KeepEnds = true,

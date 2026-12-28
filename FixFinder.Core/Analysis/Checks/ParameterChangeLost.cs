@@ -28,7 +28,7 @@ internal static class ParameterChangeLost
         var position = function.Parameters.ToList().IndexOf(parameter);
         var caller = CallerThatReadsAfter(program, function, position, source);
 
-        var holds = program.Language is SourceLanguage.Python or SourceLanguage.JavaScript
+        var holds = program.Language is SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell
             ? $"`{shown}` is `{owner}`'s own name for what its caller passes"
             : $"`{shown}` holds a copy of what the caller of `{owner}` passes";
         var opening = $"{holds}, so giving it `{valueWritten}` on line {givenOn} changes nothing " +

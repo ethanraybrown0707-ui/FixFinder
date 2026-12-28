@@ -49,7 +49,7 @@ public sealed class CallGraph
 
         foreach (var function in program.AllFunctions)
         {
-            var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
+            var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language.AssigningDeclares());
             var inItsDefaults = DefaultsWorkedOutAtEachCall(program, function).SelectMany(IrWalk.WithinAndApart)
                 .DistinctBy(each => each.Expression, ReferenceEqualityComparer.Instance as IEqualityComparer<Expr>);
             var callsInIt = inItsDefaults.Concat(IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.WithinAndApart))

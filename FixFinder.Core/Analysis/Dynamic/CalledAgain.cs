@@ -3,7 +3,7 @@ using FixFinder.Core.LocalFixes;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>
-/// What calling a Java method, Go function or JavaScript function again showed - with the values that made it fail when this
+/// What calling a Java method, or a Go, JavaScript or PowerShell function, again showed - with the values that made it fail when this
 /// check confirmed its finding - in a copy of its file with a fix written in: still failing the same way, failing another way,
 /// going to its end, or not run.
 /// </summary>

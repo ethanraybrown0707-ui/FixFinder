@@ -68,7 +68,7 @@ public static class CfgBuilder
             if (_current is not null) Seal(new Jump(span, target.Id));
         }
 
-        private Name Temporary(SourceSpan span, string purpose) => new(span, $"${purpose}{_temporaries++}");
+        private Name Temporary(SourceSpan span, string purpose) => new(span, MadeNames.For(purpose, _temporaries++));
 
         private void Lower(IReadOnlyList<Stmt> statements)
         {
@@ -282,7 +282,7 @@ public static class CfgBuilder
             var items = loop.Items;
             if (items is not (Name or Literal))
             {
-                var held = Temporary(loop.Span, "items");
+                var held = Temporary(loop.Span, MadeNames.Items);
                 Emit(new AssignInstruction(loop.Span, held, items));
                 items = held;
             }

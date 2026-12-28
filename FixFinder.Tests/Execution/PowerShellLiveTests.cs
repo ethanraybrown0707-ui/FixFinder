@@ -6,6 +6,7 @@ using FixFinder.Core.Execution;
 using FixFinder.Core.Http;
 using FixFinder.Core.Reporting;
 using FixFinder.Core.Sources;
+using FixFinder.Core.Teaching;
 using Xunit.Abstractions;
 
 namespace FixFinder.Tests;
@@ -170,8 +171,64 @@ public class PowerShellLiveTests(ITestOutputHelper output) : IDisposable
         // The script carried on past both, and printed "end": neither is said to have stopped it.
         Assert.All(printed, finding => Assert.True(finding.CarriedOn));
         Assert.Equal("The program printed this on line 2, and carried on: RuntimeException: You cannot call a method on a null-valued expression.",
-            FindingLayout.Cause(printed[0]));
-        Assert.All(printed, finding => Assert.Equal("The program was run and printed this here, and carried on.", Evidence.For(finding)));
+            FindingLayout.ErrorSeen(printed[0]));
+        Assert.StartsWith("`$name` is $null here", FindingLayout.Cause(printed[0]), StringComparison.Ordinal);
+        Assert.All(printed, finding => Assert.StartsWith("The program was run and printed this here, and carried on", Evidence.For(finding), StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// What reading a script finds and the error a run prints for it are one finding: each of these lines prints an error, and
+    /// each is found by following its values too.
+    /// </summary>
+    [Fact]
+    public async Task AMistakeFoundByReadingAndByRunningIsSaidOnce()
+    {
+        if (PowerShell() is null) return;
+
+        var report = await CheckAsync(Write(Path.Combine("once", "main.ps1"), """
+            function Set-Level([ValidateRange(1, 5)][int]$Level) { $Level }
+            Set-Level 9
+            $user = $null
+            $user.Name = 'Ann'
+            $marks = 70, 80
+            $marks.Add(90)
+            $marks[2] = 90
+            $names = New-Object 'System.Collections.Generic.List[string]'
+            $names[0] = 'Ann'
+            $waiting = New-Object System.Collections.Queue
+            $waiting.Dequeue()
+            $number = [int]'twelve'
+            $prices = @{ tea = 1; cake = 2 }
+            foreach ($item in $prices.Keys) { $prices[$item] = $prices[$item] * 2 }
+            """));
+
+        var said = report.Findings.OrderBy(finding => finding.Line).Select(finding => $"{finding.Line} {finding.Error?.ErrorCode is not null}").ToList();
+        foreach (var finding in report.Findings.OrderBy(finding => finding.Line)) output.WriteLine($"{finding.Line} {finding.RuleId}: {finding.Title}");
+        Assert.Equal(["2 True", "4 True", "6 True", "7 True", "9 True", "11 True", "12 True", "14 True"], said);
+    }
+
+    /// <summary>
+    /// A function the script calls rightly, and that an empty list would break, is called with one: the finding is certain, and
+    /// says how to see it - and the script's own output is still the only thing its run printed.
+    /// </summary>
+    [Fact]
+    public async Task AFunctionAnEmptyListWouldBreakIsCalledWithOne()
+    {
+        if (PowerShell() is null) return;
+
+        var report = await CheckAsync(Write(Path.Combine("tried", "main.ps1"), """
+            function Get-Mean([int[]]$Marks) {
+                $sum = 0
+                foreach ($mark in $Marks) { $sum += $mark }
+                return $sum / $Marks.Count
+            }
+            Get-Mean 70, 80
+            """));
+
+        var division = Assert.Single(report.Findings);
+        Assert.Equal((4, "analysis-division-by-zero", Confidence.Certain), (division.Line, division.RuleId, division.Confidence));
+        Assert.Equal("Running `Get-Mean -Marks @()` gave the error \"Attempted to divide by zero.\" on line 4.", division.Confirmation);
+        Assert.Equal("Call `Get-Mean -Marks @()` - Axiom did, and that call gave this error here.", Reproduction.For(division));
     }
 
     /// <summary>An error the script carried on past is said as printed, and the throw that then stopped it as where it stopped.</summary>
@@ -186,7 +243,7 @@ public class PowerShellLiveTests(ITestOutputHelper output) : IDisposable
         var printed = report.Findings.Where(finding => finding.Kind == FindingKind.Runtime).OrderBy(finding => finding.Line).ToList();
         Assert.Equal(new int?[] { 2, 3 }, printed.Select(finding => finding.Line));
         Assert.Equal((true, false), (printed[0].CarriedOn, printed[1].CarriedOn));
-        Assert.StartsWith("The program printed this on line 2, and carried on: ", FindingLayout.Cause(printed[0]), StringComparison.Ordinal);
+        Assert.StartsWith("The program printed this on line 2, and carried on: ", FindingLayout.ErrorSeen(printed[0]), StringComparison.Ordinal);
         Assert.Equal("The program stopped on line 3 with RuntimeException: the list was empty.", FindingLayout.Cause(printed[1]));
         Assert.Equal("The program was run and stopped here.", Evidence.For(printed[1]));
     }
@@ -232,7 +289,7 @@ public class PowerShellLiveTests(ITestOutputHelper output) : IDisposable
     {
         if (PowerShell() is not { } powershell) return;
 
-        var examples = PowerShellGuides.All.Concat(PowerShellPatternGuides.All).Select(entry => entry.Guide.Example).Where(example => example.Length > 0).Distinct().ToList();
+        var examples = PowerShellGuides.All.Concat(PowerShellPatternGuides.All).Concat(PowerShellAnalysisGuides.All).Select(entry => entry.Guide.Example).Where(example => example.Length > 0).Distinct().ToList();
 
         foreach (var (example, number) in examples.Select((example, index) => (example, index + 1)))
         {

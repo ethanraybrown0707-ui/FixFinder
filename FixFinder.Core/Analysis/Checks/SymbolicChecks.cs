@@ -36,6 +36,7 @@ public static class SymbolicChecks
             OwnTypes = evaluator.OwnTypes,
             Addresses = evaluator.Addresses,
             LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
+            Quoted = evaluator.Language == SourceLanguage.PowerShell ? expression => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression) : null,
         }.Explore();
         following?.Add(report);
         var refined = new List<AnalysisFinding>();
@@ -150,7 +151,7 @@ public static class SymbolicChecks
         var culprit = outcome.Culprit is { } value ? Quote(value) : "the value";
         var none = Failures.Nothing(language, outcome.Nothing ?? NothingKind.NullOrUndefined);
 
-        var onNothing = $"`{whole}` fails with {OnNothing(language, whole, culprit)}";
+        var onNothing = $"`{whole}` fails with {OnNothing(language, whole, culprit, SetAt(function, span))}";
         var state = FailingState(check, none);
 
         if (!outcome.Forced)
@@ -214,7 +215,7 @@ public static class SymbolicChecks
     /// </summary>
     private static string WaysTaken(IReadOnlyList<UnfollowedItem> ways, Func<Expr, string> quote, SourceLanguage language)
     {
-        var (yes, no) = language == SourceLanguage.Python ? ("True", "False") : ("true", "false");
+        var (yes, no) = (Failures.True(language), Failures.False(language));
 
         return string.Join(" and ", ways.GroupBy(way => quote(way.Item), StringComparer.Ordinal).Take(2).Select(tested =>
         {
@@ -236,8 +237,12 @@ public static class SymbolicChecks
     }
 
     /// <summary>What using nothing fails with, which in Python depends on the use: AttributeError for x.name, TypeError for x[0] and for walking it.</summary>
-    private static string OnNothing(SourceLanguage language, string whole, string culprit) =>
-        Failures.UsingNothing(language, takingAnItem: !whole.StartsWith(culprit + ".", StringComparison.Ordinal));
+    private static string OnNothing(SourceLanguage language, string whole, string culprit, string? propertySet) =>
+        language == SourceLanguage.PowerShell && propertySet is not null ? Failures.SettingAPropertyOfNothing(propertySet) : Failures.UsingNothing(language, takingAnItem: !whole.StartsWith(culprit + ".", StringComparison.Ordinal));
+
+    /// <summary>The property given a value at a place, where one is: Name in $user.Name = "Ann".</summary>
+    private static string? SetAt(IrFunction function, SourceSpan span) =>
+        IrWalk.Statements(function.Body).OfType<Assign>().Select(assign => assign.Target).OfType<Member>().FirstOrDefault(target => target.Span == span)?.MemberName;
 
     private static string Failure(SourceLanguage language, string kind) => kind switch
     {

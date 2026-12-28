@@ -51,7 +51,7 @@ internal static partial class FlagNeverSet
                     var asked = TestOf(test.Condition, flag)!.Value ? $"not {shown}" : shown;
                     var outcome = TestOf(test.Condition, flag)!.Value ? "always true" : "never true";
                     yield return new AnalysisFinding(CheckId, test.Span,
-                        $"`{shown}` is set to {(off.Value is bool ? "false" : "0")} on line {block[index].Span.Line} and nothing changes it - the loop on line " +
+                        $"`{shown}` is set to {(off.Value is not bool ? "0" : program.Language == SourceLanguage.PowerShell ? "$false" : "false")} on line {block[index].Span.Line} and nothing changes it - the loop on line " +
                         $"{loop.Span.Line} never sets it - so the test of `{asked}` on line {test.Span.Line} is {outcome}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                     {

@@ -58,7 +58,7 @@ public class PowerShellBranchesLiveTests(ITestOutputHelper output) : IDisposable
     {
         if (await CheckAsync("capital.ps1", "$name = \"Grace\"\n$found = $null\nIf ($name -ne \"\") {\n    Write-Output $found.ToUpper()\n}\n") is not { } report) return;
 
-        var printed = Assert.Single(report.Findings, finding => finding.RuleId == "InvokeMethodOnNull");
+        var printed = Assert.Single(report.Findings, finding => finding.Error?.ErrorCode == "InvokeMethodOnNull");
         Assert.Equal(4, printed.Line);
         Assert.Empty(printed.Branches);
     }

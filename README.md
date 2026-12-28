@@ -974,6 +974,19 @@ the other languages' own library. The twenty-third to twenty-fifth are an `elsei
 `return`, and a function defined twice, all described below with the other code no run can reach. PowerShell is tested
 with Windows PowerShell 5.1.
 
+**Every value is followed through a PowerShell script**, read by the same parser. PowerShell goes on where other languages
+stop, so what it does was measured first, and is what the analyses take it to do: a property of `$null` is `$null`, and so
+is an item past an array's end, while a method called on `$null`, an item written past an array's end and `.Add` on an
+array are errors; an error stops its own line and `throw` stops the script; a hashtable given a new value for a key it has
+counts as changed while `foreach` goes through it; and `[int]5.5` is 6. What a function's own words refuse - `[Parameter(Mandatory)]`,
+`[ValidateRange(1, 5)]` - is a check like any other, so `Set-Level 9` is found before it is run. Text from `Read-Host` that
+reaches `Invoke-Expression`, straight or through a function or a pipe, is said to run as code. `$x = $list.Remove($name)`
+is left alone, as that is how a script keeps a result from being printed, and so is what a script block sets, which the
+command it is handed to may read. On 220 scripts that came with Windows, Visual Studio, Git, Node.js and the other programs
+of this project's own computer, 124,638 lines, each claim was read against the code, and what made the false ones false was
+mended. It now makes 27: 14 values nothing reads, such as `$RegistyItem`, a misspelt name whose test then reads another; 3
+replaced before anything reads them; 9 tests that always go one way; and a division by a total that can be 0.
+
 An **Elixir** program - an `.exs` or `.ex` file - is compiled by Elixir itself before it runs, through a small check of
 Axiom's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
 the file, each module is compiled, and the rest is compiled into a function that is never called - so `IO.gets` waits
@@ -2966,7 +2979,8 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | Using a file after it is closed | `handle.readline()` after the `with` block that opened it |
 | Using a connection or a socket after it is closed | `conn.execute(...)` after `conn.close()` - a sqlite3 connection, or a socket in Python, Java or C# |
 | Sending on a socket before connecting it | `socket.socket()`, then `sendall` with no `connect`; `new Socket()`, then `getOutputStream()`; `new TcpClient()`, then `GetStream()` |
-| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript and Go |
+| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go and PowerShell |
+| Changing the size of an array (PowerShell) | `$marks = 70, 80`, then `$marks.Add(90)`, as a PowerShell array never changes size |
 | A sum too big for an int | `days * 24 * 60 * 60 * 1000` with `days` 365, which wraps round to 1471228928 - Java, C#, C, C++, and Go for an `int32` |
 | A lock that is not always released | `lock.lock()`, then a `return` before `unlock()` |
 | A value worked out and then lost | `result = width * height`, then `result = width * width` before anything reads `result` |
@@ -3138,8 +3152,8 @@ leaves the loop. States left unsettled also misjudged code before such a loop: i
 where g++'s build prints `0 1 2`, as were loops in TheAlgorithms' `graph/topological_sort_by_kahns_algo.cpp` and
 `graph/kosaraju.cpp`.
 
-In Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Fortran, whose values are not followed through the code, a logic
-check finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
+In Ruby, PHP, Lua, Perl, Dart, Scala and Fortran, whose values are not followed through the code, a logic check - which
+PowerShell has too - finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
 statement giving the same plain variable a value - `$result = $width * $height;`, then `$result = $width * $width;` - the
 second neither declaring it again, nor reading it, even inside its text, nor given only under a modifier such as `if
 ready`. A starting value given first is left alone, and so is a second value that names a function or method the file
@@ -3150,7 +3164,7 @@ variable is unused, and Erlang does not let a variable be given a second value.
 **A value passed in and never used** is a parameter given a new value, on every way through the function, before
 anything reads the one the caller passed - `quantity = 1` at the start of `total_price(price, quantity)` - so the function
 works the same whatever it is given: `total_price(4, 3)` gave 4 where 12 was meant in fifteen of its sixteen languages
-here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C and C++ have it followed through the code, with
+here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and PowerShell have it followed through the code, with
 the ways an exception can go; a way that reaches the end without a new value leaves the parameter unread rather than
 replaced, which
 is not said. A C++ reference and a C# `ref` or `out` parameter are left alone, as giving one a value gives the caller's
@@ -3165,7 +3179,7 @@ variables unless declared `value`.
 **A flag a loop never sets** is a flag set to false - or 0 - just before a loop with an if in it, and tested by an if after
 the loop, when nothing in the function ever gives it another value: `if found` after the loop is never true and `if not
 found` always is, so a search for 2 in 1, 2, 3 printed `found it` and then `missing` in eighteen of its nineteen
-languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C and C++ have it followed through the
+languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and PowerShell have it followed through the
 code: no assignment, increment, loop variable, handler or call it is passed to as C#'s `out` or `ref` may give it a value, and a
 parameter, a name a nested function or a lambda shares, and one whose address is taken are left alone. A switch such as
 `debug = False` is not one: nothing is said unless the flag is set just before a loop that searches. Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, F# and OCaml have a logic check: the flag set off on the line
@@ -3222,7 +3236,7 @@ a condition naming it, checks it, and the read is left alone. Scala's and Fortra
 the file declares is taken as one. F#, OCaml, Elixir and Erlang answer not found with an option or an atom a caller
 has to match, and have no check of it.
 
-The thirteen languages whose values are not followed through the code - Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, Elixir, Erlang, F# and OCaml - have a logic check for **two comparisons of one number** that decide less
+The twelve languages whose values are not followed through the code - Ruby, PHP, Lua, Perl, Dart, Scala, Fortran, Rust, Elixir, Erlang, F# and OCaml - and PowerShell have a logic check for **two comparisons of one number** that decide less
 than they seem to, which the analyses find in the other eight as a condition that can never be true or is always true:
 `mark > 100 && mark < 0`, which no number makes true, so what it decides never happens; `answer != 1 || answer != 2`,
 which every number makes true; and `score >= 50 && score > 40`, whose second half adds nothing - often a range with one
@@ -3607,7 +3621,14 @@ only a value read from null or undefined is tried, and only a TypeError on the p
 *Running `greet(null)` stopped with TypeError: Cannot read properties of null (reading 'name') on line 5.* A module - a
 file with an `import` or an `export` - is copied as one, its imports finding what they find when the program runs, and a
 TypeScript file is copied with its types, for Node.js to take out as it does when it runs the file itself. A method and a
-function kept in a constant leave the finding as it was.
+function kept in a constant leave the finding as it was. A PowerShell function is called only when working out values is
+all it does, as a script can delete files, and to many commands a path left out means every file there is. PowerShell's own
+parser reads the function, and every function of the file it can come to call, before any of them runs: each command, each
+type and each kind of statement in them has to be on Axiom's lists - `Where-Object` and `[math]` are, `Remove-Item`, `& $command`
+and `> file` are not - or nothing is called and the finding is left as it was. The copy keeps the functions called, and the
+names the script gives a plain value, on their own lines. An error stops only the statement it happens in, so what counts
+is the error PowerShell gave: *Running `Get-Mean -Marks @()` gave the error "Attempted to divide by zero." on line 4.* An
+error the function catches, or silences, neither makes the finding Certain nor is held against it.
 
 Each of these runs is held up against the claim, too - a **prosecutor's pass**. When the inputs worked out are every
 value the failing way turns on - each a parameter's, written exactly as a whole number, nothing, true or false, or a
@@ -3798,7 +3819,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Perl | yes | no | no | yes | .pl | no | no |
 | Dart | yes | no | no | yes | yes | no | no |
 | Fortran | yes | no | no | no | no | no | no |
-| PowerShell | yes | no | no | yes | yes | no | no |
+| PowerShell | yes | yes | yes | yes | yes | no | no |
 | Elixir | yes | no | no | yes | yes | no | no |
 | Erlang | yes | no | no | yes | yes | no | no |
 | F# | yes | no | no | yes | yes | no | no |
@@ -3815,7 +3836,8 @@ that names extensions covers files of those kinds alone; a project, a solution, 
   searched for an input that breaks a line, and proofs are made. A program is read so only when every one of its files
   is of one of these languages - C and C++ together count as one.
 - **Shown by running** - a failing input worked out by reading the code is run, to show the mistake happens. For
-  JavaScript and TypeScript, only an input that leaves a value missing is run.
+  JavaScript and TypeScript, only an input that leaves a value missing is run; for PowerShell, only a function that does
+  nothing but work out values.
 - **Missing value followed back** - after a crash on a missing value - None, null, nil, undefined - a second run follows
   it back to the line that gave it.
 - **What if nothing** - the program is run again with a function of its own giving back nothing where it gave back a
@@ -3824,13 +3846,13 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 - **Fix's effect** - what a fix changes in what the program does is worked out, by reading the file before and after it.
 - **Read in parts** - a file too large to read whole on the computer checking it is read in parts, every line of it.
 
-A step that needs a language's own tools - Python, a JDK, Go, Node.js - runs only where they are installed.
+A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShell - runs only where they are installed.
 
 ### The hundred languages it is being built towards
 
 Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
 December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 21 of them today, and
-follows every value through 8**: Python, Java, C, C++, C#, JavaScript, TypeScript and Go. A dialect is a language of its
+follows every value through 9**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go and PowerShell. A dialect is a language of its
 own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
 its files can be opened, or a pattern matched in them.
 
@@ -3897,7 +3919,7 @@ A check of a program does all of this, as far as its language allows - Python, J
 3. **Reads the code for logic mistakes** with 1,298 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
-4. **Follows every value through the code** with 54 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C and C++,
+4. **Follows every value through the code** with 54 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and PowerShell,
    each read by its own language's parser, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or

@@ -67,7 +67,7 @@ public static partial class AbstractChecks
         var constants = NumbersNamedOnce(program);
         var functions = program.AllFunctions.Select(function =>
         {
-            var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
+            var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language.AssigningDeclares());
             var evaluator = new Evaluator(program.Language)
             {
                 Volatile = nesting.Volatile(function),
@@ -529,10 +529,10 @@ public static partial class AbstractChecks
             AbstractValue value;
             if (leave.Value is { } returned)
             {
-                value = evaluator.Evaluate(returned, state);
+                value = evaluator.GivenBack(evaluator.Evaluate(returned, state));
                 returnLines.Add(returned.Span.Line);
             }
-            else if (evaluator.Language == SourceLanguage.Python && !MayNotReturn(block.Instructions.LastOrDefault()))
+            else if (evaluator.Language is SourceLanguage.Python or SourceLanguage.PowerShell && !MayNotReturn(block.Instructions.LastOrDefault()))
             {
                 value = AbstractValue.Null;
                 returnsWithoutAValue = true;
@@ -741,6 +741,7 @@ public static partial class AbstractChecks
                     if (instruction switch { AssignInstruction assign => assign.Value, EvaluateInstruction evaluate => evaluate.Value, _ => null } is { } value)
                         RecordTestsWrittenAsValues(value, state);
                     foreach (var expression in ExpressionsOf(instruction)) Inspect(expression, state);
+                    if (IsPowerShell && instruction is AssignInstruction { Target: not Name and var written }) CheckPowerShellWrite(written, state);
                     state = evaluator.Apply(state, instruction);
                     _at = (block.Id, _at.Instruction + 1);
                     if (!state.IsReachable) break;
@@ -875,6 +876,10 @@ public static partial class AbstractChecks
 
                     return;
 
+                case Cast { Type.Name: var into, Value: Literal { Kind: LiteralKind.Text, Value: string text } } converted when IsPowerShell:
+                    CheckTextMadeANumber(converted, into, text);
+                    break;
+
                 case Binary binary:
                     CheckDivision(binary, state);
                     CheckOverflow(binary, state);
@@ -883,9 +888,11 @@ public static partial class AbstractChecks
 
                 // C and C++ read through a pointer with * and ->, which the code itself shows better than a member name can.
                 case Member member when member.Target is not Literal && !IsSpecialName(member.MemberName):
-                    if (!asCallee || !Failures.NothingCanRunMethods(evaluator.Language))
+                    if (asCallee ? !Failures.NothingCanRunMethods(evaluator.Language) : Failures.ReadingAPropertyOfNothingFails(evaluator.Language))
                         CheckNotNull(member.Target, member, state,
-                            evaluator.Language is SourceLanguage.C or SourceLanguage.Cpp ? $"reading `{Quote(member)}`" : $"reading `.{member.MemberName}`");
+                            evaluator.Language is SourceLanguage.C or SourceLanguage.Cpp ? $"reading `{Quote(member)}`"
+                            : IsPowerShell ? $"calling `.{member.MemberName}()`"
+                            : $"reading `.{member.MemberName}`");
                     break;
 
                 case ElementAccess element:
@@ -1100,12 +1107,14 @@ public static partial class AbstractChecks
             var dividend = evaluator.Evaluate(binary.Left, state);
             var divisor = evaluator.Evaluate(binary.Right, state);
             DivisionMade?.Invoke(binary, divisor.IsNumber ? divisor.Number : null);
+            if (IsPowerShell) CheckDividingByNothing(binary, dividend, divisor);
             if (!divisor.IsNumber) return;
             if (binary.Operator == BinaryOperator.Modulo && !dividend.IsNumber) return;
 
             var integersOnly = Failures.WholeNumberDivision(evaluator.Language,
                 dividend.IsOnly(ValueKind.Integer | ValueKind.Boolean), divisor.IsOnly(ValueKind.Integer | ValueKind.Boolean),
-                dividend.IsOnly(ValueKind.Real), divisor.IsOnly(ValueKind.Real), binary.Left is Literal, binary.Right is Literal);
+                dividend.IsOnly(ValueKind.Real), divisor.IsOnly(ValueKind.Real), binary.Left is Literal, binary.Right is Literal) ||
+                IsPowerShell && divisor.IsOnly(ValueKind.Integer) && WholeWhenNothingIsWalked(binary);
             if (!IsPython && !integersOnly) return;
 
             var range = divisor.Number;
@@ -1116,12 +1125,50 @@ public static partial class AbstractChecks
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` is always 0 here, so `{Quote(binary)}` fails with {failure}", Severity.Error, Confidence.Certain);
             }
-            else if (range.Contains(0) && !range.IsTop && (range.Low == 0 || range.High == 0) && binary.Right is not Literal && Followable(binary.Right))
+            else if (range.Contains(0) && !range.IsTop && (range.Low == 0 || range.High == 0) && binary.Right is not Literal && Followable(binary.Right) && !CountsWhatIsWalked(binary))
             {
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` can still be 0 here, so `{Quote(binary)}` can fail with {failure}", Severity.Error, Confidence.Possible);
             }
         }
+
+        /// <summary>
+        /// Whether a division is inside a loop over the very thing its divisor counts - <c>total = len(files)</c>, then
+        /// <c>done / total</c> under <c>for file in files:</c>. The loop only goes round when there is something to go
+        /// through, so the count is never 0 there.
+        /// </summary>
+        private bool CountsWhatIsWalked(Binary division)
+        {
+            if (division.Right is not Name { Identifier: var count }) return false;
+
+            var given = IrWalk.Statements(graph.Function.Body).Select(s => s switch
+            {
+                Assign { Target: Name target } assigned when target.Identifier == count => (Set: true, Value: assigned.Compound is null ? assigned.Value : null),
+                Declare { Initial: { } initial } declared when declared.Variable == count => (Set: true, Value: initial),
+                _ => (Set: false, Value: null),
+            }).Where(each => each.Set).ToList();
+
+            return given is [{ Value: { } only }] && WhatIsMeasured(only) is { } counted &&
+                   IrWalk.Statements(graph.Function.Body).OfType<ForEach>().Any(loop =>
+                       IrText.Of(WhatIsWalked(loop.Items)) == IrText.Of(counted) && loop.Body.SelectMany(s => IrWalk.Statements([s])).Any(s => s.Span.Line <= division.Span.Line && s.Span.EndLine >= division.Span.Line));
+        }
+
+        /// <summary>What an expression gives the size of: files for len(files), files.Count and files.size().</summary>
+        private static Expr? WhatIsMeasured(Expr size) => size switch
+        {
+            Call { Callee: Name { Identifier: "len" }, Arguments: [{ Value: var sized }] } => WhatIsWalked(sized),
+            Member { Target: var sized, MemberName: "Count" or "Length" or "length" } => WhatIsWalked(sized),
+            Call { Callee: Member { Target: var sized, MemberName: "size" or "length" or "Count" }, Arguments.Count: 0 } => WhatIsWalked(sized),
+            _ => null,
+        };
+
+        /// <summary>What a loop goes through behind something that only passes on each item of it: list(files), enumerate(files), @($files).</summary>
+        private static Expr WhatIsWalked(Expr items) => items switch
+        {
+            Call { Callee: Name { Identifier: "list" or "tuple" or "sorted" or "reversed" or "enumerate" }, Arguments: [{ Value: var inner }, ..] } => WhatIsWalked(inner),
+            Opaque { What: PowerShellForms.ItemsOf or PowerShellForms.PipedIn, Parts: [var inner] } => WhatIsWalked(inner),
+            _ => items,
+        };
 
         /// <summary>Divisors built only from what this analysis can follow - names and sizes of names - so a guard on them is seen.</summary>
         private bool Followable(Expr expression) => expression switch
@@ -1174,15 +1221,23 @@ public static partial class AbstractChecks
                 Severity.Error, Confidence.Certain);
         }
 
-        private void CheckNotNull(Expr target, Expr use, AbstractState state, string doing)
+        /// <param name="failsWith">What the use fails with, where that is not what using nothing always does.</param>
+        private void CheckNotNull(Expr target, Expr use, AbstractState state, string doing, string? failsWith = null)
         {
             if (use is ElementAccess && Failures.NothingCanBeIndexed(evaluator.Language)) return;
+
+            // $student.Name is $null where $student is, so calling a method on it fails for the same reason.
+            if (IsPowerShell && target is Member { Target: var holder, MemberName: not ("Count" or "Length") } read && holder is Name or Member && !evaluator.IsATypeName(holder, state))
+            {
+                CheckNotNull(holder, use, state, $"`{Quote(read)}` is $null too, and {doing}", failsWith ?? Failures.UsingNothing(evaluator.Language, takingAnItem: use is ElementAccess));
+                return;
+            }
 
             var value = evaluator.Evaluate(target, state);
             if (value is { IsNull: false, MayBeNull: true } && target is Name { Identifier: var used } && !FactsAbout(used).CanBeNothing(used, _at.Block, _at.Instruction)) return;
 
             var none = Failures.Nothing(evaluator.Language, value.NothingIs);
-            var failure = Failures.UsingNothing(evaluator.Language, takingAnItem: use is ElementAccess);
+            var failure = failsWith ?? Failures.UsingNothing(evaluator.Language, takingAnItem: use is ElementAccess);
 
             if (value.IsNull)
                 Report("analysis-null-used", use.Span, $"`{Quote(target)}` is {none} here, so {doing} fails with {failure}", Severity.Error, Confidence.Certain);
@@ -1218,7 +1273,7 @@ public static partial class AbstractChecks
         {
             if (collection is not Name { Identifier: var name }) return "";
 
-            var others = state.AliasesOf(name).Where(other => !other.StartsWith('$')).Order(StringComparer.Ordinal).ToList();
+            var others = state.AliasesOf(name).Where(other => !MadeNames.IsMade(other)).Order(StringComparer.Ordinal).ToList();
             if (others.Count == 0) return "";
 
             var named = string.Join(" and ", others.Select(other => $"`{IrText.AsWritten(other)}`"));
@@ -1247,7 +1302,7 @@ public static partial class AbstractChecks
             }
 
             if (call.Callee is Member { Target: var owner, MemberName: var taking } && call.Arguments.Count == 0 && TakesAnItem(taking) is { } empty &&
-                evaluator.Evaluate(owner, state) is var popped && popped.IsOnly(ValueKind.List))
+                evaluator.Evaluate(owner, state) is var popped && popped.IsOnly(IsPowerShell ? ValueKind.Set : ValueKind.List))
             {
                 if (popped.Length is { IsExact: true, Low: 0 })
                 {
@@ -1265,6 +1320,7 @@ public static partial class AbstractChecks
                 }
             }
 
+            if (IsPowerShell) CheckArrayKeepsItsSize(call, state);
             if (!IsPython)
             {
                 CheckParse(call);
@@ -1302,6 +1358,9 @@ public static partial class AbstractChecks
         {
             SourceLanguage.Python when method == "pop" => Failures.TakingFromEmpty(SourceLanguage.Python),
             SourceLanguage.CSharp when method is "Pop" or "Dequeue" or "Peek" or "First" or "Last" or "Single" => Failures.TakingFromEmpty(SourceLanguage.CSharp),
+            SourceLanguage.PowerShell when method == "Pop" => "the error \"Stack empty.\"",
+            SourceLanguage.PowerShell when method == "Dequeue" => "the error \"Queue empty.\"",
+            SourceLanguage.PowerShell when method == "Peek" => Failures.TakingFromEmpty(SourceLanguage.PowerShell),
             SourceLanguage.Java when method is "pop" or "element" or "getFirst" or "getLast" or "removeFirst" or "removeLast" =>
                 "a NoSuchElementException (EmptyStackException for a Stack)",
             _ => null,
@@ -1317,6 +1376,7 @@ public static partial class AbstractChecks
             var real = (type, method) is ("double" or "float" or "decimal" or "Double" or "Decimal", "Parse") or ("Double", "parseDouble" or "valueOf") or ("Float", "parseFloat");
             if (!whole && !real) return;
 
+            if (IsPowerShell) CheckTextMadeANumber(call, type, text);
             if (evaluator.Language is not (SourceLanguage.CSharp or SourceLanguage.Java)) return;
 
             var reading = NumberText.Read(evaluator.Language, text, whole);
@@ -1421,6 +1481,14 @@ public static partial class AbstractChecks
                     return;
                 }
 
+                if (precondition.Takes is { } takes)
+                {
+                    Report("analysis-contract-broken", call.Span,
+                        $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {takes} ({Places.Line(precondition.Span, call.Span)}), so the call fails with {precondition.Raises}",
+                        Severity.Error, Confidence.Certain, raises: [precondition.Raises]);
+                    return;
+                }
+
                 var refused = precondition.Asserted is { } asserted ? $"when `{Quote(asserted)}` does not hold," : $"when `{Quote(precondition.Failure)}`";
                 if (precondition.StopsTheProgram)
                 {
@@ -1432,7 +1500,7 @@ public static partial class AbstractChecks
                 }
 
                 Report("analysis-contract-broken", call.Span,
-                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it raises {precondition.Raises} ({Places.Line(precondition.Span, call.Span)})",
+                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it {(IsPowerShell ? "throws" : "raises")} {Failures.Thrown(evaluator.Language, precondition.Raises)} ({Places.Line(precondition.Span, call.Span)})",
                     Severity.Error, Confidence.Certain, raises: [precondition.Raises]);
                 return;
             }
@@ -1503,7 +1571,7 @@ public static partial class AbstractChecks
         private void CheckIterable(MoreItems more, AbstractState state)
         {
             var items = evaluator.Evaluate(more.Items, state);
-            var source = more.Items is Name { Identifier: var held } && held.StartsWith('$') ? null : more.Items;
+            var source = more.Items is Name { Identifier: var held } && MadeNames.IsMade(held) ? null : more.Items;
             var shown = source is null ? "what the loop goes through" : $"`{Quote(source)}`";
 
             if (items.IsNull && !Failures.NothingCanBeWalked(evaluator.Language))

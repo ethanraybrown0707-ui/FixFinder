@@ -43,7 +43,7 @@ public static class OutsideCalls
 
         foreach (var function in program.AllFunctions)
         {
-            var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
+            var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language.AssigningDeclares());
             var calls = calledBy[function] = new HashSet<IrFunction>(ReferenceEqualityComparer.Instance);
 
             foreach (var call in IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>())

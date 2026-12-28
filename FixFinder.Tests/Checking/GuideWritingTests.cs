@@ -58,6 +58,8 @@ public class GuideWritingTests
         ["C and C++ analyses"] = AnalysisGuides.Native,
         ["Java analyses"] = AnalysisGuides.Java,
         ["C# analyses"] = AnalysisGuides.CSharp,
+        ["PowerShell analyses"] = PowerShellAnalysisGuides.All,
+        ["Any language's analyses"] = AnyLanguageAnalysisGuides.All,
     };
 
     public static TheoryData<string> Written

@@ -35,14 +35,33 @@ internal sealed class ChangedWhileLooping(
 
     private bool IsPython => Language == SourceLanguage.Python;
 
+    private bool IsPowerShell => Language == SourceLanguage.PowerShell;
+
+    /// <summary>
+    /// A PowerShell loop by the variable it walks: itself for <c>foreach ($mark in $marks)</c>, and one over $words for
+    /// <c>foreach ($key in $words.Keys)</c>, which walks the hashtable as its keys are asked for. A copy - <c>@($words.Keys)</c> - is neither.
+    /// </summary>
+    private static ForEach? ByWhatIsWalked(ForEach loop) => (loop.Items is Opaque { What: PowerShellForms.PipedIn, Parts: [var piped] } ? piped : loop.Items) switch
+    {
+        Name when loop.Items is Name => loop,
+        Name plain => loop with { Items = plain },
+        Member { Target: Name table, MemberName: "Keys" or "Values" } => loop with { Items = table },
+        Call { Callee: Member { Target: Name table, MemberName: "GetEnumerator" }, Arguments.Count: 0 } => loop with { Items = table },
+        _ => null,
+    };
+
     public void Check()
     {
-        if (Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp)) return;
+        if (Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell)) return;
 
-        foreach (var loop in IrWalk.Statements(graph.Function.Body).OfType<ForEach>())
+        foreach (var written in IrWalk.Statements(graph.Function.Body).OfType<ForEach>())
         {
+            if ((IsPowerShell ? ByWhatIsWalked(written) : written) is not { } loop) continue;
             if (Walked(loop) is not { } holder || !statesBefore.TryGetValue(loop.Span, out var entry) || !entry.IsReachable) continue;
             if (WalkedKind(loop.Items, entry) is not { } kind || ToleratesChanges(loop.Items)) continue;
+
+            // foreach over a hashtable itself goes round once, with the whole of it; over its keys, its values or its pairs, once for each.
+            if (IsPowerShell && (kind == ValueKind.Dictionary) == ReferenceEquals(loop, written)) continue;
 
             Inside(loop, loop.Body, holder, kind);
         }
@@ -58,7 +77,7 @@ internal sealed class ChangedWhileLooping(
 
         var reassigned = IrWalk.Statements(loop.Body).Any(s => s switch
         {
-            Assign { Target: Name { Identifier: var assigned }, Compound: null } => assigned == walked,
+            Assign { Target: Name { Identifier: var assigned }, Compound: var joined } => assigned == walked && (joined is null || IsPowerShell),
             Declare { Variable: var declared } => declared == walked,
             _ => false,
         });
@@ -70,7 +89,7 @@ internal sealed class ChangedWhileLooping(
     private string? Holder(ForEach loop) => graph.Blocks
         .SelectMany(b => b.Instructions)
         .OfType<AssignInstruction>()
-        .Where(a => a.Span == loop.Span && a.Target is Name { Identifier: var name } && name.StartsWith("$items", StringComparison.Ordinal))
+        .Where(a => a.Span == loop.Span && a.Target is Name { Identifier: var name } && MadeNames.IsMadeFor(MadeNames.Items, name))
         .Select(a => ((Name)a.Target).Identifier)
         .FirstOrDefault();
 
@@ -167,14 +186,21 @@ internal sealed class ChangedWhileLooping(
     {
         if (!statesBefore.TryGetValue(statement.Span, out var state) || !state.IsReachable) return;
 
-        var locals = IrWalk.LocalNames(graph.Function, assigningDeclares: IsPython);
+        var locals = IrWalk.LocalNames(graph.Function, assigningDeclares: Language.AssigningDeclares());
+
+        if (IsPowerShell && statement is Assign { Target: ElementAccess or Member } set && Denotes(set.Target is ElementAccess item ? item.Target : ((Member)set.Target).Target, loop, holder, state) &&
+            (kind == ValueKind.Dictionary || kind == ValueKind.List && set.Target is ElementAccess) && _reportedLines.Add(set.Span.Line))
+        {
+            report(new AnalysisFinding(Rule, set.Span, $"Setting `{quote(set.Target)}` changes `{quote(loop.Items)}` {PowerShellOutcome}",
+                Severity.Error, Confidence.Likely, FindingKind.Logic, AbstractChecks.FoundBy));
+        }
 
         foreach (var call in IrWalk.Expressions(statement).SelectMany(Effects.CallsIn))
         {
             if (call.Callee is Member { Target: var changed, MemberName: var method } && Changes(method, kind) &&
                 ThroughAnotherName(changed, loop, holder, state) is { } alias)
             {
-                Report(call, loop, kind, method, via: null, alias);
+                Report(call, loop, kind, method, via: null, alias == NameOf(loop.Items) ? null : alias);
                 continue;
             }
 
@@ -192,17 +218,18 @@ internal sealed class ChangedWhileLooping(
     }
 
     /// <summary>Whether a method changes a collection of this kind for certain: anything that adds to or removes from a list, only removing from the others.</summary>
-    private static bool Changes(string method, ValueKind kind) =>
-        Effects.Removing.Contains(method) || kind == ValueKind.List && Effects.Adding.Contains(method);
+    private bool Changes(string method, ValueKind kind) =>
+        Effects.Removing.Contains(method) || kind == ValueKind.List && Effects.Adding.Contains(method) ||
+        IsPowerShell && kind == ValueKind.Set && method is "Enqueue" or "Push" or "AddFirst" or "AddLast";
 
     /// <summary>
     /// The name an expression changes the loop's collection through, when it is not the loop's own name for it - which
-    /// the pattern check already reports. Null when it is some other collection.
+    /// the pattern check already reports, but for PowerShell, which has none. Null when it is some other collection.
     /// </summary>
     private string? ThroughAnotherName(Expr changed, ForEach loop, string holder, AbstractState state)
     {
         if (!Denotes(changed, loop, holder, state)) return null;
-        return NameOf(changed) is { } name && name != NameOf(loop.Items) ? name : null;
+        return NameOf(changed) is { } name && (name != NameOf(loop.Items) || IsPowerShell) ? name : null;
     }
 
     /// <summary>
@@ -241,12 +268,15 @@ internal sealed class ChangedWhileLooping(
         _ => null,
     };
 
+    private const string PowerShellOutcome =
+        "while the loop is going through it, so the loop's next step fails with the error \"Collection was modified; enumeration operation may not execute.\"";
+
     private void Report(Call call, ForEach loop, ValueKind kind, string method, Effects.Change? via, string? alias)
     {
         if (!_reportedLines.Add(call.Span.Line)) return;
 
         var collection = quote(loop.Items);
-        var word = kind switch { ValueKind.Dictionary => "dictionary", ValueKind.Set => "set", _ => "list" };
+        var word = kind switch { ValueKind.Dictionary => IsPowerShell ? "hashtable" : "dictionary", ValueKind.Set => IsPowerShell ? "collection" : "set", _ => "list" };
         var adds = Effects.Adding.Contains(method);
         var shared = alias is not null ? $" (`{IrText.AsWritten(alias)}` is the same {word} as `{collection}`)" : "";
 
@@ -258,6 +288,7 @@ internal sealed class ChangedWhileLooping(
         {
             SourceLanguage.Java => "while the for-each loop is walking over it, so the loop's next step can throw ConcurrentModificationException",
             SourceLanguage.CSharp => "while the foreach loop is walking over it, so the loop's next step throws InvalidOperationException",
+            SourceLanguage.PowerShell => PowerShellOutcome,
             _ when kind == ValueKind.Dictionary => "while the for loop is walking over it, so the loop stops with RuntimeError: dictionary changed size during iteration",
             _ when kind == ValueKind.Set => "while the for loop is walking over it, so the loop stops with RuntimeError: Set changed size during iteration",
             _ when adds => "while the for loop is walking over it, so the loop keeps finding new items and may never finish",

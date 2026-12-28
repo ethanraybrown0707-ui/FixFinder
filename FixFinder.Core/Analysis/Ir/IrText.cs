@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using FixFinder.Core.Analysis.Flow;
 
 namespace FixFinder.Core.Analysis.Ir;
@@ -17,6 +18,21 @@ public static class IrText
     /// <summary>What JavaScript's for (const name in object) goes through: none, where the object is null or undefined.</summary>
     public const string ObjectsNames = "the names in an object";
 
+    /// <summary>
+    /// Expressions kept with their own text, by a reader whose language has words of its own for what every other writes the
+    /// same way: PowerShell's -gt, [int] and Get-Area 3 4. One an analysis makes, or changes, is nowhere in the program and is not here.
+    /// </summary>
+    private static readonly ConditionalWeakTable<Expr, string> OwnText = [];
+    private static volatile bool _anyOwnText;
+
+    /// <summary>The expression, which <see cref="AsWritten(Expr)"/> writes from now on as the program does.</summary>
+    internal static Expr Keeping(Expr expression, string text)
+    {
+        _anyOwnText = true;
+        OwnText.TryAdd(expression, text);
+        return expression;
+    }
+
     public static string Of(Expr expression) => Write(expression, nested: false, written: false);
 
     /// <summary>
@@ -32,7 +48,12 @@ public static class IrText
     /// </summary>
     public static string AsWritten(string name) => name.TrimEnd(DeclaredAgain);
 
-    private static string Write(Expr expression, bool nested, bool written) => expression switch
+    private static string Write(Expr expression, bool nested, bool written) =>
+        written && _anyOwnText && OwnText.TryGetValue(expression, out var own)
+            ? Grouped(own, nested && !own.StartsWith('(') && expression is Binary or Unary or Cast or Conditional or AssignValue or Call { Callee: Name })
+            : WriteInAxiomsWords(expression, nested, written);
+
+    private static string WriteInAxiomsWords(Expr expression, bool nested, bool written) => expression switch
     {
         Literal { Kind: LiteralKind.Text } text => $"\"{text.Value}\"",
         Literal { Kind: LiteralKind.Character } character => $"'{character.Value}'",
@@ -59,6 +80,8 @@ public static class IrText
             CollectionKind.Set or CollectionKind.Array => "{" + string.Join(", ", collection.Items.Select(item => Write(item, false, written))) + "}",
             _ => $"[{string.Join(", ", collection.Items.Select(item => Write(item, false, written)))}]",
         },
+        // A value the analysis holds under a name of its own, to use it twice, is read as the value.
+        AssignValue { Target: Name { Identifier: var held }, Value: var value } when written && MadeNames.IsMade(held) => Write(value, nested, written),
         AssignValue assigned => Grouped($"{Write(assigned.Target, true, written)} := {Write(assigned.Value, true, written)}", nested),
         MoreItems more => $"more({Write(more.Items, false, written)})",
         NextItem next => $"next({Write(next.Items, false, written)})",

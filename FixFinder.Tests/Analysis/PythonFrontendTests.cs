@@ -146,9 +146,9 @@ public class PythonFrontendTests : IDisposable
         if (await Read(code) is not { } program) return;
 
         Assert.Equal("""
-            B0: $items0 = range(len(items)); goto B1
-            B1*: if more($items0) then B2 else B3
-            B2: i = next($items0); if items[i] == target then B5 else B6
+            B0: ~items0 = range(len(items)); goto B1
+            B1*: if more(~items0) then B2 else B3
+            B2: i = next(~items0); if items[i] == target then B5 else B6
             B3: return -1
             B4: return i
             B5: goto B4
@@ -166,7 +166,7 @@ public class PythonFrontendTests : IDisposable
         if (await Read(code) is not { } program) return;
 
         var text = IrText.Of(Graph(program, "read"));
-        Assert.Contains("error = <caught ValueError>; print(\"done\"); return null", text);
+        Assert.Matches(@"error = <caught ValueError>; goto (B\d+) ! B\d+\n(?:.*\n)*\1: print\(""done""\); return null\n", text);
         Assert.Contains("print(\"done\"); raise", text);
         Assert.Contains("print(\"done\"); goto", text);
     }
