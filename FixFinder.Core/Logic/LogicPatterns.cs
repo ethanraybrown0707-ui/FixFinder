@@ -11,6 +11,13 @@ public sealed record LogicFinding(string PatternId, int Line, string Message, Lo
     public Severity Severity { get; init; } = Severity.Warning;
     public Confidence Confidence { get; init; } = Confidence.Likely;
     public FindingKind Kind { get; init; } = FindingKind.Logic;
+
+    /// <summary>
+    /// The names the finding is true of only because no other line of the file gives them anything - a set the file never adds
+    /// to, and the functions handed it. A part of a file cannot show that: its finding is said only once the file's other
+    /// lines have been looked through for them. None for a finding that its own lines show.
+    /// </summary>
+    public IReadOnlyList<string> NamedOnNoOtherLine { get; init; } = [];
 }
 
 /// <summary>

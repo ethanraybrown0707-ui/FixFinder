@@ -4030,6 +4030,15 @@ that change, the same 61 and 536 findings as before, the 150,000-line file's sti
 read whole. Later checks find more in both - 111 in the 150,000-line file on v5.1 as of 4b684ad, still with no part of
 it read again.
 
+Two logic checks say what no line of the file does: that no line ever adds anything to the set of places a search has
+visited, and that none ever puts an answer into a memo. A part holds only some of the lines, so what one of them finds in
+a part is held until every part has been read, and the file's other lines are then looked through, once for all of them,
+for the names it turns on: the collection, and any function it is handed to. If a line of another part has one of those
+names, outside a comment that takes up the end of a line, the finding is left out and the report counts it, as that line
+may be the one that fills the collection. Before this, a search whose places were marked by a method in another part was
+said to mark none. And where a finding counts - a result checked for null in 3 of the 4 places that keep it - a part counts
+over its own lines, and the finding now says which lines those are.
+
 What else the parts cannot show is said in the report as not followed: the call graph, criticality, the most relied-on
 functions and functions written twice across the whole file. A finding's change is
 compiled in a copy of the file, as any finding's is, when the file is 64 MB or less; in a larger file it is shown, but

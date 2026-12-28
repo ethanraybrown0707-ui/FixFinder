@@ -175,6 +175,7 @@ public static partial class PartitionedJavaAnalysis
         public const string Proofs = "Proofs, parts";
         public const string AlgorithmsAndComplexity = "Algorithms and complexity, parts";
         public const string ReportingFindings = "Reporting findings, parts";
+        public const string LookingInOtherParts = "Looking for names in other parts";
         public const string KeepingFinishedParts = "Keeping finished parts";
     }
 
@@ -290,10 +291,15 @@ public static partial class PartitionedJavaAnalysis
         // Kept in the checkpoint, and put back: no longer needed in memory.
         for (var index = 0; index < outcomes.Count; index++) outcomes[index] = outcomes[index] with { Across = null };
 
+        // Findings that are true only if no other line of the file names something are held until the first reading of every
+        // part has ended, and the parts they were made in are finished only then: a check stopped before reads those again.
+        var held = new ConcurrentQueue<HeldFinding>();
+        var finishedOnceSaid = new ConcurrentDictionary<int, PartOutcome>();
+
         void Ended(IReadOnlyList<PartOutcome> ended)
         {
             using (stages.Time(Stages.KeepingFinishedParts, Stages.ReadingInParts))
-                foreach (var outcome in ended) checkpoint.Keep(outcome);
+                foreach (var outcome in ended.Where(outcome => !finishedOnceSaid.ContainsKey(outcome.Number))) checkpoint.Keep(outcome);
             lock (gate)
             {
                 // What each part told the others is kept in the checkpoint, for a check that goes on from it, not in memory.
@@ -324,14 +330,54 @@ public static partial class PartitionedJavaAnalysis
                 if (askedByPart.ContainsKey(part.Outcome.Number))
                     foundByPart[part.Outcome.Number] = part.ToReport.Where(found => found.Analysis is not null).Select(FoundKey).ToHashSet(StringComparer.Ordinal);
 
-            Ended(await Task.WhenAll(analysed.Select(async part => part.Outcome with
+            Ended(await Task.WhenAll(analysed.Select(async part =>
             {
-                Findings = await RunsAtOnce.EachAsync(part.ToReport, found => ReportInTurnAsync(found, stop), stop),
-                Across = new PartAcross(
-                    offeredByPart.TryGetValue(part.Outcome.Number, out var offers) ? [.. offers] : [],
-                    askedByPart.TryGetValue(part.Outcome.Number, out var asks) ? [.. asks.Keys.Order(StringComparer.Ordinal)] : [],
-                    foundByPart.TryGetValue(part.Outcome.Number, out var found) ? [.. found.Order(StringComparer.Ordinal)] : []),
+                var reported = await RunsAtOnce.EachAsync(part.ToReport, found => ReportInTurnAsync(found, stop), stop);
+                var saidNow = new List<Finding>(reported.Length);
+                for (var index = 0; index < reported.Length; index++)
+                {
+                    var found = part.ToReport[index];
+                    if (outline.Parts.Count > 1 && found.Logic is { NamedOnNoOtherLine: { Count: > 0 } names })
+                        held.Enqueue(new HeldFinding(found.Part.Number, names, found.Part.DeclaringLines(names), reported[index]));
+                    else saidNow.Add(reported[index]);
+                }
+
+                var outcome = part.Outcome with
+                {
+                    Findings = saidNow,
+                    Across = new PartAcross(
+                        offeredByPart.TryGetValue(part.Outcome.Number, out var offers) ? [.. offers] : [],
+                        askedByPart.TryGetValue(part.Outcome.Number, out var asks) ? [.. asks.Keys.Order(StringComparer.Ordinal)] : [],
+                        foundByPart.TryGetValue(part.Outcome.Number, out var foundBefore) ? [.. foundBefore.Order(StringComparer.Ordinal)] : []),
+                };
+                if (saidNow.Count < reported.Length) finishedOnceSaid[outcome.Number] = outcome;
+                return outcome;
             })));
+        }
+
+        // Each finding held is said now that every line can be looked through, unless a line of another part names what it
+        // says none does; and the parts they were made in are finished.
+        async Task SayWhatOtherLinesLeaveTrueAsync()
+        {
+            if (held.IsEmpty) return;
+            progress?.Invoke($"Looking through the rest of {name} for the names {held.Count:N0} possible mistakes turn on...");
+            using var looking = stages.Time(Stages.LookingInOtherParts, Stages.ReadingInParts);
+            IReadOnlyList<HeldFinding> waiting = [.. held];
+            var namedElsewhere = await OtherLines.NameWhatEachRestsOnAsync(outline, waiting, stop);
+
+            foreach (var ofOnePart in waiting.Zip(namedElsewhere, (finding, named) => (Finding: finding, Named: named)).GroupBy(each => each.Finding.PartNumber))
+            {
+                var finished = finishedOnceSaid[ofOnePart.Key];
+                List<Finding> said = [.. finished.Findings, .. ofOnePart.Where(each => !each.Named).Select(each => each.Finding.Reported)];
+                var tally = finished.Tally with { LeftOutForOtherLines = ofOnePart.Count(each => each.Named) };
+                checkpoint.Keep(finished with { Findings = said, Tally = tally });
+                lock (gate)
+                {
+                    findingsSoFar += said.Count - finished.Findings.Count;
+                    var index = outcomes.FindIndex(outcome => outcome.Number == ofOnePart.Key);
+                    outcomes[index] = outcomes[index] with { Findings = said, Tally = tally };
+                }
+            }
         }
 
         var foundAcross = 0;
@@ -441,6 +487,7 @@ public static partial class PartitionedJavaAnalysis
             if (batch.Count > 0) await StartRunAsync(batch, FirstReadingOf, FirstReadingEndedAsync);
 
             await Task.WhenAll(running);
+            await SayWhatOtherLinesLeaveTrueAsync();
 
             // The readings again: each part that calls a static method another part offered - the one of its name in its
             // class, so the call runs it - read again, given what every such method gives back. Only what the analyses find
@@ -635,7 +682,7 @@ public static partial class PartitionedJavaAnalysis
 
         // A part holds some of its classes' methods: a call by a name and number of arguments the file writes more than once
         // is not taken to run the one the part holds, as another part may hold the one it runs.
-        if (program is not null) program = program with { MayRunAMethodNotHeld = outline.MayRunAnotherMethod };
+        if (program is not null) program = program with { MayRunAMethodNotHeld = outline.MayRunAnotherMethod, LinesHeld = (part.FirstLine, part.LastLine) };
 
         // What the part found, in the order found, to be reported once its run has given its turn back. A class too big is
         // counted over the whole file, by its outline - no part holds all its methods - and said in the part that holds the
@@ -891,6 +938,12 @@ public static partial class PartitionedJavaAnalysis
         if (leftOut > 0)
             notFollowed.Add($"{Number(leftOut)} findings in {name} named a line Axiom wrote before or after a part - its classes' declarations, or a closing brace - " +
                             "which has no number in the file, so they were left out rather than said at a line they are not on.");
+
+        var namedInOthers = tallies.Sum(tally => (long)tally.LeftOutForOtherLines);
+        if (namedInOthers > 0)
+            notFollowed.Add((namedInOthers == 1 ? $"1 possible mistake in {name} was" : $"{Number(namedInOthers)} possible mistakes in {name} were") +
+                            " left out: each would say no line of the file ever puts anything into a collection, as no line of the part it was found in does, " +
+                            "but a line of another part has the name of that collection, or of a function handed it, and may be the one that does.");
 
         var proven = tallies.Sum(tally => (long)tally.PropertiesProven);
         var broken = tallies.Sum(tally => (long)tally.PropertiesBroken);

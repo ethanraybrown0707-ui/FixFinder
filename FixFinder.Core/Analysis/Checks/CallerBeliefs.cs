@@ -30,6 +30,7 @@ internal static class CallerBeliefs
         var kept = program.AllFunctions.SelectMany(function => KeptIn(function.Body, function.FullName)).ToList();
         var findings = new List<AnalysisFinding>();
         var nothing = Failures.Nothing(program.Language);
+        var whereCounted = program.LinesHeld is var (first, last) ? $" in lines {first} to {last}" : "";
 
         foreach (var sameCall in kept.GroupBy(k => k.Call, StringComparer.Ordinal))
         {
@@ -42,7 +43,7 @@ internal static class CallerBeliefs
             {
                 var use = odd.UsedFirst!;
                 findings.Add(new AnalysisFinding(CheckId, use.Span,
-                    $"`{IrText.AsWritten(odd.Variable)}` holds what `{sameCall.Key}` gives back, which {testing} of the {places.Count} places that keep it test for {nothing} before using it - " +
+                    $"`{IrText.AsWritten(odd.Variable)}` holds what `{sameCall.Key}` gives back, which {testing} of the {places.Count} places{whereCounted} that keep it test for {nothing} before using it - " +
                     $"here `{IrText.AsWritten(use)}` on line {use.Span.Line} uses it with no such test",
                     Severity.Warning, Confidence.Possible, FindingKind.Logic, foundBy)
                 {

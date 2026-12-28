@@ -252,6 +252,7 @@ public static partial class VisitedPatterns
                 {
                     Severity = Severity.Error,
                     Confidence = Confidence.Likely,
+                    NamedOnNoOtherLine = [set, .. functions.Where(function => function.Parameters?.Any(each => Holds(each, set, form, dialect)) == true).Select(function => function.Name)],
                 };
             }
         }

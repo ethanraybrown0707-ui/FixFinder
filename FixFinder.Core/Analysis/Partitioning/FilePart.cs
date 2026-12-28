@@ -62,6 +62,27 @@ public sealed partial record FilePart(int Number, string File, int FirstLine, IR
         return line;
     }
 
+    /// <summary>
+    /// The lines of the file outside the part whose fields the header declares that hold any of the names, each with whether
+    /// the header has an initialiser for it, so that it is known when one on the line itself was left out as too long.
+    /// </summary>
+    public IReadOnlyDictionary<int, bool> DeclaringLines(IReadOnlyList<string> names)
+    {
+        var declaring = new Dictionary<int, bool>();
+        if (Header is not { } header) return declaring;
+
+        for (var index = 0; index < HeaderPlaces.Count; index++)
+        {
+            if (HeaderPlaces[index].IsClass) continue;
+            var from = HeaderPlaces[index].Column - 1;
+            var piece = header[from..(index + 1 < HeaderPlaces.Count ? HeaderPlaces[index + 1].Column - 1 : header.Length)];
+            if (names.Any(name => Regex.IsMatch(piece, $@"(?<![\w$]){Regex.Escape(name)}(?![\w$])")))
+                declaring[HeaderPlaces[index].FileLine] = piece.Contains('=');
+        }
+
+        return declaring;
+    }
+
     /// <summary>Whether a line of the file is one of the part's own, so a finding there was found in the part.</summary>
     public bool Holds(int fileLine) => fileLine >= FirstLine && fileLine <= LastLine;
 

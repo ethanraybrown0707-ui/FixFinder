@@ -140,4 +140,10 @@ public sealed record IrProgram(
     /// taken for the one the call runs. Null for a program read whole, which holds every method a call could run.
     /// </summary>
     public Func<string, bool>? MayRunAMethodNotHeld { get; init; }
+
+    /// <summary>
+    /// For a part of a file read in parts, the first and last of the file's lines it holds: what a check counts over the
+    /// program it counts over those lines alone, and says so. Null for a program read whole.
+    /// </summary>
+    public (int First, int Last)? LinesHeld { get; init; }
 }

@@ -168,6 +168,10 @@ public static partial class RecursionPatterns
             var said = $"Line {ask.Line + 1} asks `{map}` for an answer for `{key}`, but no line of the file ever puts one into `{map}`: it stays empty, " +
                        $"so every call to {name} works its answer out again, as many times as it would with no memo at all.";
 
+            // A memo the function is handed may have answers put into it before the call, so then its callers count too.
+            var handedOver = Regex.IsMatch(function.Groups["parameters"].Value, $@"(?<![\w$]){Regex.Escape(map)}(?![\w$])");
+            IReadOnlyList<string> restsOn = handedOver ? [map, name] : [map];
+
             // The answer on the last line that calls the function: return fib(n - 1) + fib(n - 2), or Ruby's and Scala's last line.
             var line = source.Lines[working];
             var returned = Regex.Match(masked[working], @"^(?<indent>\s*)(?<said>return\s+)?(?<answer>.*?\S)\s*(?<end>;?)\s*$");
@@ -175,7 +179,7 @@ public static partial class RecursionPatterns
                        working == body.Where(each => masked[each].Trim() is not ("" or "}" or "end")).Max();
             if (!returned.Success || !returned.Groups["said"].Success && !tail)
             {
-                yield return new LogicFinding(id, ask.Line + 1, said, null) { Severity = Severity.Warning, Confidence = Confidence.Likely };
+                yield return new LogicFinding(id, ask.Line + 1, said, null) { Severity = Severity.Warning, Confidence = Confidence.Likely, NamedOnNoOtherLine = restsOn };
                 continue;
             }
 
@@ -199,6 +203,7 @@ public static partial class RecursionPatterns
             {
                 Severity = Severity.Warning,
                 Confidence = Confidence.Likely,
+                NamedOnNoOtherLine = restsOn,
             };
         }
     }

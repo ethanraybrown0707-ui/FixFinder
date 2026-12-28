@@ -75,6 +75,12 @@ public sealed record PartTally
     /// </summary>
     public int LeftOutForWrittenLines { get; init; }
 
+    /// <summary>
+    /// Findings left out because they said no line of the file gives a name anything, as none of the part's does, and a line
+    /// of another part names it.
+    /// </summary>
+    public int LeftOutForOtherLines { get; init; }
+
     public int PropertiesProven { get; init; }
 
     public int PropertiesBroken { get; init; }

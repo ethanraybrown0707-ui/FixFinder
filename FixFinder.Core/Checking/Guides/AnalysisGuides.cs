@@ -606,7 +606,7 @@ internal static class AnalysisGuides
                 self.balance = remaining
             """),
 
-        GuideFor(["analysis-caller-unchecked"], "A result checked for None everywhere but here",
+        GuideFor(["analysis-caller-unchecked"], "A result most places check for None, not checked here",
             "Most places that call this function check whether it gave back None before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
             "When the function does give back None, using the result here stops the program with AttributeError or TypeError - in a case the rest of the program knew could happen.",
             "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
@@ -1050,7 +1050,7 @@ internal static class AnalysisGuides
             }
             """),
 
-        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+        GuideFor(["analysis-caller-unchecked"], "A result most places check for null, not checked here",
             "Most places that call this function check whether it gave back null or undefined before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
             "When the function does give back null or undefined, using the result here throws TypeError - in a case the rest of the program knew could happen.",
             "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
@@ -1892,7 +1892,7 @@ internal static class AnalysisGuides
             }
             """),
 
-        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+        GuideFor(["analysis-caller-unchecked"], "A result most places check for null, not checked here",
             "Most places that call this function check whether it gave back null before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
             "When the method does give back null, using the result here throws NullPointerException - in a case the rest of the program knew could happen.",
             "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",
@@ -2445,7 +2445,7 @@ internal static class AnalysisGuides
             }
             """),
 
-        GuideFor(["analysis-caller-unchecked"], "A result checked for null everywhere but here",
+        GuideFor(["analysis-caller-unchecked"], "A result most places check for null, not checked here",
             "Most places that call this function check whether it gave back null before using what it gave. Axiom counted them - the finding says how many - and this place uses the result without that check, so it goes wrong in exactly the case the others guard against.",
             "When the method does give back null, using the result here throws NullReferenceException - in a case the rest of the program knew could happen.",
             "Check the result here too, as the other places that call it do, and decide what this place should do when there is nothing.",

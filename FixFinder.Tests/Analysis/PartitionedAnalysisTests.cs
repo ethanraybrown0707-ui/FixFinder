@@ -312,6 +312,63 @@ public sealed class PartitionedAnalysisTests : IDisposable
     private static List<int> DivisionsByZeroIn(PartsRead read) =>
         [.. read.Findings.Where(finding => finding.RuleId == "analysis-division-by-zero").Select(finding => finding.Line ?? 0).Order()];
 
+    private const string SearchAskingWhereItHasBeen =
+        "    static Set<Integer> visited = new HashSet<>();\n    static Map<Integer, List<Integer>> links = new HashMap<>();\n" +
+        "    static void search(int place) {\n        if (visited.contains(place)) {\n            return;\n        }\n        System.out.println(place);\n" +
+        "        for (int next : links.get(place)) {\n            search(next);\n        }\n    }\n";
+
+    private const string MemoAskedAndNeverGiven =
+        "    static Map<Integer, Long> memo = new HashMap<>();\n" +
+        "    static long ways(int steps) {\n        if (memo.containsKey(steps)) {\n            return memo.get(steps);\n        }\n" +
+        "        if (steps < 2) {\n            return 1;\n        }\n        return ways(steps - 1) + ways(steps - 2);\n    }\n";
+
+    /// <summary>
+    /// "No line of the file ever adds anything to visited" is said of a file read in parts only when none does: a line of
+    /// another part that names it - a method marking the places, another class reaching the field, one with a field of the
+    /// same name - leaves the finding out, and the report counts it; one far from it that names something else, or names
+    /// it in a comment, does not.
+    /// </summary>
+    [Theory]
+    [InlineData("logic-java-visited-never-added", "    static int last() {\n        return 1;\n    }\n", true)]
+    [InlineData("logic-java-visited-never-added", "    static int last() {\n        return 1; // not a place visited\n    }\n", true)]
+    [InlineData("logic-java-visited-never-added", "    static void mark(int place) {\n        visited.add(place);\n    }\n", false)]
+    [InlineData("logic-java-visited-never-added", "    static class Guide {\n        void mark(int place) {\n            Shop.visited.add(place);\n        }\n    }\n", false)]
+    [InlineData("logic-java-visited-never-added", "    static class Guide {\n        Set<Integer> visited = new TreeSet<>();\n    }\n", false)]
+    [InlineData("logic-java-memo-never-kept", "    static long after(int steps) {\n        return ways(steps) + 1;\n    }\n", true)]
+    [InlineData("logic-java-memo-never-kept", "    static void keep(int steps, long answer) {\n        memo.put(steps, answer);\n    }\n", false)]
+    public async Task WhatNoLineOfTheFileDoesIsSaidOnlyOnceEveryPartHasBeenLookedThrough(string check, string farBelow, bool said)
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        var code = FarApart(check.Contains("memo", StringComparison.Ordinal) ? MemoAskedAndNeverGiven : SearchAskingWhereItHasBeen, farBelow, out _);
+        await File.WriteAllTextAsync(file, code.Replace("package shop;\n", "package shop;\nimport java.util.*;\n", StringComparison.Ordinal));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        Assert.True(read.Parts > 2);
+        Assert.Equal(said ? 1 : 0, read.Findings.Count(finding => finding.RuleId == check));
+        Assert.Equal(!said, read.NotFollowedSaid.Any(each => each.StartsWith("1 possible mistake in Shop.java was left out: each would say no line of the file", StringComparison.Ordinal)));
+    }
+
+    /// <summary>
+    /// How many places test what a call gives back is counted over the lines a part holds, and said to be: three that test it
+    /// and one that does not, at the top of the file, with more places in another part.
+    /// </summary>
+    [Fact]
+    public async Task PlacesCountedInAPartAreSaidToBeItsLines()
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        string Testing(string method) => $"    static int {method}(int code) {{\n        String name = Names.of(code);\n        if (name == null) {{\n            return 0;\n        }}\n        return name.length();\n    }}\n";
+        const string notTesting = "    static int bare(int code) {\n        String name = Names.of(code);\n        return name.length();\n    }\n";
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(Testing("first") + Testing("second") + Testing("third") + notTesting, Testing("last"), out _));
+
+        var read = await PartitionedJavaAnalysis.ReadAsync(file, InPartsOfAThousandLines, tools, null, PartitionedJavaAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        var odd = Assert.Single(read.Findings, finding => finding.RuleId == "analysis-caller-unchecked");
+        Assert.Contains("which 3 of the 4 places in lines 1 to 1000 that keep it test for null before using it", odd.Found + odd.Explanation, StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// What a static method gives back is known to the calls other parts make to it: a method that always gives back null,
     /// and one that always gives back 0, at the top of the file, are used at the bottom, in another part - found there as
