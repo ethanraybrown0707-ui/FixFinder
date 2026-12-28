@@ -44,16 +44,17 @@ public static class ProgramStops
 
     public static IrProgram Lower(IrProgram program)
     {
-        if (!ByLanguage.TryGetValue(program.Language, out var stops)) return program;
+        if (!ByLanguage.TryGetValue(program.Language, out var stops)) return NeverReturning.Mark(program);
 
         var defined = program.AllFunctions.Select(function => function.Name).ToHashSet(StringComparer.Ordinal);
         var lowering = new Lowering(stops, defined);
 
-        return program with
+        // Marked last, so a function that ends in one of these calls is known not to come back either.
+        return NeverReturning.Mark(program with
         {
             Functions = program.Functions.Select(lowering.Function).ToList(),
             Classes = program.Classes.Select(type => type with { Methods = type.Methods.Select(lowering.Function).ToList() }).ToList(),
-        };
+        });
     }
 
     private sealed class Lowering(IReadOnlySet<string> stops, IReadOnlySet<string> defined)

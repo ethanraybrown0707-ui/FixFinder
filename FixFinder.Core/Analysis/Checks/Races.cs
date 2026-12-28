@@ -303,6 +303,18 @@ internal sealed class Races(IrProgram program, ProgramNames names)
         _accesses.Add(new Access(place, names.Shown(expression), kind, expression.Span, held, frame.On, frame.Order, frame.Position, frame.Polling, frame.Via));
     }
 
+    private void WaitsHere(HappensBefore order, int position) =>
+        (_launcherWaits.TryGetValue(order, out var waits) ? waits : _launcherWaits[order] = []).Add(position);
+
+    /// <summary>
+    /// Methods that hold up the code that calls them until something else has happened, whatever they are called on: an
+    /// event's or a process's wait, an event loop run until it is stopped, a window's main loop.
+    /// </summary>
+    private static readonly HashSet<string> WaitsForSomethingElse = new(StringComparer.Ordinal)
+    {
+        "wait", "wait_for", "run_forever", "run_until_complete", "serve_forever", "mainloop", "result",
+    };
+
     /// <summary>
     /// Calls to the program's own code: what the callee does happens on the same thread, holding the same locks, with its
     /// parameters given what the call passes and this standing for the object the call is made on.
@@ -314,7 +326,11 @@ internal sealed class Races(IrProgram program, ProgramNames names)
             if (call.Callee is Member { Target: var used } && names.TypeNameOf(used, frame.Function) is { } type && Synchronisers.Contains(type))
             {
                 if (frame.On is { } thread) _synchronisedOtherwise.Add(thread);
-                else if (frame.Order is { } order) (_launcherWaits.TryGetValue(order, out var waits) ? waits : _launcherWaits[order] = []).Add(frame.Position);
+                else if (frame.Order is { } order) WaitsHere(order, frame.Position);
+            }
+            else if (IsPython && frame is { On: null, Order: { } launching } && call.Callee is Member { MemberName: var waited } && WaitsForSomethingElse.Contains(waited))
+            {
+                WaitsHere(launching, frame.Position);
             }
 
             if (frame.Depth >= MostCallDepth || Callee(call, frame) is not { } resolved) continue;

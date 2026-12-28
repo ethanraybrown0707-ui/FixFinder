@@ -147,12 +147,17 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
             foreach (var next in graph.Successors(block.Id))
             {
+                var carried = block.Terminator is Branch branch && branch.WhenTrue != branch.WhenFalse && (next == branch.WhenTrue || next == branch.WhenFalse) &&
+                              OneOfTheProgramsOwn(branch.Condition, state) is { } settled && settled.WhenTrue == (next == branch.WhenTrue)
+                    ? Without(state, settled.Name)
+                    : state;
+
                 if (!entry.TryGetValue(next, out var known))
                 {
-                    entry[next] = Copy(state);
+                    entry[next] = Copy(carried);
                     pending.Enqueue(next);
                 }
-                else if (Join(known, state))
+                else if (Join(known, carried))
                 {
                     pending.Enqueue(next);
                 }
@@ -160,6 +165,39 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
         }
 
         return (summary.ReturnsTainted, summary.ReturnsParameters.Count, summary.ParametersReachSinks.Count) != before;
+    }
+
+    private static Dictionary<string, HashSet<Origin>> Without(Dictionary<string, HashSet<Origin>> state, string name)
+    {
+        var without = Copy(state);
+        without.Remove(name);
+        return without;
+    }
+
+    /// <summary>
+    /// A test that leaves a variable holding one of the texts the program itself names, on one way out of it: kind ==
+    /// "short", kind in ["short", "long"], ALLOWED.contains(kind) - so whatever was typed, what goes on is the program's own.
+    /// </summary>
+    private static (string Name, bool WhenTrue)? OneOfTheProgramsOwn(Expr condition, IReadOnlyDictionary<string, HashSet<Origin>> state)
+    {
+        bool Own(Expr collection) => collection switch
+        {
+            CollectionLiteral { Items: var items } => items.Count > 0 && items.All(item => item is Literal),
+            Name { Identifier: var name } => !state.ContainsKey(name) && name.Length > 1 && name.All(letter => char.IsUpper(letter) || char.IsDigit(letter) || letter == '_'),
+            _ => false,
+        };
+
+        return condition switch
+        {
+            Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual, Left: Name { Identifier: var name }, Right: Literal { Kind: LiteralKind.Text } } compared =>
+                (name, compared.Operator == BinaryOperator.Equal),
+            Binary { Operator: BinaryOperator.In or BinaryOperator.NotIn, Left: Name { Identifier: var name }, Right: var collection } sought when Own(collection) =>
+                (name, sought.Operator == BinaryOperator.In),
+            Call { Callee: Member { Target: var collection, MemberName: "contains" or "Contains" }, Arguments: [{ Value: Name { Identifier: var name } }] } when Own(collection) => (name, true),
+            Call { Callee: Member { Target: Name { Identifier: var name }, MemberName: "equals" or "Equals" }, Arguments: [{ Value: Literal { Kind: LiteralKind.Text } }] } => (name, true),
+            Call { Callee: Member { Target: Literal { Kind: LiteralKind.Text }, MemberName: "equals" or "Equals" }, Arguments: [{ Value: Name { Identifier: var name } }] } => (name, true),
+            _ => null,
+        };
     }
 
     /// <summary>

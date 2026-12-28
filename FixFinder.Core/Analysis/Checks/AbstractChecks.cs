@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Analysis.Abstract;
 using FixFinder.Core.Analysis.Flow;
+using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Slicing;
 using FixFinder.Core.Analysis.Symbolic;
@@ -56,11 +57,14 @@ public static partial class AbstractChecks
         var nesting = new Nesting(program);
 
         // The program's own functions that give back a file they have just opened, so a call to one opens a file at the caller.
+        var elsewhereInTheProgram = Protocols.ElsewhereInTheProgram.Of(program);
         var openers = program.AllFunctions
+            .Where(_ => !elsewhereInTheProgram.OpenIsItsOwn)
             .Select(function => (Function: function, Opener: Protocols.OpenerOf(function, program.Language)))
             .Where(each => each.Opener is not null)
             .ToDictionary(each => each.Function, each => each.Opener!, (IEqualityComparer<IrFunction>)ReferenceEqualityComparer.Instance);
 
+        var constants = NumbersNamedOnce(program);
         var functions = program.AllFunctions.Select(function =>
         {
             var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language == SourceLanguage.Python);
@@ -70,6 +74,7 @@ public static partial class AbstractChecks
                 Addresses = HandedAddresses.Of(function, program),
                 Escaping = Scopes.Escaping(function),
                 Locals = locals,
+                Constants = constants,
                 DeclaredTypes = DeclaredTypes(function),
                 OwnTypes = ownTypes,
                 References = References.Of(function, program.Language),
@@ -160,6 +165,7 @@ public static partial class AbstractChecks
                 PromiseOf = promises.GetValueOrDefault,
                 FollowedThoughDecorated = declared.OnlyContractDecorators,
                 Openers = openers,
+                ElsewhereInTheProgram = elsewhereInTheProgram,
             }.Run();
             return local;
         }
@@ -238,7 +244,8 @@ public static partial class AbstractChecks
                 continue;
             }
 
-            var uncaught = CaughtFailures.Uncaught(refined[at] ?? read[at]!, function, program, evaluator.DeclaredTypes).ToList();
+            var uncaught = CaughtFailures.Uncaught(refined[at] ?? read[at]!, function, program, evaluator.DeclaredTypes)
+                .Where(finding => finding.CheckId != "analysis-division-by-zero" || !SettledByTheCodeAround(finding, graph, nesting)).ToList();
             var found = WithSlices(graph, uncaught).Select(finding => finding with { Function = function.FullName }).ToList();
             findings.AddRange(found);
             analysed++;
@@ -285,6 +292,53 @@ public static partial class AbstractChecks
             .Select(g => g.OrderBy(f => f.Confidence).First())
             .OrderBy(f => f.Span.File).ThenBy(f => f.Span.Line)
             .ToList();
+    }
+
+    /// <summary>
+    /// The program's own constants that are numbers: names in capitals given a number written out, once, by the code at the
+    /// top of a file or as a class's field, and nothing anywhere else.
+    /// </summary>
+    private static Dictionary<string, double> NumbersNamedOnce(IrProgram program)
+    {
+        var given = program.AllFunctions.SelectMany(function => IrWalk.Statements(function.Body).SelectMany(statement => statement switch
+            {
+                Assign { Target: Name { Identifier: var name }, Compound: null } assign => [(Name: name, Value: assign.Value, AtTheTop: function.Name == IrFunction.ModuleBody)],
+                Declare { Initial: { } initial } declare => [(Name: declare.Variable, Value: initial, AtTheTop: function.Name == IrFunction.ModuleBody)],
+                _ => IrWalk.GivenBy(statement).Select(name => (Name: name, Value: (Expr)new Name(statement.Span, name), AtTheTop: false)),
+            }))
+            .Where(each => IsNamedInCapitals(each.Name))
+            .GroupBy(each => each.Name, StringComparer.Ordinal);
+
+        return given
+            .Where(each => each.Count() == 1 && each.First() is { AtTheTop: true, Value: Literal { Kind: LiteralKind.Integer or LiteralKind.Real } })
+            .ToDictionary(each => each.Key, each => Convert.ToDouble(((Literal)each.First().Value).Value, CultureInfo.InvariantCulture), StringComparer.Ordinal);
+    }
+
+    private static bool IsNamedInCapitals(string name) =>
+        name.Any(char.IsUpper) && name.Length > 1 && name.All(letter => char.IsUpper(letter) || letter == '_' || char.IsDigit(letter));
+
+    /// <summary>
+    /// Whether a division is by something of a function around this one's - n = len(data), data its own - that the outer
+    /// function tests, and leaves on one way out of the test: if not data: raise. It ran before the inner function was made.
+    /// </summary>
+    private static bool SettledByTheCodeAround(AnalysisFinding division, ControlFlowGraph graph, Nesting nesting)
+    {
+        if (nesting.AroundIt(graph.Function).ToList() is not { Count: > 0 } around || Find(graph, division.Span) is not Binary { Right: var divisor }) return false;
+
+        var locals = IrWalk.LocalNames(graph.Function);
+        var from = IrWalk.Names(divisor).Where(name => !locals.Contains(name)).Concat(IrWalk.Statements(graph.Function.Body).OfType<Assign>()
+            .Where(assign => assign.Target is Name { Identifier: var given } && IrWalk.Names(divisor).Contains(given))
+            .SelectMany(assign => IrWalk.Names(assign.Value))).Where(name => !locals.Contains(name)).ToHashSet(StringComparer.Ordinal);
+        if (from.Count == 0) return false;
+
+        return around.Any(outer =>
+        {
+            var statements = IrWalk.Statements(outer.Body).ToList();
+            var workedOutFrom = statements.OfType<Assign>().Where(assign => assign.Target is Name && IrWalk.Names(assign.Value).Any(from.Contains))
+                .Select(assign => ((Name)assign.Target).Identifier).Concat(from).ToHashSet(StringComparer.Ordinal);
+            return statements.OfType<If>().Any(test => IrWalk.Names(test.Condition).Any(workedOutFrom.Contains) &&
+                                                       !(NeverReturning.ComesOutOf(test.Then) && NeverReturning.ComesOutOf(test.Else)));
+        });
     }
 
     /// <summary>
@@ -636,6 +690,9 @@ public static partial class AbstractChecks
         /// <summary>The program's own functions that give back a file they have just opened, which the caller must then close.</summary>
         public IReadOnlyDictionary<IrFunction, Protocols.Opener>? Openers { get; init; }
 
+        /// <summary>What the rest of the program settles about each function's locks and files.</summary>
+        public Protocols.ElsewhereInTheProgram? ElsewhereInTheProgram { get; init; }
+
         /// <summary>Told of each call to one of the program's own functions, with what its parameters get from here - null when that cannot be told.</summary>
         public Action<CallTarget, Dictionary<string, AbstractValue>?>? CallMade { get; init; }
 
@@ -643,6 +700,14 @@ public static partial class AbstractChecks
         public Action<Binary, Interval?>? DivisionMade { get; init; }
 
         private bool IsPython => evaluator.Language == SourceLanguage.Python;
+
+        /// <summary>The block and instruction being looked at; past the last instruction, the block's end.</summary>
+        private (int Block, int Instruction) _at;
+
+        private readonly Dictionary<string, FactsTogether> _factsAbout = new(StringComparer.Ordinal);
+
+        private FactsTogether FactsAbout(string name) =>
+            _factsAbout.TryGetValue(name, out var known) ? known : _factsAbout[name] = FactsTogether.About(name, graph, fixpoint, evaluator);
 
         /// <summary>The program's own classes that are threads - class Worker extends Thread - whose objects start and join like one.</summary>
         private HashSet<string> ThreadClasses => _threadClasses ??= effects.Program.Classes
@@ -669,6 +734,7 @@ public static partial class AbstractChecks
                 var state = fixpoint.EntryOf(block.Id);
                 if (!state.IsReachable) continue;
 
+                _at = (block.Id, 0);
                 foreach (var instruction in block.Instructions)
                 {
                     before.TryAdd(instruction.Span, state);
@@ -676,6 +742,7 @@ public static partial class AbstractChecks
                         RecordTestsWrittenAsValues(value, state);
                     foreach (var expression in ExpressionsOf(instruction)) Inspect(expression, state);
                     state = evaluator.Apply(state, instruction);
+                    _at = (block.Id, _at.Instruction + 1);
                     if (!state.IsReachable) break;
                 }
 
@@ -702,7 +769,7 @@ public static partial class AbstractChecks
             ReportEndlessLoops();
             new ChangedWhileLooping(graph, evaluator, before, targets, effects, Quote, findings.Add).Check();
             new Protocols(graph, evaluator.Language, Quote, (id, span, message, severity, confidence) => Report(id, span, message, severity, confidence, FindingKind.Logic),
-                ThreadClasses, OpenerCalled).Check();
+                ThreadClasses, OpenerCalled, ElsewhereInTheProgram).Check();
             new ExceptionFlow(graph.Function, evaluator.Language, findings.Add).Check();
             new LoopReasoning(graph.Function, evaluator.Language, findings.Add).Check();
             new MemorySafety(graph, evaluator.Language, Quote, (id, span, message, severity, confidence) => Report(id, span, message, severity, confidence)).Check();
@@ -1112,6 +1179,8 @@ public static partial class AbstractChecks
             if (use is ElementAccess && Failures.NothingCanBeIndexed(evaluator.Language)) return;
 
             var value = evaluator.Evaluate(target, state);
+            if (value is { IsNull: false, MayBeNull: true } && target is Name { Identifier: var used } && !FactsAbout(used).CanBeNothing(used, _at.Block, _at.Instruction)) return;
+
             var none = Failures.Nothing(evaluator.Language, value.NothingIs);
             var failure = Failures.UsingNothing(evaluator.Language, takingAnItem: use is ElementAccess);
 
@@ -1261,7 +1330,7 @@ public static partial class AbstractChecks
         /// <summary>Cross-function consistency in Python: a call must give a function exactly the arguments it takes.</summary>
         private void CheckArguments(Call call, CallTarget target)
         {
-            if (call.Arguments.Any(a => a.Value is Opaque { What: "unpacked" })) return;
+            if (call.Arguments.Any(a => a.Value is Opaque { What: IrWalk.Unpacked }) || NeverReturning.OnlySaysNotWrittenYet(target.Function)) return;
 
             var parameters = target.Parameters;
             var ordered = parameters.Where(p => p.Kind == ParameterKind.Normal).ToList();

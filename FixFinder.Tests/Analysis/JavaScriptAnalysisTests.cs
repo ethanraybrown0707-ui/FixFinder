@@ -352,7 +352,7 @@ public class JavaScriptAnalysisTests(ITestOutputHelper output) : IDisposable
         Assert.Equal("options'", program.AllFunctions.Single(each => each.Name == "measure").Parameters.Single().Name);
         var inner = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used" && finding.Span.Line == 6);
         Assert.Equal("`options` is null", inner.Witness);
-        Assert.Contains("for example when `options` is null", inner.Message);
+        Assert.Contains("for example when it is passed null", inner.Message);
         Assert.Equal("options'", Assert.Single(inner.WitnessValues!).Parameter);
     }
 

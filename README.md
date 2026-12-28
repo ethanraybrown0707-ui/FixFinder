@@ -3007,7 +3007,31 @@ worked out only to see whether it raises; a variable kept between calls (`static
 inside a format or a computed key is never mistaken for none. A value a call gives back is said as a suggestion, as the
 call still runs. On 69 modules of Python 3.13's standard library and 37 JavaScript files of open-source projects it said
 `code = co.co_code` in `modulefinder.py`, never read, as a warning, and five calls whose results are never used as
-suggestions.
+suggestions. A total or a list handed to a call that may do something with it - `paths = install(paths)` - is used by the
+function, whoever else reads it.
+
+**What these checks say was read against code that works.** Python 3.13's own library, 1,093 files read one at a time, is
+code thousands of people have checked, so what Axiom says of it is mostly either a small thing true of it or a mistake
+of Axiom's own. On 2026-12-28 every claim the analyses of paths and values made on it was listed and read against the
+code, but for the searches in loops, of which 26 picked at random were. They made 469, and too many were false; what made
+each of those false was put right, and they now make 223. What was missing, each now a test with a program that is right
+beside one that is not:
+
+- a call that never comes back - a function of the program's own that always raises, a test's `self.fail()` - ends the way
+  through the code, so `if user is None: refuse(name)` leaves no None after it;
+- what a call takes out of a list, or puts in, is followed wherever in a statement the call is - `top = stack.pop()` as
+  much as `stack.pop()` on a line alone - and through a method kept by name, `pop = stack.pop`;
+- facts that go together are kept together: where `kept` is None only when `keep` is false, `if keep: kept.append(row)`
+  uses no None. Each way through a function is followed with whether each variable it tests is nothing, false or true, up
+  to 256 ways at one place, past which nothing is concluded;
+- whether a name has a value after an error is worked out from which line can fail, not from the name being given its
+  value inside the `try`;
+- and a value tested to be of a type, or found in a list, is not None; a pattern that matches any text always finds
+  something; a number compared with a constant of the program's own is as far from 0 as that constant is.
+
+What is still said of that library and is not a mistake in it: 124 searches of a collection in a loop, which are true of
+the code and cost little there, 36 values never read, and ones marked *possible* where the program's own test says a
+value can be nothing and only what its callers do rules it out.
 
 **A total replaced each time round instead of added to** is a variable that starts at 0 (or empty text) just before a
 loop, is given a value with `=` on one line of the loop's own body - not under a test - that does not use its old value
@@ -3624,7 +3648,10 @@ The **Efficiency** tab lists work a program repeats as its data grows. Axiom rep
 searched from the start on every pass of a loop that does not change it - `if word in stop_words:` inside
 `for word in text.split():` - and only where the code shows what is searched: a set, a dictionary or a range goes
 straight to the item, so searching one is never reported, and a parameter with no type is reported as *possible*, with
-the finding saying that Axiom cannot see which kind of collection it is.
+the finding saying that Axiom cannot see which kind of collection it is. What the function does with a collection shows
+its kind as well: one asked for `prices.items()`, or for `prices[name]` where `name in prices` is asked, is a dictionary.
+A loop whose number of passes is written into the code - over `["-v", "-q"]` - and a collection each pass goes through
+anew, such as the line a loop over a file has just read, are left alone.
 
 Where Axiom can show that a change gives exactly the same answers, the finding shows it on your own lines - a set
 made once before the loop and searched instead - and says why it is quicker. That takes all of these: the list is the

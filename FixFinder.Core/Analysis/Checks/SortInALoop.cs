@@ -38,8 +38,7 @@ internal static class SortInALoop
             if (FrontOfAListInALoop.RunsAFixedNumberOfTimes(loop, program.Language)) continue;
 
             var body = PerformanceChecks.BodyOf(loop);
-            var changed = PerformanceChecks.ChangedIn(body);
-            if (loop is ForEach { Target: var walking }) changed.UnionWith(IrWalk.Names(walking));
+            var changed = PerformanceChecks.ChangedIn(loop);
 
             foreach (var call in IrWalk.Statements(body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>())
             {

@@ -3,7 +3,14 @@ namespace FixFinder.Core.Analysis.Ir;
 /// <summary>One step of the program, in the structured form the source was written in.</summary>
 public abstract record Stmt(SourceSpan Span);
 
-public sealed record Evaluate(SourceSpan Span, Expr Value) : Stmt(Span);
+public sealed record Evaluate(SourceSpan Span, Expr Value) : Stmt(Span)
+{
+    /// <summary>
+    /// Whether it is a call that never comes back, as what it runs always raises: nothing after it runs. Set by
+    /// <see cref="Frontends.NeverReturning"/> once the whole program is read.
+    /// </summary>
+    public bool NeverReturns { get; init; }
+}
 
 public sealed record Assign(SourceSpan Span, Expr Target, Expr Value, BinaryOperator? Compound = null) : Stmt(Span);
 

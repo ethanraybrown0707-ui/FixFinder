@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Numerics;
 using FixFinder.Core.Analysis.Checks;
+using FixFinder.Core.Analysis.Flow;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Solver;
 
@@ -189,7 +190,7 @@ public sealed partial class SymbolicExecutor
     }
 
     /// <summary>What a witness calls a value: the variable, or the code it comes from, as the program writes them.</summary>
-    private static string Subject(Expr expression) => expression switch
+    private string Subject(Expr expression) => expression switch
     {
         Name name => Named(name.Identifier),
         Call call => $"what `{IrText.AsWritten(call)}` returns",
@@ -197,8 +198,23 @@ public sealed partial class SymbolicExecutor
     };
 
     /// <summary>A variable as a witness says it - by the name the program gives it, not the IR's own - in backquotes.</summary>
-    private static string Named(string variable) =>
-        variable == Proofs.ContractText.ResultName ? "the value it gives back" : $"`{IrText.AsWritten(variable)}`";
+    private string Named(string variable) => variable switch
+    {
+        Proofs.ContractText.ResultName => "the value it gives back",
+
+        // The graph's own copy of what a loop goes through is what the program wrote there.
+        _ when variable.StartsWith('$') && HeldByTheGraph.TryGetValue(variable, out var written) => $"`{IrText.AsWritten(written)}`",
+        _ => $"`{IrText.AsWritten(variable)}`",
+    };
+
+    private Dictionary<string, Expr> HeldByTheGraph => _heldByTheGraph ??= _graph.Blocks.SelectMany(block => block.Instructions).OfType<AssignInstruction>()
+        .Select(assign => (Name: (assign.Target as Name)?.Identifier ?? "", assign.Value))
+        .Where(held => held.Name.StartsWith('$'))
+        .GroupBy(held => held.Name, StringComparer.Ordinal)
+        .Where(held => held.Count() == 1)
+        .ToDictionary(held => held.Key, held => held.First().Value, StringComparer.Ordinal);
+
+    private Dictionary<string, Expr>? _heldByTheGraph;
 
     /// <summary>A value of a declared type, with a fresh symbol for what is not known and the type's own limits.</summary>
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
@@ -276,9 +292,14 @@ public sealed partial class SymbolicExecutor
         if (value is SymNumber number) return number;
 
         var name = VariableOf(source);
+        var truth = name is null ? null : path.Truths.GetValueOrDefault(name);
         var origin = InputName(name, path) is not null ? SymbolOrigin.Parameter : SymbolOrigin.Outside;
         if (KeepsProofs && origin == SymbolOrigin.Parameter) _report.TakenAsNumbers.Add(name!);
         var made = new SymNumber(_symbols.New(name is null ? Subject(source) : Named(name), origin, whole, name), whole);
+
+        // Tested for truth before it was known to be a number: where it was true it is not 0, and where it was not it is.
+        if (truth is not null && path.Constraints.Contains(Constraint.AtLeast(truth, 1))) path.Constraints = path.Constraints.Add(Constraint.Different(made.Term, 0));
+        else if (truth is not null && path.Constraints.Contains(Constraint.AtLeast(truth, 1).Negated())) path.Constraints = path.Constraints.Add(Constraint.Same(made.Term, 0));
         if (name is not null) Changed(path, name, made);
         return made;
     }
@@ -500,8 +521,9 @@ public sealed partial class SymbolicExecutor
                 return new SymTruth(Compare(binary, path));
 
             case BinaryOperator.In or BinaryOperator.NotIn:
-                Evaluate(binary.Left, path);
+                var sought = Evaluate(binary.Left, path);
                 Evaluate(binary.Right, path);
+                if (IsPython && sought is SymNull && !Failures.HoldsNothing(binary.Right)) return new SymTruth(binary.Operator == BinaryOperator.In ? Condition.False : Condition.True);
                 return new SymTruth(Condition.Either);
         }
 
@@ -656,7 +678,7 @@ public sealed partial class SymbolicExecutor
         if (IsPython && call.Callee is Member { Target: Name { Identifier: "re" }, MemberName: "match" or "search" or "fullmatch" } && !path.Store.ContainsKey("re"))
         {
             foreach (var argument in call.Arguments) Evaluate(argument.Value, path);
-            return Lookup(call, new SymOther("match"), null, path);
+            return PatternTexts.AlwaysFindSomething(call) ? new SymOther("match") : Lookup(call, new SymOther("match"), null, path);
         }
 
         if (!IsPython && call.Callee is Member { Target: Member { Target: Name { Identifier: "System" }, MemberName: "out" }, MemberName: "println" or "print" })
@@ -689,6 +711,9 @@ public sealed partial class SymbolicExecutor
     /// </summary>
     private SymbolicValue Lookup(Call call, SymbolicValue found, SymbolicValue? missing, Path path)
     {
+        // Nothing turns on what a call standing alone gives back, so it is no reason for what happens after it.
+        if (ReferenceEquals(call, _answerNotKept)) return found;
+
         if (!Choose(call, Condition.Either, path)) return found;
         path.OutsideDecided = true;
         if (missing is not null) return missing;
@@ -696,6 +721,9 @@ public sealed partial class SymbolicExecutor
         path.Facts = path.Facts.Add($"{Subject(call)} is {NullWord}");
         return SymNull.Value;
     }
+
+    /// <summary>The call the statement being followed makes for what it does, with nothing given what it gives back.</summary>
+    private Expr? _answerNotKept;
 
     /// <param name="checking">False where the language lets a method run on nothing, so only reading a field is a mistake.</param>
     private SymbolicValue Receiver(Member member, Path path, bool checking = true)
@@ -810,7 +838,7 @@ public sealed partial class SymbolicExecutor
                 var collection = function == "dict" ? CollectionKind.Dictionary : CollectionKind.Set;
                 return first is null ? new SymSequence(collection, 0, []) : new SymSequence(collection, ApproximateLength(path));
 
-            case "isinstance" or "callable" or "hasattr" when first is SymNull && !sources.Skip(1).Any(s => IrText.Of(s).Contains("None") || IrText.Of(s).Contains("object")):
+            case "isinstance" or "callable" or "hasattr" when first is SymNull && Failures.RulesOutNothing(function, call.Arguments):
                 return new SymTruth(Condition.False);
 
             case "isinstance" or "callable" or "hasattr" or "any" or "all":
@@ -1299,8 +1327,13 @@ public sealed partial class SymbolicExecutor
                 break;
 
             case CollectionLiteral unpacked:
-                var items = value is SymSequence { Items: { } known } && known.Count == unpacked.Items.Count ? known : null;
+                var items = value is SymSequence { Items: { } known } && known.Count == unpacked.Items.Count &&
+                    !unpacked.Items.Any(item => item is Opaque { What: IrWalk.Unpacked }) ? known : null;
                 for (var i = 0; i < unpacked.Items.Count; i++) Assign(unpacked.Items[i], items?[i] ?? SymUnknown.Value, path, null);
+                break;
+
+            case Opaque { What: IrWalk.Unpacked, Parts: [var rest] }:
+                Assign(rest, new SymSequence(CollectionKind.List, ApproximateLength(path)), path, null);
                 break;
 
             case Member member:

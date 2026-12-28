@@ -58,7 +58,7 @@ public static class SymbolicChecks
                     refined.Add(outcome.Witness is { Facts.Count: > 0 } witness
                         ? finding with
                         {
-                            Message = finding.Confidence == Confidence.Possible ? Message(finding.CheckId, finding.Span, outcome, evaluator.Language, source) : finding.Message,
+                            Message = finding.Confidence == Confidence.Possible ? Message(finding.CheckId, finding.Span, outcome, evaluator.Language, source, graph.Function) : finding.Message,
                             Witness = witness.ToString(), WitnessValues = witness.Values, WitnessIsComplete = witness.IsComplete, FoundBy = Confirmed,
                         }
                         : finding);
@@ -78,7 +78,7 @@ public static class SymbolicChecks
             if (!(outcome.Forced || outcome.FromInput || outcome.Unfollowed is not null) ||
                 found.Any(f => f.CheckId == check && f.Span.File == span.File && f.Span.Line == span.Line)) continue;
 
-            refined.Add(new AnalysisFinding(check, span, Message(check, span, outcome, evaluator.Language, source), Severity.Error,
+            refined.Add(new AnalysisFinding(check, span, Message(check, span, outcome, evaluator.Language, source, graph.Function), Severity.Error,
                 outcome.Forced ? Confidence.Likely : Confidence.Possible, FindingKind.Runtime, FoundBy)
             {
                 Witness = outcome.Witness is { Facts.Count: > 0 } witness ? witness.ToString() : null,
@@ -90,8 +90,33 @@ public static class SymbolicChecks
         return refined;
     }
 
-    private static string Message(string check, SourceSpan span, Outcome outcome, SourceLanguage language, SourceText source) =>
-        Failing(check, span, outcome, language, source) + SharedWith(outcome);
+    private static string Message(string check, SourceSpan span, Outcome outcome, SourceLanguage language, SourceText source, IrFunction function) =>
+        Failing(check, span, outcome, language, source, function) + SharedWith(outcome);
+
+    /// <summary>What a value is where a check says it fails: nothing, 0 or empty. An index is outside by more than its own value.</summary>
+    private static string? FailingState(string check, string none) => check switch
+    {
+        "analysis-null-used" => none,
+        "analysis-division-by-zero" => "0",
+        "analysis-empty-collection" => "empty",
+        _ => null,
+    };
+
+    /// <summary>
+    /// What a witness says besides that the value itself is what makes it fail - `wait` is 0 - which the message has said:
+    /// for a parameter, that it is left out, or what it is passed.
+    /// </summary>
+    private static (string When, bool ItselfFails) Besides(Witness witness, string culprit, string? state, IrFunction function)
+    {
+        var itself = $"`{culprit}` is {state}";
+        if (state is null || !witness.Facts.Contains(itself)) return (witness.ToString(), false);
+
+        var parameter = function.Parameters.FirstOrDefault(candidate => IrText.AsWritten(candidate.Name) == culprit);
+        var others = witness.Facts.Where(fact => fact != itself).ToList();
+        if (parameter is not null)
+            others.Insert(0, parameter.Default is Literal { Kind: LiteralKind.Null } && state != "0" && state != "empty" ? "it is left out" : $"it is passed {(state == "empty" ? "an empty one" : state)}");
+        return (string.Join(" and ", others), parameter is null);
+    }
 
     /// <summary>
     /// When other names hold the same list on the failing path - b after b = a - a change made through one of them may be
@@ -108,7 +133,7 @@ public static class SymbolicChecks
             : $". {named} are the same list as `{name}`, so a change made through any of them is made to `{name}` too";
     }
 
-    private static string Failing(string check, SourceSpan span, Outcome outcome, SourceLanguage language, SourceText source)
+    private static string Failing(string check, SourceSpan span, Outcome outcome, SourceLanguage language, SourceText source, IrFunction function)
     {
         string Quote(Expr expression) => source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
@@ -116,15 +141,34 @@ public static class SymbolicChecks
         var culprit = outcome.Culprit is { } value ? Quote(value) : "the value";
         var none = Failures.Nothing(language, outcome.Nothing ?? NothingKind.NullOrUndefined);
 
+        var onNothing = $"`{whole}` fails with {OnNothing(language, whole, culprit)}";
+        var state = FailingState(check, none);
+
         if (!outcome.Forced)
         {
             var unfollowed = outcome.FromInput ? null : outcome.Unfollowed;
             var when = unfollowed is { Count: > 0 } ways ? WaysTaken(ways, Quote, language) : outcome.Witness?.ToString() ?? "for some input";
+            if (unfollowed is not { Count: > 0 } && outcome.Witness is { } shown && Besides(shown, culprit, state, function) is var (besides, itself))
+            {
+                if (itself || besides.Length == 0)
+                {
+                    var fails = check switch
+                    {
+                        "analysis-null-used" => onNothing,
+                        "analysis-division-by-zero" => $"`{whole}` fails with {Failure(language, "zero")}",
+                        _ => $"`{whole}` fails with {Failure(language, "empty")}",
+                    };
+                    return $"`{culprit}` can be {state} here,{(besides.Length == 0 ? "" : $" when {besides},")} and then {fails}";
+                }
+
+                when = besides;
+            }
+
             var failing = check switch
             {
                 "analysis-division-by-zero" => $"`{culprit}` is 0 when {when}, so `{whole}` fails with {Failure(language, "zero")}",
                 "analysis-index-out-of-range" => $"`{culprit}` is outside the list when {when}, so `{whole}` fails with {Failure(language, "index")}",
-                "analysis-null-used" => $"`{culprit}` is {none} when {when}, so `{whole}` fails with {Failure(language, "null")}",
+                "analysis-null-used" => $"`{culprit}` is {none} when {when}, so {onNothing}",
                 _ => $"`{culprit}` is empty when {when}, so `{whole}` fails with {Failure(language, "empty")}",
             };
             return unfollowed is { Count: > 0 } tested ? $"{failing} - Axiom cannot tell what {ListsOf(tested, Quote)} by then, so this may never happen" : failing;
@@ -135,12 +179,13 @@ public static class SymbolicChecks
         // and the solver gives a = 0 and b = 0 - so it is said as an example of the way, never as its whole condition.
         if (outcome.Witness is { Facts.Count: > 0 } path)
         {
-            var example = $" - for example when {path} -";
+            var said = Besides(path, culprit, state, function).When;
+            var example = said.Length == 0 ? "," : $" - for example when {said} -";
             return check switch
             {
                 "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here{example} so `{whole}` fails with {Failure(language, "zero")}",
                 "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here{example} so `{whole}` fails with {Failure(language, "index")}",
-                "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here{example} so `{whole}` fails with {Failure(language, "null")}",
+                "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here{example} so {onNothing}",
                 _ => $"On one way through the code `{culprit}` is always empty here{example} so `{whole}` fails with {Failure(language, "empty")}",
             };
         }
@@ -149,7 +194,7 @@ public static class SymbolicChecks
         {
             "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here, so `{whole}` fails with {Failure(language, "zero")}",
             "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here, so `{whole}` fails with {Failure(language, "index")}",
-            "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here, so `{whole}` fails with {Failure(language, "null")}",
+            "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here, so {onNothing}",
             _ => $"On one way through the code `{culprit}` is always empty here, so `{whole}` fails with {Failure(language, "empty")}",
         };
     }
@@ -181,11 +226,14 @@ public static class SymbolicChecks
         return lists.Count == 1 ? $"`{lists[0]}` holds" : $"`{lists[0]}` and `{lists[1]}` hold";
     }
 
+    /// <summary>What using nothing fails with, which in Python depends on the use: AttributeError for x.name, TypeError for x[0] and for walking it.</summary>
+    private static string OnNothing(SourceLanguage language, string whole, string culprit) =>
+        Failures.UsingNothing(language, takingAnItem: !whole.StartsWith(culprit + ".", StringComparison.Ordinal));
+
     private static string Failure(SourceLanguage language, string kind) => kind switch
     {
         "zero" => Failures.DividingByZero(language),
         "index" => Failures.OutsideTheList(language),
-        "null" => language == SourceLanguage.Python ? "AttributeError or TypeError" : Failures.UsingNothing(language),
         _ => Failures.TakingFromEmpty(language),
     };
 }

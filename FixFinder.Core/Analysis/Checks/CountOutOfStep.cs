@@ -15,7 +15,8 @@ namespace FixFinder.Core.Analysis.Checks;
 /// one out - pop, remove, RemoveAt, Dequeue, poll, pop_back, shift - or, in Go, by giving it append's result or a slice of
 /// itself; a number by adding or taking 1. The two are kept together when one method adds an item and 1, or takes one out
 /// and 1. The number's name has to say it counts - size, count, length, len, num, top, or n - so a running total of pushes
-/// is not taken for one. A method that calls another of the class's methods, which may keep the rule for it, a method
+/// is not taken for one, and the two changes have to be made side by side, in one block, so that neither is made without the
+/// other. A method that calls another of the class's methods, which may keep the rule for it, a method
 /// giving either a value of another kind - size = len(items), items = [] - and a constructor are left alone.
 /// </remarks>
 internal static partial class CountOutOfStep
@@ -52,7 +53,7 @@ internal static partial class CountOutOfStep
 
             // The rule the class keeps: a list and a count one method changes together, the same way.
             var keptTogether = new List<(string Items, string Count, IrFunction KeptBy)>();
-            foreach (var (method, changes, _) in methods)
+            foreach (var (method, changes) in methods.SelectMany(each => ChangedSideBySide(each.Method, each.Changes).Select(beside => (each.Method, beside))))
                 foreach (var items in changes.Where(change => change.Kind is Kind.Added or Kind.TakenOut).Select(change => change.Field).Distinct())
                     foreach (var count in changes.Where(change => change.Kind is Kind.CountedUp or Kind.CountedDown && Counts().IsMatch(change.Field)).Select(change => change.Field).Distinct())
                         if ((Has(changes, items, Kind.Added) && Has(changes, count, Kind.CountedUp)) || (Has(changes, items, Kind.TakenOut) && Has(changes, count, Kind.CountedDown)))
@@ -127,6 +128,19 @@ internal static partial class CountOutOfStep
                 changes.Add(new Change(field, KindOf(field, value, compound, FieldOf), statement.Span));
 
         return [.. changes.OrderBy(change => change.Span.Line)];
+    }
+
+    /// <summary>The changes a method makes, in groups made by the statements of one block, whichever way the method goes round them.</summary>
+    private static IEnumerable<List<Change>> ChangedSideBySide(IrFunction method, IReadOnlyList<Change> changes)
+    {
+        IEnumerable<IReadOnlyList<Stmt>> BlocksOf(IReadOnlyList<Stmt> block) => block.SelectMany(IrWalk.Blocks).SelectMany(BlocksOf).Prepend(block);
+
+        foreach (var block in BlocksOf(method.Body))
+        {
+            var own = block.Where(statement => statement is Assign or Evaluate or Declare or Return).Select(statement => statement.Span).ToList();
+            var beside = changes.Where(change => own.Any(span => change.Span.Line >= span.Line && change.Span.Line <= Math.Max(span.Line, span.EndLine))).ToList();
+            if (beside.Count > 1) yield return beside;
+        }
     }
 
     /// <summary>The expressions a statement holds - its own, and an assignment's value, which IrWalk keeps as its own.</summary>

@@ -16,6 +16,8 @@ namespace FixFinder.Core.Analysis.Checks;
 /// A search is only said to go through a collection from the start where the code shows that it does. A set or a
 /// dictionary goes straight to what it is asked for, so searching one is never reported; where FixFinder cannot see
 /// which kind of collection is searched - a parameter with no type, say - the finding says so and offers no change.
+/// What the function does with a collection shows its kind as well: only a dictionary is asked for its items() or for
+/// the item under a word.
 /// C and C++ are left out: FixFinder's reader does not follow C++'s template types, and a member count or find there
 /// belongs to a set or a map as often as to a string. Go searches with functions rather than methods, and is left out
 /// too.
@@ -90,8 +92,11 @@ public static class PerformanceChecks
         IrProgram program, IrFunction function, Stmt loop, CollectionEvidence evidence, HashSet<string> methods, SourceText source,
         List<AnalysisFinding> findings)
     {
+        // The work only grows where the number of passes does, so for word in ["red", "blue"] is left alone.
+        if (FrontOfAListInALoop.RunsAFixedNumberOfTimes(loop, program.Language)) return;
+
         var body = BodyOf(loop);
-        var changed = ChangedIn(body);
+        var changed = ChangedIn(loop);
 
         foreach (var search in SearchesIn(body, program.Language))
         {
@@ -131,17 +136,25 @@ public static class PerformanceChecks
                    $"that begins on line {loop.Span.Line} - the work grows with the number of passes times the length of `{name}`";
         }
 
-        var (searched, direct) = language switch
+        // What can be searched that way, and the collection that goes straight to the item when it has the same method: a
+        // Python set has no index, and a JavaScript Set no includes.
+        var (searched, direct) = (language, search.Method) switch
         {
-            SourceLanguage.Python => ("a list, a tuple or a string", "a set or a dictionary"),
-            SourceLanguage.Java => ("a List or a String", "a Set"),
-            SourceLanguage.CSharp => ("a List, an array or a string", "a HashSet"),
-            _ => ("an array or a string", "a Set"),
+            (SourceLanguage.Python, null) => ("a list, a tuple or a string", "a set or a dictionary"),
+            (SourceLanguage.Python, "find") => ("a string", null),
+            (SourceLanguage.Python, _) => ("a list, a tuple or a string", null),
+            (SourceLanguage.Java, "contains") => ("a List or a String", "a Set"),
+            (SourceLanguage.Java, _) => ("a List or a String", null),
+            (SourceLanguage.CSharp, "Contains") => ("a List, an array or a string", "a HashSet"),
+            (SourceLanguage.CSharp, "Find") => ("a List", null),
+            (SourceLanguage.CSharp, _) => ("a List or a string", null),
+            (_, "find") => ("an array", null),
+            _ => ("an array or a string", (string?)null),
         };
 
         return $"If `{name}` is {searched}, {doing} looks through it from the start on every pass of the loop that begins on line " +
-               $"{loop.Span.Line}, so the work grows with both. Axiom cannot see what `{name}` is here; if it is {direct}, " +
-               "the search goes straight to the item and nothing needs to change";
+               $"{loop.Span.Line}, so the work grows with both. Axiom cannot see what `{name}` is here" +
+               (direct is null ? "" : $"; if it is {direct}, the search goes straight to the item and nothing needs to change");
     }
 
     /// <summary>The collection a search looks through, when the expression is a search of one by name.</summary>
@@ -157,6 +170,30 @@ public static class PerformanceChecks
 
         _ => null,
     };
+
+    /// <summary>Names a loop changes as it goes: in its body, or by going on to the next item or value.</summary>
+    internal static HashSet<string> ChangedIn(Stmt loop)
+    {
+        var names = ChangedIn(BodyOf(loop));
+        switch (loop)
+        {
+            case ForEach each:
+                names.UnionWith(IrWalk.Names(each.Target));
+                break;
+            case For counted:
+                names.UnionWith(ChangedIn(counted.Step));
+                if (counted.Condition is { } tested) names.UnionWith(AssignedWithin(tested));
+                break;
+            case While repeated:
+                names.UnionWith(AssignedWithin(repeated.Condition));
+                break;
+        }
+
+        return names;
+    }
+
+    private static IEnumerable<string> AssignedWithin(Expr expression) =>
+        CollectionEvidence.Within(expression).OfType<AssignValue>().Select(assigned => Root(assigned.Target)).OfType<string>();
 
     /// <summary>
     /// Names the loop's own body assigns to or changes: given a new value, changed through one of their items, or

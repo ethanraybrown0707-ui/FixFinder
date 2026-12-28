@@ -362,7 +362,7 @@ public sealed class Evaluator(SourceLanguage language)
 
             if (receiverExpression is Name { Identifier: "re" } && (receiver.IsOnly(ValueKind.Module) || !state.Knows("re")) &&
                 method is "match" or "search" or "fullmatch")
-                return AbstractValue.Of(ValueKind.Object).Join(AbstractValue.Null);
+                return PatternTexts.AlwaysFindSomething(call) ? AbstractValue.Of(ValueKind.Object) : AbstractValue.Of(ValueKind.Object).Join(AbstractValue.Null);
 
             if (receiver.IsOnly(ValueKind.Text))
                 return IsPython ? TextMethod(method) : ManagedTextMethod(method, receiver);
@@ -565,7 +565,8 @@ public sealed class Evaluator(SourceLanguage language)
                 state = Embedded(state, assign.Value);
                 if (assign.Target is not Name) state = Embedded(state, assign.Target);
                 var assigned = Evaluate(Settled(assign.Value), state);
-                var written = AssignTo(ForgetOthersAfterCalls(state, assign.Value), assign.Target, assigned, assign.Value);
+                var called = ForgetOthersAfterCalls(AfterCalls(state, assign.Value), assign.Value);
+                var written = AssignTo(called, assign.Target, assigned, assign.Value);
                 return WritesThroughPointer(assign.Target) ? Forget(written, Addresses.ChangedByWriteTo(assign.Target)) : written;
 
             case EvaluateInstruction { Value: Name or Member }:
@@ -573,7 +574,7 @@ public sealed class Evaluator(SourceLanguage language)
 
             case EvaluateInstruction evaluate:
                 state = Embedded(state, evaluate.Value);
-                return ForgetOthersAfterCalls(AfterCall(state, evaluate.Value), evaluate.Value);
+                return ForgetOthersAfterCalls(AfterCalls(state, evaluate.Value), evaluate.Value);
 
             case ReleaseInstruction:
                 return ForgetOthers(state);
@@ -617,13 +618,18 @@ public sealed class Evaluator(SourceLanguage language)
                 return Rebind(state, name.Identifier, value);
 
             case CollectionLiteral { Kind: CollectionKind.Tuple or CollectionKind.List } unpacked:
-                if (valueExpression is CollectionLiteral { Items.Count: var count } packed && count == unpacked.Items.Count)
+                if (valueExpression is CollectionLiteral { Items.Count: var count } packed && count == unpacked.Items.Count &&
+                    !unpacked.Items.Concat(packed.Items).Any(item => item is Opaque { What: IrWalk.Unpacked }))
                 {
                     var values = packed.Items.Select(item => Evaluate(item, state)).ToList();
                     for (var i = 0; i < count; i++) state = AssignTo(state, unpacked.Items[i], values[i], null);
                     return state;
                 }
                 return unpacked.Items.Aggregate(state, (s, item) => AssignTo(s, item, AbstractValue.Unknown, null));
+
+            // first, *rest = values: rest is a new list of what the others leave, which can be nothing.
+            case Opaque { What: IrWalk.Unpacked, Parts: [var rest] }:
+                return AssignTo(state, rest, AbstractValue.Of(ValueKind.List), null);
 
             case Member field when FieldName(field) is { } named:
                 return Rebind(state, named, value);
@@ -689,11 +695,58 @@ public sealed class Evaluator(SourceLanguage language)
         || expression is Opaque { What: "await" or "yield" }
         || IrWalk.Children(expression).Any(CallsOtherCode);
 
-    /// <summary>A call can change what it is called on, and anything mutable handed to an unknown function.</summary>
-    private AbstractState AfterCall(AbstractState state, Expr expression)
+    /// <summary>
+    /// What every call in an expression changes, in the order they run - the pop in <c>last = items.pop()</c> as much as one
+    /// written on its own, and the setdefault in <c>groups.setdefault(key, []).append(item)</c>. A call only one way
+    /// through a ?: or past an &amp;&amp; makes may not run, so what it changes is joined with what held without it.
+    /// </summary>
+    private AbstractState AfterCalls(AbstractState state, Expr expression)
     {
-        if (expression is not Call call) return state;
+        switch (expression)
+        {
+            case Conditional choice:
+                var tested = AfterCalls(state, choice.Test);
+                var afterWhenTrue = AfterCalls(tested, choice.WhenTrue);
+                var afterWhenFalse = AfterCalls(tested, choice.WhenFalse);
+                return ReferenceEquals(afterWhenTrue, tested) && ReferenceEquals(afterWhenFalse, tested) ? tested : afterWhenTrue.Join(afterWhenFalse);
 
+            case Binary { Operator: BinaryOperator.And or BinaryOperator.Or } shortCircuit:
+                var afterLeft = AfterCalls(state, shortCircuit.Left);
+                var afterRight = AfterCalls(afterLeft, shortCircuit.Right);
+                return ReferenceEquals(afterRight, afterLeft) ? afterLeft : afterLeft.Join(afterRight);
+
+            case Call call:
+                foreach (var part in IrWalk.Children(call)) state = AfterCalls(state, part);
+                return AfterCall(state, call);
+
+            // A comprehension runs its element's calls once for each item, and a lambda's are run when it is called: how many
+            // times is not known, so neither is how many items a collection they change is left with.
+            case Opaque { Apart.Count: > 0 } opaque:
+                foreach (var part in opaque.Parts) state = AfterCalls(state, part);
+                return opaque.Apart.SelectMany(IrWalk.WithinAndApart).Select(apart => apart.Expression).OfType<Call>().Aggregate(state, AnyNumberOfTimes);
+
+            default:
+                foreach (var part in IrWalk.Children(expression)) state = AfterCalls(state, part);
+                return state;
+        }
+    }
+
+    private AbstractState AnyNumberOfTimes(AbstractState state, Call call) =>
+        call.Callee is Member { Target: Name { Identifier: var owner }, MemberName: var method } && !LeavesLength.Contains(method) &&
+        state[owner] is var collection && collection.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary)
+            ? Store(state, owner, collection with { Length = Interval.NonNegative })
+            : state;
+
+    /// <summary>Methods of a collection that leave it with as many items as it had.</summary>
+    private static readonly HashSet<string> LeavesLength = new(StringComparer.Ordinal)
+    {
+        "sort", "reverse", "copy", "index", "count", "get", "keys", "values", "items", "size", "isEmpty", "contains", "containsKey", "indexOf",
+        "Contains", "ContainsKey", "IndexOf", "Sort", "Reverse",
+    };
+
+    /// <summary>A call can change what it is called on, and anything mutable handed to an unknown function.</summary>
+    private AbstractState AfterCall(AbstractState state, Call call)
+    {
         // map.put(key, value) leaves the key in the map, unless what was put is null; taking anything out leaves no key known.
         if (call.Callee is Member { Target: var map, MemberName: var change })
         {
@@ -715,13 +768,17 @@ public sealed class Evaluator(SourceLanguage language)
             var changed = method switch
             {
                 _ when Growing.Contains(method) => collection.IsOnly(ValueKind.Set) ? new Interval(length.Low, length.High + 1) : length.Add(Interval.Exactly(1)),
+                // A dictionary's pop with something to give back when the key is missing may take nothing out.
+                "pop" when IsPython && call.Arguments.Count == 2 => new Interval(Math.Max(0, length.Low - 1), length.High),
                 _ when CertainlyShrinking.Contains(method) || IsPython && method == "remove" =>
                     length.Subtract(Interval.Exactly(1)).Meet(Interval.NonNegative) is { IsEmpty: false } fewer ? fewer : Interval.Exactly(0),
                 _ when MaybeShrinking.Contains(method) => new Interval(Math.Max(0, length.Low - 1), length.High),
                 "clear" => Interval.Exactly(0),
                 "extend" or "update" => new Interval(length.Low, double.PositiveInfinity),
-                "sort" or "reverse" or "copy" or "index" or "count" or "get" or "keys" or "values" or "items" or "size" or "isEmpty"
-                    or "contains" or "containsKey" or "indexOf" or "Contains" or "ContainsKey" or "IndexOf" or "Sort" or "Reverse" => length,
+                _ when LeavesLength.Contains(method) => length,
+
+                // The key may be there already, and then nothing is put in.
+                "setdefault" => new Interval(Math.Max(1, length.Low), length.High + 1),
                 _ => Interval.NonNegative,
             };
             state = Store(state, owner.Identifier, collection with { Length = changed });
@@ -815,7 +872,19 @@ public sealed class Evaluator(SourceLanguage language)
         return Forget(Assumed(Forget(state, changed), condition, holds), changed);
     }
 
+    /// <remarks>
+    /// What the condition's own calls change is taken into account once the test has been read: after <c>if stack.pop() == item</c>
+    /// the stack has one item fewer, whichever way the test comes out. The parts of &amp;&amp;, || and ! each see to their own.
+    /// </remarks>
     private AbstractState Assumed(AbstractState state, Expr condition, bool holds)
+    {
+        var read = AsRead(state, condition, holds);
+        return !read.IsReachable || condition is Binary { Operator: BinaryOperator.And or BinaryOperator.Or } or Unary { Operator: UnaryOperator.Not }
+            ? read
+            : AfterCalls(read, condition);
+    }
+
+    private AbstractState AsRead(AbstractState state, Expr condition, bool holds)
     {
         if (!state.IsReachable) return state;
 
@@ -853,7 +922,15 @@ public sealed class Evaluator(SourceLanguage language)
             case Call { Callee: Name { Identifier: "isinstance" }, Arguments: [{ Value: Name checkedName }, { Value: var typeExpression }] }
                 when IsPython && KindsNamed(typeExpression) is { } kinds:
                 var current = state[checkedName.Identifier];
-                return Store(state, checkedName.Identifier, holds ? current.Kept(kinds) : current.Kept(~kinds));
+                var remaining = current.Kept(holds ? kinds : ~kinds);
+
+                // Where it is none of the kinds it is seen to be, it is the nothing that was left out only by assumption.
+                return Store(state, checkedName.Identifier, !holds && remaining.IsImpossible && !current.NullnessKnown ? AbstractValue.Null : remaining);
+
+            // What an object is an instance of, has a member of its own from, or can be called as, is not None.
+            case Call { Callee: Name { Identifier: var asked }, Arguments: [{ Value: var shown }, ..] arguments }
+                when holds && IsPython && !state.Knows(asked) && Followed(shown) is { } shownName && Failures.RulesOutNothing(asked, arguments):
+                return Store(state, shownName, state[shownName].WithoutNull());
 
             case Name truthName:
                 return Store(state, truthName.Identifier, TruthOf(state[truthName.Identifier], holds));
@@ -875,7 +952,12 @@ public sealed class Evaluator(SourceLanguage language)
                 return state.WithKey(IrText.Of(map), IrText.Of(key));
 
             case Binary { Operator: BinaryOperator.In, Left: var key, Right: var map } when holds && IsPython:
-                return state.WithKey(IrText.Of(map), IrText.Of(key));
+                state = state.WithKey(IrText.Of(map), IrText.Of(key));
+
+                // None can be kept in a collection, but a program that looks a value up in one means a value that is there.
+                return Followed(key) is { } found && state[found] is { MayBeNull: true, IsNull: false } sought && !Failures.HoldsNothing(map)
+                    ? Store(state, found, sought.WithoutNull() with { NullnessKnown = false })
+                    : state;
 
             case Call { Callee: Name { Identifier: "len" }, Arguments: [{ Value: Name sized }] }:
                 var measured = state[sized.Identifier];
@@ -942,6 +1024,14 @@ public sealed class Evaluator(SourceLanguage language)
 
         if (value.IsImpossible) return null;
         if (value.IsNull) return false;
+
+        // Nothing that was left out only by assumption is false, so a value whose every kind seen is true may still be false.
+        if (!value.NullnessKnown) return TruthOfWhatIsSeen(value, emptyIsFalse) == false ? false : null;
+        return TruthOfWhatIsSeen(value, emptyIsFalse);
+    }
+
+    private static bool? TruthOfWhatIsSeen(AbstractValue value, bool emptyIsFalse)
+    {
         if (value.IsOnly(ValueKind.Numeric) && value.Number.IsExact) return value.Number.Low != 0;
         if (value.IsOnly(ValueKind.Numeric) && !value.Number.Contains(0)) return true;
         if (!emptyIsFalse && value.IsOnly(ValueKind.List | ValueKind.Tuple | ValueKind.Set | ValueKind.Dictionary | ValueKind.Object)) return true;
@@ -984,6 +1074,9 @@ public sealed class Evaluator(SourceLanguage language)
             if (length.IsEmpty) kinds &= ~ValueKind.Sized;
         }
 
+        // Nothing it is seen to be is false, so where it is false it is the nothing that was left out only by assumption.
+        if (!holds && kinds == ValueKind.Nothing && !value.NullnessKnown) return AbstractValue.Null;
+
         return new AbstractValue(kinds, number, length) { NullnessKnown = value.NullnessKnown };
     }
 
@@ -1017,6 +1110,19 @@ public sealed class Evaluator(SourceLanguage language)
         return range;
     }
 
+    /// <summary>
+    /// The numbers the program's own constants hold - MINIMUM = 100, written once at the top of the file - by name. What a
+    /// variable compared with one can be is narrowed by it; the constant itself is not taken as known elsewhere, as a test
+    /// of it is there for the day someone changes it.
+    /// </summary>
+    public IReadOnlyDictionary<string, double> Constants { get; init; } = new Dictionary<string, double>();
+
+    private AbstractValue OrConstant(Expr side, AbstractValue value, Expr comparedWith) =>
+        value.IsUnknown && side is Name { Identifier: var name } && Locals?.Contains(name) != true && Constants.TryGetValue(name, out var held) &&
+        comparedWith is not Literal && !(comparedWith is Name { Identifier: var other } && Constants.ContainsKey(other))
+            ? held == Math.Floor(held) ? AbstractValue.Integer(Interval.Exactly(held)) : AbstractValue.Real(Interval.Exactly(held))
+            : value;
+
     private AbstractState Compare(AbstractState state, Binary comparison, bool holds)
     {
         var op = holds ? comparison.Operator : Opposite(comparison.Operator);
@@ -1032,7 +1138,7 @@ public sealed class Evaluator(SourceLanguage language)
                 BinaryOperator.Equal or BinaryOperator.Is =>
                     Store(state, checkedName, comparison.Strict ? StrictlyEqual(value, nothing.Nothing) : value.OnlyNull()),
                 BinaryOperator.NotEqual or BinaryOperator.IsNot =>
-                    Store(state, checkedName, comparison.Strict ? StrictlyDifferent(value, nothing.Nothing) : value.WithoutNull()),
+                    Store(state, checkedName, comparison.Strict ? StrictlyDifferent(value, nothing.Nothing) : value.WithoutNull() with { NullnessKnown = true }),
                 _ => state,
             };
         }
@@ -1040,8 +1146,8 @@ public sealed class Evaluator(SourceLanguage language)
         if (op is BinaryOperator.Is or BinaryOperator.IsNot) return state;
 
         var ordering = op is BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual;
-        var left = Evaluate(comparison.Left, state);
-        var right = Evaluate(comparison.Right, state);
+        var left = OrConstant(comparison.Left, Evaluate(comparison.Left, state), comparison.Right);
+        var right = OrConstant(comparison.Right, Evaluate(comparison.Right, state), comparison.Left);
         if (ordering)
         {
             left = AsNumberWhenComparedWithOne(left, right);

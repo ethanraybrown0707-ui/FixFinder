@@ -45,10 +45,56 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
     {
         if (_known.TryGetValue(name, out var known)) return known;
 
+        // Names given each other - a = b, b = a - say nothing about either.
+        _known[name] = Evidence.NotKnown;
+
         var local = Definitions(function, name).ToList();
         var evidence = local.Count > 0 ? Combined(local) : Outside(name);
+        if (evidence.Lookup == Lookup.NotKnown && UsedAsASetOrADictionary(name)) evidence = Evidence.Direct;
         _known[name] = evidence;
         return evidence;
+    }
+
+    /// <summary>Methods Python's sets and dictionaries have, and its lists, tuples and strings do not.</summary>
+    private static readonly HashSet<string> OnlyOfASetOrADictionary = new(StringComparer.Ordinal)
+    {
+        "add", "discard", "keys", "values", "items", "get", "setdefault", "popitem", "update", "union", "intersection", "difference", "symmetric_difference",
+        "issubset", "issuperset", "isdisjoint", "difference_update", "intersection_update", "symmetric_difference_update",
+    };
+
+    private ILookup<string, Expr>? _usedAsOne;
+
+    /// <summary>
+    /// Whether the function itself uses the name as only a set or a dictionary can be used: seen.add(x), prices.items(),
+    /// prices["tea"], or prices[name] where it asks whether name is in prices.
+    /// </summary>
+    private bool UsedAsASetOrADictionary(string name)
+    {
+        if (Language != SourceLanguage.Python) return false;
+
+        _usedAsOne ??= Uses().ToLookup(use => use.Name, use => use.Whole, StringComparer.Ordinal);
+        return _usedAsOne.Contains(name);
+    }
+
+    private IEnumerable<(string Name, Expr Whole)> Uses()
+    {
+        var written = IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(Within).ToList();
+        var asked = written.OfType<Binary>().Where(test => test is { Operator: BinaryOperator.In or BinaryOperator.NotIn, Right: Name })
+            .Select(test => (((Name)test.Right).Identifier, IrText.AsWritten(test.Left))).ToHashSet();
+
+        foreach (var expression in written)
+        {
+            switch (expression)
+            {
+                case Call { Callee: Member { Target: Name { Identifier: var called }, MemberName: var method } } when OnlyOfASetOrADictionary.Contains(method):
+                    yield return (called, expression);
+                    break;
+                case ElementAccess { Target: Name { Identifier: var looked }, Key: var key }
+                    when key is Literal { Kind: LiteralKind.Text } || asked.Contains((looked, IrText.AsWritten(key))):
+                    yield return (looked, expression);
+                    break;
+            }
+        }
     }
 
     /// <summary>Whether the name is given its values in this function, rather than being a parameter, a global or a field.</summary>
@@ -121,7 +167,11 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
             return first with { Fresh = fresh, Elements = declared.All(e => e.Elements == first.Elements) ? first.Elements : null };
         }
 
-        var valued = definitions.Select(d => d.Value is null ? Evidence.NotKnown : FromValue(d.Value)).ToList();
+        // Nothing can be searched while it is None, so what else the name is given says what is.
+        var given = definitions.Where(d => d.Value is not Literal { Kind: LiteralKind.Null }).ToList();
+        if (given.Count == 0) return Evidence.NotKnown;
+
+        var valued = given.Select(d => d.Value is null ? Evidence.NotKnown : FromValue(d.Value)).ToList();
         if (valued.Any(e => e.Lookup != valued[0].Lookup) || valued[0].Lookup == Lookup.NotKnown) return Evidence.NotKnown;
 
         var elements = valued.All(e => e.Elements == valued[0].Elements) ? valued[0].Elements : null;
@@ -176,6 +226,10 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         Opaque { What: "list comprehension" } => new Evidence(Lookup.FromTheStart, "list"),
         Opaque { What: "set comprehension" or "dictionary comprehension" } => Evidence.Direct,
         NewObject made => FromMade(made),
+        Name { Identifier: var other } => Of(other) with { Fresh = false },
+        Binary { Operator: BinaryOperator.BitOr or BinaryOperator.BitAnd or BinaryOperator.Subtract or BinaryOperator.BitXor } sets when Language == SourceLanguage.Python &&
+            (FromValue(sets.Left).Lookup == Lookup.Direct || FromValue(sets.Right).Lookup == Lookup.Direct) => Evidence.Direct,
+        Call { Callee: Member { MemberName: "keys" or "items" }, Arguments.Count: 0 } when Language == SourceLanguage.Python => Evidence.Direct,
         Call { Callee: Name { Identifier: var called } } call when Language == SourceLanguage.Python => called switch
         {
             "list" or "sorted" => new Evidence(Lookup.FromTheStart, "list"),

@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Analysis.Ir;
 
 namespace FixFinder.Core.Analysis.Flow;
@@ -15,7 +16,8 @@ public static class CfgBuilder
 
     private sealed record LabelRegion(string Label, int BreakTarget) : Region;
 
-    private sealed record CleanupRegion(Action Emit, int HandlerDepth) : Region;
+    /// <param name="Written">The statements of the finally block it runs; none where it only lets go of a with block's resource.</param>
+    private sealed record CleanupRegion(Action Emit, int HandlerDepth, IReadOnlyList<Stmt> Written) : Region;
 
     private sealed class Lowering(IrFunction function)
     {
@@ -79,6 +81,7 @@ public static class CfgBuilder
             {
                 case Evaluate evaluate:
                     Emit(new EvaluateInstruction(evaluate.Span, evaluate.Value));
+                    if (evaluate.NeverReturns) Seal(new Raise(evaluate.Span, null));
                     break;
 
                 case Assign assign:
@@ -175,12 +178,13 @@ public static class CfgBuilder
                     if (used.Variable is { } variable) Emit(new AssignInstruction(used.Span, variable, used.Resource));
                     else Emit(new EvaluateInstruction(used.Span, used.Resource));
                     var released = used.Variable ?? used.Resource;
-                    LowerProtected(used.Span, () => Lower(used.Body), [], [], () => Emit(new ReleaseInstruction(used.Span, released)));
+                    IReadOnlyList<Handler> swallowed = NeverReturning.Swallows(used) ? [new Handler(used.Span, ["BaseException"], null, [])] : [];
+                    LowerProtected(used.Span, () => Lower(used.Body), swallowed, [], () => Emit(new ReleaseInstruction(used.Span, released)));
                     break;
 
                 case Try attempt:
                     LowerProtected(attempt.Span, () => Lower(attempt.Body), attempt.Handlers, attempt.Else,
-                        attempt.Finally.Count > 0 ? () => Lower(attempt.Finally) : null);
+                        attempt.Finally.Count > 0 ? () => Lower(attempt.Finally) : null, attempt.Finally);
                     break;
 
                 default:
@@ -357,7 +361,11 @@ public static class CfgBuilder
         {
             var value = leave.Value;
 
-            if (value is not null and not (Name or Literal) && _regions.Any(r => r is CleanupRegion))
+            // What is given back is worked out before the finally blocks run, so one that changes the variable changes nothing.
+            var changedOnTheWay = value is Name { Identifier: var given } && _regions.OfType<CleanupRegion>()
+                .Any(cleanup => IrWalk.Statements(cleanup.Written).Any(statement => IrWalk.GivenBy(statement).Contains(given)));
+
+            if (value is not null and not Literal && (value is not Name || changedOnTheWay) && _regions.Any(r => r is CleanupRegion))
             {
                 var held = Temporary(leave.Span, "result");
                 Emit(new AssignInstruction(leave.Span, held, value));
@@ -368,14 +376,15 @@ public static class CfgBuilder
             if (_current is not null) Seal(new Leave(leave.Span, value));
         }
 
-        private void LowerProtected(SourceSpan span, Action body, IReadOnlyList<Handler> handlers, IReadOnlyList<Stmt> otherwise, Action? cleanup)
+        private void LowerProtected(SourceSpan span, Action body, IReadOnlyList<Handler> handlers, IReadOnlyList<Stmt> otherwise, Action? cleanup,
+            IReadOnlyList<Stmt>? cleanupWritten = null)
         {
             var after = NewBlock();
             var handlerBlocks = handlers.Select(_ => NewBlock()).ToList();
             var rethrow = cleanup is not null ? NewBlock() : null;
             IReadOnlyList<int> targets = [.. handlerBlocks.Select(b => b.Id), .. rethrow is null ? [] : new[] { rethrow.Id }];
 
-            if (cleanup is not null) _regions.Add(new CleanupRegion(cleanup, _handlers.Count));
+            if (cleanup is not null) _regions.Add(new CleanupRegion(cleanup, _handlers.Count, cleanupWritten ?? []));
 
             _handlers.Add(targets);
             var bodyEntry = NewBlock();
@@ -404,7 +413,7 @@ public static class CfgBuilder
                 {
                     handlerBlocks[i].ExceptionTargets = [rethrow.Id];
                     _handlers.Add([rethrow.Id]);
-                    _regions.Add(new CleanupRegion(cleanup!, _handlers.Count - 1));
+                    _regions.Add(new CleanupRegion(cleanup!, _handlers.Count - 1, cleanupWritten ?? []));
                 }
 
                 if (handlers[i].Variable is { } variable)
@@ -419,7 +428,12 @@ public static class CfgBuilder
                     _handlers.RemoveAt(_handlers.Count - 1);
                 }
 
-                if (_current is not null) cleanup?.Invoke();
+                if (_current is not null && cleanup is not null)
+                {
+                    StartedAfresh(handlers[i].Span);
+                    cleanup();
+                }
+
                 JumpTo(after, handlers[i].Span);
             }
 
@@ -431,6 +445,17 @@ public static class CfgBuilder
             }
 
             _current = after;
+        }
+
+        /// <summary>
+        /// Goes on in a new block, whose errors go where the handlers in force now send them. A finally block's own steps
+        /// must not share the block they are run from: an error in one of them does not run the finally block again.
+        /// </summary>
+        private void StartedAfresh(SourceSpan span)
+        {
+            var next = NewBlock();
+            JumpTo(next, span);
+            _current = next;
         }
 
         private void InRegion(Region region, Action lower)
@@ -455,6 +480,7 @@ public static class CfgBuilder
                 _regions = savedRegions.Take(i).ToList();
                 _handlers = savedHandlers.Take(cleanup.HandlerDepth).ToList();
 
+                StartedAfresh(span);
                 cleanup.Emit();
 
                 _regions = savedRegions;

@@ -57,7 +57,7 @@ internal static partial class OverwrittenBeforeRead
     {
         foreach (var (function, graph, locals) in functions)
         {
-            if (function.Name == IrFunction.ModuleBody) continue;
+            if (function.Name == IrFunction.ModuleBody || program.Language == SourceLanguage.Python && ReadsEveryNameItHas(function)) continue;
 
             var seenElsewhere = SeenByOtherCode(program, function, source);
             var references = References.Of(function, program.Language);
@@ -107,7 +107,7 @@ internal static partial class OverwrittenBeforeRead
             {
                 if (liveIn[graph.Entry].Contains(parameter.Name) || FirstGivenOnEveryWay(graph, parameter.Name) is not { } replaced) continue;
 
-                var replacedWith = GivenBy(replaced) is var (_, value) ? $"`{IrText.AsWritten(value)}`" : "a new value";
+                var replacedWith = GivenBy(replaced) is var (_, value) ? $"`{Said(value, source)}`" : "a new value";
                 yield return new AnalysisFinding(ParameterCheckId, replaced.Span,
                     $"`{IrText.AsWritten(parameter.Name)}` is given {replacedWith} on line {replaced.Span.Line} before anything reads it, so the value the caller " +
                     $"passes for `{IrText.AsWritten(parameter.Name)}` is never used",
@@ -174,7 +174,7 @@ internal static partial class OverwrittenBeforeRead
                     if (startingValue) continue;
                     var again = overwrittenOn.Count == 1 ? $" on line {overwrittenOn.Single()}" : "";
                     yield return new AnalysisFinding(CheckId, given.Span,
-                        $"`{IrText.AsWritten(name)}` is given `{IrText.AsWritten(value)}` on line {given.Span.Line}, then given another value{again} before anything reads it, " +
+                        $"`{IrText.AsWritten(name)}` is given `{Said(value, source)}` on line {given.Span.Line}, then given another value{again} before anything reads it, " +
                         $"so the value from line {given.Span.Line} is never used",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
                     {
@@ -417,6 +417,14 @@ internal static partial class OverwrittenBeforeRead
         return false;
     }
 
+    /// <summary>Whether a Python function reads its variables by their names as text: locals(), vars(), eval and exec see every one.</summary>
+    private static bool ReadsEveryNameItHas(IrFunction function) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.WithinAndApart).Any(part =>
+            part.Expression is Call { Callee: Name { Identifier: "locals" or "vars" or "eval" or "exec" or "dir" } });
+
+    /// <summary>A value as a message names it: one written out, such as None, in the program's own words.</summary>
+    private static string Said(Expr value, SourceText source) => value is Literal ? Quoted(value, source) : IrText.AsWritten(value);
+
     /// <summary>The value as the program writes it, where its line holds it; as the IR writes it back otherwise.</summary>
     private static string Quoted(Expr value, SourceText source) =>
         value.Span.EndLine == value.Span.Line && value.Span.EndColumn > value.Span.Column && source.Of(value.Span) is { Length: > 0 } written
@@ -441,7 +449,7 @@ internal static partial class OverwrittenBeforeRead
             {
                 if (GivenByAny(instruction) is var (given, value) && given == name)
                 {
-                    if (MadeByACallInCpp(value, language)) return null;
+                    if (MadeByACallInCpp(value, language) || HandedToACallThatMayUseIt(value, name)) return null;
                     updatesItself |= IrWalk.Names(value).Contains(name);
                     if (IsAStartingValue(value)) continue;
                     if (firstWorkedOut is null || (instruction.Span.Line, instruction.Span.Column).CompareTo((firstWorkedOut.Span.Line, firstWorkedOut.Span.Column)) < 0)
@@ -455,6 +463,21 @@ internal static partial class OverwrittenBeforeRead
 
         return updatesItself ? firstWorkedOut : null;
     }
+
+    /// <summary>Calls that only work their answer out: giving one the name does nothing with it besides.</summary>
+    private static readonly HashSet<string> OnlyWorkAnAnswerOut = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "min", "max", "abs", "len", "sum", "round", "int", "float", "str", "bool", "pow", "sqrt", "floor", "ceil", "ceiling", "trunc", "truncate", "fmin", "fmax", "fabs",
+        "list", "tuple", "set", "sorted", "reversed", "strip", "lstrip", "rstrip", "trim", "lower", "upper", "toLowerCase", "toUpperCase", "replace", "concat", "substring", "substr",
+        "slice", "toString", "parseInt", "parseDouble", "parseFloat", "valueOf", "Number", "String", "append", "add", "subtract", "multiply", "divide", "union", "intersection",
+    };
+
+    /// <summary>
+    /// Whether the name's next value is made by a call that is given the name and may do something with it - paths = install(paths)
+    /// - so what the function does depends on it, however little else reads it.
+    /// </summary>
+    private static bool HandedToACallThatMayUseIt(Expr value, string name) =>
+        IrWalk.Within(value).OfType<Call>().Any(call => IrWalk.Names(call).Contains(name) && !(call.CalleeName is { } called && OnlyWorkAnAnswerOut.Contains(called)));
 
     /// <summary>
     /// The name and value of any assignment to a plain name, count++ among them: unlike <see cref="GivenBy"/>, also an

@@ -698,7 +698,9 @@ public sealed partial class SymbolicExecutor
                 break;
 
             case EvaluateInstruction evaluate:
+                _answerNotKept = evaluate.Value;
                 Evaluate(evaluate.Value, path);
+                _answerNotKept = null;
                 break;
 
             case DeclareInstruction declare:

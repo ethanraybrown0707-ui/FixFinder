@@ -27,6 +27,20 @@ public static class IrWalk
         _ => [],
     };
 
+    /// <summary>The blocks of statements a statement holds, each apart from the others.</summary>
+    public static IEnumerable<IReadOnlyList<Stmt>> Blocks(Stmt statement) => statement switch
+    {
+        If branch => [branch.Then, branch.Else],
+        While loop => [loop.Body, loop.Else],
+        For loop => [loop.Setup, loop.Body, loop.Step],
+        ForEach loop => [loop.Body, loop.Else],
+        Try attempt => [attempt.Body, .. attempt.Handlers.Select(handler => handler.Body), attempt.Else, attempt.Finally],
+        Switch choice => choice.Cases.Select(option => option.Body),
+        Using used => [used.Body],
+        Labeled labeled => [labeled.Body],
+        _ => [],
+    };
+
     /// <summary>The expressions a statement itself holds, not those of statements nested in it.</summary>
     public static IEnumerable<Expr> Expressions(Stmt statement)
     {
@@ -102,8 +116,25 @@ public static class IrWalk
             .Prepend((expression, boundAround));
     }
 
+    /// <summary>What Python's reader calls a starred part: *rest, which as a target is given a list of what the others leave.</summary>
+    public const string Unpacked = "unpacked";
+
     /// <summary>Whether assigning to a target binds the name: the target is the name, or a tuple or list that holds it.</summary>
     public static bool Binds(Expr target, string name) => Bound(target).Contains(name, StringComparer.Ordinal);
+
+    /// <summary>
+    /// The names a statement itself gives a value: what it assigns, declares or unpacks to, a loop's variable, a with
+    /// block's, and any given one inside an expression it works out - not those given one by the statements inside it.
+    /// </summary>
+    public static IEnumerable<string> GivenBy(Stmt statement) => (statement switch
+    {
+        Assign { Compound: null } assign => Bound(assign.Target),
+        Declare declare => [declare.Variable],
+        ForEach loop => Bound(loop.Target),
+        Using { Variable: { } variable } => Bound(variable),
+        OpaqueStmt opaque => opaque.MayAssign,
+        _ => [],
+    }).Concat(Expressions(statement).SelectMany(AssignedInside).SelectMany(Bound));
 
     /// <summary>
     /// The names a function binds for itself: its parameters, what it declares, and - where assigning a name creates it,
@@ -137,10 +168,11 @@ public static class IrWalk
     private static IEnumerable<Expr> AssignedInside(Expr expression) =>
         expression is AssignValue assigned ? [assigned.Target, .. AssignedInside(assigned.Value)] : Children(expression).SelectMany(AssignedInside);
 
-    private static IEnumerable<string> Bound(Expr target) => target switch
+    public static IEnumerable<string> Bound(Expr target) => target switch
     {
         Name name => [name.Identifier],
         CollectionLiteral unpacked => unpacked.Items.SelectMany(Bound),
+        Opaque { What: Unpacked, Parts: [var rest] } => Bound(rest),
         _ => [],
     };
 

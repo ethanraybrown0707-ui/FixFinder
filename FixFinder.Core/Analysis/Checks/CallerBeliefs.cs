@@ -21,21 +21,23 @@ internal static class CallerBeliefs
     private const int StatementsRead = 4;
 
     /// <summary>One place that keeps what a call gives back in a variable, and what follows it does with it.</summary>
-    private sealed record Kept(string Call, string Variable, SourceSpan At, string Function, bool Tested, Expr? UsedFirst);
+    /// <param name="Key">What tells the call from others: as the program writes it, with the class for a call on the object's own field.</param>
+    /// <param name="TestedForNothing">Whether what follows tests the variable for nothing itself, and not only for being empty or of a kind.</param>
+    private sealed record Kept(string Key, string Call, string Variable, SourceSpan At, string Function, bool Tested, bool TestedForNothing, Expr? UsedFirst);
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, string foundBy)
     {
         if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript)) return [];
 
-        var kept = program.AllFunctions.SelectMany(function => KeptIn(function.Body, function.FullName)).ToList();
+        var kept = program.AllFunctions.SelectMany(function => KeptIn(function.Body, function, program.Language)).ToList();
         var findings = new List<AnalysisFinding>();
         var nothing = Failures.Nothing(program.Language);
         var whereCounted = program.LinesHeld is var (first, last) ? $" in lines {first} to {last}" : "";
 
-        foreach (var sameCall in kept.GroupBy(k => k.Call, StringComparer.Ordinal))
+        foreach (var sameCall in kept.GroupBy(k => k.Key, StringComparer.Ordinal))
         {
             var places = sameCall.ToList();
-            var testing = places.Count(p => p.Tested);
+            var testing = places.Count(p => p.TestedForNothing);
             var notTesting = places.Where(p => !p.Tested && p.UsedFirst is not null).ToList();
             if (testing < FewestChecking || notTesting.Count == 0 || notTesting.Count * 4 > places.Count) continue;
 
@@ -43,7 +45,7 @@ internal static class CallerBeliefs
             {
                 var use = odd.UsedFirst!;
                 findings.Add(new AnalysisFinding(CheckId, use.Span,
-                    $"`{IrText.AsWritten(odd.Variable)}` holds what `{sameCall.Key}` gives back, which {testing} of the {places.Count} places{whereCounted} that keep it test for {nothing} before using it - " +
+                    $"`{IrText.AsWritten(odd.Variable)}` holds what `{odd.Call}` gives back, which {testing} of the {places.Count} places{whereCounted} that keep it test for {nothing} before using it - " +
                     $"here `{IrText.AsWritten(use)}` on line {use.Span.Line} uses it with no such test",
                     Severity.Warning, Confidence.Possible, FindingKind.Logic, foundBy)
                 {
@@ -56,7 +58,7 @@ internal static class CallerBeliefs
     }
 
     /// <summary>Every place in a block, and the blocks inside it, that keeps what a call gives back in a variable.</summary>
-    private static IEnumerable<Kept> KeptIn(IReadOnlyList<Stmt> block, string function)
+    private static IEnumerable<Kept> KeptIn(IReadOnlyList<Stmt> block, IrFunction function, SourceLanguage language)
     {
         for (var index = 0; index < block.Count; index++)
         {
@@ -67,15 +69,16 @@ internal static class CallerBeliefs
                 _ => ((string?)null, (Call?)null),
             };
 
-            if (variable is not null && call is not null && CallKey(call) is { } key)
+            if (variable is not null && call is not null && CallKey(call) is { } written && !GivesSomethingForNothing(call))
             {
                 var following = block.Skip(index + 1).Take(StatementsRead).ToList();
-                var (tested, used) = TestedOrUsed(following, variable);
-                yield return new Kept(key, variable, block[index].Span, function, tested, used);
+                var (tested, testedForNothing, used) = TestedOrUsed(following, variable, language);
+                var key = OnItsOwnObject(call) && function.Owner is { } owner ? $"{owner}: {written}" : written;
+                yield return new Kept(key, written, variable, block[index].Span, function.FullName, tested, testedForNothing, used);
             }
 
             foreach (var inner in Inner(block[index]))
-                foreach (var found in KeptIn(inner, function)) yield return found;
+                foreach (var found in KeptIn(inner, function, language)) yield return found;
         }
     }
 
@@ -100,16 +103,36 @@ internal static class CallerBeliefs
         _ => null,
     };
 
+    /// <summary>Whether a call is on the object's own field - self.cache.find(key) - which in another class is another object.</summary>
+    private static bool OnItsOwnObject(Call call)
+    {
+        var receiver = call.Callee;
+        while (receiver is Member { Target: var target }) receiver = target;
+        return receiver is Name { Identifier: "self" or "cls" or "this" };
+    }
+
+    /// <summary>
+    /// A look-up told what to give when it finds nothing - config.get(key, "") - so that nothing is not what it gives; and
+    /// getattr with no such value, which raises.
+    /// </summary>
+    private static bool GivesSomethingForNothing(Call call) => (call.CalleeName, call.Arguments) switch
+    {
+        ("get" or "pop" or "getattr" or "next" or "getOrDefault" or "GetValueOrDefault", [.., { Value: Literal { Kind: LiteralKind.Null } }]) => false,
+        ("get" or "pop" or "getOrDefault" or "GetValueOrDefault" or "next", [_, _]) => true,
+        ("getattr", _) => true,
+        _ => false,
+    };
+
     /// <summary>
     /// Whether the statements after the one that keeps the value test it for nothing before anything else is done with it,
     /// and - when they do not - the first expression that uses it as an object: reads a member of it, indexes it or calls
     /// a method on it.
     /// </summary>
-    private static (bool Tested, Expr? Used) TestedOrUsed(IReadOnlyList<Stmt> following, string variable)
+    private static (bool Tested, bool ForNothing, Expr? Used) TestedOrUsed(IReadOnlyList<Stmt> following, string variable, SourceLanguage language)
     {
         foreach (var statement in following)
         {
-            if (Assigns(statement, variable)) return (false, null);
+            if (Assigns(statement, variable)) return (false, false, null);
 
             var tests = statement switch
             {
@@ -119,25 +142,41 @@ internal static class CallerBeliefs
                 Return { Value: Conditional choice } => [choice.Test],
                 _ => Array.Empty<Expr>(),
             };
-            if (tests.Any(test => TestsForNothing(test, variable))) return (true, null);
+            if (tests.Any(test => TestsForNothing(test, variable)))
+                return (true, language != SourceLanguage.Python || tests.SelectMany(IrWalk.Within).Any(part => ComparesWithNothing(part, variable)), null);
 
-            var used = IrWalk.Expressions(statement).SelectMany(IrWalk.Within).FirstOrDefault(e => UsesAsObject(e, variable));
-            if (used is not null) return (false, used);
-            if (statement is If or While or For or ForEach or Try or Switch) return (false, null);
+            var parts = IrWalk.Expressions(statement).SelectMany(IrWalk.Within).ToList();
+            var used = parts.FirstOrDefault(e => UsesAsObject(e, variable));
+
+            // found and found.name, found.name if found else "", isinstance(found, Group): tested in the very line that uses it.
+            if (parts.Any(part => TestsInPassing(part, variable))) return (true, parts.Any(part => ComparesWithNothing(part, variable)), null);
+            if (used is not null) return (false, false, used);
+            if (statement is If or While or For or ForEach or Try or Switch) return (false, false, null);
         }
 
-        return (false, null);
+        return (false, false, null);
     }
 
     private static bool Assigns(Stmt statement, string variable) =>
         statement is Assign { Target: Name { Identifier: var name } } && name == variable || statement is Declare { Variable: var declared } && declared == variable;
 
+    private static bool ComparesWithNothing(Expr expression, string variable) =>
+        expression is Binary { Operator: BinaryOperator.Is or BinaryOperator.IsNot or BinaryOperator.Equal or BinaryOperator.NotEqual } compare &&
+        (IsVariable(compare.Left, variable) && compare.Right is Literal { Kind: LiteralKind.Null } ||
+         IsVariable(compare.Right, variable) && compare.Left is Literal { Kind: LiteralKind.Null });
+
+    private static bool TestsInPassing(Expr expression, string variable) => expression switch
+    {
+        Binary { Operator: BinaryOperator.And or BinaryOperator.Or } both => TestsForNothing(both.Left, variable),
+        Conditional choice => TestsForNothing(choice.Test, variable),
+        Call { Callee: Name { Identifier: "isinstance" or "hasattr" or "callable" }, Arguments: [{ Value: var asked }, ..] } => IsVariable(asked, variable),
+        _ => false,
+    };
+
     /// <summary>A test of the variable for nothing: x is None, x == null, x != null, if x, if not x, x is not None and the rest.</summary>
     private static bool TestsForNothing(Expr test, string variable) => IrWalk.Within(test).Any(e => e switch
     {
-        Binary { Operator: BinaryOperator.Is or BinaryOperator.IsNot or BinaryOperator.Equal or BinaryOperator.NotEqual } compare =>
-            IsVariable(compare.Left, variable) && compare.Right is Literal { Kind: LiteralKind.Null } ||
-            IsVariable(compare.Right, variable) && compare.Left is Literal { Kind: LiteralKind.Null },
+        Binary compare => ComparesWithNothing(compare, variable),
         Unary { Operator: UnaryOperator.Not, Operand: var operand } => IsVariable(operand, variable),
         _ => false,
     }) || IsVariable(test, variable) || test is Binary { Operator: BinaryOperator.And or BinaryOperator.Or } both && (IsVariable(both.Left, variable) || IsVariable(both.Right, variable));

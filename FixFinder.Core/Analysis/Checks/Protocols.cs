@@ -18,8 +18,26 @@ namespace FixFinder.Core.Analysis.Checks;
 /// </summary>
 public sealed class Protocols(
     ControlFlowGraph graph, SourceLanguage language, Func<Expr, string> quote, Action<string, SourceSpan, string, Severity, Confidence> report,
-    IReadOnlySet<string>? threadClasses = null, Func<Call, Protocols.Opener?>? openers = null)
+    IReadOnlySet<string>? threadClasses = null, Func<Call, Protocols.Opener?>? openers = null, Protocols.ElsewhereInTheProgram? elsewhere = null)
 {
+    /// <summary>What the rest of the program settles about the locks and files of each function.</summary>
+    /// <param name="LetGoOnly">Locks some function lets go of without ever taking: one function takes such a lock for another to let go of.</param>
+    /// <param name="OpenIsItsOwn">Whether the program has an open of its own, which need not give back a file.</param>
+    public sealed record ElsewhereInTheProgram(IReadOnlySet<string> LetGoOnly, bool OpenIsItsOwn)
+    {
+        public static ElsewhereInTheProgram Of(IrProgram program) => new(
+            program.AllFunctions.SelectMany(function => LocksOf(function, program.Language, Releases).Except(LocksOf(function, program.Language, Acquires))).ToHashSet(StringComparer.Ordinal),
+            program.Language == SourceLanguage.Python && (
+                program.Functions.Any(function => function is { Name: "open", Owner: null }) ||
+                program.Functions.Where(function => function.Name == IrFunction.ModuleBody).SelectMany(module => IrWalk.Statements(module.Body))
+                    .Any(statement => statement is Assign { Target: Name { Identifier: "open" }, Value: Name or Member or Call })));
+    }
+
+    private static IEnumerable<string> LocksOf(IrFunction function, SourceLanguage language, Func<string, SourceLanguage, bool> does) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within)
+            .Select(expression => expression is Call { Callee: Member { Target: var owner, MemberName: var method } } && does(method, language) ? Owner(owner) : null)
+            .OfType<string>();
+
     /// <summary>
     /// One of the program's own functions that gives back a file it has just opened, on every way it returns: a call to it
     /// opens a file as surely as open(...) does, so the caller owns what it gives back and must close it.
@@ -106,6 +124,17 @@ public sealed class Protocols(
 
             foreach (var argument in arguments)
                 if (argument.Value is Name { Identifier: var passed }) handed.Add(passed);
+
+            // Put in a tuple, a list or a dictionary, given back by one arm of a choice, or yielded: whoever gets it can close it.
+            var given = expression switch
+            {
+                CollectionLiteral items => items.Items,
+                Conditional choice => [choice.WhenTrue, choice.WhenFalse],
+                Opaque { What: "yield" } yielded => yielded.Parts,
+                AssignValue assigned => [assigned.Value],
+                _ => [],
+            };
+            handed.UnionWith(given.OfType<Name>().Select(name => name.Identifier));
 
             foreach (var child in IrWalk.Children(expression)) Visit(child);
         }
@@ -526,16 +555,37 @@ public sealed class Protocols(
     /// The locks this function releases somewhere. A function that only takes a lock is taking it for whoever called it
     /// - threading's _acquire_restore does exactly that - so being left holding it is not a mistake.
     /// </summary>
-    private HashSet<string> Released => _released ??= IrWalk.Statements(graph.Function.Body).SelectMany(IrWalk.Expressions)
-        .Select(e => e is Call { Callee: Member { Target: var owner, MemberName: var method } } && Releases(method) ? Owner(owner) : null)
-        .OfType<string>()
-        .ToHashSet(StringComparer.Ordinal);
+    private HashSet<string> Released => _released ??= LocksOf(graph.Function, language, Releases).ToHashSet(StringComparer.Ordinal);
 
     private HashSet<string>? _released;
 
-    private bool Acquires(string method) => IsPython ? method == "acquire" : method is "lock" or "lockInterruptibly" or "Lock" or "RLock";
+    /// <summary>
+    /// Whether a lock left held is meant to be: another function is there to let go of it, or this one was called with it
+    /// held - it lets go of it first, and takes it back before it returns, as a condition's wait does.
+    /// </summary>
+    private bool LeftHeldOnPurpose(string lockName) => elsewhere?.LetGoOnly.Contains(lockName) == true || HeldWhenCalled.Contains(lockName);
 
-    private bool Releases(string method) => IsPython ? method == "release" : method is "unlock" or "Unlock" or "RUnlock";
+    private HashSet<string> HeldWhenCalled => _heldWhenCalled ??= IrWalk.Statements(graph.Function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within)
+        .Select(expression => expression is Call { Callee: Member { Target: var owner, MemberName: var method } } && Owner(owner) is { } name && (Acquires(method) || Releases(method))
+            ? (Lock: name, LetGo: Releases(method))
+            : (Lock: "", LetGo: false))
+        .Where(step => step.Lock.Length > 0)
+        .GroupBy(step => step.Lock, StringComparer.Ordinal)
+        .Where(steps => steps.First().LetGo)
+        .Select(steps => steps.Key)
+        .ToHashSet(StringComparer.Ordinal);
+
+    private HashSet<string>? _heldWhenCalled;
+
+    private bool Acquires(string method) => Acquires(method, language);
+
+    private bool Releases(string method) => Releases(method, language);
+
+    private static bool Acquires(string method, SourceLanguage language) =>
+        language == SourceLanguage.Python ? method == "acquire" : method is "lock" or "lockInterruptibly" or "Lock" or "RLock";
+
+    private static bool Releases(string method, SourceLanguage language) =>
+        language == SourceLanguage.Python ? method == "release" : method is "unlock" or "Unlock" or "RUnlock";
 
     /// <summary>What a variable holds once it is closed: what it held before, the same on every way to here, or a file.</summary>
     private static Resource KindOf(State state, string name) =>
@@ -560,7 +610,7 @@ public sealed class Protocols(
         _ => null,
     };
 
-    private bool Opens(Expr value) => OpensAFile(value, language);
+    private bool Opens(Expr value) => OpensAFile(value, language) && !(elsewhere?.OpenIsItsOwn == true && value is Call { Callee: Name { Identifier: "open" } });
 
     /// <summary>
     /// Whether a function gives back a file it has just opened on every way it returns - return open(path), or a variable
@@ -692,7 +742,7 @@ public sealed class Protocols(
         foreach (var (name, marks) in state)
         {
             var lockedFor = name.StartsWith("monitor ", StringComparison.Ordinal) ? name["monitor ".Length..] : name;
-            if (!Released.Contains(lockedFor)) continue;
+            if (!Released.Contains(lockedFor) || LeftHeldOnPurpose(lockedFor)) continue;
 
             foreach (var held in marks.Where(m => m.Phase == Phase.Held))
             {
@@ -712,7 +762,7 @@ public sealed class Protocols(
 
         foreach (var (name, marks) in state)
         {
-            if (marks.Count == 0 || !marks.All(m => m.Phase == Phase.Held)) continue;
+            if (marks.Count == 0 || !marks.All(m => m.Phase == Phase.Held) || LeftHeldOnPurpose(name)) continue;
 
             var held = marks.First();
             if (!_reported.Add(held.At)) continue;

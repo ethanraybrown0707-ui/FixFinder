@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.Frontends;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Checking;
 
@@ -26,7 +27,7 @@ internal static class OverrideBreaksBaseCall
             foreach (var caller in baseClass.Methods.Where(m => !m.IsStatic && !m.IsDecorated && m.Parameters.Count > 0))
             {
                 var self = caller.Parameters[0].Name;
-                var calls = IrWalk.Statements(caller.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>()
+                var calls = RunForEveryObject(caller.Body, self).SelectMany(IrWalk.Within).OfType<Call>()
                     .Where(call => call.Callee is Member { Target: Name { Identifier: var target } } && target == self)
                     .Where(call => call.Arguments.All(a => a.Value is not Opaque { What: "unpacked" }));
 
@@ -61,6 +62,33 @@ internal static class OverrideBreaksBaseCall
             }
         }
     }
+
+    /// <summary>
+    /// The expressions of a method that run whichever class its object is of: not those under a test of the object itself -
+    /// if self.kind == "text": - or after one that leaves, as a class made from this one may be the very thing it tells apart.
+    /// </summary>
+    private static IEnumerable<Expr> RunForEveryObject(IReadOnlyList<Stmt> block, string self)
+    {
+        foreach (var statement in block)
+        {
+            foreach (var expression in IrWalk.Expressions(statement))
+                if (!IrWalk.Within(expression).Any(part => part is Conditional or Binary { Operator: BinaryOperator.And or BinaryOperator.Or } && IrWalk.Names(FirstTested(part)).Contains(self)))
+                    yield return expression;
+
+            var testsTheObject = statement is If branch && IrWalk.Names(branch.Condition).Contains(self) || statement is While loop && IrWalk.Names(loop.Condition).Contains(self);
+            if (testsTheObject)
+            {
+                if (statement is If told && !(NeverReturning.ComesOutOf(told.Then) && NeverReturning.ComesOutOf(told.Else))) yield break;
+                continue;
+            }
+
+            foreach (var inner in IrWalk.Blocks(statement))
+            foreach (var expression in RunForEveryObject(inner, self))
+                yield return expression;
+        }
+    }
+
+    private static Expr FirstTested(Expr choice) => choice is Conditional conditional ? conditional.Test : ((Binary)choice).Left;
 
     /// <summary>Every class made from a class, directly or not, with the classes from it up to the first, the subclass last.</summary>
     private static IEnumerable<(IrClass Subclass, List<IrClass> Chain)> SubclassesOf(IrClass baseClass, IReadOnlyDictionary<string, IrClass> classes)

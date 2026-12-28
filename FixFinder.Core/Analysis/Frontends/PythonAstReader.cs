@@ -60,9 +60,14 @@ internal sealed class PythonAstReader(string file, Func<int, int, int>? fileLine
             case "Assign":
                 var targets = Items(node, "targets").Select(Expression).ToList();
                 var value = Expression(Field(node, "value")!.Value);
-                yield return new Assign(span, targets[0], value);
-                foreach (var target in targets.Skip(1))
-                    yield return new Assign(span, target, targets[0] is Name ? targets[0] : value);
+
+                // self.button = button = Button() works the button out once, so one name is given it and the other targets are
+                // given that name - unless a target before it uses the name, as node.next = node = Node() does the old node.
+                var holder = value is Name or Literal ? -1 : targets.FindIndex(target => target is Name);
+                if (holder >= 0 && targets.Take(holder).SelectMany(IrWalk.Names).Contains(((Name)targets[holder]).Identifier)) holder = -1;
+                if (holder >= 0) yield return new Assign(span, targets[holder], value);
+                for (var at = 0; at < targets.Count; at++)
+                    if (at != holder) yield return new Assign(span, targets[at], holder >= 0 ? targets[holder] : value);
                 break;
 
             case "AugAssign":
@@ -535,7 +540,7 @@ internal sealed class PythonAstReader(string file, Func<int, int, int>? fileLine
                 var arguments = Items(node, "args").Select(a => new Argument(null, Expression(a)))
                     .Concat(Items(node, "keywords").Select(k => Text(k, "arg") is { Length: > 0 } keyword
                         ? new Argument(keyword, Expression(Field(k, "value")!.Value))
-                        : new Argument(null, Opaque.Of(Span(k), "unpacked", Expression(Field(k, "value")!.Value)))))
+                        : new Argument(null, Opaque.Of(Span(k), IrWalk.Unpacked, Expression(Field(k, "value")!.Value)))))
                     .ToList();
                 return new Call(span, Expression(Field(node, "func")!.Value), arguments);
 
@@ -621,7 +626,7 @@ internal sealed class PythonAstReader(string file, Func<int, int, int>? fileLine
                 };
 
             case "Starred":
-                return Opaque.Of(span, "unpacked", Expression(Field(node, "value")!.Value));
+                return Opaque.Of(span, IrWalk.Unpacked, Expression(Field(node, "value")!.Value));
 
             default:
                 return new Opaque(span, Kind(node), []);

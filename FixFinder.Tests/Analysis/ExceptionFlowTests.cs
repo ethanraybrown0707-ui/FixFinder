@@ -140,7 +140,7 @@ public class ExceptionFlowTests(ITestOutputHelper output) : IDisposable
         var found = Assert.Single(findings);
         Assert.Equal(ExceptionFlow.UnassignedRule, found.CheckId);
         Assert.Equal(6, found.Span.Line);
-        Says("`number` has no value here if the try block failed before line 3: the except block on line 4 carries on without giving it one", found);
+        Says("`number` has no value here if line 3 fails: the except block on line 4 carries on without giving it one", found);
         Says("UnboundLocalError", found);
     }
 

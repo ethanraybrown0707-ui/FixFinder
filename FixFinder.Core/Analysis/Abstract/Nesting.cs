@@ -70,9 +70,29 @@ public sealed class Nesting
         // A Go variable whose address was taken can be changed through that pointer by any code at all - a goroutine included.
         // C and C++ follow what can change such a variable more closely: see HandedAddresses.
         if (_program.Language == SourceLanguage.Go) shared.UnionWith(function.AddressTaken);
+        if (_program.Language is SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.CSharp) shared.UnionWith(ChangedThroughAMethodKept(function));
         shared.IntersectWith(IrWalk.LocalNames(function));
         return shared;
     }
+
+    /// <summary>
+    /// The variables one of whose methods is kept as a value rather than called - pop = stack.pop - so that a call to pop,
+    /// which does not name the stack, takes an item out of it.
+    /// </summary>
+    private static IEnumerable<string> ChangedThroughAMethodKept(IrFunction function)
+    {
+        var expressions = IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.WithinAndApart).Select(each => each.Expression).ToList();
+        var called = new HashSet<Expr>(expressions.OfType<Call>().Select(call => call.Callee), ReferenceEqualityComparer.Instance);
+        return expressions.OfType<Member>()
+            .Where(member => ChangeWhatTheyAreCalledOn.Contains(member.MemberName) && !called.Contains(member))
+            .Select(member => member.Target).OfType<Name>().Select(name => name.Identifier);
+    }
+
+    private static readonly HashSet<string> ChangeWhatTheyAreCalledOn = new(StringComparer.Ordinal)
+    {
+        "append", "appendleft", "extend", "extendleft", "insert", "pop", "popleft", "popitem", "remove", "clear", "add", "discard", "update", "setdefault",
+        "push", "shift", "unshift", "splice", "set", "delete", "Add", "AddRange", "Insert", "Remove", "RemoveAt", "Clear", "Push", "Pop", "Enqueue", "Dequeue",
+    };
 
     /// <summary>
     /// The names a function uses that belong to code around it. Only Python makes a variable of the function's own by
@@ -84,6 +104,9 @@ public sealed class Nesting
             ? known
             : _freeNames[function] = new HashSet<string>(
                 IrWalk.FreeNames(function, assigningDeclares: _program.Language == SourceLanguage.Python), StringComparer.Ordinal);
+
+    /// <summary>The functions a function is written inside, from the one around it outwards.</summary>
+    public IEnumerable<IrFunction> AroundIt(IrFunction inner) => EnclosingNames(inner).Select(name => _byName.GetValueOrDefault(name)).OfType<IrFunction>();
 
     /// <summary>The names of the functions a function is written inside, from the one around it outwards.</summary>
     private List<string> EnclosingNames(IrFunction inner)

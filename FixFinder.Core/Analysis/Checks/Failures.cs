@@ -21,6 +21,30 @@ public static class Failures
         _ => "null",
     };
 
+    /// <summary>The members None has as well, so asking for one of them says nothing.</summary>
+    private static readonly HashSet<string> MembersOfNone = new(StringComparer.Ordinal)
+    {
+        "__bool__", "__class__", "__delattr__", "__dir__", "__doc__", "__eq__", "__format__", "__ge__", "__getattribute__", "__getstate__", "__gt__",
+        "__hash__", "__init__", "__init_subclass__", "__le__", "__lt__", "__ne__", "__new__", "__reduce__", "__reduce_ex__", "__repr__", "__setattr__",
+        "__sizeof__", "__str__", "__subclasshook__",
+    };
+
+    /// <summary>
+    /// Whether Python's isinstance, hasattr or callable, answering yes to these arguments, says that the first is not None:
+    /// every class but object and None's own, and every member None does not have.
+    /// </summary>
+    public static bool RulesOutNothing(string asked, IReadOnlyList<Argument> arguments) => (asked, arguments) switch
+    {
+        ("callable", [_]) => true,
+        ("isinstance", [_, { Value: var types }]) => !IrWalk.Within(types).Any(type => type is Literal { Kind: LiteralKind.Null } or Name { Identifier: "object" or "NoneType" } or Member { MemberName: "NoneType" }),
+        ("hasattr", [_, { Value: Literal { Value: string member } }]) => !MembersOfNone.Contains(member),
+        _ => false,
+    };
+
+    /// <summary>Whether a collection is written out with a None in it.</summary>
+    public static bool HoldsNothing(Expr collection) =>
+        collection is CollectionLiteral { Items: var items } && items.Any(item => item is Literal { Kind: LiteralKind.Null });
+
     public static string DividingByZero(SourceLanguage language) => language switch
     {
         SourceLanguage.Python => "ZeroDivisionError",

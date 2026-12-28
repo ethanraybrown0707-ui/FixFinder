@@ -158,7 +158,7 @@ public class ParameterChangeLostTests : IDisposable
 
         var lost = Assert.Single(found);
         Assert.Equal(2, lost.Span.Line);
-        Assert.Equal("`text` holds a copy of what the caller of `tidy` passes, so giving it `text.strip()` on line 2 changes nothing outside `tidy`, and " +
+        Assert.Equal("`text` is `tidy`'s own name for what its caller passes, so giving it `text.strip()` on line 2 changes nothing outside `tidy`, and " +
                      "no line of `tidy` reads it after: `tidy(name)` on line 6 leaves the caller's `name` as it was, and line 7 reads it after the call; to " +
                      "change the caller's variable, give the new value back with return and assign it there", lost.Message);
     }
