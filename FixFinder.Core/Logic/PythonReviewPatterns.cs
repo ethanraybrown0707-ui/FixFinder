@@ -1145,9 +1145,14 @@ public static partial class PythonReviewPatterns
             // The position the loop stopped at, read outside it, is what looping over the items would not have.
             if (IsReadOutside(masked, header, end, index)) continue;
 
+            // In a function, a name none of its lines has is free, whatever the rest of the file calls by it.
+            var function = PythonScopes.FunctionAround(masked, header);
+            bool IsTaken(string name) => function is not { } own ? defined.Contains(name)
+                : Enumerable.Range(own.Header, own.End - own.Header).Any(line => Regex.IsMatch(masked[line], $@"(?<![\w.]){name}(?!\w)"));
+
             var item = Singular(collection);
-            if (item == collection || defined.Contains(item)) item = "item";
-            if (defined.Contains(item)) continue;
+            if (item == collection || IsTaken(item)) item = "item";
+            if (IsTaken(item)) continue;
 
             var rewritten = Enumerable.Range(first, end - first)
                 .Select(k => Regex.Replace(lines[k], $@"(?<![\w.]){c}\s*\[\s*{i}\s*\]", item))
@@ -1185,14 +1190,18 @@ public static partial class PythonReviewPatterns
             if (LocalFixes.Rules.Brackets.ClosingParenthesis(masked[i], open) is not { } close || masked[i][(close + 1)..].Trim().Length > 0) continue;
 
             var name = Regex.Escape(opened.Groups["name"].Value);
-            if (masked.Any(l => Regex.IsMatch(l, $@"(?<![\w.]){name}\s*\.\s*close\s*\(|\bwith\s+{name}\b"))) continue;
-            if (FileHandedOn(masked, i, name)) continue;
+
+            // A function's own variable is closed or handed on in that function, whatever another does with one of the same name.
+            var isTheFunctionsOwn = IsTheFunctionsOwn(masked, i, opened.Groups["name"].Value);
+            var seenBy = isTheFunctionsOwn && PythonScopes.FunctionAround(masked, i) is { } own ? (own.First, own.End) : (First: 0, End: masked.Count);
+            if (Enumerable.Range(seenBy.First, seenBy.End - seenBy.First).Any(line => Regex.IsMatch(masked[line], $@"(?<![\w.]){name}\s*\.\s*close\s*\(|\bwith\s+{name}\b"))) continue;
+            if (FileHandedOn(masked, seenBy, i, name)) continue;
 
             yield return new LogicFinding(id, i + 1,
                 $"`{opened.Groups["name"].Value}` is opened and never closed, so what was written may not be saved and the file stays locked",
                 null)
             {
-                NamedOnNoOtherLine = IsTheFunctionsOwn(masked, i, opened.Groups["name"].Value) ? [] : [opened.Groups["name"].Value],
+                NamedOnNoOtherLine = isTheFunctionsOwn ? [] : [opened.Groups["name"].Value],
             };
         }
     }
@@ -1205,9 +1214,9 @@ public static partial class PythonReviewPatterns
     /// own to close.
     /// </summary>
     /// <param name="escapedName">The variable's name, escaped for a regular expression.</param>
-    private static bool FileHandedOn(IReadOnlyList<string> masked, int openedOn, string escapedName)
+    private static bool FileHandedOn(IReadOnlyList<string> masked, (int First, int End) seenBy, int openedOn, string escapedName)
     {
-        for (var lineIndex = 0; lineIndex < masked.Count; lineIndex++)
+        for (var lineIndex = seenBy.First; lineIndex < seenBy.End; lineIndex++)
         {
             if (lineIndex == openedOn) continue;
             var line = masked[lineIndex];

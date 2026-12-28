@@ -36,11 +36,11 @@ public class CodeOnlyCheckTests : IDisposable
         """;
 
     /// <summary>The report, and how many lines the program printed while it was made - null when Python is not installed.</summary>
-    private async Task<(CheckReport Report, int LinesPrinted)?> CheckCodeAsync(string code, AnalysisCache? cache = null)
+    private async Task<(CheckReport Report, int LinesPrinted)?> CheckCodeAsync(string code, AnalysisCache? cache = null, string file = "average.py")
     {
         if (PythonFrontend.FindInterpreter() is null) return null;
 
-        var path = Path.Combine(_temp.Path, "average.py");
+        var path = Path.Combine(_temp.Path, file);
         await File.WriteAllTextAsync(path, code.ReplaceLineEndings("\n"));
 
         using var http = new FixFinderHttpClient();
@@ -105,16 +105,35 @@ public class CodeOnlyCheckTests : IDisposable
     }
 
     /// <summary>
-    /// A file of more than 64 MB - data or a dump, as a rule - is not read for logic mistakes or fixes, and a report finding
-    /// none in it would otherwise read as if it had been looked through: a note says so.
+    /// A file of more than 64 MB in a language that is not read in parts - data or a dump, as a rule - is not read for logic
+    /// mistakes or fixes, and a report finding none in it would otherwise read as if it had been looked through: a note says so.
     /// </summary>
     [Fact]
     public async Task AFileTooLargeToReadIsNotedRatherThanPassedOver()
     {
+        var result = await CheckMoreThanIsReadInOneFileAsync("average.rb", "puts 10 / 2\n");
+        if (result is not { } report) return;
+
+        Assert.Contains(report.Notes, note => note.StartsWith("average.rb is 64.0 MB, more than the 64 MB of code Axiom reads", StringComparison.Ordinal));
+    }
+
+    /// <summary>A Python file of more than 64 MB is read in parts: its mistake is found, and the report says it was read to its last line.</summary>
+    [Fact]
+    public async Task APythonFileOfMoreThan64MBIsReadInParts()
+    {
+        var result = await CheckMoreThanIsReadInOneFileAsync("average.py", Average + "\n");
+        if (result is not { } report) return;
+
+        Assert.Contains(report.Findings, finding => finding.RuleId == "analysis-division-by-zero" && finding.Line == 5);
+        Assert.Contains(report.Notes, note => note.StartsWith("average.py was read in ", StringComparison.Ordinal) && note.Contains("every one of its ", StringComparison.Ordinal));
+        Assert.DoesNotContain(report.Notes, note => note.Contains("more than the 64 MB", StringComparison.Ordinal));
+    }
+
+    /// <summary>Checks code with lines of comment after it, just past the most that is read in one file.</summary>
+    private async Task<CheckReport?> CheckMoreThanIsReadInOneFileAsync(string file, string code)
+    {
         var comment = "# " + new string('-', 72) + "\n";
         var commentLines = (int)(SourceFile.LargestRead / comment.Length) + 1;
-        if (await CheckCodeAsync(Average + "\n" + string.Concat(Enumerable.Repeat(comment, commentLines))) is not { } result) return;
-
-        Assert.Contains(result.Report.Notes, note => note.StartsWith("average.py is 64.0 MB, more than the 64 MB of code Axiom reads", StringComparison.Ordinal));
+        return (await CheckCodeAsync(code + string.Concat(Enumerable.Repeat(comment, commentLines)), file: file))?.Report;
     }
 }

@@ -32,34 +32,34 @@ public static partial class EmptyQueuePatterns
     private static readonly Dialect[] Dialects =
     [
         new("python", CodePattern.Files(".py", ".pyw"), Syntax.Python, new(@"^(?<indent>\s*)while\s+(?:True|1)\s*:\s*$"),
-            [@"(?<q>NAME)\s*\.\s*(?:popleft|pop)\s*\(\s*0?\s*\)", @"heapq\s*\.\s*heappop\s*\(\s*(?<q>NAME)\s*\)"], "{indent}while {Q}:"),
+            [@"(?<q>NAME)\s*\.\s*(?:popleft|pop)\s*\(\s*0?\s*\)", @"heapq\s*\.\s*heappop\s*\(\s*(?<q>NAME)\s*\)"], "{indent}while {Q}:", ReturnsFalse: "return False"),
         new("java", CodePattern.Files(".java"), Syntax.CLike, new(@"^(?<indent>\s*)(?:while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\))\s*(?<open>\{?)\s*$"),
             [@"(?<q>NAME)\s*\.\s*(?:removeFirst|removeLast|remove|poll|pollFirst|pollLast|pop)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*remove\s*\(\s*0\s*\)"],
             "{indent}while (!{Q}.isEmpty()) {open}", ReturnsFalse: "return false;"),
         new("csharp", CodePattern.Files(".cs"), Syntax.CLike, new(@"^(?<indent>\s*)(?:while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\))\s*(?<open>\{?)\s*$"),
-            [@"(?<q>NAME)\s*\.\s*(?:Dequeue|Pop)\s*\(\s*\)"], "{indent}while ({Q}.Count > 0){open}"),
+            [@"(?<q>NAME)\s*\.\s*(?:Dequeue|Pop)\s*\(\s*\)"], "{indent}while ({Q}.Count > 0){open}", ReturnsFalse: "return false;"),
         new("js", CodePattern.Files(".js", ".mjs", ".cjs", ".ts", ".mts", ".cts"), Syntax.CLike, new(@"^(?<indent>\s*)(?:while\s*\(\s*(?:true|1)\s*\)|for\s*\(\s*;\s*;\s*\))\s*(?<open>\{?)\s*$"),
-            [@"(?<q>NAME)\s*\.\s*(?:shift|pop)\s*\(\s*\)"], "{indent}while ({Q}.length > 0) {open}"),
+            [@"(?<q>NAME)\s*\.\s*(?:shift|pop)\s*\(\s*\)"], "{indent}while ({Q}.length > 0) {open}", ReturnsFalse: "return false;"),
         new("c", CodePattern.Files(".c"), Syntax.CLike, new(@"^(?<indent>\s*)(?:while\s*\(\s*(?:1|true)\s*\)|for\s*\(\s*;\s*;\s*\))\s*(?<open>\{?)\s*$"),
             [@"(?<q>NAME)\s*\[\s*(?<h>NAME)\s*\+\+\s*\]"], "", AskingInArray: "{indent}while ({H} < {T}) {open}"),
         new("cpp", CodePattern.Files(".cpp", ".cc", ".cxx", ".c++"), Syntax.CLike, new(@"^(?<indent>\s*)(?:while\s*\(\s*(?:true|1)\s*\)|for\s*\(\s*;\s*;\s*\))\s*(?<open>\{?)\s*$"),
-            [@"(?<q>NAME)\s*\.\s*(?:front|top)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*pop_front\s*\(\s*\)"], "{indent}while (!{Q}.empty()) {open}"),
+            [@"(?<q>NAME)\s*\.\s*(?:front|top)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*pop_front\s*\(\s*\)"], "{indent}while (!{Q}.empty()) {open}", ReturnsFalse: "return false;"),
         new("go", CodePattern.Files(".go"), Syntax.CLike, new(@"^(?<indent>\s*)for\s*(?<open>\{)\s*$"),
-            [@"(?<q>NAME)\s*=\s*\k<q>\s*\[\s*1\s*:\s*\]", @"(?<q>NAME)\s*=\s*\k<q>\s*\[\s*:\s*len\s*\(\s*\k<q>\s*\)\s*-\s*1\s*\]"], "{indent}for len({Q}) > 0 {open}"),
+            [@"(?<q>NAME)\s*=\s*\k<q>\s*\[\s*1\s*:\s*\]", @"(?<q>NAME)\s*=\s*\k<q>\s*\[\s*:\s*len\s*\(\s*\k<q>\s*\)\s*-\s*1\s*\]"], "{indent}for len({Q}) > 0 {open}", ReturnsFalse: "return false"),
         new("rust", CodePattern.Files(".rs"), Syntax.CLike, new(@"^(?<indent>\s*)loop\s*(?<open>\{)\s*$"),
-            [@"(?<q>NAME)\s*\.\s*(?:pop_front|pop_back|pop)\s*\(\s*\)\s*\.\s*(?:unwrap|expect)\s*\("], "{indent}while !{Q}.is_empty() {open}"),
+            [@"(?<q>NAME)\s*\.\s*(?:pop_front|pop_back|pop)\s*\(\s*\)\s*\.\s*(?:unwrap|expect)\s*\("], "{indent}while !{Q}.is_empty() {open}", ReturnsFalse: "false"),
         new("ruby", CodePattern.Files(".rb"), Syntax.Python, new(@"^(?<indent>\s*)(?:loop\s+do|while\s+true)\s*$"),
             [@"(?<q>NAME)\s*\.\s*(?:shift|pop)\b"], "{indent}until {Q}.empty?"),
         new("lua", CodePattern.Files(".lua"), Syntax.Lua, new(@"^(?<indent>\s*)while\s+true\s+do\s*$"),
             [@"table\s*\.\s*remove\s*\(\s*(?<q>NAME)\s*(?:,\s*1\s*)?\)"], "{indent}while #{Q} > 0 do"),
         new("php", CodePattern.Files(".php"), Syntax.CLike, new(@"^(?<indent>\s*)(?:while\s*\(\s*(?:true|1)\s*\)|for\s*\(\s*;\s*;\s*\))\s*(?<open>\{?)\s*$", RegexOptions.IgnoreCase),
-            [@"array_(?:shift|pop)\s*\(\s*(?<q>NAME)\s*\)", @"(?<q>NAME)\s*->\s*(?:dequeue|shift|pop)\s*\(\s*\)"], "{indent}while (count({Q}) > 0) {open}"),
+            [@"array_(?:shift|pop)\s*\(\s*(?<q>NAME)\s*\)", @"(?<q>NAME)\s*->\s*(?:dequeue|shift|pop)\s*\(\s*\)"], "{indent}while (count({Q}) > 0) {open}", ReturnsFalse: "return false;"),
         new("perl", CodePattern.Files(".pl", ".pm"), Syntax.Perl, new(@"^(?<indent>\s*)while\s*\(\s*1\s*\)\s*(?<open>\{?)\s*$"),
             [@"\b(?:shift|pop)\s*\(?\s*(?<q>@[A-Za-z_]\w*)"], "{indent}while ({Q}) {open}"),
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, new(@"^(?<indent>\s*)while\s*\(\s*\$true\s*\)\s*(?<open>\{?)\s*$", RegexOptions.IgnoreCase),
             [@"(?<q>NAME)\s*\.\s*(?:Dequeue|Pop)\s*\(\s*\)"], "{indent}while ({Q}.Count -gt 0) {open}", IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, new(@"^(?<indent>\s*)(?:while\s*\(\s*true\s*\)|for\s*\(\s*;\s*;\s*\))\s*(?<open>\{?)\s*$"),
-            [@"(?<q>NAME)\s*\.\s*(?:removeFirst|removeLast)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*removeAt\s*\(\s*0\s*\)"], "{indent}while ({Q}.isNotEmpty) {open}"),
+            [@"(?<q>NAME)\s*\.\s*(?:removeFirst|removeLast)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*removeAt\s*\(\s*0\s*\)"], "{indent}while ({Q}.isNotEmpty) {open}", ReturnsFalse: "return false;"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"^(?<indent>\s*)while\s*\(\s*true\s*\)\s*(?<open>\{?)\s*$"),
             [@"(?<q>NAME)\s*\.\s*(?:dequeue|pop)\s*\(\s*\)"], "{indent}while ({Q}.nonEmpty) {open}"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, new(@"^(?<indent>\s*)do\s*(?:while\s*\(\s*\.true\.\s*\))?\s*$", RegexOptions.IgnoreCase),
@@ -194,9 +194,43 @@ public static partial class EmptyQueuePatterns
         return false;
     }
 
+    /// <summary>What a return gives back: return item, return true.</summary>
+    [GeneratedRegex(@"(?<![\w$.@-])return\b[ \t]*\(?(?<value>[^\s;})][^;})]*)")]
+    private static partial Regex GivenBack();
+
+    /// <summary>A line that opens a block of the function it is in, not a function.</summary>
+    [GeneratedRegex(@"^\s*(?:\}\s*)?(?:if|elif|elsif|elseif|else|for|foreach|while|until|loop|do|switch|case|default|match|when|try|except|catch|finally|with|using|lock|synchronized|unsafe|begin|unless)\b")]
+    private static partial Regex OpensABlock();
+
+    /// <summary>The loop's last line - its closing bracket, or in Python the last of its body - when the loop is the last thing its function does.</summary>
+    private static int? LastLineWhereItEndsAFunction(IReadOnlyList<string> masked, int header, List<int> body, Dialect dialect)
+    {
+        var around = EnclosingLines.Of(masked, header, pastBracesAlone: true).Cast<int?>().FirstOrDefault();
+        if (around is not { } opening || OpensABlock().IsMatch(masked[opening])) return null;
+
+        int NextWritten(int line)
+        {
+            while (line < masked.Count && masked[line].Trim().Length == 0) line++;
+            return line;
+        }
+
+        if (dialect.Syntax == Syntax.Python && dialect.Language == "python")
+        {
+            var after = NextWritten(body[^1] + 1);
+            var isLast = after == masked.Count || CodeText.Indentation(masked[after]).Length < CodeText.Indentation(masked[header]).Length;
+            return isLast && Regex.IsMatch(masked[opening], @"^\s*(?:async\s+)?def\b") ? body[^1] : null;
+        }
+
+        var closing = NextWritten(body[^1] + 1);
+        var afterLoop = NextWritten(closing + 1);
+        return closing < masked.Count && masked[closing].Trim() == "}" && afterLoop < masked.Count && masked[afterLoop].Trim() == "}" ? closing : null;
+    }
+
     /// <summary>
     /// The change: the loop asks that the queue has items - while queue:, while (!queue.isEmpty()) {, for len(queue) &gt; 0 {,
-    /// until queue.empty? - and in Java, where the loop was the function's last statement, false is returned after it.
+    /// until queue.empty? - and where the loop was the last thing in a function that gives back true, false is given back after
+    /// it. A function that gives back something else - return item - needs a value for when it is not found, which is its
+    /// writer's to choose: Java, C#, Go and Rust would not compile without one, and Python would give back None. So none is made.
     /// </summary>
     private static LocalFix? AskFirst(string id, SourceFile source, IReadOnlyList<string> masked, int header, Match endless, List<int> body,
         string queue, string? next, string? last, Dialect dialect)
@@ -208,18 +242,14 @@ public static partial class EmptyQueuePatterns
         var title = $"Ask whether {queue} has items: {asking.Trim()}";
         var explanation = $"With `{queue}` empty there is nothing left to look at: the loop ends there, and what was looked for is not to be found.";
 
-        // Java will not compile a line after a loop that is never left, so a function ending with one has nothing after it -
-        // and once the loop can end, it needs its false.
-        var closing = body[^1] + 1;
-        while (closing < masked.Count && masked[closing].Trim().Length == 0) closing++;
-        var afterLoop = closing + 1;
-        while (afterLoop < masked.Count && masked[afterLoop].Trim().Length == 0) afterLoop++;
-        var endsFunction = closing < masked.Count && masked[closing].Trim() == "}" && afterLoop < masked.Count && masked[afterLoop].Trim() == "}";
-        if (dialect.ReturnsFalse is { } returnsFalse && endsFunction && body.Any(line => Regex.IsMatch(masked[line], @"\breturn\s+true\s*;")))
+        // Nothing needs to follow a loop that is never left; once it can end, a function that gives back a value needs one there.
+        var givenBack = body.Select(line => GivenBack().Match(masked[line])).Where(match => match.Success).Select(match => match.Groups["value"].Value.Trim()).ToList();
+        if (givenBack.Count > 0 && LastLineWhereItEndsAFunction(masked, header, body, dialect) is { } closing)
         {
+            if (dialect.ReturnsFalse is not { } returnsFalse || givenBack.Any(value => !value.Equals("true", StringComparison.OrdinalIgnoreCase))) return null;
             var lines = new List<string> { asking };
             for (var line = header + 1; line <= closing; line++) lines.Add(source.Lines[line]);
-            lines.Add(CodeText.Indentation(source.Lines[closing]) + returnsFalse);
+            lines.Add(CodeText.Indentation(source.Lines[header]) + returnsFalse);
             return new LocalFix
             {
                 RuleId = id,

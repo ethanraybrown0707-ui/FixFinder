@@ -138,15 +138,17 @@ public static partial class CodeText
                 }
 
                 var close = delimiter switch { "/*" => "*/", "<#" => "#>", _ => delimiter };
-                var at = delimiter == "\"" ? QuoteEnd(line, i) : line.IndexOf(close, i, StringComparison.Ordinal);
+                var at = delimiter.Length == 1 ? QuoteEnd(line, i, delimiter[0])
+                    : syntax == Syntax.Python ? TripleQuoteEnd(line, i, close) : line.IndexOf(close, i, StringComparison.Ordinal);
                 var stop = at < 0 ? chars.Length : at + close.Length;
 
                 for (var k = i; k < stop; k++) chars[k] = ' ';
 
                 // The quotes of text carried over lines are left, as they are for text on one line.
-                if (at >= 0 && delimiter == "\"") chars[at] = '"';
+                if (at >= 0 && delimiter.Length == 1) chars[at] = delimiter[0];
 
-                if (at >= 0) open = null;
+                // Python carries text between single quotes to the next line only past a backslash at the line's end.
+                if (at >= 0 || delimiter.Length == 1 && syntax == Syntax.Python && !EndsInABackslashOfItsOwn(line)) open = null;
                 i = stop;
                 continue;
             }
@@ -273,8 +275,9 @@ public static partial class CodeText
 
                 for (var k = i + 1; k < Math.Min(j, chars.Length); k++) chars[k] = ' ';
 
-                // A backslash at the end of a line carries OCaml's and F#'s text on to the next.
-                if (c == '"' && syntax is Syntax.OCaml or Syntax.FSharp && QuoteEnd(line, i + 1) < 0 && line.EndsWith('\\')) open = "\"";
+                // A backslash at the end of a line carries Python's, OCaml's and F#'s text on to the next.
+                if ((c == '"' && syntax is Syntax.OCaml or Syntax.FSharp || syntax == Syntax.Python) && QuoteEnd(line, i + 1, c) < 0 && EndsInABackslashOfItsOwn(line))
+                    open = c.ToString();
 
                 i = Math.Min(j + 1, chars.Length);
                 continue;
@@ -286,14 +289,26 @@ public static partial class CodeText
         return new string(chars);
     }
 
-    /// <summary>Where the " that ends text begun before <paramref name="from"/> is - not one a backslash is before - or -1 when it is not on the line.</summary>
-    private static int QuoteEnd(string line, int from)
+    /// <summary>Where the quote that ends text begun before <paramref name="from"/> is - not one a backslash is before - or -1 when it is not on the line.</summary>
+    private static int QuoteEnd(string line, int from, char quote)
     {
         for (var at = from; at < line.Length; at += line[at] == '\\' ? 2 : 1)
-            if (line[at] == '"') return at;
+            if (line[at] == quote) return at;
 
         return -1;
     }
+
+    /// <summary>Where the three quotes that end Python's text are: past every quote with a backslash before it, as in \""".</summary>
+    private static int TripleQuoteEnd(string line, int from, string quotes)
+    {
+        for (var at = from; at < line.Length; at += line[at] == '\\' ? 2 : 1)
+            if (string.CompareOrdinal(line, at, quotes, 0, quotes.Length) == 0) return at;
+
+        return -1;
+    }
+
+    /// <summary>Whether a line ends in a backslash that is not itself written after one: \ and not \\.</summary>
+    private static bool EndsInABackslashOfItsOwn(string line) => (line.Length - line.AsSpan().TrimEnd('\\').Length) % 2 == 1;
 
     /// <summary>
     /// Where the closing quote of an OCaml character starting at <paramref name="start"/> is - 'a', '\n', '\'', '\065',

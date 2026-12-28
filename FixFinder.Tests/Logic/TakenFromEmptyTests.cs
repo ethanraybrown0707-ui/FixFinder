@@ -61,6 +61,27 @@ public class TakenFromEmptyTests : IDisposable
     }
 
     /// <summary>
+    /// A loop that is the last thing its function does, which nothing needed to follow while it went round for ever: one that
+    /// gives back true is given its false. What one that gives back an item gives when there is none is its writer's to
+    /// choose, so it is found and no change is offered.
+    /// </summary>
+    [Theory]
+    [InlineData("find.py", "def has(queue, wanted):\n    while True:\n        item = queue.pop()\n        if item == wanted:\n            return True\n",
+        "    while queue:\n        item = queue.pop()\n        if item == wanted:\n            return True\n    return False")]
+    [InlineData("find.js", "function has(queue, wanted) {\n  while (true) {\n    const item = queue.shift();\n    if (item === wanted) return true;\n  }\n}\n",
+        "  while (queue.length > 0) {\n    const item = queue.shift();\n    if (item === wanted) return true;\n  }\n  return false;")]
+    [InlineData("find.rs", "fn has(mut queue: Vec<i32>, wanted: i32) -> bool {\n    loop {\n        let item = queue.pop().unwrap();\n        if item == wanted { return true; }\n    }\n}\n",
+        "    while !queue.is_empty() {\n        let item = queue.pop().unwrap();\n        if item == wanted { return true; }\n    }\n    false")]
+    [InlineData("find.py", "def found(queue, wanted):\n    while True:\n        item = queue.pop()\n        if item == wanted:\n            return item\n", null)]
+    [InlineData("find.js", "function found(queue, wanted) {\n  while (true) {\n    const item = queue.shift();\n    if (item === wanted) {\n      return item;\n    }\n  }\n}\n", null)]
+    public void WhatAFunctionGivesBackWhenItsQueueRunsOutIsItsWritersToChoose(string fileName, string code, string? changed)
+    {
+        var found = Assert.Single(LogicPatterns.All.Where(pattern => pattern.Id.EndsWith("-taken-from-empty", StringComparison.Ordinal)).SelectMany(pattern => pattern.Find(Program(fileName, code))));
+
+        Assert.Equal(changed, found.Fix is { } fix ? string.Join('\n', fix.NewLines) : null);
+    }
+
+    /// <summary>
     /// The searches asking; an endless loop asking inside; poll's null and shift's undefined asked about; players taking
     /// turns, each put back; and a queue waited on until a last item says to stop.
     /// </summary>

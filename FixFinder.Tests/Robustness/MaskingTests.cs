@@ -63,6 +63,17 @@ public class MaskingTests
         return string.Join("\n", lines);
     }
 
+    /// <summary>Python's text carried on past a \ at a line's end, and three quotes written in one with a \ before them, end where Python ends them.</summary>
+    [Theory]
+    [InlineData("said = 'one \\\ntwo'; left = 1", "said = '     \n   '; left = 1")]
+    [InlineData("said = r\"a\\\nb\\\nc\", 2", "said = r\"  \n  \n \", 2")]
+    [InlineData("said = 'a\\\\'\nleft = 1", "said = '   '\nleft = 1")]
+    [InlineData("said = 'never ended\nleft = 1", "said = '           \nleft = 1")]
+    [InlineData("said = \"\"\"a \\\"\"\" b\nc\"\"\"; left = 1", "said =            \n    ; left = 1")]
+    [InlineData("said = \'\'\'a\\\\\'\'\'; left = 1", "said =          ; left = 1")]
+    public void PythonsTextEndsWherePythonEndsIt(string code, string expected) =>
+        Assert.Equal(expected, string.Join('\n', CodeText.MaskAll(code.Split('\n'), Syntax.Python)));
+
     private static void AssertMaskingKeepsTheCode(string code)
     {
         var lines = code.ReplaceLineEndings("\n").Split('\n');
