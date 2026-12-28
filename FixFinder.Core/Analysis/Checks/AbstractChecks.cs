@@ -75,7 +75,7 @@ public static partial class AbstractChecks
                 Escaping = Scopes.Escaping(function),
                 Locals = locals,
                 Constants = constants,
-                DeclaredTypes = DeclaredTypes(function),
+                DeclaredTypes = program.Language == SourceLanguage.Php ? WhileAsGiven(DeclaredTypes(function), function) : DeclaredTypes(function),
                 OwnTypes = ownTypes,
                 References = References.Of(function, program.Language),
                 CallReturns = call => targets.Resolve(call, function, locals) is { } target
@@ -532,7 +532,7 @@ public static partial class AbstractChecks
                 value = evaluator.GivenBack(evaluator.Evaluate(returned, state));
                 returnLines.Add(returned.Span.Line);
             }
-            else if (evaluator.Language is SourceLanguage.Python or SourceLanguage.PowerShell && !MayNotReturn(block.Instructions.LastOrDefault()))
+            else if (evaluator.Language is SourceLanguage.Python or SourceLanguage.PowerShell or SourceLanguage.Php && !MayNotReturn(block.Instructions.LastOrDefault()))
             {
                 value = AbstractValue.Null;
                 returnsWithoutAValue = true;
@@ -620,7 +620,15 @@ public static partial class AbstractChecks
         return held.Select(expression => Within(expression, at)).FirstOrDefault(found => found is not null);
     }
 
-    /// <summary>Each variable's declared type, where it is declared once with one type.</summary>
+    /// <summary>The types of the parameters a function never gives another value: PHP holds a parameter to its type only as the function is called.</summary>
+    private static Dictionary<string, IrType> WhileAsGiven(Dictionary<string, IrType> declared, IrFunction function)
+    {
+        foreach (var given in IrWalk.Statements(function.Body).SelectMany(statement => IrWalk.GivenBy(statement)
+                     .Concat(IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<AssignValue>().Select(assigned => (assigned.Target as Name)?.Identifier ?? ""))))
+            declared.Remove(given);
+        return declared;
+    }
+
     /// <summary>The type each name of a function is declared with, when it is declared with only one.</summary>
     internal static Dictionary<string, IrType> DeclaredTypes(IrFunction function) =>
         function.Parameters.Select(p => (p.Name, p.Type))
@@ -639,7 +647,7 @@ public static partial class AbstractChecks
             var parameter = function.Parameters[i];
             var value = i == 0 && function.Owner is not null && !function.IsStatic && evaluator.Language == SourceLanguage.Python
                 ? AbstractValue.Of(ValueKind.Object)
-                : parameter.Type.IsUnknown ? AbstractValue.Unknown : evaluator.FromType(parameter.Type);
+                : parameter.Type.IsUnknown && evaluator.Language != SourceLanguage.Php ? AbstractValue.Unknown : evaluator.FromType(parameter.Type);
 
             if (parameter.Default is Literal { Kind: LiteralKind.Null }) value = value.Join(AbstractValue.Null);
             state = evaluator.Store(state, parameter.Name, value);
@@ -740,7 +748,16 @@ public static partial class AbstractChecks
                     before.TryAdd(instruction.Span, state);
                     if (instruction switch { AssignInstruction assign => assign.Value, EvaluateInstruction evaluate => evaluate.Value, _ => null } is { } value)
                         RecordTestsWrittenAsValues(value, state);
-                    foreach (var expression in ExpressionsOf(instruction)) Inspect(expression, state);
+                    if (IsPhp && instruction is AssignInstruction { Target: not Name and var place } given)
+                    {
+                        CheckPhpWrite(place, state, given.Value is Binary { Left: var addedTo } && IrText.Of(addedTo) == IrText.Of(place) ? null : PhpNull.Assign);
+                        Inspect(given.Value, state);
+                    }
+                    else
+                    {
+                        foreach (var expression in ExpressionsOf(instruction)) Inspect(expression, state);
+                    }
+
                     if (IsPowerShell && instruction is AssignInstruction { Target: not Name and var written }) CheckPowerShellWrite(written, state);
                     state = evaluator.Apply(state, instruction);
                     _at = (block.Id, _at.Instruction + 1);
@@ -878,6 +895,12 @@ public static partial class AbstractChecks
 
                     return;
 
+                case AssignValue { Target: not Name } stored when IsPhp:
+                    if (stored.Value is Opaque { What: PhpForms.SetByTheCall }) return;
+                    CheckPhpWrite(stored.Target, state, stored.Value is Binary ? null : PhpNull.Assign);
+                    Inspect(stored.Value, state);
+                    return;
+
                 case Cast { Type.Name: var into, Value: Literal { Kind: LiteralKind.Text, Value: string text } } converted when IsPowerShell:
                     CheckTextMadeANumber(converted, into, text);
                     break;
@@ -886,6 +909,14 @@ public static partial class AbstractChecks
                     CheckDivision(binary, state);
                     CheckOverflow(binary, state);
                     CheckOperandTypes(binary, state);
+                    break;
+
+                case Member { Target: not Literal and var holder } when IsPhp:
+                    CheckPhpNull(holder, expression, state, asCallee);
+                    break;
+
+                case ElementAccess { Target: var array } when IsPhp:
+                    CheckPhpNull(array, expression, state, isCalled: false);
                     break;
 
                 // C and C++ read through a pointer with * and ->, which the code itself shows better than a member name can.
@@ -1301,6 +1332,7 @@ public static partial class AbstractChecks
                 {
                     CheckContract(call, target, bound);
                     if (IsPython) CheckArgumentHints(call, target, bound);
+                    if (IsPhp && !target.Overridable && !LeavesOutWhatIsNeeded(call, target)) CheckPhpTypes(call, target, bound);
                 }
             }
 
@@ -1324,6 +1356,7 @@ public static partial class AbstractChecks
             }
 
             if (IsPowerShell) CheckArrayKeepsItsSize(call, state);
+            if (IsPhp) CheckPhpGivenNothing(call, state);
             if (!IsPython)
             {
                 CheckParse(call);
@@ -1503,7 +1536,7 @@ public static partial class AbstractChecks
                 }
 
                 Report("analysis-contract-broken", call.Span,
-                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it {(IsRust ? "panics" : $"{(IsPowerShell ? "throws" : "raises")} {Failures.Thrown(evaluator.Language, precondition.Raises)}")} ({Places.Line(precondition.Span, call.Span)})",
+                    $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} it {(IsRust ? "panics" : $"{(IsPowerShell || IsPhp ? "throws" : "raises")} {Failures.Thrown(evaluator.Language, precondition.Raises)}")} ({Places.Line(precondition.Span, call.Span)})",
                     Severity.Error, Confidence.Certain, raises: [IsRust ? RustForms.Panic : precondition.Raises]);
                 return;
             }
@@ -1528,6 +1561,7 @@ public static partial class AbstractChecks
 
         private void CheckReturnHint(Expr returned, AbstractState state)
         {
+            if (IsPhp) CheckPhpReturn(returned, state);
             var hint = graph.Function.ReturnType;
             if (!IsPython || hint.IsUnknown || Clashes(evaluator.Evaluate(returned, state), hint) is not { } what) return;
 
@@ -1577,7 +1611,9 @@ public static partial class AbstractChecks
             var source = more.Items is Name { Identifier: var held } && MadeNames.IsMade(held) ? null : more.Items;
             var shown = source is null ? "what the loop goes through" : $"`{Quote(source)}`";
 
-            if (items.IsNull && !Failures.NothingCanBeWalked(evaluator.Language))
+            if (items.IsNull && IsPhp)
+                Report("analysis-null-used", more.Span, $"{shown} is null here, so {PhpNull.Walking.Does(shown)}", Severity.Warning, Confidence.Certain);
+            else if (items.IsNull && !Failures.NothingCanBeWalked(evaluator.Language))
                 Report("analysis-null-used", more.Span, $"{shown} is {Failures.Nothing(evaluator.Language)} here, so the loop cannot go through it",
                     Severity.Error, Confidence.Certain);
             else if (IsPython && items.IsOnly(ValueKind.Integer | ValueKind.Real | ValueKind.Boolean))
@@ -1784,7 +1820,10 @@ public static partial class AbstractChecks
                 if (!canBeTrue && OnlyThrows(guarded) || canBeTrue && branch.TestsACase) continue;
 
                 var because = (_promisesBehind.GetValueOrDefault(span) ?? TestHeldSaid(branch.Condition)) is { } reason ? $": {reason}" : "";
-                if (!canBeTrue)
+                if (!canBeTrue && SwitchedOn(branch) is { } given)
+                    Report("analysis-never-true", span, $"{given} is never `{text}` here, so this case is never chosen",
+                        Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                else if (!canBeTrue)
                     Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs{because}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic);
                 else
@@ -1808,6 +1847,14 @@ public static partial class AbstractChecks
                         Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
             }
         }
+
+        /// <summary>
+        /// What a switch compares with the case a branch tests - its variable, or what it is given - or null for any other test. A
+        /// case is written as its value alone, and the case above can still run into it.
+        /// </summary>
+        private string? SwitchedOn(Branch branch) => branch is { TestsACase: true, Condition: Binary { Operator: BinaryOperator.Equal } asked } && asked.Span == asked.Right.Span
+            ? asked.Left is Name subject && source.Of(subject.Span) is { Length: > 0 } written && IrText.AsWritten(subject) == written ? $"`{written}`" : "What the switch is given"
+            : null;
 
         /// <summary>
         /// What a variable tested holds, when the one statement in the function that sets it sets it to a test of its own -

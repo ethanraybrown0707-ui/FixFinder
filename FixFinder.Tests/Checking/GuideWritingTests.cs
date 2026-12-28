@@ -30,6 +30,7 @@ public class GuideWritingTests
         ["Ruby patterns"] = RubyPatternGuides.All,
         ["PHP"] = PhpGuides.All,
         ["PHP patterns"] = PhpPatternGuides.All,
+        ["PHP's analyses"] = PhpAnalysisGuides.All,
         ["Lua"] = LuaGuides.All,
         ["Lua patterns"] = LuaPatternGuides.All,
         ["Perl"] = PerlGuides.All,

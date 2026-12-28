@@ -134,8 +134,9 @@ public static partial class FindingFactory
             // Node.js 24 of a missing value asked for a part of itself, or given one.
             ("TypeError", var said, ".js" or ".mjs" or ".cjs" or ".jsx" or ".ts" or ".mts" or ".cts") when ReadOfNothing().IsMatch(said) => "analysis-null-used",
 
-            // The errors Windows PowerShell 5.1 prints for what the analyses find.
+            // The errors Windows PowerShell 5.1 prints for what the analyses find, and those PHP 8.4 gives.
             (_, var said, ".ps1" or ".psm1") => PowerShellFamily(said),
+            (var type, var said, ".php") => PhpFamily(type ?? "", said),
 
             // The panics rustc 1.98.1's programs were seen to stop with. A position past the end is found by a check of its own too.
             ("panic", "attempt to divide by zero" or "attempt to calculate the remainder with a divisor of zero", ".rs") => "analysis-division-by-zero",
@@ -183,6 +184,7 @@ public static partial class FindingFactory
         ("analysis-loop-never-ends", ".py" or ".pyw") => "logic-python-loop-never-advances",
         (_, ".ps1" or ".psm1") => PowerShellPatternFor.GetValueOrDefault(checkId),
         (_, ".rs") => RustPatternFor.GetValueOrDefault(checkId),
+        (_, ".php") => PhpPatternFor.GetValueOrDefault(checkId),
         ("analysis-loop-never-ends", ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".cs" or ".js" or ".mjs" or ".cjs") => "logic-loop-never-advances",
         _ => null,
     };
@@ -199,6 +201,21 @@ public static partial class FindingFactory
         ["analysis-count-out-of-step"] = "logic-powershell-count-out-of-step",
         ["analysis-never-true"] = "logic-powershell-comparisons-of-one-number",
         ["analysis-always-true"] = "logic-powershell-comparisons-of-one-number",
+    };
+
+    /// <summary>The pattern check that finds in a PHP program what an analysis also does, on the same line.</summary>
+    private static readonly IReadOnlyDictionary<string, string> PhpPatternFor = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["analysis-loop-never-ends"] = "logic-php-loop-never-advances",
+        ["analysis-loop-can-get-stuck"] = "logic-php-halving-never-stops",
+        ["analysis-recursion-never-ends"] = "logic-php-recursion-never-stops",
+        ["analysis-overwritten-before-read"] = "logic-php-overwritten-before-read",
+        ["analysis-parameter-ignored"] = "logic-php-parameter-ignored",
+        ["analysis-flag-never-set"] = "logic-php-flag-never-set",
+        ["analysis-count-out-of-step"] = "logic-php-count-out-of-step",
+        ["analysis-total-replaced-each-time"] = "logic-php-plus-equals-reversed",
+        ["analysis-never-true"] = "logic-php-comparisons-of-one-number",
+        ["analysis-always-true"] = "logic-php-comparisons-of-one-number",
     };
 
     /// <summary>
@@ -254,6 +271,35 @@ public static partial class FindingFactory
         ("Cannot write to a closed TextWriter.", "analysis-used-after-close"),
         ("The script failed due to call depth overflow.", "logic-powershell-recursion-never-stops"),
     ];
+
+    /// <summary>
+    /// The analysis that finds what a PHP error or warning says went wrong: by its class, and by its message where the class alone
+    /// means more than one mistake. Each message is one PHP 8.4.29 was seen to give; before 8.3 it wrote "on value of type null".
+    /// </summary>
+    public static string? PhpFamily(string type, string said) => type switch
+    {
+        "DivisionByZeroError" => "analysis-division-by-zero",
+        "Error" when PhpUsedNull().IsMatch(said) => "analysis-null-used",
+        "Warning" when PhpWarnedOfNull().IsMatch(said) => "analysis-null-used",
+        "TypeError" when said == "count(): Argument #1 ($value) must be of type Countable|array, null given" => "analysis-null-used",
+        "TypeError" when PhpWrongType().IsMatch(said) => "analysis-type-mismatch",
+        "TypeError" when said.EndsWith("(): supplied resource is not a valid stream resource", StringComparison.Ordinal) => "analysis-used-after-close",
+        "ValueError" when PhpGivenNothing().IsMatch(said) => "analysis-empty-collection",
+        "ArgumentCountError" => "analysis-wrong-arguments",
+        _ => null,
+    };
+
+    [GeneratedRegex(@"^(?:Call to a member function \S+\(\)|Attempt to (?:assign|modify|increment/decrement) property "".*"") on null$")]
+    private static partial Regex PhpUsedNull();
+
+    [GeneratedRegex(@"^(?:Attempt to read property "".*"" on null|Trying to access array offset on (?:value of type )?null|foreach\(\) argument must be of type array\|object, null given)$")]
+    private static partial Regex PhpWarnedOfNull();
+
+    [GeneratedRegex(@"^(?:\w|[\\:{}])+\(\): (?:Argument #\d+ \(\$\w+\)|Return value) must be of type .+, .+ (?:given|returned)")]
+    private static partial Regex PhpWrongType();
+
+    [GeneratedRegex(@"^(?:(?:max|min)\(\): Argument #1 \(\$value\) must contain at least one element|array_rand\(\): Argument #1 \(\$array\) must not be empty)$")]
+    private static partial Regex PhpGivenNothing();
 
     private static readonly Dictionary<string, string> CrashExplainedBy = new(StringComparer.Ordinal)
     {

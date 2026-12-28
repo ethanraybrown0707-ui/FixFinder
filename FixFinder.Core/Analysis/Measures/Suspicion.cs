@@ -96,7 +96,7 @@ public static class Suspicion
                                    "analysis-below-zero"]),
         ("circular dependency", 10, ["analysis-circular-import"]),
         ("copy-paste candidate", 10, ["-copied-line"]),
-        (SecuritySignal, 40, ["analysis-code-injection", "analysis-command-injection", "analysis-sql-injection"]),
+        (SecuritySignal, 40, ["analysis-code-injection", "analysis-command-injection", "analysis-sql-injection", "analysis-page-injection"]),
         (DataCorruptionSignal, 40, ["analysis-data-race", "analysis-lost-update", "analysis-use-after-free", "analysis-double-free", "analysis-dangling-pointer"]),
     ];
 

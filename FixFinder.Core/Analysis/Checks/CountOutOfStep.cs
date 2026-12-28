@@ -13,7 +13,7 @@ namespace FixFinder.Core.Analysis.Checks;
 /// <remarks>
 /// A list is changed by a call that adds an item - append, add, push, push_back, Add, Enqueue, offer, insert - or takes
 /// one out - pop, remove, RemoveAt, Dequeue, poll, pop_back, shift - or, in Go, by giving it append's result or a slice of
-/// itself; a number by adding or taking 1. The two are kept together when one method adds an item and 1, or takes one out
+/// itself, and in PHP by <c>$items[] =</c>, array_push and array_unshift, array_pop and array_shift; a number by adding or taking 1. The two are kept together when one method adds an item and 1, or takes one out
 /// and 1. The number's name has to say it counts - size, count, length, len, num, top, or n - so a running total of pushes
 /// is not taken for one, and the two changes have to be made side by side, in one block, so that neither is made without the
 /// other. A method that calls another of the class's methods, which may keep the rule for it, a method
@@ -155,6 +155,11 @@ internal static partial class CountOutOfStep
         (null, Binary { Operator: BinaryOperator.Subtract, Left: var left, Right: Literal { Value: 1L or 1 } }) when fieldOf(left) == field => Kind.CountedDown,
         (null, Binary { Operator: BinaryOperator.Add, Left: var left, Right: CollectionLiteral }) when fieldOf(left) == field => Kind.Added,
         (null, Slice { Target: var sliced }) when fieldOf(sliced) == field => Kind.TakenOut,
+
+        // PHP's $this->items[] = $item, array_push($this->items, $item) and array_unshift, and its array_pop and array_shift.
+        (null, Opaque { What: PhpForms.OneMore, Parts: [var grown, _] }) when fieldOf(grown) == field => Kind.Added,
+        (null, Opaque { What: PhpForms.Reordered, Parts: [Opaque { What: PhpForms.OneMore, Parts: [var grown, _] }] }) when fieldOf(grown) == field => Kind.Added,
+        (null, Opaque { What: PhpForms.OneFewer, Parts: [var lessened] }) when fieldOf(lessened) == field => Kind.TakenOut,
         _ => Kind.GivenAnotherValue,
     };
 

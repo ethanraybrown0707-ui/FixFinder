@@ -56,6 +56,7 @@ internal static class ParameterChangeLost
                 : $"to change the caller's variable, have `{owner}` take `{typeName} &{shown}`, so `{shown}` is the caller's variable",
             SourceLanguage.CSharp => $"to change the caller's variable, give the new value back with return and assign it there, or make the parameter `ref`",
             SourceLanguage.Go => $"to change the caller's variable, give the new value back with return and assign it there, or take a pointer",
+            SourceLanguage.Php => $"to change the caller's variable, give the new value back with return and assign it there, or have `{owner}` take `&{shown}`, which is the caller's variable",
             _ => "to change the caller's variable, give the new value back with return and assign it there",
         };
     }

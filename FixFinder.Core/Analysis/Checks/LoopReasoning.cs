@@ -37,6 +37,10 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
         "println", "WriteLine", "Write", "printf", "puts", "size", "length", "get", "charAt", "floor", "Floor", "trunc", "Truncate",
     };
 
+    /// <summary>Whether a call leaves the loop's variables, and the collections they measure, as they are: one listed, or one of PHP's own functions that runs nothing of the program's.</summary>
+    private bool IsHarmless(Call call) =>
+        call.CalleeName is { } name && HarmlessCalls.Contains(name) || language == SourceLanguage.Php && Abstract.Evaluator.KeepsToItself(call);
+
     private readonly ConstraintSolver _solver = new();
 
     private bool IsPython => language == SourceLanguage.Python;
@@ -265,8 +269,8 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
 
     private enum Rounding { Down, ToNearest }
 
-    /// <summary>Whether <c>/</c> gives a whole number for two whole numbers: 7 / 2 is 3.5 in Python, JavaScript and PowerShell.</summary>
-    private bool DividesWholeNumbers => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell);
+    /// <summary>Whether <c>/</c> gives a whole number for two whole numbers: 7 / 2 is 3.5 in Python, JavaScript, PowerShell and PHP.</summary>
+    private bool DividesWholeNumbers => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php);
 
     /// <summary>The whole number above 0 a division is by, written out - 2, or 2.0 - or null.</summary>
     private static long? DividedBy(Expr expression) => expression switch
@@ -281,6 +285,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
     {
         Call { Callee: Member { Target: Name { Identifier: "Math" or "math" }, MemberName: "floor" or "Floor" or "trunc" or "Truncate" }, Arguments: [{ Value: var inner }] } => (inner, Rounding.Down),
         Call { Callee: Name { Identifier: "int" }, Arguments: [{ Value: var inner }] } when IsPython => (inner, Rounding.Down),
+        Call { Callee: Name { Identifier: "\\floor" }, Arguments: [{ Value: var inner }] } => (inner, Rounding.Down),
         Binary { Operator: BinaryOperator.BitOr, Left: var inner, Right: Literal { Kind: LiteralKind.Integer, Value: 0L } } when language == SourceLanguage.JavaScript => (inner, Rounding.Down),
         Cast { Type.Name: "int" or "long" or "uint" or "ulong", Value: var inner } => (inner, IsPowerShell ? Rounding.ToNearest : Rounding.Down),
         _ => null,
@@ -453,6 +458,9 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
     {
         if (IrWalk.Statements(loop.Body).Any(s => s is Break or Continue or Return or Throw)) return;
 
+        // An array of PHP's has whatever keys it was given, and one that is not there gives null.
+        if (language == SourceLanguage.Php) return;
+
         foreach (var statement in loop.Body)
         {
             if (statement is If or While or For or ForEach or Switch or Try) continue;
@@ -548,14 +556,13 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
     }
 
     /// <summary>Whether anything in the loop could change how long the collection is: a new value, a method that adds or removes, or handing it to code that might.</summary>
-    private static bool Changed(IReadOnlyList<Stmt> body, string collection) =>
+    private bool Changed(IReadOnlyList<Stmt> body, string collection) =>
         Assigned(body, collection) ||
         IrWalk.Statements(body).SelectMany(IrWalk.Expressions).SelectMany(Effects.CallsIn).Any(call =>
         {
             var changesIt = call.Callee is Member { Target: Name { Identifier: var receiver }, MemberName: var method } && receiver == collection &&
                             (Effects.Adding.Contains(method) || Effects.Removing.Contains(method));
-            var handsItOn = call.Arguments.Any(a => a.Value is Name { Identifier: var passed } && passed == collection) &&
-                            !(call.CalleeName is { } name && HarmlessCalls.Contains(name));
+            var handsItOn = call.Arguments.Any(a => a.Value is Name { Identifier: var passed } && passed == collection) && !IsHarmless(call);
             return changesIt || handsItOn;
         });
 
@@ -689,6 +696,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
         SourceLanguage.Python => $"len({IrText.AsWritten(access.Collection)})",
         SourceLanguage.Java => access.ByMethod ? $"{IrText.AsWritten(access.Collection)}.size()" : $"{IrText.AsWritten(access.Collection)}.length",
         SourceLanguage.PowerShell => $"{IrText.AsWritten(access.Collection)}.Count",
+        SourceLanguage.Php => $"count({IrText.AsWritten(access.Collection)})",
         SourceLanguage.Rust => $"{IrText.AsWritten(access.Collection)}.len()",
         _ => $"{IrText.AsWritten(access.Collection)}.Length",
     };
@@ -765,7 +773,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
 
         if (changed.Count == 0 || !conditionNames.Any(changed.Contains) || !conditionNames.All(n => own.Contains(n) || LengthsIn(loop.Condition).Contains(n))) return;
         if (IrWalk.Statements(loop.Body).Any(s => s is While or For or ForEach or Try or Switch)) return;
-        if (IrWalk.Statements(loop.Body).SelectMany(IrWalk.Expressions).SelectMany(Effects.CallsIn).Any(c => !HarmlessCalls.Contains(c.CalleeName ?? ""))) return;
+        if (IrWalk.Statements(loop.Body).SelectMany(IrWalk.Expressions).SelectMany(Effects.CallsIn).Any(call => !IsHarmless(call))) return;
         if (IrWalk.Statements(loop.Body).SelectMany(IrWalk.Expressions).Append(loop.Condition).Any(StoresWithin)) return;
 
         var quantities = new Quantities();

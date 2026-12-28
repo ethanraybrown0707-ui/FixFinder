@@ -32,7 +32,7 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue Evaluate(Expr expression, Path path)
     {
         Record(expression.Span);
-        if ((IsPowerShell ? PowerShellValue(expression, path) : IsRust ? RustValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
+        if ((IsPowerShell ? PowerShellValue(expression, path) : IsPhp ? PhpValue(expression, path) : IsRust ? RustValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
 
         return expression switch
         {
@@ -107,6 +107,12 @@ public sealed partial class SymbolicExecutor
 
         path.Store = path.Store.SetItem(name, value);
         path.Truths = path.Truths.Remove(name);
+        ForgetTypes(path, [name]);
+    }
+
+    private static void ForgetTypes(Path path, IReadOnlyCollection<string> changed)
+    {
+        if (!path.OfTypes.IsEmpty) path.OfTypes = path.OfTypes.RemoveRange(path.OfTypes.Keys.Where(tested => changed.Contains(tested.Variable)));
     }
 
     /// <summary>
@@ -115,8 +121,11 @@ public sealed partial class SymbolicExecutor
     /// </summary>
     private void Changed(Path path, string name, SymbolicValue value)
     {
+        // It is the same object still, and so of the same types.
+        var ofTypes = path.OfTypes;
         Set(path, name, value);
         foreach (var alias in path.Aliases.GetValueOrDefault(name) ?? []) Set(path, alias, value);
+        path.OfTypes = ofTypes;
     }
 
     /// <summary>After b = a: b leaves whatever collection it shared before and shares a's, with every name already sharing it.</summary>
@@ -151,6 +160,7 @@ public sealed partial class SymbolicExecutor
         foreach (var name in dropped) Unalias(path, name);
         path.Store = path.Store.RemoveRange(dropped);
         path.Truths = path.Truths.RemoveRange(dropped);
+        ForgetTypes(path, dropped);
         path.Reassigned = path.Reassigned.Union(dropped);
     }
 
@@ -159,12 +169,12 @@ public sealed partial class SymbolicExecutor
     /// may have been kept somewhere.
     /// </summary>
     private void ForgetOutside(Path path) =>
-        Drop(path, path.Store.Keys.Concat(path.Truths.Keys).Where(name => !IsOwn(name) || Addresses.Kept.Contains(name)).Distinct(StringComparer.Ordinal).ToList());
+        Drop(path, path.Store.Keys.Concat(path.Truths.Keys).Concat(path.OfTypes.Keys.Select(tested => tested.Variable)).Where(name => !IsOwn(name) || Addresses.Kept.Contains(name)).Distinct(StringComparer.Ordinal).ToList());
 
     /// <summary>A call or a write through a pointer has changed these variables, or may have.</summary>
     private void Forget(Path path, IEnumerable<string> changed)
     {
-        var known = changed.Where(name => path.Store.ContainsKey(name) || path.Truths.ContainsKey(name)).Distinct(StringComparer.Ordinal).ToList();
+        var known = changed.Where(name => path.Store.ContainsKey(name) || path.Truths.ContainsKey(name) || path.OfTypes.Keys.Any(tested => tested.Variable == name)).Distinct(StringComparer.Ordinal).ToList();
         if (known.Count > 0) Drop(path, known);
     }
 
@@ -225,6 +235,7 @@ public sealed partial class SymbolicExecutor
     /// <summary>A value of a declared type, with a fresh symbol for what is not known and the type's own limits.</summary>
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
     {
+        if (IsPhp) return PhpFromType(type, describes, origin, path, variable);
         if (OwnTypes.Contains(type.Name)) return SymUnknown.Value;
         if (IsPowerShell && type.Name is "Queue" or "Stack" or "LinkedList") return new SymSequence(CollectionKind.Set, Length(describes, SymbolOrigin.Length, path, variable));
 
@@ -362,7 +373,7 @@ public sealed partial class SymbolicExecutor
         Binary { Operator: BinaryOperator.And } both => Choose(both, both.Left, path) ? Truth(both.Right, path) : Condition.False,
         Binary { Operator: BinaryOperator.Or } either => Choose(either, either.Left, path) ? Condition.True : Truth(either.Right, path),
         Binary comparison when IsComparison(comparison.Operator) => Compare(comparison, path),
-        Opaque { What: "instanceof", Parts: [var instance, ..] } => OfAnInstance(expression, instance, path),
+        Opaque { What: "instanceof" or "is pattern", Parts: [var instance, ..] } typeTest => OfAnInstance(typeTest, instance, path),
         Call asked => Answer(asked, path),
         _ when VariableOf(expression) is { } name && !_volatile.Contains(name) && Evaluate(expression, path) is SymUnknown => Flag(name, path),
         Opaque asked when IsRust && !KeepsProofs && Evaluate(expression, path) is SymUnknown => Asked(asked, path),
@@ -388,10 +399,30 @@ public sealed partial class SymbolicExecutor
     }
 
     /// <summary>An instance of anything is not nothing.</summary>
-    private Condition OfAnInstance(Expr test, Expr instance, Path path)
+    private Condition OfAnInstance(Opaque test, Expr instance, Path path)
     {
         var answer = TruthOf(Evaluate(test, path), path);
-        return IsNothingHere(instance, path) ? Condition.False : answer;
+        if (IsNothingHere(instance, path)) return Condition.False;
+        if (answer is Known || test.AsksFor is not { } type) return answer;
+        return VariableOf(instance) is { } name && Read(name, path) is SymOther { What: var made } && made == type ? Condition.True : AnsweredBefore(test, instance, type, path) ?? answer;
+    }
+
+    /// <summary>
+    /// Whether a variable's value is of a type: one symbol for each type asked for, kept until the variable is given another
+    /// value, so that a path goes the same way at the same test each time. Null where the value is not kept from one test to the next.
+    /// </summary>
+    private Condition? AnsweredBefore(Expr test, Expr asked, string type, Path path)
+    {
+        if (KeepsProofs || VariableOf(asked) is not { } name || _volatile.Contains(name)) return null;
+
+        if (!path.OfTypes.TryGetValue((name, type), out var bit))
+        {
+            bit = _symbols.New($"`{Quote(test)}`", SymbolOrigin.Flag);
+            path.Constraints = path.Constraints.AddRange([Constraint.AtLeast(bit, 0), Constraint.AtMost(bit, 1)]);
+            path.OfTypes = path.OfTypes.SetItem((name, type), bit);
+        }
+
+        return Condition.Of(Constraint.AtLeast(bit, 1));
     }
 
     /// <summary>
@@ -416,6 +447,7 @@ public sealed partial class SymbolicExecutor
     private bool IsNothingHere(Expr expression, Path path) => expression switch
     {
         Name { SaidToBeThere: false } name => Read(name.Identifier, path) is SymNull,
+        Member when VariableOf(expression) is { } field => Read(field, path) is SymNull,
         Conditional { Test: Binary { Left: var start }, WhenFalse: Literal { Kind: LiteralKind.Null } } => IsNothingHere(start is AssignValue { Target: var held } ? held : start, path),
         _ => false,
     };
@@ -433,7 +465,7 @@ public sealed partial class SymbolicExecutor
         op is BinaryOperator.Equal or BinaryOperator.NotEqual or BinaryOperator.Less or BinaryOperator.LessOrEqual or BinaryOperator.Greater
             or BinaryOperator.GreaterOrEqual or BinaryOperator.Is or BinaryOperator.IsNot;
 
-    private Condition TruthOf(SymbolicValue value, Path path) => IsPowerShell ? PowerShellTruth(value, path) : TruthOf(value);
+    private Condition TruthOf(SymbolicValue value, Path path) => IsPowerShell ? PowerShellTruth(value, path) : IsPhp ? PhpTruth(value, path) : TruthOf(value);
 
     private static Condition TruthOf(SymbolicValue value) => value switch
     {
@@ -451,6 +483,7 @@ public sealed partial class SymbolicExecutor
     private Condition Compare(Binary comparison, Path path)
     {
         if (IsPowerShell) return PowerShellCompare(comparison, path);
+        if (IsPhp) return PhpCompare(comparison, path);
 
         var op = comparison.Operator;
 
@@ -704,6 +737,7 @@ public sealed partial class SymbolicExecutor
         }
 
         if (IsPowerShell) return PowerShellCall(call, path);
+        if (IsPhp) return PhpCall(call, path);
 
         if (IsPython && call.Callee is Name { Identifier: var function } && !path.Store.ContainsKey(function) && !IsOwn(function) && Builtins.Contains(function))
             return Builtin(function, call, path);
@@ -821,9 +855,9 @@ public sealed partial class SymbolicExecutor
             Changed(path, owner, new SymSequence(changed.Kind, LengthAfterOtherCode(changed, path)));
     }
 
-    /// <summary>How many items a collection has once other code has had it: any number, but an array of PowerShell's as many as before.</summary>
+    /// <summary>How many items a collection has once other code has had it: any number, but an array of PowerShell's or PHP's as many as before.</summary>
     private LinearTerm LengthAfterOtherCode(SymSequence given, Path path) =>
-        IsPowerShell && given.Kind == CollectionKind.Tuple ? given.Length : ApproximateLength(path);
+        (IsPowerShell || IsPhp) && given.Kind == CollectionKind.Tuple ? given.Length : ApproximateLength(path);
 
     private SymbolicValue Builtin(string function, Call call, Path path)
     {
@@ -1361,16 +1395,16 @@ public sealed partial class SymbolicExecutor
 
     private void Assign(Expr target, SymbolicValue value, Path path, Expr? source)
     {
-        if (IsPowerShell && PowerShellAssign(target, path)) return;
+        if (IsPowerShell && PowerShellAssign(target, path) || IsPhp && PhpAssign(target, value, path)) return;
 
         switch (target)
         {
             case Name name:
-                if (!IsPython && value is SymUnknown && _declared.TryGetValue(name.Identifier, out var type))
+                if (!IsPython && !IsPhp && value is SymUnknown && _declared.TryGetValue(name.Identifier, out var type))
                     value = FromType(type, source is null ? Named(name.Identifier) : Subject(source), SymbolOrigin.Outside, path);
 
                 // A whole number kept in a double is a fraction from then on, and dividing by a fraction that is 0 does not fail.
-                if (!IsPython && value is SymNumber { Whole: true } whole && _declared.TryGetValue(name.Identifier, out var holding) && holding.IsFloatingPoint)
+                if (!IsPython && !IsPhp && value is SymNumber { Whole: true } whole && _declared.TryGetValue(name.Identifier, out var holding) && holding.IsFloatingPoint)
                     value = whole with { Whole = false };
 
                 // items += more extends a Python list in place, where items = items + more makes a new one - and once

@@ -11,7 +11,7 @@ namespace FixFinder.Tests;
 /// </summary>
 /// <remarks>
 /// Python, Java, C# and Go are read by their own compilers' parsers, which have met every kind of broken program there
-/// is. JavaScript, C and C++ are read by parsers written here, and those have only met the programs somebody thought to
+/// is. JavaScript, C, C++, Rust and PHP are read by parsers written here, and those have only met the programs somebody thought to
 /// try - one of them has already hung on a class member it did not expect. Students hand in code that is half written,
 /// mid-edit or pasted wrong, so these have to survive anything.
 /// <para>
@@ -126,6 +126,44 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
             std::cout << biggest(v) << f(4) << std::endl;
             return 0;
         }
+        """,
+    ];
+
+    private static readonly string[] Php =
+    [
+        """
+        <?php
+        namespace Shop;
+        use InvalidArgumentException;
+        final class Till implements \Countable
+        {
+            private array $items = [];
+            public function __construct(private readonly string $name = "till") {}
+            public function add(string $item, int $price): static { $this->items[$item] = ($this->items[$item] ?? 0) + $price; return $this; }
+            public function count(): int { return count($this->items); }
+            public function mean(): float { return array_sum($this->items) / count($this->items); }
+        }
+        function best(?array $marks, int ...$more): ?int
+        {
+            if (!$marks) { throw new InvalidArgumentException("no {$more[0]} marks"); }
+            foreach ($marks as $at => $mark) { if ($mark > max($marks)) { unset($marks[$at]); } }
+            return match (true) { count($marks) > 1 => $marks[0], default => null };
+        }
+        echo (new Till())->add("tea", 2)->mean(), best([1, 2]);
+        """,
+        """
+        <html><body>
+        <?php if (isset($_GET['name'])): ?>
+            <p>Hello <?= htmlspecialchars($_GET['name']) ?></p>
+        <?php else: $text = <<<END
+            Nobody, $name and {$rows[0]['x']}
+            END; echo $text; endif;
+        $rows = array_map(fn ($row) => [...$row, 'x' => 1], [[1], [2]]);
+        ['a' => $a, 'b' => [$b, ]] = $rows;
+        for ($i = 0, $n = count($rows); $i < $n; $i++) { switch ($i % 2) { case 0: continue 2; default: break; } }
+        $file = fopen("a.txt", "r"); while (($line = fgets($file)) !== false) { $a .= trim($line); } fclose($file);
+        ?>
+        </body></html>
         """,
     ];
 
@@ -337,6 +375,12 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
     public async Task TheRustReaderSurvivesAnythingItIsGiven()
     {
         Report(await AttackAsync(Rust, ".rs", files => RustFrontend.ReadAsync(files), seed: 2015));
+    }
+
+    [Fact]
+    public async Task ThePhpReaderSurvivesAnythingItIsGiven()
+    {
+        Report(await AttackAsync(Php, ".php", files => PhpFrontend.ReadAsync(files), seed: 1995));
     }
 
     [Fact]

@@ -185,6 +185,7 @@ internal static class EndlessRecursion
         SourceLanguage.JavaScript => "Node.js stops it with RangeError: Maximum call stack size exceeded",
         SourceLanguage.Go => "Go stops it with fatal error: stack overflow",
         SourceLanguage.Rust => "Rust ends the whole program, saying that the thread \"has overflowed its stack\"",
+        SourceLanguage.Php => "PHP stops it with the fatal error \"Allowed memory size of ... bytes exhausted\", or as the computer's own memory runs out where no limit is set",
         SourceLanguage.PowerShell => "PowerShell stops it with the error \"The script failed due to call depth overflow.\"",
         _ => null,
     };

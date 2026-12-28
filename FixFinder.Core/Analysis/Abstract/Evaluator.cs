@@ -128,7 +128,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     private bool IsPython => language == SourceLanguage.Python;
 
     public AbstractValue Evaluate(Expr expression, AbstractState state) =>
-        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
+        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : IsPhp ? PhpValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
 
     private AbstractValue EvaluateAsShared(Expr expression, AbstractState state) => expression switch
     {
@@ -529,6 +529,8 @@ public sealed partial class Evaluator(SourceLanguage language)
 
     public AbstractValue FromType(IrType type)
     {
+        if (IsPhp) return PhpFromType(type);
+
         var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : type.Name switch
         {
             "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.PowerShell or SourceLanguage.Rust =>
@@ -616,7 +618,8 @@ public sealed partial class Evaluator(SourceLanguage language)
         switch (target)
         {
             case Name name:
-                if (!IsPython && DeclaredTypes.TryGetValue(name.Identifier, out var declared))
+                // PHP holds a parameter to its type as the function is called, and to none after that.
+                if (!IsPython && !IsPhp && DeclaredTypes.TryGetValue(name.Identifier, out var declared))
                     value = value.IsUnknown ? FromType(declared) : AsDeclared(value, declared);
 
                 // int& alias = rows binds alias to rows, whose value it now has; and alias = rows after it changes nothing.
@@ -653,6 +656,9 @@ public sealed partial class Evaluator(SourceLanguage language)
 
             case Member field when FieldName(field) is { } named:
                 return Rebind(state, named, value);
+
+            case ElementAccess place when IsPhp:
+                return PhpItemGiven(state, place);
 
             case ElementAccess { Target: Name owner, Key: var key } when state[owner.Identifier].IsOnly(ValueKind.Dictionary):
                 var dictionary = state[owner.Identifier];
@@ -716,7 +722,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     private bool WritesThroughPointer(Expr target) => target is ElementAccess || target is Member && FieldName(target) is null;
 
     private bool CallsOtherCode(Expr expression) =>
-        expression is Call { Callee: var callee } && !(IsPython && callee is Name { Identifier: var builtin } && Builtins.Contains(builtin))
+        expression is Call { Callee: var callee } called && !(IsPython && callee is Name { Identifier: var builtin } && Builtins.Contains(builtin)) && !(IsPhp && KeepsToItself(called))
         || expression is Opaque { What: "await" or "yield" }
         || IrWalk.Children(expression).Any(CallsOtherCode);
 
@@ -960,6 +966,10 @@ public sealed partial class Evaluator(SourceLanguage language)
             case MoreItems { NamesOf: { } walked } when holds:
                 return AssumeSomething(state, walked);
 
+            // is_array($x), is_null($x) and their kin.
+            case Opaque { What: PhpForms.IsOfKind, Parts: [var ofKind, Literal { Value: string kindAsked }] }:
+                return PhpKindTested(state, ofKind, kindAsked, holds);
+
             // An instance of anything is not nothing.
             case Opaque { What: "instanceof", Parts: [var instance, ..] } when holds:
                 return AssumeSomething(state, instance);
@@ -982,14 +992,14 @@ public sealed partial class Evaluator(SourceLanguage language)
                 when holds && IsPython && !state.Knows(asked) && Followed(shown) is { } shownName && Failures.RulesOutNothing(asked, arguments):
                 return Store(state, shownName, state[shownName].WithoutNull());
 
-            // if ($marks.Count) is whether there are any.
-            case Member { MemberName: "Count" or "Length" } size when IsPowerShell && LengthOf(size, state) is not null:
+            // if ($marks.Count), and PHP's if (count($marks)), is whether there are any.
+            case Member { MemberName: "Count" or "Length" } size when (IsPowerShell || IsPhp) && LengthOf(size, state) is not null:
                 return Compare(state, new Binary(size.Span, BinaryOperator.NotEqual, size, new Literal(size.Span, LiteralKind.Integer, 0L)), holds);
 
             case Name truthName:
                 return Store(state, truthName.Identifier, TruthOf(state[truthName.Identifier], holds));
 
-            case Opaque { What: "is pattern", Parts: [var matched] } when holds && Followed(matched) is { } matchedName:
+            case Opaque { What: "is pattern", Parts: [var matched, ..] } when holds && Followed(matched) is { } matchedName:
                 return Store(state, matchedName, state[matchedName].WithoutNull());
 
             case Call { Callee: Member { Target: Name { Identifier: "string" or "String" }, MemberName: var test },
@@ -1100,7 +1110,12 @@ public sealed partial class Evaluator(SourceLanguage language)
         if (value.IsNull) return false;
 
         // Nothing that was left out only by assumption is false, so a value whose every kind seen is true may still be false.
-        var seen = language == SourceLanguage.PowerShell ? PowerShellTruthOfWhatIsSeen(value) : TruthOfWhatIsSeen(value, emptyIsFalse);
+        var seen = language switch
+        {
+            SourceLanguage.PowerShell => PowerShellTruthOfWhatIsSeen(value),
+            SourceLanguage.Php => PhpTruthOfWhatIsSeen(value),
+            _ => TruthOfWhatIsSeen(value, emptyIsFalse),
+        };
         if (!value.NullnessKnown) return seen == false ? false : null;
         return seen;
     }
@@ -1123,6 +1138,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     private AbstractValue TruthOf(AbstractValue value, bool holds)
     {
         if (IsPowerShell) return PowerShellTruthOf(value, holds);
+        if (IsPhp) return PhpTruthOf(value, holds);
 
         if (!Failures.EmptyIsFalse(language))
         {
@@ -1210,7 +1226,7 @@ public sealed partial class Evaluator(SourceLanguage language)
 
     private AbstractState Compare(AbstractState state, Binary comparison, bool holds)
     {
-        if (IsPowerShell && PowerShellComparison(state, comparison, holds) is { } compared) return compared;
+        if ((IsPowerShell ? PowerShellComparison(state, comparison, holds) : IsPhp ? PhpComparison(state, comparison, holds) : null) is { } compared) return compared;
 
         var op = holds ? comparison.Operator : Opposite(comparison.Operator);
 

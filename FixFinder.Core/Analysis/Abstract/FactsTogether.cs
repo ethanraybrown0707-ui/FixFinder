@@ -331,6 +331,7 @@ public sealed class FactsTogether
         if (other is Literal { Kind: LiteralKind.Null })
         {
             if (!same) return Kept(way, at, Kinds.Something);
+            if (compare.AskedInPassing && (way[at].Kinds & Kinds.Nothing) == 0) return [way];
             return (way[at].Kinds & (Kinds.Nothing | Kinds.NothingUnseen)) == 0 ? [] : [way.With(at, new Fact(Kinds.Nothing))];
         }
 

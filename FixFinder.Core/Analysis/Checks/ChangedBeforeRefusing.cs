@@ -20,13 +20,13 @@ internal static class ChangedBeforeRefusing
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, string foundBy)
     {
-        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell)) yield break;
+        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php)) yield break;
 
         foreach (var type in program.Classes)
         {
             var fields = type.Fields.Where(f => !f.IsStatic).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
             var constructors = type.Methods.Where(m => m.IsConstructor).ToList();
-            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell
+            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php
                 ? fields
                 : constructors.SelectMany(constructor => SetBy(constructor, program.Language)).ToHashSet(StringComparer.Ordinal);
 

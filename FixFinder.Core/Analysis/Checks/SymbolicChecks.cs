@@ -36,7 +36,7 @@ public static class SymbolicChecks
             OwnTypes = evaluator.OwnTypes,
             Addresses = evaluator.Addresses,
             LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
-            Quoted = evaluator.Language is SourceLanguage.PowerShell or SourceLanguage.Rust
+            Quoted = evaluator.Language is SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust
                 ? expression => IrText.Kept(expression) ?? (source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression))
                 : null,
         }.Explore();
@@ -87,9 +87,11 @@ public static class SymbolicChecks
             if (!(outcome.Forced || outcome.FromInput || outcome.Unfollowed is not null) ||
                 found.Any(f => f.CheckId == check && f.Span.File == span.File && f.Span.Line == span.Line)) continue;
 
-            refined.Add(new AnalysisFinding(check, span, Message(check, span, outcome, evaluator.Language, source, graph.Function), Severity.Error,
+            var ofNull = evaluator.Language == SourceLanguage.Php && check == "analysis-null-used" ? PhpNull.At(graph.Function, span, outcome.Culprit) : null;
+            refined.Add(new AnalysisFinding(check, span, Message(check, span, outcome, evaluator.Language, source, graph.Function), ofNull is { Stops: false } ? Severity.Warning : Severity.Error,
                 outcome.Forced ? Confidence.Likely : Confidence.Possible, FindingKind.Runtime, FoundBy)
             {
+                Raises = ofNull?.Raises,
                 Witness = outcome.Witness is { Facts.Count: > 0 } witness ? witness.ToString() : null,
                 WitnessValues = outcome.Witness?.Values,
                 WitnessIsComplete = outcome.Witness is { Facts.Count: > 0, IsComplete: true },
@@ -160,7 +162,8 @@ public static class SymbolicChecks
         var culprit = outcome.Culprit is { } value ? Quote(value) : "the value";
         var none = Failures.Nothing(language, outcome.Nothing ?? NothingKind.NullOrUndefined);
 
-        var onNothing = $"`{whole}` fails with {OnNothing(language, whole, culprit, SetAt(function, span))}";
+        var onNothing = language == SourceLanguage.Php ? PhpNull.At(function, span, outcome.Culprit).Does($"`{whole}`") : $"`{whole}` fails with {OnNothing(language, whole, culprit, SetAt(function, span))}";
+        var onEmpty = language == SourceLanguage.Php ? Failures.GivenNothing(whole) : Failure(language, "empty");
         var onZero = Failures.DividingByZero(language, forWhatIsLeft: language == SourceLanguage.Rust && check == "analysis-division-by-zero" && TakesWhatIsLeft(function, span));
         var state = FailingState(check, none);
 
@@ -177,7 +180,7 @@ public static class SymbolicChecks
                         "analysis-null-used" => onNothing,
                         "analysis-division-by-zero" => $"`{whole}` fails with {onZero}",
                         Failures.BelowZero => $"it fails with {Failures.TakingBelowZero}",
-                        _ => $"`{whole}` fails with {Failure(language, "empty")}",
+                        _ => $"`{whole}` fails with {onEmpty}",
                     };
                     return $"`{culprit}` can be {state} here,{(besides.Length == 0 ? "" : $" when {besides},")} and then {fails}";
                 }
@@ -191,7 +194,7 @@ public static class SymbolicChecks
                 "analysis-index-out-of-range" => $"`{culprit}` is outside the list when {when}, so `{whole}` fails with {Failure(language, "index")}",
                 "analysis-null-used" => $"`{culprit}` is {none} when {when}, so {onNothing}",
                 Failures.BelowZero => $"`{culprit}` is below 0 when {when}, so it fails with {Failures.TakingBelowZero}",
-                _ => $"`{culprit}` is empty when {when}, so `{whole}` fails with {Failure(language, "empty")}",
+                _ => $"`{culprit}` is empty when {when}, so `{whole}` fails with {onEmpty}",
             };
             return unfollowed is { Count: > 0 } tested ? $"{failing} - Axiom cannot tell what {ListsOf(tested, Quote)} by then, so this may never happen" : failing;
         }
@@ -209,7 +212,7 @@ public static class SymbolicChecks
                 "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here{example} so `{whole}` fails with {Failure(language, "index")}",
                 "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here{example} so {onNothing}",
                 Failures.BelowZero => $"On one way through the code `{culprit}` is always below 0 here{example} so it fails with {Failures.TakingBelowZero}",
-                _ => $"On one way through the code `{culprit}` is always empty here{example} so `{whole}` fails with {Failure(language, "empty")}",
+                _ => $"On one way through the code `{culprit}` is always empty here{example} so `{whole}` fails with {onEmpty}",
             };
         }
 
@@ -219,7 +222,7 @@ public static class SymbolicChecks
             "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here, so `{whole}` fails with {Failure(language, "index")}",
             "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here, so {onNothing}",
             Failures.BelowZero => $"On one way through the code `{culprit}` is always below 0 here, so it fails with {Failures.TakingBelowZero}",
-            _ => $"On one way through the code `{culprit}` is always empty here, so `{whole}` fails with {Failure(language, "empty")}",
+            _ => $"On one way through the code `{culprit}` is always empty here, so `{whole}` fails with {onEmpty}",
         };
     }
 

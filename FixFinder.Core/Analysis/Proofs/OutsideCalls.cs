@@ -84,7 +84,7 @@ public static class OutsideCalls
 
     /// <summary>The functions named, most called first, each with how many times, and how many more there are.</summary>
     private static string Named(IReadOnlyList<(string Function, int Calls)> functions) =>
-        string.Join(", ", functions.Take(MostNamed).Select(called => $"{called.Function} ({called.Calls})")) +
+        string.Join(", ", functions.Take(MostNamed).Select(called => $"{IrText.AsWritten(called.Function).TrimStart('\\')} ({called.Calls})")) +
         (functions.Count > MostNamed ? $" and {functions.Count - MostNamed} more" : "");
 
     /// <summary>Whether a class made from the method's own - or from one made from it - writes a method of the same name.</summary>

@@ -59,6 +59,83 @@ public class RightAndWrongTwinsTests(ITestOutputHelper output) : IDisposable
             console.log(greatest(12, 18));
             """, "" },
 
+        // The same question asked twice on one way through a function has the same answer.
+        { "what one instanceof found, a second finds too, in JavaScript", "sounds.js", """
+            class Cat { purr() { return "purr"; } }
+
+            function sound(animal) {
+              let cat = null;
+              if (animal instanceof Cat) {
+                cat = animal;
+              }
+              if (animal instanceof Cat) {
+                return cat.purr();
+              }
+              return "";
+            }
+
+            console.log(sound(new Cat()));
+            """, "" },
+        { "what one instanceof found, a second finds too, in Java", "Sounds.java", """
+            public class Sounds {
+                static class Cat { String purr() { return "purr"; } }
+
+                static String sound(Object animal) {
+                    Cat cat = null;
+                    if (animal instanceof Cat) {
+                        cat = (Cat) animal;
+                    }
+                    if (animal instanceof Cat) {
+                        return cat.purr();
+                    }
+                    return "";
+                }
+
+                public static void main(String[] args) {
+                    System.out.println(sound(new Cat()));
+                }
+            }
+            """, "" },
+        { "what one is found, a second finds too, in C#", "Sounds.cs", """
+            class Cat { public string Purr() => "purr"; }
+
+            static class Sounds
+            {
+                static string Sound(object animal)
+                {
+                    Cat cat = null;
+                    if (animal is Cat)
+                    {
+                        cat = (Cat)animal;
+                    }
+                    if (animal is Cat)
+                    {
+                        return cat.Purr();
+                    }
+                    return "";
+                }
+
+                static void Main() => System.Console.WriteLine(Sound(new Cat()));
+            }
+            """, "" },
+        { "another kind asked about second", "sounds.js", """
+            class Cat { purr() { return "purr"; } }
+            class Dog { bark() { return "woof"; } }
+
+            function sound(animal) {
+              let cat = null;
+              if (animal instanceof Cat) {
+                cat = animal;
+              }
+              if (animal instanceof Dog) {
+                return cat.purr();
+              }
+              return "";
+            }
+
+            console.log(sound(new Dog()));
+            """, "null-used@10" },
+
         // A step that is one number, worked out before the loop, is not any number at all, as one passed in is.
         { "a step worked out before the loop", "turns.py", """
             def within(angle):
@@ -533,6 +610,25 @@ public class RightAndWrongTwinsTests(ITestOutputHelper output) : IDisposable
                     print("no shape")
                 return shape.width
             """, "On one way through the code `shape` is always None here - for example when it is passed None - so `shape.width` fails with AttributeError" },
+
+        // The code under a case that is not chosen still runs where the case above it goes on into it.
+        { "sizes.js", """
+            function price(size) {
+              let kind = 2;
+              if (size > 3) {
+                kind = 3;
+              }
+              switch (kind) {
+                case 2:
+                  size += 1;
+                case 1:
+                  size += 2;
+              }
+              return size;
+            }
+
+            console.log(price(3));
+            """, "`kind` is never `1` here, so this case is never chosen" },
         { "users.py", """
             def warn(name):
                 print("no", name)

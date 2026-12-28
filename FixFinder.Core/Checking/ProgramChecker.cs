@@ -3211,8 +3211,18 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.RustConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, rustc, stop);
             }
 
+            // A PHP function is called in a copy of its file that keeps only what it can come to use, where all of that only works out values.
+            if (!_codeOnly && program.Language == SourceLanguage.Php && findings.Any(Analysis.Dynamic.PhpConfirmation.Runnable) && TargetFactory.FindOnPath("php") is { } php)
+            {
+                Progress?.Invoke(CheckLane.Logic, "Running the code with the inputs that should break it...");
+                var (runFirst, mostRuns) = RunsFor(program, findings, Analysis.Dynamic.PhpConfirmation.Runnable);
+                findings = await Analysis.Dynamic.PhpConfirmation.ConfirmAsync(findings, program, php, cancellationToken, runFirst, mostRuns);
+                var confirmedIn = program;
+                lock (_gate) _callAgain = (confirmed, changes, stop) => Analysis.Dynamic.PhpConfirmation.CallAgainAsync(confirmed, confirmedIn, changes, php, stop);
+            }
+
             // What those runs made certain, kept for the fix engine to make the same calls again with each fix.
-            if (program.Language is SourceLanguage.Java or SourceLanguage.Go or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Rust)
+            if (program.Language is SourceLanguage.Java or SourceLanguage.Go or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Rust or SourceLanguage.Php)
             {
                 var certainByRunning = findings.Where(found => found.Confidence == Confidence.Certain && found.Confirmation?.StartsWith("Running ", StringComparison.Ordinal) == true).ToList();
                 lock (_gate) _confirmedByRunning = certainByRunning;
@@ -3336,6 +3346,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ".cpp" or ".cc" or ".cxx" or ".hpp" or ".hh" => SourceLanguage.Cpp,
         ".ps1" or ".psm1" => SourceLanguage.PowerShell,
         ".rs" => SourceLanguage.Rust,
+        ".php" => SourceLanguage.Php,
         _ => null,
     };
 
@@ -3368,6 +3379,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (AllReadAs(SourceLanguage.PowerShell)) return PowerShellFrontend.FindPowerShell() is { } powerShell ? PowerShellFrontend.ReadAsync(files, powerShell, cancellationToken) : null;
 
         if (AllReadAs(SourceLanguage.Rust)) return RustFrontend.ReadAsync(files, cancellationToken);
+
+        if (AllReadAs(SourceLanguage.Php)) return PhpFrontend.ReadAsync(files, cancellationToken);
 
         return null;
     }
@@ -3570,10 +3583,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// Whether a finding is that the compiler would not build the program. rustc refuses a division it works out to be by zero, and
-    /// that nothing was built is what comes first of a mistake an analysis found too.
+    /// Whether a finding is what rustc said as it was asked to build the program. It refuses a division it works out to be by zero, and
+    /// that nothing was built is what comes first of a mistake an analysis found too. Another language's compiler or checker may
+    /// only have warned, as perl -wc does of length(@marks), and then the check that says what the line does is kept.
     /// </summary>
-    private static bool IsRefusedByTheCompiler(Finding finding) => finding is { Kind: FindingKind.Syntax, Error: not null };
+    private static bool IsRefusedByTheCompiler(Finding finding) => finding is { Kind: FindingKind.Syntax, Error.LanguageId: "rust" };
 
     /// <summary>The finding said with the root cause waiting for it, when it is the one that was awaited. Called holding the gate.</summary>
     private Finding SaidWithAwaitedRootCause(Finding finding)

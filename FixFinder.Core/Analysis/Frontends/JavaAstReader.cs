@@ -551,7 +551,7 @@ internal sealed class JavaAstReader(string file, Func<int, int, int>? fileLineOf
                 // instanceof String text binds text where it matched; it is declared where the statement testing it starts.
                 var tested = Expression(Field(node, "expression")!.Value);
                 if (Field(node, "pattern") is { } pattern) Pattern(pattern, span, _patternVariables);
-                return Opaque.Of(span, "instanceof", tested);
+                return Opaque.Of(span, "instanceof", tested) with { AsksFor = Field(node, "type") is { } asked && TypeOf(asked) is { IsUnknown: false } type ? type.Name : null };
 
             case "LAMBDA_EXPRESSION":
                 _functions.Add(Lambda(node));

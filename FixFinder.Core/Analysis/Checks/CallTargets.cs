@@ -9,7 +9,10 @@ public sealed record CallTarget(IrFunction Function, bool Bound)
     /// A method a subclass can replace, so what this one returns says nothing certain about what the call returns. Only
     /// top-level, nested and static functions are certainly the code that runs.
     /// </summary>
-    public bool Overridable => Function.Owner is not null && !Function.IsStatic && Function.EnclosedBy is null or IrFunction.ModuleBody;
+    public bool Overridable => MayBeReplaced || Function.Owner is not null && !Function.IsStatic && Function.EnclosedBy is null or IrFunction.ModuleBody;
+
+    /// <summary>Whether another class's method may run in its place though it is static, as PHP's <c>static::make()</c> runs the class's own that it is called on.</summary>
+    public bool MayBeReplaced { get; init; }
 
     /// <summary>The parameters the call's own arguments fill.</summary>
     public IReadOnlyList<IrParameter> Parameters => Bound ? Function.Parameters.Skip(1).ToList() : Function.Parameters;
@@ -117,14 +120,18 @@ public sealed class CallTargets(IrProgram program)
 
                     // PowerShell looks for a function in every scope open at the time, so one written anywhere may be meant.
                     SourceLanguage.PowerShell => Single(_byFullName[name]) is { Owner: null } only ? new CallTarget(only, false) : null,
+
+                    // A PHP function is every file's once it is declared, and runs whatever it is given over what it takes.
+                    SourceLanguage.Php => Single(_topLevel[name]) is { } declared ? new CallTarget(declared, false) : null,
                     _ => ClassOf(caller) is { } within ? Method(within, name, arguments, bound: false) : null,
                 };
 
-            case Member { Target: Name { Identifier: "self" or "cls" or "this" }, MemberName: var method } when ClassOf(caller) is { } owner:
-                return Method(owner, method, arguments, bound: IsPython);
+            case Member { Target: Name { Identifier: ("self" or "cls" or "this") and var receiver }, MemberName: var method } when ClassOf(caller) is { } owner:
+                var found = Method(owner, method, arguments, bound: IsPython);
+                return found is not null && program.Language == SourceLanguage.Php && receiver == "this" ? found with { MayBeReplaced = true } : found;
 
             case Member { Target: Name { Identifier: var type }, MemberName: var method } when !callerLocals.Contains(type) && _classes[type].Any():
-                return Method(type, method, arguments, bound: false) is { Function.IsStatic: true } found ? found : null;
+                return Method(type, method, arguments, bound: false) is { Function.IsStatic: true } ofTheType ? ofTheType : null;
 
             // helpers.total(): a function of another module, reached through the module.
             case Member { Target: var holder, MemberName: var key } when program.Language is SourceLanguage.Python or SourceLanguage.JavaScript &&
@@ -251,6 +258,9 @@ public sealed class CallTargets(IrProgram program)
         var named = type.Methods.Where(m => m.Name == name).ToList();
         if (program.MayRunAMethodNotHeld?.Invoke(MethodsElsewhere.KeyOf(owner, name, arguments)) == true) return null;
         if (IsPython) return Single(named) is { } method ? new CallTarget(method, bound && !method.IsStatic) : null;
+
+        // A class of PHP's has one method of a name, and may be given more or fewer arguments than it takes.
+        if (program.Language == SourceLanguage.Php) return Single(named) is { } only ? new CallTarget(only, false) : null;
 
         return Single(named.Where(m => m.Parameters.Count == arguments)) is { } overload ? new CallTarget(overload, false) : null;
     }

@@ -448,8 +448,8 @@ counted apart; following every value through the code, with how many functions i
 found there; calling the functions it recognised with inputs of its own, and counting the calls of the functions that
 call themselves, when it did; and what the program printed against what you said it should, when you said. Under *Not
 looked for*: a program read as it was saved and not built or run, or one that did not build or could not be started; a
-file too large to read, or the files past the 200 it reads; a language whose values it does not follow - Ruby, PHP,
-Rust and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
+file too large to read, or the files past the 200 it reads; a language whose values it does not follow - Ruby, Lua,
+Dart and the rest - or a Python, JDK or Go to read the code with that is not on the computer; code it could not
 read; functions not followed one path at a time, or only part of the way, because the work or time a check gives that
 ran out first; a logic check that gave up reading a file; JavaScript's checks kept out of a TypeScript file whose types
 Node.js could not take out, with why; functions it recognised but did not call; and, with no expected output given,
@@ -827,6 +827,22 @@ languages that write them. The nineteenth and twentieth are a `foreach` by refer
 `rtrim` given a word, both described below with the other languages' own library. The twenty-first to twenty-fourth are
 an `elseif` that can never run, code after `return`, a second `case` with the same value, and a `catch` an earlier one
 takes every exception from, all described below with the other code no run can reach. PHP is tested with PHP 8.4.24.
+
+**Every value is followed through a PHP program**, read by Axiom's own reader, as PHP keeps the tree it reads a file into
+to itself. PHP goes on past much that stops other languages, so what it does was measured first, in PHP 8.4.29, and is what
+the analyses take it to do: a property or an item read of `null` is `null`, with a warning, and `foreach` over `null` goes
+round no times, with another, while a method called on `null`, or a property of it given a value, stops the program with an
+Error; `max([])` stops with a ValueError and `count(null)` with a TypeError; `/` and `%` by zero stop with a
+DivisionByZeroError, for decimals too, and `fdiv` gives infinity; an array given to another variable is a copy, so
+`$names[] = $name` in a function leaves the caller's as it was; and `strpos` gives a place or `false`. Each finding is said
+with what PHP says of it. A variable something else can reach - one bound with `&`, `global` or `static`, or shared by a
+closure - is not followed. The reader was tried on three open-source projects - Composer, nikic's PHP-Parser and
+TheAlgorithms' PHP, 807 files - and reads all of them, each into the same tree nikic's own parser gives. Each file read by
+itself, the analyses made 67 claims at first. Each was read against the code, and what made the false ones false was mended;
+they now make 37: 15 values nothing reads, 10 uses of what can be `null`, 9 divisions by a number that can be 0 - for 3 of
+these, in one file of Composer's, whether it ever is could not be settled by reading - 2 tests that always go one way, and a
+result used unchecked that other places check. A method called on an object kept in a variable is not followed into, and
+neither is a file brought in under a name worked out as the program runs.
 
 A **Lua** program - a `.lua` file - is read by `luac -p` before it runs, which checks every file of the program and runs
 none of it: the files it brings in with `require` are named from the program's folder, as Lua's own search names them -
@@ -2973,7 +2989,7 @@ stopped - never to have run to the end - and an edit only counts if the program 
 
 In every language it can read, the logic check also **follows every value through the code** (abstract interpretation).
 Each language is read by a parser that agrees with its own compiler where there is one to ask - Python's `ast`, javac's
-tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++ and JavaScript, where this machine has no
+tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++, JavaScript, Rust and PHP, where this machine has no
 parser to ask. Everything lands in one shared form, and each
 function becomes a graph of the ways through it. Every variable is tracked as the kinds of value it can hold, its range of
 numbers, its range of lengths and whether it can be null, through every branch and loop until nothing changes:
@@ -2989,12 +3005,14 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | A loop that never runs, an assert that always fails | `while (n > 0)` with `n` still 0 |
 | A loop that never ends | `while n > 0: print(n)` - nothing inside changes `n` |
 | A call that breaks what a function checks for | `root(-4)`, when `root` starts with `if x < 0: raise ValueError` |
-| A call with the wrong arguments (Python) | `area(3)`, when `area` takes a width and a height |
+| A call with the wrong arguments (Python and PHP) | `area(3)`, when `area` takes a width and a height |
+| null where a type leaves no room for it (PHP) | `twice(null)`, when it starts `function twice(int $number)` |
 | A value that can never match its type hint (Python) | `def label(score: int) -> str` that returns `score` |
 | Using a file after it is closed | `handle.readline()` after the `with` block that opened it |
 | Using a connection or a socket after it is closed | `conn.execute(...)` after `conn.close()` - a sqlite3 connection, or a socket in Python, Java or C# |
 | Sending on a socket before connecting it | `socket.socket()`, then `sendall` with no `connect`; `new Socket()`, then `getOutputStream()`; `new TcpClient()`, then `GetStream()` |
-| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PowerShell and Rust |
+| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PHP, PowerShell and Rust |
+| Text a page was sent, printed as it came (PHP) | `echo $_GET['name']`, as any HTML in it becomes part of the page |
 | A number taken below 0 that its type cannot hold (Rust) | `marks.len() - 1` when `marks` is empty, as a `usize` holds nothing below 0 |
 | Changing the size of an array (PowerShell) | `$marks = 70, 80`, then `$marks.Add(90)`, as a PowerShell array never changes size |
 | A sum too big for an int | `days * 24 * 60 * 60 * 1000` with `days` 365, which wraps round to 1471228928 - Java, C#, C, C++, and Go for an `int32` |
@@ -3022,7 +3040,8 @@ generator and an async function are left alone; and `sys.exit`, `System.exit`, `
 `os.Exit` are ways out. Each is said with what the language did when it was run: Python 3.13 stopped with
 `RecursionError: maximum recursion depth exceeded` after a thousand calls, Java with `StackOverflowError`, .NET ended
 the whole program with `Stack overflow.` - a `try` and `catch` around the call did not catch it - Node.js with
-`RangeError: Maximum call stack size exceeded`, and Go with `fatal error: stack overflow`. A ring is said once, at its
+`RangeError: Maximum call stack size exceeded`, Go with `fatal error: stack overflow`, and PHP, where its limit was 256 MB, with
+`Allowed memory size of 268435456 bytes exhausted`. A ring is said once, at its
 first function, and a run that crashed in it is the same finding. C and C++ are left to `gcc -Wall`, which warns
 `infinite recursion detected`.
 
@@ -3168,8 +3187,8 @@ leaves the loop. States left unsettled also misjudged code before such a loop: i
 where g++'s build prints `0 1 2`, as were loops in TheAlgorithms' `graph/topological_sort_by_kahns_algo.cpp` and
 `graph/kosaraju.cpp`.
 
-In Ruby, PHP, Lua, Perl, Dart, Scala and Fortran, whose values are not followed through the code, a logic check - which
-PowerShell has too - finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
+In Ruby, Lua, Perl, Dart, Scala and Fortran, whose values are not followed through the code, a logic check - which
+PHP and PowerShell have too - finds the plainest case of it: two lines one after the other, at the same indentation, each the whole of a
 statement giving the same plain variable a value - `$result = $width * $height;`, then `$result = $width * $width;` - the
 second neither declaring it again, nor reading it, even inside its text, nor given only under a modifier such as `if
 ready`. A starting value given first is left alone, and so is a second value that names a function or method the file
@@ -3180,7 +3199,7 @@ variable is unused, and Erlang does not let a variable be given a second value.
 **A value passed in and never used** is a parameter given a new value, on every way through the function, before
 anything reads the one the caller passed - `quantity = 1` at the start of `total_price(price, quantity)` - so the function
 works the same whatever it is given: `total_price(4, 3)` gave 4 where 12 was meant in fifteen of its sixteen languages
-here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and PowerShell have it followed through the code, with
+here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP and PowerShell have it followed through the code, with
 the ways an exception can go; a way that reaches the end without a new value leaves the parameter unread rather than
 replaced, which
 is not said. A C++ reference and a C# `ref` or `out` parameter are left alone, as giving one a value gives the caller's
@@ -3195,7 +3214,7 @@ variables unless declared `value`.
 **A flag a loop never sets** is a flag set to false - or 0 - just before a loop with an if in it, and tested by an if after
 the loop, when nothing in the function ever gives it another value: `if found` after the loop is never true and `if not
 found` always is, so a search for 2 in 1, 2, 3 printed `found it` and then `missing` in eighteen of its nineteen
-languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and PowerShell have it followed through the
+languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP and PowerShell have it followed through the
 code: no assignment, increment, loop variable, handler or call it is passed to as C#'s `out` or `ref` may give it a value, and a
 parameter, a name a nested function or a lambda shares, and one whose address is taken are left alone. A switch such as
 `debug = False` is not one: nothing is said unless the flag is set just before a loop that searches. Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, F# and OCaml have a logic check: the flag set off on the line
@@ -3207,8 +3226,8 @@ arguments let a call set it - leaves it alone. Elixir and Erlang do not let a lo
 **A count left out of step** is a class keeping a list and a number saying how many it holds, where one method changes
 both - `push` puts an item in and adds 1 - and another changes only one: `pop` takes an item out and leaves the number
 as it was, so three pushes and a pop said 3 where 2 were left, in all fifteen of its languages here. Python, Java, C#,
-JavaScript, TypeScript, Go and C++ have it found by comparing what each method does to the object's fields - `append`, `push_back`,
-`Add`, `pop`, `RemoveAt`, Go's `append` and slicing, and Rust's `push` and `pop` - and Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Rust by a logic check reading each method's lines in the language's own words: `@items << item`,
+JavaScript, TypeScript, Go, C++ and PHP have it found by comparing what each method does to the object's fields - `append`, `push_back`,
+`Add`, `pop`, `RemoveAt`, Go's `append` and slicing, PHP's `$this->items[] =`, `array_push` and `array_pop`, and Rust's `push` and `pop` - and Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala and Rust by a logic check reading each method's lines in the language's own words: `@items << item`,
 `$this->items[] = $item`, `table.insert(self.items, item)`, `push @{ $self->{items} }, $item`, `$this.size++`. The two
 are kept together when one method adds an item and 1, or takes one out and 1, and the number's name has to say it
 counts - size, count, length, len, num, top or n - so a running total of pushes is not taken for one. A method calling
@@ -3252,7 +3271,7 @@ a condition naming it, checks it, and the read is left alone. Scala's and Fortra
 the file declares is taken as one. F#, OCaml, Elixir and Erlang answer not found with an option or an atom a caller
 has to match, and have no check of it.
 
-The eleven languages whose values are not followed through the code - Ruby, PHP, Lua, Perl, Dart, Scala, Fortran, Elixir, Erlang, F# and OCaml - and PowerShell and Rust have a logic check for **two comparisons of one number** that decide less
+The ten languages whose values are not followed through the code - Ruby, Lua, Perl, Dart, Scala, Fortran, Elixir, Erlang, F# and OCaml - and PHP, PowerShell and Rust have a logic check for **two comparisons of one number** that decide less
 than they seem to, which the analyses find in the other eight as a condition that can never be true or is always true:
 `mark > 100 && mark < 0`, which no number makes true, so what it decides never happens; `answer != 1 || answer != 2`,
 which every number makes true; and `score >= 50 && score > 40`, whose second half adds nothing - often a range with one
@@ -3406,12 +3425,19 @@ below 0, and its JavaScript `gridGetX(0, 0)` takes 0 columns away until none are
 is followed through assignments, joining and formatting text, and the program's own functions in both directions, to
 where it becomes something that runs: `eval` and `exec`, a shell command, SQL. Turning it into a number ends it, and a
 query given its values separately (`execute("... WHERE name = ?", (name,))`) is safe, since only a query's own text
-is checked. What code Axiom cannot see returns is never assumed to carry taint.
+is checked. What code Axiom cannot see returns is never assumed to carry taint. In PHP, what a page is sent - `$_GET`,
+`$_POST`, `$_REQUEST` and `$_COOKIE` - is followed as well, into `eval`, `exec` and its kin, backticks and a database's
+`query`, and to one more place: printed into a page as it came, where the browser reads it as HTML, a `<script>` in it
+included (CWE-79). `htmlspecialchars`, `escapeshellarg`, `mysqli_real_escape_string` and `(int)` end it, and so does a test
+of it: `in_array($sort, $columns)`, `isset($titles[$page])`, `preg_match`, `is_numeric`. Whether a pattern lets too much
+past is not looked into, and nothing is said of a program whose `header` says that what it prints is not HTML. Run in PHP,
+`' OR '1'='1` joined into a query for one name gave back both rows of a table of two, and given to `execute`, neither.
 
 **Resource ownership**: a file or stream a function opens is its own until it is closed or handed on - returned, stored,
 passed to a call, or wrapped in another stream, which owns it from then on (**escape analysis**). One still its own and
 still open on a way out of the function is never closed, and for a writer that can mean the file is left empty. Python's
-top-level code is left out: the interpreter closes its files when the program ends. Ownership crosses functions: one of
+top-level code is left out: the interpreter closes its files when the program ends. So is PHP, which closed a file as soon as
+no variable held it. Ownership crosses functions: one of
 the program's own functions that gives back a file it has just opened on every way it returns - `return open(path, "a")`,
 or a variable given one once, never closed, and returned - opens a file for whoever calls it, so the caller owns it and
 the finding names the helper and the line where it opens the file. A call is taken to run such a helper only when it
@@ -3658,7 +3684,12 @@ error the function catches, or silences, neither makes the finding Certain nor i
 from a `main` written at the end of a copy of its file, built by rustc as a debug build, and the program's own `main` never
 runs. It is called only when nothing it can come to run - by a name, a method, a macro or a value's `drop` - reaches a file,
 another program, a connection or the computer's settings, or is `unsafe`: *Running `average(&[])` stopped with a panic -
-attempt to divide by zero - on line 3.*
+attempt to divide by zero - on line 3.* A PHP function, or a method of an object made from nothing, is called from a copy of
+its file that holds only what the call can come to run, on its own lines, with everything else left out. It is called only
+when all of that is on Axiom's list of what only works out values: a call through a variable, a function handed over by name
+that is not on it, `include`, backticks, `global` and `$_GET` each leave the finding as it was. As PHP goes on past a
+warning, a warning counts too where a warning is what was predicted: *Running `named(null)` gave the warning "Attempt to read
+property "name" on null" on line 5.*
 
 Each of these runs is held up against the claim, too - a **prosecutor's pass**. When the inputs worked out are every
 value the failing way turns on - each a parameter's, written exactly as a whole number, nothing, true or false, or a
@@ -3844,7 +3875,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | OCaml | yes | no | no | yes | yes | no | no |
 | Rust | yes | yes | yes | yes | yes | no | no |
 | Ruby | yes | no | no | yes | yes | no | no |
-| PHP | yes | no | no | yes | yes | no | no |
+| PHP | yes | yes | yes | yes | yes | no | no |
 | Lua | yes | no | no | yes | yes | no | no |
 | Perl | yes | no | no | yes | .pl | no | no |
 | Dart | yes | no | no | yes | yes | no | no |
@@ -3867,7 +3898,8 @@ that names extensions covers files of those kinds alone; a project, a solution, 
   is of one of these languages - C and C++ together count as one.
 - **Shown by running** - a failing input worked out by reading the code is run, to show the mistake happens. For
   JavaScript and TypeScript, only an input that leaves a value missing is run; for PowerShell, only a function that does
-  nothing but work out values; for Rust, only a function that reaches no file, program or connection outside its own.
+  nothing but work out values, and the same for PHP; for Rust, only a function that reaches no file, program or connection
+  outside its own.
 - **Missing value followed back** - after a crash on a missing value - None, null, nil, undefined - a second run follows
   it back to the line that gave it.
 - **What if nothing** - the program is run again with a function of its own giving back nothing where it gave back a
@@ -3882,7 +3914,7 @@ A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShel
 
 Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
 December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 21 of them today, and
-follows every value through 10**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PowerShell and Rust. A dialect is a language of its
+follows every value through 11**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell and Rust. A dialect is a language of its
 own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
 its files can be opened, or a pattern matched in them.
 
@@ -3949,7 +3981,7 @@ A check of a program does all of this, as far as its language allows - Python, J
 3. **Reads the code for logic mistakes** with 1,298 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
-4. **Follows every value through the code** with 55 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PowerShell and Rust,
+4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell and Rust,
    each read by its own language's parser or a reader of Axiom's own, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or
@@ -3961,7 +3993,7 @@ A check of a program does all of this, as far as its language allows - Python, J
    when the copy no longer fails that way, and prints what it should when that was given. Up to 5 fixes have what they
    change in the program's behaviour worked out by reading the code before and after them, and up to 3 have their file
    read again with them made, to find which of the other findings each removes.
-6. **Tries what it predicted for real**, in Python, Java, Go, JavaScript, TypeScript, PowerShell and Rust: a crash the analyses predict is run with
+6. **Tries what it predicted for real**, in Python, Java, Go, JavaScript, TypeScript, PHP, PowerShell and Rust: a crash the analyses predict is run with
    the values that should cause it - up to 6 runs, 10 seconds each, or 60 for Go and Rust, which build each run first, no more
    of them going at once than the computer has processors and each one's time counted from when it starts, and with
    more predicted than that, those in the functions to look at first are run and the check says how many were not - and a

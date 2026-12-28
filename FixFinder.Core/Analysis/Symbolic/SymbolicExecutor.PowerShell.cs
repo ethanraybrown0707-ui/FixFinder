@@ -208,8 +208,14 @@ public sealed partial class SymbolicExecutor
             if (!Constrain(path, [Constraint.Different(b.Term, 0)])) throw new PathEnded();
         }
 
-        if (!b.Term.IsConstant || b.Term.Constant.IsZero) return Applied(arithmetic.Operator.ToString(), arithmetic.Operator == BinaryOperator.Modulo && whole, a.Term, b.Term) with { CouldBeWhole = couldBeWhole };
-        if (arithmetic.Operator == BinaryOperator.Divide)
+        return DividedAsItComes(arithmetic.Operator, a, b, whole, couldBeWhole);
+    }
+
+    /// <summary>One number divided by another that is not 0, or what is left over: a whole number only where it is known to come out whole.</summary>
+    private SymNumber DividedAsItComes(BinaryOperator op, SymNumber a, SymNumber b, bool whole, bool couldBeWhole)
+    {
+        if (!b.Term.IsConstant || b.Term.Constant.IsZero) return Applied(op.ToString(), op == BinaryOperator.Modulo && whole, a.Term, b.Term) with { CouldBeWhole = couldBeWhole };
+        if (op == BinaryOperator.Divide)
         {
             var quotient = a.Term * (Rational.One / b.Term.Constant);
             var cameOutWhole = whole && quotient.IsConstant && quotient.Constant.IsInteger;

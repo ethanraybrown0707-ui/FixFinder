@@ -299,7 +299,7 @@ internal sealed partial class PowerShellAstReader
             "Inotin" or "Cnotin" => Compared(BinaryOperator.NotIn),
             "Icontains" or "Ccontains" => new Binary(span, BinaryOperator.In, right, left) { Strict = node.Operator.StartsWith('C') },
             "Inotcontains" or "Cnotcontains" => new Binary(span, BinaryOperator.NotIn, right, left) { Strict = node.Operator.StartsWith('C') },
-            "Is" => Opaque.Of(span, "instanceof", left, right),
+            "Is" => Opaque.Of(span, "instanceof", left, right) with { AsksFor = IrText.Of(right) },
             "Format" or "Join" => Opaque.Of(span, "formatted text", left, right),
             "DotDot" => Opaque.Of(span, PowerShellForms.Range, left, right),
             _ => Opaque.Of(span, "what PowerShell's own operator gives", left, right),

@@ -73,6 +73,19 @@ internal static class CaughtFailures
             [PowerShellForms.RefusedArgument] = "ParameterBindingException", ["ParameterBindingException"] = "RuntimeException",
             ["InvalidOperationException"] = "MethodInvocationException", ["NotSupportedException"] = "MethodInvocationException",
         },
+
+        // PHP's errors and exceptions meet only at Throwable: catch (Exception $e) lets a DivisionByZeroError through.
+        [SourceLanguage.Php] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Exception"] = "Throwable", ["Error"] = "Throwable",
+            ["ArithmeticError"] = "Error", ["DivisionByZeroError"] = "ArithmeticError", ["AssertionError"] = "Error", ["UnhandledMatchError"] = "Error",
+            ["TypeError"] = "Error", ["ArgumentCountError"] = "TypeError", ["ValueError"] = "Error",
+            ["ErrorException"] = "Exception", ["JsonException"] = "Exception",
+            ["LogicException"] = "Exception", ["BadFunctionCallException"] = "LogicException", ["BadMethodCallException"] = "BadFunctionCallException",
+            ["DomainException"] = "LogicException", ["InvalidArgumentException"] = "LogicException", ["LengthException"] = "LogicException", ["OutOfRangeException"] = "LogicException",
+            ["RuntimeException"] = "Exception", ["OutOfBoundsException"] = "RuntimeException", ["OverflowException"] = "RuntimeException", ["RangeException"] = "RuntimeException",
+            ["UnderflowException"] = "RuntimeException", ["UnexpectedValueException"] = "RuntimeException", ["PDOException"] = "RuntimeException",
+        },
     };
 
     /// <summary>The findings that are not about a failure the function catches itself.</summary>
@@ -151,7 +164,7 @@ internal static class CaughtFailures
     {
         var wanted = Simple(caught);
         var type = Simple(raised);
-        var spelling = program.Language == SourceLanguage.PowerShell ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var spelling = program.Language is SourceLanguage.PowerShell or SourceLanguage.Php ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
         for (var steps = 0; type is not null && steps < 32; steps++)
         {

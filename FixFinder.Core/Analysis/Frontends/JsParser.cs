@@ -1080,7 +1080,7 @@ internal sealed class JsParser(string file, IReadOnlyList<JsToken> tokens, TypeS
                 _ => (BinaryOperator?)null,
             };
 
-            left = known is { } binary ? new Binary(span, binary, left, right) { Strict = op is "===" or "!==" } : Opaque.Of(span, op, left, right);
+            left = known is { } binary ? new Binary(span, binary, left, right) { Strict = op is "===" or "!==" } : Opaque.Of(span, op, left, right) with { AsksFor = op == "instanceof" && right is Name or Member ? IrText.Of(right) : null };
         }
 
         return left;

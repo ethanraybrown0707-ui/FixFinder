@@ -46,4 +46,9 @@
     <InternalsVisibleTo Include="FixFinder.Tests" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- What PHP itself says of each of its own functions, read by PhpFunctions. -->
+    <EmbeddedResource Include="Analysis\Frontends\PhpFunctions.txt" LogicalName="FixFinder.Core.Analysis.Frontends.PhpFunctions.txt" />
+  </ItemGroup>
+
 </Project>

@@ -41,17 +41,18 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
     private string NoRunsLeft => $"not run: the {inputs.MostRuns} runs a check of this depth gives to trying fixes were used up";
 
     /// <summary>
-    /// The finding of a Java, Go or JavaScript program this check made certain by calling its function with the values worked
-    /// out to break it: the same check, file and line, with a confirmation from that call. Null when there is none.
+    /// The finding this check made certain by calling its function with the values worked out to break it: the same check, file
+    /// and line, with a confirmation from that call - or the crash the program itself stopped with, where the check finds the same
+    /// mistake as it. Null when there is none.
     /// </summary>
     internal Analysis.Checks.AnalysisFinding? ConfirmedCallOf(Finding finding) =>
-        inputs.ConfirmedByRunning.FirstOrDefault(confirmed => confirmed.CheckId == finding.RuleId && confirmed.Span.Line == finding.Line &&
+        inputs.ConfirmedByRunning.FirstOrDefault(confirmed => (confirmed.CheckId == finding.RuleId || confirmed.CheckId == finding.Family) && confirmed.Span.Line == finding.Line &&
                                                              confirmed.Confirmation?.StartsWith("Running ", StringComparison.Ordinal) == true &&
                                                              string.Equals(Path.GetFullPath(confirmed.Span.File), Path.GetFullPath(finding.File), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Whether the calls that broke the finding's line can be made again with a fix: a Python function's calls this check kept,
-    /// or the call that made a Java, Go or JavaScript finding certain.
+    /// or the call that made a finding in another language certain.
     /// </summary>
     public bool CanReplay(Finding finding, string language) =>
         language == "Python"
@@ -237,9 +238,9 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
         }
         else if (finding.Witness is { Length: > 0 })
         {
-            record = record.With(FixStage.CounterexampleReplayed, VerificationStatus.NotRun, languageName is "Python" or "Java" or "Go" or "JavaScript"
+            record = record.With(FixStage.CounterexampleReplayed, VerificationStatus.NotRun, Analysis.Dynamic.CalledAgain.CanBeIn(finding.File)
                 ? "no call with the values worked out to break this line failed when this check ran it, so none is made again"
-                : $"Axiom makes the calls that broke the code again only for Python, Java, Go and JavaScript functions, not {languageName}");
+                : $"Axiom does not call the functions of a {languageName} program, so no call that broke the code is made again");
         }
 
         // 9. The contracts and asserts of the function it changes, proven again with the change.

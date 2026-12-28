@@ -84,8 +84,19 @@ public static class Failures
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - dividing by zero usually stops the program",
         SourceLanguage.PowerShell => "the error \"Attempted to divide by zero.\"",
         SourceLanguage.Rust => "the panic \"attempt to divide by zero\"",
+        SourceLanguage.Php => "a DivisionByZeroError",
         _ => "an ArithmeticException",
     };
+
+    /// <summary>What PHP's <c>max</c>, <c>min</c> and <c>array_rand</c> refuse an array with nothing in it with.</summary>
+    /// <param name="call">The call as it is written, whose name PHP says in its own spelling.</param>
+    public static string GivenNothing(string call)
+    {
+        var name = call[..Math.Max(call.IndexOf('('), 0)].Trim().TrimStart('\\').ToLowerInvariant();
+        return name == "array_rand"
+            ? "the ValueError \"array_rand(): Argument #1 ($array) must not be empty\""
+            : $"the ValueError \"{name}(): Argument #1 ($value) must contain at least one element\"";
+    }
 
     /// <summary>What taking a value out of a None fails with in Rust: unwrap() has words of its own, and expect(...) says the ones it is given.</summary>
     /// <param name="taking">The code that takes it out: <c>marks.first().expect("no marks")</c>.</param>
@@ -180,6 +191,10 @@ public static class Failures
             ("analysis-fixed-size-array", SourceLanguage.PowerShell) => ["NotSupportedException"],
             ("analysis-changed-while-looping", SourceLanguage.PowerShell) => ["InvalidOperationException"],
 
+            // What null does in PHP depends on how it is used, which the check that finds it says.
+            ("analysis-division-by-zero", SourceLanguage.Php) => ["DivisionByZeroError"],
+            ("analysis-empty-collection", SourceLanguage.Php) => ["ValueError"],
+
             // Everything that goes wrong in Rust is a panic, which a test marked #[should_panic] is there to see.
             ("analysis-division-by-zero" or "analysis-null-used" or "analysis-index-out-of-range" or "analysis-empty-collection" or
                 "analysis-assert-always-fails" or BelowZero, SourceLanguage.Rust) => [RustForms.Panic],
@@ -218,13 +233,13 @@ public static class Failures
     /// <summary>
     /// Whether dividing can fail at all, and whether these two values divide as whole numbers. Go gives both sides of a
     /// division the same type, so one side being a whole number settles it; JavaScript has one number type and gives
-    /// Infinity rather than failing.
+    /// Infinity rather than failing. PHP fails whatever kind of number either is.
     /// </summary>
     public static bool WholeNumberDivision(SourceLanguage language, bool leftIsWhole, bool rightIsWhole, bool leftIsReal, bool rightIsReal, bool leftIsLiteral,
         bool rightIsLiteral)
     {
         if (language == SourceLanguage.JavaScript) return false;
-        if (leftIsWhole && rightIsWhole) return true;
+        if (language == SourceLanguage.Php || leftIsWhole && rightIsWhole) return true;
         if (language is not (SourceLanguage.Go or SourceLanguage.Rust)) return false;
 
         return leftIsWhole && !leftIsLiteral && !rightIsReal || rightIsWhole && !rightIsLiteral && !leftIsReal;
@@ -248,17 +263,17 @@ public static class Failures
     /// <summary>Whether reading a property of nothing goes wrong: PowerShell's $null gives $null for any, with no error.</summary>
     public static bool ReadingAPropertyOfNothingFails(SourceLanguage language) => language is not SourceLanguage.PowerShell;
 
-    /// <summary>Whether dividing gives a fraction rather than a whole number: JavaScript has one number type, and Python's / always does.</summary>
+    /// <summary>Whether dividing always gives a fraction's kind of number: JavaScript has one number type, and Python's / always does.</summary>
     public static bool DivisionGivesReal(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.JavaScript;
 
-    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python, JavaScript or PowerShell, whose int becomes a Double, nor in Rust, which stops.</summary>
-    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Rust);
+    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python or JavaScript, in PowerShell or PHP, whose int becomes a number with a point, nor in Rust, which stops.</summary>
+    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust);
 
     /// <summary>
-    /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined and PowerShell $null rather
-    /// than failing, so the mistake shows up later, where that is used.
+    /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined, and PowerShell and PHP null,
+    /// rather than failing, so the mistake shows up later, where that is used.
     /// </summary>
-    public static bool ReadingPastTheEndFails(SourceLanguage language) => language is not (SourceLanguage.JavaScript or SourceLanguage.PowerShell);
+    public static bool ReadingPastTheEndFails(SourceLanguage language) => language is not (SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php);
 
     /// <summary>
     /// Whether an empty collection counts as false. It does in Python; in JavaScript every object and array is true,

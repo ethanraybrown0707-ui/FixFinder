@@ -237,7 +237,7 @@ public class PhpLiveTests(ITestOutputHelper output) : IDisposable
     {
         if (Php() is not { } php) return;
 
-        var examples = PhpGuides.All.Concat(PhpPatternGuides.All).Select(entry => entry.Guide.Example).Where(example => example.Length > 0).Distinct().ToList();
+        var examples = PhpGuides.All.Concat(PhpPatternGuides.All).Concat(PhpAnalysisGuides.All).Select(entry => entry.Guide.Example).Where(example => example.Length > 0).Distinct().ToList();
 
         foreach (var (example, number) in examples.Select((example, index) => (example, index + 1)))
         {

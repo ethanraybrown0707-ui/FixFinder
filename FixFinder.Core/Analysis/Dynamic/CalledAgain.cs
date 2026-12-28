@@ -3,12 +3,17 @@ using FixFinder.Core.LocalFixes;
 namespace FixFinder.Core.Analysis.Dynamic;
 
 /// <summary>
-/// What calling a Java method, or a Go, JavaScript, PowerShell or Rust function, again showed - with the values that made it fail when this
+/// What calling a Java method, or a Go, JavaScript, PowerShell, Rust or PHP function, again showed - with the values that made it fail when this
 /// check confirmed its finding - in a copy of its file with a fix written in: still failing the same way, failing another way,
 /// going to its end, or not run.
 /// </summary>
 public sealed record CalledAgain(RunAgainOutcome Outcome, string Said)
 {
+    /// <summary>Whether a function of this file can be called with values worked out to break it, and so again with a fix.</summary>
+    public static bool CanBeIn(string file) =>
+        Confirmation.RunsIn(file) || JavaConfirmation.RunsIn(file) || GoConfirmation.RunsIn(file) || JavaScriptConfirmation.RunsIn(file) ||
+        PowerShellConfirmation.RunsIn(file) || RustConfirmation.RunsIn(file) || PhpConfirmation.RunsIn(file);
+
     /// <summary>
     /// What the harness printed of the call, read as an outcome: its own line once the call returned, nothing thrown; the
     /// failure the finding predicts; another failure; or nothing printed at all, as when the call ran past its time.

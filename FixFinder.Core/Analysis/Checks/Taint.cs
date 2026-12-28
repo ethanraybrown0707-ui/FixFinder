@@ -18,10 +18,15 @@ namespace FixFinder.Core.Analysis.Checks;
 /// tainted the values are, because the database never reads them as SQL; only the query's own text is checked.
 /// </para>
 /// <para>
+/// PHP makes pages, so what a page is sent - $_GET, $_POST - is followed there too, and to one more place: the page itself, where
+/// text printed as it came is read by the browser as HTML. Text a test has compared with the program's own answers, or checked the
+/// form of, is not followed past the test.
+/// </para>
+/// <para>
 /// What code FixFinder cannot see returns is not assumed to carry taint - a finding needs a flow the code plainly shows.
 /// </para>
 /// </remarks>
-internal sealed class Taint(IrProgram program, CallTargets targets)
+internal sealed partial class Taint(IrProgram program, CallTargets targets)
 {
     public const string CodeRule = "analysis-code-injection";
     public const string CommandRule = "analysis-command-injection";
@@ -38,6 +43,9 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     private sealed record Origin(string Description, SourceSpan At, int Parameter = -1, bool SaysWhere = false)
     {
         public bool IsParameter => Parameter >= 0;
+
+        /// <summary>Whether it is what a page was sent, which whoever wrote the link to the page chooses, and need not be who reads it.</summary>
+        public bool SentToAPage { get; init; }
 
         public string DescribedFrom(SourceSpan reported) => SaysWhere ? $"{Description} at {Places.Line(At, reported)}" : Description;
     }
@@ -59,7 +67,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
         public HashSet<int> ReturnsParameters { get; } = [];
 
-        public Dictionary<int, Sink> ParametersReachSinks { get; } = [];
+        public Dictionary<(int Parameter, string Rule), Sink> ParametersReachSinks { get; } = [];
     }
 
     private static readonly HashSet<string> NumberMakers = new(StringComparer.Ordinal)
@@ -82,14 +90,14 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     private SourceLanguage Language => program.Language;
 
     /// <summary>Whether the places where text runs as code, a shell command or SQL are known in a language's code.</summary>
-    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell;
+    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php;
 
     /// <summary>
     /// How many places in a function's own code text runs as code, a shell command or SQL - eval and exec, os.system, a
     /// SQL query's execute, Runtime's exec, Process.Start - whatever text reaches them.
     /// </summary>
     internal int PlacesWhereTextRuns(IrFunction function) =>
-        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>().Count(call => SinkOf(call) is not null);
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>().Count(call => SinkOf(call, function) is not null);
 
     private bool IsPython => Language == SourceLanguage.Python;
 
@@ -189,6 +197,8 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
         return condition switch
         {
+            Unary { Operator: UnaryOperator.Not, Operand: var denied } => OneOfTheProgramsOwn(denied, state) is { } settled ? (settled.Name, !settled.WhenTrue) : null,
+            _ when PhpSettles(condition) is (Name { Identifier: var checkedName }, var whenTrue) => (checkedName, whenTrue),
             Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual, Left: Name { Identifier: var name }, Right: Literal { Kind: LiteralKind.Text } } compared =>
                 (name, compared.Operator == BinaryOperator.Equal),
             Binary { Operator: BinaryOperator.In or BinaryOperator.NotIn, Left: Name { Identifier: var name }, Right: var collection } sought when Own(collection) =>
@@ -230,6 +240,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             case AssignInstruction { Target: Name { Identifier: var name }, Value: var value }:
                 Sinks(function, state, value, reporting);
                 var carried = Carried(function, value, state);
+                if (IsPhp) GivenInside(function, state, value);
                 if (carried.Count > 0) state[name] = carried;
                 else state.Remove(name);
                 break;
@@ -246,11 +257,13 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
             case EvaluateInstruction evaluate:
                 Sinks(function, state, evaluate.Value, reporting);
+                if (IsPhp) GivenInside(function, state, evaluate.Value);
                 break;
 
             // PowerShell's Invoke-Expression, which can change any variable, is kept as a statement of its own.
             case ForgetInstruction forget:
                 foreach (var part in forget.Parts) Sinks(function, state, part, reporting);
+                if (IsPhp) foreach (var gone in forget.Names) state.Remove(gone);
                 break;
 
             case DeclareInstruction declare:
@@ -261,7 +274,12 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
     private void Ending(IrFunction function, Dictionary<string, HashSet<Origin>> state, BasicBlock block, bool reporting)
     {
-        if (block.Terminator is Branch branch) Sinks(function, state, branch.Condition, reporting);
+        if (block.Terminator is Branch branch)
+        {
+            Sinks(function, state, branch.Condition, reporting);
+            if (IsPhp) GivenInside(function, state, branch.Condition);
+        }
+
         if (block.Terminator is not Leave { Value: { } returned }) return;
 
         Sinks(function, state, returned, reporting);
@@ -278,6 +296,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     private HashSet<Origin> Carried(IrFunction function, Expr expression, IReadOnlyDictionary<string, HashSet<Origin>> state)
     {
         if (Source(expression) is { } source) return [source];
+        if (IsPhp && PhpCarried(function, expression, state) is { } inPhp) return inPhp;
 
         switch (expression)
         {
@@ -379,7 +398,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     {
         foreach (var call in Effects.CallsIn(expression))
         {
-            if (SinkOf(call) is { } sink)
+            if (SinkOf(call, function) is { } sink)
             {
                 var carried = Carried(function, sink.Call.Arguments[0].Value, state);
                 if (carried.Count > 0) Reach(function, carried, sink, reporting);
@@ -391,7 +410,7 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
             {
                 // A copy: a function that calls itself adds to this same summary as it goes - run(fallback, ...) inside
                 // run(command, fallback), where command reaches a sink, takes fallback there too.
-                foreach (var (index, inside) in summary.ParametersReachSinks.ToList())
+                foreach (var ((index, _), inside) in summary.ParametersReachSinks.ToList())
                 {
                     if (Effects.ArgumentFor(call, target, index) is not { } argument) continue;
 
@@ -402,6 +421,8 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
                 }
             }
         }
+
+        if (IsPhp) Printed(function, state, expression, reporting);
 
         foreach (var made in NewObjectsIn(expression))
         {
@@ -419,9 +440,9 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     /// <summary>Tainted text reaching a sink: in a summary, the parameters that got there; reporting, the real sources.</summary>
     private void Reach(IrFunction function, HashSet<Origin> carried, Sink sink, bool reporting)
     {
-        foreach (var origin in carried.Where(o => o.IsParameter)) _summaries[function].ParametersReachSinks.TryAdd(origin.Parameter, sink);
+        foreach (var origin in carried.Where(o => o.IsParameter)) _summaries[function].ParametersReachSinks.TryAdd((origin.Parameter, sink.Rule), sink);
 
-        if (!reporting || carried.FirstOrDefault(o => !o.IsParameter) is not { } source || !_reported.Add(sink.At)) return;
+        if (!reporting || carried.FirstOrDefault(o => !o.IsParameter && (sink.Rule != PageRule || o.SentToAPage)) is not { } source || !_reported.Add(sink.At)) return;
 
         _findings.Add(new AnalysisFinding(sink.Rule, sink.At, Message(sink, source), Severity.Warning, Confidence.Likely, FindingKind.Logic, AbstractChecks.FoundBy));
     }
@@ -430,9 +451,10 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
     /// A call where text becomes something that runs, with its first argument - the text that does: eval and exec, a shell
     /// command, a SQL query's own text. A query's separate values are its second argument, and are safe.
     /// </summary>
-    private Sink? SinkOf(Call call)
+    private Sink? SinkOf(Call call, IrFunction function)
     {
         if (call.Arguments.Count == 0) return null;
+        if (IsPhp) return PhpSinkOf(call, function);
 
         var rule = call switch
         {
@@ -457,6 +479,8 @@ internal sealed class Taint(IrProgram program, CallTargets targets)
 
     private string Message(Sink sink, Origin source)
     {
+        if (IsPhp) return PhpMessage(sink, source);
+
         // The line says which call; the callee says what it does - the whole call, rebuilt from the program's own form, is often long.
         var call = $"{IrText.AsWritten(sink.Call.Callee)}(...)";
         var runs = sink.Rule switch

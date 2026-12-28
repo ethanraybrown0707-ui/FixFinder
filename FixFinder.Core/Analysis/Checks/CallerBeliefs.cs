@@ -27,7 +27,7 @@ internal static class CallerBeliefs
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, string foundBy)
     {
-        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell)) return [];
+        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php)) return [];
 
         var kept = program.AllFunctions.SelectMany(function => KeptIn(function.Body, function, program.Language)).ToList();
         var findings = new List<AnalysisFinding>();
@@ -147,13 +147,13 @@ internal static class CallerBeliefs
                 _ => Array.Empty<Expr>(),
             };
             if (tests.Any(test => TestsForNothing(test, variable)))
-                return (true, language != SourceLanguage.Python || tests.SelectMany(IrWalk.Within).Any(part => ComparesWithNothing(part, variable)), null);
+                return (true, language is not (SourceLanguage.Python or SourceLanguage.Php) || tests.SelectMany(IrWalk.Within).Any(part => ComparesWithNothing(part, variable) && !IsAskedInPassing(part)), null);
 
             var parts = IrWalk.Expressions(statement).SelectMany(IrWalk.Within).ToList();
             var used = parts.FirstOrDefault(e => UsesAsObject(e, variable));
 
             // found and found.name, found.name if found else "", isinstance(found, Group): tested in the very line that uses it.
-            if (parts.Any(part => TestsInPassing(part, variable))) return (true, parts.Any(part => ComparesWithNothing(part, variable)), null);
+            if (parts.Any(part => TestsInPassing(part, variable))) return (true, parts.Any(part => ComparesWithNothing(part, variable) && !IsAskedInPassing(part)), null);
             if (used is not null) return (false, false, used);
             if (statement is If or While or For or ForEach or Try or Switch) return (false, false, null);
         }
@@ -174,6 +174,9 @@ internal static class CallerBeliefs
         expression is Binary { Operator: BinaryOperator.Is or BinaryOperator.IsNot or BinaryOperator.Equal or BinaryOperator.NotEqual } compare &&
         (IsVariable(compare.Left, variable) && compare.Right is Literal { Kind: LiteralKind.Null } ||
          IsVariable(compare.Right, variable) && compare.Left is Literal { Kind: LiteralKind.Null });
+
+    /// <summary>A test the language makes by itself: isset($user['name']) is about the name, and not $user.</summary>
+    private static bool IsAskedInPassing(Expr expression) => expression is Binary { AskedInPassing: true };
 
     private static bool TestsInPassing(Expr expression, string variable) => expression switch
     {

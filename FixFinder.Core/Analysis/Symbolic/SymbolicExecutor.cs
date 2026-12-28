@@ -191,6 +191,9 @@ public sealed partial class SymbolicExecutor
         public ImmutableDictionary<(int, bool), LinearTerm> Parsed = ImmutableDictionary<(int, bool), LinearTerm>.Empty;
         public ImmutableDictionary<string, LinearTerm> Truths = ImmutableDictionary<string, LinearTerm>.Empty;
 
+        /// <summary>Whether what a variable holds is of each type a test on the path asked of it, by the type as the program writes it.</summary>
+        public ImmutableDictionary<(string Variable, string Type), LinearTerm> OfTypes = ImmutableDictionary<(string Variable, string Type), LinearTerm>.Empty;
+
         /// <summary>The tests of Rust's the path went one way at without following them, each by what it asks, and what the first was asked of.</summary>
         public ImmutableDictionary<string, LinearTerm> Asked = ImmutableDictionary<string, LinearTerm>.Empty;
         public string? AskedOf;
@@ -310,8 +313,8 @@ public sealed partial class SymbolicExecutor
 
             foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, Named(parameter.Name), SymbolOrigin.Parameter, start, parameter.Name));
 
-            // Left out where it has None or null for its default, or given nothing where TypeScript's type says it may be.
-            var declaredMissing = _language == SourceLanguage.JavaScript && parameter.Type.Nullable;
+            // Left out where it has None or null for its default, or given nothing where TypeScript's type, or PHP's, says it may be.
+            var declaredMissing = (_language == SourceLanguage.JavaScript || IsPhp) && parameter.Type.Nullable;
             if (declaredMissing || parameter.Default is Literal { Kind: LiteralKind.Null })
             {
                 var nulls = starts.Select(start =>
@@ -671,10 +674,10 @@ public sealed partial class SymbolicExecutor
 
         if (items is SymUnknown && name is not null) items = AsSequence(more.Items, path);
 
-        if (!IsPowerShell) Dereferenced(more.Span, path, more.Items, items);
+        if (!IsPowerShell && !IsPhp) Dereferenced(more.Span, path, more.Items, items);
 
         var position = name is null ? 0 : path.Taken.GetValueOrDefault(name);
-        var another = IsPowerShell ? HasAnother(items, position) : items switch
+        var another = IsPowerShell ? HasAnother(items, position) : IsPhp ? PhpHasAnother(more, items, position, path) : items switch
         {
             SymSequence sequence => Condition.Of(Constraint.AtLeast(sequence.Length, position + 1)),
             SymText text => Condition.Of(Constraint.AtLeast(text.Length, position + 1)),
@@ -764,6 +767,7 @@ public sealed partial class SymbolicExecutor
         $"|{string.Join(",", path.Taken.OrderBy(p => p.Key, StringComparer.Ordinal))}|{string.Join(",", path.Visits.OrderBy(p => p.Key))}" +
         $"|{string.Join(",", path.Limits.OrderBy(p => p.Key))}|{string.Join(",", path.Facts)}|{path.Approximated}|{path.Unfollowed.IsEmpty}" +
         $"|{string.Join(",", path.Truths.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}" +
+        (path.OfTypes.IsEmpty ? "" : $"|{string.Join(",", path.OfTypes.Select(p => $"{p.Key.Variable} {p.Key.Type}={p.Value}").Order(StringComparer.Ordinal))}") +
         $"|{string.Join(",", path.Asked.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}";
 
     private static string Render(SymbolicValue value) => value switch
@@ -845,17 +849,22 @@ public sealed partial class SymbolicExecutor
     /// <summary>A failure that happens on this path whatever its inputs: a null value used.</summary>
     private void Certain(string check, SourceSpan span, Path path, Expr culprit)
     {
+        End(path, path.Constraints, EndKind.Fails, null, $"{check}@{span.Line}");
+        SeenToFail(check, span, path, culprit);
+        throw new PathEnded();
+    }
+
+    /// <summary>What goes wrong at a step on this path, whatever its values, whether or not the program goes on past it.</summary>
+    private void SeenToFail(string check, SourceSpan span, Path path, Expr culprit)
+    {
         var outcome = OutcomeAt(check, span, culprit);
         outcome.CanFail = true;
-        End(path, path.Constraints, EndKind.Fails, null, $"{check}@{span.Line}");
 
         if (Trusted(path, path.Constraints) && Solve(path.Constraints) is { IsSatisfiable: true } result)
         {
             outcome.Witness ??= Describe(result.Model!, path, []);
             if (Settled(path)) Fails(outcome, path);
         }
-
-        throw new PathEnded();
     }
 
     /// <summary>

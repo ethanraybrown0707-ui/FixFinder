@@ -15,6 +15,7 @@ public class WeaknessesTests
         { "analysis-sql-injection", "shop.py", 89 },
         { "analysis-command-injection", "run.py", 78 },
         { "analysis-code-injection", "calc.py", 95 },
+        { "analysis-page-injection", "page.php", 79 },
         { "analysis-loop-can-get-stuck", "search.py", 835 },
         { "analysis-division-by-zero", "mean.py", 369 },
         { "analysis-null-used", "Main.java", 476 },

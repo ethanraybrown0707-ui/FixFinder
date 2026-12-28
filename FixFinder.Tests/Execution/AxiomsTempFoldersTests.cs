@@ -134,6 +134,11 @@ public class AxiomsTempFoldersTests : IDisposable
         Assert.Equal(0, run.ExitCode);
         Assert.InRange(profile.BytesWrittenByPrograms ?? 0, written, long.MaxValue);
         Assert.Contains(profile.Said(), line => line.StartsWith("Read and written, files and what passed between programs together: ", StringComparison.Ordinal) && line.Contains("the programs it started"));
-        Assert.Contains(profile.Said(), line => line.StartsWith("Temporary files: Axiom's folders in the temp folder held at most ", StringComparison.Ordinal));
+
+        // The folders are counted beside the check, which can end first, and are not counted when they hold very many files.
+        var temporary = Assert.Single(profile.Said(), line => line.StartsWith("Temporary files: ", StringComparison.Ordinal));
+        Assert.StartsWith(profile.MostTemporaryBytes is null
+            ? "Temporary files: not measured, as Axiom's folders in the temp folder were not counted before the check ended, or hold more than 50,000 files."
+            : "Temporary files: Axiom's folders in the temp folder held at most ", temporary, StringComparison.Ordinal);
     }
 }

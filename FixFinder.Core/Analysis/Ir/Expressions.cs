@@ -78,6 +78,12 @@ public sealed record Binary(SourceSpan Span, BinaryOperator Operator, Expr Left,
     /// "attempt to subtract with overflow", so whatever comes after has an answer the type can hold. Null where nothing says so.
     /// </summary>
     public IrType? HasToFit { get; init; }
+
+    /// <summary>
+    /// A test for null that the language makes by itself on the way to something else: of $row in <c>isset($row['name'])</c>, which
+    /// asks about the item. It says nothing of whether the program's writer thinks $row can be null.
+    /// </summary>
+    public bool AskedInPassing { get; init; }
 }
 
 public sealed record Conditional(SourceSpan Span, Expr Test, Expr WhenTrue, Expr WhenFalse) : Expr(Span);
@@ -128,6 +134,9 @@ public sealed record NextItem(SourceSpan Span, Expr Items) : Expr(Span);
 public sealed record Opaque(SourceSpan Span, string What, IReadOnlyList<Expr> Parts) : Expr(Span)
 {
     public static Opaque Of(SourceSpan span, string what, params Expr[] parts) => new(span, what, parts);
+
+    /// <summary>The type a type test asks for, as the program writes it: Tree in <c>node instanceof Tree</c>. Null where it asks for more than a type.</summary>
+    public string? AsksFor { get; init; }
 
     /// <summary>
     /// Code the construct runs that is kept out of <see cref="Parts"/>, because it runs with names of the construct's own,

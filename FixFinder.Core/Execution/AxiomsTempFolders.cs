@@ -25,7 +25,7 @@ internal static partial class AxiomsTempFolders
     private const string HeldMark = ".held";
 
     /// <summary>More files than this in Axiom's folders are not counted one by one while a check waits.</summary>
-    private const int MostFilesCounted = 50_000;
+    internal const int MostFilesCounted = 50_000;
 
     private static readonly ConcurrentDictionary<string, FileStream> HeldOpen = new(StringComparer.OrdinalIgnoreCase);
 

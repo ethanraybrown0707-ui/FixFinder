@@ -1,14 +1,14 @@
 namespace FixFinder.Core.Analysis.Ir;
 
-public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust }
+public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust, Php }
 
 public static class SourceLanguages
 {
     /// <summary>
-    /// Whether giving a name a value in a function makes it a variable of the function's own, as in Python and PowerShell,
+    /// Whether giving a name a value in a function makes it a variable of the function's own, as in Python, PowerShell and PHP,
     /// where no variable is declared first.
     /// </summary>
-    public static bool AssigningDeclares(this SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.PowerShell;
+    public static bool AssigningDeclares(this SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.PowerShell or SourceLanguage.Php;
 }
 
 /// <summary>A type as the source declared it, or as far as it could be worked out.</summary>

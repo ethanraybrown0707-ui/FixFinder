@@ -806,7 +806,7 @@ internal sealed class CSharpSyntaxReader(string file)
                 var value = Expression(binary.Left);
                 return new Conditional(span, NotNull(value, span), value, Expression(binary.Right));
             case SyntaxKind.IsExpression:
-                return Opaque.Of(span, "is pattern", Expression(binary.Left));
+                return Opaque.Of(span, "is pattern", Expression(binary.Left)) with { AsksFor = binary.Right.ToString() };
             case SyntaxKind.AsExpression:
                 return Opaque.Of(span, "as", Expression(binary.Left));
         }
@@ -838,6 +838,8 @@ internal sealed class CSharpSyntaxReader(string file)
             RecursivePatternSyntax { Type: null, PositionalPatternClause: null, PropertyPatternClause.Subpatterns.Count: 0 } =>
                 new Binary(span, BinaryOperator.NotEqual, subject, nothing),
             VarPatternSyntax or DiscardPatternSyntax => new Literal(span, LiteralKind.Boolean, true),
+            DeclarationPatternSyntax { Type: var type } => Opaque.Of(span, "is pattern", subject) with { AsksFor = type.ToString() },
+            TypePatternSyntax { Type: var type } => Opaque.Of(span, "is pattern", subject) with { AsksFor = type.ToString() },
             _ => Opaque.Of(span, "is pattern", subject),
         };
     }

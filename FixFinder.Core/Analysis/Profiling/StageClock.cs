@@ -127,6 +127,9 @@ public sealed record CheckProfile
         if (MostTemporaryBytes is { } mostAtOnce && TemporaryBytesAtStart is { } before)
             yield return $"Temporary files: Axiom's folders in the temp folder held at most {Megabytes(mostAtOnce)} at once, looked at every " +
                          $"{TemporaryLookedAtEvery.TotalSeconds:0} seconds; {Megabytes(before)} of files were there as the check began.";
+        else if (Took > TimeSpan.Zero)
+            yield return "Temporary files: not measured, as Axiom's folders in the temp folder were not counted before the check ended, or hold more than " +
+                         $"{Execution.AxiomsTempFolders.MostFilesCounted:N0} files.";
         yield return "Not counted: the processor time and memory of the programs Axiom started, which are processes of their own. " +
                      "Axiom does no work on a graphics card.";
         if (TraceFile is { } trace) yield return $"Every stage's start and end was written to {trace}.";

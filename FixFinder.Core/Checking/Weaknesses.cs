@@ -35,6 +35,7 @@ public static class Weaknesses
 {
     private static readonly Weakness SqlInjection = new(89, "Improper Neutralization of Special Elements used in an SQL Command ('SQL Injection')");
     private static readonly Weakness CommandInjection = new(78, "Improper Neutralization of Special Elements used in an OS Command ('OS Command Injection')");
+    private static readonly Weakness PageInjection = new(79, "Improper Neutralization of Input During Web Page Generation");
     private static readonly Weakness EvalInjection = new(95, "Improper Neutralization of Directives in Dynamically Evaluated Code ('Eval Injection')");
     private static readonly Weakness InfiniteLoop = new(835, "Loop with Unreachable Exit Condition ('Infinite Loop')");
     private static readonly Weakness DivideByZero = new(369, "Divide By Zero");
@@ -61,6 +62,7 @@ public static class Weaknesses
         ["analysis-sql-injection"] = SqlInjection,
         ["analysis-command-injection"] = CommandInjection,
         ["analysis-code-injection"] = EvalInjection,
+        ["analysis-page-injection"] = PageInjection,
         ["analysis-loop-can-get-stuck"] = InfiniteLoop,
         ["analysis-loop-never-ends"] = InfiniteLoop,
         ["analysis-division-by-zero"] = DivideByZero,

@@ -54,6 +54,9 @@ public sealed class Nesting
     /// </summary>
     public HashSet<string> Volatile(IrFunction function)
     {
+        // No function of PHP's sees another's variables but those its own words share: global, static, & and use (&$total).
+        if (_program.Language == SourceLanguage.Php) return function.OuterNames.ToHashSet(StringComparer.Ordinal);
+
         var shared = new HashSet<string>(StringComparer.Ordinal);
 
         var inside = function.Name == IrFunction.ModuleBody

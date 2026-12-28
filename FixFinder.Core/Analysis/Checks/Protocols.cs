@@ -232,7 +232,7 @@ public sealed class Protocols(
     private (string Name, bool SameWhenTrue)? SameObjectTest(Expr condition, State state)
     {
         // A file or a thread is always true in these languages, so where if ($log) or if log: comes out false the variable holds none.
-        if (language is SourceLanguage.PowerShell or SourceLanguage.Python or SourceLanguage.JavaScript)
+        if (language is SourceLanguage.PowerShell or SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.Php)
         {
             if (condition is Name { Identifier: var asked } && MadeHere(state, asked)) return (asked, false);
             if (condition is Unary { Operator: UnaryOperator.Not, Operand: Name { Identifier: var denied } } && MadeHere(state, denied)) return (denied, true);
@@ -252,7 +252,8 @@ public sealed class Protocols(
         {
             if (tested is not Name { Identifier: var name } || !MadeHere(state, name)) continue;
 
-            var nothing = other is Literal { Kind: LiteralKind.Null };
+            // PHP's fopen gives false when the file cannot be opened.
+            var nothing = other is Literal { Kind: LiteralKind.Null } || language == SourceLanguage.Php && other is Literal { Value: false };
             var alreadyThere = comparison is BinaryOperator.Is or BinaryOperator.IsNot && !IrWalk.Names(other).Any(named => MadeHere(state, named));
             if (nothing || alreadyThere) return (name, sameWhenTrue.Value);
         }
@@ -279,6 +280,7 @@ public sealed class Protocols(
                     }];
                 else if (MakesThread(value)) state[name] = [new Mark(Phase.ThreadNew, assign.Span.Line, assign.Span)];
                 else state.Remove(name);
+                if (language == SourceLanguage.Php) GivenAnother(state, value);
                 break;
 
             case AssignInstruction assign:
@@ -288,6 +290,12 @@ public sealed class Protocols(
 
             case EvaluateInstruction { Value: var value }:
                 if (!Moves(state, value, block, reporting)) Uses(state, value, reporting);
+                if (language == SourceLanguage.Php) GivenAnother(state, value);
+                break;
+
+            // unset($file), or $file given its value by taking an array apart.
+            case ForgetInstruction forget when language == SourceLanguage.Php:
+                foreach (var gone in forget.Names) state.Remove(gone);
                 break;
 
             // The end of a with block closes a file or a socket - but not a sqlite3 connection: its with block commits, or rolls
@@ -298,6 +306,13 @@ public sealed class Protocols(
         }
     }
 
+    /// <summary>A variable given a value inside an expression, or handed to a call that may give it one, need not hold the file it did.</summary>
+    private static void GivenAnother(State state, Expr expression)
+    {
+        foreach (var given in IrWalk.Within(expression).OfType<AssignValue>())
+            if (given.Target is Name { Identifier: var name }) state.Remove(name);
+    }
+
     private void Ending(State state, BasicBlock block, bool reporting)
     {
         switch (block.Terminator)
@@ -305,6 +320,7 @@ public sealed class Protocols(
             case Branch branch:
                 if (branch.Condition is MoreItems { Items: Name { Identifier: var items } } more) Use(state, items, more.Span, $"the loop over `{IrText.AsWritten(items)}`", reporting);
                 Uses(state, branch.Condition, reporting);
+                if (language == SourceLanguage.Php) GivenAnother(state, branch.Condition);
                 break;
 
             case Leave leave:
@@ -334,12 +350,13 @@ public sealed class Protocols(
     /// Resource ownership: a file or stream this function opened - itself, or through one of the program's own functions
     /// that gives back a file it has just opened - belongs to it until it is closed or handed to other code: returned,
     /// stored, given to a call or to an object that wraps it. One still open and still its own on a way out of the
-    /// function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit.
+    /// function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit. So is PHP,
+    /// which was seen to close a file as soon as no variable holds it.
     /// </summary>
     /// <param name="wayOut">How the function is left, said after "is still open": when it returns on a line, or when a line throws.</param>
     private void StillOpen(State state, string wayOut)
     {
-        if (IsPython && graph.Function.Name == IrFunction.ModuleBody) return;
+        if (IsPython && graph.Function.Name == IrFunction.ModuleBody || language == SourceLanguage.Php) return;
 
         foreach (var (name, marks) in state)
         {
@@ -474,6 +491,12 @@ public sealed class Protocols(
 
             case Call { Callee: Member { Target: var closed, MemberName: "close" or "Close" or "Dispose" } } close when Owner(closed) is { } owner && state.ContainsKey(owner):
                 state[owner] = [new Mark(Phase.Closed, close.Span.Line, close.Span) { Kind = KindOf(state, owner) }];
+                return true;
+
+            // PHP's fclose($file), which refuses a file already closed as every other use of one is refused.
+            case Call { Callee: Name { Identifier: "\\fclose" }, Arguments: [{ Value: Name { Identifier: var shut } }] } close when language == SourceLanguage.Php && state.ContainsKey(shut):
+                Use(state, shut, close.Span, $"`{quote(close)}`", reporting);
+                state[shut] = [new Mark(Phase.Closed, close.Span.Line, close.Span)];
                 return true;
 
             // A socket made and not yet connected is connected - and counts as open from the line that made it.
@@ -676,6 +699,7 @@ public sealed class Protocols(
     private static bool OpensAFile(Expr value, SourceLanguage language) => value switch
     {
         Call { Callee: Name { Identifier: "open" } } => language == SourceLanguage.Python,
+        Call { Callee: Name { Identifier: "\\fopen" } } => language == SourceLanguage.Php,
         NewObject { Type.Name: "Scanner", Arguments: [{ Value: Member { Target: Name { Identifier: "System" }, MemberName: "in" } }] } => false,
         NewObject { Type.Name: "FileReader" or "FileWriter" or "BufferedReader" or "BufferedWriter" or "FileInputStream" or "FileOutputStream"
             or "PrintWriter" or "InputStreamReader" or "ObjectInputStream" or "ObjectOutputStream" or "Scanner" or "RandomAccessFile"
@@ -687,9 +711,19 @@ public sealed class Protocols(
         _ => false,
     };
 
-    /// <summary>Every use of a tracked file inside an expression: a method called on it.</summary>
+    /// <summary>PHP's functions that work on an open file, each seen to refuse one that is closed with the same words.</summary>
+    private static readonly HashSet<string> OnAnOpenFile = new(StringComparer.Ordinal)
+    {
+        "\\fgets", "\\fgetc", "\\fgetcsv", "\\fread", "\\fwrite", "\\fputs", "\\fputcsv", "\\feof", "\\ftell", "\\fseek", "\\rewind", "\\fflush",
+        "\\ftruncate", "\\flock", "\\fstat", "\\fpassthru", "\\stream_get_contents", "\\stream_get_line", "\\fclose",
+    };
+
+    /// <summary>Every use of a tracked file inside an expression: a method called on it, or in PHP a function given it.</summary>
     private void Uses(State state, Expr expression, bool reporting)
     {
+        if (language == SourceLanguage.Php && expression is Call { Callee: Name { Identifier: var works }, Arguments: [{ Value: Name { Identifier: var given } }, ..] } onIt && OnAnOpenFile.Contains(works))
+            Use(state, given, onIt.Span, $"`{quote(onIt)}`", reporting);
+
         if (expression is Call { Callee: Member { Target: Name { Identifier: var owner }, MemberName: var method } } call)
             Use(state, owner, call.Span, $"`{quote(call)}`", reporting && method is not ("close" or "Close" or "Dispose" or "closed"), method);
 
@@ -722,6 +756,7 @@ public sealed class Protocols(
             (Resource.Socket, SourceLanguage.Java) => "a SocketException (Socket is closed)",
             (_, SourceLanguage.Python) => "ValueError: I/O operation on closed file",
             (_, SourceLanguage.CSharp) => "an ObjectDisposedException",
+            (_, SourceLanguage.Php) => "a TypeError: \"supplied resource is not a valid stream resource\"",
             (_, SourceLanguage.PowerShell) => "an ObjectDisposedException: \"Cannot read from a closed TextReader.\" or \"Cannot write to a closed TextWriter.\"",
             _ => "an IOException (Stream closed)",
         };
