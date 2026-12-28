@@ -70,6 +70,13 @@ public sealed partial class JavaMemberReader
     private int? _parameterCount;
     private bool _somethingEndedOnThisLine;
 
+    // The method whose body is being read, a line at a time: whether the last statement read directly in the body throws,
+    // whether anything in it may bring it back to what called it, and whether the line before ended a statement - so an if's
+    // throw on a line of its own is not taken for one that always runs.
+    private bool _endsInAThrow;
+    private bool _mayComeBack;
+    private bool _afterAStatement;
+
     /// <summary>The number of the last line read.</summary>
     public int LinesRead { get; private set; }
 
@@ -110,6 +117,7 @@ public sealed partial class JavaMemberReader
     {
         LinesRead++;
         _somethingEndedOnThisLine = false;
+        FollowTheMethodsEnd(line);
         var at = 0;
 
         while (at < line.Length)
@@ -183,6 +191,38 @@ public sealed partial class JavaMemberReader
         Keep(' ');
     }
 
+    /// <summary>
+    /// Keeps, of a method whose body is open where a line starts, whether it always throws: its last statement is a throw
+    /// written directly in its body, and no return is anywhere in it. A throw that is not at the start of its line is not
+    /// seen, and leaves the method one that may come back.
+    /// </summary>
+    private void FollowTheMethodsEnd(string line)
+    {
+        if (AtMemberLevel || !_parenthesisBeforeEquals || _equalsSeen || _mayComeBack || _insideBlockComment || _insideTextBlock) return;
+        var code = line.AsSpan().Trim();
+        if (code.IsEmpty || code.StartsWith("//")) return;
+
+        if (code.Contains("return", StringComparison.Ordinal)) _mayComeBack = true;
+        var directlyInTheBody = _openBraces.Count > 1 && _openBraces[^2].IsClassBody;
+        if (directlyInTheBody && _afterAStatement && code[0] != '}') _endsInAThrow = code.StartsWith("throw ") && !SaysNotWrittenYet(code);
+        _afterAStatement = EndsAStatement(code);
+    }
+
+    /// <summary>A body opened: what follows its brace on the line is read for what may bring the method back.</summary>
+    private void StartFollowingTheMethod(ReadOnlySpan<char> restOfTheLine)
+    {
+        _endsInAThrow = false;
+        _mayComeBack = restOfTheLine.Contains("return", StringComparison.Ordinal);
+        _afterAStatement = restOfTheLine.Trim() is var rest && (rest.IsEmpty || rest.StartsWith("//") || EndsAStatement(rest));
+    }
+
+    private static bool EndsAStatement(ReadOnlySpan<char> code) =>
+        code[^1] is ';' or '{' or '}' && !code.Contains("//", StringComparison.Ordinal) && !code.Contains("/*", StringComparison.Ordinal);
+
+    /// <summary>Whether a throw says only that a method is not written yet, so the one that runs is a class's made from this one.</summary>
+    private static bool SaysNotWrittenYet(ReadOnlySpan<char> thrown) =>
+        thrown.Contains("UnsupportedOperationException", StringComparison.Ordinal) || thrown.Contains("NotImplementedException", StringComparison.Ordinal);
+
     /// <summary>Where a quoted string or character ends - after its closing quote, or at the end of the line if it has none.</summary>
     private static int PastQuoted(string line, int start, char quote)
     {
@@ -253,6 +293,8 @@ public sealed partial class JavaMemberReader
             _countingParameters = false;
             _takesVariableArguments = false;
             _parameterCount = null;
+            _endsInAThrow = false;
+            _mayComeBack = false;
             _declaration.Clear();
         }
     }
@@ -297,6 +339,7 @@ public sealed partial class JavaMemberReader
             case '{':
                 Keep(character);
                 OpenBraceAtMemberLevel();
+                StartFollowingTheMethod(line.AsSpan(at + 1));
                 break;
             case '}':
                 // A class's body closes - the member being read, if any, ends with it: an enum's last constants with no ; after them.
@@ -456,6 +499,7 @@ public sealed partial class JavaMemberReader
             _methodsByArgumentsOfOpenClasses[owner.Index] = countedByArguments = new Dictionary<string, int>(StringComparer.Ordinal);
         var byArguments = _parameterCount is { } parameters && !_takesVariableArguments ? $"{named}/{parameters}" : $"{named}/*";
         countedByArguments[byArguments] = countedByArguments.GetValueOrDefault(byArguments) + 1;
+        if (_endsInAThrow && !_mayComeBack) owner.AlwaysThrow.Add(byArguments);
     }
 
     /// <summary>Keeps a field's declaration in its class's outline: whole when short, and without its initialiser when long.</summary>
@@ -594,6 +638,9 @@ public sealed record JavaClassOutline(int Index, string Name, string Declaration
 
     /// <summary>How many methods it has, its constructors left out - as <see cref="Checks.ClassTooBig"/> counts them.</summary>
     public int Methods { get; set; }
+
+    /// <summary>Its methods that never come back, as each call of one throws: "refuse/1".</summary>
+    public HashSet<string> AlwaysThrow { get; } = new(StringComparer.Ordinal);
 
     /// <summary>How many constructors it has.</summary>
     public int Constructors { get; set; }

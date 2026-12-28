@@ -389,6 +389,51 @@ public sealed class PythonPartsTests : IDisposable
         Assert.Equal(whole, DivisionsByZeroIn(read));
     }
 
+    /// <summary>
+    /// A function in another part that always raises never comes back to the call, so what follows is not reached with the 0 it
+    /// was called for. One that can come back - by a return, by what decorates it, or in a class made from this one - does.
+    /// </summary>
+    [Theory]
+    [InlineData("def refuse():\n    log = 'none'\n    raise ValueError(log)\n\n", false)]
+    [InlineData("def refuse():\n    if len('a'):\n        raise ValueError('none')\n    else:\n        raise TypeError('none')\n\n", false)]
+    [InlineData("def refuse():\n    if len('a'):\n        print('a')\n        raise ValueError('none')\n    elif len('b'):\n        if len('c'):\n            raise KeyError('c')\n        else:\n            raise KeyError('b')\n    else:\n        raise TypeError('none')\n\n", false)]
+    [InlineData("def refuse():\n    if len('a'):\n        print('a')\n    else:\n        raise TypeError('none')\n\n", true)]
+    [InlineData("def refuse():\n    if len('a'):\n        raise ValueError('none')\n    elif len('b'):\n        raise TypeError('none')\n\n", true)]
+    [InlineData("def refuse():\n    if len('a'):\n        raise ValueError('none')\n    else:\n        raise TypeError('none')\n    print('b')\n\n", false)]
+    [InlineData("def refuse():\n    if len('a'):\n        return 1\n    raise ValueError('none')\n\n", true)]
+    [InlineData("def refuse():\n    if len('a'): return 1\n    raise ValueError('none')\n\n", true)]
+    [InlineData("def refuse():\n    if len('a'):\n        raise ValueError('none')\n\n", true)]
+    [InlineData("def refuse():\n    try:\n        raise ValueError('none')\n    except ValueError:\n        pass\n\n", true)]
+    [InlineData("def refuse():\n    raise NotImplementedError\n\n", true)]
+    [InlineData("def quiet(function):\n    return lambda: None\n\n\n@quiet\ndef refuse():\n    raise ValueError('none')\n\n", true)]
+    public async Task ACallToAFunctionInAnotherPartThatAlwaysRaisesIsTheEndOfTheWay(string top, bool dividesByZero)
+    {
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+        const string call = "def share(total, count):\n    if count == 0:\n        refuse()\n    return total / count\n";
+        var file = Path.Combine(_folder, "shop.py");
+        await File.WriteAllTextAsync(file, FarApart(top, call, out var callsFirstLine));
+
+        Assert.Equal(dividesByZero ? [callsFirstLine + 3] : [], await DivisionsByZeroReadWholeAsync(file, python));
+        Assert.Equal(dividesByZero ? [callsFirstLine + 3] : [], DivisionsByZeroIn(await InPartsAsync(file, python)));
+    }
+
+    /// <summary>The same of a method of the class a part goes on with, and of the only one that is kept of it: its class's statement.</summary>
+    [Fact]
+    public async Task AMethodInAnotherPartThatAlwaysRaisesIsTheEndOfTheWay()
+    {
+        if (PythonFrontend.FindInterpreter() is not { } python) return;
+        static string Methods(int from) => string.Concat(Enumerable.Range(from, 750).Select(number => $"    def work{number}(self, x):\n        return x + {number}\n\n"));
+        var code = "class Shop:\n    def refuse(self):\n        raise ValueError('none')\n\n    def note(self):\n        print('none')\n\n" + Methods(0) + Methods(750) +
+                   "    def share(self, total, count):\n        if count == 0:\n            self.refuse()\n        return total / count\n\n" +
+                   "    def split(self, total, count):\n        if count == 0:\n            self.note()\n        return total / count\n";
+        var file = Path.Combine(_folder, "shop.py");
+        await File.WriteAllTextAsync(file, code);
+
+        var read = await InPartsAsync(file, python);
+        Assert.True(read.Parts > 1);
+        Assert.Equal([code.Count(character => character == '\n')], DivisionsByZeroIn(read));
+    }
+
     /// <summary>A part that holds one function of a name does not take a call to run it when another part gives the name to something else.</summary>
     [Theory]
     [InlineData("def per_box():\n    return 4\n\n")]

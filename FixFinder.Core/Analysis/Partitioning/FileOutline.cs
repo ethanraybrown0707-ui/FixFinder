@@ -84,6 +84,12 @@ public abstract class FileOutline
     /// </summary>
     public abstract bool MayRunAnotherMethod(string key);
 
+    /// <summary>
+    /// Whether the function of a key is known never to come back to what calls it, as it always raises: a part that calls it
+    /// and does not hold it must not be read as going on past the call.
+    /// </summary>
+    public virtual bool NeverComesBack(string key) => false;
+
     /// <summary>A part as it is read: its own lines, with what Axiom writes before and after them.</summary>
     public FilePart PartOf(PartPlan plan, IReadOnlyList<string> ownLines) =>
         new(plan.Number, File, plan.FirstLine, ownLines, HeaderOf(plan), FooterOf(plan));

@@ -17,6 +17,7 @@ internal sealed class NamesBound
 
     private readonly HashSet<ulong> _bound = [];
     private readonly HashSet<ulong> _boundAgain = [];
+    private readonly HashSet<ulong> _alwaysRaises = [];
 
     public void Bind(string scope, ulong name)
     {
@@ -29,6 +30,12 @@ internal sealed class NamesBound
     public bool Binds(string scope, ReadOnlySpan<char> name) => _bound.Contains(Mixed(HashOf(scope), HashOf(name)));
 
     public bool BindsMoreThanOnce(string scope, ReadOnlySpan<char> name) => _boundAgain.Contains(Mixed(HashOf(scope), HashOf(name)));
+
+    /// <summary>Keeps that the function bound to a name just read never comes back, as it always raises.</summary>
+    public void AlwaysRaises(string scope, ReadOnlySpan<char> name) => _alwaysRaises.Add(Mixed(HashOf(scope), HashOf(name)));
+
+    /// <summary>Whether a name is bound once, to a function that always raises.</summary>
+    public bool NeverComesBack(string scope, ReadOnlySpan<char> name) => _alwaysRaises.Contains(Mixed(HashOf(scope), HashOf(name))) && !BindsMoreThanOnce(scope, name);
 
     public bool WritesMoreThanOneClassNamed(ReadOnlySpan<char> name) => BindsMoreThanOnce(OfAClass, name);
 

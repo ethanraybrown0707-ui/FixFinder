@@ -40,9 +40,13 @@ public static class NeverReturning
     /// <summary>The methods a unittest.TestCase has that always raise.</summary>
     private static readonly IReadOnlySet<string> OfATestCase = new HashSet<string>(StringComparer.Ordinal) { "fail", "skipTest" };
 
-    public static IrProgram Mark(IrProgram program)
+    /// <param name="elsewhere">
+    /// Whether a function the program calls and does not hold - by its key, see <see cref="Checks.MethodsElsewhere"/> - is known
+    /// always to raise: one in another part of a file read in parts.
+    /// </param>
+    public static IrProgram Mark(IrProgram program, Func<string, bool>? elsewhere = null)
     {
-        var calls = new Calls(program);
+        var calls = new Calls(program, elsewhere);
         if (!calls.Any) return program;
 
         return program with
@@ -134,12 +138,14 @@ public static class NeverReturning
         private readonly ILookup<string, IrClass> _classes;
         private readonly ILookup<string, IrFunction> _named;
         private readonly HashSet<IrFunction> _alwaysRaise = new(ReferenceEqualityComparer.Instance);
+        private readonly Func<string, bool>? _elsewhere;
 
         /// <summary>Whether the program has any such call: a function of its own that always raises, or a test library's.</summary>
         public bool Any { get; }
 
-        public Calls(IrProgram program)
+        public Calls(IrProgram program, Func<string, bool>? elsewhere)
         {
+            _elsewhere = elsewhere;
             _language = program.Language;
             _ofTestLibraries = OfTestLibraries.GetValueOrDefault(program.Language) ?? new HashSet<string>();
             _classes = program.Classes.ToLookup(type => type.Name, StringComparer.Ordinal);
@@ -173,10 +179,10 @@ public static class NeverReturning
             switch (call.Callee)
             {
                 case Name { Identifier: var name }:
-                    return AllAlwaysRaise(name) || _language == SourceLanguage.Java && name == "fail" && !_named[name].Any();
+                    return AllAlwaysRaise(name) || RaisesElsewhere(_language == SourceLanguage.Java ? caller.Owner ?? "" : "", name, call) || _language == SourceLanguage.Java && name == "fail" && !_named[name].Any();
 
                 case Member { Target: Name { Identifier: "self" or "cls" or "this" }, MemberName: var method }:
-                    return AllAlwaysRaise(method) || OfATestCase.Contains(method) && !_named[method].Any() && caller.Owner is { } owner && IsATestCase(owner);
+                    return AllAlwaysRaise(method) || caller.Owner is { } of && RaisesElsewhere(of, method, call) || OfATestCase.Contains(method) && !_named[method].Any() && caller.Owner is { } owner && IsATestCase(owner);
 
                 case Member { Target: Name { Identifier: var type }, MemberName: var method }:
                     if (_ofTestLibraries.Contains($"{type}.{method}") && !_classes[type].Any()) return true;
@@ -190,6 +196,9 @@ public static class NeverReturning
                     return false;
             }
         }
+
+        private bool RaisesElsewhere(string owner, string name, Call call) =>
+            _elsewhere is not null && !_named[name].Any() && _elsewhere(Checks.MethodsElsewhere.KeyOf(owner, name, call.Arguments.Count));
 
         private bool AllAlwaysRaise(string name) => _named[name].Any() && _named[name].All(_alwaysRaise.Contains);
 

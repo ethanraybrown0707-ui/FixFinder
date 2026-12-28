@@ -4093,7 +4093,9 @@ numbers of arguments are told apart, as they are when the file is read whole. Fo
 a call to run the method of its name that it holds when the file writes another with as many parameters: before
 this, a part holding perBox(int), which gives back 0, took perBox("large") to run it and said its division divided by
 zero, when perBox(String) in another part is the one it runs; read whole, nothing was said, and now nothing is in
-parts either - a test holds both readings to that. A part read
+parts either - a test holds both readings to that. The reading that plans the parts notes the methods that never come
+back, too - whose last statement is a `throw` that always runs, with no `return` anywhere - so a part that calls one another
+part holds, `if (count == 0) refuse("none");`, is not read as going on past the call with the 0. A part read
 again offers what its own methods give back once more, now knowing what the methods it calls give back, and where that
 says more than before, the parts that call those methods are read again in another round: a method that gives back
 what a method in a third part gives back is known where it is called, after two rounds. Each round is given only what
@@ -4153,7 +4155,8 @@ file.
 
 A call to a function written in another part is followed as Java's static methods are, but by the function's name alone,
 as Python tells functions apart: a function is followed only when the file gives its name to nothing else - no second
-`def`, assignment, import or loop - and imports no module's every name with `*`. What rests on no line of the file doing
+`def`, assignment, import or loop - and imports no module's every name with `*`. A function or a method of the class that
+always raises ends the way that calls it, as a Java method that always throws does. What rests on no line of the file doing
 something - a `main` never called, a name that nothing else spells - is held until every part has been read, as Java's
 is, and left out when a line of another part has the name. A finding's change is compiled in a copy of the part it is in,
 which a Python part can be alone, whatever the file's size, and the finding says of which lines it was a copy. A mistake

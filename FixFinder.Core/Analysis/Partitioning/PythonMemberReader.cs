@@ -20,7 +20,7 @@ public sealed record PythonClassOutline(int Index, string Name, int DeclaredOn, 
 /// inside a function, a block, a text or a bracket, before an else, elif, except or finally, before the first statement of a
 /// class, or between a decorator and what it decorates. A text is read as Python 3.12 reads it, an f-string's holes as code of their own, with quotes of their own;
 /// what older versions accept is read the same way. It keeps the names the file binds too, for a call from one part to a
-/// function of another.
+/// function of another, and which of its functions always raise.
 /// </summary>
 internal sealed class PythonMemberReader
 {
@@ -69,6 +69,80 @@ internal sealed class PythonMemberReader
 
     /// <summary>How far the outermost function being read is indented; -1 outside every function.</summary>
     private int _functionIndent = -1;
+
+    /// <summary>
+    /// The outermost function being read: where its name is bound, the blocks open in it, its body outermost, and whether
+    /// anything in it may bring it back.
+    /// </summary>
+    private sealed record FunctionRead(string BoundIn, string Name)
+    {
+        private readonly Stack<BlockRead> _open = new();
+        private bool _bodyRaises;
+
+        public bool MayComeBack { get; set; }
+
+        /// <summary>Reads no more of the function, and says whether each way through its body raises.</summary>
+        public bool End()
+        {
+            CloseDownTo(-1);
+            return _bodyRaises && !MayComeBack;
+        }
+
+        /// <summary>A statement starts with a word, so far in: in the block open there, or in a new one.</summary>
+        public void Starts(string word, int indent, bool raises)
+        {
+            CloseDownTo(indent);
+            if (_open.Count == 0 || _open.Peek().Indent < indent) _open.Push(new BlockRead(indent));
+            _open.Peek().Starts(word, raises);
+        }
+
+        private void CloseDownTo(int indent)
+        {
+            while (_open.Count > 0 && _open.Peek().Indent > indent)
+            {
+                var raises = _open.Pop().AlwaysRaises;
+                if (_open.Count > 0) _open.Peek().ArmRaises = raises;
+                else _bodyRaises = raises;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A block of a function's code by whether a statement of it always raises, and nothing after that runs: a raise, or an if
+    /// whose every way - the if, each elif and the else it has - is such a block. A way written on the line of its if is taken as
+    /// one that goes on.
+    /// </summary>
+    private sealed class BlockRead(int indent)
+    {
+        private bool _raises, _isAnIf, _hasAnElse, _waysBeforeRaise;
+
+        public int Indent => indent;
+
+        /// <summary>Whether the block just read inside this one, a way of its if, always raises.</summary>
+        public bool ArmRaises { get; set; }
+
+        public bool AlwaysRaises => _raises || _isAnIf && _hasAnElse && _waysBeforeRaise && ArmRaises;
+
+        public void Starts(string word, bool raises)
+        {
+            if (_isAnIf && word is "elif" or "else")
+            {
+                _waysBeforeRaise &= ArmRaises;
+                _hasAnElse = word is "else";
+            }
+            else
+            {
+                (_raises, _isAnIf, _hasAnElse, _waysBeforeRaise) = (AlwaysRaises || raises, word is "if", false, true);
+            }
+
+            ArmRaises = false;
+        }
+    }
+
+    private FunctionRead? _function;
+
+    /// <summary>Whether the statement before the one being read is a decorator, wherever it is written.</summary>
+    private bool _decorated, _startsWithAnAt;
 
     // The names of the statement being read: those an = after them would bind, whether each further one is bound as it is read
     // - after import, as, for, del, global - and where. Read only outside functions, but for global.
@@ -182,8 +256,11 @@ internal sealed class PythonMemberReader
         _classesRoundTheStatement = _classes.Count;
 
         _keeping = Keeping.Nothing;
-        if (_functionIndent >= 0 && indent <= _functionIndent) _functionIndent = -1;
+        (_decorated, _startsWithAnAt) = (_startsWithAnAt, line[from] == '@');
+        if (_functionIndent >= 0 && indent <= _functionIndent) EndFunction();
         var word = WordAt(line, from);
+        _function?.Starts(word, indent, raises: word is "raise" && !line.Contains("NotImplementedError", StringComparison.Ordinal));
+
         var defines = word is "def" or "class" || word is "async" && WordAt(line, SkipSpaces(line, from + word.Length)) is "def";
         StartNames(line, from, indent, word, defines);
 
@@ -210,6 +287,23 @@ internal sealed class PythonMemberReader
         }
     }
 
+    /// <summary>
+    /// Ends the function being read. Where a statement of its body always raises, with no return and no yield anywhere in it - a
+    /// function inside it counted, to be sure - each call of it raises.
+    /// </summary>
+    private void EndFunction()
+    {
+        if (_function is { } ending && ending.End()) Names.AlwaysRaises(ending.BoundIn, ending.Name);
+        _function = null;
+        _functionIndent = -1;
+    }
+
+    /// <summary>Says there are no more lines, so what the last function does is known.</summary>
+    public void EndTheFile()
+    {
+        if (!InsideAStatement) EndFunction();
+    }
+
     /// <summary>The name a def or a class statement gives what it defines.</summary>
     private static string NameAfter(string keyword, string line, int from) =>
         WordAt(line, SkipSpaces(line, line.IndexOf(keyword, from, StringComparison.Ordinal) + keyword.Length));
@@ -227,7 +321,11 @@ internal sealed class PythonMemberReader
         if (word is "class") Names.BindClass(name);
         if (_functionIndent >= 0) return;
         Names.Bind(_boundIn, NamesBound.HashOf(name));
-        if (word is not "class") _functionIndent = indent;
+        if (word is "class") return;
+        _functionIndent = indent;
+
+        // What decorates a function may catch what it raises, and an async one raises only once it is waited for.
+        _function = new FunctionRead(_boundIn, name) { MayComeBack = _decorated || word is "async" };
     }
 
     /// <summary>Reads a word of code outside every text: one that says the names after it are bound, a name one of those bound, or one an = after it may bind.</summary>
@@ -240,6 +338,7 @@ internal sealed class PythonMemberReader
             return;
         }
 
+        if (_function is { } function && word is "return" or "yield") function.MayComeBack = true;
         if (_functionIndent >= 0 && !_bindsWhatFollows) return;
 
         switch (word)

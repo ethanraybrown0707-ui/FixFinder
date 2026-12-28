@@ -37,6 +37,9 @@ public sealed class JavaFileOutline : FileOutline
     public override bool MayRunAnotherMethod(string key) =>
         ClassesNamed(key).Any(declared => declared.OverloadsNotToldApart is not { } notToldApart || CouldBeTakenForAnother(notToldApart, key));
 
+    public override bool NeverComesBack(string key) =>
+        ClassesNamed(key) is [var declared] && declared.AlwaysThrow.Contains(Checks.MethodsElsewhere.MethodAndArgumentsOfKey(key)) && !MayRunAnotherMethod(key);
+
     private List<JavaClassOutline> ClassesNamed(string key)
     {
         _classesByName ??= Classes.ToLookup(declared => declared.Name, StringComparer.Ordinal);

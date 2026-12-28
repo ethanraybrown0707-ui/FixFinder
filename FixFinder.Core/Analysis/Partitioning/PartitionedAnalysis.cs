@@ -692,7 +692,9 @@ public static partial class PartitionedAnalysis
 
         // A part holds some of its classes' methods, and some of the file's functions: a call the file writes more than one
         // function for is not taken to run the one the part holds, as another part may hold the one it runs.
-        if (program is not null) program = program with { MayRunAMethodNotHeld = outline.MayRunAnotherMethod, LinesHeld = (part.FirstLine, part.LastLine) };
+        // One that calls a function another part holds, and that always raises, does not go on past the call.
+        if (program is not null)
+            program = NeverReturning.Mark(program, outline.NeverComesBack) with { MayRunAMethodNotHeld = outline.MayRunAnotherMethod, LinesHeld = (part.FirstLine, part.LastLine) };
 
         // What the part found, in the order found, to be reported once its run has given its turn back. A class too big is
         // counted over the whole file, by its outline - no part holds all its methods - and said in the part that holds the

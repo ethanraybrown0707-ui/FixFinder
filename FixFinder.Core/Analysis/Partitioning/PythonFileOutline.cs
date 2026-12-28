@@ -49,6 +49,9 @@ public sealed class PythonFileOutline : FileOutline
     /// <summary>Whether the file itself binds a function's name: a call to print, or to a name of another module, is to nothing a part holds.</summary>
     public override bool MayWrite(string key) => Names.Binds(MethodsElsewhere.ClassOfKey(key), MethodsElsewhere.MethodOfKey(key));
 
+    public override bool NeverComesBack(string key) =>
+        Names.NeverComesBack(MethodsElsewhere.ClassOfKey(key), MethodsElsewhere.MethodOfKey(key)) && !MayRunAnotherMethod(key);
+
     public override bool GivesAValueTo(string name) => Names.Binds(NamesBound.InTheFile, name);
 
     /// <summary>
@@ -70,6 +73,7 @@ public sealed class PythonFileOutline : FileOutline
             characters += line.Length;
             if (members.HeldCode) charactersToTheLastCode = characters;
         }, stop, bytesRead);
+        members.EndTheFile();
 
         return new PythonFileOutline
         {

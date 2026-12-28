@@ -397,6 +397,85 @@ public sealed class PartitionedAnalysisTests : IDisposable
     }
 
     /// <summary>
+    /// A method in another part that always throws never comes back to the call, so what follows is not reached with the 0 it
+    /// was called for. One whose throw an if decides, or that returns first, or that waits for a class to write it, may.
+    /// </summary>
+    [Theory]
+    [InlineData("    static void refuse(String why) {\n        System.out.println(why);\n        throw new IllegalArgumentException(why);\n    }\n", false)]
+    [InlineData("    static void refuse(String why) {\n        if (why.isEmpty())\n            throw new IllegalArgumentException(why);\n    }\n", true)]
+    [InlineData("    static void refuse(String why) {\n        if (why.isEmpty()) return;\n        throw new IllegalArgumentException(why);\n    }\n", true)]
+    [InlineData("    static void refuse(String why) {\n        throw new UnsupportedOperationException(why);\n    }\n", true)]
+    [InlineData("    static void refuse(String why) {\n        System.out.println(why);\n    }\n", true)]
+    public async Task ACallToAMethodInAnotherPartThatAlwaysThrowsIsTheEndOfTheWay(string top, bool dividesByZero)
+    {
+        if (JavaFrontend.FindTools() is not { } tools) return;
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, FarApart(top,
+            "    static int share(int total, int count) {\n        if (count == 0) {\n            refuse(\"none\");\n        }\n        return total / count;\n    }\n", out var bottom));
+
+        var read = await PartitionedAnalysis.ReadAsync(file, InPartsOfAThousandLines, new JavaPartsReader(tools.Javac, tools.Java), null, PartitionedAnalysis.ReportedUncompiled, null, null, CancellationToken.None);
+
+        List<int> divisions = dividesByZero ? [bottom + 4] : [];
+        Assert.Equal(divisions, await DivisionsByZeroReadWholeAsync(file, tools));
+        Assert.Equal(divisions, DivisionsByZeroIn(read));
+    }
+
+    /// <summary>
+    /// The outline says a method never comes back only when that is sure: its last statement a throw that always runs, no
+    /// return anywhere, and no other method of the name with as many parameters. A method with no body says nothing of the one before it.
+    /// </summary>
+    [Fact]
+    public async Task TheOutlineKnowsTheMethodsThatNeverComeBack()
+    {
+        var file = Path.Combine(_folder, "Shop.java");
+        await File.WriteAllTextAsync(file, """
+            public abstract class Shop {
+                void always(int code) {
+                    try {
+                        System.out.println(code);
+                    } finally {
+                        System.out.println("done");
+                    }
+
+                    // why it refuses
+                    throw new IllegalStateException(
+                        "refused");
+                }
+                abstract void written();
+                int next = 0;
+                void afterAnElse(int code) {
+                    if (code > 0) System.out.println(code); else
+                    throw new IllegalStateException();
+                }
+                void afterAComment(int code) {
+                    if (code > 0) // only then;
+                    throw new IllegalStateException();
+                }
+                void insideABlock(int code) {
+                    if (code > 0) {
+                        throw new IllegalStateException();
+                    }
+                }
+                void onOneLine(int code) { if (code > 0) return;
+                    throw new IllegalStateException();
+                }
+                void twice(int code) {
+                    throw new IllegalStateException();
+                }
+                void twice(String code) {
+                    System.out.println(code);
+                }
+            }
+            """);
+
+        var outline = await JavaFileOutline.ReadAsync(file, 50, PartitionedAnalysis.CharactersPerPart, CancellationToken.None);
+
+        Assert.True(outline.NeverComesBack("Shop.always/1"));
+        foreach (var method in new[] { "always/0", "written/0", "afterAnElse/1", "afterAComment/1", "insideABlock/1", "onOneLine/1", "twice/1" })
+            Assert.False(outline.NeverComesBack($"Shop.{method}"), method);
+    }
+
+    /// <summary>
     /// A file of sections far apart, each a part of its own when read in parts of 1,000 lines: one-line methods between
     /// them. The first line of each section after the first is given back, in order.
     /// </summary>
