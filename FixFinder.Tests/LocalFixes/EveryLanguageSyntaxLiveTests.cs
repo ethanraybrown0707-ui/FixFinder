@@ -58,6 +58,9 @@ public class EveryLanguageSyntaxLiveTests(ITestOutputHelper output) : IDisposabl
         { "Erlang", "marks.erl", "-module(marks).\n-export([main/0]).\n\nmain() ->\n    io:fomat(\"hi~n\").\n", "erlang-nearest-function", 5, 5, 1, "    io:format(\"hi~n\").", true },
         { "Fortran", "pasted.f90", "program marks\n  implicit none\n  prnt *, 'hi'\nend program marks\n", "fortran-nearest-statement", 3, 3, 1, "  print *, 'hi'", false },
         { "PowerShell", "pasted.ps1", "Set-StrictMode -Version Latest\n$total = 5\nWrite-Output $totl\n", "powershell-nearest-variable", 3, 3, 1, "Write-Output $total", true },
+        { "Bash", "pasted.sh", "name=\"Ada\"\necho \"Hello $name\n", "bash-never-closed", 2, 2, 1, "echo \"Hello $name\"", true },
+        { "Bash", "pasted.sh", "total=$(( 5 + 3 )\necho \"$total\"\n", "bash-never-closed", 1, 1, 1, "total=$(( 5 + 3 ))", true },
+        { "Bash", "pasted.sh", "ehco \"hi\"\n", "bash-nearest-command", 1, 1, 1, "echo \"hi\"", true },
         { "Lua", "pasted.lua", "prnt(\"hi\")\n", "lua-nearest-name", 1, 1, 1, "print(\"hi\")", true },
         { "Perl", "pasted.pl", "use strict;\nuse warnings;\n\nprnt(\"hi\\n\");\n", "perl-nearest-sub", 4, 4, 1, "print(\"hi\\n\");", true },
         { "Perl", "pasted.pl", "use strict;\nuse warnings;\n\nmy $total = 5;\nprint \"$totl\\n\";\n", "perl-undeclared-variable", 5, 5, 1, "print \"$total\\n\";", true },
@@ -85,7 +88,7 @@ public class EveryLanguageSyntaxLiveTests(ITestOutputHelper output) : IDisposabl
         using var http = new FixFinderHttpClient();
         var report = await new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.All.Single(each => each.Name == language) }.CheckAsync(launch);
         foreach (var each in report.Findings)
-            output.WriteLine($"[{each.RuleId}] {each.Line}: {each.Title} :: {each.Fix?.StartLine} {string.Join("|", each.Fix?.NewLines ?? [])} :: {each.Verified.Summary}");
+            output.WriteLine($"[{each.RuleId}] {each.Line}: {each.Title} :: {each.Fix?.StartLine} {string.Join("|", each.Fix?.NewLines ?? [])} :: {each.Verified.Summary}: {string.Join("; ", each.Verified.Steps.Select(step => $"{step.Stage} {step.Result} {step.Detail}"))}");
 
         var found = report.Findings.FirstOrDefault(finding => finding.RuleId == rule);
         Assert.True(found is not null, $"{language}: no {rule} among {string.Join(", ", report.Findings.Select(finding => finding.RuleId))}");
@@ -96,7 +99,7 @@ public class EveryLanguageSyntaxLiveTests(ITestOutputHelper output) : IDisposabl
         Assert.Equal(fixRemoved, found.Fix.RemoveCount);
         Assert.Equal(fixLines.Split('|'), found.Fix.NewLines);
 
-        var refusedByWindows = report.Notes.Any(ApplicationControl.Refused) || ApplicationControl.Refused(found.Verified.Summary);
+        var refusedByWindows = report.Notes.Any(ApplicationControl.Refused) || found.Verified.Steps.Any(step => step.Detail is { } detail && ApplicationControl.Refused(detail));
         if (confirmedByARun && !refusedByWindows) Assert.True(found.Verified.IsVerified, $"{language}: {found.Verified.Summary}");
 
         Assert.Equal(code, File.ReadAllText(program));

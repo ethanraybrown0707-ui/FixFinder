@@ -1018,6 +1018,65 @@ of this project's own computer, 124,638 lines, each claim was read against the c
 mended. It now makes 27: 14 values nothing reads, such as `$RegistyItem`, a misspelt name whose test then reads another; 3
 replaced before anything reads them; 9 tests that always go one way; and a division by a total that can be 0.
 
+A **Bash** script - a `.sh` or `.bash` file - is read by `bash -n` before it runs, which runs none of it, and then run
+by Bash: the one on PATH, or on Windows the one Git brings with it, `bash.exe` in Git's own `bin` folder. The `bash.exe`
+in Windows' own folder starts Linux instead, and is never used. A script whose first line names a shell Bash is not -
+zsh, fish, ksh - is not run as if it were Bash's, and the reason is said. Bash reads a script a command at a time and
+goes on past most errors - a command not found, a division by zero, a test it cannot make - so every error a run prints
+is a finding of its own, placed in a script it brings in with `source` when it is there; and a message a program prints
+without a line - `cat: marks.txt: No such file or directory` - is placed at the only line of the script that can have
+run it, or not at all. When a folder is chosen, its shell scripts are read by Bash and by Axiom and not run, as they are
+often what clears, installs or sends a project; one is run when it is opened on its own.
+
+What Bash does not read becomes a change: `else if` becomes `elif`; a missing `then` or `do` goes at the line's end, and
+a missing `fi`, `done`, `esac` or `}` where the indentation says; `if (mark > 50) {` becomes `if (( mark > 50 )); then`;
+an empty block gets `:`, the command that does nothing; `[[ ... ]` gets its second `]`; `add(a, b) {` becomes `add() {`
+with `local a=$1 b=$2`, and `add(2, 3)` becomes `add 2 3`; `marks = (70 80)` loses its spaces; a quote or a bracket
+never closed is closed; and a here-document whose last word is indented has it moved to the line's start. So does what a
+command met: `mark = 70` and `$mark=70` become `mark=70`, `[$mark` gets its space and a `[` with no `]` its end, a
+misspelt command becomes the nearest one there is, a function called above where it is made is moved above the call,
+`total=add 2 3` becomes `total=$(add 2 3)`, a value put unquoted into a test is quoted, a number such as `08`, which
+Bash reads in base eight, loses its 0, or is read in base ten with `10#` when a variable holds it, a sum with a decimal
+in it is worked out by awk, a division by zero gets an answer for when the divisor is zero, and outside a function
+`local` is taken off and `return` becomes `exit`. Each change is checked in a copy - with `bash -n` - and run.
+
+Bash's code is read for logic mistakes by thirty-four checks, mostly of lines Bash runs without a word. Of what a test
+asks: `[ "$mark" > 50 ]`, where `>` writes a file named 50, so 9 passed; `[[ $mark > 50 ]]`, which asks which text comes
+later in the alphabet, so 100 failed; `[ $mark=70 ]` and `[ false ]`, one word, which is true whenever it is not empty;
+`[ "$answer" = "yes" -o "y" ]`, whose `"y"` is a question of its own, and never empty; `[ -n $name ]`, true for an empty
+name; a pattern in quotes, `[[ $typed =~ "^[0-9]+$" ]]`, which is then only its characters; `(( mark = 6 ))`, which
+gives `mark` 6; and a `*)` above another choice of a `case`. Of values lost: a total added to in a loop after a `|`, or
+inside `( )`, both of which run in a shell of their own, so 70 and 80 came to 0 - the change gives the loop its lines
+with `<`; `$?` read after another command; `local answer=$(check)`, whose `local` succeeded whatever `check` did; an
+answer given with `return` to `$( )`, which takes what is printed; `return 256`, which is 0; and a function's name kept
+where its output was meant. Of sums: `total=$total+$mark`, the text `0+70+80`; `count+=1`, which made 5 into 51; and
+`right / all * 100`, 0 for 45 of 60. Of lists: `$marks`, `${#marks}` and `marks+=95`, each of which is about the first
+item alone; commas between items, which become part of them; and `{1..$last}`, which went round once, with the text
+`{1..3}`. Of files: `>` inside a loop, which kept only the last line; `sort names.txt > names.txt`, which empties the
+file before `sort` reads it; `for file in $(ls)` and `for line in $(cat people.txt)`, which are cut at every space; and
+`rm -r "$folder/"*` where `$folder` can be empty, which leaves `/*` - Axiom reads that one, and never runs it to show
+it. Of names and text: a misspelt name, which Bash takes for an empty one; `$name_mark` where `${name}_mark` was meant;
+`'Hello $name'`, printed as it is written; `echo "one\ntwo"`, which printed the `\n`; a function made twice; and a list,
+`[[ ]]` or another of Bash's own forms in a script whose first line asks for `sh`. Bash is tested with Bash 5.3.15.
+
+**Every value is followed through a Bash script**, read by Axiom's own reader, as Bash keeps the tree it reads a script
+into to itself. What Bash does was measured first, in Bash 5.3.15, and is what the analyses take it to do: a name never
+given a value is empty as text and 0 in a sum; `$(( ))` holds whole numbers only, so `-7 / 2` is -3, and wraps round
+past the largest; a division by 0 gives up the whole command it is in, and any function that was called from, and goes
+on with the script's next line; `[ 05 -eq 5 ]` is true and `[ 05 = 5 ]` false; `[ "" -gt 5 ]` prints an error and is
+false; what a pipe's parts and `( )` give a variable goes when they end; a function sees and can change the `local`
+variables of the one that called it; and under `set -e` a command that fails ends the script, unless something asks
+whether it did. So it finds a division by a count that can be 0, a test that always goes one way, a loop that never ends
+or never runs, a function that never stops calling itself, a value nothing reads, a total replaced each time round, and
+text someone typed that reaches `eval`, `bash -c` or a query of `sqlite3`. The reader was tried on the 528 Bash scripts
+of five open-source projects - bats-core, pyenv, pi-hole, nvm and Exercism's Bash exercises - 118,001 lines: 519 gave
+the same tree that another reader of Bash, sh-syntax, gives, and in the other nine, gone through by hand, the difference
+was a slip of that reader's or only where a part is said to end. On 1,451 scripts made by breaking those at random, it
+and `bash -n` agreed in 1,449 on whether the script reads at all. The analyses now make one claim on the 528, and it is
+right: in pi-hole's `piholeDebug.sh`, a line that asks whether `${file_lines}` is empty stands inside an `if` that has
+already asked. A script brought in with `source` is read, but a call to one of its functions is not followed into, and
+of what a command prints, only that `wc -l` and `grep -c` print a count is known.
+
 An **Elixir** program - an `.exs` or `.ex` file - is compiled by Elixir itself before it runs, through a small check of
 Axiom's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
 the file, each module is compiled, and the rest is compiled into a function that is never called - so `IO.gets` waits
@@ -2603,7 +2662,7 @@ where it was is a different check; Axiom's own build, so one build never uses an
 other source roots, class path and processor path as well. A kept compile is read back as the compiler printed it, and
 its errors are parsed again by the same parsers, so it says what a new compile would; one that cannot be read, or is not
 what its name says, is deleted and compiled again. Up to 2,000 are kept, and past that the quarter used longest ago is
-deleted. They are kept for Python, Java, JavaScript, TypeScript, Ruby, PHP, Lua, Dart and PowerShell, whose check reads
+deleted. They are kept for Python, Java, JavaScript, TypeScript, Ruby, PHP, Lua, Dart, PowerShell and Bash, whose check reads
 nothing but the copy and its toolchain - or, for Java, nothing the key does not list. C# and F# are not kept: their
 compiler is the .NET SDK `dotnet` chooses, which changes when an SDK is installed without `dotnet` itself changing; nor
 are C, C++, Go, Rust, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
@@ -2635,6 +2694,7 @@ it stops with:
 | Dart | `dart analyze` on every file, its errors and warnings |
 | Fortran | `gfortran -Wall`, building with `-fcheck=all` |
 | PowerShell | PowerShell's own parser, on every file |
+| Bash | `bash -n` on every file, with extended patterns on where the script turns them on |
 | Elixir | Elixir's own compiler on every file, through a check that runs none of the program |
 | Erlang | `erlc -Wall`, with the modules the program calls |
 | F# | `dotnet fsi --typecheck-only`, with the files the script loads |
@@ -2989,7 +3049,7 @@ stopped - never to have run to the end - and an edit only counts if the program 
 
 In every language it can read, the logic check also **follows every value through the code** (abstract interpretation).
 Each language is read by a parser that agrees with its own compiler where there is one to ask - Python's `ast`, javac's
-tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++, JavaScript, Rust and PHP, where this machine has no
+tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++, JavaScript, Rust, PHP and Bash, where this machine has no
 parser to ask. Everything lands in one shared form, and each
 function becomes a graph of the ways through it. Every variable is tracked as the kinds of value it can hold, its range of
 numbers, its range of lengths and whether it can be null, through every branch and loop until nothing changes:
@@ -3011,7 +3071,7 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | Using a file after it is closed | `handle.readline()` after the `with` block that opened it |
 | Using a connection or a socket after it is closed | `conn.execute(...)` after `conn.close()` - a sqlite3 connection, or a socket in Python, Java or C# |
 | Sending on a socket before connecting it | `socket.socket()`, then `sendall` with no `connect`; `new Socket()`, then `getOutputStream()`; `new TcpClient()`, then `GetStream()` |
-| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PHP, PowerShell and Rust |
+| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust and Bash |
 | Text a page was sent, printed as it came (PHP) | `echo $_GET['name']`, as any HTML in it becomes part of the page |
 | A number taken below 0 that its type cannot hold (Rust) | `marks.len() - 1` when `marks` is empty, as a `usize` holds nothing below 0 |
 | Changing the size of an array (PowerShell) | `$marks = 70, 80`, then `$marks.Add(90)`, as a PowerShell array never changes size |
@@ -3089,7 +3149,7 @@ beside one that is not:
 - and a value tested to be of a type, or found in a list, is not None; a pattern that matches any text always finds
   something; a number compared with a constant of the program's own is as far from 0 as that constant is.
 
-What is still said of that library and is not a mistake in it: 124 searches of a collection in a loop, which are true of
+What is still said of that library and is not a mistake in it: 121 searches of a collection in a loop, which are true of
 the code and cost little there, 36 values never read, and ones marked *possible* where the program's own test says a
 value can be nothing and only what its callers do rules it out.
 
@@ -3169,9 +3229,64 @@ against, as Python's is - `halve(0)` against `assert(count > 0)` is said to stop
 `Assertion failed: count > 0`. A pointer an assert tests on its own is said as NULL or nullptr in the inputs that break
 it, not as false. A leak is said only of a pointer that goes when the function returns - a parameter or one of its own
 locals - so `array = malloc(...)` then `assert(array)` in a function that fills in a file's own `array` is not one. On
-the 2,481 files above, every file is now read in full (`tree_234.cpp`'s 49 functions in about 4 seconds), 21,386
-functions in all where 21,163 were; 12 NULL-pointer findings are gone, each on a pointer an assert had just checked, and
+the 2,481 files above, no line was then said to be unreadable (`tree_234.cpp`'s 49 functions in about 4 seconds), and 21,386
+functions were read in all where 21,163 were - though some were still left out without a word, as told below; 12 NULL-pointer findings are gone, each on a pointer an assert had just checked, and
 one finding is new: `cnt` in `data_structures/trie_using_hashmap.cpp`'s `delete_word`, counted and never used.
+
+**Every function of a C or C++ file, or a word about it.** A function the reader passes over is one nothing is checked in,
+and a report that says nothing of it reads as if all was well. So the names of the functions gcc 13.2 finds in 668 files
+of TheAlgorithms' C and C++ were set beside those Axiom reads. The reader had been skipping from a declaration it could
+not take in to the next `;`, which is inside the function after it: `API int area(int side) {`, `T Stack<T>::pop() {`,
+`TEST(Stack, Pops) {`, a class inside a class. Of the 2,977 lines gcc has a function on, Axiom now has one on all but 13:
+eleven are members written `= default`, with no code to check, and two have so many parameters that gcc gives a line
+further down. A line that still cannot be read leaves out the one function it is in, and the report says which: "line 161:
+..., so what caml_find_code_fragment_by_digest does was not followed". It used to leave out the whole file. On the 100 C
+files of OCaml 5.5.0's own runtime and libraries, that is now the one function not followed.
+
+**What an `#if` leaves out.** Of the ways through an `#if`, one can be read. It is the one the file itself says is taken -
+by its own `#define`, by a `0` or a `1`, by being C and not C++ - and otherwise the first that does not always leave:
+after `#ifdef FAST`, `return quick(n);`, `#endif`, the lines below do run wherever FAST is not defined, and are not said
+never to. What the other ways read or give a value to is kept in mind, so a variable only they use is not called unused.
+
+**A guard whose call may not come back.** `if user is None: abort(404)` is how a Flask page refuses, and `abort` is not in
+the file. Whether such a call comes back cannot be known, so after one that ends what an `if` guards, what the `if` asked
+about is taken as not known, in Python, JavaScript, TypeScript, Java, C#, Go, PHP and C; and Go's `t.Fatalf` never comes
+back. A guard that prints, logs or adds to a list does go on, and `if user is None: print("nobody")` before `user.name` is
+still said to fail.
+
+**Every value of an enum.** In Java, PHP and Python an enum's value is one of its cases, so after a `switch` with a case
+for each, a variable every case gives a value has one. A C# or C enum may hold any whole number, a Python `Flag` two
+cases at once, and a Java variable null where nothing has ruled it out, so there "none of them" is still a way through.
+
+**What an example says has to be so.** "`chosen` is null when `item.size` is 4" is no help where 4 is just what makes it
+something. An example is told of the time round a loop that fails, not of one before it; a value whose field was read is
+something; a loop's variable is called what the program calls it; and a length is never -1.
+
+**What C's macros do.** `SWAP(left, right)` reads like a call that is handed two numbers, and changes both: the compiler puts
+the macro's text there before it reads the program. So the text of every `#define` of a file is read for what it does with
+what it is handed - which of it is given a value, `CLEAR(x)`, `NEXT(p)`, `scanf("%d", &(x))`; whether it leaves the
+function, or the loop, `CHECK(p)` for `if (!(p)) return -1`; whether it begins a loop or an if, `EACH(i, 3)` - and through
+the macros it uses itself. Before, a program built with gcc that printed `10 7 97 2 2 3` drew five claims that its
+own output went against, one of them a certain one that `text` is NULL just after `ALLOC(text, 10)` had filled it. A macro
+that is the smaller or the larger of two is read as that whatever its name says: `MIN` defined with its `>` the wrong
+way round gives the larger. One whose text is not in the file, as it comes from a header of the program's own, may do
+anything to what it is handed when its name is in capitals.
+
+**A number is what its type keeps of it.** 2147483647 + 1 is -2147483648 in a Java, C# or C `int`, and 2147483648 in a
+`long`; 300 kept in a `uint8_t` is 44; and in C's `-1 < size`, with `size` a `size_t`, -1 becomes the largest number there is, so the test
+is false. A Java program of eighteen such sums was run, and what the analyses say of each is held to what it printed. What
+a language calls its limits - `INT_MAX`, `Integer.MAX_VALUE`, `int.MaxValue`, `math.MaxInt64`, `Number.MAX_SAFE_INTEGER` -
+are read as the numbers they are; the ones that turn on the machine, such as `LONG_MAX`, are not given a value.
+
+**Two names for one thing.** `if (at->data < least) { least = at->data; before_best = before; best = at; }` is how the
+smallest item of a list is found with the one before it, and `before_best` is NULL just when the smallest is the first,
+which the code asks with `best == head`. So each way through a function is followed with which of its variables are the
+same thing as well - `p = p1 = front`, `tail = tail->next` after `tail->next = fresh` - as what is asked of one is then
+answered for the other. A struct copied from another in C or Go is a thing of its own once either is written into, where
+one reached through a pointer, or an object in Java, Python or JavaScript, is not. A C++ reference, `int &first =
+marks[0]`, and a C# `ref` are other names for the place they were made from: what is given to one is given to the other.
+Correct code that takes the smallest item out of a list, joins two lists, or keeps the last node of one it is
+building draws nothing in the languages it was tried in, beside the same code with a line of it forgotten, which does.
 
 **Which way a loop is left.** The solver took a loop test's false way as the way out of every loop. A loop written
 `while (!finished && iterations < 30000)` is tested as `finished` with the two ways swapped, so its false way goes into the body,
@@ -3214,7 +3329,7 @@ variables unless declared `value`.
 **A flag a loop never sets** is a flag set to false - or 0 - just before a loop with an if in it, and tested by an if after
 the loop, when nothing in the function ever gives it another value: `if found` after the loop is never true and `if not
 found` always is, so a search for 2 in 1, 2, 3 printed `found it` and then `missing` in eighteen of its nineteen
-languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP and PowerShell have it followed through the
+languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell and Bash have it followed through the
 code: no assignment, increment, loop variable, handler or call it is passed to as C#'s `out` or `ref` may give it a value, and a
 parameter, a name a nested function or a lambda shares, and one whose address is taken are left alone. A switch such as
 `debug = False` is not one: nothing is said unless the flag is set just before a loop that searches. Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, F# and OCaml have a logic check: the flag set off on the line
@@ -3598,7 +3713,7 @@ Each language keeps its own rules, and a finding says what that language actuall
 |---|---|
 | **Go** | A nil slice has no items and a nil map reads as missing, so `len`, indexing and `range` on them are all fine, while reading a field through a nil pointer is a panic - and a method with a nil receiver is ordinary Go, so `if c == nil` at the top of one is not a test that can never be true. Both sides of a division have the same type, so a whole-number divisor means whole-number division. `panic` is what a guard raises, while `os.Exit` and `log.Fatal` end the program, so nothing after one runs; a deferred call runs on every way out, so a lock released by `defer` is never reported as left locked, and one taken by `defer` is taken for the caller. A slice is a value, so handing it to other code cannot change how long it is. Goroutines started with `go` are followed like any other thread. |
 | **JavaScript** | Dividing by zero gives Infinity rather than failing, and a position past the end gives `undefined`, so neither is reported. Every object and array is true however empty, only `0`, `""`, `null` and `undefined` are false, and `a?.b.c` gives nothing when `a` is nothing - the whole chain is skipped, not just the next step. `typeof x === "number"` says x is something. A variable declared with no value is `undefined`, so reading a field of it is a TypeError. `process.exit` ends the program, so nothing after it runs. Only one arm of `?:` runs, and the right of `&&` or `||` only when the left does not decide, so what they assign may not have happened; a comma list is worked out one value after another, so in `(seen = new Set(), seen.add("."))` `seen` is a Set by the time `.add` is read. |
-| **C and C++** | Dividing by zero, going through a null pointer and reading past the end of an array are undefined behaviour, which usually stops the program. `malloc` and its like can come back with nothing, so what they return is checked before it is used. `exit` and `abort` never return, so nothing after one runs. In C++ an overloaded operator is read as a function of its own - `operator*`, `operator<<` - and `<<` and `>>` on a stream are the stream's writes and reads, not shifts: `std::cin >> count` gives `count` the number typed. A variable whose address is handed out - `&end` to `strtoll`, `&count` to a function of the program's own - is changed by the calls given the address and by writes through a pointer that holds it, when the address only goes to C's own functions that keep none of it (`scanf`, `strtol`, `printf` and the like) or to the program's functions that only read and write through it; once it may be kept anywhere, any call at all can change it. A tie two variables keep through a call is not followed - that a function adds to `count` only when it gives `items` memory - so `if (count > 0)` after the loop that fills them does not show `items` has memory, and a read of it there can be reported as possibly NULL. |
+| **C and C++** | Dividing by zero, going through a null pointer and reading past the end of an array are undefined behaviour, which usually stops the program. `malloc` and its like can come back with nothing, so what they return is checked before it is used. `exit` and `abort` never return, so nothing after one runs. In C++ an overloaded operator is read as a function of its own - `operator*`, `operator<<` - and `<<` and `>>` on a stream are the stream's writes and reads, not shifts: `std::cin >> count` gives `count` the number typed, as `scanf("%d", &count);` on a line of its own does. A variable whose address is handed out - `&end` to `strtoll`, `&count` to a function of the program's own - is changed by the calls given the address and by writes through a pointer that holds it, when the address only goes to C's own functions that keep none of it (`scanf`, `strtol`, `printf` and the like) or to the program's functions that only read and write through it; once it may be kept anywhere, any call at all can change it. A tie two variables keep through a call is not followed - that a function adds to `count` only when it gives `items` memory - so `if (count > 0)` after the loop that fills them does not show `items` has memory, and a read of it there can be reported as possibly NULL. |
 | **Python** | Dividing by zero is ZeroDivisionError whatever the numbers are; an empty list is false; text and numbers cannot be added. `sys.exit`, `exit` and `quit` end the program, so nothing after one runs - unless the program defines an `exit` of its own. |
 | **Java and C#** | Whole-number division by zero fails while real division gives infinity; a declared type sets what a variable can hold and how large it can be. `System.exit` and `Environment.Exit` end the program, so nothing after one runs. |
 
@@ -3740,8 +3855,9 @@ searched from the start on every pass of a loop that does not change it - `if wo
 straight to the item, so searching one is never reported, and a parameter with no type is reported as *possible*, with
 the finding saying that Axiom cannot see which kind of collection it is. What the function does with a collection shows
 its kind as well: one asked for `prices.items()`, or for `prices[name]` where `name in prices` is asked, is a dictionary.
-A loop whose number of passes is written into the code - over `["-v", "-q"]` - and a collection each pass goes through
-anew, such as the line a loop over a file has just read, are left alone.
+A loop whose number of passes is written into the code - over `["-v", "-q"]` - a text written into it, such as `vowels =
+"aeiou"`, which is as long whatever the program is given, and a collection each pass goes through anew, such as the line a
+loop over a file has just read, are left alone.
 
 Where Axiom can show that a change gives exactly the same answers, the finding shows it on your own lines - a set
 made once before the loop and searched instead - and says why it is quicker. That takes all of these: the list is the
@@ -3833,12 +3949,13 @@ Python, Java and C# are checked most thoroughly.
 | OCaml | 6 | 28 | 26 |
 | Rust | 7 | 56 | 33 |
 | Ruby | 14 | 78 | 26 |
-| PHP | 17 | 74 | 18 |
+| PHP | 18 | 74 | 18 |
 | Lua | 12 | 66 | 26 |
 | Perl | 14 | 71 | 26 |
 | Dart | 16 | 63 | 23 |
 | Fortran | 14 | 50 | 20 |
 | PowerShell | 11 | 75 | 16 |
+| Bash | 33 | 34 | 41 |
 | Elixir | 15 | 38 | 29 |
 | Erlang | 13 | 29 | 23 |
 | F# | 17 | 42 | 33 |
@@ -3848,7 +3965,7 @@ A guide is the explanation, the reason it matters and the example shown for one 
 one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
 for is explained as a warning, in the compiler's own words, rather than as a mistake it may not be.
 
-A crash is read in twenty-one languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Dart,
+A crash is read in twenty-two languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Bash, Dart,
 Elixir, Erlang, F#, Perl, Lua, OCaml and Fortran, each with its own stack-trace parser, and Scala, whose crash is the
 JVM's stack trace, read as Java's is and placed at the first frame in the program's own code, and TypeScript, whose
 crash is JavaScript's once its types are taken out, read as JavaScript's is. Anything else gets a generic reading of its
@@ -3881,6 +3998,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Dart | yes | no | no | yes | yes | no | no |
 | Fortran | yes | no | no | no | no | no | no |
 | PowerShell | yes | yes | yes | yes | yes | no | no |
+| Bash | yes | yes | no | no | no | no | no |
 | Elixir | yes | no | no | yes | yes | no | no |
 | Erlang | yes | no | no | yes | yes | no | no |
 | F# | yes | no | no | yes | yes | no | no |
@@ -3913,14 +4031,14 @@ A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShel
 ### The hundred languages it is being built towards
 
 Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
-December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 21 of them today, and
-follows every value through 11**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell and Rust. A dialect is a language of its
+December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 22 of them today, and
+follows every value through 12**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust and Bash. A dialect is a language of its
 own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
 its files can be opened, or a pattern matched in them.
 
 | Group | Read today | Not read yet |
 |---|---|---|
-| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, PowerShell | Kotlin, Swift, SQL, Bash |
+| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Bash, PowerShell | Kotlin, Swift, SQL |
 | 2 | Ruby, Dart, Scala, Lua, Perl, Fortran, Elixir, Erlang, F#, OCaml | Objective-C, R, MATLAB, Julia, Solidity, COBOL, Assembly, Ada, Haskell, Groovy |
 | 3 | none | all 25, from ABAP and PL/SQL to Structured Text |
 | 4 | none | all 20, from Ladder Logic and Simulink to Caml |
@@ -3978,10 +4096,10 @@ A check of a program does all of this, as far as its language allows - Python, J
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
 2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 556 fix rules across the languages; an error
    past the twelfth is listed without one.
-3. **Reads the code for logic mistakes** with 1,298 logic checks, each written for one language or several - the table
+3. **Reads the code for logic mistakes** with 1,332 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
-4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell and Rust,
+4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Rust and Bash,
    each read by its own language's parser or a reader of Axiom's own, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or

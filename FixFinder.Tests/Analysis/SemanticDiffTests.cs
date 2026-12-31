@@ -66,6 +66,16 @@ public class SemanticDiffTests : IDisposable
         Assert.Equal(["When the number typed at line 1 is 0: before, the program stopped with ZeroDivisionError on line 2; now it prints 0", SameOtherwise], changes);
     }
 
+    /// <summary>What a text parameter is asked is one question in both versions, and it holds one of the texts asked for at most.</summary>
+    [Fact]
+    public async Task ATextAskedForIsTheSameQuestionInBothVersions()
+    {
+        const string code = "def price(size):\n    if size == 'small':\n        return 2\n    if size == 'large':\n        return 5\n    return 3\n\n\nprint(price('small'))\n";
+        if (await Changes("sample.py", code, 5, 1, "        return 6") is not { } changes) return;
+
+        Assert.Equal(["When `size` is `\"large\"`: before, `price` returned 5; now it returns 6", SameOtherwise], changes);
+    }
+
     [Fact]
     public async Task ARewriteThatChangesNothingIsSaidToChangeNothing()
     {

@@ -113,7 +113,7 @@ public static class GoFrontend
         }
 
         var types = new GoTypes();
-        foreach (var (path, tree) in trees) types.Collect(path, tree);
+        types.Collect(trees);
 
         var functions = new List<IrFunction>();
         var methods = new List<IrFunction>();

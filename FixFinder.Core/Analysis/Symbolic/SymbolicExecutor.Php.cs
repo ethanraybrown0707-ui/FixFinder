@@ -30,7 +30,12 @@ public sealed partial class SymbolicExecutor
                 return null;
 
             case Member member:
-                return IsNullWarnedOf(member.Span, path, member.Target, Evaluate(member.Target, path)) ? SymNull.Value : SymUnknown.Value;
+                var holder = Evaluate(member.Target, path);
+                if (IsNullWarnedOf(member.Span, path, member.Target, holder)) return SymNull.Value;
+
+                // PHP goes on from a field of null with a warning; the way looked for here is the one where nothing was wrong until later.
+                if (holder is SymUnknown) IsSomething(member.Target, path);
+                return SymUnknown.Value;
 
             case ElementAccess element:
                 return PhpItemAt(element, path);
@@ -249,7 +254,7 @@ public sealed partial class SymbolicExecutor
                 return new SymNumber(0, true);
             case SymUnknown:
                 var made = AsNumber(source, value, path, whole: false) with { CouldBeWhole = true };
-                if (VariableOf(source) is { } name) Changed(path, name, made);
+                if (VariableOf(source) is { } name) Changed(path, name, made, isLearned: true);
                 return made;
             case SymText { TypedAt: { } typedAt } typed:
                 return Parsed(typed, typedAt, whole: false, path) with { CouldBeWhole = true };
@@ -459,12 +464,12 @@ public sealed partial class SymbolicExecutor
 
             // PHP itself keeps null out of a parameter whose type leaves no room for it.
             if (comparison.AskedInPassing || parameter is not null && IsSaidToBeThere(parameter)) return asksIfSame ? Condition.False : Condition.True;
-            if (Choose(comparison, Condition.Either, path))
+            if (Choose(comparison, IsNothing(tested, (Literal)(IsNullLiteral(comparison.Left) ? comparison.Left : comparison.Right), strictly: false, path) ?? Condition.Either, path))
             {
                 // Tested for truth before: where it was true it is not null.
                 if (name is not null && path.Truths.TryGetValue(name, out var truth) && !Constrain(path, [Constraint.AtMost(truth, 0)])) throw new PathEnded();
                 value = SymNull.Value;
-                if (name is not null) Changed(path, name, value);
+                if (name is not null) Changed(path, name, value, isLearned: true);
                 if (parameter is null) path.OutsideDecided = true;
                 else path.NullParameters = path.NullParameters.Add(parameter);
                 path.Facts = path.Facts.Add($"{Subject(tested)} is {NullWord}");
@@ -489,7 +494,12 @@ public sealed partial class SymbolicExecutor
             // sort($items) is given $items to change: what it is given is what it held before that.
             var given = call.Arguments.Select(argument => argument.Value is AssignValue { Target: var handed } ? Evaluate(handed, path) : Evaluate(argument.Value, path)).ToList();
             foreach (var changed in call.Arguments.Select(argument => argument.Value).OfType<AssignValue>()) Evaluate(changed, path);
-            if (!Abstract.Evaluator.KeepsToItself(call)) ForgetOutside(path);
+            if (!Abstract.Evaluator.KeepsToItself(call))
+            {
+                ForgetOutside(path);
+                ForgetWhatItMayChange(call, path);
+            }
+
             return PhpFunctionGives(own, call, given, path);
         }
 
@@ -497,6 +507,7 @@ public sealed partial class SymbolicExecutor
         else Evaluate(call.Callee, path);
         foreach (var argument in call.Arguments) Evaluate(argument.Value, path);
         ForgetOutside(path);
+        ForgetWhatItMayChange(call, path);
         return SymUnknown.Value;
     }
 

@@ -277,7 +277,7 @@ public static partial class GoConfirmation
             WitnessKind.WholeNumber or WitnessKind.Number when WholeType().IsMatch(type) && whole is not null => whole,
             WitnessKind.WholeNumber or WitnessKind.Number when type is "float64" or "float32" => value.Value.ToDouble().ToString("R", CultureInfo.InvariantCulture),
             WitnessKind.Truth when type == "bool" => value.Value.IsZero ? "false" : "true",
-            WitnessKind.Characters when type == "string" && count >= 0 => "\"" + new string('a', count) + "\"",
+            WitnessKind.Characters or WitnessKind.Text when type == "string" && count >= 0 => $"\"{value.TextOf('a', count)}\"",
             WitnessKind.Items when type.StartsWith("[]", StringComparison.Ordinal) && count == 0 => type + "{}",
             WitnessKind.Items when type.StartsWith("[]", StringComparison.Ordinal) && count > 0 => $"make({type}, {count})",
             WitnessKind.Items when type.StartsWith("map[", StringComparison.Ordinal) && count == 0 => type + "{}",

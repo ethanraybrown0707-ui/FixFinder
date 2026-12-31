@@ -11,7 +11,7 @@ namespace FixFinder.Tests;
 /// </summary>
 /// <remarks>
 /// Python, Java, C# and Go are read by their own compilers' parsers, which have met every kind of broken program there
-/// is. JavaScript, C, C++, Rust and PHP are read by parsers written here, and those have only met the programs somebody thought to
+/// is. JavaScript, C, C++, Rust, PHP and Bash are read by parsers written here, and those have only met the programs somebody thought to
 /// try - one of them has already hung on a class member it did not expect. Students hand in code that is half written,
 /// mid-edit or pasted wrong, so these have to survive anything.
 /// <para>
@@ -164,6 +164,39 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
         $file = fopen("a.txt", "r"); while (($line = fgets($file)) !== false) { $a .= trim($line); } fclose($file);
         ?>
         </body></html>
+        """,
+    ];
+
+    private static readonly string[] Bash =
+    [
+        """
+        #!/usr/bin/env bash
+        set -euo pipefail
+        declare -A ages=([Ada]=36 ["Alan Turing"]=41)
+        marks=(70 80 [5]=90); marks+=(60)
+        average() {
+          local -a given=("$@"); local total=0 mark
+          for mark in "${given[@]}"; do (( total += mark )) || true; done
+          (( ${#given[@]} )) || { echo "none" >&2; return 1; }
+          echo $(( total / ${#given[@]} * 2 ** 1 ))
+        }
+        while IFS=, read -r name mark; do
+          [[ $mark =~ ^[0-9]+$ && ( -n $name || $mark -ge 50 ) ]] && echo "${name^^}: ${mark:-0}"
+        done < <(printf '%s\n' "Ada,70" "Alan,x") | sort -t: -k2 | tee "${TMPDIR:-/tmp}/out.$$" >/dev/null
+        average "${marks[@]:1:2}" || exit $?
+        """,
+        """
+        for (( i = 0; i < 3; i++ )); do
+          case "$1" in
+            -h | --help) cat <<-END ;;
+        	usage: ${0##*/} [-h] $(date +%Y)
+        	END
+            *.txt) until [ -z "${x:=}" ]; do x=${x#?}; done ;&
+            *) if ! grep -q "$1" <<< "`echo hi`"; then echo $'a\tb' {1..5} "$((i<<1))"; elif [ "$1" = "" ]; then :; else break; fi ;;
+          esac
+        done
+        function tidy { sed 's/a/b/' "$1" 2>&1 & wait $!; }
+        select pick in a b; do eval "echo \$pick"; break; done
         """,
     ];
 
@@ -381,6 +414,12 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
     public async Task ThePhpReaderSurvivesAnythingItIsGiven()
     {
         Report(await AttackAsync(Php, ".php", files => PhpFrontend.ReadAsync(files), seed: 1995));
+    }
+
+    [Fact]
+    public async Task TheBashReaderSurvivesAnythingItIsGiven()
+    {
+        Report(await AttackAsync(Bash, ".sh", files => BashFrontend.ReadAsync(files), seed: 1989));
     }
 
     [Fact]

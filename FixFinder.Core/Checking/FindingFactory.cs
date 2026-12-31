@@ -25,7 +25,7 @@ public static partial class FindingFactory
     {
         var frame = LocalFixContext.OwnFrame(error);
         var file = frame?.File is { Length: > 0 } named ? FileNamed(named, fallbackFile) : fallbackFile;
-        var guide = Guidebook.For(file, kind, fix?.LocalFix?.RuleId, error, isWarning);
+        var guide = Guidebook.For(file, kind, fix?.LocalFix?.RuleId ?? (BashRunErrors.IsItsOwnCheck(error, file) ? BashGuides.ItsOwnCheck : null), error, isWarning);
 
         // A line of a file that is not there - node:internal/modules/esm/resolve:271 - is no line of the chosen file's. With no
         // line of its own, the finding is at the line its change makes, when the change is to that file: the import it fixes.
@@ -134,6 +134,13 @@ public static partial class FindingFactory
             // Node.js 24 of a missing value asked for a part of itself, or given one.
             ("TypeError", var said, ".js" or ".mjs" or ".cjs" or ".jsx" or ".ts" or ".mts" or ".cts") when ReadOfNothing().IsMatch(said) => "analysis-null-used",
 
+            // Bash 5.3's words for it, after the sum it was working out.
+            (_, var said, ".sh" or ".bash") when said.Contains(": division by 0", StringComparison.Ordinal) => "analysis-division-by-zero",
+
+            // A test given text where it wants a whole number says so, and is not true: the error, and the claim that the test is never
+            // true, are one mistake.
+            (_, var said, ".sh" or ".bash") when said.EndsWith(": integer expected", StringComparison.Ordinal) => BashTestDecidesNothing,
+
             // The errors Windows PowerShell 5.1 prints for what the analyses find, and those PHP 8.4 gives.
             (_, var said, ".ps1" or ".psm1") => PowerShellFamily(said),
             (var type, var said, ".php") => PhpFamily(type ?? "", said),
@@ -185,6 +192,7 @@ public static partial class FindingFactory
         (_, ".ps1" or ".psm1") => PowerShellPatternFor.GetValueOrDefault(checkId),
         (_, ".rs") => RustPatternFor.GetValueOrDefault(checkId),
         (_, ".php") => PhpPatternFor.GetValueOrDefault(checkId),
+        (_, ".sh" or ".bash") => BashPatternFor.GetValueOrDefault(checkId),
         ("analysis-loop-never-ends", ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".cs" or ".js" or ".mjs" or ".cjs") => "logic-loop-never-advances",
         _ => null,
     };
@@ -236,6 +244,25 @@ public static partial class FindingFactory
         ["analysis-overwritten-before-read"] = ValueNeverRead,
         ["analysis-parameter-change-lost"] = ValueNeverRead,
     };
+
+    /// <summary>
+    /// The pattern check that finds in a Bash script what an analysis also does, on the same line. Several find a test that decides nothing,
+    /// each for a reason of its own, so those are one family here.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> BashPatternFor = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["analysis-always-true"] = BashTestDecidesNothing,
+        ["analysis-never-true"] = BashTestDecidesNothing,
+        ["analysis-flag-never-set"] = BashTestDecidesNothing,
+        ["logic-bash-assigns-in-condition"] = BashTestDecidesNothing,
+        ["logic-bash-status-of-another"] = BashTestDecidesNothing,
+        ["logic-bash-or-one-word"] = BashTestDecidesNothing,
+        ["logic-bash-not-empty-unquoted"] = BashTestDecidesNothing,
+        ["logic-bash-case-never-reached"] = BashTestDecidesNothing,
+        ["analysis-value-never-read"] = "logic-bash-local-hides-status",
+    };
+
+    internal const string BashTestDecidesNothing = "logic-bash-test-of-one-word";
 
     internal const string TestDecidesNothing = "logic-rust-comparisons-of-one-number";
 
@@ -335,6 +362,7 @@ public static partial class FindingFactory
         var fix = fixCompiles ? finding.Fix : null;
 
         var suggested = fix is not null ? TitleThen(fix.Title, fix.Explanation) : LineThenFix(finding.Line, source.Line(finding.Line), guide.SuggestedFix);
+        var found = Sentence(finding.Message, source, finding.Line);
         var example = fix is not null ? CorrectedCode.From(fix, source) : guide.Example;
 
         return new Finding
@@ -344,9 +372,9 @@ public static partial class FindingFactory
             Confidence = fixCompiles || finding.Fix is null ? finding.Confidence : Lower(finding.Confidence),
             File = source.Path,
             Line = finding.Line,
-            Title = guide.Title ?? Sentence(finding.Message),
-            Explanation = FoundThenExplained(Sentence(finding.Message), guide),
-            Found = Sentence(finding.Message),
+            Title = guide.Title ?? found,
+            Explanation = FoundThenExplained(found, guide),
+            Found = found,
             WhyItMatters = guide.WhyItMatters,
             SuggestedFix = suggested,
             CorrectedExample = example,
@@ -356,7 +384,7 @@ public static partial class FindingFactory
             Fix = fix,
             Change = fix is not null ? CodeChange.From(fix, source) : null,
             CameFrom = FixOrigin.OwnRule(fix?.RuleId),
-            Family = RustPatternFor.GetValueOrDefault(finding.PatternId) ?? finding.PatternId,
+            Family = RustPatternFor.GetValueOrDefault(finding.PatternId) ?? BashPatternFor.GetValueOrDefault(finding.PatternId) ?? finding.PatternId,
         };
     }
 
@@ -370,6 +398,7 @@ public static partial class FindingFactory
         // A change worked out for this very code shows what it would be, in place of the guide's general example - but
         // only once a copy of the file with it has been checked, and never when that copy did not compile.
         var fix = source is not null && fixCompiles ? finding.Fix : null;
+        var found = Sentence(finding.Message, source ?? SourceFile.Read(finding.Span.File), finding.Span.Line);
 
         return new Finding
         {
@@ -378,9 +407,9 @@ public static partial class FindingFactory
             Confidence = finding.Confidence,
             File = finding.Span.File,
             Line = finding.Span.Line,
-            Title = guide.Title ?? Sentence(finding.Message),
-            Explanation = FoundThenExplained(Sentence(finding.Message), guide),
-            Found = Sentence(finding.Message),
+            Title = guide.Title ?? found,
+            Explanation = FoundThenExplained(found, guide),
+            Found = found,
             WhyItMatters = guide.WhyItMatters,
             SuggestedFix = fix is not null
                 ? TitleThen(fix.Title, fix.Explanation)
@@ -543,8 +572,8 @@ public static partial class FindingFactory
             "compile error" or "compile warning" or "link error" when error.ErrorCode is { Length: > 0 } code => $"{code}: {message}",
             "compile error" or "compile warning" or "link error" => Capitalised(message),
             _ when message.Length == 0 => error.ShortExceptionType ?? "Error",
-            // Go's "runtime error: invalid memory address or nil pointer dereference" already starts with its kind.
-            _ when error.ShortExceptionType is { Length: > 0 } kind && message.StartsWith(kind + ":", StringComparison.Ordinal) => message,
+            // Go's "runtime error: invalid memory address or nil pointer dereference" and Bash's "syntax error near unexpected token" already start with their kind.
+            _ when error.ShortExceptionType is { Length: > 0 } kind && (message.StartsWith(kind + ":", StringComparison.Ordinal) || message.StartsWith(kind + " ", StringComparison.Ordinal)) => message,
             _ => $"{error.ShortExceptionType ?? error.ErrorCode ?? "Error"}: {message}",
         };
     }
@@ -557,9 +586,25 @@ public static partial class FindingFactory
 
     private static string Capitalised(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
 
-    private static string Sentence(string text)
+    [GeneratedRegex(@"^\p{Ll}\w*")]
+    private static partial Regex FirstWord();
+
+    /// <summary>The words a sentence begins with that a line of code can hold as well.</summary>
+    private static readonly HashSet<string> EnglishFirst = new(StringComparer.Ordinal)
     {
-        var trimmed = Capitalised(text.Trim());
+        "a", "all", "an", "and", "any", "both", "each", "every", "for", "from", "if", "in", "is", "it", "no", "not", "of", "on", "one", "only", "or", "the", "this", "to", "when", "while", "with",
+    };
+
+    /// <summary>
+    /// A message as a sentence. One that begins with a name written where it was found keeps it as the program writes it: total and
+    /// Total can be two names.
+    /// </summary>
+    private static string Sentence(string text, SourceFile? source = null, int line = 0)
+    {
+        var first = FirstWord().Match(text.Trim()).Value;
+        var isAName = first.Length > 0 && source is not null && !EnglishFirst.Contains(first) &&
+                      Enumerable.Range(line, 4).Any(near => source.Line(near) is { } code && Regex.IsMatch(code, $@"(?<!\w){first}(?!\w)"));
+        var trimmed = isAName ? text.Trim() : Capitalised(text.Trim());
         return trimmed.Length == 0 || trimmed.EndsWith('.') || trimmed.EndsWith('?') ? trimmed : trimmed + ".";
     }
 }

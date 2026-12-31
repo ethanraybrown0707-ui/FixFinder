@@ -105,4 +105,88 @@ public class CountOutOfStepTests : IDisposable
 
         Assert.DoesNotContain(findings, finding => finding.CheckId == CountOutOfStep.CheckId);
     }
+
+    /// <summary>
+    /// A number beside a list that does not say how many it holds, in shapes of real code: a log of every call with a count for some of them,
+    /// frames numbered as they are sent and as they are received, and the last one changed by taking it out and putting another in.
+    /// </summary>
+    [Theory]
+    [InlineData("Python", """
+        class ConnectionSpy:
+            def __init__(self):
+                self.calls = []
+                self.commit_count = 0
+                self.close_count = 0
+
+            def commit(self):
+                self.calls.append("commit")
+                self.commit_count += 1
+
+            def close(self):
+                self.calls.append("close")
+                self.close_count += 1
+        """)]
+    [InlineData("Python", """
+        class ConnectionSpy:
+            def __init__(self):
+                self.calls = []
+                self.commit_count = 0
+
+            def commit(self):
+                self.calls.append("commit")
+                self.commit_count += 1
+
+            def rollback(self):
+                self.calls.append("rollback")
+
+            def close(self):
+                self.calls.append("close")
+        """)]
+    [InlineData("Java", """
+        import java.util.ArrayList;
+        import java.util.List;
+
+        public class Peer {
+            private final List<String> sent = new ArrayList<>();
+            private int frameCount;
+
+            void send(String frame) {
+                sent.add(frame);
+                frameCount++;
+            }
+
+            int accept() {
+                frameCount++;
+                return frameCount;
+            }
+
+            String takeBack() {
+                return sent.remove(sent.size() - 1);
+            }
+        }
+        """)]
+    [InlineData("JavaScript", """
+        class Stack {
+          constructor() {
+            this.items = [];
+            this.size = 0;
+          }
+
+          push(item) {
+            this.items.push(item);
+            this.size += 1;
+          }
+
+          double() {
+            const last = this.items.pop();
+            this.items.push(last * 2);
+          }
+        }
+        """)]
+    public async Task ANumberThatDoesNotSayHowManyAListHoldsIsLeftAlone(string language, string code)
+    {
+        if (await Analyse(language, code) is not { } findings) return;
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == CountOutOfStep.CheckId);
+    }
 }

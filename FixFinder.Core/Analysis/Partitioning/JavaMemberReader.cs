@@ -343,6 +343,7 @@ public sealed partial class JavaMemberReader
                 break;
             case '}':
                 // A class's body closes - the member being read, if any, ends with it: an enum's last constants with no ; after them.
+                if (_memberStarted && _openBraces.Count > 0 && _openBraces[^1].ReadingEnumConstants) KeepEnumConstants();
                 if (_memberStarted) Abandon();
                 _memberStarted = false;
                 CloseBrace();
@@ -453,6 +454,7 @@ public sealed partial class JavaMemberReader
     {
         if (_openBraces.Count > 0 && _openBraces[^1].ReadingEnumConstants)
         {
+            KeepEnumConstants();
             _openBraces[^1].ReadingEnumConstants = false;
             EndMember();
             return;
@@ -469,6 +471,31 @@ public sealed partial class JavaMemberReader
         if (_parenthesisBeforeEquals) CountMethod();
         else KeepField();
         EndMember();
+    }
+
+    /// <summary>Keeps the names of an enum's constants, where all that is written of them was kept: SMALL("s"), LARGE("l").</summary>
+    private void KeepEnumConstants()
+    {
+        if (_declarationCut) return;
+
+        var constants = new List<string>();
+        var (depth, name, wanted) = (0, new StringBuilder(), true);
+        foreach (var character in _declaration.ToString().Append(','))
+        {
+            if (character is '(' or '{' or '[') depth++;
+            else if (character is ')' or '}' or ']') depth--;
+            else if (depth > 0) continue;
+            else if (character is ',' or ';')
+            {
+                if (name.Length > 0) constants.Add(name.ToString());
+                (name, wanted) = (new StringBuilder(), true);
+            }
+            else if (character == '@') return;
+            else if (wanted && (char.IsLetterOrDigit(character) || character is '_' or '$')) name.Append(character);
+            else if (name.Length > 0) wanted = false;
+        }
+
+        _classes[_openBraces[^1].ClassIndex].Constants = constants;
     }
 
     private void EndMember()
@@ -626,6 +653,9 @@ public sealed record JavaClassOutline(int Index, string Name, string Declaration
     /// to say they ended - with a ; - before its other members.
     /// </summary>
     public bool IsEnum { get; init; }
+
+    /// <summary>For an enum, the names of its constants, or none where not all of what is written of them was kept.</summary>
+    public IReadOnlyList<string> Constants { get; set; } = [];
 
     /// <summary>Its fields' declarations, each on one line - a long one without its initialiser.</summary>
     public List<JavaFieldOutline> Fields { get; } = [];

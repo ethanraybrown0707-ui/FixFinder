@@ -129,6 +129,11 @@ public static partial class PastedCode
             new(@"^[ \t]*local\s+(?:function\s+)?[A-Za-z_]\w*", RegexOptions.Multiline), new(@"\b(?:ipairs|pairs)\s*\("),
             new(@"\bthen\s*(?:--.*)?$", RegexOptions.Multiline), new(@"~="), new(@"[""']\s*\.\.\s|\s\.\.\s*[""']"),
             new(@"^[ \t]*--(?:\s|\[\[)", RegexOptions.Multiline)]),
+        // fi, done and esac end a block in no other language here; then and do end their lines in Lua too, but not after a ].
+        (CodeLanguage.Bash, [
+            new(@"\A#!\s*(?:/usr)?/bin/(?:env\s+)?(?:ba)?sh\b"), new(@"^[ \t]*(?:fi|done|esac)\b", RegexOptions.Multiline), new(@"\bthen\s*$|;\s*do\s*$", RegexOptions.Multiline),
+            new(@"\bif\s+!?\s*\[\[?\s"), new(@"\$\(\(|\$\{\w+[\[}:#%]"), new(@"^[ \t]*[A-Za-z_]\w*=(?:\$|\d|""|\()", RegexOptions.Multiline),
+            new(@"^[ \t]*echo\s+(?:-\w\s+)?[""'$]?[^;]*[^;\s]\s*$", RegexOptions.Multiline), new(@"^[ \t]*read\s+-\w", RegexOptions.Multiline)]),
         (CodeLanguage.Perl, [
             new(@"^[ \t]*use\s+(?:strict|warnings)\s*;", RegexOptions.Multiline), new(@"^[ \t]*my\s+[$@%]\w+", RegexOptions.Multiline),
             new(@"^[ \t]*sub\s+\w+\s*\{", RegexOptions.Multiline), new(@"\$#\w+|@_\b|\bchomp\b"), new(@"<STDIN>")]),

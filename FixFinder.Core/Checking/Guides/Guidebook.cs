@@ -33,7 +33,7 @@ public static class Guidebook
     /// </summary>
     internal static IEnumerable<IReadOnlyList<GuideEntry>> AllTables =>
     [
-        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, OCamlGuides.All, RustTable, RubyGuides.All, PhpTable, LuaGuides.All, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
+        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, OCamlGuides.All, RustTable, RubyGuides.All, PhpTable, LuaGuides.All, BashTable, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
     ];
 
     private static readonly IReadOnlyList<GuideEntry> JavaTable = [.. JavaGuides.All, .. AnalysisGuides.Java];
@@ -43,6 +43,7 @@ public static class Guidebook
     private static readonly IReadOnlyList<GuideEntry> GoTable = [.. GoGuides.All, .. AnalysisGuides.Go];
     private static readonly IReadOnlyList<GuideEntry> RustTable = [.. RustGuides.All, .. RustAnalysisGuides.All];
     private static readonly IReadOnlyList<GuideEntry> PhpTable = [.. PhpGuides.All, .. PhpAnalysisGuides.All];
+    private static readonly IReadOnlyList<GuideEntry> BashTable = [.. BashGuides.All, .. BashAnalysisGuides.All];
     private static readonly IReadOnlyList<GuideEntry> PowerShellTable = [.. PowerShellGuides.All, .. PowerShellAnalysisGuides.All];
 
     /// <summary>TypeScript's own messages first, then JavaScript's - what a TypeScript program is once its types are stripped.</summary>
@@ -62,6 +63,7 @@ public static class Guidebook
         ".rb" => RubyGuides.All,
         ".php" => PhpTable,
         ".lua" => LuaGuides.All,
+        ".sh" or ".bash" => BashTable,
         ".pl" or ".pm" => PerlGuides.All,
         ".dart" => DartGuides.All,
         ".f90" or ".f95" or ".f03" or ".f08" => FortranGuides.All,
@@ -88,6 +90,7 @@ public static class Guidebook
         ".rb" => "Ruby",
         ".php" => "PHP",
         ".lua" => "Lua",
+        ".sh" or ".bash" => "Bash",
         ".pl" or ".pm" => "Perl",
         ".dart" => "Dart",
         ".f90" or ".f95" or ".f03" or ".f08" => "Fortran",

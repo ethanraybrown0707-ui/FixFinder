@@ -95,7 +95,12 @@ internal sealed class JavaAstReader(string file, Func<int, int, int>? fileLineOf
             .Select(t => TypeOf(t).Name).ToList();
 
         _owners.Pop();
-        return new IrClass(Span(node), name, bases, fields, methods);
+        // Every constant is made on the spot, SMALL("s"), which nothing else in an enum can be: new Size() is not allowed.
+        var cases = Kind(node) != "ENUM" ? [] : Items(node, "members")
+            .Where(member => Kind(member) == "VARIABLE" && HasModifier(member, "STATIC") && TypeOf(Field(member, "type")).Name == name &&
+                             Field(member, "initializer") is { } made && Kind(made) == "NEW_CLASS")
+            .Select(member => Text(member, "name")).ToList();
+        return new IrClass(Span(node), name, bases, fields, methods) { Cases = cases };
     }
 
     private IrFunction Function(JsonElement node, string owner)
@@ -478,7 +483,7 @@ internal sealed class JavaAstReader(string file, Func<int, int, int>? fileLineOf
 
             case "FLOAT_LITERAL" or "DOUBLE_LITERAL":
                 return Field(node, "value") is { ValueKind: JsonValueKind.Number } real
-                    ? new Literal(span, LiteralKind.Real, real.GetDouble())
+                    ? new Literal(span, LiteralKind.Real, Kind(node) == "FLOAT_LITERAL" ? (object)(float)real.GetDouble() : real.GetDouble())
                     : Opaque.Of(span, "special number");
 
             case "CHAR_LITERAL":

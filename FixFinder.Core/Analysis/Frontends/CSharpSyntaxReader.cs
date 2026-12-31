@@ -313,7 +313,7 @@ internal sealed class CSharpSyntaxReader(string file)
             ForEachStatementSyntax loop =>
             [
                 new Declare(Span(loop.Identifier.GetLocation()), loop.Identifier.ValueText, TypeOf(loop.Type), null),
-                new ForEach(span, new Name(Span(loop.Identifier.GetLocation()), loop.Identifier.ValueText), Expression(loop.Expression), Body(loop.Statement), []),
+                new ForEach(span, new Name(Span(loop.Identifier.GetLocation()), loop.Identifier.ValueText), Expression(loop.Expression), Body(loop.Statement), []) { ByReference = loop.Type is RefTypeSyntax },
             ],
             ForEachVariableStatementSyntax loop => [new ForEach(span, Expression(loop.Variable), Expression(loop.Expression), Body(loop.Statement), [])],
             ReturnStatementSyntax leave => [new Return(span, leave.Expression is { } value ? Expression(value) : null)],
@@ -332,8 +332,8 @@ internal sealed class CSharpSyntaxReader(string file)
             CheckedStatementSyntax checkedBlock => Block(checkedBlock.Block.Statements),
             UnsafeStatementSyntax unsafeBlock => Block(unsafeBlock.Block.Statements),
             FixedStatementSyntax pinned => [.. Declared(pinned.Declaration), .. Body(pinned.Statement)],
-            LabeledStatementSyntax labeled => [new OpaqueStmt(span, "goto target", DeclaredIn(_enclosing.Peek().Member), []), .. Body(labeled.Statement)],
-            GotoStatementSyntax => [new Return(span, null)],
+            LabeledStatementSyntax labeled => [new OpaqueStmt(span, "goto target", DeclaredIn(_enclosing.Peek().Member), []) { Label = labeled.Identifier.ValueText }, .. Body(labeled.Statement)],
+            GotoStatementSyntax jump => [new Return(span, null) { GoesTo = LabelOf(jump) }],
             YieldStatementSyntax { RawKind: (int)SyntaxKind.YieldBreakStatement } => [new Return(span, null)],
             YieldStatementSyntax yielded => [new Evaluate(span, Opaque.Of(span, "yield", yielded.Expression is { } value ? [Expression(value)] : []))],
             LocalFunctionStatementSyntax local => Registered(LocalFunction(local)),
@@ -363,7 +363,10 @@ internal sealed class CSharpSyntaxReader(string file)
                 : type;
 
             if (declared.Nullable) _nullableValues.Add(variable.Identifier.ValueText);
-            statements.Add(new Declare(Span(variable), variable.Identifier.ValueText, declared, variable.Initializer is { } initial ? Initial(initial.Value, declared) : null));
+            statements.Add(new Declare(Span(variable), variable.Identifier.ValueText, declared, variable.Initializer is { } initial ? Initial(initial.Value, declared) : null)
+            {
+                Lifetime = declaration.Type is RefTypeSyntax ? Lifetime.Borrowed : Lifetime.Call,
+            });
         }
 
         return statements;
@@ -386,8 +389,23 @@ internal sealed class CSharpSyntaxReader(string file)
     private SwitchCase Section(SwitchSectionSyntax section)
     {
         var labels = section.Labels.Any(l => l is DefaultSwitchLabelSyntax) ? [] : section.Labels.Select(Label).ToList();
-        return new SwitchCase(labels, Block(section.Statements), FallsThrough: false);
+        var arrivals = section.Labels.Where(label => JumpsWithin((SwitchStatementSyntax)section.Parent!).Contains(NameOf(label)))
+            .Select(label => (Stmt)new OpaqueStmt(Span(label), "goto target", DeclaredIn(_enclosing.Peek().Member), []) { Label = NameOf(label) });
+        return new SwitchCase(labels, [.. arrivals, .. Block(section.Statements)], FallsThrough: false);
     }
+
+    /// <summary>The cases a switch's own code goes on from with goto case and goto default.</summary>
+    private static HashSet<string> JumpsWithin(SwitchStatementSyntax choice) =>
+        choice.DescendantNodes().OfType<GotoStatementSyntax>().Select(LabelOf).OfType<string>().ToHashSet(StringComparer.Ordinal);
+
+    private static string NameOf(SwitchLabelSyntax label) => CaseName((SwitchStatementSyntax)label.Parent!.Parent!, (label as CaseSwitchLabelSyntax)?.Value);
+
+    /// <summary>A case of one switch, told apart from the same case of another: no label of C#'s has a space in it.</summary>
+    private static string CaseName(SwitchStatementSyntax choice, ExpressionSyntax? value) => $"{value?.ToString() ?? "default"} of {choice.SpanStart}";
+
+    private static string? LabelOf(GotoStatementSyntax jump) => jump.CaseOrDefaultKeyword.RawKind == 0
+        ? (jump.Expression as IdentifierNameSyntax)?.Identifier.ValueText
+        : jump.Ancestors().OfType<SwitchStatementSyntax>().FirstOrDefault() is { } choice ? CaseName(choice, jump.Expression) : null;
 
     private Expr Label(SwitchLabelSyntax label) => label switch
     {
@@ -460,6 +478,10 @@ internal sealed class CSharpSyntaxReader(string file)
 
         switch (expression)
         {
+            // place = ref other makes the name another variable's from then on, where place = other gives the one it has a value.
+            case AssignmentExpressionSyntax { Left: IdentifierNameSyntax { Identifier.ValueText: var renamed }, Right: RefExpressionSyntax other }:
+                return new Declare(span, renamed, IrType.Unknown, Expression(other)) { Lifetime = Lifetime.Borrowed };
+
             case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.SimpleAssignmentExpression):
                 return new Assign(span, Expression(assignment.Left), Expression(assignment.Right));
 
@@ -614,7 +636,7 @@ internal sealed class CSharpSyntaxReader(string file)
     {
         SyntaxKind.NumericLiteralExpression => literal.Token.Value switch
         {
-            float or double or decimal => new Literal(span, LiteralKind.Real, Convert.ToDouble(literal.Token.Value)),
+            float or double or decimal => new Literal(span, LiteralKind.Real, literal.Token.Value),
             ulong big when big > long.MaxValue => new Literal(span, LiteralKind.Integer, (double)big),
             { } whole => new Literal(span, LiteralKind.Integer, Convert.ToInt64(whole)),
             _ => Opaque.Of(span, "number"),
@@ -686,7 +708,7 @@ internal sealed class CSharpSyntaxReader(string file)
         var setsIt = argument.RefKindKeyword.IsKind(SyntaxKind.OutKeyword) || argument.RefKindKeyword.IsKind(SyntaxKind.RefKeyword);
 
         return setsIt && value is Name or Member or ElementAccess or CollectionLiteral
-            ? new AssignValue(Span(argument), value, Opaque.Of(Span(argument), "set by the call"))
+            ? new AssignValue(Span(argument), value, Opaque.Of(Span(argument), Opaque.SetByTheCall))
             : value;
     }
 

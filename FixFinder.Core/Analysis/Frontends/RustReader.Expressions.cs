@@ -108,8 +108,9 @@ internal sealed partial class RustReader
                 var whole = suffix ?? (IsWhole(expected) ? expected : Whole);
                 return new Worked(literal.Value is null ? Opaque.Of(literal.Span, "large number") : new Literal(literal.Span, LiteralKind.Integer, literal.Value), whole);
             case LiteralKind.Real:
-                return new Worked(literal.Value is null ? Opaque.Of(literal.Span, "number") : new Literal(literal.Span, LiteralKind.Real, literal.Value),
-                    suffix ?? (RustDeclared.IsReal(expected) ? expected : Fraction));
+                var fraction = suffix ?? (RustDeclared.IsReal(expected) ? expected : Fraction);
+                return new Worked(literal.Value is null ? Opaque.Of(literal.Span, "number")
+                    : new Literal(literal.Span, LiteralKind.Real, fraction is { Name: "f32" } && literal.Value is double real ? (object)(float)real : literal.Value), fraction);
             case LiteralKind.Character:
                 return new Worked(new Literal(literal.Span, LiteralKind.Integer, literal.Value), Named("char"));
             case LiteralKind.Text when literal.Bytes:

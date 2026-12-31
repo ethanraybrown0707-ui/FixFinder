@@ -127,6 +127,12 @@ public sealed partial class ProgramChecker
         : TypeScriptCheck.IsTypeScript(file) ? (scan.NotRead is null ? "JavaScript" : CodeLanguage.TypeScript.Name)
         : CodeLanguage.Of(file)?.Name ?? Path.GetExtension(file);
 
+    /// <summary>The languages the values are followed in, as a sentence names them: "Python, Java, C and C++".</summary>
+    internal static string LanguagesTheValuesAreFollowedIn { get; } =
+        CodeLanguage.All.Where(language => language.Extensions.Any(extension => ReadIntoAxiomsFormAs($"any{extension}") is not null)).Select(language => language.Name).ToList() is [.. var others, var last]
+            ? $"{string.Join(", ", others)} and {last}"
+            : "";
+
     /// <summary>
     /// Why the values could not be followed through these files: the languages they can be followed in, or the program
     /// needed to read the code with that is not on this computer.
@@ -141,12 +147,12 @@ public sealed partial class ProgramChecker
         if (AllAre(".go")) return "Following every value through the code: no Go was found on this computer to read it with.";
 
         if (files.FirstOrDefault(file => !Analysis.Frontends.JsxReader.IsJsx(file) && Analysis.Frontends.JsxReader.HoldsJsx(file)) is { } withJsx)
-            return $"Following every value through the code: Axiom follows them in Python, Java, C#, Go, JavaScript, C and C++, not JSX, which {Path.GetFileName(withJsx)} has written in it.";
+            return $"Following every value through the code: Axiom follows them in {LanguagesTheValuesAreFollowedIn}, not JSX, which {Path.GetFileName(withJsx)} has written in it.";
 
         var languages = files.Select(file => CodeLanguage.Of(file)?.Name ?? Path.GetExtension(file)).Distinct().ToList();
         return languages.Count > 1
             ? $"Following every value through the code: its files are in {Coverage.FilesSaid(languages)}, and the values are followed through files of one language at a time."
-            : $"Following every value through the code: Axiom follows them in Python, Java, C#, Go, JavaScript, C and C++, not {languages.FirstOrDefault() ?? "this language"}.";
+            : $"Following every value through the code: Axiom follows them in {LanguagesTheValuesAreFollowedIn}, not {languages.FirstOrDefault() ?? "this language"}.";
     }
 
     /// <summary>How far following the values went through a program read from its code, and what it found there.</summary>

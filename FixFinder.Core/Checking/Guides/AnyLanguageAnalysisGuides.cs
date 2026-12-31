@@ -19,8 +19,8 @@ internal static class AnyLanguageAnalysisGuides
             "Check the comparison and which variable it tests - or take the check out, when what it says is already certain."),
 
         Guide("analysis-never-true", "A condition that can never be true",
-            "A condition's code runs only when the condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the code it guards never runs.",
-            "Whatever that code was meant to handle is not handled.",
+            "A condition's code runs only when the condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so code that runs only when it is true never runs.",
+            "Whatever such code was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of two tests is often the wrong way round."),
 
         Guide("analysis-loop-never-runs", "A loop that never runs",

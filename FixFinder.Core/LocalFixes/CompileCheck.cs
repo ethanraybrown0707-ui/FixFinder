@@ -40,6 +40,7 @@ public static class CompileCheck
         ".pl" or ".pm" => true,
         ".dart" => true,
         ".ps1" => true,
+        ".sh" or ".bash" => true,
         ".exs" or ".ex" => true,
         ".f90" or ".f95" or ".f03" or ".f08" => true,
         ".erl" => true,
@@ -524,6 +525,10 @@ public static class CompileCheck
             case ".ps1":
                 // PowerShell's parser reads the copy and runs none of it.
                 return ScriptLanguages.CheckOf(ScriptLanguages.PowerShell, copy, Timeout);
+
+            case ".sh" or ".bash":
+                // bash -n reads the copy and runs none of it.
+                return ScriptLanguages.CheckOf(ScriptLanguages.Bash, copy, Timeout);
 
             case ".exs" or ".ex":
                 // Elixir compiles the copy and runs none of it but what sits directly inside a defmodule, as running it would.

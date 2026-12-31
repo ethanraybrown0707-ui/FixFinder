@@ -37,6 +37,9 @@ public static class NeverReturning
     /// <summary>What a program calls a log, whose error and fatal say something and carry on, whatever the program's own methods of those names do.</summary>
     private static readonly IReadOnlySet<string> Logs = new HashSet<string>(StringComparer.Ordinal) { "log", "logger", "logging", "LOG", "LOGGER", "_log", "_logger", "console" };
 
+    /// <summary>The methods of what Go hands a test - t *testing.T - that stop the test where they are called.</summary>
+    private static readonly IReadOnlySet<string> OfAGoTest = new HashSet<string>(StringComparer.Ordinal) { "Fatal", "Fatalf", "FailNow", "Skip", "Skipf", "SkipNow" };
+
     /// <summary>The methods a unittest.TestCase has that always raise.</summary>
     private static readonly IReadOnlySet<string> OfATestCase = new HashSet<string>(StringComparer.Ordinal) { "fail", "skipTest" };
 
@@ -163,7 +166,7 @@ public static class NeverReturning
                 _alwaysRaise.UnionWith(found);
             }
 
-            Any = _alwaysRaise.Count > 0 || program.Language == SourceLanguage.Python || _ofTestLibraries.Count > 0;
+            Any = _alwaysRaise.Count > 0 || program.Language is SourceLanguage.Python or SourceLanguage.Go || _ofTestLibraries.Count > 0;
         }
 
         /// <summary>
@@ -185,6 +188,7 @@ public static class NeverReturning
                     return AllAlwaysRaise(method) || caller.Owner is { } of && RaisesElsewhere(of, method, call) || OfATestCase.Contains(method) && !_named[method].Any() && caller.Owner is { } owner && IsATestCase(owner);
 
                 case Member { Target: Name { Identifier: var type }, MemberName: var method }:
+                    if (_language == SourceLanguage.Go && OfAGoTest.Contains(method) && caller.Parameters.Any(given => given.Name == type && given.Type.Name.Contains("testing.", StringComparison.Ordinal))) return true;
                     if (_ofTestLibraries.Contains($"{type}.{method}") && !_classes[type].Any()) return true;
                     if (_classes[type].ToList() is [var only]) return only.Methods.Where(held => held.Name == method).ToList() is [var called] && _alwaysRaise.Contains(called);
 

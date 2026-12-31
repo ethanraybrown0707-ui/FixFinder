@@ -158,7 +158,7 @@ internal sealed partial class PhpReader(string file, string text, PhpDeclared de
             .Concat(type.Methods.Where(method => PhpDeclared.Same(method.Name, "__construct")).SelectMany(method => method.Parameters).Where(parameter => parameter.IsAProperty)
                 .Select(parameter => new IrField(parameter.Span, PhpForms.PropertyName(parameter.Name), TypeOf(parameter.Type), null, false)))
             .ToList();
-        _classes.Add(new IrClass(type.Span, name, [.. type.Bases.Select(TypeName), .. type.Traits.Select(TypeName)], fields, methods));
+        _classes.Add(new IrClass(type.Span, name, [.. type.Bases.Select(TypeName), .. type.Traits.Select(TypeName)], fields, methods) { Cases = type.Cases });
     }
 
     /// <summary>A class's name as its own declaration spells it, without its namespace, and by what a use line says it is.</summary>

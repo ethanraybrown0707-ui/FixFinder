@@ -42,19 +42,20 @@ public static class ProgramStops
         thrown is NewObject { Type.Name: var name } &&
         (StopsReadAlready.Contains(name) || ByLanguage.Values.Any(names => names.Contains(name)));
 
-    public static IrProgram Lower(IrProgram program)
+    public static IrProgram Lower(IrProgram read)
     {
-        if (!ByLanguage.TryGetValue(program.Language, out var stops)) return NeverReturning.Mark(program);
+        var program = WhatIsReadIn.Mark(read);
+        if (!ByLanguage.TryGetValue(program.Language, out var stops)) return MayNotComeBack.Mark(NeverReturning.Mark(program));
 
         var defined = program.AllFunctions.Select(function => function.Name).ToHashSet(StringComparer.Ordinal);
         var lowering = new Lowering(stops, defined);
 
         // Marked last, so a function that ends in one of these calls is known not to come back either.
-        return NeverReturning.Mark(program with
+        return MayNotComeBack.Mark(NeverReturning.Mark(program with
         {
             Functions = program.Functions.Select(lowering.Function).ToList(),
             Classes = program.Classes.Select(type => type with { Methods = type.Methods.Select(lowering.Function).ToList() }).ToList(),
-        });
+        }));
     }
 
     private sealed class Lowering(IReadOnlySet<string> stops, IReadOnlySet<string> defined)

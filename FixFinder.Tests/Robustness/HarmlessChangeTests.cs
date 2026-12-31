@@ -121,7 +121,7 @@ public class HarmlessChangeTests : IDisposable
     /// <summary>The comment a line is written as in a kind of file, or null for one with no comment that runs to the end of a line.</summary>
     private static string CommentLine(string extension) => extension.ToLowerInvariant() switch
     {
-        ".py" or ".pyw" or ".rb" or ".pl" or ".pm" or ".ps1" or ".exs" or ".ex" => "# a comment added above the program",
+        ".py" or ".pyw" or ".rb" or ".pl" or ".pm" or ".ps1" or ".sh" or ".bash" or ".exs" or ".ex" => "# a comment added above the program",
         ".lua" => "-- a comment added above the program",
         ".f90" or ".f95" or ".f03" or ".f08" => "! a comment added above the program",
         ".erl" => "% a comment added above the program",

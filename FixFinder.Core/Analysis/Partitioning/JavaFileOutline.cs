@@ -37,6 +37,15 @@ public sealed class JavaFileOutline : FileOutline
     public override bool MayRunAnotherMethod(string key) =>
         ClassesNamed(key).Any(declared => declared.OverloadsNotToldApart is not { } notToldApart || CouldBeTakenForAnother(notToldApart, key));
 
+    public override bool MayHold(string key) => ClassesNamed(key).Count > 0;
+
+    private IReadOnlyDictionary<string, IReadOnlyList<string>>? _enumCases;
+
+    /// <summary>A name that more than one class of the file has is left out, as a part cannot tell which is meant.</summary>
+    public override IReadOnlyDictionary<string, IReadOnlyList<string>> EnumCases => _enumCases ??= Classes.GroupBy(declared => declared.Name, StringComparer.Ordinal)
+        .Where(named => named.Count() == 1 && named.Single().Constants.Count > 0)
+        .ToDictionary(named => named.Key, named => named.Single().Constants, StringComparer.Ordinal);
+
     public override bool NeverComesBack(string key) =>
         ClassesNamed(key) is [var declared] && declared.AlwaysThrow.Contains(Checks.MethodsElsewhere.MethodAndArgumentsOfKey(key)) && !MayRunAnotherMethod(key);
 

@@ -85,6 +85,7 @@ public static class Failures
         SourceLanguage.PowerShell => "the error \"Attempted to divide by zero.\"",
         SourceLanguage.Rust => "the panic \"attempt to divide by zero\"",
         SourceLanguage.Php => "a DivisionByZeroError",
+        SourceLanguage.Bash => "the error \"division by 0\"",
         _ => "an ArithmeticException",
     };
 
@@ -233,13 +234,13 @@ public static class Failures
     /// <summary>
     /// Whether dividing can fail at all, and whether these two values divide as whole numbers. Go gives both sides of a
     /// division the same type, so one side being a whole number settles it; JavaScript has one number type and gives
-    /// Infinity rather than failing. PHP fails whatever kind of number either is.
+    /// Infinity rather than failing. PHP fails whatever kind of number either is, and Bash has whole numbers alone.
     /// </summary>
     public static bool WholeNumberDivision(SourceLanguage language, bool leftIsWhole, bool rightIsWhole, bool leftIsReal, bool rightIsReal, bool leftIsLiteral,
         bool rightIsLiteral)
     {
         if (language == SourceLanguage.JavaScript) return false;
-        if (language == SourceLanguage.Php || leftIsWhole && rightIsWhole) return true;
+        if (language is SourceLanguage.Php or SourceLanguage.Bash || leftIsWhole && rightIsWhole) return true;
         if (language is not (SourceLanguage.Go or SourceLanguage.Rust)) return false;
 
         return leftIsWhole && !leftIsLiteral && !rightIsReal || rightIsWhole && !rightIsLiteral && !leftIsReal;
@@ -266,14 +267,14 @@ public static class Failures
     /// <summary>Whether dividing always gives a fraction's kind of number: JavaScript has one number type, and Python's / always does.</summary>
     public static bool DivisionGivesReal(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.JavaScript;
 
-    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python or JavaScript, in PowerShell or PHP, whose int becomes a number with a point, nor in Rust, which stops.</summary>
-    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust);
+    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python or JavaScript, in PowerShell or PHP, whose int becomes a number with a point, nor in Rust, which stops. Bash's do only past what 64 bits hold.</summary>
+    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust or SourceLanguage.Bash);
 
     /// <summary>
-    /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined, and PowerShell and PHP null,
+    /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined, PowerShell and PHP null, and Bash nothing,
     /// rather than failing, so the mistake shows up later, where that is used.
     /// </summary>
-    public static bool ReadingPastTheEndFails(SourceLanguage language) => language is not (SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php);
+    public static bool ReadingPastTheEndFails(SourceLanguage language) => language is not (SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Bash);
 
     /// <summary>
     /// Whether an empty collection counts as false. It does in Python; in JavaScript every object and array is true,
@@ -283,15 +284,16 @@ public static class Failures
 
     /// <summary>
     /// Whether handing a list to other code can change how long it is. A Go slice is a value: what the function it was
-    /// given to does cannot make the caller's slice longer or shorter, though a map or a set it shares still can.
+    /// given to does cannot make the caller's slice longer or shorter, though a map or a set it shares still can. A Bash array is never
+    /// handed over itself, only the words it becomes.
     /// </summary>
-    public static bool ListsKeepTheirLength(SourceLanguage language) => language is SourceLanguage.Go;
+    public static bool ListsKeepTheirLength(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Bash;
 
     /// <summary>
     /// Whether an ordinary call can fail in a way that skips the code after it. Go has no exceptions - only a panic,
-    /// which is not something ordinary code guards against - so a lock released after a call is not a warning.
+    /// which is not something ordinary code guards against - so a lock released after a call is not a warning. Nor has Bash.
     /// </summary>
-    public static bool CallsCanThrow(SourceLanguage language) => language is not (SourceLanguage.Go or SourceLanguage.Rust);
+    public static bool CallsCanThrow(SourceLanguage language) => language is not (SourceLanguage.Go or SourceLanguage.Rust or SourceLanguage.Bash);
 
     /// <summary>
     /// Whether what a method was called on can itself be nothing. In Go it can, and <c>if c == nil</c> at the top of a

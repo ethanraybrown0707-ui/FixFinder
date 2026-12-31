@@ -90,7 +90,7 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
     private SourceLanguage Language => program.Language;
 
     /// <summary>Whether the places where text runs as code, a shell command or SQL are known in a language's code.</summary>
-    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php;
+    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Bash;
 
     /// <summary>
     /// How many places in a function's own code text runs as code, a shell command or SQL - eval and exec, os.system, a
@@ -159,6 +159,7 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
                               OneOfTheProgramsOwn(branch.Condition, state) is { } settled && settled.WhenTrue == (next == branch.WhenTrue)
                     ? Without(state, settled.Name)
                     : state;
+                if (IsBash && block.Terminator is Branch asked) carried = BashSettles(asked.Condition).Where(carried.ContainsKey).ToList().Aggregate(carried, Without);
 
                 if (!entry.TryGetValue(next, out var known))
                 {
@@ -297,6 +298,7 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
     {
         if (Source(expression) is { } source) return [source];
         if (IsPhp && PhpCarried(function, expression, state) is { } inPhp) return inPhp;
+        if (IsBash && BashCarried(function, expression, state) is { } inBash) return inBash;
 
         switch (expression)
         {
@@ -379,8 +381,9 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
             new Origin("from the environment, read", environment.Span, SaysWhere: true),
         Member { Target: Name { Identifier: "os" }, MemberName: "environ" } environment when IsPython =>
             new Origin("from the environment, read", environment.Span, SaysWhere: true),
+        Opaque { What: BashForms.TypedText } typed when IsBash => new Origin("the user typed", typed.Span, SaysWhere: true),
         Opaque { What: PowerShellForms.TypedText } typed when Language == SourceLanguage.PowerShell => new Origin("the user typed", typed.Span, SaysWhere: true),
-        Call { Callee: Member { MemberName: "nextLine" or "next" or "readLine" }, Arguments.Count: 0 } read when !IsPython =>
+        Call { Callee: Member { MemberName: "nextLine" or "next" or "readLine" }, Arguments.Count: 0, ReadsIn: not ReadIn.Nothing } read when !IsPython =>
             new Origin("read in", read.Span, SaysWhere: true),
         Call { Callee: Member { Target: Name { Identifier: "IO" }, MemberName: "readln" } } typed when Language == SourceLanguage.Java =>
             new Origin("the user typed", typed.Span, SaysWhere: true),
@@ -455,6 +458,7 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
     {
         if (call.Arguments.Count == 0) return null;
         if (IsPhp) return PhpSinkOf(call, function);
+        if (IsBash) return BashSinkOf(call);
 
         var rule = call switch
         {
@@ -480,6 +484,7 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
     private string Message(Sink sink, Origin source)
     {
         if (IsPhp) return PhpMessage(sink, source);
+        if (IsBash) return BashMessage(sink, source);
 
         // The line says which call; the callee says what it does - the whole call, rebuilt from the program's own form, is often long.
         var call = $"{IrText.AsWritten(sink.Call.Callee)}(...)";

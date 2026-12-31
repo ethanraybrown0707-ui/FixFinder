@@ -56,6 +56,9 @@ public sealed record CodeLanguage(
     /// <summary>PowerShell: what its parser says before a script runs, and the errors a script prints as it carries on.</summary>
     public static CodeLanguage PowerShell { get; } = new("PowerShell", [".ps1"], ["powershell"], ["powershell-"]);
 
+    /// <summary>Bash: what bash -n says before a script runs, and the errors Bash prints as it goes on past them.</summary>
+    public static CodeLanguage Bash { get; } = new("Bash", [".sh", ".bash"], ["bash"], ["bash-"]);
+
     /// <summary>Elixir: what it says as it compiles a program, run none of it, and what stops the program it runs.</summary>
     public static CodeLanguage Elixir { get; } = new("Elixir", [".exs", ".ex"], ["elixir"], ["elixir-"]);
 
@@ -98,7 +101,7 @@ public sealed record CodeLanguage(
     /// </summary>
     public static CodeLanguage Vue { get; } = new("Vue", [".vue"], ["node"], ["js-", "ts-", "vue-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Bash, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
 
     /// <summary>
     /// Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run: a

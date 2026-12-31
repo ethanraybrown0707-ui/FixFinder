@@ -26,14 +26,14 @@ internal static partial class FlagNeverSet
     {
         foreach (var function in functions)
         {
-            if (function.Name == IrFunction.ModuleBody) continue;
+            if (function.Name == IrFunction.ModuleBody && program.Language != SourceLanguage.Bash) continue;
             var shared = SharedWithOtherCode(program, function, source);
 
             foreach (var block in Blocks(function.Body))
             {
                 for (var index = 0; index + 1 < block.Count; index++)
                 {
-                    if (SetOff(block[index]) is not var (flag, off)) continue;
+                    if ((program.Language == SourceLanguage.Bash ? BashSet(block[index]) : SetOff(block[index])) is not var (flag, off)) continue;
                     if (shared.Contains(flag) || function.OuterNames.Contains(flag) || function.AddressTaken.Contains(flag) ||
                         function.Parameters.Any(parameter => parameter.Name == flag)) continue;
                     // C# and Java declare a for-each loop's variable just before the loop, with no value yet.
@@ -43,6 +43,20 @@ internal static partial class FlagNeverSet
                     var loop = block[next];
                     if (loop is not (For or ForEach or While) || !IrWalk.Statements([loop]).Skip(1).Any(statement => statement is If)) continue;
                     if (GivenAnotherValue(function, block[index], flag)) continue;
+
+                    if (program.Language == SourceLanguage.Bash)
+                    {
+                        if (block.Skip(next + 1).OfType<If>().FirstOrDefault(branch => BashTestOf(branch.Condition, flag, off) is not null) is not { } asks) continue;
+
+                        yield return new AnalysisFinding(CheckId, asks.Condition.Span,
+                            $"`{flag}` is set to {off.Value} on line {block[index].Span.Line} and nothing changes it - the loop on line {loop.Span.Line} never sets it - so " +
+                            $"`{IrText.Kept(asks.Condition) ?? IrText.AsWritten(asks.Condition)}` on line {asks.Condition.Span.Line} is {(BashTestOf(asks.Condition, flag, off)!.Value ? "always true" : "never true")}",
+                            Severity.Warning, Confidence.Likely, FindingKind.Logic, foundBy)
+                        {
+                            Function = function.FullName,
+                        };
+                        continue;
+                    }
 
                     var test = block.Skip(next + 1).OfType<If>().FirstOrDefault(branch => TestOf(branch.Condition, flag) is not null);
                     if (test is null) continue;
@@ -89,6 +103,23 @@ internal static partial class FlagNeverSet
     {
         Assign { Target: Name { Identifier: var name }, Value: Literal literal, Compound: null } when IsOff(literal) => (name, literal),
         Declare { Variable: var name, Initial: Literal literal } when IsOff(literal) => (name, literal),
+        _ => null,
+    };
+
+    /// <summary>A Bash variable given a value written out, which its tests compare it with another of: found=false, found=no, found=0.</summary>
+    private static (string Flag, Literal Off)? BashSet(Stmt statement) =>
+        statement is Assign { Target: Name { Identifier: var name }, Value: Literal { Value: not "" } literal, Compound: null } ? (name, literal) : null;
+
+    /// <summary>
+    /// What a Bash test comes to while the flag holds what it was set to: <c>[ "$found" = true ]</c>, <c>[ "$found" -eq 1 ]</c>, and
+    /// <c>if $found</c>, which runs true or false. Null for any other test.
+    /// </summary>
+    private static bool? BashTestOf(Expr condition, string flag, Literal off) => condition switch
+    {
+        Unary { Operator: UnaryOperator.Not, Operand: var denied } => !BashTestOf(denied, flag, off),
+        Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual, Left: Name { Identifier: var name }, Right: Literal other } test
+            when name == flag && (test.Strict || off.Value is long && other.Value is long) => Equals(off.Value, other.Value) == (test.Operator == BinaryOperator.Equal),
+        Opaque { What: BashForms.WhatItHoldsRun, Parts: [Name { Identifier: var name }] } when name == flag => off.Value switch { "true" => true, "false" => false, _ => null },
         _ => null,
     };
 

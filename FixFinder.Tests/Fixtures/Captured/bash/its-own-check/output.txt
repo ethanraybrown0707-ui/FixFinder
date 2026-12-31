@@ -1,0 +1,1 @@
+err| main.sh: line 2: folder: give the folder to copy to

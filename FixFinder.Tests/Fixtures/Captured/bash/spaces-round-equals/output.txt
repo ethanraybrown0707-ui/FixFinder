@@ -1,0 +1,2 @@
+err| main.sh: line 1: total: command not found
+out| 

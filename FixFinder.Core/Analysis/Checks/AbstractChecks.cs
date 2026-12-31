@@ -65,6 +65,7 @@ public static partial class AbstractChecks
             .ToDictionary(each => each.Function, each => each.Opener!, (IEqualityComparer<IrFunction>)ReferenceEqualityComparer.Instance);
 
         var constants = NumbersNamedOnce(program);
+        var enumCases = EnumCases.Of(program);
         var functions = program.AllFunctions.Select(function =>
         {
             var locals = IrWalk.LocalNames(function, assigningDeclares: program.Language.AssigningDeclares());
@@ -77,6 +78,7 @@ public static partial class AbstractChecks
                 Constants = constants,
                 DeclaredTypes = program.Language == SourceLanguage.Php ? WhileAsGiven(DeclaredTypes(function), function) : DeclaredTypes(function),
                 OwnTypes = ownTypes,
+                EnumCases = enumCases,
                 References = References.Of(function, program.Language),
                 CallReturns = call => targets.Resolve(call, function, locals) is { } target
                     ? !target.Overridable && summaries.TryGetValue(target.Function, out var returned) ? returned : null
@@ -287,7 +289,10 @@ public static partial class AbstractChecks
         findings.AddRange(new Taint(program, targets).Check());
         findings.AddRange(PerformanceChecks.Run(program, source));
 
+        var runsOnlyIfReached = program.AllFunctions.SelectMany(function => function.RunsOnlyIfReached).ToList();
+
         return findings
+            .Where(finding => !runsOnlyIfReached.Exists(part => EnclosingFunctions.Holds(part, finding.Span)))
             .GroupBy(f => (f.CheckId, f.Span.File, f.Span.Line))
             .Select(g => g.OrderBy(f => f.Confidence).First())
             .OrderBy(f => f.Span.File).ThenBy(f => f.Span.Line)
@@ -712,10 +717,17 @@ public static partial class AbstractChecks
         /// <summary>The block and instruction being looked at; past the last instruction, the block's end.</summary>
         private (int Block, int Instruction) _at;
 
-        private readonly Dictionary<string, FactsTogether> _factsAbout = new(StringComparer.Ordinal);
+        private readonly Dictionary<(string Name, bool AndFields, bool AndPairs), FactsTogether?> _factsAbout = [];
 
-        private FactsTogether FactsAbout(string name) =>
-            _factsAbout.TryGetValue(name, out var known) ? known : _factsAbout[name] = FactsTogether.About(name, graph, fixpoint, evaluator);
+        /// <summary>Whether some way here leaves a variable nothing, going by what holds together of the variables tested, then of the fields too, and then of which are the same.</summary>
+        private bool CanBeNothing(string name) =>
+            CanBeNothing(name, andFields: false, andPairs: false) && CanBeNothing(name, andFields: true, andPairs: false) && CanBeNothing(name, andFields: true, andPairs: true);
+
+        private bool CanBeNothing(string name, bool andFields, bool andPairs)
+        {
+            if (!_factsAbout.TryGetValue((name, andFields, andPairs), out var facts)) _factsAbout[(name, andFields, andPairs)] = facts = FactsTogether.About(name, graph, fixpoint, evaluator, andFields, andPairs);
+            return facts?.CanBeNothing(name, _at.Block, _at.Instruction) != false;
+        }
 
         /// <summary>The program's own classes that are threads - class Worker extends Thread - whose objects start and join like one.</summary>
         private HashSet<string> ThreadClasses => _threadClasses ??= effects.Program.Classes
@@ -798,7 +810,7 @@ public static partial class AbstractChecks
         {
             var locals = (evaluator.Locals ?? new HashSet<string>()).Except(evaluator.Volatile).ToHashSet(StringComparer.Ordinal);
 
-            foreach (var (_, condition) in LoopBounds.NeverEnding(graph.Function, locals))
+            foreach (var (_, condition) in LoopBounds.NeverEnding(graph.Function, locals, evaluator.Addresses))
             {
                 var tests = Leaves(condition).ToList();
                 var head = graph.Blocks.FirstOrDefault(b => b.IsLoopHead && b.Terminator is Branch branch && tests.Contains(branch.Condition, ReferenceEqualityComparer.Instance));
@@ -1158,7 +1170,7 @@ public static partial class AbstractChecks
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` is always 0 here, so `{Quote(binary)}` fails with {failure}", Severity.Error, Confidence.Certain);
             }
-            else if (range.Contains(0) && !range.IsTop && (range.Low == 0 || range.High == 0 || IsRust && MadeFromWhatStartsAtZero(binary.Right, state)) && binary.Right is not Literal && Followable(binary.Right) && !CountsWhatIsWalked(binary))
+            else if (range.Contains(0) && !range.IsTop && !range.StartsWhereItsTypeDoes && (range.Low == 0 || range.High == 0 || IsRust && MadeFromWhatStartsAtZero(binary.Right, state)) && binary.Right is not Literal && Followable(binary.Right) && !CountsWhatIsWalked(binary))
             {
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` can still be 0 here, so `{Quote(binary)}` can fail with {failure}", Severity.Error, Confidence.Possible);
@@ -1213,6 +1225,7 @@ public static partial class AbstractChecks
             Unary unary => Followable(unary.Operand),
             Binary binary => Followable(binary.Left) && Followable(binary.Right),
             Cast { Value: var made } when IsRust => Followable(made),
+            Call { ReadsIn: ReadIn.Nothing, Arguments.Count: > 0 } => true,
             _ => false,
         };
 
@@ -1268,7 +1281,7 @@ public static partial class AbstractChecks
             }
 
             var value = evaluator.Evaluate(target, state);
-            if (value is { IsNull: false, MayBeNull: true } && target is Name { Identifier: var used } && !FactsAbout(used).CanBeNothing(used, _at.Block, _at.Instruction)) return;
+            if (value.MayBeNull && target is Name { Identifier: var used } && !CanBeNothing(used)) return;
 
             var none = Failures.Nothing(evaluator.Language, value.NothingIs);
             var failure = failsWith ?? Failures.UsingNothing(evaluator.Language, takingAnItem: use is ElementAccess);
@@ -1288,7 +1301,8 @@ public static partial class AbstractChecks
             if (!target.IsOnly(ValueKind.List | ValueKind.Tuple | ValueKind.Text) || !key.IsOnly(ValueKind.Integer) || target.Length.IsEmpty) return;
 
             var length = target.Length;
-            var tooBig = key.Number.Low >= length.High;
+            var ends = CppText.EndsInAZero(evaluator.Language) && target.IsOnly(ValueKind.Text) ? length.High + 1 : length.High;
+            var tooBig = key.Number.Low >= ends;
             var tooSmall = IsPython ? key.Number.High < -length.High : key.Number.High < 0;
             if (!tooBig && !tooSmall) return;
 
@@ -1737,7 +1751,7 @@ public static partial class AbstractChecks
                     // A whole number cannot be NaN, nor change between two reads of one test unless something else changes it.
                     var fit = numbers.Concat(truthValues).All(name => !evaluator.Volatile.Contains(name) && !Switches.Contains(name) &&
                                                                       !IsConstantName(name)) &&
-                              numbers.All(name => state[name].IsOnly(ValueKind.Integer | ValueKind.Boolean)) &&
+                              numbers.All(name => state[name].IsOnly(ValueKind.Integer | ValueKind.Boolean) && !state[name].OnlyAsArithmeticReadsIt) &&
                               truthValues.All(name => state[name].IsOnly(ValueKind.Boolean));
                     _testsWrittenAsValues[expression.Span] = _testsWrittenAsValues.TryGetValue(expression.Span, out var seen)
                         ? (seen.Test, seen.NamesFit && fit)
@@ -1783,7 +1797,7 @@ public static partial class AbstractChecks
 
             foreach (var (span, (testedCanBeTrue, testedCanBeFalse, block, branch)) in _conditions)
             {
-                if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) ||
+                if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) || IsBash && AsksAfterASetting(branch.Condition) ||
                     branch.Condition is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(branch.Condition) ||
                     HoldsATestAlreadySaid(branch.Condition)) continue;
 
@@ -1817,15 +1831,23 @@ public static partial class AbstractChecks
                     continue;
                 }
 
-                if (!canBeTrue && OnlyThrows(guarded) || canBeTrue && branch.TestsACase) continue;
+                // A guard that only stops the program is written for what should never be; but one that asks an unsigned number whether it is
+                // below 0 is there to catch a failure, and never does: if ((made = socket(...)) < 0) fail();
+                var withoutASign = AskedIfBelowZero(branch.Condition);
+                if (!canBeTrue && OnlyThrows(guarded) && withoutASign is null || canBeTrue && branch.TestsACase) continue;
 
-                var because = (_promisesBehind.GetValueOrDefault(span) ?? TestHeldSaid(branch.Condition)) is { } reason ? $": {reason}" : "";
+                var because = (_promisesBehind.GetValueOrDefault(span) ?? TestHeldSaid(branch.Condition) ??
+                    (!canBeTrue && withoutASign is { } unsigned ? $"`{IrText.AsWritten(unsigned)}` has a type that holds no number below 0" : null)) is { } reason ? $": {reason}" : "";
                 if (!canBeTrue && SwitchedOn(branch) is { } given)
                     Report("analysis-never-true", span, $"{given} is never `{text}` here, so this case is never chosen",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic);
                 else if (!canBeTrue)
-                    Report("analysis-never-true", span, $"`{text}` can never be true here, so the code it guards never runs{because}",
+                {
+                    // Code the b of a || b guards still runs where a is true.
+                    var outcome = fixpoint.EntryOf(guarded).IsReachable ? "checking it changes nothing" : "the code it guards never runs";
+                    Report("analysis-never-true", span, $"`{text}` can never be true here, so {outcome}{because}",
                         Severity.Warning, Confidence.Likely, FindingKind.Logic);
+                }
                 else
                     Report("analysis-always-true", span, $"`{text}` is always true here, so checking it changes nothing{because}",
                         Severity.Suggestion, Confidence.Likely, FindingKind.Logic);
@@ -1833,7 +1855,7 @@ public static partial class AbstractChecks
 
             foreach (var (span, (canBeTrue, canBeFalse, choice)) in _choices)
             {
-                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) ||
+                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) || IsBash && AsksAfterASetting(choice.Test) ||
                     choice.Test is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(choice.Test) ||
                     HoldsATestAlreadySaid(choice.Test)) continue;
 
@@ -1884,6 +1906,14 @@ public static partial class AbstractChecks
                 or BinaryOperator.LessOrEqual or BinaryOperator.Greater or BinaryOperator.GreaterOrEqual,
             };
             return isATest ? (held!, line) : null;
+        }
+
+        /// <summary>The variable of a type without a sign that a test asks whether it is below 0, or that is given a value there and then asked.</summary>
+        private string? AskedIfBelowZero(Expr condition)
+        {
+            if (condition is not Binary { Operator: BinaryOperator.Less, Left: var asked, Right: Literal { Value: 0L or 0 } }) return null;
+            var name = (asked is AssignValue given ? given.Target : asked) is Name variable ? variable.Identifier : null;
+            return name is not null && evaluator.DeclaredTypes.TryGetValue(name, out var type) && UnsignedNumbers.Bits(type.Name) is not null ? name : null;
         }
 
         /// <summary>Whether a branch does nothing but throw - a guard against the impossible, written on purpose.</summary>

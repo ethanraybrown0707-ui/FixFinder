@@ -127,7 +127,8 @@ public static class TargetFactory
         [".pl"] = new("perl"),
         [".php"] = new("php"),
         [".lua"] = new("lua"),
-        [".sh"] = new("bash", "", "sh"),
+        [".sh"] = new("bash"),
+        [".bash"] = new("bash"),
         [".ps1"] = new("powershell", "-NoProfile -ExecutionPolicy Bypass -File"),
         [".go"] = new("go", "run"),
 
@@ -221,6 +222,14 @@ public static class TargetFactory
             return LaunchPlan.Failed(
                 $"{Path.GetFileName(full)} brings in a NuGet package with #r \"nuget: ...\", which F# Interactive downloads as the script " +
                 "starts, and a check never downloads anything - so it is not run here.");
+        }
+
+        // A script for zsh or fish is not a Bash script, though it ends in .sh: read as one, what is right in it would be called wrong.
+        if (BashPrograms.IsBash(full) && BashPrograms.WrittenForAnotherShell(full) is { } shell)
+        {
+            return LaunchPlan.Failed(
+                $"The first line of {Path.GetFileName(full)} asks for {shell}, a shell with rules of its own, and Axiom checks scripts for Bash and sh - " +
+                "so it is not checked.");
         }
 
         if (!ByExtension.TryGetValue(extension, out var runner))
@@ -359,6 +368,12 @@ public static class TargetFactory
             case ".lua":
                 // Lua cuts a file's name of more than 60 characters down to its end - "...Temp\marks\main.lua" - in what it
                 // prints. Run from the file's own folder, the file is given by its name alone, which Lua prints whole.
+                arguments = $"\"{Path.GetFileName(full)}\"";
+                break;
+
+            case ".sh" or ".bash":
+                // Run from its own folder by its name, Bash names the script in its messages by that name, and not by a path
+                // written as Linux writes one.
                 arguments = $"\"{Path.GetFileName(full)}\"";
                 break;
 
@@ -586,7 +601,15 @@ public static class TargetFactory
     public static string? FindOnPath(string name)
     {
         if (Path.IsPathRooted(name)) return File.Exists(name) ? name : null;
+        if (name == "bash" && OperatingSystem.IsWindows())
+            return BashPrograms.Find(EveryOnPath(name), EveryOnPath("git").FirstOrDefault(), PathGivenByATest.Value is null ? BashPrograms.WhereGitIsInstalled() : []);
 
+        return EveryOnPath(name).FirstOrDefault();
+    }
+
+    /// <summary>Every program of a name on PATH, in PATH's order.</summary>
+    private static IEnumerable<string> EveryOnPath(string name)
+    {
         var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT")
             .Split(';', StringSplitOptions.RemoveEmptyEntries);
 
@@ -603,12 +626,13 @@ public static class TargetFactory
 
             foreach (var candidate in Candidates(folder, name, extensions))
             {
-                try { if (File.Exists(candidate)) return candidate; }
+                var there = false;
+                try { there = File.Exists(candidate); }
                 catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { }
+
+                if (there) yield return candidate;
             }
         }
-
-        return null;
     }
 
     private static IEnumerable<string> Candidates(string folder, string name, string[] extensions)

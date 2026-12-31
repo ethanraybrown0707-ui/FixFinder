@@ -51,10 +51,10 @@ public sealed class MemorySafety(
     private readonly HashSet<SourceSpan> _reported = [];
 
     /// <summary>Pointers handed to other code, stored in something else or given back: whoever has them now owns them.</summary>
-    private readonly HashSet<string> _handedOn = HandedOn(graph, ownership: true);
+    private readonly HashSet<string> _handedOn = HandedOn(graph, language, ownership: true);
 
     /// <summary>Variables whose address was taken, which whatever was given the pointer may have filled in.</summary>
-    private readonly HashSet<string> _filledIn = HandedOn(graph, ownership: false);
+    private readonly HashSet<string> _filledIn = HandedOn(graph, language, ownership: false);
 
     /// <summary>
     /// The locals whose memory is this call's own and goes when it returns, with their types. A global, a static and a
@@ -188,15 +188,24 @@ public sealed class MemorySafety(
         type.Name.EndsWith('*') ||
         type.Name is "int" or "long" or "short" or "sbyte" or "byte" or "ushort" or "uint" or "ulong" or "double" or "float" or "bool" or "char";
 
-    private static HashSet<string> HandedOn(ControlFlowGraph graph, bool ownership)
+    private static HashSet<string> HandedOn(ControlFlowGraph graph, SourceLanguage language, bool ownership)
     {
         var handed = new HashSet<string>(StringComparer.Ordinal);
+        var goWithTheCall = graph.Function.Parameters.Select(parameter => parameter.Name)
+            .Concat(IrWalk.Statements(graph.Function.Body).OfType<Declare>().Where(declare => declare.Lifetime == Lifetime.Call).Select(declare => declare.Variable))
+            .ToHashSet(StringComparer.Ordinal);
+
+        // items = grown, where items is the file's own, keeps the memory for the functions that run after this one.
+        void Kept(string holder, Expr value)
+        {
+            if (ownership && !goWithTheCall.Contains(holder) && Uncast(value) is Name { Identifier: var given }) handed.Add(given);
+        }
 
         void Visit(Expr expression, bool taking)
         {
             switch (expression)
             {
-                case Call { CalleeName: "free" or "delete" }:
+                case Call freeing when Frees(freeing, language):
                     break;
                 case Call call when ownership:
                     foreach (var argument in call.Arguments)
@@ -207,8 +216,11 @@ public sealed class MemorySafety(
                     break;
 
                 // C writes a store as an expression too: node->next = made, list[0] = made.
-                case AssignValue { Target: not Name, Value: Name { Identifier: var stored } } when ownership:
-                    handed.Add(stored);
+                case AssignValue { Target: not Name, Value: var stored } when ownership && Uncast(stored) is Name { Identifier: var putAway }:
+                    handed.Add(putAway);
+                    break;
+                case AssignValue { Target: Name { Identifier: var holder }, Value: var kept }:
+                    Kept(holder, kept);
                     break;
             }
 
@@ -221,10 +233,11 @@ public sealed class MemorySafety(
             {
                 switch (instruction)
                 {
-                    case AssignInstruction { Target: not Name, Value: Name { Identifier: var stored } } when ownership:
-                        handed.Add(stored);
+                    case AssignInstruction { Target: not Name, Value: var stored } when ownership && Uncast(stored) is Name { Identifier: var putAway }:
+                        handed.Add(putAway);
                         break;
                     case AssignInstruction assign:
+                        if (assign.Target is Name { Identifier: var holder }) Kept(holder, assign.Value);
                         Visit(assign.Value, taking: true);
                         if (assign.Target is not Name) Visit(assign.Target, taking: false);
                         break;
@@ -259,7 +272,7 @@ public sealed class MemorySafety(
         Name name => name.Identifier,
         Member member => Root(member.Target),
         ElementAccess element => Root(element.Target),
-        Cast cast => Root(cast.Value),
+        Cast or Opaque { What: MadeAPointer } => Uncast(expression) is var inside && !ReferenceEquals(inside, expression) ? Root(inside) : null,
         _ => null,
     };
 
@@ -271,11 +284,20 @@ public sealed class MemorySafety(
     {
         Name name => name.Identifier,
         Member { MemberName: var field } member when PathOf(member.Target) is { } holder => $"{holder}.{field}",
-        Cast cast => PathOf(cast.Value),
+        Cast or Opaque { What: MadeAPointer } => Uncast(expression) is var inside && !ReferenceEquals(inside, expression) ? PathOf(inside) : null,
         _ => null,
     };
 
-    private static Expr Uncast(Expr expression) => expression is Cast cast ? Uncast(cast.Value) : expression;
+    /// <summary>What a conversion to a pointer type is read as: (int *) made.</summary>
+    private const string MadeAPointer = "a pointer";
+
+    /// <summary>The value inside a conversion, which is the same memory whatever type it is said to hold.</summary>
+    private static Expr Uncast(Expr expression) => expression switch
+    {
+        Cast cast => Uncast(cast.Value),
+        Opaque { What: MadeAPointer, Parts: [var pointed] } => Uncast(pointed),
+        _ => expression,
+    };
 
     /// <summary>How a field that was freed is written in the code, for the findings about it: vector->items, not vector.items.</summary>
     private readonly Dictionary<string, string> _shown = new(StringComparer.Ordinal);
@@ -346,11 +368,14 @@ public sealed class MemorySafety(
         }
     }
 
+    /// <summary>Whether a call gives memory back. C has no delete, so a function with that name there is one of the program's own.</summary>
+    private static bool Frees(Call call, SourceLanguage language) => call.Callee is Name { Identifier: var called } && (called == "free" || called == "delete" && language == SourceLanguage.Cpp);
+
     private static bool Allocated(Expr value) => value switch
     {
         Call { Callee: Name { Identifier: var called } } => Allocators.Contains(called),
         NewObject { Type.Name: not "array" } => false,
-        Cast cast => Allocated(cast.Value),
+        Cast or Opaque { What: MadeAPointer } => Uncast(value) is var inside && !ReferenceEquals(inside, value) && Allocated(inside),
         _ => false,
     };
 
@@ -359,7 +384,7 @@ public sealed class MemorySafety(
     {
         switch (expression)
         {
-            case Call { Callee: Name { Identifier: "free" or "delete" }, Arguments: [{ Value: var freed }, ..] } call when PathOf(freed) is { } path:
+            case Call { Arguments: [{ Value: var freed }, ..] } call when Frees(call, language) && PathOf(freed) is { } path:
                 // Freeing a field reads the pointer that holds it first: free(node->key) goes through node.
                 if (Uncast(freed) is Member { Target: var holder } freedField)
                 {

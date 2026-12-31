@@ -1,0 +1,2 @@
+out| in the folder
+err| main.sh: line 1: cd: reports: No such file or directory

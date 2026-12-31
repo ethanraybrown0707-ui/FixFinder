@@ -100,6 +100,14 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         }
     }
 
+    /// <summary>Whether the name only ever holds a text written in the code - vowels = "aeiou" - which is as long however much there is to go through.</summary>
+    public bool IsATextWrittenHere(string name)
+    {
+        var given = Definitions(function, name).ToList();
+        if (given.Count == 0 && TopLevelCode() is { } module) given = Definitions(module, name).ToList();
+        return given.Count > 0 && given.All(definition => definition is { Understood: true, Value: Literal { Kind: LiteralKind.Text } });
+    }
+
     /// <summary>Whether the name is given its values in this function, rather than being a parameter, a global or a field.</summary>
     public bool IsOwnLocal(string name) =>
         Definitions(function, name).ToList() is { Count: > 0 } found && found.All(d => !d.IsParameter && d.Understood);

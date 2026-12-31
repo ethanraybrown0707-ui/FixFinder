@@ -75,12 +75,14 @@ public static class StepByStep
             "The program stopped before it had printed everything you said it should print.",
         ("algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-average-wrong" or "algorithm-parity-wrong" or "algorithm-round-trip-wrong", _) =>
             "The program can run without an error, but when Axiom called this function with a list, a number or a word of its own, the answer came back wrong - what it was called with is in what is wrong.",
+        (_, FindingKind.Syntax) when finding.Severity == Severity.Error && finding.Error is { LanguageId: "bash" } =>
+            "Bash could not make sense of this. It runs a script a command at a time as it reads it, so the commands above this one run, and nothing from here on does.",
         (_, FindingKind.Syntax) when finding.Severity == Severity.Error =>
             $"{Capitalised(language)} could not make sense of this, so the program did not run - none of it, or, for a file another one " +
             "uses, none of this file.",
         (_, FindingKind.Syntax) =>
             $"This is a warning, not an error: the program still runs, and the warning says what about this line may be wrong.",
-        (_, FindingKind.Runtime) when finding.Severity != Severity.Error =>
+        (_, FindingKind.Runtime) when finding.Severity != Severity.Error || finding.CarriedOn =>
             "Something went wrong while the program ran, but it was not stopped by it - read what is wrong for what it means here.",
         (_, FindingKind.Runtime) when finding.Line is not null =>
             "The program started and ran until this line, and stopped here - everything after it was never reached.",

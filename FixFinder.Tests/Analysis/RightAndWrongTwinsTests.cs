@@ -456,6 +456,31 @@ public class RightAndWrongTwinsTests(ITestOutputHelper output) : IDisposable
                         found += 1
                 return found
             """, "" },
+        { "a search of a short text written into the code", "vowels.py", """
+            VOWELS = "aeiou"
+
+
+            def count(words, marks):
+                extra = "y"
+                found = 0
+                for letter in words:
+                    if letter in VOWELS or letter in extra:
+                        found += 1
+                    if letter in marks:
+                        found += 1
+                return found
+            """, "repeated-search@10" },
+        { "a search of a text that grows", "seen.py", """
+            def count(words, given):
+                known = "a"
+                if given:
+                    known = "a" + given
+                found = 0
+                for letter in words:
+                    if letter in known:
+                        found += 1
+                return found
+            """, "repeated-search@7" },
         { "a search on a few passes written into the code", "flags.py", """
             def given(names):
                 found = 0

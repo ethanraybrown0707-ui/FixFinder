@@ -199,7 +199,7 @@ public static partial class PowerShellConfirmation
             WitnessKind.Truth => value.Value.IsZero ? "$false" : "$true",
             WitnessKind.WholeNumber or WitnessKind.Number when value.Value.IsInteger => value.Value.Numerator.ToString(CultureInfo.InvariantCulture),
             WitnessKind.WholeNumber or WitnessKind.Number => value.Value.ToDouble().ToString("R", CultureInfo.InvariantCulture),
-            WitnessKind.Characters when count >= 0 => "'" + new string('a', count) + "'",
+            WitnessKind.Characters or WitnessKind.Text when count >= 0 => $"'{value.TextOf('a', count)}'",
             WitnessKind.Items when count == 0 && type.Name == "Dictionary" => "@{}",
             WitnessKind.Items when count >= 0 && type.Name != "Dictionary" => "@(" + string.Join(", ", Enumerable.Repeat("0", count)) + ")",
             _ => null,

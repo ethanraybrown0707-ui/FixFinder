@@ -164,8 +164,8 @@ internal static class PowerShellAnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that the condition is false however the script gets here, so the block never runs.",
-            "Whatever the block was meant to handle is not handled, and PowerShell says nothing about it.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that the condition is false however the script gets here, so a block that runs only when it is true never runs.",
+            "Whatever such a block was meant to handle is not handled, and PowerShell says nothing about it.",
             "Check the comparison and which variable it looks at. A number cannot be above one value and below a smaller one at once: that is -or, not -and.",
             """
             $mark = Get-Random -Maximum 200

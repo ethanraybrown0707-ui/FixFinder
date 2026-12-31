@@ -276,7 +276,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
     private static long? DividedBy(Expr expression) => expression switch
     {
         Binary { Operator: BinaryOperator.Divide or BinaryOperator.FloorDivide, Right: Literal { Kind: LiteralKind.Integer, Value: var whole } } when Convert.ToInt64(whole) > 0 => Convert.ToInt64(whole),
-        Binary { Operator: BinaryOperator.Divide, Right: Literal { Kind: LiteralKind.Real, Value: double real } } when real is >= 1 and <= 1e6 && real == Math.Floor(real) => (long)real,
+        Binary { Operator: BinaryOperator.Divide, Right: Literal { Kind: LiteralKind.Real, Value: var written } } when Convert.ToDouble(written) is >= 1 and <= 1e6 and var real && real == Math.Floor(real) => (long)real,
         _ => null,
     };
 
@@ -458,8 +458,8 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
     {
         if (IrWalk.Statements(loop.Body).Any(s => s is Break or Continue or Return or Throw)) return;
 
-        // An array of PHP's has whatever keys it was given, and one that is not there gives null.
-        if (language == SourceLanguage.Php) return;
+        // An array of PHP's or Bash's has whatever keys it was given, and one that is not there gives null, or nothing.
+        if (language is SourceLanguage.Php or SourceLanguage.Bash) return;
 
         foreach (var statement in loop.Body)
         {

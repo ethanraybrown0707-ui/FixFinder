@@ -77,15 +77,15 @@ public static class KeptCompileChecks
 
     /// <summary>
     /// Whether a check of a file of this kind is kept between checks. It is for the languages whose check reads the copy
-    /// alone, in a folder of its own, with the toolchain - Python, JavaScript, TypeScript, Ruby, PHP, Lua, Dart and
-    /// PowerShell - and for Java, whose source root, other source roots and libraries are in the key. Not for C# or F#,
+    /// alone, in a folder of its own, with the toolchain - Python, JavaScript, TypeScript, Ruby, PHP, Lua, Dart,
+    /// PowerShell and Bash - and for Java, whose source root, other source roots and libraries are in the key. Not for C# or F#,
     /// whose compiler is the .NET SDK dotnet chooses, which changes when one is installed without dotnet itself changing;
     /// C and C++, Go, Rust, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders
     /// the key does not list in full; Perl, whose check loads installed modules; or Elixir, which runs on an Erlang installed
     /// elsewhere. Those are remembered only while Axiom is open, as before.
     /// </summary>
     public static bool KeptFor(string original) => Path.GetExtension(original).ToLowerInvariant() is
-        ".py" or ".java" or ".js" or ".mjs" or ".cjs" or ".ts" or ".mts" or ".cts" or ".rb" or ".php" or ".lua" or ".dart" or ".ps1";
+        ".py" or ".java" or ".js" or ".mjs" or ".cjs" or ".ts" or ".mts" or ".cts" or ".rb" or ".php" or ".lua" or ".dart" or ".ps1" or ".sh" or ".bash";
 
     /// <summary>
     /// The key a check is kept under, from the key the in-process memory has for it; or none when it is not to be kept -

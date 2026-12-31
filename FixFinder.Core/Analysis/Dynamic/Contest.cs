@@ -38,7 +38,7 @@ public static class Contest
     private static bool WrittenExactly(WitnessValue value, int longestWritten) => value.Kind switch
     {
         WitnessKind.Number or WitnessKind.WholeNumber => value.Value.IsInteger && BigInteger.Abs(value.Value.Numerator) <= LargestExactWholeNumber,
-        WitnessKind.Items or WitnessKind.Characters => value.Value.IsInteger && value.Value.Numerator >= 0 && value.Value.Numerator <= longestWritten,
+        WitnessKind.Items or WitnessKind.Characters or WitnessKind.Text => value.Value.IsInteger && value.Value.Numerator >= 0 && value.Value.Numerator <= longestWritten,
         _ => true,
     };
 

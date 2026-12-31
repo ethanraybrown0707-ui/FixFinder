@@ -32,7 +32,7 @@ public sealed record Promise(AbstractValue Gives, AbstractValue Summary, bool Ne
         if (each.Count == 0) return null;
 
         var listed = each.Count == 1 ? each[0] : string.Join(", ", each.SkipLast(1)) + " or " + each[^1];
-        return NeverGivesNothing ? $"{listed}, never {NothingSaid(language, NothingKind.NullOrUndefined)}" : listed;
+        return NeverGivesNothing && language != SourceLanguage.Bash ? $"{listed}, never {NothingSaid(language, NothingKind.NullOrUndefined)}" : listed;
     }
 
     /// <summary>The language's word for nothing - in JavaScript, which has two, the one it is, or both when either could be.</summary>

@@ -15,7 +15,11 @@ public sealed record DeclareInstruction(SourceSpan Span, string Variable, IrType
 }
 
 /// <summary>The names a statement the front end could not represent may have changed.</summary>
-public sealed record ForgetInstruction(SourceSpan Span, IReadOnlyList<string> Names, IReadOnlyList<Expr> Parts) : Instruction(Span);
+public sealed record ForgetInstruction(SourceSpan Span, IReadOnlyList<string> Names, IReadOnlyList<Expr> Parts) : Instruction(Span)
+{
+    /// <summary>Whether the names keep what they hold, and it is only no longer known: past a call that may not come back.</summary>
+    public bool ChangesNothing { get; init; }
+}
 
 /// <summary>The end of a <c>with</c> or <c>using</c> block, where the resource is closed.</summary>
 public sealed record ReleaseInstruction(SourceSpan Span, Expr Resource) : Instruction(Span);
@@ -57,6 +61,9 @@ public sealed class BasicBlock(int id)
     public IReadOnlyList<int> ExceptionTargets { get; set; } = [];
 
     public bool IsLoopHead { get; set; }
+
+    /// <summary>Whether a goto goes on from here, which makes a loop of the steps between where it is written further down.</summary>
+    public bool IsGotoTarget { get; set; }
 
     public SourceSpan? FirstSpan => Instructions.FirstOrDefault()?.Span ?? Terminator?.Span;
 

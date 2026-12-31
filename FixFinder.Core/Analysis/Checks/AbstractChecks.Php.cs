@@ -36,7 +36,7 @@ public static partial class AbstractChecks
         {
             var value = evaluator.Evaluate(target, state);
             if (!value.IsNull && !value.MayBeNull) return;
-            if (!value.IsNull && target is Name { Identifier: var used } && !FactsAbout(used).CanBeNothing(used, _at.Block, _at.Instruction)) return;
+            if (!value.IsNull && target is Name { Identifier: var used } && !CanBeNothing(used)) return;
 
             var (isOrCanBe, outcome) = value.IsNull ? ("is", does.Does(doing)) : ("can be", does.MayDo(doing));
             Report("analysis-null-used", use.Span, $"`{Quote(target)}` {isOrCanBe} null here, so {outcome}", does.Stops ? Severity.Error : Severity.Warning,

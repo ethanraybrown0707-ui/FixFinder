@@ -43,7 +43,7 @@ public static class PhpForms
     public const string NoArm = "a match with no arm for the value";
 
     /// <summary>What a variable holds once a call has been given it to change.</summary>
-    public const string SetByTheCall = "set by the call";
+    public const string SetByTheCall = Opaque.SetByTheCall;
 
     /// <summary>The text someone typed: <c>readline()</c>, <c>fgets(STDIN)</c>.</summary>
     public const string TypedText = "typed text";

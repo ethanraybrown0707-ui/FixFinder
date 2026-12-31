@@ -76,6 +76,7 @@ public static class InputsToTry
             // too; the time is only the executor's guard, a long one, so how busy the computer is does not decide how many
             // of the ways through are found.
             MostWork = long.MaxValue,
+            Addresses = HandedAddresses.Of(body, program),
             OwnTypes = program.Classes.Select(type => type.Name).ToHashSet(StringComparer.Ordinal),
         }.Explore();
         if (report.Symbols is not { } symbols) return ([], []);
@@ -202,7 +203,7 @@ public static class InputsToTry
     {
         (SourceLanguage.Python, Call { Callee: Name { Identifier: "input" } }) => true,
         (SourceLanguage.CSharp, Call { Callee: Member { Target: Name { Identifier: "Console" }, MemberName: "ReadLine" } }) => true,
-        (SourceLanguage.Java, Call { Callee: Member { MemberName: var read } }) =>
+        (SourceLanguage.Java, Call { Callee: Member { MemberName: var read }, ReadsIn: ReadIn.NotSaid }) =>
             read is "next" or "nextInt" or "nextLong" or "nextShort" or "nextByte" or "nextDouble" or "nextFloat" or "nextLine" or "readLine",
         _ => false,
     };

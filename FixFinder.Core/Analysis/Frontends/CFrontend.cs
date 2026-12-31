@@ -27,7 +27,7 @@ public static class CFrontend
                 continue;
             }
 
-            var lexer = new CLexer(text, cpp);
+            var lexer = new CLexer(text, cpp, onlyC: !cpp && Path.GetExtension(file).Equals(".c", StringComparison.OrdinalIgnoreCase));
             var tokens = lexer.Tokens();
             if (lexer.Problem is { } trouble)
             {
@@ -35,7 +35,7 @@ public static class CFrontend
                 continue;
             }
 
-            var parser = new CParser(file, tokens, cpp);
+            var parser = new CParser(file, tokens, cpp, lexer.Macros, lexer.LeftOut, lexer.Assumed);
             var (read, types) = parser.Parse();
 
             if (parser.Problem is { } problem)
@@ -44,11 +44,12 @@ public static class CFrontend
                 continue;
             }
 
+            problems.AddRange(parser.PassedOver.Select(passedOver => $"{Path.GetFileName(file)}: {passedOver}"));
             functions.AddRange(read);
             classes.AddRange(types);
         }
 
         var program = new IrProgram(cpp ? SourceLanguage.Cpp : SourceLanguage.C, files, classes, functions, problems);
-        return cpp ? CppReferenceArguments.Marked(program) : program;
+        return ProgramStops.Lower(cpp ? CppReferenceArguments.Marked(program) : program);
     }
 }

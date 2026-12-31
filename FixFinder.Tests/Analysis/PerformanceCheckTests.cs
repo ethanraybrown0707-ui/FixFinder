@@ -248,8 +248,7 @@ public class PerformanceCheckTests : IDisposable
     public async Task AStringIsSearchedFromTheStartButNeverTurnedIntoASet()
     {
         if (await CheckAsync("""
-            def count_vowels(words):
-                vowels = "aeiou"
+            def count_vowels(words, vowels: str):
                 count = 0
                 for word in words:
                     if word in vowels:

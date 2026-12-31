@@ -57,6 +57,9 @@ public sealed class Nesting
         // No function of PHP's sees another's variables but those its own words share: global, static, & and use (&$total).
         if (_program.Language == SourceLanguage.Php) return function.OuterNames.ToHashSet(StringComparer.Ordinal);
 
+        // A Bash function changes the script's variables only as it is called, and the reader says which; a trap runs at any time.
+        if (_program.Language == SourceLanguage.Bash) return function.AddressTaken.ToHashSet(StringComparer.Ordinal);
+
         var shared = new HashSet<string>(StringComparer.Ordinal);
 
         var inside = function.Name == IrFunction.ModuleBody

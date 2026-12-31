@@ -36,13 +36,14 @@ internal sealed class GoAstReader(string file, GoTypes types)
     private readonly HashSet<string> _named = new(StringComparer.Ordinal);
 
     /// <summary>What a Go name stands for in the function being read: its IR name, what sort of value it holds and its type.</summary>
-    private sealed record Binding(string Ir, GoKind Kind, IrType Type);
+    private sealed record Binding(string Ir, GoKind Kind, IrType Type, bool Constant);
 
     private sealed class Context
     {
         public required string Name { get; init; }
         public string? Receiver { get; init; }
         public List<Stmt> Hoisted { get; } = [];
+        public List<SourceSpan> HoistedFrom { get; } = [];
         public HashSet<string> AddressTaken { get; } = new(StringComparer.Ordinal);
         public List<GoKind> ResultKinds { get; init; } = [];
         public List<string> ResultNames { get; init; } = [];
@@ -156,6 +157,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
             EnclosedBy = enclosedBy,
             IsStatic = false,
             AddressTaken = [.. _context.AddressTaken],
+            RunsOnlyIfReached = _context.HoistedFrom,
         };
 
         _context = outer;
@@ -200,7 +202,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
     }
 
     /// <summary>Declares a name in the innermost block, with a name of its own when it hides one declared further out.</summary>
-    private string Declare(string name, GoKind kind, IrType type)
+    private string Declare(string name, GoKind kind, IrType type, bool constant = false)
     {
         if (name == "_") return "_";
         if (_scopes[^1].TryGetValue(name, out var already)) return already.Ir;
@@ -208,7 +210,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
         var ir = name;
         while (!_taken.Add(ir)) ir += "'";
 
-        _scopes[^1][name] = new Binding(ir, kind, type);
+        _scopes[^1][name] = new Binding(ir, kind, type, constant);
         return ir;
     }
 
@@ -253,6 +255,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
 
                 // A deferred call inside a block still runs when the function ends: it is kept for a finally around the whole function.
                 _context.Hoisted.AddRange(deferred);
+                _context.HoistedFrom.Add(span);
                 statements.Add(new Evaluate(span, Opaque.Of(span, "deferred call")));
                 continue;
             }
@@ -272,7 +275,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
 
         // A deferred call that takes a lock takes it as the function ends, for whoever called it - it is not held here.
         return Taken(call)
-            ? [new Evaluate(span, Opaque.Of(span, "deferred lock", statements.OfType<Evaluate>().Select(e => e.Value).ToArray()))]
+            ? [new Evaluate(span, Opaque.Of(span, Checks.Protocols.DeferredLock, statements.OfType<Evaluate>().Select(e => e.Value).ToArray()))]
             : statements;
     }
 
@@ -329,7 +332,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
             case "LabeledStmt":
                 var label = Json.Text(Json.Prop(statement, "Label"), "Name") ?? "label";
                 var inner = Json.Prop(statement, "Stmt") is { } labelled ? Statement(labelled).ToList() : [];
-                List<Stmt> target = _context.HasGoto ? [new OpaqueStmt(span, "goto target", VisibleNames(), [])] : [];
+                List<Stmt> target = _context.HasGoto ? [new OpaqueStmt(span, "goto target", VisibleNames(), []) { Label = label }] : [];
                 return [.. target, new Labeled(span, label, inner)];
 
             case "GoStmt":
@@ -440,7 +443,9 @@ internal sealed class GoAstReader(string file, GoTypes types)
         List<Stmt>? scanned = right.Count == 1 && Json.Kind(right[0]) == "CallExpr" ? Scanned(right[0]) : null;
 
         // The values are read before any new name is declared: x := x + 1 in an inner block reads the outer x.
-        var values = right.Select((r, i) => right.Count == left.Count ? Expression(r, KindOf(left[i])) : Expression(r)).ToList();
+        // A name declared here is of the type its value has, whatever an outer one of the same name is.
+        bool Declares(JsonElement target) => token == ":=" && Json.Kind(target) == "Ident" && Json.Text(target, "Name") is { } named && !_scopes[^1].ContainsKey(named);
+        var values = right.Select((r, i) => right.Count == left.Count && !Declares(left[i]) ? Kept(r, KindOf(left[i])) : Expression(r)).ToList();
         if (scanned is not null) values = [((Evaluate)scanned[0]).Value];
 
         var targets = new List<Expr>();
@@ -450,7 +455,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
             if (token == ":=" && Json.Kind(target) == "Ident" && Json.Text(target, "Name") is { } name && name != "_" &&
                 !_scopes[^1].ContainsKey(name))
             {
-                var kind = right.Count == left.Count ? KindOf(right[i]) : GoKind.Other;
+                var kind = right.Count == left.Count ? KindOf(right[i]) : right.Count == 1 ? GivenBack(right[0], i) : GoKind.Other;
                 var ir = Declare(name, kind, IrType.Unknown);
 
                 if (right.Count == left.Count && left.Count == 1)
@@ -504,14 +509,14 @@ internal sealed class GoAstReader(string file, GoTypes types)
                 continue;
             }
 
-            var values = valueNodes.Select(v => Expression(v, type is null ? GoKind.Other : declaredKind)).ToList();
+            var values = valueNodes.Select(v => Kept(v, type is null ? GoKind.Other : declaredKind)).ToList();
 
             if (values.Count == names.Count)
             {
                 for (var i = 0; i < names.Count; i++)
                 {
                     var kind = type is null ? KindOf(valueNodes[i]) : declaredKind;
-                    statements.Add(new Declare(Span(names[i]), Declare(Json.Text(names[i], "Name") ?? "_", kind, irType), irType, values[i]) { Constant = token == "const" });
+                    statements.Add(new Declare(Span(names[i]), Declare(Json.Text(names[i], "Name") ?? "_", kind, irType, token == "const"), irType, values[i]) { Constant = token == "const" });
                 }
 
                 continue;
@@ -544,7 +549,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
             };
         }
 
-        var values = results.Select((r, i) => Expression(r, i < _context.ResultKinds.Count ? _context.ResultKinds[i] : GoKind.Other)).ToList();
+        var values = results.Select((r, i) => Kept(r, i < _context.ResultKinds.Count ? _context.ResultKinds[i] : GoKind.Other)).ToList();
         return new Return(span, values.Count == 1 ? values[0] : new CollectionLiteral(span, CollectionKind.Tuple, values));
     }
 
@@ -590,7 +595,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
     }
 
     /// <summary>
-    /// for k, v := range x walks x's items into v; k is a position (or a map's key) FixFinder does not follow. A map's
+    /// for k, v := range x walks x's items into v; k is a position FixFinder does not follow, or a map's key. A map's
     /// values are not its items in the IR's sense, so walking one gives values nothing is known about.
     /// </summary>
     private List<Stmt> RangeStatement(JsonElement statement, SourceSpan span)
@@ -611,7 +616,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
         var value = Target(Json.Prop(statement, "Value"));
         var walked = KindOf(over) == GoKind.Map ? Opaque.Of(Span(over), "the values of a map", items) : items;
 
-        List<Stmt> body = key is null ? [] : [new Assign(span, key, Opaque.Of(span, "position"))];
+        List<Stmt> body = key is null ? [] : [new Assign(span, key, Opaque.Of(span, KindOf(over) is GoKind.Slice or GoKind.Array or GoKind.Text ? "position" : "a key"))];
         body.AddRange(Loop(Json.Prop(statement, "Body")));
 
         return [new ForEach(span, value ?? new Name(span, "_"), value is null ? items : walked, body, [])];
@@ -747,7 +752,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
         {
             "break" => [new Break(span, label ?? (_breaks.Count > 0 ? _breaks[^1] : null))],
             "continue" => [new Continue(span, label)],
-            "goto" => [new Return(span, null)],
+            "goto" => [new Return(span, null) { GoesTo = label }],
             _ => [],
         };
     }
@@ -771,7 +776,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
                 "new" => GoKind.Pointer,
                 "len" or "cap" or "copy" => GoKind.Whole,
                 _ when BasicTypes.Contains(called) || types.IsType(called) => types.KindOf(fun),
-                _ => GoKind.Other,
+                _ => GivenBack(expression, 0),
             },
         "CallExpr" when Json.Prop(expression, "Fun") is { } fun && Json.Kind(fun) is "ArrayType" or "MapType" => types.KindOf(fun),
         "BasicLit" => Json.Text(expression, "Kind") switch
@@ -783,6 +788,35 @@ internal sealed class GoAstReader(string file, GoTypes types)
         },
         _ => GoKind.Other,
     };
+
+    /// <summary>What sort of value a call of this package's own function gives back at a place in its results.</summary>
+    private GoKind GivenBack(JsonElement call, int place) =>
+        Json.Kind(call) == "CallExpr" && Json.Prop(call, "Fun") is { } fun && Json.Kind(fun) == "Ident" && Json.Text(fun, "Name") is { } called && !Shadowed(called) &&
+        types.Function(called).GivesBack is var results && place < results.Count
+            ? results[place]
+            : GoKind.Other;
+
+    /// <summary>
+    /// A value put where a value of a kind goes: a variable, a parameter, a result. One that is no interface and goes where an
+    /// interface does is kept in one, which is not nil even when the value is.
+    /// </summary>
+    private Expr Kept(JsonElement value, GoKind where)
+    {
+        var read = Expression(value, where);
+        if (read is not (Name or Member or ElementAccess or Call)) return read;
+
+        // Only an interface takes a pointer that is not of a pointer type itself, so an imported type given one is an interface.
+        var inAnInterface = KindOf(value) switch
+        {
+            GoKind.Pointer => where is GoKind.Interface or GoKind.Imported,
+            GoKind.Function or GoKind.Map or GoKind.Channel => where == GoKind.Interface,
+            _ => false,
+        };
+        if (!inAnInterface) return read;
+
+        // A field is known by its name alone, and another package's struct can have one of the same name.
+        return Opaque.Of(read.Span, read is Name or Call ? GoForms.InAnInterface : GoForms.PerhapsInAnInterface, read);
+    }
 
     private Expr Expression(JsonElement expression, GoKind context = GoKind.Other)
     {
@@ -966,31 +1000,36 @@ internal sealed class GoAstReader(string file, GoTypes types)
         var elements = Json.List(composite, "Elts").ToList();
         var keyed = elements.Any(e => Json.Kind(e) == "KeyValueExpr");
         var kind = types.KindOf(type);
+        List<Expr> Items() => elements.Select(e => Kept(e, types.KindOf(Json.Prop(type, "Elt")))).ToList();
 
         switch (kind)
         {
             case GoKind.Slice:
-                return keyed ? new NewObject(span, IrType.Named("array"), []) : new CollectionLiteral(span, CollectionKind.List, elements.Select(e => Expression(e)).ToList());
+                return keyed ? new NewObject(span, IrType.Named("array"), []) : new CollectionLiteral(span, CollectionKind.List, Items());
 
             case GoKind.Array:
                 var length = Json.Prop(type, "Len");
-                if (length is { } l && Json.Kind(l) == "Ellipsis" && !keyed) return new CollectionLiteral(span, CollectionKind.List, elements.Select(e => Expression(e)).ToList());
+                if (length is { } l && Json.Kind(l) == "Ellipsis" && !keyed) return new CollectionLiteral(span, CollectionKind.List, Items());
                 if (length is { } n && Json.Kind(n) == "BasicLit" && WholeNumber(Json.Text(n, "Value") ?? "") is { } size && size == elements.Count && !keyed)
-                    return new CollectionLiteral(span, CollectionKind.List, elements.Select(e => Expression(e)).ToList());
+                    return new CollectionLiteral(span, CollectionKind.List, Items());
                 return new NewObject(span, IrType.Named("array"), length is { } given && Json.Kind(given) != "Ellipsis" ? [new Argument(null, Expression(given))] : []);
 
             case GoKind.Map:
                 var pairs = elements.Where(e => Json.Kind(e) == "KeyValueExpr").ToList();
                 return new CollectionLiteral(span, CollectionKind.Dictionary,
-                    pairs.Select(p => Expression(Json.Prop(p, "Value")!.Value)).ToList(),
+                    pairs.Select(p => Kept(Json.Prop(p, "Value")!.Value, types.KindOf(Json.Prop(type, "Value")))).ToList(),
                     pairs.Select(p => Expression(Json.Prop(p, "Key")!.Value)).ToList());
 
             default:
                 return new NewObject(span, types.TypeOf(type), elements.Select(e => Json.Kind(e) == "KeyValueExpr"
-                    ? new Argument(Json.Text(Json.Prop(e, "Key"), "Name"), Expression(Json.Prop(e, "Value")!.Value))
+                    ? new Argument(Json.Text(Json.Prop(e, "Key"), "Name"), Kept(Json.Prop(e, "Value")!.Value, FieldOf(type, Json.Text(Json.Prop(e, "Key"), "Name"))))
                     : new Argument(null, Expression(e))).ToList());
         }
     }
+
+    /// <summary>The kind of a field of one of this package's own structs.</summary>
+    private GoKind FieldOf(JsonElement? type, string? field) =>
+        field is not null && Json.Kind(type ?? default) == "Ident" && Json.Text(type, "Name") is { } name && types.IsType(name) ? types.FieldKind(field) : GoKind.Other;
 
     private Expr CallExpression(JsonElement call, SourceSpan span)
     {
@@ -1001,7 +1040,7 @@ internal sealed class GoAstReader(string file, GoTypes types)
         if (Json.Kind(fun) == "Ident" && Json.Text(fun, "Name") is { } name && !Shadowed(name))
         {
             if (Builtins.Contains(name) && Builtin(name, arguments, spread, span) is { } builtin) return builtin;
-            if ((BasicTypes.Contains(name) || types.IsType(name)) && arguments.Count == 1) return new Cast(span, types.TypeOf(fun), Expression(arguments[0]));
+            if ((BasicTypes.Contains(name) || types.IsType(name)) && arguments.Count == 1) return new Cast(span, types.TypeOf(fun), Kept(arguments[0], types.KindOf(fun)));
         }
 
         if (Json.Kind(fun) is "ArrayType" or "MapType" or "ChanType" or "FuncType" or "InterfaceType" && arguments.Count == 1)
@@ -1011,7 +1050,13 @@ internal sealed class GoAstReader(string file, GoTypes types)
             arguments.Count == 1)
             return new Cast(span, types.TypeOf(inner), Expression(arguments[0]));
 
-        return new Call(span, Expression(fun), arguments.Select(a => new Argument(null, Expression(a))).ToList());
+        var takes = Json.Kind(fun) switch
+        {
+            "Ident" when Json.Text(fun, "Name") is { } called && !Shadowed(called) => types.Function(called),
+            "SelectorExpr" when Json.Text(Json.Prop(fun, "Sel"), "Name") is { } method => types.Method(method),
+            _ => GoSignature.Unknown,
+        };
+        return new Call(span, Expression(fun), arguments.Select((a, i) => new Argument(null, Kept(a, takes.Taken(i)))).ToList());
     }
 
     private Expr? Builtin(string name, IReadOnlyList<JsonElement> arguments, bool spread, SourceSpan span)
@@ -1102,8 +1147,12 @@ internal sealed class GoAstReader(string file, GoTypes types)
         var rightNode = Json.Prop(binary, "Y")!.Value;
 
         var comparingNil = op is "==" or "!=";
-        var left = Expression(leftNode, comparingNil ? KindOf(rightNode) : GoKind.Other);
-        var right = Expression(rightNode, comparingNil ? KindOf(leftNode) : GoKind.Other);
+        var left = Kept(leftNode, comparingNil ? KindOf(rightNode) : GoKind.Other);
+        var right = Kept(rightNode, comparingNil ? KindOf(leftNode) : GoKind.Other);
+
+        // 1e9 / units is a whole number divided by a whole number where units is one: a constant takes the type of the variable it is used with.
+        if (IsAWholeVariable(rightNode)) left = AsWhole(left);
+        if (IsAWholeVariable(leftNode)) right = AsWhole(right);
 
         if (op == "&^") return new Binary(span, BinaryOperator.BitAnd, left, new Unary(span, UnaryOperator.BitNot, right));
 
@@ -1132,6 +1181,21 @@ internal sealed class GoAstReader(string file, GoTypes types)
 
         return known is { } binaryOperator ? new Binary(span, binaryOperator, left, right) : Opaque.Of(span, op ?? "operator", left, right);
     }
+
+    /// <summary>Whether an expression is a whole number that is no constant. Between two constants 1.0 / 2 stays a half.</summary>
+    private bool IsAWholeVariable(JsonElement expression) => Json.Kind(expression) switch
+    {
+        "BasicLit" => false,
+        "ParenExpr" => IsAWholeVariable(Json.Prop(expression, "X")!.Value),
+        "Ident" when Json.Text(expression, "Name") is { } name && Lookup(name) is { Constant: true } => false,
+        _ => KindOf(expression) == GoKind.Whole,
+    };
+
+    /// <summary>A written number with a point or an e in it, as the whole number it is where one is needed: 1e9 is 1,000,000,000.</summary>
+    private static Expr AsWhole(Expr value) =>
+        value is Literal { Kind: LiteralKind.Real, Value: double number } && number == Math.Truncate(number) && Math.Abs(number) < 1L << 53
+            ? new Literal(value.Span, LiteralKind.Integer, (long)number)
+            : value;
 
     /// <summary>The value a variable of a type starts with: 0, "", false, an empty slice, nil for a pointer or interface.</summary>
     private Expr Zero(JsonElement? type, SourceSpan span) => types.KindOf(type) switch

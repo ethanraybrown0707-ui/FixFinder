@@ -35,7 +35,7 @@ public static class CommandLine
 
           --format msbuild|gcc|json   msbuild (the default) is read by Visual Studio, Rider and
                                       VS Code's $msCompile; gcc suits most other tools
-          --language <name>           Python, Java, C#, C, C++, JavaScript or Go
+          --language <name>           a language's name, as axiom --languages lists them
                                       (default: worked out from the file)
           --expect <text>             what the program should print, to catch wrong answers
           --html <file>               also save the whole report as a web page, to keep,

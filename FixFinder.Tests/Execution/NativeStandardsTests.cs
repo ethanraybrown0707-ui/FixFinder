@@ -124,6 +124,22 @@ public class NativeStandardsLiveTests : IDisposable
         Assert.Equal("c2x", NativeStandards.RememberedFor(main));
     }
 
+    /// <summary>What the linker does not find - a function that is nowhere, a main - was compiled first, so the standard is not what is wrong.</summary>
+    [Theory]
+    [InlineData("int doubled(int n) {\n    return n * 2;\n}\n")]
+    [InlineData("int doubled(int n);\n\nint main(void) {\n    return doubled(2);\n}\n")]
+    public async Task WhatTheLinkerDoesNotFindIsNoMatterOfTheStandard(string code)
+    {
+        if (Toolchains.FindGnu(cpp: false) is null) return;
+
+        var main = Write("linked.c", code);
+        if (await BuildAsync(main, CodeLanguage.C) is not { } report) return;
+
+        Assert.Equal("link error", Assert.Single(report.Errors).ExceptionType);
+        Assert.Null(report.Problem);
+        Assert.Null(NativeStandards.RememberedFor(main));
+    }
+
     /// <summary>A mistake of the program's own is wrong as every standard: its errors are kept, and nothing is said of standards.</summary>
     [Fact]
     public async Task AProgramsOwnMistakeIsNotTakenForAnotherStandard()

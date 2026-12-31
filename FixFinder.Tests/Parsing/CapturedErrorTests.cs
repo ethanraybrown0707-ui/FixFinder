@@ -6,7 +6,7 @@ using FixFinder.Core.Parsing;
 namespace FixFinder.Tests;
 
 /// <summary>
-/// What 415 small programs printed when they failed, in every language FixFinder runs here, read back as FixFinder reads a run:
+/// What 438 small programs printed when they failed, in every language FixFinder runs here, read back as FixFinder reads a run:
 /// by the reader of the program's language, and by every reader when the language is left to FixFinder - naming what went
 /// wrong, the program's own file, and the line it went wrong on.
 /// </summary>
@@ -426,6 +426,31 @@ public class CapturedErrorTests : IDisposable
         { "Fortran", "printed-then-failed", "main.f90", "fortran", "above upper bound", 7 },
         { "Fortran", "text-typed-as-a-number-missing", "main.f90", "fortran", "End of file", 5 },
         { "Fortran", "inside-a-subroutine", "main.f90", "fortran", "above upper bound", 10 },
+
+        // Bash
+        { "Bash", "command-misspelt", "main.sh", "bash", "command not found", 2 },
+        { "Bash", "division-by-zero", "main.sh", "bash", "division by 0", 3 },
+        { "Bash", "variable-never-given", "main.sh", "bash", "unbound variable", 3 },
+        { "Bash", "text-tested-as-a-number", "main.sh", "bash", "integer expected", 2 },
+        { "Bash", "then-missing", "main.sh", "bash", "syntax error", 4 },
+        { "Bash", "fi-missing", "main.sh", "bash", "syntax error", 2 },
+        { "Bash", "done-missing", "main.sh", "bash", "syntax error", 1 },
+        { "Bash", "quote-never-closed", "main.sh", "bash", "unexpected EOF", 3 },
+        { "Bash", "braces-for-a-block", "main.sh", "bash", "syntax error", 2 },
+        { "Bash", "called-with-brackets", "main.sh", "bash", "syntax error", 4 },
+        { "Bash", "spaces-round-equals", "main.sh", "bash", "command not found", 1 },
+        { "Bash", "bracket-with-no-space", "main.sh", "bash", "missing `]'", 2 },
+        { "Bash", "file-not-there", "main.sh", "bash", "No such file or directory", 3 },
+        { "Bash", "folder-not-there", "main.sh", "bash", "No such file or directory", 1 },
+        { "Bash", "changed-a-constant", "main.sh", "bash", "readonly variable", 2 },
+        { "Bash", "number-read-in-base-eight", "main.sh", "bash", "value too great for base", 2 },
+        { "Bash", "a-decimal-in-a-sum", "main.sh", "bash", "arithmetic syntax error", 2 },
+        { "Bash", "method-on-text", "main.sh", "bash", "bad substitution", 2 },
+        { "Bash", "its-own-check", "main.sh", "bash", "give the folder to copy to", 2 },
+        { "Bash", "inside-a-function", "main.sh", "bash", "division by 0", 2 },
+        { "Bash", "printed-then-failed", "main.sh", "bash", "division by 0", 4 },
+        { "Bash", "three-calls-deep", "main.sh", "bash", "division by 0", 2 },
+        { "Bash", "input-with-nothing-typed", "main.sh", "bash", "division by 0", 2 },
 
         // PowerShell
         { "PowerShell", "misspelt-command", "main.ps1", "powershell", "CommandNotFoundException", 1 },

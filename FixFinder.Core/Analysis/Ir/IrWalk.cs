@@ -88,6 +88,27 @@ public static class IrWalk
         expression is Name name ? [name.Identifier] : Children(expression).SelectMany(Names);
 
     /// <summary>Every expression inside an expression, the expression itself first.</summary>
+    /// <summary>What is worked out whenever an expression is, and with the values it starts with: not the right of an and, or either arm of a choice.</summary>
+    public static IEnumerable<Expr> CertainlyWorkedOut(Expr expression, SourceLanguage language)
+    {
+        // Something given a value on the way may be used before it or after.
+        var given = Within(expression).OfType<AssignValue>().Select(assigned => assigned.Target).OfType<Name>().Select(name => name.Identifier).ToHashSet(StringComparer.Ordinal);
+        var certain = Certain(expression);
+        return given.Count == 0 ? certain : certain.Where(part => part is AssignValue || !Names(part).Any(given.Contains));
+
+        IEnumerable<Expr> Certain(Expr part) => (part switch
+        {
+            Binary { Operator: BinaryOperator.And or BinaryOperator.Or, Left: var first } => [first],
+            Conditional { Test: var test } => [test],
+            Opaque { What: "written to a stream" or "a cast" or "formatted text", Parts: var parts } => parts,
+            Opaque => [],
+
+            // A Go method can be called on nil: it is handed nil, and may ask for it.
+            Call { Callee: Member { Target: var receiver } } call when language == SourceLanguage.Go => call.Arguments.Select(argument => argument.Value).Prepend(receiver),
+            _ => Children(part),
+        }).SelectMany(Certain).Prepend(part);
+    }
+
     public static IEnumerable<Expr> Within(Expr expression) => Children(expression).SelectMany(Within).Prepend(expression);
 
     private static readonly IReadOnlySet<string> NothingBound = new HashSet<string>();
@@ -153,7 +174,7 @@ public static class IrWalk
                 ForEach loop => Bound(loop.Target),
                 Using { Variable: { } variable } => Bound(variable),
                 Try attempt => attempt.Handlers.Select(h => h.Variable).OfType<string>(),
-                OpaqueStmt opaque => opaque.MayAssign,
+                OpaqueStmt opaque when assigningDeclares => opaque.MayAssign,
                 _ => [],
             };
 

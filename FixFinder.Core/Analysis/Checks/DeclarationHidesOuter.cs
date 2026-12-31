@@ -139,6 +139,7 @@ internal static class DeclarationHidesOuter
         if (language == SourceLanguage.Cpp && HandedToACallThatMayChangeIt(function.Body, outerName, program)) return null;
         if (!GivenAValue(function.Body, inner) || LeavesAfter(innerHolder, innerIndex)) return null;
         if (FirstReadAfter(outerHolder, holdingIndex, outerName) is not { } laterRead) return null;
+        if (IsForItsOwnBlock(inner, innerHolder, innerIndex, outer)) return null;
 
         var shown = IrText.AsWritten(inner.Variable);
         var inSetup = innerOpener is For setupOf && ReferenceEquals(innerHolder, setupOf.Setup);
@@ -251,6 +252,23 @@ internal static class DeclarationHidesOuter
     private static bool GivenAValue(IReadOnlyList<Stmt> body, Declare declared) =>
         declared.Initial is not null || IrWalk.Statements(body).Any(statement => ReplacedEachTimeRound.GivenNames(statement).Contains(declared.Variable) &&
                                                                                !ReferenceEquals(statement, declared));
+
+    /// <summary>
+    /// Whether the new variable is plainly meant for its own block alone: the block gives it back itself; the if it is declared in asks after
+    /// it, as Go's if err := save(); err != nil does; or the outer one was worked out already, and what the new one is given has nothing to do with it.
+    /// </summary>
+    private static bool IsForItsOwnBlock(Declare inner, IReadOnlyList<Stmt> holder, int index, Declare outer)
+    {
+        bool Reads(Expr? value) => value is not null && IrWalk.Names(value).Contains(inner.Variable);
+
+        var after = holder.Skip(index + 1).ToList();
+        if (IrWalk.Statements(after).OfType<Return>().Any(leave => Reads(leave.Value))) return true;
+        if (after.OfType<If>().FirstOrDefault() is { } asks && asks.Span.Line == inner.Span.Line && Reads(asks.Condition)) return true;
+
+        var outerOnlyStarts = outer.Initial is null or Literal or CollectionLiteral { Items.Count: 0 } or NewObject { Arguments.Count: 0 };
+        var worksOnFromTheOuter = Reads(inner.Initial) || inner.Initial is Binary or Call && IrWalk.Names(inner.Initial).Contains(outer.Variable);
+        return !outerOnlyStarts && !worksOnFromTheOuter;
+    }
 
     /// <summary>Whether the block returns or throws after the declaration, so the way through it never reaches what follows the block.</summary>
     private static bool LeavesAfter(IReadOnlyList<Stmt> holder, int index) =>

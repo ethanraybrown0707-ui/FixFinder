@@ -128,6 +128,15 @@ public static class MessageReading
             "gives its errors no type names. In brackets at the end it often says which name held the wrong value - such as (global " +
             "'totl'). Under stack traceback: is each call that led there, the latest first; main chunk is the file itself, and [C] " +
             "lines are inside Lua.",
+        [("Bash", MessagePhase.BeforeRunning)] =
+            "The message starts with the script and, after line, the line Bash stopped reading at. near unexpected token names the word " +
+            "or symbol it could not place there, and the line itself is repeated under it. The mistake is often above: a then, a do or " +
+            "a quote left out further up. unexpected end of file means a block was never closed, and names the line it starts on.",
+        [("Bash", MessagePhase.WhileRunning)] =
+            "The message starts with the script and, after line, the line that met the error. A command that is part of Bash - [, cd, " +
+            "read - names itself next, and then comes what was wrong. Bash goes on to the next line after most errors, so what is " +
+            "printed further down can be wrong because of this one: the first error is the one to mend first. A message with no line, " +
+            "such as cat: marks.txt: No such file or directory, is from a program the script started.",
         [("Perl", MessagePhase.BeforeRunning)] =
             "Perl reads a whole file before it runs any of it. Its message says what is wrong, then after at come the file and the line " +
             "- and, for a syntax error, near and the code where it stopped reading; the mistake is often just before that, at the end " +

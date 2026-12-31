@@ -21,7 +21,7 @@ internal sealed record CType(string Name, int Pointers, IReadOnlyList<Expr?> Dim
 /// template or an operator overload, as something unknown rather than guessing. A pointer's star is a member read
 /// called <c>*</c>, so going through a null pointer is found the same way as reading a field of nothing.
 /// </summary>
-internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cpp)
+internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cpp, CMacros macros, IReadOnlyList<IReadOnlyList<CToken>> leftOut, IReadOnlyList<IReadOnlyList<CToken>> assumed)
 {
     private static readonly HashSet<string> TypeWords = new(StringComparer.Ordinal)
     {
@@ -33,7 +33,16 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private static readonly HashSet<string> Ignored = new(StringComparer.Ordinal)
     {
         "const", "volatile", "static", "extern", "register", "inline", "restrict", "_Atomic", "_Thread_local", "constexpr",
-        "virtual", "explicit", "mutable", "friend", "noexcept", "override", "final",
+        "virtual", "explicit", "mutable", "friend", "noexcept", "override", "final", "typename",
+    };
+
+    /// <summary>The types C's own headers name, which a file that includes them does not say are types.</summary>
+    private static readonly HashSet<string> TypesOfTheLibrary = new(StringComparer.Ordinal)
+    {
+        "int8_t", "int16_t", "int32_t", "int64_t", "uint8_t", "uint16_t", "uint32_t", "uint64_t", "intmax_t", "uintmax_t", "intptr_t", "uintptr_t",
+        "int_fast8_t", "int_fast16_t", "int_fast32_t", "int_fast64_t", "uint_fast8_t", "uint_fast16_t", "uint_fast32_t", "uint_fast64_t",
+        "int_least8_t", "int_least16_t", "int_least32_t", "int_least64_t", "uint_least8_t", "uint_least16_t", "uint_least32_t", "uint_least64_t",
+        "size_t", "ssize_t", "ptrdiff_t", "wchar_t", "char8_t", "char16_t", "char32_t", "time_t", "clock_t", "va_list", "FILE",
     };
 
     private readonly List<IrFunction> _functions = [];
@@ -41,6 +50,9 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private readonly HashSet<string> _typedefs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<IrField>> _structs = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _constants = new(StringComparer.Ordinal);
+
+    /// <summary>The types that are an enum, whose values are whole numbers.</summary>
+    private readonly HashSet<string> _enums = new(StringComparer.Ordinal);
     private readonly List<Dictionary<string, CType>> _scopes = [];
 
     /// <summary>For each scope, the name each variable declared in it has in the IR - its own, or one with a ' after it.</summary>
@@ -50,6 +62,15 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private string? _owner;
     private bool _hasGoto;
 
+    /// <summary>What the macros used in the function being read give a value without being given it.</summary>
+    private readonly HashSet<string> _setUnseen = new(StringComparer.Ordinal);
+
+    /// <summary>What they read without being given it, as it is written.</summary>
+    private readonly HashSet<string> _readUnseen = new(StringComparer.Ordinal);
+
+    /// <summary>The functions the file writes with a name in capitals, as macros have.</summary>
+    private IReadOnlySet<string>? _functionsInCapitals;
+
     /// <summary>The function being read, which a lambda written inside it is enclosed by.</summary>
     private string? _function;
 
@@ -57,20 +78,21 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private readonly HashSet<string> _named = new(StringComparer.Ordinal);
     private int _at;
     private int _depth;
+    /// <summary>How many pieces of a file are read before it is given up on.</summary>
+    private const int MostSteps = 4_000_000;
+
     private int _steps;
 
     public string? Problem { get; private set; }
+
+    /// <summary>What was passed over whole, the rest of the file being read as it is.</summary>
+    public List<string> PassedOver { get; } = [];
 
     public (IReadOnlyList<IrFunction> Functions, IReadOnlyList<IrClass> Classes) Parse()
     {
         EnterScope();
 
-        while (!AtEnd && Reading())
-        {
-            var before = _at;
-            Declaration(owner: null);
-            if (_at == before) _at++;
-        }
+        while (!AtEnd && Reading()) NextDeclaration(owner: null);
 
         foreach (var (name, fields) in _structs)
         {
@@ -98,7 +120,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private bool Reading()
     {
         if (Problem is not null) return false;
-        if (++_steps <= 4_000_000) return true;
+        if (++_steps <= MostSteps) return true;
 
         Problem = $"line {Current.Line}: Axiom could not read this file";
         return false;
@@ -226,6 +248,8 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         return null;
     }
 
+    private bool IsVariable(string name) => Known(name) is not null;
+
     private List<Stmt> InScope(Func<List<Stmt>> read)
     {
         EnterScope();
@@ -244,23 +268,45 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     /// <summary>The declarations inside a namespace's or an extern "C" block's braces, up to the closing one.</summary>
     private void DeclarationsInsideBraces(string? owner)
     {
-        while (!Is("}") && !AtEnd && Reading())
-        {
-            var before = _at;
-            Declaration(owner);
-
-            // A ) or ] that no declaration starts with is stepped over, as at the top of the file: without this, a
-            // namespace holding one went round for ever, and the check of that program never finished.
-            if (_at == before) _at++;
-        }
+        while (!Is("}") && !AtEnd && Reading()) NextDeclaration(owner);
 
         Expect("}");
+    }
+
+    /// <summary>The next declaration outside every function. One that cannot be read is passed over by itself, and said to be, and the rest is read.</summary>
+    private void NextDeclaration(string? owner)
+    {
+        // A ) or ] starts no declaration, and the one after it is a declaration of its own.
+        if (Eat(")") || Eat("]")) return;
+
+        var (start, before, functions, classes, scopes, said) = (Current, _at, _functions.Count, _classes.Count, _scopes.Count, PassedOver.Count);
+        Declaration(owner);
+
+        // What is no declaration's start is stepped over: without this, a namespace holding it went round for ever, and the check of that
+        // program never finished.
+        if (_at == before) _at++;
+
+        // A brace never closed leaves no telling where anything after it belongs, so nothing of such a file is read.
+        if (Problem is not { } problem || problem.EndsWith("the end of the file", StringComparison.Ordinal) || _steps > MostSteps) return;
+
+        Problem = null;
+        while (_scopes.Count > scopes) LeaveScope();
+        _functions.RemoveRange(functions, _functions.Count - functions);
+        _classes.RemoveRange(classes, _classes.Count - classes);
+        (_at, _depth) = (before, 0);
+        SkipDeclaration();
+        if (_at == before) _at++;
+
+        PassedOver.RemoveRange(said, PassedOver.Count - said);
+        PassedOver.Add($"{problem}, so what is declared from line {start.Line} was not followed");
     }
 
     private void Declaration(string? owner)
     {
         if (Eat(";")) return;
 
+        SkipAttributes();
+        SkipMacrosBeforeAType();
         var start = Current;
 
         if (Is("template"))
@@ -270,11 +316,12 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             return;
         }
 
-        if (Is("namespace"))
+        if (Is("namespace") || Is("inline") && IsAhead(1, "namespace"))
         {
-            _at++;
-            while (!Is("{") && !AtEnd) _at++;
+            // namespace files = std::filesystem; gives one another name, and holds nothing.
+            while (!Is("{") && !Is(";") && !AtEnd) _at++;
             if (Eat("{")) DeclarationsInsideBraces(owner);
+            else Eat(";");
 
             return;
         }
@@ -287,6 +334,18 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 {
                     _at += 2;
                     return;
+                }
+            }
+
+            // using ll = long long
+            if (Is("using") && At(1) is { Kind: CTokenKind.Identifier, Text: var given } && IsAhead(2, "="))
+            {
+                _at += 3;
+                var underlying = TypeName(out _);
+                if (Is(";") && !_numberTypes.ContainsKey(given))
+                {
+                    NamesANumber(given, underlying);
+                    if (_numberTypes.ContainsKey(given)) _typedefs.Add(given);
                 }
             }
 
@@ -305,7 +364,8 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         if (Is("typedef"))
         {
             _at++;
-            var underlying = TypeName(out var tag);
+            var ofAnEnum = Is("enum");
+            var named = TypeName(out var tag);
             if (tag is not null) ReadStructBody(tag);
 
             // The names a typedef gives, up to the semicolon.
@@ -314,7 +374,9 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 if (Current.Kind == CTokenKind.Identifier && (IsAhead(1, ";") || IsAhead(1, ",")))
                 {
                     _typedefs.Add(Current.Text);
+                    if (ofAnEnum && TextAt(_at - 1) != "*" || _enums.Contains(named.Name)) _enums.Add(Current.Text);
                     if (tag is not null && _structs.TryGetValue(tag, out var fields)) _structs[Current.Text] = fields;
+                    if (!ofAnEnum && TextAt(_at - 1) != "*") NamesANumber(Current.Text, named);
                 }
 
                 _at++;
@@ -324,73 +386,35 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             return;
         }
 
-        if ((Is("struct") || Is("union") || Is("class")) && At(1)?.Kind == CTokenKind.Identifier &&
-            (IsAhead(2, "{") || IsAhead(2, ":") && cpp || IsAhead(2, ";")))
+        if (ReadClass() is not null)
         {
-            var isClass = Is("class");
-            _at++;
-            var nameToken = Current;
-            var name = Take().Text;
-            _typedefs.Add(name);
-
-            if (Eat(";")) return;
-
-            var bases = new List<string>();
-            if (Eat(":"))
-            {
-                while (!Is("{") && !AtEnd)
-                {
-                    if (Current.Kind == CTokenKind.Identifier) bases.Add(Current.Text);
-                    _at++;
-                }
-            }
-
-            ReadStructBody(name, bases, isClass || cpp, From(nameToken));
             SkipTo(";");
             return;
         }
 
+        // An enum on its own; one that a variable or what a function gives back is of - enum Kind next(enum Kind kind) - is read as its type.
         if (Is("enum"))
         {
-            _at++;
-            if (Current.Kind == CTokenKind.Identifier) _typedefs.Add(Take().Text);
-            if (Eat("{"))
-            {
-                long next = 0;
-                while (!Is("}") && !AtEnd)
-                {
-                    if (Current.Kind == CTokenKind.Identifier)
-                    {
-                        var name = Take().Text;
-                        if (Eat("=") && Current.Kind == CTokenKind.Number && Current.Value is long given) next = given;
-                        _constants[name] = next++;
-                    }
-
-                    if (!Is("}")) _at++;
-                }
-
-                Expect("}");
-            }
-
-            SkipTo(";");
-            return;
+            var mark = _at;
+            TypeName(out _);
+            if (Eat(";")) return;
+            _at = mark;
         }
 
         // A constructor or destructor written outside its class has no type of its own: Tree234::~Tree234() { ... },
         // Counter::Counter(int start) : count(start) { ... }. Read as a type, the rest of the file up to the end of
         // its namespace was skipped, with every method written there.
-        if (cpp && Current.Kind == CTokenKind.Identifier && IsAhead(1, "::") &&
-            (IsAhead(2, "~") || TokenAt(_at + 2) is { Kind: CTokenKind.Identifier } same && same.Text == Current.Text && IsAhead(3, "(")))
+        if (cpp && ClassItIsMadeFor() is { } made)
         {
-            var className = Take().Text;
-            _at++;
+            var className = made.Class;
+            _at = made.At;
             Eat("~");
             var specialToken = Current;
             var specialName = Take().Text;
             if (Is("("))
             {
                 var parameters = Parameters();
-                while (Current.Kind == CTokenKind.Keyword && Ignored.Contains(Current.Text)) _at++;
+                AfterItsParameters(CType.Unknown);
                 SkipInitialiserList();
                 if (Is("{"))
                 {
@@ -404,9 +428,9 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         }
 
         // An ordinary declaration: a type, then names, and possibly a body.
-        if (!StartsType())
+        if (!StartsType() && !(cpp && Is("operator")))
         {
-            SkipTo(";");
+            if (!ReadWithoutAType()) SkipDeclaration();
             return;
         }
 
@@ -416,6 +440,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         while (!AtEnd && Reading())
         {
             var stars = Stars();
+            if (cpp) Eat("&&");
             if (Is(";"))
             {
                 _at++;
@@ -425,37 +450,71 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             var nameToken = Current;
             string? memberOf = owner;
 
+            // int (*compare)(const void *, const void *) = by_size; and int (*rows)[3];
+            if (FunctionPointer() && Current.Kind == CTokenKind.Identifier)
+            {
+                var pointed = Take();
+
+                // int (*chosen(int which))(int, int) { ... } is a function that gives back a pointer to one.
+                if (Is("("))
+                {
+                    var handed = Parameters();
+                    if (Eat(")") && Is("(")) SkipGroup();
+                    if (Is("{")) ReadFunction(pointed, pointed.Text, owner, type with { Pointers = stars + 1 }, handed);
+                    else SkipDeclaration();
+                    return;
+                }
+
+                _scopes[0][pointed.Text] = type with { Pointers = stars + 1 };
+                SkipDeclaration();
+                return;
+            }
+
             if (Current.Kind is not (CTokenKind.Identifier or CTokenKind.Keyword))
             {
-                SkipTo(";");
+                SkipDeclaration();
                 return;
             }
 
             var name = Take().Text;
             if (cpp && name == "operator") name = OperatorName();
 
-            // C++ writes a method outside its class as void Counter::add(int n).
-            while (cpp && Is("::"))
+            // C++ writes a method outside its class as void Counter::add(int n), and T Stack<T>::pop() where the class is a template.
+            // One made for a type alone is written int largest<int>(int one, int other).
+            while (cpp)
             {
+                if (Is("<") && PastAngles(_at) is var past && TextAt(past) is "::" or "(") _at = past;
+                if (!Is("::")) break;
                 _at++;
                 memberOf = name;
                 name = Current.Kind is CTokenKind.Identifier or CTokenKind.Keyword ? Take().Text : name;
                 if (name == "operator") name = OperatorName();
             }
 
+            // std::vector<int> table(1000, -1); is a variable outside every function, and no function that takes 1000.
+            if (cpp && Is("(") && HoldsValues())
+            {
+                _scopes[0][name] = type with { Pointers = stars };
+                Arguments();
+                if (Eat(",")) continue;
+
+                SkipTo(";");
+                return;
+            }
+
             if (Is("("))
             {
                 var parameters = Parameters();
-                while (Current.Kind == CTokenKind.Keyword && Ignored.Contains(Current.Text)) _at++;
+                var returns = AfterItsParameters(type with { Pointers = stars });
                 if (cpp) SkipInitialiserList();
 
                 if (Is("{"))
                 {
-                    ReadFunction(nameToken, name, memberOf, type with { Pointers = stars }, parameters);
+                    ReadFunction(nameToken, name, memberOf, returns, parameters);
                     return;
                 }
 
-                SkipTo(";");
+                SkipDeclaration();
                 return;
             }
 
@@ -466,9 +525,221 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             if (Eat("=")) Initialiser(variable, Span(nameToken));
             if (Eat(",")) continue;
 
-            SkipTo(";");
+            SkipDeclaration();
             return;
         }
+    }
+
+    /// <summary>C++'s [[nodiscard]] and its like, which say nothing of what the code does.</summary>
+    private void SkipAttributes()
+    {
+        while (Is("[") && IsAhead(1, "[")) SkipGroup();
+    }
+
+    /// <summary>
+    /// The names before a type that a header's macro stands for, in how a function is kept or shared: API int size(void), INLINE node_t *next(...).
+    /// Two names before a declared one, or one before a type's own words, is more than a type has.
+    /// </summary>
+    private void SkipMacrosBeforeAType()
+    {
+        while (Current.Kind == CTokenKind.Identifier && !IsComplex() && IsAMacroBeforeAType()) _at++;
+    }
+
+    private bool IsAMacroBeforeAType()
+    {
+        // Node const *next is a type with its const after it; API const Node *next(...) is one with a macro before it.
+        var ahead = 1;
+        while (IsAhead(ahead, "const") || IsAhead(ahead, "volatile")) ahead++;
+        if (At(ahead) is { Kind: CTokenKind.Keyword } word && TypeWords.Contains(word.Text)) return true;
+        if (At(ahead)?.Kind != CTokenKind.Identifier) return false;
+
+        ahead++;
+        while (IsAhead(ahead, "*") || IsAhead(ahead, "const")) ahead++;
+        return At(ahead) is { Kind: CTokenKind.Identifier } or { Kind: CTokenKind.Keyword, Text: not "const" } && !IsAhead(ahead, "operator");
+    }
+
+    /// <summary>
+    /// A function with no type written before it, which C before 1999 takes for one giving back an int - main() { ... } - or that a macro
+    /// begins: TEST(Stack, Pops) { ... }, named by how it is written. False, having moved past nothing, where there is none.
+    /// </summary>
+    private bool ReadWithoutAType()
+    {
+        if (Current.Kind != CTokenKind.Identifier || !IsAhead(1, "(")) return false;
+
+        var mark = _at;
+        _at++;
+        SkipGroup();
+        var opens = Is("{");
+        var written = string.Concat(tokens.Skip(mark).Take(_at - mark).Select(token => token.Text == "," ? ", " : token.Text));
+        _at = mark;
+        if (!opens) return false;
+
+        var nameToken = Take();
+        var isAMacro = nameToken.Text.All(letter => char.IsUpper(letter) || char.IsDigit(letter) || letter == '_') && !IsAhead(1, ")");
+        if (isAMacro)
+        {
+            SkipGroup();
+            ReadFunction(nameToken, written, null, CType.Unknown, []);
+            return true;
+        }
+
+        var parameters = Parameters();
+        ReadFunction(nameToken, nameToken.Text, null, new CType("int", 0, []), parameters);
+        return true;
+    }
+
+    /// <summary>
+    /// Past a declaration that is not read, to its end: a semicolon, or the brace that closes what it holds. Going on to the next semicolon
+    /// ended inside the function that came next, and everything after it was lost. Code passed over is said to be.
+    /// </summary>
+    private void SkipDeclaration()
+    {
+        var start = Current;
+        while (!AtEnd && !Is("}"))
+        {
+            if (Eat(";")) return;
+            if (Is("(") || Is("["))
+            {
+                SkipGroup();
+                continue;
+            }
+
+            if (Is("{"))
+            {
+                var opening = _at;
+                SkipGroup();
+                if (tokens.Skip(opening).Take(_at - opening).Any(token => token is { Kind: CTokenKind.Punctuator, Text: ";" }))
+                {
+                    PassedOver.Add($"line {start.Line}: Axiom cannot read what is declared here");
+                    _functions.Add(new IrFunction(From(start), $"the code from line {start.Line}", null, [], IrType.Unknown, [NotRead(Span(start), opening)]));
+                }
+                if (!Is(";") && !Is(",") && !Is("=")) return;
+                continue;
+            }
+
+            _at++;
+        }
+    }
+
+    /// <summary>The words between a function's parameters and its body, and the type it gives back: the one after a -> where C++ has one there.</summary>
+    private CType AfterItsParameters(CType returns)
+    {
+        while (!AtEnd)
+        {
+            if (Current.Kind == CTokenKind.Keyword && Ignored.Contains(Current.Text) || cpp && (Is("&") || Is("&&") || Is("throw")))
+            {
+                _at++;
+                if (Is("(") && TextAt(_at - 1) is "noexcept" or "throw") SkipGroup();
+            }
+            else if (cpp && Eat("->"))
+            {
+                var type = TypeName(out _);
+                returns = type with { Pointers = Stars() };
+            }
+            else
+            {
+                break;
+            }
+        }
+
+        return returns;
+    }
+
+    /// <summary>
+    /// The class that a constructor or destructor written outside it is of, and the place of its name: Tree234::~Tree234() and
+    /// Stack&lt;T&gt;::Stack(int room). Null where something else is declared.
+    /// </summary>
+    private (string Class, int At)? ClassItIsMadeFor()
+    {
+        string? last = null;
+        for (var at = _at; TokenAt(at) is { } token; at++)
+        {
+            if (last is not null && (token.Text == "~" || token.Text == last && TextAt(at + 1) == "(")) return (last, at);
+            if (token.Kind != CTokenKind.Identifier) return null;
+
+            last = token.Text;
+            at++;
+            if (TextAt(at) == "<" && PastAngles(at) is var past && past > at) at = past;
+            if (TextAt(at) != "::") return null;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// A struct, union or class with its name, from the word to the brace that closes it, or the semicolon of one only named. Null, having moved
+    /// past nothing, where the word only says what a variable is: struct node *head.
+    /// </summary>
+    private CType? ReadClass()
+    {
+        if (!(Is("struct") || Is("union") || Is("class")) || At(1)?.Kind != CTokenKind.Identifier) return null;
+
+        var past = PastItsNamespaces(_at + 1);
+        while (TextAt(past) == "final") past++;
+        if (TextAt(past) is not ("{" or ";") && !(cpp && TextAt(past) == ":")) return null;
+
+        var isClass = Is("class");
+        _at++;
+        var nameToken = Current;
+        var name = Take().Text;
+        _typedefs.Add(name);
+        _at = past;
+
+        var type = new CType(name, 0, []);
+        if (Is(";")) return type;
+
+        var bases = new List<string>();
+        if (Eat(":"))
+        {
+            while (!Is("{") && !AtEnd)
+            {
+                if (Current.Kind == CTokenKind.Identifier) bases.Add(Current.Text);
+                _at++;
+            }
+        }
+
+        ReadStructBody(name, bases, isClass || cpp, From(nameToken));
+        return type;
+    }
+
+    /// <summary>
+    /// Whether the name a statement starts with is used there, though a type is called the same or it is reached through one: init(),
+    /// Tree&lt;X&gt;::init(), Tree&lt;X&gt;::nodes[0] = 1. What a type declares comes after it: Tree&lt;X&gt;::Node *first, Node (*make)(int).
+    /// </summary>
+    private bool IsUsed()
+    {
+        if (Current.Kind != CTokenKind.Identifier) return false;
+
+        var past = PastItsNamespaces(_at);
+        if (past == _at + 1) return TextAt(past) == "(";
+        return TokenAt(past) is { Kind: CTokenKind.Punctuator, Text: var next } && next is not ("*" or "&" or "&&") && !(next == "(" && TextAt(past + 1) == "*");
+    }
+
+    /// <summary>Whether the brackets here hold what a variable is made from, and not the parameters of a function: a number, a text, a call, another variable.</summary>
+    private bool HoldsValues()
+    {
+        if (At(1) is not { } first) return false;
+        if (first.Kind is CTokenKind.Number or CTokenKind.Text or CTokenKind.Character) return true;
+        if (first.Kind == CTokenKind.Punctuator) return first.Text is "{" or "-" or "+" or "!" or "~" or "[" or "&" or "*";
+        if (first.Kind == CTokenKind.Keyword) return first.Text is "new" or "true" or "false" or "nullptr" or "NULL" or "sizeof" or "static_cast";
+        if (IsVariable(first.Text)) return true;
+
+        var past = PastItsNamespaces(_at + 1);
+        return TextAt(past) is "." or "->" or "+" or "-" or "/" or "%" || TextAt(past) == "(" && TextAt(past + 1) is not ("*" or "&");
+    }
+
+    /// <summary>The place past a name, with the namespaces and the template's arguments it is written with: std::vector&lt;int&gt;.</summary>
+    private int PastItsNamespaces(int name)
+    {
+        var at = name + 1;
+        while (cpp)
+        {
+            if (TextAt(at) == "<" && PastAngles(at) is var after && after > at) at = after;
+            else if (TextAt(at) == "::" && TokenAt(at + 1)?.Kind == CTokenKind.Identifier) at += 2;
+            else break;
+        }
+
+        return at;
     }
 
     /// <summary>
@@ -507,6 +778,13 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         var depth = 0;
         while (!AtEnd && !Is(";") && !Is("{") && !Is("}"))
         {
+            // What is in brackets of its own is not compared with what is around it: template <int N, bool Large = (N > 9)>.
+            if (Is("("))
+            {
+                SkipGroup();
+                continue;
+            }
+
             if (Is("<")) depth++;
             else if (Is(">") || Is(">>"))
             {
@@ -587,17 +865,24 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             }
 
             var before = _at;
-            var start = Current;
 
             if (Is("template"))
             {
                 _at++;
                 SkipAngles();
-                SkipBlock();
                 continue;
             }
 
-            if (!StartsType() && Current.Kind != CTokenKind.Identifier)
+            SkipAttributes();
+            if (Is("using") || Is("typedef"))
+            {
+                Declaration(owner: null);
+                continue;
+            }
+
+            // A class inside a class is one of its own, and what is declared after its brace is the outer one's.
+            var inside = ReadClass();
+            if (inside is null && !StartsType() && !Is("operator") && Current.Kind != CTokenKind.Identifier)
             {
                 _at++;
                 continue;
@@ -610,12 +895,28 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             var isSpecial = cpp && (TextAt(nameAt) == "~" ||
                                     TokenAt(nameAt) is { Kind: CTokenKind.Identifier } named && named.Text == name && TextAt(nameAt + 1) == "(");
             if (isSpecial) _at = nameAt;
-            var type = isSpecial ? new CType("void", 0, []) : TypeName(out var nested);
+            string? unnamed = null;
+            var type = inside ?? (isSpecial ? new CType("void", 0, []) : TypeName(out unnamed));
             if (isSpecial) Eat("~");
+            if (unnamed is not null)
+            {
+                // union { int whole; float real; }; - the fields of one with no name are asked of what it is in.
+                ReadStructBody(unnamed);
+                if (Is(";") && _structs.TryGetValue(unnamed, out var ownFields)) fields.AddRange(ownFields);
+            }
 
             while (!Is(";") && !AtEnd && Reading())
             {
                 var stars = Stars();
+                if (cpp) Eat("&&");
+                if (FunctionPointer() && Current.Kind == CTokenKind.Identifier)
+                {
+                    var held = Take();
+                    fields.Add(new IrField(From(held), held.Text, IrType.Named("func"), null, false));
+                    SkipTo(";", keep: true);
+                    break;
+                }
+
                 if (Current.Kind is not (CTokenKind.Identifier or CTokenKind.Keyword)) break;
 
                 var memberToken = Current;
@@ -625,13 +926,13 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 if (Is("("))
                 {
                     var parameters = Parameters();
-                    while (Current.Kind == CTokenKind.Keyword && Ignored.Contains(Current.Text)) _at++;
+                    var returns = AfterItsParameters(type with { Pointers = stars });
                     if (Eat("=")) _at++; // = 0 for a pure virtual method
                     SkipInitialiserList();
 
                     if (Is("{"))
                     {
-                        var method = ReadFunction(memberToken, memberName, name, type with { Pointers = stars }, parameters, add: false);
+                        var method = ReadFunction(memberToken, memberName, name, returns, parameters, add: false);
                         methods.Add(method);
                     }
                     else
@@ -644,6 +945,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
                 var dimensions = Dimensions();
                 Expr? initial = null;
+                if (Eat(":")) Conditional(); // how many bits it has: unsigned open : 1
                 if (Eat("=")) initial = Assignment();
                 else if (cpp && Is("{")) initial = BracedFieldValue(type with { Pointers = stars, Dimensions = dimensions }, From(memberToken));
                 fields.Add(new IrField(From(memberToken), memberName, (type with { Pointers = stars, Dimensions = dimensions }).Ir, initial, false));
@@ -682,14 +984,34 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private bool StartsType()
     {
         if (Current.Kind == CTokenKind.Keyword && TypeWords.Contains(Current.Text)) return true;
+        if (NamesTheOutermost())
+        {
+            _at++;
+            var isAType = StartsType();
+            _at--;
+            return isAType;
+        }
+
         if (Current.Kind != CTokenKind.Identifier) return false;
+
+        // A variable is what its name means as long as it lasts, whatever type is called the same: struct box *box = NULL; box = &one;
+        if (IsVariable(Current.Text)) return false;
+
+        // Nor is one a type where it is given a value, a variable that a macro of a header's declares: passwd = copy(name);
+        if (At(1) is { Kind: CTokenKind.Punctuator, Text: "." or "->" or "++" or "--" or "+=" or "-=" } || !cpp && IsAhead(1, "=")) return false;
         if (_typedefs.Contains(Current.Text)) return true;
 
         // A name followed by another name, a star or a reference is a type: MyType value, MyType *p - and in C++, one
         // followed by an operator it overloads: Ratio operator*(const Ratio &a, const Ratio &b).
-        return At(1) is { Kind: CTokenKind.Identifier } || IsAhead(1, "*") && At(2)?.Kind == CTokenKind.Identifier ||
+        return At(1) is { Kind: CTokenKind.Identifier } || IsComplex() && At(1) is { Kind: CTokenKind.Keyword } || IsAhead(1, "*") && At(2)?.Kind == CTokenKind.Identifier ||
                cpp && (At(1) is { Kind: CTokenKind.Keyword, Text: "operator" } || StartsCppType());
     }
+
+    /// <summary>C's word for a number with an imaginary part, written before or after the type of its parts: double complex.</summary>
+    private bool IsComplex() => !cpp && Current is { Kind: CTokenKind.Identifier, Text: "complex" or "_Complex" };
+
+    /// <summary>Whether the :: here has nothing before it and a name after it, which is then the one outside every namespace: ::tolower.</summary>
+    private bool NamesTheOutermost() => cpp && Is("::") && At(1)?.Kind == CTokenKind.Identifier;
 
     /// <summary>
     /// A C++ type written with its namespace, its template's arguments or as a reference, and the name it declares:
@@ -718,7 +1040,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         // A plain name followed by another name was already a type; here something must have been added to it. What it
         // declares is a name, or an operator it overloads: std::ostream &operator<<(std::ostream &out, ...).
         if (!qualified && TextAt(at - 1) is not ("&" or "&&")) return false;
-        return TokenAt(at) is { Kind: CTokenKind.Identifier } && TextAt(at + 1) is ";" or "=" or "{" or "(" or "," or "[" or ":" ||
+        return TokenAt(at) is { Kind: CTokenKind.Identifier } && (TextAt(at + 1) is ";" or "=" or "{" or "(" or "," or "[" or ":" or "::" || TextAt(PastItsNamespaces(at)) == "(") ||
                TokenAt(at) is { Kind: CTokenKind.Keyword, Text: "operator" };
     }
 
@@ -734,10 +1056,19 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private int PastAngles(int open)
     {
         var depth = 0;
+        var brackets = 0;
         for (var at = open; at < tokens.Count; at++)
         {
             switch (TextAt(at))
             {
+                case "(":
+                    brackets++;
+                    break;
+                case ")":
+                    if (--brackets < 0) return open;
+                    break;
+                case "<" or ">" or ">>" when brackets > 0:
+                    break;
                 case "<":
                     depth++;
                     break;
@@ -790,7 +1121,22 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 continue;
             }
 
+            if (Is("enum"))
+            {
+                words.Add(Enum());
+                continue;
+            }
+
             if (Current.Kind == CTokenKind.Keyword && TypeWords.Contains(Current.Text))
+            {
+                words.Add(Take().Text);
+                if (words[^1] == "decltype" && Is("(")) SkipGroup();
+                continue;
+            }
+
+            if (words.Count == 0 && NamesTheOutermost()) _at++;
+            // double complex root; - whose complex a header of C's stands for.
+            if (IsComplex() && words.Count > 0 && words[^1] is "double" or "float" or "long")
             {
                 words.Add(Take().Text);
                 continue;
@@ -798,6 +1144,10 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             if (Current.Kind == CTokenKind.Identifier && words.Count == 0)
             {
+                // static PER_THREAD count_t made = 0; where a header's macro says how it is kept.
+                SkipMacrosBeforeAType();
+                if (Current.Kind != CTokenKind.Identifier) continue;
+
                 words.Add(Take().Text);
 
                 // A name reached through namespaces and templates - std::map<std::string, int>::size_type - is known by
@@ -826,40 +1176,129 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             break;
         }
 
-        return new CType(Named(words), 0, []);
+        return new CType(words is [var only] && _enums.Contains(only) ? "int" : Named(words), 0, []);
+    }
+
+    /// <summary>An enum named or written out where a type is, and the name of the type it is: a whole number's, but for C++'s enum class.</summary>
+    private string Enum()
+    {
+        _at++;
+        var isApart = cpp && (Eat("class") || Eat("struct"));
+        var name = Current.Kind == CTokenKind.Identifier ? Take().Text : null;
+        if (name is not null) _typedefs.Add(name);
+        if (name is not null && !isApart) _enums.Add(name);
+
+        // enum Kind : unsigned char { ... } says what its values are kept in.
+        if (Is(":"))
+            while (!Is("{") && !Is(";") && !AtEnd) _at++;
+
+        if (Is("{")) Enumerators(areNamesOfTheirOwn: !isApart);
+        return isApart && name is not null ? name : "int";
+    }
+
+    /// <summary>
+    /// The names in an enum's braces - { SMALL, LARGE = 1 &lt;&lt; 2, WIDE } - each with its whole number: the one given, or one more than the
+    /// name before. Where one cannot be worked out, it and those counted on from it stay names whose value is not known.
+    /// </summary>
+    /// <param name="areNamesOfTheirOwn">False for C++'s enum class, whose names are only known as Kind::Small.</param>
+    private void Enumerators(bool areNamesOfTheirOwn)
+    {
+        Expect("{");
+        long? next = 0;
+        while (!Is("}") && !AtEnd)
+        {
+            if (Current.Kind != CTokenKind.Identifier)
+            {
+                _at++;
+                continue;
+            }
+
+            var name = Take().Text;
+            if (Eat("=")) next = WholeNumber(Assignment());
+            if (areNamesOfTheirOwn)
+            {
+                if (next is { } value) _constants[name] = value;
+                else _constants.Remove(name);
+            }
+
+            next++;
+            while (!Is(",") && !Is("}") && !AtEnd) _at++;
+        }
+
+        Expect("}");
+    }
+
+    /// <summary>The whole number an expression of whole numbers is, or null where it is not one, or is past what an int holds.</summary>
+    private static long? WholeNumber(Expr expression)
+    {
+        long? value = expression switch
+        {
+            Literal { Kind: LiteralKind.Integer, Value: long whole } => whole,
+            Cast { Type.Name: "int" or "long", Value: var converted } => WholeNumber(converted),
+            Unary { Operator: UnaryOperator.Negate, Operand: var negated } => -WholeNumber(negated),
+            Unary { Operator: UnaryOperator.BitNot, Operand: var turned } => ~WholeNumber(turned),
+            Binary { Left: var left, Right: var right } binary when WholeNumber(left) is { } a && WholeNumber(right) is { } b => binary.Operator switch
+            {
+                BinaryOperator.Add => a + b,
+                BinaryOperator.Subtract => a - b,
+                BinaryOperator.Multiply => a * b,
+                BinaryOperator.Divide when b != 0 => a / b,
+                BinaryOperator.Modulo when b != 0 => a % b,
+                BinaryOperator.ShiftLeft when b is >= 0 and < 31 && a >= 0 => a << (int)b,
+                BinaryOperator.ShiftRight when b is >= 0 and < 31 && a >= 0 => a >> (int)b,
+                BinaryOperator.BitOr => a | b,
+                BinaryOperator.BitAnd => a & b,
+                BinaryOperator.BitXor => a ^ b,
+                _ => null,
+            },
+            _ => null,
+        };
+
+        return value is >= int.MinValue and <= uint.MaxValue ? value : null;
     }
 
     /// <summary>What the IR calls a C type, so its range and kind are known: unsigned char is a byte, size_t a large whole number.</summary>
-    private static string Named(IReadOnlyList<string> words)
+    /// <remarks>Word by word: Point has int in it, and double_linked_list double, and neither is a number.</remarks>
+    private string Named(IReadOnlyList<string> words)
     {
         if (words.Count == 0) return "?";
+        if (words.Count > 1 && words.Any(word => word is "complex" or "_Complex")) return "complex";
 
-        var text = string.Join(" ", words);
         var unsigned = words.Contains("unsigned");
+        if (words.Contains("double")) return "double";
+        if (words.Contains("float")) return "float";
+        if (words.Contains("bool") || words.Contains("_Bool")) return "bool";
+        if (words.Contains("char")) return unsigned ? "byte" : "sbyte";
+        if (words.Contains("short")) return unsigned ? "ushort" : "short";
+        if (words.Contains("long")) return unsigned ? "ulong" : "long";
+        if (words.Contains("int") || words[^1] is "unsigned" or "signed") return unsigned ? "uint" : "int";
 
-        return text switch
+        var name = words[^1];
+        return _numberTypes.GetValueOrDefault(name) ?? name switch
         {
-            _ when text.Contains("double") || text.Contains("float") => "double",
-            _ when text.Contains("bool") || text.Contains("_Bool") => "bool",
-            "void" => "void",
-            _ when text.Contains("char") => unsigned ? "byte" : "sbyte",
-            _ when text.Contains("short") => unsigned ? "ushort" : "short",
-            _ when text.Contains("long") => unsigned ? "ulong" : "long",
-            _ when text.Contains("int") => unsigned ? "uint" : "int",
-            "size_t" or "uintptr_t" or "uint64_t" => "ulong",
-            "ssize_t" or "ptrdiff_t" or "int64_t" => "long",
-            "int32_t" => "int",
-            "uint32_t" => "uint",
-            "int16_t" => "short",
-            "uint16_t" => "ushort",
-            "int8_t" => "sbyte",
-            "uint8_t" => "byte",
+            "int8_t" or "int_least8_t" => "sbyte",
+            "uint8_t" or "uint_least8_t" or "char8_t" => "byte",
+            "int16_t" or "int_least16_t" => "short",
+            "uint16_t" or "uint_least16_t" or "char16_t" => "ushort",
+            "int32_t" or "int_least32_t" => "int",
+            "uint32_t" or "uint_least32_t" or "char32_t" => "uint",
+            "ssize_t" or "ptrdiff_t" or "int64_t" or "int_least64_t" or "intptr_t" or "intmax_t" or "__int64" => "long",
+            "size_t" or "uintptr_t" or "uint64_t" or "uint_least64_t" or "uintmax_t" => "ulong",
             "string" or "wstring" => "string",
             "vector" or "list" or "deque" or "array" => "list",
             "map" or "unordered_map" => "dict",
             "set" or "unordered_set" => "set",
-            _ => words[^1],
+            _ => name,
         };
+    }
+
+    /// <summary>The number types a program gives names of its own - typedef unsigned int uint, using ll = long long - with what the IR calls each.</summary>
+    private readonly Dictionary<string, string> _numberTypes = new(StringComparer.Ordinal);
+
+    /// <summary>Notes that a name stands for a type, when that is a number.</summary>
+    private void NamesANumber(string name, CType type)
+    {
+        if (type.Name is "double" or "float" or "bool" or "sbyte" or "byte" or "short" or "ushort" or "int" or "uint" or "long" or "ulong") _numberTypes[name] = type.Name;
     }
 
     /// <summary>
@@ -916,6 +1355,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
         while (!Is(")") && !AtEnd && Reading())
         {
+            SkipAttributes();
             var mark = _at;
             var start = Current;
 
@@ -936,12 +1376,24 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             // int& n and auto&& n can be written through; const int& n and const std::string& s cannot, though const int*& p
             // can, its const being the pointed-to value's.
+            // Whatever the type is called, the && after one is a reference: AdjList&& edges.
+            if (cpp) Eat("&&");
+
+            // The name of an array handed on whole is in brackets of its own: T (&items)[Size], int (*rows)[3].
+            var isInBrackets = FunctionPointer();
+            if (isInBrackets) stars++;
+            else if (cpp && Is("(") && IsAhead(1, "&"))
+            {
+                isInBrackets = true;
+                _at += 2;
+            }
+
             var byReference = cpp && ReadSince(mark, ReferenceMark) && !(ReadSince(mark, ConstWord) && !ReadSince(mark, PointerMark));
-            if (FunctionPointer()) stars++;
             string? name = null;
 
             if (Current.Kind is CTokenKind.Identifier) name = Take().Text;
             if (stars > 0 && Is(")") && IsAhead(1, "(")) SkipBalanced();
+            else if (isInBrackets && Is(")") && IsAhead(1, "[")) _at++;
 
             var dimensions = Dimensions();
             var whole = type with { Pointers = stars + (dimensions.Count > 0 ? 1 : 0), Dimensions = [] };
@@ -989,6 +1441,8 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             _taken.Clear();
             _taken.UnionWith(_scopes[0].Keys);
             _taken.UnionWith(_functions.Select(function => function.Name));
+            _setUnseen.Clear();
+            _readUnseen.Clear();
         }
 
         EnterScope();
@@ -1004,17 +1458,60 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         _function = owner is null ? name : $"{owner}.{name}";
         _hasGoto = ContainsGoto();
 
+        var isOutermost = _scopes.Count == 2;
+        var (opening, readBefore) = (_at, _functions.Count);
         var body = Block();
+        if (isOutermost && Problem is { } problem)
+        {
+            Problem = null;
+            PassedOver.Add($"{problem}, so what {name} does was not followed");
+            _functions.RemoveRange(readBefore, _functions.Count - readBefore);
+            (_at, _depth) = (opening, 0);
+            SkipGroup();
+            body = [NotRead(Span(start), opening)];
+        }
+
+        if (isOutermost) NoteWhatIsLeftOut(start.Line, Before.EndLine);
 
         (_owner, _function, _hasGoto) = (outerOwner, outerFunction, outerGoto);
         LeaveScope();
 
         var function = new IrFunction(From(start), name, owner, parameters, returns.Ir, body)
         {
-            IsStatic = owner is null, EnclosedBy = enclosedBy, AddressTaken = AddressesTaken(body),
+            IsStatic = owner is null, EnclosedBy = enclosedBy, AddressTaken = AddressesTaken(body), SetUnseen = [.. _setUnseen],
+            ReadUnseen = [.. _taken.Where(variable => _readUnseen.Contains(variable.TrimEnd('\'')))],
         };
         if (add) _functions.Add(function);
         return function;
+    }
+
+    /// <summary>What a stretch of code that could not be read, from its opening bracket to here, may do: change every name written in it.</summary>
+    private OpaqueStmt NotRead(SourceSpan span, int opening)
+    {
+        var names = tokens.Skip(opening).Take(_at - opening).Where(token => token.Kind == CTokenKind.Identifier).Select(token => token.Text).Distinct(StringComparer.Ordinal).ToList();
+        return new OpaqueStmt(span, "code that was not read", names, [.. names.Select(name => new Name(span, name))]);
+    }
+
+    /// <summary>
+    /// What the ways through an #if that are not read do to the function they are in. Built another way it is them that run, so what they
+    /// read is read, and what they give a value has one that is not known.
+    /// </summary>
+    private void NoteWhatIsLeftOut(int firstLine, int lastLine)
+    {
+        // What is read only because no other way is known sets nothing for sure: two such ways written one after the other never both run.
+        foreach (var code in assumed.Where(code => code[0].Line >= firstLine && code[^1].Line <= lastLine))
+        {
+            var given = _taken.Where(variable => macros.OfCode(code).SetsUnseen.Contains(variable.TrimEnd('\''))).ToList();
+            _setUnseen.UnionWith(given);
+            _readUnseen.UnionWith(given.Select(variable => variable.TrimEnd('\'')));
+        }
+
+        foreach (var code in leftOut.Where(code => code[0].Line >= firstLine && code[^1].Line <= lastLine))
+        {
+            var effect = macros.OfCode(code);
+            _readUnseen.UnionWith(effect.ReadsUnseen);
+            _setUnseen.UnionWith(_taken.Where(variable => effect.SetsUnseen.Contains(variable.TrimEnd('\''))));
+        }
     }
 
     /// <summary>
@@ -1102,7 +1599,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         return Opaque.Of(function.Span, "lambda expression");
     }
 
-    /// <summary>Whether the body that starts here jumps with goto, which is read the way C# reads it: the path ends and the label forgets.</summary>
+    /// <summary>Whether the body that starts here jumps with goto, so that its labels are places a jump may arrive at.</summary>
     private bool ContainsGoto()
     {
         var depth = 0;
@@ -1114,7 +1611,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 depth--;
                 if (depth == 0) return false;
             }
-            else if (tokens[i].Kind == CTokenKind.Keyword && tokens[i].Text == "goto")
+            else if (tokens[i].Kind == CTokenKind.Keyword && tokens[i].Text == "goto" || tokens[i].Kind == CTokenKind.Identifier && macros.Defines(tokens[i].Text) && macros.Of(tokens[i].Text) is { GoesTo.Count: > 0 })
             {
                 return true;
             }
@@ -1161,6 +1658,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
     private IEnumerable<Stmt> Statements()
     {
+        SkipAttributes();
         var start = Current;
         var span = Span(start);
 
@@ -1183,10 +1681,17 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             case "while":
                 _at++;
-                Expect("(");
-                var test = Expression();
-                Expect(")");
-                return [new While(span, test, Loop(), [])];
+                return InScope(() =>
+                {
+                    Expect("(");
+                    var (each, test) = Condition();
+                    Expect(")");
+
+                    // while (Node *at = next()) gives at its value again before every pass, and goes on only where it is something.
+                    if (each.Count == 0) return [new While(span, test, Loop(), [])];
+                    return [new While(span, new Literal(span, LiteralKind.Boolean, true),
+                        [.. each, new If(span, new Unary(test.Span, UnaryOperator.Not, test), [new Break(span, null)], []), .. Loop()], [])];
+                });
 
             case "do":
                 _at++;
@@ -1204,7 +1709,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             case "switch":
                 _at++;
-                return SwitchStatement(span);
+                return InScope(() => SwitchStatement(span).ToList());
 
             case "return":
                 _at++;
@@ -1224,9 +1729,17 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             case "goto":
                 _at++;
-                if (Current.Kind == CTokenKind.Identifier) _at++;
+                var goesTo = Return.AnyLabel;
+                if (Current.Kind == CTokenKind.Identifier) goesTo = Take().Text;
+                else if (!Is(";")) Expression();
                 Eat(";");
-                return [new Return(span, null)];
+                return [new Return(span, null) { GoesTo = goesTo }];
+
+            // A type given a name inside a function, which is no line that runs.
+            case "typedef":
+            case "using" when cpp:
+                Declaration(owner: null);
+                return [];
 
             case "throw" when cpp:
                 _at++;
@@ -1277,14 +1790,15 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         if (start.Kind == CTokenKind.Identifier && IsAhead(1, ":") && !IsAhead(1, "::"))
         {
             _at += 2;
-            List<Stmt> forgets = _hasGoto ? [new OpaqueStmt(span, "goto target", _scopes.SelectMany(s => s.Keys).Distinct().ToList(), [])] : [];
+            List<Stmt> forgets = _hasGoto ? [new OpaqueStmt(span, "goto target", _scopes.SelectMany(s => s.Keys).Distinct().ToList(), []) { Label = start.Text }] : [];
             return [.. forgets, new Labeled(span, start.Text, Statement().ToList())];
         }
 
-        if (StartsType() && !(Current.Kind == CTokenKind.Identifier && IsAhead(1, "("))) return LocalDeclaration(span);
+        if (StartsType() && !IsUsed()) return LocalDeclaration(span);
 
-        var expression = Expression();
-        Eat(";");
+        var expression = BeginsWithAMacro() ? Postfix() : Expression();
+        var ended = Eat(";");
+        if (expression is Call { Callee: Name } used && (used.IsAMacro || !ended)) return AfterUsing(used, start, ended);
 
         // exit, _Exit, quick_exit and abort never return to the code that calls them, so nothing after one runs.
         if (expression is Call
@@ -1301,7 +1815,105 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             _functions.All(defined => defined.Name != "assert"))
             return [new AssertThat(assertCall.Span, asserted, null) { StopsTheProgram = true }];
 
-        return [new Evaluate(From(start), expression)];
+        return [new Evaluate(From(start), expression), .. TypedInto(expression)];
+    }
+
+    /// <summary>Whether a macro that begins a loop or a condition is used here, after which the statement it goes on with follows.</summary>
+    private bool BeginsWithAMacro() => Current.Kind == CTokenKind.Identifier && !IsVariable(Current.Text) && EffectOf(Current.Text) is { Begins: not MacroBegins.Nothing };
+
+    /// <summary>
+    /// A macro used as a statement, and what it can do beside setting what it is given: leave the function or the loop, or go round the
+    /// statement after it - #define EACH(i, n) for (i = 0; i &lt; n; i++), used as EACH(i, 3) total += i;.
+    /// </summary>
+    private IEnumerable<Stmt> AfterUsing(Call used, CToken start, bool ended)
+    {
+        var span = Span(start);
+        var effect = used.IsAMacro ? EffectOf(((Name)used.Callee).Identifier) : null;
+        if (effect?.Begins == MacroBegins.ACondition)
+        {
+            var then = ended ? [] : Block();
+            return [new If(span, used, then, Eat("else") ? Block() : [])];
+        }
+
+        if (!ended && (effect?.Begins == MacroBegins.ALoop || effect is null or { Leaves: true } && !macros.Defines(((Name)used.Callee).Identifier) && GoesOnWithAStatement(start)))
+            return [new While(span, used, Loop(), [])];
+
+        List<Stmt> after = [new Evaluate(used.Span, used)];
+        if (effect is null) return after;
+
+        // CHECK(p != NULL) may leave where p is NULL, so what is known of p before it need not hold after it.
+        if (effect.Leaves)
+        {
+            after.Add(new OpaqueStmt(span, "a macro", used.Arguments.SelectMany(argument => IrWalk.Names(argument.Value)).Distinct(StringComparer.Ordinal).ToList(), []));
+            foreach (var label in effect.GoesTo) after.Add(new If(span, Opaque.Of(span, "whether a macro leaves"), [new Return(span, null) { GoesTo = label }], []));
+            after.Add(new If(span, Opaque.Of(span, "whether a macro leaves"), [new Throw(span, new NewObject(span, IrType.Named("exit"), []))], []));
+        }
+
+        if (effect.Breaks && _breaks.Count > 0) after.Add(new If(span, Opaque.Of(span, "whether a macro leaves"), [new Break(span, _breaks[^1])], []));
+        return after;
+    }
+
+    /// <summary>
+    /// Whether what follows a call with no semicolon after it is a statement it goes on with, as for (…) does. Only a macro is written so,
+    /// and one that is a statement by itself can be too: its next line starts where it does.
+    /// </summary>
+    private bool GoesOnWithAStatement(CToken start) => !Is("}") && !AtEnd && !StartsType() && (Is("{") || Current.Line == Before.EndLine || Current.Column > start.Column);
+
+    private CToken Before => tokens[Math.Max(0, _at - 1)];
+
+    /// <summary>What a name does as a macro; null for the name of a variable, or of a function.</summary>
+    private MacroEffect? EffectOf(string name) =>
+        macros.Defines(name) || !(_functionsInCapitals ??= FunctionsInCapitals()).Contains(name) ? macros.Of(name) : null;
+
+    private HashSet<string> FunctionsInCapitals()
+    {
+        var found = new HashSet<string>(StringComparer.Ordinal);
+        for (var at = 1; at + 1 < tokens.Count; at++)
+        {
+            if (tokens[at].Kind != CTokenKind.Identifier || tokens[at + 1].Text != "(" || tokens[at].Text.Any(char.IsAsciiLetterLower)) continue;
+
+            // int GCD(int one, int other): a type stands before it. Before one that is used stands a sign, or a word such as return.
+            var before = at - 1;
+            while (before > 0 && tokens[before].Text is "*" or "&") before--;
+            var isDeclared = tokens[before].Kind == CTokenKind.Identifier || tokens[before].Kind == CTokenKind.Keyword && TypeWords.Contains(tokens[before].Text);
+            if (isDeclared && (before == at - 1 || BodyFollows(at + 1))) found.Add(tokens[at].Text);
+        }
+
+        return found;
+    }
+
+    private bool BodyFollows(int opening)
+    {
+        var depth = 0;
+        for (var at = opening; at + 1 < tokens.Count; at++)
+        {
+            if (tokens[at].Text == "(") depth++;
+            else if (tokens[at].Text == ")" && --depth == 0) return tokens[at + 1].Text == "{";
+        }
+
+        return false;
+    }
+
+    /// <summary>A macro used as a call, with what it sets written as set by it; or the call, where it is one.</summary>
+    private Expr Used(SourceSpan span, Expr called, List<Argument> arguments)
+    {
+        if (called is not Name { Identifier: var name } || IsVariable(name) || EffectOf(name) is not { } effect) return new Call(span, called, arguments);
+
+        _setUnseen.UnionWith(effect.SetsUnseen.Where(IsVariable).Select(Resolve));
+        _readUnseen.UnionWith(effect.ReadsUnseen);
+        var given = arguments.Select((argument, at) => effect.Sets.Contains(at) && CanBeSet(argument.Value) ? argument with { Value = CppReferenceArguments.SetByTheCall(argument.Value) } : argument);
+        return new Call(span, called, [.. given]) { IsAMacro = true, Chooses = arguments.Count == 2 ? effect.Chooses : null };
+    }
+
+    /// <summary>Whether a macro can give what it is handed another value: not an array, a type, or what is no variable.</summary>
+    private bool CanBeSet(Expr given) =>
+        CppReferenceArguments.Changeable(given, new HashSet<string>()) && (given is not Name { Identifier: var name } || IsVariable(name.TrimEnd('\'')) && !IsAnArray(name));
+
+    private bool IsAnArray(string irName)
+    {
+        for (var at = _scopes.Count - 1; at >= 0; at--)
+            if (_scopes[at].TryGetValue(irName.TrimEnd('\''), out var type)) return type.Dimensions.Count > 0;
+        return false;
     }
 
     private List<Stmt> Loop()
@@ -1352,12 +1964,15 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             if (holdsFunction)
             {
-                // The rest of a function pointer's shape - ) (int, char *) - says nothing about the variable itself.
-                while (!Is(";") && !Is(",") && !AtEnd && Reading()) _at++;
-                statements.Add(new Declare(From(nameToken), Declare(nameToken.Text, type with { Pointers = stars }), IrType.Named("func"), null)
-                {
-                    Lifetime = declared,
-                });
+                // The rest of a function pointer's shape - ) (int, char *) - says nothing about the variable itself; of several it is a table.
+                var places = Dimensions();
+                Expect(")");
+                if (Is("(")) SkipGroup();
+                else Dimensions();
+                var pointer = type with { Pointers = stars, Dimensions = places };
+                var held = Declare(nameToken.Text, pointer);
+                var chosen = Eat("=") ? Initialiser(pointer, Span(nameToken)) : null;
+                statements.Add(new Declare(From(nameToken), held, places.Count > 0 ? pointer.Ir : IrType.Named("func"), chosen) { Lifetime = declared });
                 if (!Eat(",")) break;
                 continue;
             }
@@ -1389,7 +2004,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             }
             else if (dimensions.Count > 0)
             {
-                initial = new NewObject(From(nameToken), IrType.Named("array"), dimensions[0] is { } size ? [new Argument(null, size)] : []);
+                initial = new NewObject(From(nameToken), IrType.Named("array"), dimensions[0] is { } size ? [new Argument(null, size)] : []) { OnlyMakesRoom = true };
             }
 
             // A static is set up the first time only; on every later call it holds what the last one left, so its value
@@ -1527,6 +2142,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         {
             TypeName(out _);
             Stars();
+            var byReference = ReadSince(save, ReferenceMark);
             if (Current.Kind == CTokenKind.Identifier && IsAhead(1, ":"))
             {
                 var item = Take();
@@ -1534,7 +2150,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 _at++;
                 var items = Expression();
                 Expect(")");
-                return [new ForEach(span, new Name(Span(item), name), items, Loop(), [])];
+                return [new ForEach(span, new Name(Span(item), name), items, Loop(), []) { ByReference = byReference }];
             }
 
             // for (const auto &[key, value] : entries) takes each item apart as it walks them.
@@ -1547,7 +2163,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                     var items = Expression();
                     Expect(")");
                     var parts = names.Select(bound => (Expr)new Name(Span(bound.Token), bound.Name)).ToList();
-                    return [new ForEach(span, new CollectionLiteral(From(start), CollectionKind.Tuple, parts), items, Loop(), [])];
+                    return [new ForEach(span, new CollectionLiteral(From(start), CollectionKind.Tuple, parts), items, Loop(), []) { ByReference = byReference }];
                 }
             }
 
@@ -1569,7 +2185,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     private IEnumerable<Stmt> SwitchStatement(SourceSpan span)
     {
         Expect("(");
-        var subject = Expression();
+        var (setup, subject) = Condition();
         Expect(")");
 
         _breaks.Add(null);
@@ -1609,7 +2225,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             }
 
             if (started || current.Count > 0) cases.Add(new SwitchCase(gatheringDefault ? [] : labels, current, FallsThrough: false));
-            return [new Switch(span, subject, cases)];
+            return [.. setup, new Switch(span, subject, cases)];
         }
         finally
         {
@@ -1741,6 +2357,13 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         return left;
     }
 
+    /// <summary>The type a whole number written with a u after it has: 2u is an unsigned int and 2ull an unsigned long long.</summary>
+    private static string? TypeWithoutASign(string written, long whole)
+    {
+        var suffix = written[written.AsSpan().TrimEnd("uUlL").Length..].ToLowerInvariant();
+        return !suffix.Contains('u') ? null : suffix.Contains('l') || whole > uint.MaxValue ? "ulong" : "uint";
+    }
+
     /// <summary>
     /// Whether a C++ &lt;&lt; or &gt;&gt; shifts bits: its left side is plainly a whole number - written as one, a variable
     /// declared as one, or arithmetic. Anything else - std::cout, a string stream, a value whose type is not known here -
@@ -1789,6 +2412,22 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         Opaque { What: "read from a stream", Parts: [var earlier, ..] } => ReadsTheKeyboard(earlier),
         _ => false,
     };
+
+    /// <summary>
+    /// What scanf("%d %lf", &amp;many, &amp;price); gives the variables it is handed: the numbers typed. Where scanf's answer is asked after as well,
+    /// what it could not read keeps the value it had, so nothing is said of the variables there.
+    /// </summary>
+    private IEnumerable<Stmt> TypedInto(Expr expression)
+    {
+        if (expression is not Call { Callee: Name { Identifier: "scanf" or "scanf_s" } or Member { Target: Name { Identifier: "std" }, MemberName: "scanf" } } read) yield break;
+
+        foreach (var given in read.Arguments.Skip(1))
+        {
+            if (given.Value is not Opaque { What: "address of", Parts: [Name { Identifier: var name } variable] }) continue;
+            if (Known(name) is not { Pointers: 0, Dimensions.Count: 0 } type || type.Name.Split(' ').Contains("char")) continue;
+            if (TypedKind(type.Name) is { } typed and not "typed text") yield return new Assign(read.Span, variable, Opaque.Of(read.Span, typed));
+        }
+    }
 
     private static string? TypedKind(string type) =>
         IsWholeNumber(type) ? "typed whole number"
@@ -1856,6 +2495,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 return Opaque.Of(From(start), "a size");
             case "new" when cpp:
                 _at++;
+                if (Is("(")) SkipGroup(); // where to make it: new (buffer) Item
                 var made = TypeName(out _);
                 Stars();
                 if (Is("["))
@@ -1863,6 +2503,8 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                     _at++;
                     var size = Is("]") ? null : Expression();
                     Expect("]");
+                    Dimensions(); // new int[rows][3]
+                    if (Is("(") || Is("{")) SkipGroup(); // the values it starts with: new int[count]()
                     return new NewObject(From(start), IrType.Named("array"), size is null ? [] : [new Argument(null, size)]);
                 }
 
@@ -1887,9 +2529,19 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             _at++;
             var type = TypeName(out _);
             var stars = Stars();
-            var shaped = !Is(")");
-            while (!Is(")") && !AtEnd && Reading()) _at++;
+            var dimensions = Dimensions();
+            var shaped = !Is(")") || dimensions.Count > 0;
+            while (!Is(")") && !AtEnd && Reading())
+            {
+                // The brackets of a shape have brackets of their own: (int (*)(const void *, const void *)) compare.
+                if (Is("(") || Is("[")) SkipGroup();
+                else _at++;
+            }
+
             Expect(")");
+
+            // (struct Point){1, 2} and (int[]){3, 5} make a value where it is written, which is no cast.
+            if (Is("{")) return Following(Initialiser(type with { Pointers = stars, Dimensions = dimensions }, Span(start)), start);
             var value = Unary();
             return stars > 0 || shaped ? Opaque.Of(From(start), "a pointer", value) : new Cast(From(start), type.Ir, value);
         }
@@ -1897,15 +2549,26 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         return Postfix();
     }
 
-    /// <summary>Whether the bracket here holds a type, which makes what follows a cast rather than a value in brackets.</summary>
+    /// <summary>
+    /// Whether the bracket here holds a type, which makes what follows a cast rather than a value in brackets. A name the file does not
+    /// say is a type is one when it is followed as only a type is: (Node *) has a star with nothing after it, and in (Ratio) value two names
+    /// stand beside each other.
+    /// </summary>
     private bool IsCastAhead()
     {
         var at = _at + 1;
+        if (cpp && TextAt(at) == "::") at++;
         if (at >= tokens.Count) return false;
 
         var token = tokens[at];
+        var past = PastItsNamespaces(at);
+        var pastStars = past;
+        while (TextAt(pastStars) is "*" or "const") pastStars++;
+
         var isType = token.Kind == CTokenKind.Keyword && TypeWords.Contains(token.Text) && token.Text is not ("sizeof" or "new" or "delete")
-                     || token.Kind == CTokenKind.Identifier && _typedefs.Contains(token.Text);
+                     || token.Kind == CTokenKind.Identifier &&
+                        ((_typedefs.Contains(token.Text) || TypesOfTheLibrary.Contains(tokens[past - 1].Text)) && !IsVariable(token.Text) ||
+                         TextAt(pastStars) == ")" && (pastStars > past || !IsVariable(token.Text) && TokenAt(past + 1) is { Kind: CTokenKind.Identifier or CTokenKind.Number }));
         if (!isType) return false;
 
         // Find the closing bracket; a cast is followed by something to convert.
@@ -1920,7 +2583,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 {
                     var next = i + 1 < tokens.Count ? tokens[i + 1] : null;
                     return next is not null && next.Kind != CTokenKind.Punctuator ||
-                           next is { Kind: CTokenKind.Punctuator } && next.Text is "(" or "*" or "&" or "-" or "!" or "~";
+                           next is { Kind: CTokenKind.Punctuator } && next.Text is "(" or "*" or "&" or "-" or "!" or "~" or "{";
                 }
             }
         }
@@ -1938,6 +2601,13 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
     {
         while (true)
         {
+            // Point{1, 2}, geometry::Point{1, 2} and std::complex<double>{1} make a value of the type.
+            if (cpp && Is("{") && value is Name or Member && MayBeAType(value))
+            {
+                value = Initialiser(new CType(value is Member { MemberName: var last } ? last : ((Name)value).Identifier, 0, []), From(start));
+                continue;
+            }
+
             if (Is("."))
             {
                 _at++;
@@ -1967,7 +2637,7 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
             {
                 // The arguments are read before the span is taken, so the call's span runs to its closing bracket.
                 var arguments = Arguments();
-                value = new Call(From(start), value, arguments);
+                value = Used(From(start), value, arguments);
                 continue;
             }
 
@@ -1991,9 +2661,13 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             // A template's arguments before a call - extract_byte<uint32_t>(512, 1), std::max<int>(a, b) - say which types
             // it is made for, not values. Read as two comparisons, the call was taken for a yes or no, which is never 2.
-            if (cpp && Is("<") && value is Name or Member && TemplateArgumentsBeforeACall())
+            if (cpp && Is("<") && value is Name or Member && PastTemplateArguments(isInANamespace: value is Member) is { } past)
             {
-                _at = PastAngles(_at);
+                var written = string.Join(" ", tokens.Skip(_at + 1).Take(past - _at - 2).Select(token => token.Text));
+                _at = past;
+
+                // The largest of which type is what std::numeric_limits<int>::max() turns on.
+                if (value is Member { MemberName: NamedLimits.OfAType } limits) value = limits with { MemberName = $"{NamedLimits.OfAType}<{written}>" };
                 continue;
             }
 
@@ -2001,24 +2675,43 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         }
     }
 
+    /// <summary>Whether the braces after a name hold what a value of that type is made from, as they do after a type, a template and a name in a namespace.</summary>
+    private bool MayBeAType(Expr value) =>
+        TextAt(_at - 1) is ">" or ">>" || value is Name { Identifier: var name } && _typedefs.Contains(name) && !IsVariable(name) || value is Member && TextAt(_at - 2) == "::";
+
     /// <summary>
-    /// Whether the &lt; here opens template arguments followed by a call: angle brackets closed before any semicolon or
-    /// brace, holding only names, numbers, ::, commas, stars and ampersands, with a bracket straight after.
+    /// The place past the template arguments that the &lt; here opens: angle brackets closed before any semicolon or brace, holding only
+    /// what types are written with, and followed by what nothing can be compared with - the brackets of a call, a ::, or the end of the
+    /// value. Null where the &lt; compares.
     /// </summary>
-    private bool TemplateArgumentsBeforeACall()
+    private int? PastTemplateArguments(bool isInANamespace)
     {
         var past = PastAngles(_at);
-        if (past == _at || TextAt(past) != "(") return false;
+        if (past == _at || TextAt(past) is not ("(" or "::" or "{" or ")" or "," or ";" or "}")) return null;
 
         for (var inside = _at + 1; inside < past - 1; inside++)
         {
-            if (TokenAt(inside) is not { } token) return false;
+            if (TokenAt(inside) is not { } token) return null;
             if (token.Kind is CTokenKind.Identifier or CTokenKind.Keyword or CTokenKind.Number) continue;
-            if (token.Text is "::" or "," or "*" or "&" or "<" or ">" or ">>") continue;
-            return false;
+            if (token.Text is "::" or "," or "*" or "&" or "<" or ">" or ">>" or "[" or "]" or "...") continue;
+            if (token.Text is "(" or ")" && isInANamespace) continue; // std::function<int(int)>
+            return null;
         }
 
-        return true;
+        return past;
+    }
+
+    /// <summary>The place past a type given to a call where a value would be, as macros can be: va_arg(rest, char *). Null where a value is.</summary>
+    private int? PastATypeAlone()
+    {
+        var at = _at;
+        while (TokenAt(at) is { Kind: CTokenKind.Keyword } word && TypeWords.Contains(word.Text)) at++;
+        var isInWords = at > _at;
+        if (TokenAt(at)?.Kind == CTokenKind.Identifier && (!isInWords || TextAt(at - 1) is "struct" or "union" or "enum" or "const")) at = PastItsNamespaces(at);
+
+        var stars = at;
+        while (TextAt(at) is "*" or "const") at++;
+        return at > _at && (isInWords || at > stars) && TextAt(at) is "," or ")" ? at : null;
     }
 
     private List<Argument> Arguments()
@@ -2029,7 +2722,17 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
         while (!Is(")") && !AtEnd && Reading())
         {
             var mark = _at;
-            arguments.Add(new Argument(null, Assignment()));
+            if (PastATypeAlone() is { } past)
+            {
+                var type = Current;
+                _at = past;
+                arguments.Add(new Argument(null, Opaque.Of(From(type), "a type")));
+            }
+            else
+            {
+                arguments.Add(new Argument(null, Assignment()));
+            }
+
             if (_at == mark) _at++;
             if (!Eat(",")) break;
         }
@@ -2049,16 +2752,23 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
                 _at++;
                 return start.Value switch
                 {
-                    long whole => new Literal(span, LiteralKind.Integer, whole),
-                    double real => new Literal(span, LiteralKind.Real, real),
+                    long whole => new Literal(span, LiteralKind.Integer, whole) { TypeWithoutASign = TypeWithoutASign(start.Text, whole) },
+                    double real => new Literal(span, LiteralKind.Real, start.Text.EndsWith('f') || start.Text.EndsWith('F') ? (object)(float)real : real),
                     _ => Opaque.Of(span, "a number"),
                 };
 
             case CTokenKind.Text:
                 _at++;
                 var text = start.Value as string ?? "";
-                while (Current.Kind == CTokenKind.Text) text += Take().Value as string ?? "";
-                return new Literal(From(start), LiteralKind.Text, text);
+                var isWrittenOut = true;
+                while (Current.Kind is CTokenKind.Text or CTokenKind.Identifier)
+                {
+                    // A name beside a text is a text as well, which a header's macro stands for - "%" PRIu64 - but for the s of C++'s "abc"s.
+                    if (Current.Kind == CTokenKind.Identifier && !(cpp && Before.EndLine == Current.Line && Before.EndColumn == Current.Column)) isWrittenOut = false;
+                    text += Take().Value as string ?? "";
+                }
+
+                return isWrittenOut ? new Literal(From(start), LiteralKind.Text, text) : Opaque.Of(From(start), "a text");
 
             case CTokenKind.Character:
                 _at++;
@@ -2066,7 +2776,17 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             case CTokenKind.Identifier:
                 _at++;
-                if (_constants.TryGetValue(start.Text, out var constant)) return new Literal(span, LiteralKind.Integer, constant);
+                if (!IsVariable(start.Text) && _constants.TryGetValue(start.Text, out var constant)) return new Literal(span, LiteralKind.Integer, constant);
+                if (!Is("(") && macros.Defines(start.Text) && !IsVariable(start.Text) && macros.Of(start.Text) is { } standsFor)
+                {
+                    if (!standsFor.OnlyGivesAValue) return Used(span, new Name(span, start.Text), []);
+                    _readUnseen.UnionWith(standsFor.ReadsUnseen);
+                }
+
+                // A macro of a header's before a value, in how it is converted: run(path, AS_LIST words).
+                if (Current.Kind == CTokenKind.Identifier && !IsVariable(start.Text) && !start.Text.Any(char.IsAsciiLetterLower))
+                    return Opaque.Of(From(start), "what a macro makes of a value", Postfix());
+
                 return new Name(span, Resolve(start.Text));
         }
 
@@ -2080,6 +2800,12 @@ internal sealed class CParser(string file, IReadOnlyList<CToken> tokens, bool cp
 
             case "[" when cpp:
                 return Lambda(start);
+
+            // ::count is the one outside the function, whatever the function calls its own.
+            case "::" when NamesTheOutermost():
+                _at++;
+                var outermost = Take().Text;
+                return _scopes.Skip(1).Any(scope => scope.ContainsKey(outermost)) ? Opaque.Of(From(start), "a variable of the file's") : new Name(From(start), outermost);
 
             case "{":
                 return Initialiser(CType.Unknown with { Dimensions = [null] }, span);

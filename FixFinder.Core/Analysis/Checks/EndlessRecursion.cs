@@ -70,16 +70,22 @@ internal static class EndlessRecursion
 
             var next = calls.First(call => ReferenceEquals(call.Callee, ring[1 % ring.Count]));
             var called = source.Of(next.At.Span) is { Length: > 0 } text ? text : IrText.AsWritten(next.At);
+            var stops = language == SourceLanguage.Bash && IsMadeToBePrinted(function, next.At) ? "each waits for what the one after it prints" : failure;
             var message = ring.Count == 1
                 ? $"`{function.Name}` cannot return without calling itself - every way through it reaches `{called}` - so each call makes " +
-                  $"another, and they never end: {failure}"
+                  $"another, and they never end: {stops}"
                 : $"`{function.Name}` cannot return without calling `{ring[1].Name}`, " + string.Join(", ", ring.Skip(1).Select((each, place) =>
                       $"`{each.Name}` without calling `{ring[(place + 2) % ring.Count].Name}`")) +
-                  $" - so the calls go round and never end: {failure}";
+                  $" - so the calls go round and never end: {stops}";
 
             yield return new AnalysisFinding(CheckId, next.At.Span, message, Severity.Error, Confidence.Likely, FindingKind.Logic, foundBy);
         }
     }
+
+    /// <summary>Whether a Bash function is called for what it prints: $(factorial $((n - 1))).</summary>
+    private static bool IsMadeToBePrinted(IrFunction function, Call call) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>()
+            .Any(printed => printed is { Callee: Name { Identifier: BashForms.OutputOf }, Arguments: [{ Value: var own }] } && ReferenceEquals(own, call));
 
     /// <summary>The functions round a ring of calls none of them can get out without, starting at this one - or null when it is on none.</summary>
     private static List<IrFunction>? RingThrough(IrFunction start, Dictionary<IrFunction, List<(IrFunction Callee, Call At)>> mustCall)
@@ -121,7 +127,7 @@ internal static class EndlessRecursion
             if (blocked(id)) continue;
 
             var block = graph.Blocks[id];
-            if (CallsMade(block).Any(EndsTheProgram)) return true;
+            if (CallsMade(block).Any(EndsTheProgram) || block.Instructions.Any(MayEndTheScript)) return true;
 
             IEnumerable<int> next = block.Terminator switch
             {
@@ -138,6 +144,9 @@ internal static class EndlessRecursion
     /// <summary>sys.exit(...), exit(), quit(), os._exit(...), System.exit(...), Environment.Exit(...), process.exit(...), os.Exit(...).</summary>
     private static bool EndsTheProgram(Call call) => IrText.Of(call.Callee) is "sys.exit" or "exit" or "quit" or "os._exit" or "System.exit" or
         "Environment.Exit" or "process.exit" or "os.Exit" or "log.Fatal" or "log.Fatalf";
+
+    /// <summary>A command of a Bash script that may be another script's function, and so may leave the script: die "no such file".</summary>
+    private static bool MayEndTheScript(Instruction instruction) => instruction is EvaluateInstruction { Value: Opaque { What: BashForms.CommandFromElsewhere } };
 
     /// <summary>The calls a block certainly makes, in the order it makes them: in its instructions, and in what its ending tests or returns.</summary>
     private static IEnumerable<Call> CallsMade(BasicBlock block)
@@ -172,6 +181,9 @@ internal static class EndlessRecursion
         Call call => Made(call.Callee).Concat(call.Arguments.SelectMany(argument => Made(argument.Value))).Append(call),
         Conditional conditional => Made(conditional.Test),
         Binary { Operator: BinaryOperator.And or BinaryOperator.Or } either => Made(either.Left),
+
+        // The words of a Bash command are all worked out before it runs.
+        Opaque { What: BashForms.Command or BashForms.CommandFromElsewhere or BashForms.Printed or BashForms.Joined or BashForms.NoNumber } words => words.Parts.SelectMany(Made),
         Opaque => [],
         _ => IrWalk.Children(expression).SelectMany(Made),
     };
@@ -186,6 +198,7 @@ internal static class EndlessRecursion
         SourceLanguage.Go => "Go stops it with fatal error: stack overflow",
         SourceLanguage.Rust => "Rust ends the whole program, saying that the thread \"has overflowed its stack\"",
         SourceLanguage.Php => "PHP stops it with the fatal error \"Allowed memory size of ... bytes exhausted\", or as the computer's own memory runs out where no limit is set",
+        SourceLanguage.Bash => "Bash itself stops, with no message of its own, once it has no room for more calls",
         SourceLanguage.PowerShell => "PowerShell stops it with the error \"The script failed due to call depth overflow.\"",
         _ => null,
     };

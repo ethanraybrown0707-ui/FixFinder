@@ -34,10 +34,12 @@ public static class SymbolicChecks
             MostWork = following?.Share ?? SymbolicExecutor.MostWorkOfOneFunction,
             MayReturnNull = call => evaluator.CallReturns?.Invoke(call) is { MayBeNull: true },
             OwnTypes = evaluator.OwnTypes,
+            EnumCases = evaluator.EnumCases,
             Addresses = evaluator.Addresses,
             LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
-            Quoted = evaluator.Language is SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust
-                ? expression => IrText.Kept(expression) ?? (source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression))
+            Quoted = evaluator.Language is SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust or SourceLanguage.Bash or
+                SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.Go
+                ? expression => IrText.Kept(expression) ?? (source.Whole(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression))
                 : null,
         }.Explore();
         following?.Add(report);
@@ -54,6 +56,8 @@ public static class SymbolicChecks
             var mayDrop = report.Complete && finding.Confidence == Confidence.Possible;
 
             var isThere = report.Outcomes.TryGetValue((finding.CheckId, finding.Span), out var outcome);
+
+            if (finding.Confidence == Confidence.Possible && outcome is not { Witness.Facts.Count: > 0 } && SameQuestion.AskedWhereGivenAndWhereUsed(graph.Function, finding.Span)) continue;
 
             // Most of Rust's numbers are of a type that starts at 0, which says nothing of whether one is ever 0: only a way the
             // code can go that makes it 0 does.
@@ -120,11 +124,14 @@ public static class SymbolicChecks
     /// </summary>
     private static (string When, bool ItselfFails) Besides(Witness witness, string culprit, string? state, IrFunction function)
     {
+        // What random.nextInt(4) returns is what `random.nextInt(4)` is, so it is said once: it is 0, or outside the list when it is 3.
+        var returned = $"what `{culprit}` returns is ";
+        var facts = witness.Facts.Select(fact => fact.StartsWith(returned, StringComparison.Ordinal) ? $"{(state is null ? "it" : $"`{culprit}`")} is {fact[returned.Length..]}" : fact).ToList();
         var itself = $"`{culprit}` is {state}";
-        if (state is null || !witness.Facts.Contains(itself)) return (witness.ToString(), false);
+        if (state is null || !facts.Contains(itself)) return ((witness with { Facts = facts }).ToString(), false);
 
         var parameter = function.Parameters.FirstOrDefault(candidate => IrText.AsWritten(candidate.Name) == culprit);
-        var others = witness.Facts.Where(fact => fact != itself).ToList();
+        var others = facts.Where(fact => fact != itself).ToList();
         if (parameter is not null)
             others.Insert(0, state switch
             {

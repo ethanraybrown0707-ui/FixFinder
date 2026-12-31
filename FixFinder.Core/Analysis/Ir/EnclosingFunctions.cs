@@ -42,7 +42,8 @@ public sealed class EnclosingFunctions(IEnumerable<IrFunction> functions)
         return around;
     }
 
-    private static bool Holds(SourceSpan outer, SourceSpan inner) =>
+    /// <summary>Whether one piece of code is inside another, or is it.</summary>
+    internal static bool Holds(SourceSpan outer, SourceSpan inner) =>
         outer.File == inner.File && (outer.Line, outer.Column).CompareTo((inner.Line, inner.Column)) <= 0 &&
         (outer.EndLine, outer.EndColumn).CompareTo((inner.EndLine, inner.EndColumn)) >= 0;
 }

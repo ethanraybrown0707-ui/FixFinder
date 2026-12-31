@@ -10,6 +10,9 @@ namespace FixFinder.Core.Analysis.Abstract;
 /// pointer.
 /// </summary>
 /// <remarks>
+/// A C++ or C# reference to a part of something - int&amp; first = marks[0] - counts as a variable whose address is kept: whatever can
+/// write to that place changes it.
+///
 /// An address is only handed on, not kept, when it goes to one of C's own functions that write through what they are
 /// given while they run and keep none of it, or to one of the program's own functions that only reads and writes through
 /// the matching parameter, compares it, or hands it on in the same way. Anything else counts as keeping it.
@@ -28,15 +31,19 @@ public sealed class HandedAddresses
 
     private readonly Dictionary<string, HashSet<string>> _holders;
 
-    private HandedAddresses(IReadOnlySet<string> variables, IReadOnlySet<string> kept, Dictionary<string, HashSet<string>> holders)
+    private HandedAddresses(IReadOnlySet<string> variables, IReadOnlySet<string> kept, Dictionary<string, HashSet<string>> holders, References references)
     {
+        References = references;
         Variables = variables;
         Kept = kept;
         _holders = holders;
     }
 
     /// <summary>For a function that hands out no address, or a language this does not apply to.</summary>
-    public static HandedAddresses None { get; } = new(new HashSet<string>(), new HashSet<string>(), []);
+    public static HandedAddresses None { get; } = new(new HashSet<string>(), new HashSet<string>(), [], References.None);
+
+    /// <summary>The function's references, which give a variable or a part of one another name.</summary>
+    public References References { get; }
 
     /// <summary>Every variable whose address the function hands out.</summary>
     public IReadOnlySet<string> Variables { get; }
@@ -46,7 +53,10 @@ public sealed class HandedAddresses
 
     public static HandedAddresses Of(IrFunction function, IrProgram program)
     {
-        if (function.AddressTaken.Count == 0 || program.Language is not (SourceLanguage.C or SourceLanguage.Cpp)) return None;
+        var references = References.Of(function, program.Language);
+        var places = references.Places.Keys.Concat(function.SetUnseen).ToList();
+        if (function.AddressTaken.Count == 0 || program.Language is not (SourceLanguage.C or SourceLanguage.Cpp))
+            return places.Count == 0 && references == References.None ? None : new HandedAddresses(places.ToHashSet(StringComparer.Ordinal), places.ToHashSet(StringComparer.Ordinal), [], references);
 
         var locals = IrWalk.LocalNames(function);
         var holders = function.AddressTaken.ToDictionary(variable => variable, _ => new HashSet<string>(StringComparer.Ordinal), StringComparer.Ordinal);
@@ -58,9 +68,10 @@ public sealed class HandedAddresses
         var kept = holders
             .Where(pair => escape.Leaks(function.Body, locals, expression => AddressOf(expression) == pair.Key || Unwrapped(expression) is Name { Identifier: var name } && pair.Value.Contains(name)))
             .Select(pair => pair.Key)
+            .Concat(places)
             .ToHashSet(StringComparer.Ordinal);
 
-        return new HandedAddresses(function.AddressTaken.ToHashSet(StringComparer.Ordinal), kept, holders);
+        return new HandedAddresses(function.AddressTaken.Concat(places).ToHashSet(StringComparer.Ordinal), kept, holders, references);
     }
 
     /// <summary>What can have changed once the calls in an expression have run: whatever may be kept, and whatever a call is given the address of.</summary>
@@ -72,8 +83,50 @@ public sealed class HandedAddresses
         Kept.Concat(Variables.Where(variable => call.Arguments.Any(argument => Points(argument.Value, variable))));
 
     /// <summary>What a write can change: whatever may be kept, and whatever the pointer written through holds the address of.</summary>
-    public IEnumerable<string> ChangedByWriteTo(Expr target) =>
+    public IEnumerable<string> ChangedByWriteTo(Expr target) => target switch
+    {
+        Name { Identifier: var written } => ChangedWith(written),
+        CollectionLiteral { Items: var names } => names.SelectMany(ChangedByWriteTo),
+        _ => ChangedThrough(target),
+    };
+
+    /// <summary>
+    /// What else a value given to a variable changes: the references to a part of what it holds - and, for a reference that is a name for
+    /// what a pointer points at, any variable whose address was handed out.
+    /// </summary>
+    private IEnumerable<string> ChangedWith(string written) =>
+        References.Places.Count == 0 ? [] : References.PlacesChangedWith(written, Variables.Contains(written))
+            .Concat(References.Places.ContainsKey(written) ? Variables.Where(variable => variable != written) : []);
+
+    private IEnumerable<string> ChangedThrough(Expr target) =>
         Kept.Concat(Variables.Where(variable => Through(target) is { } pointer && Points(pointer, variable))).Distinct(StringComparer.Ordinal);
+
+    /// <summary>Everything a call or a write among some statements can change through an address.</summary>
+    public IReadOnlySet<string> ChangedAmong(IEnumerable<Stmt> statements)
+    {
+        var changed = new HashSet<string>(StringComparer.Ordinal);
+        if (Variables.Count == 0 && References == References.None) return changed;
+
+        foreach (var statement in statements)
+        {
+            if (statement is Assign { Target: var written }) Write(written);
+            if (statement is OpaqueStmt) changed.UnionWith(Variables);
+
+            foreach (var part in IrWalk.Expressions(statement).SelectMany(IrWalk.Within))
+            {
+                if (part is AssignValue { Target: var given }) Write(given);
+                if (part is Call call) changed.UnionWith(ChangedByCall(call));
+            }
+        }
+
+        return changed;
+
+        void Write(Expr target)
+        {
+            changed.UnionWith(ChangedByWriteTo(target));
+            if (target is Name { Identifier: var name }) changed.UnionWith(References.Sharing(name));
+        }
+    }
 
     private static IEnumerable<Call> CollectionsOfCalls(Expr expression) => IrWalk.Within(expression).OfType<Call>();
 
@@ -108,7 +161,7 @@ public sealed class HandedAddresses
     private static Expr Unwrapped(Expr expression) => expression switch
     {
         Cast cast => Unwrapped(cast.Value),
-        AssignValue { Value: Opaque { What: "set by the call" } } handed => Unwrapped(handed.Target),
+        AssignValue { Value: Opaque { What: Opaque.SetByTheCall } } handed => Unwrapped(handed.Target),
         _ => expression,
     };
 

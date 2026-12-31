@@ -1,14 +1,14 @@
 namespace FixFinder.Core.Analysis.Ir;
 
-public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust, Php }
+public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust, Php, Bash }
 
 public static class SourceLanguages
 {
     /// <summary>
     /// Whether giving a name a value in a function makes it a variable of the function's own, as in Python, PowerShell and PHP,
-    /// where no variable is declared first.
+    /// where no variable is declared first. Bash's reader says of each function which names are the script's: every one not made with local.
     /// </summary>
-    public static bool AssigningDeclares(this SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.PowerShell or SourceLanguage.Php;
+    public static bool AssigningDeclares(this SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Bash;
 }
 
 /// <summary>A type as the source declared it, or as far as it could be worked out.</summary>
@@ -99,6 +99,18 @@ public sealed record IrFunction(
     /// <summary>Variables whose address this function takes, which any call it hands the pointer to can change.</summary>
     public IReadOnlyList<string> AddressTaken { get; init; } = [];
 
+    /// <summary>What a C macro the function uses gives a value without being given it: count, for #define RESET() (count = 0).</summary>
+    public IReadOnlyList<string> SetUnseen { get; init; } = [];
+
+    /// <summary>What code the function has and the reader did not follow reads: a macro's text, another way through an #if.</summary>
+    public IReadOnlyList<string> ReadUnseen { get; init; } = [];
+
+    /// <summary>
+    /// Code that runs as the function ends only if the line it is written on was reached: a call Go defers inside an if. It is read as
+    /// run on every way out, so what is seen there of one that never reached the line is not so.
+    /// </summary>
+    public IReadOnlyList<SourceSpan> RunsOnlyIfReached { get; init; } = [];
+
     /// <summary>
     /// Exceptions a test framework expects the whole function to raise - JUnit 4's
     /// @Test(expected = IndexOutOfBoundsException.class) - so that raising one is the test passing.
@@ -144,7 +156,11 @@ public sealed record ModuleImport(string Local, string Specifier, string? Key)
     public const string WholeModule = "";
 }
 
-public sealed record IrClass(SourceSpan Span, string Name, IReadOnlyList<string> Bases, IReadOnlyList<IrField> Fields, IReadOnlyList<IrFunction> Methods);
+public sealed record IrClass(SourceSpan Span, string Name, IReadOnlyList<string> Bases, IReadOnlyList<IrField> Fields, IReadOnlyList<IrFunction> Methods)
+{
+    /// <summary>For an enum of Java's or PHP's, the names of its cases in the order they are written; empty for any other class.</summary>
+    public IReadOnlyList<string> Cases { get; init; } = [];
+}
 
 /// <summary>A whole program in one form for every language: its classes, its functions, and what could not be read.</summary>
 public sealed record IrProgram(
@@ -165,6 +181,9 @@ public sealed record IrProgram(
     /// taken for the one the call runs. Null for a program read whole, which holds every method a call could run.
     /// </summary>
     public Func<string, bool>? MayRunAMethodNotHeld { get; init; }
+
+    /// <summary>For a part of a file read in parts, the cases of the enums the file declares outside the part, by the enum's name.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>>? EnumsElsewhere { get; init; }
 
     /// <summary>
     /// For a part of a file read in parts, the first and last of the file's lines it holds: what a check counts over the

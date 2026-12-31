@@ -24,10 +24,13 @@ public sealed partial class SymbolicExecutor
     private readonly IReadOnlySet<string> _locals;
     private readonly IReadOnlySet<string> _volatile;
 
+    /// <summary>The function's C++ or C# references. Two names of one variable are not followed; a name for a part of something is, until that part is written to.</summary>
+    private readonly References _references;
+
     /// <summary>The variables whose address a C or C++ function hands out, and what can change them.</summary>
     public HandedAddresses Addresses { get; init; } = HandedAddresses.None;
     private readonly IReadOnlyDictionary<string, IrType> _declared;
-    private readonly Dictionary<Expr, CountedLoop> _counted;
+    private Dictionary<Expr, CountedLoop>? _counted;
     private readonly HashSet<string> _numeric;
     private readonly SymbolTable _symbols = new();
     private readonly ConstraintSolver _solver = new() { MostBranches = 60, MostPivots = 300 };
@@ -45,9 +48,9 @@ public sealed partial class SymbolicExecutor
         _graph = graph;
         _language = language;
         _locals = locals;
-        _volatile = volatileNames;
+        _references = References.Of(graph.Function, language);
+        _volatile = _references.Shared.Any() ? volatileNames.Concat(_references.Shared).ToHashSet(StringComparer.Ordinal) : volatileNames;
         _declared = declared;
-        _counted = LoopBounds.Counted(graph.Function);
         _numeric = NumericNames(graph.Function);
     }
 
@@ -56,6 +59,9 @@ public sealed partial class SymbolicExecutor
     /// the program writes is not java.util.Stack.
     /// </summary>
     public IReadOnlySet<string> OwnTypes { get; init; } = new HashSet<string>();
+
+    /// <summary>The cases of each of the program's enums whose values are always one of them, by the enum's name.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> EnumCases { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
 
     /// <summary>
     /// Variables the function does arithmetic with - subtracts, multiplies, divides, negates, counts a range to, indexes
@@ -193,6 +199,9 @@ public sealed partial class SymbolicExecutor
 
         /// <summary>Whether what a variable holds is of each type a test on the path asked of it, by the type as the program writes it.</summary>
         public ImmutableDictionary<(string Variable, string Type), LinearTerm> OfTypes = ImmutableDictionary<(string Variable, string Type), LinearTerm>.Empty;
+
+        /// <summary>The answers the path took to questions that are not followed, by what each asks.</summary>
+        public ImmutableDictionary<string, KeptAnswer> Answers = ImmutableDictionary.Create<string, KeptAnswer>(StringComparer.Ordinal);
 
         /// <summary>The tests of Rust's the path went one way at without following them, each by what it asks, and what the first was asked of.</summary>
         public ImmutableDictionary<string, LinearTerm> Asked = ImmutableDictionary<string, LinearTerm>.Empty;
@@ -570,6 +579,18 @@ public sealed partial class SymbolicExecutor
             }
         }
 
+        if (head.IsGotoTarget)
+        {
+            var arrivals = path.Visits.GetValueOrDefault(target) + 1;
+            if (arrivals > Unrolls)
+            {
+                _report.Complete = false;
+                return false;
+            }
+
+            path.Visits = path.Visits.SetItem(target, arrivals);
+        }
+
         path.Block = target;
         path.Instruction = 0;
         return true;
@@ -598,7 +619,7 @@ public sealed partial class SymbolicExecutor
                     };
                     break;
 
-                case Branch { Condition: var condition } when _counted.TryGetValue(condition, out var loop):
+                case Branch { Condition: var condition } when (_counted ??= LoopBounds.Counted(_graph.Function, Addresses)).TryGetValue(condition, out var loop):
                     if (Read(loop.Counter, probe) is SymNumber { Term.IsConstant: true } counter && Evaluate(loop.Limit, probe) is SymNumber { Term.IsConstant: true } limit)
                         turns = Turns(counter.Term.Constant, limit.Term.Constant, loop);
                     break;
@@ -674,7 +695,7 @@ public sealed partial class SymbolicExecutor
 
         if (items is SymUnknown && name is not null) items = AsSequence(more.Items, path);
 
-        if (!IsPowerShell && !IsPhp) Dereferenced(more.Span, path, more.Items, items);
+        if (!IsPowerShell && !IsPhp && !IsBash) Dereferenced(more.Span, path, more.Items, items);
 
         var position = name is null ? 0 : path.Taken.GetValueOrDefault(name);
         var another = IsPowerShell ? HasAnother(items, position) : IsPhp ? PhpHasAnother(more, items, position, path) : items switch
@@ -768,6 +789,7 @@ public sealed partial class SymbolicExecutor
         $"|{string.Join(",", path.Limits.OrderBy(p => p.Key))}|{string.Join(",", path.Facts)}|{path.Approximated}|{path.Unfollowed.IsEmpty}" +
         $"|{string.Join(",", path.Truths.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}" +
         (path.OfTypes.IsEmpty ? "" : $"|{string.Join(",", path.OfTypes.Select(p => $"{p.Key.Variable} {p.Key.Type}={p.Value}").Order(StringComparer.Ordinal))}") +
+        (path.Answers.IsEmpty ? "" : $"|{string.Join(",", path.Answers.Select(p => $"{p.Key}={p.Value.Answer}").Order(StringComparer.Ordinal))}") +
         $"|{string.Join(",", path.Asked.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}";
 
     private static string Render(SymbolicValue value) => value switch
@@ -827,7 +849,7 @@ public sealed partial class SymbolicExecutor
             if (!Trusted(path, asked)) continue;
 
             var typed = @case.SelectMany(c => c.Term.Symbols).ToList();
-            if (typed.Count > 0 && typed.All(id => _symbols[id].Origin == SymbolOrigin.Input) && !outcome.FromInput)
+            if (typed.Count > 0 && typed.All(id => _symbols[id].Origin == SymbolOrigin.Input || _symbols[id].AtRandom) && !outcome.FromInput)
             {
                 outcome.FromInput = true;
                 outcome.Witness = Describe(result.Model!, path, @case);
@@ -889,6 +911,11 @@ public sealed partial class SymbolicExecutor
     /// </remarks>
     private Witness Describe(IReadOnlyDictionary<int, Rational> model, Path path, IEnumerable<Constraint> failing)
     {
+        var held = path.Constraints.AddRange(failing);
+
+        // A number that may be a fraction is said as a whole one where that does as well: `place` is -1, not -0.5.
+        if (model.Any(each => !_symbols[each.Key].IsWhole && !each.Value.IsInteger) && _solver.Check(held, _ => true) is { IsSatisfiable: true, Model: { } inWhole }) model = inWhole;
+
         var facts = new List<string>(path.Facts);
         var values = path.NullParameters.Select(name => new WitnessValue(name, null, WitnessKind.Nothing, Rational.Zero)).ToList();
         var relevant = failing.Concat(path.Decisions).SelectMany(c => c.Term.Symbols).ToHashSet();
@@ -908,10 +935,20 @@ public sealed partial class SymbolicExecutor
             }
         }
 
+        var answeredYes = new List<AnswerWords>();
+        var answeredNo = new List<AnswerWords>();
+        var worth = new Dictionary<string, string>(StringComparer.Ordinal);
+        var worthSeveral = new HashSet<string>(StringComparer.Ordinal);
         foreach (var id in relevant.Order())
         {
             var symbol = _symbols[id];
             var value = model.GetValueOrDefault(id, Rational.Zero);
+
+            if (symbol is { Origin: SymbolOrigin.Flag, Answers: { } words })
+            {
+                (value.Sign <= 0 ? answeredNo : answeredYes).Add(words);
+                continue;
+            }
 
             var fact = symbol.Origin switch
             {
@@ -925,6 +962,9 @@ public sealed partial class SymbolicExecutor
                 _ => null,
             };
 
+            // What a loop asked in one round it asks again in the next, of a variable that holds another value by then: `name` is nothing
+            // because of its last value, and saying what one round's was would explain nothing.
+            if (fact is not null && symbol.TypedAt is null && !worth.TryAdd($"{symbol.Describes}/{symbol.Origin}", fact) && worth[$"{symbol.Describes}/{symbol.Origin}"] != fact) worthSeveral.Add(symbol.Describes);
             if (fact is not null && !facts.Any(known => known.StartsWith(symbol.Describes + " ", StringComparison.Ordinal))) facts.Add(fact);
 
             var kind = symbol.Origin switch
@@ -947,6 +987,38 @@ public sealed partial class SymbolicExecutor
             if (symbol.Origin != SymbolOrigin.Derived && (!given || alreadyGiven)) complete = false;
         }
 
+        facts.RemoveAll(fact => worthSeveral.Any(several => fact.StartsWith(several + " ", StringComparison.Ordinal)));
+        AnswerWordsIn(facts, OnlyGivenOne(answeredYes, answeredNo), OnlyGivenOne(answeredNo, answeredYes));
+        complete &= answeredYes.All(answer => GivenAsText(answer, values, facts)) & answeredNo.All(answer => IsGivenAnotherText(answer, values));
         return new Witness(facts.Take(4).ToList(), values, complete);
     }
+
+    /// <summary>The answers that were the same each time the question was asked on the way.</summary>
+    private static List<AnswerWords> OnlyGivenOne(List<AnswerWords> answered, List<AnswerWords> theOtherWay) =>
+        answered.Where(words => !theOtherWay.Any(other => other.WhenSo == words.WhenSo)).ToList();
+
+    /// <summary>
+    /// Has a run given the very text a parameter, or what is typed, is the same as on the way that fails, in place of any text of
+    /// its length. False where the answer is about anything else, or a run cannot be given it.
+    /// </summary>
+    private static bool GivenAsText(AnswerWords answer, List<WitnessValue> values, List<string> facts)
+    {
+        if (answer.Text is not { } text || !WitnessValue.IsPlain(text) || answer.Parameter is null && answer.TypedAt is null) return false;
+
+        var known = values.Where(value => IsOf(value, answer)).ToList();
+        if (!known.All(value => value.Kind is WitnessKind.Characters or WitnessKind.Items && value.Value == text.Length)) return false;
+
+        values.RemoveAll(known.Contains);
+        values.Add(new WitnessValue(answer.Parameter, answer.Parameter is null ? answer.TypedAt : null, WitnessKind.Text, text.Length, text));
+        if (answer.TypedAt is { } line) facts.RemoveAll(fact => fact.StartsWith($"the text typed at line {line} has ", StringComparison.Ordinal));
+        return true;
+    }
+
+    /// <summary>Whether what a run is given is certainly not the text the answer says it is not: one of another length, or no text at all.</summary>
+    private static bool IsGivenAnotherText(AnswerWords answer, List<WitnessValue> values) =>
+        answer.Text is { } text && values.Find(value => IsOf(value, answer)) is { } given &&
+        (given.Kind == WitnessKind.Text ? given.Text != text : given.Kind != WitnessKind.Characters || given.Value != text.Length);
+
+    private static bool IsOf(WitnessValue value, AnswerWords answer) =>
+        answer.Parameter is { } parameter ? value.Parameter == parameter : answer.TypedAt is { } line && value.TypedAt == line;
 }

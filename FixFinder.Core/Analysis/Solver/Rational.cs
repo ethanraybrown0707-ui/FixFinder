@@ -48,6 +48,28 @@ public readonly struct Rational : IEquatable<Rational>, IComparable<Rational>
         return exponent >= 0 ? new Rational(numerator * BigInteger.Pow(2, exponent), 1) : new Rational(numerator, BigInteger.Pow(2, -exponent));
     }
 
+    /// <summary>The decimal's exact value: 1/10 for 0.1.</summary>
+    public static Rational FromDecimal(decimal value)
+    {
+        var parts = decimal.GetBits(value);
+        var whole = (new BigInteger((uint)parts[2]) << 64) + (new BigInteger((uint)parts[1]) << 32) + (uint)parts[0];
+        var places = (parts[3] >> 16) & 0xFF;
+        return new Rational(value < 0 ? -whole : whole, BigInteger.Pow(10, places));
+    }
+
+    /// <summary>The double nearest to it, which is what a sum of doubles is kept as.</summary>
+    public double ToDouble()
+    {
+        if (_numerator.IsZero) return 0;
+
+        // As many binary places as leave 60 of the answer's, two of them more than a double keeps, and whether anything is left after them.
+        var places = 60 - (int)(BigInteger.Abs(Numerator).GetBitLength() - Denominator.GetBitLength());
+        var (over, under) = places >= 0 ? (BigInteger.Abs(Numerator) << places, Denominator) : (BigInteger.Abs(Numerator), Denominator << -places);
+        var kept = BigInteger.DivRem(over, under, out var left);
+        var nearest = Math.ScaleB((double)(ulong)(left.IsZero ? kept : kept | 1), -places);
+        return Sign < 0 ? -nearest : nearest;
+    }
+
     public static Rational operator +(Rational a, Rational b) => new(a.Numerator * b.Denominator + b.Numerator * a.Denominator, a.Denominator * b.Denominator);
     public static Rational operator -(Rational a, Rational b) => new(a.Numerator * b.Denominator - b.Numerator * a.Denominator, a.Denominator * b.Denominator);
     public static Rational operator *(Rational a, Rational b) => new(a.Numerator * b.Numerator, a.Denominator * b.Denominator);
@@ -66,8 +88,6 @@ public readonly struct Rational : IEquatable<Rational>, IComparable<Rational>
     public Rational Ceiling() => -(-this).Floor();
 
     public static Rational Min(Rational a, Rational b) => a <= b ? a : b;
-
-    public double ToDouble() => (double)Numerator / (double)Denominator;
 
     public int CompareTo(Rational other) => (Numerator * other.Denominator).CompareTo(other.Numerator * Denominator);
 

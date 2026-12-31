@@ -60,6 +60,7 @@ public static partial class ProgramFiles
             ".pl" or ".pm" => Follow(path, file => PerlNeighbours(file, Path.GetDirectoryName(path)!)),
             ".dart" => Follow(path, DartNeighbours),
             ".ps1" => Follow(path, PowerShellNeighbours),
+            ".sh" or ".bash" => Follow(path, file => BashNeighbours(file, Path.GetDirectoryName(path)!)),
             ".exs" or ".ex" => Follow(path, file => ElixirNeighbours(file, Path.GetDirectoryName(path)!)),
             ".fsx" => Follow(path, FSharpScript.Loaded),
             ".ts" or ".mts" or ".cts" => Follow(path, TypeScriptNeighbours),
@@ -295,6 +296,42 @@ public static partial class ProgramFiles
 
             if (File.Exists(asFile)) yield return asFile;
             else if (File.Exists(asFolder)) yield return asFolder;
+        }
+    }
+
+    /// <summary>
+    /// source helpers.sh, or a dot for source. A path that starts with a value put in - "$(dirname "$0")/helpers.sh",
+    /// "${BASH_SOURCE%/*}/helpers.sh", "$SCRIPT_DIR/helpers.sh" - is read from the first / after it.
+    /// </summary>
+    [GeneratedRegex(@"^[ \t]*(?:source|\.)[ \t]+(?<path>(?:""(?:[^""$]|\$\([^()]*(?:\([^()]*\))?[^()]*\)|\$\{[^}]*\}|\$\w+)*""|'[^']*'|\$\{[^}]*\}|[^\s;&|""'])+)", RegexOptions.Multiline)]
+    private static partial Regex BashSource();
+
+    [GeneratedRegex(@"^(?:\$\(.*\)|\$\{[^}]*\}|\$\w+)/")]
+    private static partial Regex FolderPutIn();
+
+    /// <summary>
+    /// The files a Bash script brings in with source: named from the folder the script runs in, as Bash looks for them, or, when the
+    /// folder is worked out as the script runs, from the script's own.
+    /// </summary>
+    private static IEnumerable<string> BashNeighbours(string file, string programFolder)
+    {
+        if (TextOf(file) is not { } text) yield break;
+
+        foreach (Match brought in BashSource().Matches(text))
+        {
+            var path = brought.Groups["path"].Value.Replace("\"$", "$").Trim('"', '\'');
+            var folder = programFolder;
+            if (FolderPutIn().Match(path) is { Success: true } putIn)
+            {
+                path = path[putIn.Length..];
+                folder = Path.GetDirectoryName(file)!;
+            }
+
+            path = path.Replace("\"", "", StringComparison.Ordinal);
+            if (path.Contains('$') || path.IndexOfAny(Path.GetInvalidPathChars()) >= 0) continue;
+
+            var named = Path.Combine(folder, Execution.BashPrograms.WindowsPath(path)!);
+            if (Execution.BashPrograms.IsBash(named) && File.Exists(named)) yield return Path.GetFullPath(named);
         }
     }
 

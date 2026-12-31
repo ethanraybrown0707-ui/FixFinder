@@ -3,10 +3,10 @@ using FixFinder.Core.Analysis.Ir;
 namespace FixFinder.Core.Analysis.Abstract;
 
 /// <summary>
-/// The C++ references a function declares, and what each is another name for. After int&amp; alias = rows, alias and rows
-/// are one variable: a value written to either is the value of both, and what is learned of one is true of the other.
-/// A reference bound one way or another - int&amp; larger = a &gt; b ? a : b - may be either, so a write to it leaves
-/// neither known, and a write to either leaves it unknown.
+/// The references a C++ or C# function declares, and what each is another name for. After int&amp; alias = rows - in C#, ref int
+/// alias = ref rows - alias and rows are one variable: a value written to either is the value of both, and what is learned of one
+/// is true of the other. A reference bound one way or another - int&amp; larger = a &gt; b ? a : b, or a C# one bound again - may
+/// be either, so a write to it leaves neither known, and a write to either leaves it unknown.
 /// </summary>
 /// <remarks>
 /// A reference that may be another name for a variable other code can reach - an int&amp; parameter, which is the
@@ -19,15 +19,46 @@ public sealed class References
     private readonly Dictionary<string, HashSet<string>> _same;
     private readonly Dictionary<string, HashSet<string>> _maybe;
 
-    private References(Dictionary<string, HashSet<string>> same, Dictionary<string, HashSet<string>> maybe, IReadOnlySet<string> outside)
+    private References(Dictionary<string, HashSet<string>> same, Dictionary<string, HashSet<string>> maybe, IReadOnlySet<string> outside, Dictionary<string, Expr> places)
     {
+        Places = places;
         _same = same;
         _maybe = maybe;
         Outside = outside;
     }
 
     /// <summary>For a function that declares no reference, or a language that has none.</summary>
-    public static References None { get; } = new([], [], NoNames);
+    public static References None { get; } = new([], [], NoNames, []);
+
+    /// <summary>
+    /// The references that are names for a part of something and no variable of their own: an item in int&amp; first = marks[0] and in
+    /// for (int&amp; mark : marks), a field in int&amp; width = box.width, what a pointer points at in int&amp; number = *place. Each is
+    /// given with what it names: writing to it writes there, and writing there changes it.
+    /// </summary>
+    public IReadOnlyDictionary<string, Expr> Places { get; }
+
+    /// <summary>Every name that shares its variable with another, or may.</summary>
+    public IEnumerable<string> Shared => _same.Keys.Concat(_maybe.Keys);
+
+    /// <summary>
+    /// The places a value given to a variable may change: those in what the variable holds. A variable whose address was handed out, and
+    /// one that is a place's name itself, may be any of them.
+    /// </summary>
+    public IEnumerable<string> PlacesChangedWith(string written, bool mayBePointedAt) =>
+        Places.Where(place => place.Key != written && (mayBePointedAt || Places.ContainsKey(written) || Holder(place.Value) is not { } holder || holder == written))
+            .Select(place => place.Key);
+
+    /// <summary>The variable that holds a place: marks for marks[0], this-&gt;marks[0] and marks.front(); null when it cannot be told.</summary>
+    private static string? Holder(Expr place) => place switch
+    {
+        Name { Identifier: not "this" and var name } => name,
+        Member { Target: Name { Identifier: "this" }, MemberName: var field } => field,
+        Member { Target: var target } => Holder(target),
+        ElementAccess { Target: var target } => Holder(target),
+        Call { Callee: Member { Target: var target } } => Holder(target),
+        Cast { Value: var value } => Holder(value),
+        _ => null,
+    };
 
     /// <summary>The names that may stand for a variable other code can reach, which any call may change.</summary>
     public IReadOnlySet<string> Outside { get; }
@@ -43,9 +74,9 @@ public sealed class References
 
     public static References Of(IrFunction function, SourceLanguage language)
     {
-        if (language != SourceLanguage.Cpp) return None;
+        if (language is not (SourceLanguage.Cpp or SourceLanguage.CSharp)) return None;
 
-        var parameters = function.Parameters.Where(parameter => parameter.ByReference).Select(parameter => parameter.Name).ToList();
+        var parameters = language == SourceLanguage.Cpp ? function.Parameters.Where(parameter => parameter.ByReference).Select(parameter => parameter.Name).ToList() : [];
         var declares = IrWalk.Statements(function.Body).OfType<Declare>().ToList();
         var types = function.Parameters.Select(parameter => (parameter.Name, parameter.Type)).Concat(declares.Select(declare => (Name: declare.Variable, declare.Type)))
             .GroupBy(typed => typed.Name, StringComparer.Ordinal)
@@ -55,15 +86,19 @@ public sealed class References
         bool Converted(Declare reference, string target) =>
             types.TryGetValue(target, out var targetType) && IsNumber(reference.Type) && IsNumber(targetType) && reference.Type.Name != targetType.Name;
 
-        var bound = declares
-            .Where(declare => declare is { Lifetime: Lifetime.Borrowed, Initial: not null })
+        var borrowed = declares.Where(declare => declare is { Lifetime: Lifetime.Borrowed, Initial: not null }).ToList();
+        var boundAgain = borrowed.GroupBy(declare => declare.Variable, StringComparer.Ordinal).Where(bindings => bindings.Count() > 1).Select(bindings => bindings.Key)
+            .ToHashSet(StringComparer.Ordinal);
+        var bound = borrowed
             .Select(declare => (
                 Reference: declare.Variable,
                 Certain: Certainly(declare.Initial!) is { } target && !Converted(declare, target) ? target : null,
                 Possibly: Possibly(declare.Initial!)))
             .Where(binding => binding.Certain is not null || binding.Possibly.Count > 0)
+            .Select(binding => binding is { Certain: { } once } && boundAgain.Contains(binding.Reference) ? binding with { Certain = null, Possibly = [once] } : binding)
             .ToList();
-        if (bound.Count == 0 && parameters.Count == 0) return None;
+        var places = PlacesOf(function, borrowed);
+        if (bound.Count == 0 && parameters.Count == 0 && places.Count == 0) return None;
 
         // Names bound to each other, one variable for each group: int& a = x; int& b = a makes a, b and x one.
         var group = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -110,12 +145,39 @@ public sealed class References
             .Concat(reached.SelectMany(name => maybe.TryGetValue(name, out var others) ? others : []))
             .ToHashSet(StringComparer.Ordinal);
 
-        return new References(same, maybe, outside);
+        return new References(same, maybe, outside, places);
     }
+
+    /// <summary>The references bound to a part of something, and those a loop gives each item's place in turn.</summary>
+    private static Dictionary<string, Expr> PlacesOf(IrFunction function, List<Declare> borrowed)
+    {
+        var places = new Dictionary<string, Expr>(StringComparer.Ordinal);
+        foreach (var reference in borrowed)
+            if (Certainly(reference.Initial!) is null && Possibly(reference.Initial!).Count == 0 && PlaceIn(reference.Initial!) is { } place)
+                places[reference.Variable] = place;
+
+        foreach (var loop in IrWalk.Statements(function.Body).OfType<ForEach>().Where(loop => loop.ByReference))
+            foreach (var item in IrWalk.Bound(loop.Target))
+                places[item] = new ElementAccess(loop.Items.Span, loop.Items, Opaque.Of(loop.Items.Span, "an item"));
+
+        return places;
+    }
+
+    /// <summary>The place a reference is bound to, when it is one. A const reference to 5, or to a + b, has a value of its own.</summary>
+    private static Expr? PlaceIn(Expr initial) => initial switch
+    {
+        ElementAccess or Member or Call => initial,
+        Cast { Value: var value } => PlaceIn(value),
+
+        // auto &[left, right] = both: each is a name for a part of what is taken apart.
+        Opaque { What: "part of a value", Parts: [var whole] } => new ElementAccess(initial.Span, whole, initial),
+        Opaque => initial,
+        _ => null,
+    };
 
     /// <summary>A number type as the C reader names it, which a const reference to another number type is not bound to.</summary>
     private static bool IsNumber(IrType type) =>
-        type.Arguments.Count == 0 && type.Name is "int" or "uint" or "long" or "ulong" or "short" or "ushort" or "sbyte" or "byte" or "double" or "bool";
+        type.Arguments.Count == 0 && type.Name is "int" or "uint" or "long" or "ulong" or "short" or "ushort" or "sbyte" or "byte" or "double" or "float" or "bool";
 
     /// <summary>The variable a reference is certainly bound to: rows for int&amp; r = rows, count for this-&gt;count.</summary>
     private static string? Certainly(Expr initial) => initial switch

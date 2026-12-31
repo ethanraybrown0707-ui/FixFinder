@@ -107,7 +107,7 @@ public static class PerformanceChecks
             if (changed.Contains(search.Collection.Identifier)) continue;
 
             var what = evidence.Of(search.Collection.Identifier);
-            if (what.Lookup == Lookup.Direct) continue;
+            if (what.Lookup == Lookup.Direct || evidence.IsATextWrittenHere(search.Collection.Identifier)) continue;
 
             findings.Add(new AnalysisFinding(
                 RepeatedSearchRule,

@@ -10,6 +10,12 @@ public sealed record Evaluate(SourceSpan Span, Expr Value) : Stmt(Span)
     /// <see cref="Frontends.NeverReturning"/> once the whole program is read.
     /// </summary>
     public bool NeverReturns { get; init; }
+
+    /// <summary>
+    /// For a call that may not come back, what is not known any more where it does: what the if around it asked about. Set by
+    /// <see cref="Frontends.MayNotComeBack"/>.
+    /// </summary>
+    public IReadOnlyList<string> ForgetsIfItComesBack { get; init; } = [];
 }
 
 public sealed record Assign(SourceSpan Span, Expr Target, Expr Value, BinaryOperator? Compound = null) : Stmt(Span)
@@ -66,9 +72,23 @@ public sealed record While(SourceSpan Span, Expr Condition, IReadOnlyList<Stmt> 
 public sealed record For(SourceSpan Span, IReadOnlyList<Stmt> Setup, Expr? Condition, IReadOnlyList<Stmt> Step, IReadOnlyList<Stmt> Body)
     : Stmt(Span);
 
-public sealed record ForEach(SourceSpan Span, Expr Target, Expr Items, IReadOnlyList<Stmt> Body, IReadOnlyList<Stmt> Else) : Stmt(Span);
+public sealed record ForEach(SourceSpan Span, Expr Target, Expr Items, IReadOnlyList<Stmt> Body, IReadOnlyList<Stmt> Else) : Stmt(Span)
+{
+    /// <summary>
+    /// Whether the loop's variable is another name for the item, not a copy of it - C++'s <c>for (auto &amp;mark : marks)</c> and C#'s
+    /// <c>foreach (ref int mark in marks)</c> - so that a value given to it is given to the item.
+    /// </summary>
+    public bool ByReference { get; init; }
+}
 
-public sealed record Return(SourceSpan Span, Expr? Value) : Stmt(Span);
+public sealed record Return(SourceSpan Span, Expr? Value) : Stmt(Span)
+{
+    /// <summary>For a goto, the label it goes on from: it leaves the steps around it, as a return does, but not the function.</summary>
+    public string? GoesTo { get; init; }
+
+    /// <summary>Where C's goto *place goes, which any of the function's labels may be.</summary>
+    public const string AnyLabel = "*";
+}
 
 public sealed record Break(SourceSpan Span, string? Label = null) : Stmt(Span);
 
@@ -117,4 +137,11 @@ public sealed record Using(SourceSpan Span, Expr Resource, Expr? Variable, IRead
 }
 
 /// <summary>A statement the front end could not represent; the names it may change are forgotten.</summary>
-public sealed record OpaqueStmt(SourceSpan Span, string What, IReadOnlyList<string> MayAssign, IReadOnlyList<Expr> Parts) : Stmt(Span);
+public sealed record OpaqueStmt(SourceSpan Span, string What, IReadOnlyList<string> MayAssign, IReadOnlyList<Expr> Parts) : Stmt(Span)
+{
+    /// <summary>
+    /// For a place a goto goes on from, its label. Read in the order it is written, any name may have changed by there; following the jumps
+    /// themselves, each one says what it brings.
+    /// </summary>
+    public string? Label { get; init; }
+}

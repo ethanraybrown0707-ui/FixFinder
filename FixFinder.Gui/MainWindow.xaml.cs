@@ -318,7 +318,8 @@ public partial class MainWindow : Window
             {
                 var startedAt = DateTime.UtcNow;
                 var report = await CheckOneAsync(row.Program.Entry, depth, cancellation);
-                row.Finished(report?.Findings ?? []);
+                if (report is null) row.CouldNotCheck();
+                else row.Finished(report.Findings);
 
                 // A program analysed as part of a folder was still analysed, so it counts: the next look at that file on its
                 // own has something to be compared with, and its page has its report.
@@ -345,16 +346,20 @@ public partial class MainWindow : Window
         var withProblems = _programs.Count(r => r.State == ProgramState.HasProblems);
         var problems = _programs.Where(r => r.Findings is not null).Sum(r => r.Findings!.Count(f => f.Severity != Severity.Suggestion));
 
+        var notChecked = _programs.Count(r => r.State == ProgramState.CouldNotCheck);
+
         FolderProgressText.Text = (problems == 0
-            ? $"Nothing wrong found in {Many(_programs.Count, "program")}."
-            : $"{Many(problems, "problem")} in {Many(withProblems, "file")}.") + " Click a program to open its report.";
+            ? $"Nothing wrong found in {Many(_programs.Count - notChecked, "program")}."
+            : $"{Many(problems, "problem")} in {Many(withProblems, "file")}.") +
+            (notChecked == 0 ? "" : $" {Many(notChecked, "program")} could not be checked here.") + " Click a program to open its report.";
     }
 
     /// <summary>Analyses one program of a folder as far as <paramref name="depth"/> says, away from the window, and gives back what it found.</summary>
     private async Task<CheckReport?> CheckOneAsync(string file, CheckDepth depth, CancellationToken cancellation)
     {
-        // A quick analysis builds and runs nothing, so the libraries it would need are left as they are.
-        var quick = depth == CheckDepth.Quick;
+        // A quick analysis builds and runs nothing, so the libraries it would need are left as they are; nor is a folder's shell script run.
+        var notRun = ProjectScan.IsReadAndNotRun(file);
+        var quick = depth == CheckDepth.Quick || notRun;
         var libraries = quick ? null : await LibrariesForFolderProgramAsync(file, cancellation);
 
         var planned = TargetFactory.FromFile(file);
@@ -363,8 +368,8 @@ public partial class MainWindow : Window
 
         var checker = new ProgramChecker(_http, _sources)
         {
-            Language = CodeLanguage.Of(file) ?? CodeLanguage.Any, Cache = _analysisCache, NotesFirst = libraries is null ? [] : [libraries],
-            Limits = CheckLimits.For(depth), LargeFiles = _preferences.LargeFiles,
+            Language = CodeLanguage.Of(file) ?? CodeLanguage.Any, Cache = _analysisCache, NotesFirst = notRun && depth != CheckDepth.Quick ? [ProjectScan.WhyReadAndNotRun] : libraries is null ? [] : [libraries],
+            Limits = CheckLimits.For(depth), LargeFiles = _preferences.LargeFiles, ReadByItsLanguage = notRun && depth != CheckDepth.Quick,
         };
 
         return await Task.Run(() => quick ? checker.CheckCodeAsync(launch, cancellation) : checker.CheckAsync(launch, cancellation), cancellation);

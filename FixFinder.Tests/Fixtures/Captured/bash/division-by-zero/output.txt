@@ -1,0 +1,2 @@
+out| average: 
+err| main.sh: line 3: total / count : division by 0 (error token is "count ")

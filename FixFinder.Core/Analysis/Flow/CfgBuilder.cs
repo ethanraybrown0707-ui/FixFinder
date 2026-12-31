@@ -28,12 +28,15 @@ public static class CfgBuilder
         private int _temporaries;
         private string? _labelForNextLoop;
         private bool _testingCases;
+        private readonly Dictionary<string, BasicBlock> _labels = new(StringComparer.Ordinal);
+        private Dictionary<string, int>? _cleanupsAround;
 
         public ControlFlowGraph Run()
         {
             _current = NewBlock();
             Lower(function.Body);
             if (_current is not null) Seal(new Leave(EndOf(function), null));
+            JoinTheJumps();
 
             var normalExit = NewBlock();
             normalExit.Terminator = new Finish(function.Span);
@@ -82,6 +85,7 @@ public static class CfgBuilder
                 case Evaluate evaluate:
                     Emit(new EvaluateInstruction(evaluate.Span, evaluate.Value));
                     if (evaluate.NeverReturns) Seal(new Raise(evaluate.Span, null));
+                    else if (evaluate.ForgetsIfItComesBack is { Count: > 0 } forgotten) Emit(new ForgetInstruction(evaluate.Span, forgotten, []) { ChangesNothing = true });
                     break;
 
                 case Assign assign:
@@ -92,6 +96,16 @@ public static class CfgBuilder
                 case Declare declare:
                     Emit(new DeclareInstruction(declare.Span, declare.Variable, declare.Type) { Lifetime = declare.Lifetime });
                     if (declare.Initial is { } initial) Emit(new AssignInstruction(declare.Span, new Name(declare.Span, declare.Variable), initial));
+                    break;
+
+                case OpaqueStmt { Label: { } label }:
+                    var arriving = PlaceOf(label);
+                    JumpTo(arriving, statement.Span);
+
+                    // A finally block is lowered once for each way out of it: a goto goes to the first.
+                    _current = arriving.IsGotoTarget ? NewBlock() : arriving;
+                    arriving.ExceptionTargets = _handlers.Count > 0 ? _handlers[^1] : [];
+                    arriving.IsGotoTarget = true;
                     break;
 
                 case OpaqueStmt opaque:
@@ -116,6 +130,13 @@ public static class CfgBuilder
 
                 case Switch choice:
                     LowerSwitch(choice);
+                    break;
+
+                case Return { GoesTo: { } wanted } jump:
+                    _cleanupsAround ??= CleanupsAroundLabels();
+                    var staysIn = _regions.OfType<CleanupRegion>().Take(_cleanupsAround.GetValueOrDefault(wanted)).LastOrDefault();
+                    RunCleanups(region => ReferenceEquals(region, staysIn), jump.Span);
+                    JumpTo(PlaceOf(wanted), jump.Span);
                     break;
 
                 case Return leave:
@@ -190,6 +211,56 @@ public static class CfgBuilder
                 default:
                     throw new NotSupportedException($"No lowering for {statement.GetType().Name}");
             }
+        }
+
+        private BasicBlock PlaceOf(string label)
+        {
+            if (!_labels.TryGetValue(label, out var place)) _labels[label] = place = NewBlock();
+            return place;
+        }
+
+        /// <summary>
+        /// How many finally blocks, and resources let go of at the end of a block, are round each label: a goto runs those it leaves on the way there.
+        /// </summary>
+        private Dictionary<string, int> CleanupsAroundLabels()
+        {
+            var around = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            void Look(IReadOnlyList<Stmt> statements, int cleanups)
+            {
+                foreach (var statement in statements)
+                {
+                    if (statement is OpaqueStmt { Label: { } label }) around.TryAdd(label, cleanups);
+                    foreach (var inside in IrWalk.Blocks(statement))
+                    {
+                        var isGuarded = statement is Using || statement is Try { Finally.Count: > 0 } attempt && !ReferenceEquals(inside, attempt.Finally);
+                        Look(inside, isGuarded ? cleanups + 1 : cleanups);
+                    }
+                }
+            }
+
+            Look(function.Body, 0);
+            return around;
+        }
+
+        /// <summary>
+        /// Once every label is placed: goto *place may go to any of them, and one whose label was not read ends the way it is on.
+        /// </summary>
+        private void JoinTheJumps()
+        {
+            var placed = _labels.Values.Where(place => place.IsGotoTarget).ToList();
+            if (_labels.TryGetValue(Return.AnyLabel, out var anywhere))
+            {
+                foreach (var place in placed)
+                {
+                    var next = NewBlock();
+                    anywhere.Terminator = new Branch(function.Span, Opaque.Of(function.Span, "where a goto goes"), place.Id, next.Id);
+                    anywhere = next;
+                }
+                anywhere.Terminator = new Leave(EndOf(function), null);
+            }
+
+            foreach (var place in _labels.Values.Where(place => place.Terminator is null)) place.Terminator = new Leave(EndOf(function), null);
         }
 
         private void LowerIf(If branch)
@@ -299,7 +370,9 @@ public static class CfgBuilder
 
             _current = head;
             var namesOf = loop.Items is Opaque { What: IrText.ObjectsNames, Parts: [Name or Member] and [var walked] } ? walked : null;
-            Seal(new Branch(loop.Span, new MoreItems(loop.Span, items) { NamesOf = namesOf }, body.Id, (otherwise ?? after).Id));
+            var isKept = items is Name { Identifier: var walkedName } && !IrWalk.Bound(loop.Target).Contains(walkedName) &&
+                         !IrWalk.Statements(loop.Body).SelectMany(IrWalk.GivenBy).Contains(walkedName);
+            Seal(new Branch(loop.Span, new MoreItems(loop.Span, items) { NamesOf = namesOf, IsKeptAsItWas = isKept }, body.Id, (otherwise ?? after).Id));
 
             _current = body;
             Emit(new AssignInstruction(loop.Span, loop.Target, new NextItem(loop.Span, items)));

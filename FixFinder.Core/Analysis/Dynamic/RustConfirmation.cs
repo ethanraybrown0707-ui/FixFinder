@@ -225,15 +225,15 @@ public static class RustConfirmation
     /// <summary>A value of a type: the witness's, or where it leaves the parameter free the plainest one; null when it cannot be written.</summary>
     private static string? Written(RustType type, WitnessValue? given, IReadOnlyList<string> openTypes)
     {
-        var count = given is { Kind: WitnessKind.Items or WitnessKind.Characters } counted
+        var count = given is { Kind: WitnessKind.Items or WitnessKind.Characters or WitnessKind.Text } counted
             ? counted.Value.IsInteger && counted.Value >= 0 && counted.Value <= LongestList ? (int)counted.Value.Numerator : -1
             : 0;
         if (count < 0) return null;
 
         switch (type)
         {
-            case { Name: "&", Arguments: [{ Name: "str" }] } when IsLeftOr(given, WitnessKind.Characters):
-                return $"\"{new string('a', count)}\"";
+            case { Name: "&", Arguments: [{ Name: "str" }] } when IsLeftOr(given, WitnessKind.Characters, WitnessKind.Text):
+                return $"\"{given?.TextOf('a', count)}\"";
 
             case { Name: "&", Arguments: [{ Name: "slice", Arguments: [var item] }] } when IsLeftOr(given, WitnessKind.Items):
                 return Listed(item, count, openTypes) is { } items ? (type.Mutable ? "&mut " : "&") + items : null;
@@ -241,8 +241,8 @@ public static class RustConfirmation
             case { Name: "&", Arguments: [var referred] }:
                 return Written(referred, given, openTypes) is { } value ? (type.Mutable ? "&mut " : "&") + value : null;
 
-            case { Name: "String" } when IsLeftOr(given, WitnessKind.Characters):
-                return $"String::from(\"{new string('a', count)}\")";
+            case { Name: "String" } when IsLeftOr(given, WitnessKind.Characters, WitnessKind.Text):
+                return $"String::from(\"{given?.TextOf('a', count)}\")";
 
             case { Name: "Vec", Arguments: [var item] } when IsLeftOr(given, WitnessKind.Items):
                 return Listed(item, count, openTypes) is { } held ? "vec!" + held : null;

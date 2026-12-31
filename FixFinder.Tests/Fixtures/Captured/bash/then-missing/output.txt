@@ -1,0 +1,2 @@
+err| main.sh: line 4: syntax error near unexpected token `fi'
+err| main.sh: line 4: `fi'

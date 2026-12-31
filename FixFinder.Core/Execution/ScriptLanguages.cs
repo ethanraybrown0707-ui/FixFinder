@@ -31,6 +31,10 @@ namespace FixFinder.Core.Execution;
 /// TypeScript is checked by Node.js itself, through FixFinder's small check: Node strips the types, saying where it cannot,
 /// and compiles what is left as a module, running none of it.
 /// </para>
+/// <para>
+/// bash -n reads a script and runs none of it: it says nothing for one that reads, and its first syntax error for one that does
+/// not. What a line does with its values - a division by zero, a command that is not there - it leaves to the run.
+/// </para>
 /// The check runs in the file's own folder and is given the file's name, so what it says names the file as it is there.
 /// </remarks>
 public static class ScriptLanguages
@@ -82,7 +86,10 @@ public static class ScriptLanguages
         CheckScript = TypeScriptCheck.Script,
     };
 
-    public static IReadOnlyList<ScriptLanguage> All { get; } = [Ruby, Php, Perl, Lua, Dart, PowerShell, Elixir, FSharp, TypeScript];
+    /// <summary>Bash, checked by bash -n, which reads the script and runs none of it.</summary>
+    public static ScriptLanguage Bash { get; } = new("Bash", "bash", [".sh", ".bash"], "bash", "-n", "bash", "--version");
+
+    public static IReadOnlyList<ScriptLanguage> All { get; } = [Ruby, Php, Perl, Lua, Dart, PowerShell, Bash, Elixir, FSharp, TypeScript];
 
     public static ScriptLanguage? Of(string file)
     {
@@ -108,14 +115,14 @@ public static class ScriptLanguages
     public static TargetSpec CheckOf(ScriptLanguage language, string file, TimeSpan timeout, string checker) => new()
     {
         ExecutablePath = checker,
-        Arguments = $"{language.CheckArguments} \"{Path.GetFileName(file)}\"",
+        Arguments = $"{(language == Bash ? BashPrograms.CheckArguments(file) : language.CheckArguments)} \"{Path.GetFileName(file)}\"",
         WorkingDirectory = Path.GetDirectoryName(Path.GetFullPath(file))!,
         Timeout = timeout,
     };
 
     /// <summary>
     /// Writes the script of Axiom's a language is checked through, where its checker reads it, and says null - or, when it could
-    /// not be written, why, in the error's own words. Ruby, PHP, Perl, Lua, Dart and F# are checked by their own programs alone,
+    /// not be written, why, in the error's own words. Ruby, PHP, Perl, Lua, Dart, Bash and F# are checked by their own programs alone,
     /// with nothing to write.
     /// </summary>
     public static string? WhyCheckScriptNotWritten(ScriptLanguage language) =>

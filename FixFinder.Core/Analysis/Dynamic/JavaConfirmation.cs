@@ -235,7 +235,7 @@ public static partial class JavaConfirmation
             (WitnessKind.WholeNumber or WitnessKind.Number, "Integer") when whole is not null => ($"Integer.valueOf({whole})", "Integer"),
             (WitnessKind.WholeNumber or WitnessKind.Number, "double" or "float") => (value.Value.ToDouble().ToString("R", CultureInfo.InvariantCulture) + (type.Name == "float" ? "f" : ""), type.Name),
             (WitnessKind.Truth, "boolean") => (value.Value.IsZero ? "false" : "true", "boolean"),
-            (WitnessKind.Characters, "String") when count >= 0 => ("\"" + new string('a', count) + "\"", "String"),
+            (WitnessKind.Characters or WitnessKind.Text, "String") when count >= 0 => ($"\"{value.TextOf('a', count)}\"", "String"),
             (WitnessKind.Items, "array") when count == 0 && type.Arguments is [{ Name: var item }] && ArrayItem(item) is not null =>
                 ($"new {item}[0]", $"{item}[]"),
             (WitnessKind.Items, "array") when count > 0 && type.Arguments is [{ Name: var item }] && ArrayItem(item) is { } zero =>

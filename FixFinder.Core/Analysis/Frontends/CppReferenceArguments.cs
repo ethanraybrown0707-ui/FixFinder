@@ -87,11 +87,17 @@ internal static class CppReferenceArguments
         };
     }
 
+    /// <summary>Whether a function is the library's, and known to change nothing it is given by name.</summary>
+    public static bool LeavesAlone(string called) => LeaveAlone.Contains(called);
+
     private static bool HasCalls(IrFunction function) =>
         IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).Any(expression => expression is Call { Arguments.Count: > 0 });
 
     private static Call Marked(Call call, ILookup<string, IrFunction> own, IReadOnlySet<string> arrays)
     {
+        // What a macro sets is read from its text, or - for one whose text is not there - taken to be all it is given.
+        if (call.IsAMacro) return call;
+
         List<Argument>? marked = null;
         for (var position = 0; position < call.Arguments.Count; position++)
         {
@@ -100,18 +106,21 @@ internal static class CppReferenceArguments
             {
                 marked ??= [.. call.Arguments];
                 var value = argument.Value;
-                marked[position] = argument with { Value = new AssignValue(value.Span, value, Opaque.Of(value.Span, "set by the call", value)) };
+                marked[position] = argument with { Value = SetByTheCall(value) };
             }
         }
 
         return marked is null ? call : call with { Arguments = marked };
     }
 
+    /// <summary>A variable, or a part of one, that a call is given and may give another value.</summary>
+    public static Expr SetByTheCall(Expr given) => new AssignValue(given.Span, given, Opaque.Of(given.Span, Opaque.SetByTheCall, given));
+
     /// <summary>
     /// Whether an argument is something a reference can be bound to and written through: a variable, or an element or
     /// member of one. Not an array, which can never be given another value, nor this, nor anything std holds - std::cin.
     /// </summary>
-    private static bool Changeable(Expr argument, IReadOnlySet<string> arrays) => argument switch
+    public static bool Changeable(Expr argument, IReadOnlySet<string> arrays) => argument switch
     {
         Name { Identifier: var name } => name != "this" && !arrays.Contains(name),
         ElementAccess => true,

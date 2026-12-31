@@ -46,6 +46,7 @@ public sealed class ParserRegistry
             new ElixirParser(),
             new PerlParser(),
             new LuaParser(),
+            new BashParser(),
             new FortranParser(),
             new ErlangParser(),
             new GenericFileLineParser(),

@@ -1,0 +1,1 @@
+err| main.sh: line 2: ehco: command not found

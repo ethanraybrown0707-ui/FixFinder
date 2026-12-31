@@ -148,6 +148,7 @@ public static class ContractChecks
         var report = new SymbolicExecutor(graph, program.Language, locals, nesting.Volatile(original), AbstractChecks.DeclaredTypes(asking))
         {
             KeepsProofs = true,
+            Addresses = HandedAddresses.Of(asking, program),
             OwnTypes = ownTypes,
         }.Explore();
         return (report, report.Assertions.GetValueOrDefault(assertion));

@@ -40,6 +40,12 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
     /// </summary>
     public bool NullnessKnown { get; init; } = true;
 
+    /// <summary>
+    /// Whether the number is only what arithmetic makes of the value: Bash works out <c>(( n > 5 ))</c> of any text, taking an empty one
+    /// for 0, 010 for 8 and a name for what the variable of that name holds, so what the text itself is stays open.
+    /// </summary>
+    public bool OnlyAsArithmeticReadsIt { get; init; }
+
     public static AbstractValue Null { get; } = new(ValueKind.Null, Interval.Empty, Interval.Empty);
 
     /// <summary>
@@ -84,6 +90,7 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
         {
             NullnessKnown = NullnessKnown && other.NullnessKnown,
             NothingIs = NothingJoined(other),
+            OnlyAsArithmeticReadsIt = OnlyAsArithmeticReadsIt || other.OnlyAsArithmeticReadsIt,
         };
 
     public AbstractValue Widen(AbstractValue next) =>
@@ -91,6 +98,7 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
         {
             NullnessKnown = NullnessKnown && next.NullnessKnown,
             NothingIs = NothingJoined(next),
+            OnlyAsArithmeticReadsIt = OnlyAsArithmeticReadsIt || next.OnlyAsArithmeticReadsIt,
         };
 
     public AbstractValue Narrow(AbstractValue next) =>
@@ -99,6 +107,7 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
             NullnessKnown = NullnessKnown && next.NullnessKnown,
             NothingIs = (Kinds & next.Kinds & ValueKind.Null) == 0 ? NothingKind.NullOrUndefined
                 : NothingIs != NothingKind.NullOrUndefined ? NothingIs : next.NothingIs,
+            OnlyAsArithmeticReadsIt = OnlyAsArithmeticReadsIt || next.OnlyAsArithmeticReadsIt,
         };
 
     /// <summary>The nothing a value is that can be what either of two can be: the one either is, or not known which.</summary>

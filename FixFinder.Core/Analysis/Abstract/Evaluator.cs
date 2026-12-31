@@ -66,6 +66,9 @@ public sealed partial class Evaluator(SourceLanguage language)
     /// </summary>
     public IReadOnlySet<string> OwnTypes { get; init; } = new HashSet<string>();
 
+    /// <summary>The cases of each of the program's enums whose values are always one of them, by the enum's name.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> EnumCases { get; init; } = new Dictionary<string, IReadOnlyList<string>>();
+
     /// <summary>
     /// The C++ references the function declares and takes: what is written to a name is written to every other name of
     /// its variable, and a name that may be another code's variable is forgotten whenever other code runs.
@@ -128,7 +131,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     private bool IsPython => language == SourceLanguage.Python;
 
     public AbstractValue Evaluate(Expr expression, AbstractState state) =>
-        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : IsPhp ? PhpValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
+        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : IsPhp ? PhpValue(expression, state) : IsBash ? BashValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
 
     private AbstractValue EvaluateAsShared(Expr expression, AbstractState state) => expression switch
     {
@@ -138,6 +141,7 @@ public sealed partial class Evaluator(SourceLanguage language)
         Member { MemberName: "length" or "Length" or "Count" } measured when Evaluate(measured.Target, state).IsOnly(ValueKind.Sized) =>
             AbstractValue.Integer(Evaluate(measured.Target, state).Length.Meet(Interval.NonNegative)),
         Name { SaidToBeThere: true } there when state[there.Identifier] is { MayBeNull: true, IsNull: false } value => value.WithoutNull() with { NullnessKnown = false },
+        Name or Member or Call when IsALimitOfTheLanguage(expression, state) && NamedLimits.ValueOf(expression, language) is { } limit => Constant(limit),
         Name name => state.Knows(name.Identifier) ? state[name.Identifier]
             : IsPython && Builtins.Contains(name.Identifier) ? AbstractValue.Of(ValueKind.Function)
             : AbstractValue.Unknown,
@@ -169,6 +173,17 @@ public sealed partial class Evaluator(SourceLanguage language)
         _ => AbstractValue.Unknown,
     };
 
+    /// <summary>Whether a name can only be the language's own: not a variable's, and not of a type the program writes.</summary>
+    private bool IsALimitOfTheLanguage(Expr expression, AbstractState state) => expression switch
+    {
+        Name { Identifier: var name } => IsC && !state.Knows(name) && Locals?.Contains(name) != true,
+        Member { Target: Name { Identifier: var type } } => !state.Knows(type) && !OwnTypes.Contains(type),
+        Call { Arguments.Count: 0 } => language == SourceLanguage.Cpp,
+        _ => false,
+    };
+
+    private bool IsC => language is SourceLanguage.C or SourceLanguage.Cpp;
+
     private AbstractValue Constant(Literal literal) => literal.Kind switch
     {
         LiteralKind.Character when !IsPython && literal.Value is string { Length: 1 } character =>
@@ -190,7 +205,7 @@ public sealed partial class Evaluator(SourceLanguage language)
         "set comprehension" => AbstractValue.Of(ValueKind.Set),
         "dictionary comprehension" => AbstractValue.Of(ValueKind.Dictionary),
         "lambda" or "function" => AbstractValue.Of(ValueKind.Function),
-        "class" or "generator" or "AssertionError" or "lambda expression" or "anonymous class" => AbstractValue.Of(ValueKind.Object),
+        "class" or "generator" or "AssertionError" or "lambda expression" or "anonymous class" or GoForms.InAnInterface or "address of" => AbstractValue.Of(ValueKind.Object),
         "instanceof" or "is pattern" => AbstractValue.Boolean,
         "void" => AbstractValue.NullOf(NothingKind.Undefined),
         "typed whole number" or "position" => AbstractValue.Integer(Interval.Top),
@@ -208,20 +223,146 @@ public sealed partial class Evaluator(SourceLanguage language)
         return unary.Operator switch
         {
             UnaryOperator.Not => AbstractValue.Boolean,
-            UnaryOperator.Negate when operand.IsNumber => Numeric(operand.Kinds, operand.Number.Negate()),
+            UnaryOperator.Negate when operand.IsNumber => Numeric(operand.Kinds, WithoutASign(unary, operand.Kinds, Negated(operand))),
             UnaryOperator.Plus when operand.IsNumber => operand,
             UnaryOperator.BitNot when operand.IsNumber => AbstractValue.Integer(Interval.Top),
             _ => AbstractValue.Unknown,
         };
     }
 
+    /// <summary>
+    /// A number with its sign changed. The lowest number a type holds has no opposite in it, so -n is n again there, and below 0 still; and
+    /// an unsigned number's opposite in C and Go is above 0.
+    /// </summary>
+    private Interval Negated(AbstractValue operand)
+    {
+        var mayWrap = Failures.NumbersWrapRound(language) && operand.MayBe(ValueKind.Integer) && !operand.Number.IsEmpty &&
+                      (operand.Number.Low <= int.MinValue || language is SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.Go && double.IsPositiveInfinity(operand.Number.High));
+        return mayWrap ? Interval.Top : operand.Number.Negate();
+    }
+
+    /// <summary>
+    /// A whole number made one of another type. One the type has no room for comes out as another number of it: int64(u) is below 0 for a uint64 past
+    /// half way, (byte) 300 is 44. A number with no limit known fits only where the type is the widest there is and nothing is unsigned: Java's long.
+    /// </summary>
+    private Interval MadeToFit(Interval number, IrType type, Interval room)
+    {
+        // Rust's sums stop the program rather than go round, but its as cuts a number to the type it names.
+        if (!Failures.NumbersWrapRound(language) && !IsRust || number.IsEmpty) return number;
+        if (number.IsExact && !double.IsInfinity(room.Low) && !double.IsInfinity(room.High)) return OneOf(number, room);
+        if (!double.IsInfinity(room.Low) && !double.IsInfinity(room.High)) return number.Low >= room.Low && number.High <= room.High ? number : AnyOf(room, number);
+
+        // A long has 64 bits, but for C's and C++'s, which has 32 on Windows. An unsigned one of theirs still holds every uint.
+        double most = (type.Name, language) switch
+        {
+            ("long" or "Int64" or "ulong" or "UInt64", not (SourceLanguage.C or SourceLanguage.Cpp)) => long.MaxValue / 2,
+            ("ulong", _) => uint.MaxValue,
+            _ => int.MaxValue,
+        };
+        return number.Low >= Math.Max(-most, room.Low) && number.High <= most ? number : AnyOf(room, number);
+    }
+
+    /// <summary>What a type without a sign makes of a sum: one below 0, or past the most it holds, goes round to a number it has room for.</summary>
+    private Interval WithoutASign(Expr worked, ValueKind kinds, Interval number) =>
+        (kinds & ValueKind.Real) == 0 && Unsigned.BitsOf(worked) is { } bits ? GoneRound(number, bits) : number;
+
+    private static Interval GoneRound(Interval number, int bits)
+    {
+        // A number of 64 bits is taken to have no limit above, as no counter gets there. C's unsigned long has 32 on Windows,
+        // so one that went below 0 is known only to be no less than it is there.
+        var past = bits == 64 ? double.PositiveInfinity : (double)UnsignedNumbers.PastTheLargest(bits);
+        if (number.IsEmpty || number.Low >= 0 && (number.High < past || double.IsPositiveInfinity(past))) return number;
+        if (number.Low >= 0 && double.IsPositiveInfinity(number.High) && bits >= 32) return new Interval(number.Low, past - 1);
+        if (number.IsExact) return bits == 64 ? new Interval(Math.Max(0, uint.MaxValue + 1.0 + number.Low), double.PositiveInfinity) : Interval.Exactly(number.Low - Math.Floor(number.Low / past) * past);
+        return AnyOf(new Interval(Interval.ZeroOfItsType, past - 1), number);
+    }
+
+    /// <summary>
+    /// The numbers a type has room for, of which one is made or kept there that may not fit. That 0 may be among them is known when
+    /// it was known of the number itself: a length of 0 is 0 in a byte too.
+    /// </summary>
+    private static Interval AnyOf(Interval room, Interval number) =>
+        room.StartsWhereItsTypeDoes && number.Low == 0 && !number.StartsWhereItsTypeDoes ? room with { Low = 0 } : room;
+
+    private UnsignedNumbers? _unsigned;
+
+    /// <summary>The 0 that a type without a sign starts at. Dividing by a usize is asked about in Rust, where 0 stops the program.</summary>
+    private double FirstWithoutASign => IsRust || IsPowerShell ? 0 : Interval.ZeroOfItsType;
+
+    private UnsignedNumbers Unsigned => _unsigned ??= new UnsignedNumbers(language, DeclaredTypes);
+
+    private Fractions? _fractional;
+
+    private Fractions Fractional => _fractional ??= new Fractions(language, DeclaredTypes);
+
+    /// <summary>Two numbers as they are once each is made what the other is, where they are of different types.</summary>
+    private (AbstractValue Left, AbstractValue Right) Beside(Binary both, AbstractValue left, AbstractValue right) =>
+        (left with { Number = Fractional.Beside(both.Left, both.Right, left.Number) }, right with { Number = Fractional.Beside(both.Right, both.Left, right.Number) });
+
+    /// <summary>
+    /// A whole number kept in a variable of a type. One the type has no room for goes round, as it does when it is made one of the type. A number
+    /// with no limit above is a counter, which is taken to stop where the type does - but for one of 8 or 16 bits, which a loop
+    /// does count past.
+    /// </summary>
+    private Interval KeptIn(IrType type, Interval number)
+    {
+        if (!Failures.NumbersWrapRound(language) || number.IsEmpty) return number;
+        if (type.Name == "int" && language is SourceLanguage.C or SourceLanguage.Cpp)
+            return FitsWhereItEnds(number) ? number : number.IsExact ? Interval.Exactly(RoundTo(number.Low, Ints)) : Interval.Top;
+
+        var room = FromType(type).Number;
+        if (room.IsEmpty || double.IsNegativeInfinity(room.Low)) return number;
+
+        var counts = double.IsPositiveInfinity(number.High) && room.High > ushort.MaxValue;
+        if (number.Low >= room.Low && (number.High <= room.High || counts)) return number with { High = Math.Min(number.High, room.High) };
+        return number.IsExact ? OneOf(number, room) : AnyOf(room, number);
+    }
+
+    private static readonly Interval Ints = new(int.MinValue, int.MaxValue);
+
+    /// <summary>Whether an int has room for the ends a number is known to have.</summary>
+    private static bool FitsWhereItEnds(Interval number) =>
+        (double.IsInfinity(number.Low) || number.Low >= int.MinValue && number.Low <= int.MaxValue) &&
+        (double.IsInfinity(number.High) || number.High <= int.MaxValue && number.High >= int.MinValue);
+
+    /// <summary>One known number as a type has it.</summary>
+    private static Interval OneOf(Interval number, Interval room) =>
+        room.High > uint.MaxValue ? GoneRound(number, 64) : Interval.Exactly(RoundTo(number.Low, room));
+
+    /// <summary>The number of a type that has the same last bits as one past its limits: 44 for 300 in a byte.</summary>
+    private static double RoundTo(double number, Interval room)
+    {
+        var size = room.High - room.Low + 1;
+        return number - Math.Floor((number - room.Low) / size) * size;
+    }
+
+    /// <summary>Whether an expression asks how many a list, a text or a map holds: names.size(), marks.len(), scores.Count, strlen(word).</summary>
+    private bool AsksHowMany(Expr expression) => expression switch
+    {
+        Call { Callee: Member { MemberName: "size" or "length" or "len" or "count" }, Arguments.Count: 0 } => true,
+        Call { Callee: Name { Identifier: "len" } } => true,
+        Call call => Unsigned.IsStrlen(call),
+        Member { MemberName: "Count" or "Length" or "length" } => true,
+        _ => false,
+    };
+
     private AbstractValue CastValue(Cast cast, AbstractState state)
     {
         var value = Evaluate(cast.Value, state);
         var target = FromType(cast.Type);
 
-        if (target.IsOnly(ValueKind.Integer) && value.IsNumber) return AbstractValue.Integer(value.Number.Truncate());
-        if (target.IsOnly(ValueKind.Real) && value.IsNumber) return AbstractValue.Real(value.Number);
+        if (target.IsOnly(ValueKind.Integer) && value.IsNumber)
+        {
+            // (int) names.size() is taken to have room for the length, as int count = names.size() is: a length of 0 is still 0.
+            if (AsksHowMany(cast.Value) && value.Number.Low >= 0 && double.IsPositiveInfinity(value.Number.High) && target.Number.High > ushort.MaxValue)
+                return AbstractValue.Integer(value.Number with { High = target.Number.High });
+
+            // A fraction with no limit known is taken to be one an int or a long has room for, as a counter is.
+            var keepsItsValue = value.IsOnly(ValueKind.Real) && double.IsNegativeInfinity(target.Number.Low) && FitsWhereItEnds(value.Number)
+                || language == SourceLanguage.Java && cast.Type.Name is "long" or "Long";
+            return AbstractValue.Integer(keepsItsValue ? value.Number.Truncate() : MadeToFit(value.Number.Truncate(), cast.Type, target.Number));
+        }
+        if (target.IsOnly(ValueKind.Real) && value.IsNumber) return AbstractValue.Real(Fractional.KeptIn(cast.Type, value.Number));
         return target.IsUnknown ? value : target with { NullnessKnown = value.NullnessKnown && !value.MayBeNull, Kinds = target.Kinds | (value.Kinds & ValueKind.Null) };
     }
 
@@ -258,13 +399,15 @@ public sealed partial class Evaluator(SourceLanguage language)
     {
         if (!Failures.NumbersWrapRound(language) || (kinds & ValueKind.Real) != 0 || result.IsEmpty) return result;
 
-        var passesALimit = !double.IsInfinity(result.Low) && result.Low < int.MinValue || !double.IsInfinity(result.High) && result.High > int.MaxValue;
+        // All of a number known to be past 2,147,483,646 goes round when 1 is added to it.
+        var passesALimit = PastAnInt(result.Low) || PastAnInt(result.High);
         var bothUnlimited = multiplying
             ? (Unlimited(left) && Grows(right)) || (Unlimited(right) && Grows(left))
             : double.IsPositiveInfinity(left.High) && double.IsPositiveInfinity(right.High) || double.IsNegativeInfinity(left.Low) && double.IsNegativeInfinity(right.Low);
 
         return passesALimit || bothUnlimited ? Interval.Top : result;
 
+        static bool PastAnInt(double end) => !double.IsInfinity(end) && end is < int.MinValue or > int.MaxValue;
         static bool Unlimited(Interval range) => double.IsInfinity(range.Low) || double.IsInfinity(range.High);
         static bool Grows(Interval factor) => !(factor.IsExact && Math.Abs(factor.Low) <= 1);
     }
@@ -309,17 +452,29 @@ public sealed partial class Evaluator(SourceLanguage language)
             var real = ((left.Kinds | right.Kinds) & ValueKind.Real) != 0;
             var kinds = real ? ValueKind.Real : ValueKind.Integer;
 
-            return binary.Operator switch
+            // Where a sum has no sign both its numbers lose theirs before it is worked out: -1 / 2u is 2,147,483,647 in C.
+            if (binary.Operator is BinaryOperator.Divide or BinaryOperator.Modulo && !real && Unsigned.BitsOf(binary) is { } bits)
+                (left, right) = (left with { Number = GoneRound(left.Number, bits) }, right with { Number = GoneRound(right.Number, bits) });
+
+            if (real) (left, right) = Beside(binary, left, right);
+
+            // One not known to be a fraction may be a whole number, which wraps round where a fraction does not.
+            var asItMayBe = left.MayBe(ValueKind.Integer) && right.MayBe(ValueKind.Integer) ? ValueKind.Integer : kinds;
+
+            var answer = binary.Operator switch
             {
-                BinaryOperator.Add => Numeric(kinds, Wrapped(kinds, left.Number, right.Number, left.Number.Add(right.Number))),
-                BinaryOperator.Subtract => Numeric(kinds, Wrapped(kinds, left.Number, right.Number.Negate(), left.Number.Subtract(right.Number))),
-                BinaryOperator.Multiply => Numeric(kinds, Wrapped(kinds, left.Number, right.Number, left.Number.Multiply(right.Number), multiplying: true)),
+                BinaryOperator.Add => Numeric(kinds, WithoutASign(binary, kinds, Wrapped(asItMayBe, left.Number, right.Number, left.Number.Add(right.Number)))),
+                BinaryOperator.Subtract =>
+                    Numeric(kinds, WithoutASign(binary, kinds, Wrapped(asItMayBe, left.Number, right.Number.Negate(), left.Number.Subtract(right.Number)))),
+                BinaryOperator.Multiply =>
+                    Numeric(kinds, WithoutASign(binary, kinds, Wrapped(asItMayBe, left.Number, right.Number, left.Number.Multiply(right.Number), multiplying: true))),
                 BinaryOperator.Divide when Failures.DivisionGivesReal(language) || real => AbstractValue.Real(left.Number.Divide(right.Number)),
                 BinaryOperator.Divide => AbstractValue.Integer(left.Number.Divide(right.Number).Truncate()),
                 BinaryOperator.FloorDivide => Numeric(kinds, left.Number.Divide(right.Number).Floor()),
                 BinaryOperator.Modulo => Numeric(kinds, left.Number.Modulo(right.Number, signFollowsDivisor: IsPython)),
                 _ => Numeric(kinds, Interval.Top),
             };
+            return answer.IsOnly(ValueKind.Real) ? answer with { Number = Fractional.WorkedOut(binary, left.Number, right.Number, answer.Number) } : answer;
         }
 
         if (binary.Operator == BinaryOperator.Add)
@@ -343,6 +498,10 @@ public sealed partial class Evaluator(SourceLanguage language)
         return AbstractValue.Unknown;
     }
 
+    /// <summary>Whether it is one of the two calls Go makes an error with, which never give nil: errors.New and fmt.Errorf.</summary>
+    internal static bool MakesAGoError(Call call) =>
+        call.Callee is Member { Target: Name { Identifier: var package }, MemberName: var maker } && (package, maker) is ("errors", "New") or ("fmt", "Errorf");
+
     private AbstractValue CallValue(Call call, AbstractState state)
     {
         if (CallReturns?.Invoke(call) is { } summarised) return summarised;
@@ -352,10 +511,20 @@ public sealed partial class Evaluator(SourceLanguage language)
         if (call.Callee is Name { Identifier: var function } && IsPython && !state.Knows(function))
             return BuiltinCall(function, arguments, call);
 
+        if (language == SourceLanguage.Go && MakesAGoError(call) && !state.Knows(((Name)((Member)call.Callee).Target).Identifier)) return AbstractValue.Of(ValueKind.Object);
+
+        if (call.Chooses is { } which) return BuiltinCall(which, arguments, call);
+
         // Asking for memory can come back with nothing, which is why C code checks what it was given.
         if (language is SourceLanguage.C or SourceLanguage.Cpp && call.Callee is Name { Identifier: var asked } &&
             asked is "malloc" or "calloc" or "realloc" or "strdup" or "strndup")
             return AbstractValue.Of(ValueKind.Object).Join(AbstractValue.Null);
+
+        // The length of one of the function's own texts may be 0; that of a text written once for the whole file is what it is.
+        if (Unsigned.IsStrlen(call))
+            return AbstractValue.Integer(call.Arguments is [{ Value: Name { Identifier: var measured } }] && Locals?.Contains(measured) == true
+                ? Interval.NonNegative
+                : new Interval(Interval.ZeroOfItsType, double.PositiveInfinity));
 
         if (!IsPython && call.Callee is Member { Target: Name { Identifier: var type }, MemberName: var helper } && !state.Knows(type) &&
             StaticHelper(type, helper, arguments, call) is { } helped)
@@ -365,12 +534,22 @@ public sealed partial class Evaluator(SourceLanguage language)
         {
             var receiver = Evaluate(receiverExpression, state);
 
+            // random.nextInt(6) is one of 0 to 5, and random.nextInt(1, 7) one of 1 to 6.
+            if (call.ReadsIn == ReadIn.Nothing && method is "nextInt" or "nextLong" && arguments.Count is 1 or 2 && arguments.All(argument => argument.IsOnly(ValueKind.Integer)))
+            {
+                var picked = new Interval(arguments.Count == 1 ? 0 : arguments[0].Number.Low, arguments[^1].Number.High - 1);
+                return AbstractValue.Integer(picked.IsEmpty ? Interval.Top : picked);
+            }
+
             if (receiverExpression is Name { Identifier: "re" } && (receiver.IsOnly(ValueKind.Module) || !state.Knows("re")) &&
                 method is "match" or "search" or "fullmatch")
                 return PatternTexts.AlwaysFindSomething(call) ? AbstractValue.Of(ValueKind.Object) : AbstractValue.Of(ValueKind.Object).Join(AbstractValue.Null);
 
             if (receiver.IsOnly(ValueKind.Text))
-                return IsPython ? TextMethod(method) : language == SourceLanguage.JavaScript ? JavaScriptTextMethod(method) : ManagedTextMethod(method, receiver);
+                return IsPython ? TextMethod(method)
+                    : language == SourceLanguage.JavaScript ? JavaScriptTextMethod(method)
+                    : language == SourceLanguage.Cpp ? CppTextMethod(method, receiver)
+                    : ManagedTextMethod(method, receiver);
 
             if (!IsPython && receiver.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary))
             {
@@ -379,8 +558,9 @@ public sealed partial class Evaluator(SourceLanguage language)
                 if (method is "indexOf" or "IndexOf") return AbstractValue.Integer(new Interval(-1, double.PositiveInfinity));
             }
 
-            // A key put in the map, or tested for, finds something: dp.get(i - 1) inside if (dp.containsKey(i - 1)).
-            if (receiver.IsOnly(ValueKind.Dictionary) && method == "get")
+            // A key put in the map, or tested for, finds something: dp.get(i - 1) inside if (dp.containsKey(i - 1)). Taking it out
+            // gives what it held, and null where the map had no such key.
+            if (receiver.IsOnly(ValueKind.Dictionary) && (method == "get" || method == "remove" && !IsPython && call.Arguments.Count == 1))
                 return call.Arguments.Count >= 2 ? AbstractValue.Unknown.Join(Evaluate(call.Arguments[1].Value, state))
                     : call.Arguments is [{ Value: var key }] && state.HasKey(IrText.Of(receiverExpression), IrText.Of(key)) ? AbstractValue.Unknown
                     : AbstractValue.Unknown.Join(AbstractValue.Null);
@@ -389,8 +569,7 @@ public sealed partial class Evaluator(SourceLanguage language)
             {
                 if (IsPython && method is "append" or "extend" or "insert" or "remove" or "sort" or "reverse" or "clear" or "add" or "discard" or "update")
                     return AbstractValue.Null;
-                if (!IsPython && method is "add" or "remove" or "addAll" or "removeAll" or "Remove" or "offer")
-                    return AbstractValue.Boolean;
+                if (SaysWhetherItChanged(method, call.Arguments.Count, receiver)) return AbstractValue.Boolean;
                 if (method is "index" or "count") return AbstractValue.Integer(Interval.NonNegative);
                 if (method == "copy") return receiver;
             }
@@ -399,12 +578,25 @@ public sealed partial class Evaluator(SourceLanguage language)
         return AbstractValue.Unknown;
     }
 
+    /// <summary>
+    /// Whether a collection's method gives true or false for whether it changed anything: Java's add and C#'s Remove do. Java's
+    /// remove does for a set, while a list's gives the item that stood at that place and a map's what the key held.
+    /// </summary>
+    private bool SaysWhetherItChanged(string method, int arguments, AbstractValue collection) => language switch
+    {
+        SourceLanguage.Java => method is "add" or "addAll" or "removeAll" or "retainAll" or "offer" || method == "remove" && (arguments == 2 || collection.IsOnly(ValueKind.Set)),
+        SourceLanguage.CSharp => method is "Remove" || method == "Add" && collection.IsOnly(ValueKind.Set),
+        _ => false,
+    };
+
     /// <summary>Java and C# library calls on a type rather than a value: Math.max, int.Parse, String.valueOf.</summary>
     private static AbstractValue? StaticHelper(string type, string method, IReadOnlyList<AbstractValue> arguments, Call call) => (type, method) switch
     {
+        // Java's Math.abs of the lowest int is that int again, which is below 0; C#'s stops the program instead.
+        ("Math", "abs") when arguments is [{ Number.Low: <= int.MinValue } lowest] && lowest.IsOnly(ValueKind.Integer) => AbstractValue.Integer(Interval.Top),
         ("Math", "Abs" or "abs") => BuiltinCall("abs", arguments, call),
-        ("Math", "Max" or "max") => BuiltinCall("max", arguments, call),
-        ("Math", "Min" or "min") => BuiltinCall("min", arguments, call),
+        ("Math" or "std", "Max" or "max") => BuiltinCall("max", arguments, call),
+        ("Math" or "std", "Min" or "min") => BuiltinCall("min", arguments, call),
         ("int" or "long" or "short" or "Int32" or "Int64" or "Integer" or "Long", "Parse" or "parseInt" or "parseLong" or "valueOf") =>
             AbstractValue.Integer(Interval.Top),
         ("double" or "float" or "decimal" or "Double" or "Float" or "Decimal", "Parse" or "parseDouble" or "parseFloat" or "valueOf") =>
@@ -429,6 +621,19 @@ public sealed partial class Evaluator(SourceLanguage language)
             or "endsWith" or "EndsWith" or "matches" or "includes" => AbstractValue.Boolean,
         "split" or "Split" or "toCharArray" or "ToCharArray" => AbstractValue.Sized(ValueKind.List, Interval.NonNegative),
         _ => AbstractValue.Text(Interval.NonNegative),
+    };
+
+    /// <summary>
+    /// What a std::string's own methods give. A find that finds nothing gives the largest size there is, which is -1 in an int, so
+    /// nothing is said of the number it gives.
+    /// </summary>
+    private static AbstractValue CppTextMethod(string method, AbstractValue text) => method switch
+    {
+        "size" or "length" => AbstractValue.Integer(text.Length.Meet(Interval.NonNegative)),
+        "find" or "rfind" or "find_first_of" or "find_last_of" or "find_first_not_of" or "find_last_not_of" or "compare" => AbstractValue.Integer(Interval.Top),
+        "empty" or "starts_with" or "ends_with" or "contains" => AbstractValue.Boolean,
+        "substr" => AbstractValue.Text(Interval.NonNegative),
+        _ => AbstractValue.Unknown,
     };
 
     /// <summary>What a text's own methods give in JavaScript. One that may find nothing - match, at - is left as not known.</summary>
@@ -533,13 +738,13 @@ public sealed partial class Evaluator(SourceLanguage language)
 
         var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : type.Name switch
         {
-            "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.PowerShell or SourceLanguage.Rust =>
-                AbstractValue.Integer(new Interval(0, 255)),
+            "byte" when language is SourceLanguage.PowerShell or SourceLanguage.Rust => AbstractValue.Integer(new Interval(0, 255)),
+            "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp => AbstractValue.Integer(new Interval(Interval.ZeroOfItsType, 255)),
             "byte" or "Byte" or "sbyte" => AbstractValue.Integer(new Interval(-128, 127)),
             "short" or "Short" or "Int16" => AbstractValue.Integer(new Interval(short.MinValue, short.MaxValue)),
-            "ushort" or "UInt16" => AbstractValue.Integer(new Interval(0, ushort.MaxValue)),
-            "uint" or "UInt32" => AbstractValue.Integer(new Interval(0, uint.MaxValue)),
-            "ulong" or "UInt64" => AbstractValue.Integer(new Interval(0, double.PositiveInfinity)),
+            "ushort" or "UInt16" => AbstractValue.Integer(new Interval(FirstWithoutASign, ushort.MaxValue)),
+            "uint" or "UInt32" => AbstractValue.Integer(new Interval(FirstWithoutASign, uint.MaxValue)),
+            "ulong" or "UInt64" => AbstractValue.Integer(new Interval(FirstWithoutASign, double.PositiveInfinity)),
             "int" or "long" or "Integer" or "Long" or "Int32" or "Int64" => AbstractValue.Integer(Interval.Top),
             "char" or "Character" => AbstractValue.Integer(new Interval(0, 65535)),
             "array" => AbstractValue.Of(ValueKind.List),
@@ -567,10 +772,11 @@ public sealed partial class Evaluator(SourceLanguage language)
     public AbstractValue AsDeclared(AbstractValue value, IrType declared)
     {
         if (IsPython || !value.IsNumber) return value;
-        if (declared.IsFloatingPoint) return AbstractValue.Real(value.Number);
+        if (declared.IsFloatingPoint) return AbstractValue.Real(Fractional.KeptIn(declared, value.Number));
 
         var truncates = language is SourceLanguage.C or SourceLanguage.Cpp && value.IsOnly(ValueKind.Real) && FromType(declared).IsOnly(ValueKind.Integer);
-        return truncates ? AbstractValue.Integer(value.Number.Truncate()) : value;
+        if (truncates) value = AbstractValue.Integer(value.Number.Truncate());
+        return value.IsOnly(ValueKind.Integer) && FromType(declared).IsOnly(ValueKind.Integer) ? AbstractValue.Integer(KeptIn(declared, value.Number)) : value;
     }
 
     /// <summary>Java and C# value types, which can never hold null.</summary>
@@ -587,15 +793,16 @@ public sealed partial class Evaluator(SourceLanguage language)
                 state = Embedded(state, assign.Value);
                 if (assign.Target is not Name) state = Embedded(state, assign.Target);
                 var assigned = Evaluate(Settled(assign.Value), state);
+                state = PastDividing(state, assign.Value);
                 var called = ForgetOthersAfterCalls(AfterCalls(state, assign.Value), assign.Value);
                 var written = AssignTo(called, assign.Target, assigned, assign.Value);
-                return WritesThroughPointer(assign.Target) ? Forget(written, Addresses.ChangedByWriteTo(assign.Target)) : written;
+                return ChangesOthers(assign.Target) ? Forget(written, Addresses.ChangedByWriteTo(assign.Target)) : written;
 
             case EvaluateInstruction { Value: Name or Member }:
                 return ForgetOthers(state);
 
             case EvaluateInstruction evaluate:
-                state = Embedded(state, evaluate.Value);
+                state = PastDividing(Embedded(state, evaluate.Value), evaluate.Value);
                 return ForgetOthersAfterCalls(AfterCalls(state, evaluate.Value), evaluate.Value);
 
             case ReleaseInstruction:
@@ -613,21 +820,49 @@ public sealed partial class Evaluator(SourceLanguage language)
         }
     }
 
+    /// <summary>
+    /// Past total / count, count is not 0, or the line would have failed: what comes after does not fail for it again. C and C++
+    /// leave open what dividing by 0 does, and on some computers a program goes on from it.
+    /// </summary>
+    private AbstractState PastDividing(AbstractState state, Expr worked)
+    {
+        if (language is SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.JavaScript || IsBash || IsPowerShell) return state;
+
+        foreach (var division in IrWalk.CertainlyWorkedOut(worked, language).OfType<Binary>())
+        {
+            if (division is not { Operator: BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo, Right: Name { Identifier: var count } }) continue;
+
+            var (dividend, divisor) = (Evaluate(division.Left, state), Evaluate(division.Right, state));
+            if (!dividend.IsNumber || !divisor.IsNumber || !divisor.Number.Contains(0) || divisor.Number.IsExact) continue;
+
+            var whole = divisor.IsOnly(ValueKind.Integer | ValueKind.Boolean);
+            if (IsPython || whole && dividend.IsOnly(ValueKind.Integer | ValueKind.Boolean)) state = Store(state, count, divisor with { Number = WithoutZero(divisor.Number, whole) });
+        }
+
+        return state;
+    }
+
+    /// <summary>Whether giving one variable another's value makes a second one: a C++ string, vector or map is copied, and each changes by itself.</summary>
+    private bool IsCopiedByGiving(AbstractValue value) => language == SourceLanguage.Cpp && value.IsOnly(ValueKind.Text | ValueKind.Sized);
+
     private AbstractState AssignTo(AbstractState state, Expr target, AbstractValue value, Expr? valueExpression)
     {
         switch (target)
         {
             case Name name:
                 // PHP holds a parameter to its type as the function is called, and to none after that.
-                if (!IsPython && !IsPhp && DeclaredTypes.TryGetValue(name.Identifier, out var declared))
+                var given = value;
+                if (!IsPython && !IsPhp && !IsBash && DeclaredTypes.TryGetValue(name.Identifier, out var declared))
                     value = value.IsUnknown ? FromType(declared) : AsDeclared(value, declared);
 
                 // int& alias = rows binds alias to rows, whose value it now has; and alias = rows after it changes nothing.
                 if (valueExpression is Name { Identifier: var itself } && References.Same(name.Identifier).Contains(itself))
                     return StoreOne(state, name.Identifier, value);
 
-                // b = a: both names now hold the one object, so a change made through either is a change to both.
-                if (valueExpression is Name { Identifier: var source } && source != name.Identifier && Tracked(source) && Tracked(name.Identifier))
+                // b = a: both names now hold the one object, so a change made through either is a change to both. A number the type
+                // of b had no room for is another number from then on, and what b turns out to be says nothing of a.
+                if (valueExpression is Name { Identifier: var source } && source != name.Identifier && Tracked(source) && Tracked(name.Identifier) &&
+                    (!value.IsNumber || value == given) && !IsCopiedByGiving(value))
                     return Rebind(state, name.Identifier, value).Aliasing(name.Identifier, source);
 
                 // items += more extends a Python list in place, where items = items + more makes a new one - and once
@@ -659,6 +894,9 @@ public sealed partial class Evaluator(SourceLanguage language)
 
             case ElementAccess place when IsPhp:
                 return PhpItemGiven(state, place);
+
+            case ElementAccess item when IsBash:
+                return BashItemGiven(state, item);
 
             case ElementAccess { Target: Name owner, Key: var key } when state[owner.Identifier].IsOnly(ValueKind.Dictionary):
                 var dictionary = state[owner.Identifier];
@@ -721,7 +959,11 @@ public sealed partial class Evaluator(SourceLanguage language)
     /// </summary>
     private bool WritesThroughPointer(Expr target) => target is ElementAccess || target is Member && FieldName(target) is null;
 
-    private bool CallsOtherCode(Expr expression) =>
+    /// <summary>Whether a write can change more than what it is written to: through a pointer, or where a reference names a part of a variable.</summary>
+    private bool ChangesOthers(Expr target) => WritesThroughPointer(target) || References.Places.Count > 0;
+
+    /// <summary>Whether working an expression out runs code of the program's own, or of someone else's, that can change what it likes.</summary>
+    internal bool CallsOtherCode(Expr expression) => IsBash ? RunsAnOwnFunction(expression) :
         expression is Call { Callee: var callee } called && !(IsPython && callee is Name { Identifier: var builtin } && Builtins.Contains(builtin)) && !(IsPhp && KeepsToItself(called))
         || expression is Opaque { What: "await" or "yield" }
         || IrWalk.Children(expression).Any(CallsOtherCode);
@@ -819,6 +1061,11 @@ public sealed partial class Evaluator(SourceLanguage language)
             state = Store(state, owner.Identifier, collection with { Length = changed });
         }
 
+        // C++ changes a string where it is: after name.push_back(letter) its length is another one.
+        if (language == SourceLanguage.Cpp && call.Callee is Member { Target: Name { Identifier: var text }, MemberName: var asked } &&
+            state[text] is var held && held.IsOnly(ValueKind.Text) && !CppText.OnlyReads.Contains(asked))
+            state = Store(state, text, held with { Length = asked == "clear" ? Interval.Exactly(0) : Interval.NonNegative });
+
         foreach (var (argument, position) in call.Arguments.Select((argument, position) => (argument, position)))
         {
             if (argument.Value is Name passed && state[passed.Identifier].IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary) &&
@@ -854,7 +1101,7 @@ public sealed partial class Evaluator(SourceLanguage language)
                 if (assigned.Target is ElementAccess or Member or Call) afterItsParts = Embedded(afterItsParts, assigned.Target);
 
                 var written = AssignTo(afterItsParts, assigned.Target, Evaluate(assigned.Value, state), assigned.Value);
-                return WritesThroughPointer(assigned.Target) ? Forget(written, Addresses.ChangedByWriteTo(assigned.Target)) : written;
+                return ChangesOthers(assigned.Target) ? Forget(written, Addresses.ChangedByWriteTo(assigned.Target)) : written;
 
             case Conditional choice:
                 var tested = Embedded(state, choice.Test);
@@ -909,15 +1156,25 @@ public sealed partial class Evaluator(SourceLanguage language)
 
     /// <remarks>
     /// What the condition's own calls change is taken into account once the test has been read: after <c>if stack.pop() == item</c>
-    /// the stack has one item fewer, whichever way the test comes out. The parts of &amp;&amp;, || and ! each see to their own.
+    /// the stack has one item fewer, whichever way the test comes out - and so is what the code a call runs may have changed: a
+    /// variable that is not the function's own is not known after <c>if (fill())</c>. The parts of &amp;&amp;, || and ! each see to their own.
     /// </remarks>
     private AbstractState Assumed(AbstractState state, Expr condition, bool holds)
     {
         var read = AsRead(state, condition, holds);
         return !read.IsReachable || condition is Binary { Operator: BinaryOperator.And or BinaryOperator.Or } or Unary { Operator: UnaryOperator.Not }
             ? read
-            : AfterCalls(read, condition);
+            : MayChangeOthers(condition) ? AfterCalls(ForgetOthersAfterCalls(read, condition), condition) : AfterCalls(read, condition);
     }
+
+    /// <summary>Whether a test calls anything but what only asks after a collection: <c>items.size() &gt; 0</c> changes nothing.</summary>
+    private bool MayChangeOthers(Expr condition) => condition switch
+    {
+        Call { Callee: Member { Target: var asked, MemberName: var method } } call when LeavesLength.Contains(method) =>
+            MayChangeOthers(asked) || call.Arguments.Any(argument => MayChangeOthers(argument.Value)),
+        Call => CallsOtherCode(condition),
+        _ => IrWalk.Children(condition).Any(MayChangeOthers),
+    };
 
     private AbstractState AsRead(AbstractState state, Expr condition, bool holds)
     {
@@ -965,6 +1222,11 @@ public sealed partial class Evaluator(SourceLanguage language)
             // for (const name in object) goes round no names where the object is null or undefined.
             case MoreItems { NamesOf: { } walked } when holds:
                 return AssumeSomething(state, walked);
+
+            // Going round for another item, a list nothing in the loop gives another value has one in it.
+            case MoreItems { IsKeptAsItWas: true, Items: Name { Identifier: var walkedList } } when holds:
+                var stillHolding = state[walkedList].WithoutNull();
+                return stillHolding.Length.Meet(AtLeastOne) is { IsEmpty: false } ? Store(state, walkedList, stillHolding.WithLength(AtLeastOne)) : state;
 
             // is_array($x), is_null($x) and their kin.
             case Opaque { What: PhpForms.IsOfKind, Parts: [var ofKind, Literal { Value: string kindAsked }] }:
@@ -1064,6 +1326,23 @@ public sealed partial class Evaluator(SourceLanguage language)
             ("undefined", false) or ("object", true) => Store(state, name, StrictlyDifferent(state[name], NothingKind.Undefined)),
             _ => state,
         };
+    }
+
+    private static readonly Interval AtLeastOne = new(1, double.PositiveInfinity);
+
+    /// <summary>
+    /// The parts of a whole that is not 0: neither side of a &amp; b, or of a * b, is 0 then - so past if (n &amp; (n - 1)) == 0 { return }, n is not.
+    /// </summary>
+    private AbstractState PartsNotZero(AbstractState state, Expr whole)
+    {
+        if (whole is not Binary { Operator: BinaryOperator.BitAnd or BinaryOperator.Multiply } joined) return state;
+        foreach (var part in new[] { joined.Left, joined.Right })
+        {
+            var isWhole = Evaluate(part, state).IsOnly(ValueKind.Integer | ValueKind.Boolean);
+            state = Refine(PartsNotZero(state, part), part, Interval.Top, Interval.Exactly(0), isWhole);
+        }
+
+        return state;
     }
 
     /// <summary>What must hold for a value to be something: a chain that gives nothing when its start is nothing must have got past it.</summary>
@@ -1226,7 +1505,7 @@ public sealed partial class Evaluator(SourceLanguage language)
 
     private AbstractState Compare(AbstractState state, Binary comparison, bool holds)
     {
-        if ((IsPowerShell ? PowerShellComparison(state, comparison, holds) : IsPhp ? PhpComparison(state, comparison, holds) : null) is { } compared) return compared;
+        if ((IsPowerShell ? PowerShellComparison(state, comparison, holds) : IsPhp ? PhpComparison(state, comparison, holds) : IsBash ? BashComparison(state, comparison, holds) : null) is { } compared) return compared;
 
         var op = holds ? comparison.Operator : Opposite(comparison.Operator);
 
@@ -1241,6 +1520,11 @@ public sealed partial class Evaluator(SourceLanguage language)
             }
 
             var value = state[checkedName];
+
+            // A Go list or map with nothing in it may be nil or not: []int{} is not, and one never given a value is.
+            if (language == SourceLanguage.Go && value.IsOnly(ValueKind.List | ValueKind.Dictionary) && value.Length.Contains(0))
+                return op == BinaryOperator.Equal ? Store(state, checkedName, value with { Length = Interval.Exactly(0) }) : state;
+
             return op switch
             {
                 BinaryOperator.Equal or BinaryOperator.Is =>
@@ -1271,6 +1555,22 @@ public sealed partial class Evaluator(SourceLanguage language)
             right = AsTheNumberWrittenOut(right, comparison.Left, left);
         }
         if (!left.IsNumber || !right.IsNumber) return state;
+        (left, right) = Beside(comparison, left, right);
+
+        // C compares a number that has a sign with one that has none as if it had none either: -1 < size is false, and i < size
+        // holds for no i below 0 while size is no more than half of what its type holds, as only then is each such i past it
+        // when read without its sign. Where the test does not say that, nothing is learned from it.
+        if (Unsigned.BitsComparedIn(comparison) is { } comparedIn && (left.Number.Low < 0 || right.Number.Low < 0))
+        {
+            var half = (double)UnsignedNumbers.PastTheLargest(comparedIn - 1);
+            var mayBeBelowIsTheLess = left.Number.Low < 0 && right.Number.Low >= 0 && right.Number.High < half ? op is BinaryOperator.Less or BinaryOperator.LessOrEqual
+                : right.Number.Low < 0 && left.Number.Low >= 0 && left.Number.High < half && op is BinaryOperator.Greater or BinaryOperator.GreaterOrEqual;
+            if (!mayBeBelowIsTheLess) return state;
+
+            (left, right) = (left.WithNumber(left.Number.Meet(Interval.NonNegative)), right.WithNumber(right.Number.Meet(Interval.NonNegative)));
+            if (left.Number.IsEmpty || right.Number.IsEmpty) return state;
+            state = Refine(Refine(state, comparison.Left, Interval.NonNegative, null, integers: true), comparison.Right, Interval.NonNegative, null, integers: true);
+        }
 
         // A number read twice from one variable that nothing else changes is the same number: n > n and n < n hold for no n,
         // not even NaN, and for whole numbers n == n, n <= n and n >= n hold for every n and n != n for none. Read from the
@@ -1301,6 +1601,7 @@ public sealed partial class Evaluator(SourceLanguage language)
 
         state = Refine(state, comparison.Left, leftAllowed, op == BinaryOperator.NotEqual ? right.Number : null, integers);
         state = Refine(state, comparison.Right, rightAllowed, op == BinaryOperator.NotEqual ? left.Number : null, integers);
+        if (op == BinaryOperator.NotEqual && right.Number is { IsExact: true, Low: 0 }) state = PartsNotZero(state, comparison.Left);
         return ordering && integers ? Remember(state, comparison.Left, op, comparison.Right) : state;
     }
 
@@ -1471,6 +1772,9 @@ public sealed partial class Evaluator(SourceLanguage language)
     private Name? LengthOf(Expr expression, AbstractState state) => expression switch
     {
         _ when IsPowerShell => expression is Member { Target: Name measured, MemberName: "Count" or "Length" } read && MeasuresItself(read.MemberName, state[measured.Identifier]) ? measured : null,
+        // ${#names[@]} is how many items an array has, and ${#name} how long a text is.
+        _ when IsBash => expression is Member { Target: Name counted, MemberName: BashForms.Items or BashForms.Characters } asked &&
+                         state[counted.Identifier].IsOnly(asked.MemberName == BashForms.Items ? BashArray : ValueKind.Text) ? counted : null,
         Call { Callee: Name { Identifier: "len" }, Arguments: [{ Value: Name sized }] } when IsPython => sized,
         Member { Target: Name sized, MemberName: "length" or "Length" or "Count" } when !IsPython => sized,
         Call { Callee: Member { Target: Name sized, MemberName: "length" or "size" or "Count" }, Arguments.Count: 0 } when !IsPython => sized,

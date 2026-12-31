@@ -410,27 +410,25 @@ public class ProgramCheckerTests(ITestOutputHelper output) : IDisposable
         if (!LocalFixLiveTests.Available("node")) return;
 
         var file = Write(Path.Combine("js", "greet.js"), """
-            function greet(person) {
-                if (person === null) {
-                    console.log("nobody there");
+            function names(weeks) {
+                let found = [];
+                if (weeks / 49 * 49 === 1) {
+                    found = null;
                 }
-                if (typeof person === "object") {
-                    return "someone";
-                }
-                return "hello " + person.name;
+                return found.length;
             }
 
-            console.log(greet({ name: "sam" }));
+            console.log(names(5));
             """);
 
         var report = await CheckAsync(file, CodeLanguage.JavaScript);
 
-        // Worked out from the code, then tried for real: greet(null) returns "someone", as typeof null is "object" in JavaScript.
+        // Worked out from the code, then tried for real: 1 / 49 * 49 is a little under 1 in JavaScript's numbers, so names(1) keeps its list.
         var nothing = Assert.Single(report.Findings, f => f.RuleId == "analysis-null-used");
-        Assert.Equal(8, nothing.Line);
+        Assert.Equal(6, nothing.Line);
         Assert.Equal(Confidence.Possible, nothing.Confidence);
         Assert.Null(nothing.Confirmation);
-        Assert.Equal("Running `greet(null)`, with every value it was worked out to fail with, went to its end without stopping.", nothing.Contested);
+        Assert.Equal("Running `names(1)`, with every value it was worked out to fail with, went to its end without stopping.", nothing.Contested);
         Assert.Equal("Possible (worked-out input did not break it)", Evidence.Labelled(nothing));
         Assert.Contains(Core.Reporting.FindingLayout.WhyItThinksThis(nothing), reason => reason.Mark == StageResult.Failed && reason.Text == nothing.Contested);
     }

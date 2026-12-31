@@ -189,6 +189,60 @@ public class GoAnalysisTests(ITestOutputHelper output) : IDisposable
 
         Assert.Contains(read.Findings, f => f.CheckId == "analysis-null-used" && f.Confidence == Confidence.Certain);
     }
+    /// <summary>An interface holds the type it was given beside the pointer, so it is not nil even when the pointer is.</summary>
+    [Fact]
+    public async Task ANilPointerKeptInAnInterfaceIsNotANilInterface()
+    {
+        const string code = """
+            package main
+
+            import "fmt"
+
+            type Trouble struct {
+            	Why string
+            }
+
+            func (trouble *Trouble) Error() string {
+            	return trouble.Why
+            }
+
+            type Person struct {
+            	Name string
+            }
+
+            func check() error {
+            	var trouble *Trouble
+            	return trouble
+            }
+
+            func greet(person *Person) string {
+            	if person == nil {
+            		fmt.Println("nobody there")
+            	}
+            	var asked any = person
+            	if asked != nil {
+            		return "someone"
+            	}
+            	return "hello " + person.Name
+            }
+
+            func main() {
+            	var trouble *Trouble
+            	var wrong error = trouble
+            	if wrong == nil {
+            		fmt.Println("no trouble")
+            	}
+            	fmt.Println(greet(&Person{Name: "sam"}), check() != nil)
+            }
+            """;
+
+        if (await CheckAsync(code) is not { } read) return;
+
+        Assert.DoesNotContain(read.Findings, f => f.CheckId == "analysis-null-used");
+        Assert.Contains(read.Findings, f => f.CheckId == "analysis-always-true" && f.Message.StartsWith("`asked != nil`", StringComparison.Ordinal));
+        Assert.Contains(read.Findings, f => f.CheckId == "analysis-never-true" && f.Message.StartsWith("`wrong == nil`", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task WhatSomeoneTypesIsFollowedIntoTheDivision()
     {

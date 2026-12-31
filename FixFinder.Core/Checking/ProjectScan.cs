@@ -57,11 +57,22 @@ public static class ProjectScan
     /// <summary>The kinds of file FixFinder can check.</summary>
     private static readonly HashSet<string> Source = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".py", ".ipynb", ".java", ".cs", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".js", ".mjs", ".cjs", ".go", ".scala", ".sc", ".ml", ".rs", ".rb", ".php", ".lua", ".pl", ".pm", ".dart", ".f90", ".f95", ".f03", ".f08", ".ps1", ".exs", ".ex", ".erl", ".fsx", ".ts", ".mts", ".cts", ".html", ".htm", ".css", ".scss", ".jsx", ".tsx", ".vue",
+        ".py", ".ipynb", ".java", ".cs", ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".js", ".mjs", ".cjs", ".go", ".scala", ".sc", ".ml", ".rs", ".rb", ".php", ".lua", ".pl", ".pm", ".dart", ".f90", ".f95", ".f03", ".f08", ".ps1", ".sh", ".bash", ".exs", ".ex", ".erl", ".fsx", ".ts", ".mts", ".cts", ".html", ".htm", ".css", ".scss", ".jsx", ".tsx", ".vue",
     };
 
     /// <summary>Whether a folder of this name holds what was fetched, built or cached rather than written: node_modules, bin, .venv.</summary>
     public static bool IsNotOurs(string folderName) => NotOurs.Contains(folderName);
+
+    /// <summary>
+    /// Whether a program found in a folder is read and checked there, and not run. A project's shell scripts are what builds it,
+    /// clears it, installs it or sends it somewhere, and picking the folder is not asking for that: a script is run when it is the
+    /// one picked.
+    /// </summary>
+    public static bool IsReadAndNotRun(string file) => Execution.BashPrograms.IsBash(file);
+
+    /// <summary>What is said of a script that was read and not run.</summary>
+    public const string WhyReadAndNotRun =
+        "This script was checked and not run: a folder's shell scripts are often what clears, installs or sends the project, so Axiom runs one only when it is opened on its own.";
 
     /// <summary>Whether a file is of a kind Axiom checks, by its extension.</summary>
     public static bool IsSource(string file) => Source.Contains(Path.GetExtension(file));

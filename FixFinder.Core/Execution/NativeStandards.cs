@@ -67,6 +67,9 @@ public static partial class NativeStandards
         var cpp = !Path.GetExtension(chosen).Equals(".c", StringComparison.OrdinalIgnoreCase);
         if (!IsFixFindersChoice(chosen, cpp)) return null;
 
+        // Only what compiled is linked, so a function that is nowhere, or a program with no main, is no matter of the standard.
+        if (failed.Any(error => error.ExceptionType == "link error")) return null;
+
         var used = StandardFlag().Match(compile.Arguments) is { Success: true } flag ? flag.Value.Trim()["-std=".Length..] : "";
         var failedAt = failed.Select(Place).ToHashSet();
 

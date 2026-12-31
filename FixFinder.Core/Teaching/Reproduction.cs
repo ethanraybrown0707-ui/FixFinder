@@ -38,7 +38,7 @@ public static partial class Reproduction
         // and a check that found the same mistake were made one finding.
         if (finding.RanWith is { } given && finding.Error is not null)
             return $"Run {given.Program} {Given(given)}, as Axiom did - that run " +
-                   (finding.Severity == Severity.Error ? "stopped here." : "printed this here, and carried on.");
+                   (finding.Severity == Severity.Error && !finding.CarriedOn ? "stopped here." : "printed this here, and carried on.");
 
         // Values a run was given in full and went to its end with are no way to see it happen.
         if (finding.Contested is not null) return null;
@@ -47,6 +47,9 @@ public static partial class Reproduction
             return witness == Analysis.Symbolic.Witness.AnyInput
                 ? "Worked out from the code, it fails here whatever the input: any run that reaches this line shows it."
                 : $"Worked out from the code, it fails here when {witness}: run it with values like those to see it happen.";
+
+        if (finding.Kind == FindingKind.Syntax && finding.Severity == Severity.Error && finding.Error is { LanguageId: "bash" })
+            return "Check or run it again: Bash runs what is above this, and stops here every time, until it is changed.";
 
         if (finding.Kind == FindingKind.Syntax && finding.Severity == Severity.Error && finding.Error is not null)
             return $"Check or run it again: {LanguageOf(finding)} refuses this before the program starts, every time, until it is changed.";

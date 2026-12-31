@@ -129,6 +129,17 @@ public class AbstractInterpretationTests : IDisposable
         Assert.Equal((3, message), (condition.Span.Line, condition.Message));
     }
 
+    /// <summary>One side of an or that is never true leaves the other to decide, so the code under the if still runs; of an and, it does not.</summary>
+    [Theory]
+    [InlineData("or", "`mark < 0` can never be true here, so checking it changes nothing")]
+    [InlineData("and", "`mark < 0` can never be true here, so the code it guards never runs")]
+    public async Task HalfOfAConditionIsSaidToDecideOnlyWhatItDoes(string joined, string message)
+    {
+        if (await Analyse($"def label(mark: int, extra: int):\n    if mark < 0:\n        return 'none'\n    if extra > 50 {joined} mark < 0:\n        return 'pass'\n    return 'fail'\n") is not { } findings) return;
+
+        Assert.Equal(message, Assert.Single(findings, finding => finding.CheckId == "analysis-never-true").Message);
+    }
+
     /// <summary>
     /// A list empty on one way to a pop and not on another is found as possibly empty - and then shown to fail, with the input
     /// that takes the program down the empty way given as an example of it: "for example when `flag` is False".

@@ -59,6 +59,7 @@ public sealed class ProgramSlicer
         EvaluateInstruction evaluate => new Point(block, evaluate.Span.Line, Assigned(evaluate.Value).ToHashSet(StringComparer.Ordinal),
             Read(evaluate.Value).ToHashSet(StringComparer.Ordinal), [evaluate.Value]),
         DeclareInstruction declare => new Point(block, declare.Span.Line, new HashSet<string> { declare.Variable }, new HashSet<string>(), []),
+        ForgetInstruction { ChangesNothing: true } known => new Point(block, known.Span.Line, new HashSet<string>(), new HashSet<string>(), []),
         ForgetInstruction forget => new Point(block, forget.Span.Line, forget.Names.ToHashSet(StringComparer.Ordinal),
             forget.Parts.SelectMany(IrWalk.Names).ToHashSet(StringComparer.Ordinal), forget.Parts),
         ReleaseInstruction release => new Point(block, release.Span.Line, new HashSet<string>(), IrWalk.Names(release.Resource).ToHashSet(StringComparer.Ordinal), [release.Resource]),

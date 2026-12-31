@@ -78,8 +78,8 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
-            "The code it guards never runs, so whatever it was meant to handle is not handled.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so a block that runs only when it is true never runs.",
+            "Whatever such a block was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
             if mark > 100 or mark < 0:
@@ -1356,8 +1356,8 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
-            "The code it guards never runs, so whatever it was meant to handle is not handled.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so a block that runs only when it is true never runs.",
+            "Whatever such a block was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
             if (mark > 100 || mark < 0) {
@@ -1953,8 +1953,8 @@ internal static class AnalysisGuides
             """),
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
-            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so the block underneath never runs.",
-            "The code it guards never runs, so whatever it was meant to handle is not handled.",
+            "An if runs its block only when its condition is true. Axiom followed the values to this point and found that, however the program gets here, the condition is false - so a block that runs only when it is true never runs.",
+            "Whatever such a block was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of the two tests is usually the wrong way round.",
             """
             if (mark > 100 || mark < 0)

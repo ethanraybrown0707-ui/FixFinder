@@ -57,12 +57,15 @@ internal static partial class OverwrittenBeforeRead
     {
         foreach (var (function, graph, locals) in functions)
         {
-            if (function.Name == IrFunction.ModuleBody || program.Language == SourceLanguage.Python && ReadsEveryNameItHas(function)) continue;
+            if (function.Name == IrFunction.ModuleBody && program.Language != SourceLanguage.Bash || program.Language == SourceLanguage.Python && ReadsEveryNameItHas(function)) continue;
+
+            // What runs in a shell of its own in a Bash script starts with the script's variables and names none of its own.
+            if (program.Language == SourceLanguage.Bash && BashForms.IsAnOwnShell(function)) continue;
 
             var seenElsewhere = SeenByOtherCode(program, function, source);
             var references = References.Of(function, program.Language);
-            bool Followed(string name) => OwnName().IsMatch(name) && !name.StartsWith('_') && !function.OuterNames.Contains(name) &&
-                                          !function.AddressTaken.Contains(name) && !seenElsewhere.Contains(name) && !SharedByAReference(references, name);
+            bool Followed(string name) => OwnName().IsMatch(name) && !name.StartsWith('_') && !(program.Language == SourceLanguage.Bash && IsBashsOwn(name)) && !function.OuterNames.Contains(name) &&
+                                          !function.AddressTaken.Contains(name) && !function.ReadUnseen.Contains(name) && !seenElsewhere.Contains(name) && !SharedByAReference(references, name);
             var watched = locals.Where(Followed).ToHashSet(StringComparer.Ordinal);
             var parameters = function.Parameters.Where(parameter => !parameter.ByReference && Followed(parameter.Name)).ToList();
             if (watched.Count == 0 && parameters.Count == 0) continue;
@@ -82,7 +85,8 @@ internal static partial class OverwrittenBeforeRead
             var readByTheCaller = function.Parameters.Where(parameter => parameter.ByReference).Select(parameter => parameter.Name).ToHashSet(StringComparer.Ordinal);
             // What a PowerShell script block sets, other code may read: a block handed to Pester's BeforeEach or psake's properties runs in
             // the scope of what comes after it.
-            var ownsWhatItSets = program.Language != SourceLanguage.PowerShell || !function.Name.StartsWith(PowerShellForms.BlockName, StringComparison.Ordinal);
+            // Nor is what a Bash script's own code sets its alone: a script it is read into has the same variables.
+            var ownsWhatItSets = program.Language == SourceLanguage.Bash ? function.Name != IrFunction.ModuleBody : program.Language != SourceLanguage.PowerShell || !function.Name.StartsWith(PowerShellForms.BlockName, StringComparison.Ordinal);
             var neverReadWatched = watched.Where(name => ownsWhatItSets && !keptOrNamedByAStatement.Contains(name) && !readOutOfSight.Contains(name) && !readByTheCaller.Contains(name))
                 .ToHashSet(StringComparer.Ordinal);
             var readOnlyByItself = new HashSet<string>(StringComparer.Ordinal);
@@ -143,6 +147,7 @@ internal static partial class OverwrittenBeforeRead
                     if (GivenAgainOnEveryWay(graph, block, index, name) is not { Count: > 0 } overwrittenOn)
                     {
                         if (neverReadWatched.Contains(name) && !readOnlyByItself.Contains(name) && block.ExceptionTargets.Count == 0 &&
+                            !(program.Language == SourceLanguage.Bash && NamesWhatIsGiven(value)) &&
                             !MadeByACallInCpp(value, program.Language) && !ChainedFromAStartingValue(block, index, value) &&
                             !WrittenAgainLater(name, given.Span.Line, function, source, program.Language) && ReachesTheEndWithoutAnother(graph, block, index, name))
                         {
@@ -193,12 +198,29 @@ internal static partial class OverwrittenBeforeRead
         }
     }
 
+    /// <summary>local scope="$2" only gives what a function takes a name, as another language's parameters have one whether or not they are read.</summary>
+    private static bool NamesWhatIsGiven(Expr value) => value is Name { Identifier: ['$', >= '1' and <= '9', ..] };
+
     /// <summary>
-    /// Whether the name is a C++ reference, or a variable one is bound to: after <c>int&amp; alias = rows</c>, giving alias a
+    /// Whether a Bash variable is read by Bash itself, or by a program the script runs, where no line reads it: IFS, PATH and LC_ALL are
+    /// written in capitals, as is all that is handed to other programs. $1 is what a function was given, and no variable of its own.
+    /// </summary>
+    private static bool IsBashsOwn(string name) => name.StartsWith('$') || name.All(letter => !char.IsAsciiLetterLower(letter));
+
+    /// <summary>
+    /// Whether the name is a C++ or C# reference, or a variable one is bound to: after <c>int&amp; alias = rows</c>, giving alias a
     /// value gives rows it, and reading either reads both, so neither can be followed on its own.
     /// </summary>
     private static bool SharedByAReference(References references, string name) =>
-        references.Same(name).Count > 0 || references.Maybe(name).Count > 0 || references.Outside.Contains(name);
+        references.Same(name).Count > 0 || references.Maybe(name).Count > 0 || references.Outside.Contains(name) || references.Places.ContainsKey(name);
+
+    /// <summary>What languages call not a number, infinity, and the largest and smallest number a type holds.</summary>
+    private static readonly HashSet<string> NothingYet = new(StringComparer.Ordinal)
+    {
+        "NAN", "NaN", "nan", "quiet_NaN", "INFINITY", "Infinity", "INF", "Inf", "inf", "infinity", "PositiveInfinity", "NegativeInfinity",
+        "POSITIVE_INFINITY", "NEGATIVE_INFINITY", "INT_MAX", "INT_MIN", "LONG_MAX", "LONG_MIN", "DBL_MAX", "FLT_MAX",
+        "MAX_VALUE", "MIN_VALUE", "MaxValue", "MinValue", "MAX", "MIN", "MaxInt", "MinInt", "MaxFloat64",
+    };
 
     /// <summary>A value code often gives a variable first, before the one it means: 0, "", None, null, [] or new List().</summary>
     private static bool IsAStartingValue(Expr value) => value switch
@@ -206,7 +228,13 @@ internal static partial class OverwrittenBeforeRead
         Literal => true,
         Unary { Operand: Literal } => true,
         CollectionLiteral { Items.Count: 0 } => true,
-        NewObject { Arguments.Count: 0 } => true,
+        NewObject made when made.OnlyMakesRoom || made.Arguments.All(argument => argument.Value is Literal) => true,
+
+        // double least = NAN and int smallest = INT_MAX say there is no value yet, as 0 and None do.
+        Name { Identifier: var named } => NothingYet.Contains(named),
+        Member { MemberName: var named } => NothingYet.Contains(named),
+        Call { Callee: Member { MemberName: var named } } => NothingYet.Contains(named),
+        Call { Callee: Name { Identifier: "float" }, Arguments: [{ Value: Literal { Kind: LiteralKind.Text } }] } => true,
 
         // [string]$name = $null and String name = (String) null: the type is only what the nothing is taken to be.
         Cast typed => IsAStartingValue(typed.Value),
@@ -362,13 +390,13 @@ internal static partial class OverwrittenBeforeRead
     }
 
     /// <summary>
-    /// The words a line writes as variables: its comment cut off - after # in Python and PowerShell, after // or /* in the languages
+    /// The words a line writes as variables: its comment cut off - after # in Python, PowerShell and Bash, after // or /* in the languages
     /// written with braces - and leaving out a word after a dot, which names a member, not the variable. Text in quotes is
     /// kept, as a format or a template string can read a variable inside it.
     /// </summary>
     private static HashSet<string> VariablesWritten(string line, SourceLanguage language)
     {
-        var code = WithoutComment(line, language is SourceLanguage.Python or SourceLanguage.PowerShell);
+        var code = WithoutComment(line, language is SourceLanguage.Python or SourceLanguage.PowerShell or SourceLanguage.Bash);
         return Word().Matches(code)
             .Where(word => code[..word.Index].TrimEnd() is not [.., '.'])
             .SelectMany(word => new[] { word.Value, "$" + word.Value })
@@ -501,10 +529,11 @@ internal static partial class OverwrittenBeforeRead
 
     /// <summary>
     /// Whether the name's next value is made by a call that is given the name and may do something with it - paths = install(paths)
-    /// - so what the function does depends on it, however little else reads it.
+    /// - so what the function does depends on it, however little else reads it. Go's copy(b[at:], text) writes where at says.
     /// </summary>
     private static bool HandedToACallThatMayUseIt(Expr value, string name) =>
-        IrWalk.Within(value).OfType<Call>().Any(call => IrWalk.Names(call).Contains(name) && !(call.CalleeName is { } called && OnlyWorkAnAnswerOut.Contains(called)));
+        IrWalk.Within(value).OfType<Call>().Any(call => IrWalk.Names(call).Contains(name) && !(call.CalleeName is { } called && OnlyWorkAnAnswerOut.Contains(called))) ||
+        IrWalk.Within(value).OfType<Opaque>().Any(written => written.What == "copy" && IrWalk.Names(written).Contains(name));
 
     /// <summary>
     /// The name and value of any assignment to a plain name, count++ among them: unlike <see cref="GivenBy"/>, also an
@@ -589,6 +618,7 @@ internal static partial class OverwrittenBeforeRead
         _ when GivenBy(instruction) is var (_, value) => IrWalk.Names(value),
         AssignInstruction assign => IrWalk.Names(assign.Target).Concat(IrWalk.Names(assign.Value)),
         EvaluateInstruction evaluate => IrWalk.Names(evaluate.Value),
+        ForgetInstruction { ChangesNothing: true } => [],
         ForgetInstruction forget => forget.Names.Concat(forget.Parts.SelectMany(IrWalk.Names)),
         ReleaseInstruction release => IrWalk.Names(release.Resource),
         _ => [],

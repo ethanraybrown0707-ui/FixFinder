@@ -4,7 +4,18 @@ using FixFinder.Core.Analysis.Ir;
 namespace FixFinder.Core.Analysis.Frontends;
 
 /// <summary>What sort of value a Go type holds, as far as nil and zero values go.</summary>
-internal enum GoKind { Other, Whole, Real, Text, Truth, Pointer, Interface, Function, Slice, Array, Map, Channel, Struct }
+internal enum GoKind { Other, Whole, Real, Text, Truth, Pointer, Interface, Function, Slice, Array, Map, Channel, Struct, Imported }
+
+/// <summary>What sorts of value a function takes and gives back, in the order they are written.</summary>
+internal sealed record GoSignature(IReadOnlyList<GoKind> Takes, IReadOnlyList<GoKind> GivesBack)
+{
+    public static GoSignature Unknown { get; } = new([], []);
+
+    /// <summary>The kind of the argument at a place, counting from 0: Other when what is taken there is not known.</summary>
+    public GoKind Taken(int place) => place < Takes.Count ? Takes[place] : GoKind.Other;
+
+    public bool Same(GoSignature other) => Takes.SequenceEqual(other.Takes) && GivesBack.SequenceEqual(other.GivesBack);
+}
 
 /// <summary>
 /// The types a Go package declares, across all its files - its structs, interfaces and other named types - and how a
@@ -15,9 +26,19 @@ internal sealed class GoTypes
     private readonly Dictionary<string, JsonElement> _named = new(StringComparer.Ordinal);
     private readonly Dictionary<string, SourceSpan> _declaredAt = new(StringComparer.Ordinal);
     private readonly Dictionary<string, GoKind> _fields = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, GoSignature> _functions = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, GoSignature> _methods = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _files = new(StringComparer.Ordinal);
 
-    public void Collect(string file, JsonElement tree)
+    /// <summary>Reads what every file declares: the names of all the types first, as a field or a function can be of one written later on.</summary>
+    public void Collect(IReadOnlyList<(string Path, JsonElement Tree)> files)
+    {
+        foreach (var (path, tree) in files) CollectTypes(path, tree);
+        foreach (var type in _named.Values.Where(type => Json.Kind(type) == "StructType")) CollectFields(type);
+        foreach (var (_, tree) in files) CollectFunctions(tree);
+    }
+
+    private void CollectTypes(string file, JsonElement tree)
     {
         foreach (var declaration in Json.List(tree, "Decls"))
         {
@@ -30,17 +51,46 @@ internal sealed class GoTypes
                 _named[typeName] = type;
                 _declaredAt[typeName] = Json.Span(file, spec);
                 _files[typeName] = file;
-                if (Json.Kind(type) != "StructType") continue;
-
-                foreach (var field in Json.List(Json.Prop(type, "Fields"), "List"))
-                {
-                    var kind = KindOf(Json.Prop(field, "Type"));
-                    foreach (var fieldName in Json.List(field, "Names").Select(n => Json.Text(n, "Name")).OfType<string>())
-                        _fields[fieldName] = _fields.TryGetValue(fieldName, out var seen) && seen != kind ? GoKind.Other : kind;
-                }
             }
         }
     }
+
+    private void CollectFields(JsonElement type)
+    {
+        foreach (var field in Json.List(Json.Prop(type, "Fields"), "List"))
+        {
+            var kind = KindOf(Json.Prop(field, "Type"));
+            foreach (var fieldName in Json.List(field, "Names").Select(n => Json.Text(n, "Name")).OfType<string>())
+                _fields[fieldName] = _fields.TryGetValue(fieldName, out var seen) && seen != kind ? GoKind.Other : kind;
+        }
+    }
+
+    private void CollectFunctions(JsonElement tree)
+    {
+        foreach (var declaration in Json.List(tree, "Decls").Where(declaration => Json.Kind(declaration) == "FuncDecl"))
+        {
+            if (Json.Text(Json.Prop(declaration, "Name"), "Name") is not { } name) continue;
+
+            // A method is asked for by its name alone, so two types' methods of one name have to agree.
+            var signature = SignatureOf(Json.Prop(declaration, "Type"));
+            var known = Json.Prop(declaration, "Recv") is null ? _functions : _methods;
+            known[name] = known.TryGetValue(name, out var seen) && !seen.Same(signature) ? GoSignature.Unknown : signature;
+        }
+    }
+
+    private GoSignature SignatureOf(JsonElement? function) => new(KindsOf(Json.Prop(function, "Params")), KindsOf(Json.Prop(function, "Results")));
+
+    /// <summary>The kind of every parameter or result, one for each name: a, b int is two. What is given to values ...any is not one kind.</summary>
+    private List<GoKind> KindsOf(JsonElement? fields) =>
+        Json.List(fields, "List").SelectMany(field => Enumerable.Repeat(
+            Json.Prop(field, "Type") is { } type && Json.Kind(type) != "Ellipsis" ? KindOf(type) : GoKind.Other,
+            Math.Max(1, Json.List(field, "Names").Count()))).ToList();
+
+    /// <summary>What a function of this package takes and gives back; nothing known for any other.</summary>
+    public GoSignature Function(string name) => _functions.GetValueOrDefault(name, GoSignature.Unknown);
+
+    /// <summary>What this package's methods of a name take and give back, where they all agree.</summary>
+    public GoSignature Method(string name) => _methods.GetValueOrDefault(name, GoSignature.Unknown);
 
     public bool IsType(string name) => _named.ContainsKey(name);
 
@@ -60,6 +110,7 @@ internal sealed class GoTypes
             "FuncType" => GoKind.Function,
             "InterfaceType" => GoKind.Interface,
             "StructType" => GoKind.Struct,
+            "SelectorExpr" => GoKind.Imported,
             "ParenExpr" => KindOf(Json.Prop(t, "X"), depth + 1),
             "IndexExpr" or "IndexListExpr" => KindOf(Json.Prop(t, "X"), depth + 1),
             "Ident" => Json.Text(t, "Name") switch
@@ -111,7 +162,8 @@ internal sealed class GoTypes
                     "uint16" => IrType.Named("ushort"),
                     "uint32" => IrType.Named("uint"),
                     "uint" or "uint64" or "uintptr" => IrType.Named("ulong"),
-                    "float32" or "float64" => IrType.Named("double"),
+                    "float32" => IrType.Named("float"),
+                    "float64" => IrType.Named("double"),
                     "string" => IrType.Named("string"),
                     "bool" => IrType.Named("bool"),
                     _ when _named.TryGetValue(name, out var underlying) && KindOf(underlying) is GoKind.Whole or GoKind.Real or GoKind.Text or GoKind.Truth =>

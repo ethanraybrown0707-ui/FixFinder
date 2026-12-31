@@ -135,6 +135,7 @@ public static class LogicPatterns
         .. RubyLogicPatterns.All,
         .. PhpLogicPatterns.All,
         .. LuaLogicPatterns.All,
+        .. BashLogicPatterns.All,
         .. PerlLogicPatterns.All,
         .. DartLogicPatterns.All,
         .. FortranLogicPatterns.All,

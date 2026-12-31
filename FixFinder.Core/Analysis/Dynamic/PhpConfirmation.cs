@@ -274,7 +274,7 @@ public static partial class PhpConfirmation
             WitnessKind.WholeNumber or WitnessKind.Number when value.Value.IsInteger =>
                 BigInteger.Abs(value.Value.Numerator) <= long.MaxValue ? value.Value.Numerator.ToString(CultureInfo.InvariantCulture) : null,
             WitnessKind.WholeNumber or WitnessKind.Number => value.Value.ToDouble().ToString("R", CultureInfo.InvariantCulture),
-            WitnessKind.Characters when count >= 0 => "'" + new string('a', count) + "'",
+            WitnessKind.Characters or WitnessKind.Text when count >= 0 => $"'{value.TextOf('a', count)}'",
             WitnessKind.Items when count > LongestWrittenOut => $"array_fill(0, {count}, 1)",
             WitnessKind.Items when count >= 0 => "[" + string.Join(", ", Enumerable.Repeat("1", count)) + "]",
             _ => null,

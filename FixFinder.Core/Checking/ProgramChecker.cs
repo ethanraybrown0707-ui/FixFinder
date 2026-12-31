@@ -365,6 +365,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     public IReadOnlyList<string> NotesFirst { get; init; } = [];
 
     /// <summary>
+    /// Whether a check that runs nothing has the program's own language read it for what stops it starting, as bash -n does: for a
+    /// folder's shell scripts, which are not run.
+    /// </summary>
+    public bool ReadByItsLanguage { get; init; }
+
+    /// <summary>
     /// What earlier checks in this session found in each function, so a check after an edit analyses only what the edit
     /// could have changed. Null analyses everything every time.
     /// </summary>
@@ -659,6 +665,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 ? await session.RunAsync(spec, null, cancellationToken, launch.SourceFolder, build.Lines, session.SanitizerFor(launch), session.CrashReportFor(launch))
                 : await session.RunAsync(launch with { Spec = spec }, null, cancellationToken);
 
+            outcome = AsBashLeftIt(outcome, launch);
             RecordRun(outcome, launch);
             RecordTests(outcome, launch);
             await RecordWarningsPrintedAsync(outcome, launch, cancellationToken);
@@ -1498,7 +1505,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
-    /// PHP and Perl carry on past a warning - an undefined variable, a key that is not there - with nothing in its place, so a
+    /// Bash and PowerShell carry on past an error, and PHP and Perl past a warning - an undefined variable, a key that is not there - with nothing in its place, so a
     /// run can print several, each a mistake of its own. Every one the run printed is a finding, with a fix where one is found;
     /// the one already reported as what happened to the run, and one Perl's check already gave before it ran, are not reported again.
     /// </summary>
@@ -1512,6 +1519,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             ".pl" => Parsing.Parsers.PerlParser.RunWarnings(run.Lines),
             ".ps1" => Parsing.Parsers.PowerShellParser.RunErrors(run.Lines).Where(error => CarriedOnPast.WhatItWas(error) is not null).ToList(),
             ".exs" or ".ex" => Parsing.Parsers.ElixirParser.Warnings(run.Lines),
+            ".sh" or ".bash" => BashRunErrors.In(run.Lines, chosen),
             _ => [],
         };
 
@@ -2201,6 +2209,26 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         return error.LanguageId == "generic" && !crashCode ? $"It stopped with an error: {what}" : $"It crashed: {what}";
     }
 
+    /// <summary>
+    /// A Bash script's run, with the last error it printed: Bash's own, or one of a program the script started. A script still running
+    /// when its time ran out was not stopped by an error Bash goes on past, so there the time running out is what happened to it.
+    /// </summary>
+    private static SessionOutcome AsBashLeftIt(SessionOutcome outcome, LaunchPlan launch)
+    {
+        if (outcome.Run is not { } run || launch.ChosenFile is not { } chosen || !BashPrograms.IsBash(chosen) || outcome.Error is { ExceptionType: Parsing.Parsers.BashParser.SyntaxError }) return outcome;
+
+        var last = outcome.Error is { LanguageId: not "bash" } ? null : BashRunErrors.In(run.Lines, chosen).LastOrDefault(error => error.ExceptionType == Parsing.Parsers.BashParser.RuntimeError);
+        if (last is null) return outcome;
+        if (run.Outcome == RunOutcome.TimedOut && BashRunErrors.GoesOnAfter(last, chosen)) return outcome with { Error = null, Best = null, Result = SessionResult.RanFine };
+
+        // What the session worked out is for the error it read: a program's message after it is another.
+        return outcome.Error?.FirstLineSequence == last.FirstLineSequence ? outcome : outcome with { Error = last, Best = null, Result = SessionResult.FoundAdvice };
+    }
+
+    /// <summary>Whether a run went on past the error it printed: it ended with success, or it is Bash's, and one Bash goes on past.</summary>
+    private static bool WentOnPast(ParsedError error, TargetRunResult? run, string chosen) =>
+        run is { ExitCode: 0 } || BashRunErrors.GoesOnAfter(error, chosen);
+
     private void RecordRun(SessionOutcome outcome, LaunchPlan launch)
     {
         var chosen = launch.ChosenFile ?? launch.Spec!.ExecutablePath;
@@ -2308,11 +2336,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             var local = outcome.Best is { } best && (best.LocalFix is not null || best.Id.EndsWith(":did-you-mean", StringComparison.Ordinal)) ? best : null;
 
             var finishedNormally = kind == FindingKind.Runtime && outcome.Run is { ExitCode: 0 };
+            var wentOn = kind == FindingKind.Runtime && WentOnPast(error, outcome.Run, chosen);
 
             Add(FindingFactory.FromError(error, kind, finishedNormally ? Severity.Warning : Severity.Error, Confidence.Certain, chosen, local) with
             {
-                Title = kind != FindingKind.Runtime ? FindingFactory.TitleOf(error) : RunTitle(error, outcome.Run),
-                CarriedOn = finishedNormally && error.ExceptionType != JavaStackTraceParser.LauncherError,
+                Title = kind != FindingKind.Runtime ? FindingFactory.TitleOf(error)
+                    : wentOn && !finishedNormally ? $"It printed an error, and ended with exit code {outcome.Run?.ExitCode}: {error.Message}"
+                    : RunTitle(error, outcome.Run),
+                CarriedOn = wentOn && error.ExceptionType != JavaStackTraceParser.LauncherError,
                 RanWith = kind == FindingKind.Runtime && launch.Spec is { } spec
                     ? new RunGiven(Path.GetFileName(launch.ShownFile ?? chosen), spec.ProgramArguments, spec.StandardInput)
                     : null,
@@ -2450,6 +2481,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             _ when outcome.Error is { } error && NoJavaFxToStartIt(error, chosen) is not null => $"{reads}{warnings}; Java would not start it without JavaFX",
             _ when outcome.Error is { } error && RefusedConnection.In(error) is { } refusal =>
                 $"{reads}{warnings}, but it could not connect{(refusal.Address is { } address ? $" to {address}" : "")} when run",
+            _ when outcome is { Error: { } error, Run.ExitCode: 0 } && CarriedOnPast.WhatItWas(error) is { } printed => $"{reads}{warnings}, and it runs to the end, but prints {printed} on the way",
+            _ when outcome is { Error: { } error, Run: { } run } && WentOnPast(error, run, chosen) && CarriedOnPast.WhatItWas(error) is { } printed =>
+                $"{reads}{warnings}, but it prints {printed} when run, and ends with exit code {run.ExitCode}",
             _ when outcome.Error is not null => $"{reads}{warnings}, but it stops with an error when run",
             SessionResult.FailedSilently when outcome.Run?.Outcome != RunOutcome.Crashed => $"{reads}{warnings}, but it stops with a failing exit code",
             SessionResult.FailedSilently => $"{reads}{warnings}, but it crashes when run",
@@ -2588,15 +2622,19 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         _launch = launch;
         _cancellation = cancellationToken;
         _codeOnly = true;
+        foreach (var note in NotesFirst) Note(note);
         if (launch.NotRunBecause is { } notRun)
             SayWhyItWasNotRun(notRun);
         else if (!launch.OnlyRead)
             NotLookedFor(CoveragePart.Running, "Building and running it: it was read as it was saved, not built or run, so a mistake only building or running it shows was not looked for.");
         NoteWhatANotebookIsCheckedAs();
         NoteFilesLeftOut(found, launch);
+        string? asItsLanguageReads = null;
 
         try
         {
+            if (ReadByItsLanguage && files.Count > 0)
+                using (_stages.Time(CheckStages.BuildingAndRunning)) asItsLanguageReads = await ReadByItsLanguageAsync(launch, files, cancellationToken);
             using (_stages.Time(CheckStages.ReadingTheCode)) await CodeFindingsAsync(launch, files, cancellationToken);
             if (launch.OnlyRead)
                 using (_stages.Time(CheckStages.DrawingThePage)) await DrawThePageAsync(launch, cancellationToken);
@@ -2625,10 +2663,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (_reusedFunctions > 0)
                 logicSummary += $" - {_reusedFunctions} of {_reusedFunctions + _analysedFunctions} functions unchanged since the last check";
 
-            var readAs = launch.NotRunBecause is not null ? "Not compiled or run - it could not be run here, so it was read as it was saved"
+            var readAs = asItsLanguageReads ?? (launch.NotRunBecause is not null ? "Not compiled or run - it could not be run here, so it was read as it was saved"
                 : !launch.OnlyRead ? "Not compiled or run - read as it was saved"
                 : _pageDrawn ? "Drawn in a browser at four sizes - nothing fetched from the internet"
-                : "Not opened in a browser - read as it was saved";
+                : "Not opened in a browser - read as it was saved");
             return new CheckReport(Sorted(_findings), [.. _notes], readAs, logicSummary, null)
             {
                 Recognised = _recognised, FileMap = _fileMap, Proofs = _proofs, Complexity = _complexity, Coverage = CoverageNow(), ReliedOn = _reliedOn,
@@ -2638,6 +2676,29 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 VisualChanges = _visualChanges, Reach = _reach, Profile = _stages.Finish(),
             };
         }
+    }
+
+    /// <summary>
+    /// What the program's own language says stops it starting, each with its fix, and what that comes to in a few words. Nothing of
+    /// the program is run, nor is a copy a fix is tried in.
+    /// </summary>
+    private async Task<string?> ReadByItsLanguageAsync(LaunchPlan launch, IReadOnlyList<string> files, CancellationToken cancellationToken)
+    {
+        var chosen = launch.ChosenFile!;
+        Progress?.Invoke(CheckLane.Syntax, "Reading the code...");
+        var report = await CompilerDiagnostics.CollectAsync(launch, files, Language, LineCaptured, Log, cancellationToken);
+        if (report.Problem is { } problem) Note(problem);
+        if (!report.Checked) return null;
+
+        await ForEachAsync(report.Errors.Take(MostErrorsFixed), async error =>
+        {
+            var fix = await FixAsync(error, report.Errors, report.Output, launch.SourceFolder ?? Path.GetDirectoryName(chosen), fromBuild: true, cancellationToken);
+            Add(FindingFactory.FromError(error, FindingKind.Syntax, Severity.Error, Confidence.Certain, chosen, fix));
+        }, cancellationToken);
+
+        var summary = report.Errors.Count == 0 ? "No errors; it was not run" : $"{Count(report.Errors.Count, "error")} {(report.Errors.Count == 1 ? "stops" : "stop")} it starting; it was not run";
+        LaneFinished?.Invoke(CheckLane.Syntax, summary);
+        return summary;
     }
 
     /// <summary>
@@ -3347,6 +3408,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ".ps1" or ".psm1" => SourceLanguage.PowerShell,
         ".rs" => SourceLanguage.Rust,
         ".php" => SourceLanguage.Php,
+        ".sh" or ".bash" => SourceLanguage.Bash,
         _ => null,
     };
 
@@ -3381,6 +3443,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (AllReadAs(SourceLanguage.Rust)) return RustFrontend.ReadAsync(files, cancellationToken);
 
         if (AllReadAs(SourceLanguage.Php)) return PhpFrontend.ReadAsync(files, cancellationToken);
+
+        if (AllReadAs(SourceLanguage.Bash)) return BashFrontend.ReadAsync(files, cancellationToken);
 
         return null;
     }
@@ -4022,10 +4086,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// <summary>
     /// Whether an analysis's finding says why a crash happened - the same mistake - and so is the one kept, with the crash's
     /// own error and the certainty its run gave: the crash says what stopped, the analysis which functions call each other,
-    /// or which input empties the list. A crash with a change the analysis lacks is kept instead, as the change ranks first.
+    /// or which input empties the list. A crash with a change the analysis lacks is kept instead, as the change ranks first. So is
+    /// one at a test the analysis found never true: that says less than the error, which says why.
     /// </summary>
     private static bool Explains(Finding found, Finding crash) =>
         found.Error is null && crash is { Error: not null, Kind: not FindingKind.Syntax } && found.RuleId.StartsWith("analysis-", StringComparison.Ordinal) &&
+        found.RuleId is not ("analysis-never-true" or "analysis-always-true") &&
         (found.Fix is not null || crash.Fix is null) && (SameFamily(found, crash) || CrashedThrough(found, crash));
 
     /// <summary>

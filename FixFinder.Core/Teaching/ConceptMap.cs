@@ -104,6 +104,22 @@ public static class ConceptMap
         new(Concepts.ReturnValues) { CheckIds = ["logic-php-sort-result-kept"] },
         new(Concepts.ReturnValues) { CheckIds = ["analysis-same-answer-always"] },
 
+        // Bash: what it says as it goes on, or as it stops, told apart by its words.
+        new(Concepts.UndefinedName) { ExceptionTypes = ["runtime error"], Message = Words(@": command not found$") },
+        new(Concepts.ReadBeforeSet) { ExceptionTypes = ["runtime error"], Message = Words(@": unbound variable$|: parameter (?:null or )?not set$") },
+        new(Concepts.DivisionByZero) { ExceptionTypes = ["runtime error"], Message = Words(@": division by 0 ") },
+        new(Concepts.TextToNumber) { ExceptionTypes = ["runtime error"], Message = Words(@": integer(?: expression)? expected$|: numeric argument required$|: value too great for base |^printf: .*: invalid number$") },
+        new(Concepts.EndlessRecursion) { ExceptionTypes = ["runtime error"], Message = Words(@": maximum function nesting level exceeded") },
+        new(Concepts.ChangingAConstant) { ExceptionTypes = ["runtime error"], Message = Words(@": readonly variable$") },
+        new(Concepts.Arguments) { ExceptionTypes = ["runtime error"], Message = Words(@"^cd: too many arguments$") },
+        new(Concepts.UnclosedPair) { ExceptionTypes = ["syntax error"], Message = Words(@"^unexpected EOF while looking for matching") },
+        new(Concepts.Blocks) { ExceptionTypes = ["syntax error"], Message = Words(@"^syntax error: unexpected end of file|^syntax error near unexpected token `(?:fi|else|elif|done|esac|then|do|\{|\})'") },
+        new(Concepts.AssignOrCompare) { CheckIds = ["logic-bash-assigns-in-condition", "logic-bash-greater-makes-file"] },
+        new(Concepts.TextToNumber) { CheckIds = ["logic-bash-numbers-compared-as-text", "logic-bash-sum-kept-as-text", "logic-bash-plus-equals-joins"] },
+        new(Concepts.WholeNumberDivision) { CheckIds = ["logic-bash-percent-divided-first"] },
+        new(Concepts.ReturnValues) { CheckIds = ["logic-bash-answer-returned-not-printed", "logic-bash-status-too-large", "logic-bash-status-of-another", "logic-bash-local-hides-status", "logic-bash-name-not-its-output"] },
+        new(Concepts.UndefinedName) { CheckIds = ["logic-bash-misspelt-name", "logic-bash-name-runs-on"] },
+
         // Lua: its errors have no types, so they are told apart by their words alone.
         new(Concepts.UndefinedName) { ExceptionTypes = ["runtime error"], Message = Words(@"^attempt to (?:call|perform arithmetic on|concatenate) a nil value \(global '") },
         new(Concepts.MissingKey) { ExceptionTypes = ["runtime error"], Message = Words(@"^attempt to (?:perform arithmetic on|concatenate) a nil value \(field '") },

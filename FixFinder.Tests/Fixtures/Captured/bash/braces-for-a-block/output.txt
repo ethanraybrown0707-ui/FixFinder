@@ -1,0 +1,2 @@
+err| main.sh: line 2: syntax error near unexpected token `{'
+err| main.sh: line 2: `if (mark > 50) {'

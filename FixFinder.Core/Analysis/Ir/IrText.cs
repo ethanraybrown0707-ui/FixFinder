@@ -85,10 +85,16 @@ public static class IrText
         },
         // A value the analysis holds under a name of its own, to use it twice, is read as the value.
         AssignValue { Target: Name { Identifier: var held }, Value: var value } when written && MadeNames.IsMade(held) => Write(value, nested, written),
+        AssignValue { Target: var given, Value: Opaque { What: Opaque.SetByTheCall } } when written => Write(given, nested, written),
         AssignValue assigned => Grouped($"{Write(assigned.Target, true, written)} := {Write(assigned.Value, true, written)}", nested),
         MoreItems more => $"more({Write(more.Items, false, written)})",
         NextItem next => $"next({Write(next.Items, false, written)})",
         Opaque { What: ObjectsNames, Parts: [var walked] } when written => Write(walked, nested, written),
+        Opaque { What: GoForms.InAnInterface or GoForms.PerhapsInAnInterface, Parts: [var kept] } => Write(kept, nested, written),
+        Opaque { Constant: { } named } => named,
+        Opaque { What: "instanceof" or "is pattern", AsksFor: { } type, Parts: [var tested, ..] } test =>
+            Grouped($"{Write(tested, true, written)} {(test.What == "instanceof" ? "instanceof" : "is")} {type}", nested),
+        Opaque { What: "typeof", Parts: [var asked] } => Grouped($"typeof {Write(asked, true, written)}", nested),
         Opaque opaque => $"<{opaque.What}>",
         _ => expression.GetType().Name,
     };

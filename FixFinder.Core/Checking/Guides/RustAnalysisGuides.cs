@@ -193,8 +193,8 @@ internal static class RustAnalysisGuides
 
         GuideFor(["analysis-never-true"], "A condition that can never be true",
             "The code inside an if runs only when the condition is true. Axiom followed the values to this point and found that, however the program gets here, the " +
-            "condition is false - so the code it guards never runs.",
-            "Whatever that code was meant to handle is not handled.",
+            "condition is false - so code that runs only when it is true never runs.",
+            "Whatever such code was meant to handle is not handled.",
             "Check the comparison and which variable it tests; one of two tests is often the wrong way round, or in the wrong order.",
             """
             fn main() {

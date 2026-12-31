@@ -1,0 +1,1 @@
+err| main.sh: line 2: 100 / mark : division by 0 (error token is "mark ")

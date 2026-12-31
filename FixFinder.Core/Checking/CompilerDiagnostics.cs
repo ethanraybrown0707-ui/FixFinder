@@ -88,7 +88,7 @@ public static partial class CompilerDiagnostics
     }
 
     /// <summary>
-    /// A program in a language run straight from the source - Ruby, PHP, Perl, Lua, Dart, PowerShell, Elixir, F# and TypeScript -
+    /// A program in a language run straight from the source - Ruby, PHP, Perl, Lua, Dart, PowerShell, Bash, Elixir, F# and TypeScript -
     /// checked a file at a time by the language's own check, which runs none of it: its errors, and the warnings it gives. An F#
     /// script is checked whole, as the one file it is: F# Interactive checks the files it loads with it.
     /// </summary>

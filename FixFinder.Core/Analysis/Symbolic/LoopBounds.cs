@@ -1,3 +1,4 @@
+using FixFinder.Core.Analysis.Abstract;
 using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Solver;
 
@@ -13,7 +14,7 @@ public sealed record CountedLoop(string Counter, Rational Step, BinaryOperator C
 public static class LoopBounds
 {
     /// <summary>The counted while and for loops of a function, by their condition.</summary>
-    public static Dictionary<Expr, CountedLoop> Counted(IrFunction function)
+    public static Dictionary<Expr, CountedLoop> Counted(IrFunction function, HandedAddresses addresses)
     {
         var counted = new Dictionary<Expr, CountedLoop>(ReferenceEqualityComparer.Instance);
 
@@ -28,7 +29,7 @@ public static class LoopBounds
 
             if (condition is Binary { Left: Name { Identifier: var counter } } comparison && Comparing(comparison.Operator) &&
                 !IrWalk.Names(comparison.Right).Contains(counter) && StepOf(counter, steps, statement) is { } step &&
-                Unchanged(IrWalk.Names(comparison.Right), statement))
+                Unchanged(IrWalk.Names(comparison.Right), statement, addresses) && !addresses.ChangedAmong(Inside(statement)).Contains(counter))
             {
                 counted[condition] = new CountedLoop(counter, step, comparison.Operator, comparison.Right);
             }
@@ -106,15 +107,16 @@ public static class LoopBounds
 
     /// <summary>
     /// Whether none of the names can change while the loop runs: nothing in it assigns them, and - for the ones whose
-    /// contents matter, like a list whose length is tested - nothing hands them to a call or calls a method on them.
+    /// contents matter, like a list whose length is tested - nothing hands them to a call or calls a method on them. In C and
+    /// C++ a call given a variable's address, and a write through a pointer to it, can change it as well: scanf("%d", &amp;n).
     /// </summary>
-    private static bool Unchanged(IEnumerable<string> names, Stmt loop, IReadOnlySet<string>? contents = null)
+    private static bool Unchanged(IEnumerable<string> names, Stmt loop, HandedAddresses addresses, IReadOnlySet<string>? contents = null)
     {
         var watched = names.ToHashSet(StringComparer.Ordinal);
         if (watched.Count == 0) return true;
 
         var inside = Inside(loop);
-        if (inside.Any(s => Bound(s).Any(watched.Contains))) return false;
+        if (inside.Any(s => Bound(s).Any(watched.Contains)) || addresses.ChangedAmong(inside).Overlaps(watched)) return false;
 
         var held = contents ?? watched;
         return !inside.SelectMany(IrWalk.Expressions).Any(e => ChangesAny(e, watched, held));
@@ -125,6 +127,7 @@ public static class LoopBounds
         AssignValue assigned when Targets(assigned.Target).Any(watched.Contains) => true,
         Call { Callee: Member { Target: Name { Identifier: var receiver } } } when contents.Contains(receiver) => true,
         Call call when call.Arguments.Any(a => a.Value is Name { Identifier: var passed } && contents.Contains(passed)) => true,
+        Opaque { What: "read from a stream" or "written to a stream", Parts: [Name { Identifier: var stream }, ..] } when contents.Contains(stream) => true,
         _ => IrWalk.Children(expression).Any(child => ChangesAny(child, watched, contents)),
     };
 
@@ -170,7 +173,7 @@ public static class LoopBounds
     /// While and for loops that, once their condition is true, stay in the loop for ever: the condition reads only the
     /// function's own variables and no calls, nothing in the loop changes those variables, and nothing leaves the loop.
     /// </summary>
-    public static IEnumerable<(Stmt Loop, Expr Condition)> NeverEnding(IrFunction function, IReadOnlySet<string> locals)
+    public static IEnumerable<(Stmt Loop, Expr Condition)> NeverEnding(IrFunction function, IReadOnlySet<string> locals, HandedAddresses addresses)
     {
         foreach (var statement in IrWalk.Statements(function.Body))
         {
@@ -184,7 +187,7 @@ public static class LoopBounds
             if (condition is null || IsDeliberate(condition) || !OnlyReads(condition, locals)) continue;
 
             var names = IrWalk.Names(condition).ToHashSet(StringComparer.Ordinal);
-            if (names.Count == 0 || !Unchanged(names, statement, ContentsReadBy(condition))) continue;
+            if (names.Count == 0 || !Unchanged(names, statement, addresses, ContentsReadBy(condition))) continue;
 
             var inside = Inside(statement);
             if (inside.Any(s => s is Break or Return or Throw) || inside.SelectMany(IrWalk.Expressions).Any(Leaves)) continue;

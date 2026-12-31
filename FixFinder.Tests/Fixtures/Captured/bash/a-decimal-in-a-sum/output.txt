@@ -1,0 +1,2 @@
+out| 
+err| main.sh: line 2: price * 1.5 : arithmetic syntax error: invalid arithmetic operator (error token is ".5 ")

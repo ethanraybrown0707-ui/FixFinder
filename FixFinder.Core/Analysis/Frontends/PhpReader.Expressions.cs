@@ -185,7 +185,7 @@ internal sealed partial class PhpReader
             "PHP_INT_MAX" => new Literal(span, LiteralKind.Integer, long.MaxValue),
             "PHP_INT_MIN" => new Literal(span, LiteralKind.Integer, long.MinValue),
             _ when declared.Constant(constant.Last) is { } written => new Literal(span, written.Kind, written.Value),
-            _ => Opaque.Of(span, PhpForms.Constant),
+            _ => Opaque.Of(span, PhpForms.Constant) with { Constant = constant.Last },
         };
     }
 
@@ -198,7 +198,7 @@ internal sealed partial class PhpReader
         if (constant.Type is PhpName { Name: var name } && !PhpDeclared.Same(name, "static") && ClassNamed(name) is { } type && declared.Class(type) is { } found &&
             declared.ClassConstant(found, constant.Name) is { } written)
             return new Literal(span, written.Kind, written.Value);
-        return Opaque.Of(span, PhpForms.Constant);
+        return Opaque.Of(span, PhpForms.Constant) with { Constant = constant.Type is PhpName { Last: var owner } ? $"{owner}::{constant.Name}" : null };
     }
 
     /// <summary>The class a name stands for in the code being read: self is the one it is written in. Null for parent and static, which are not told here.</summary>

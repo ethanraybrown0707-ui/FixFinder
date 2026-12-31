@@ -11,11 +11,11 @@ namespace FixFinder.Tests;
 
 /// <summary>
 /// The prosecutor's pass: a failure worked out for values of the function's own parameters, tried with every one of them,
-/// that the run does not show. Each program here goes a way the analysis does not follow - text compared with text, a
-/// membership test, Java's int wrapping round, JavaScript's typeof null being "object", a nil pointer in a Go interface
-/// not being nil - so the values worked out do not break the line, and the run is said against the finding, which is kept
-/// as possible. The words each finding carries are those the runs here gave. A value typed, a parameter the values leave
-/// free, a way that turns on an item of a list and a call that ends the program are never held against a finding.
+/// that the run does not show. Each program here goes a way the analysis does not follow - 1 / 49 * 49 being a little under
+/// 1, Java's int wrapping round, a nil pointer in a Go interface not being nil - so the values worked out do not break the
+/// line, and the run is said against the finding, which is kept as possible. The words each finding carries are those the
+/// runs here gave. A value typed, a parameter the values leave free, a way that turns on an item of a list or on whether one
+/// is in it, and a call that ends the program are never held against a finding.
 /// </summary>
 public class ContestTests : IDisposable
 {
@@ -70,34 +70,71 @@ public class ContestTests : IDisposable
         return await GoConfirmation.ConfirmAsync(AbstractChecks.Run(program, new SourceText()), program, go, CancellationToken.None);
     }
 
-    private const string ComparedText =
-        "def share(name):\n    parts = 1\n    if len(name) == 3 and name == \"abc\":\n        parts = 0\n    return 100 / parts\n\n\nprint(share(\"xy\"))\n";
+    /// <summary>1 / 49 * 49 is 0.9999999999999999 in Python and in JavaScript, where worked out exactly it is 1.</summary>
+    private const string ComparedReal =
+        "def share(weeks):\n    parts = 1\n    if weeks / 49 * 49 == 1:\n        parts = 0\n    return 100 / parts\n\n\nprint(share(5))\n";
 
     [Fact]
     public async Task APythonCallGivenEveryValueThatGoesToItsEndIsSaidAgainstTheFinding()
     {
-        // The way that fails turns on name == "abc", which the analysis does not follow, so its values say only that name has
-        // 3 items - and [0, 0, 0] is not "abc".
-        if (await TriedInPython(ComparedText) is not { } findings) return;
+        if (await TriedInPython(ComparedReal) is not { } findings) return;
 
         var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
         Assert.True(division.WitnessIsComplete);
         Assert.Equal(Confidence.Possible, division.Confidence);
         Assert.Null(division.Confirmation);
-        Assert.Equal("Running `share(name=[0, 0, 0])`, with every value it was worked out to fail with, went to its end without stopping - line 5 ran, and did not fail.",
+        Assert.Equal("Running `share(weeks=1)`, with every value it was worked out to fail with, went to its end without stopping - line 5 ran, and did not fail.",
             division.Contested);
     }
 
     [Fact]
     public async Task APythonCallThatNeverReachesTheLineSaysSo()
     {
+        const string code = "def share(weeks):\n    parts = 1\n    if weeks == 1:\n        parts = 0\n    if weeks / 49 * 49 != 1:\n        return 0\n" +
+                            "    return 100 / parts\n\n\nprint(share(5))\n";
+        if (await TriedInPython(code) is not { } findings) return;
+
+        var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
+        Assert.Equal("Running `share(weeks=1)`, with every value it was worked out to fail with, went to its end without stopping - it never reached line 7.",
+            division.Contested);
+    }
+
+    [Fact]
+    public async Task AWayThatTurnsOnWhetherAnItemIsInAListIsNeverHeldAgainstTheFinding()
+    {
+        // The way that fails is one where 0 is not in marks, and the list a run is given is [0, 0, 0].
         const string code = "def share(marks):\n    parts = 1\n    if len(marks) == 3:\n        parts = 0\n    if 0 in marks:\n        return 0\n" +
                             "    return 100 / parts\n\n\nprint(share([4, 5]))\n";
         if (await TriedInPython(code) is not { } findings) return;
 
         var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
-        Assert.Equal("Running `share(marks=[0, 0, 0])`, with every value it was worked out to fail with, went to its end without stopping - it never reached line 7.",
-            division.Contested);
+        Assert.False(division.WitnessIsComplete);
+        Assert.Null(division.Contested);
+    }
+
+    /// <summary>The way that fails is the one where name is "abc", so that is what a run is given, and it stops as worked out.</summary>
+    [Fact]
+    public async Task ATextTheProgramAsksForIsTheOneARunIsGiven()
+    {
+        const string code = "def share(name):\n    parts = 1\n    if len(name) == 3 and name == \"abc\":\n        parts = 0\n    return 100 / parts\n\n\nprint(share(\"xy\"))\n";
+        if (await TriedInPython(code) is not { } findings) return;
+
+        var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
+        Assert.Contains("when `name` is `\"abc\"`", division.Message);
+        Assert.Equal(Confidence.Certain, division.Confidence);
+        Assert.StartsWith("Running `share(name='abc')`", division.Confirmation);
+        Assert.Null(division.Contested);
+    }
+
+    [Fact]
+    public async Task ATextTheProgramAsksForIsTheOneTyped()
+    {
+        const string code = "name = input()\nparts = 1\nif len(name) == 3 and name == \"abc\":\n    parts = 0\nprint(100 / parts)\n";
+        if (await TriedInPython(code) is not { } findings) return;
+
+        var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
+        Assert.Equal(Confidence.Certain, division.Confidence);
+        Assert.StartsWith("Running the program, typing `abc`", division.Confirmation);
     }
 
     [Fact]
@@ -116,8 +153,8 @@ public class ContestTests : IDisposable
     [Fact]
     public async Task WhatIsTypedIsNeverHeldAgainstTheFinding()
     {
-        // The program typing xxx goes to its end - but a value typed, which a loop can read again, is never held against it.
-        const string code = "name = input()\nparts = 1\nif len(name) == 3 and name == \"abc\":\n    parts = 0\nprint(100 / parts)\n";
+        // The program typing 1 goes to its end - but a value typed, which a loop can read again, is never held against it.
+        const string code = "weeks = int(input())\nparts = 1\nif weeks / 49 * 49 == 1:\n    parts = 0\nprint(100 / parts)\n";
         if (await TriedInPython(code) is not { } findings) return;
 
         var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
@@ -129,9 +166,9 @@ public class ContestTests : IDisposable
     [Fact]
     public async Task AFunctionThatEndsTheProgramIsNeverHeldAgainstTheFinding()
     {
-        // Given [0, 0, 0], share stops the program at sys.exit: it did not go to its end.
-        const string code = "import sys\n\n\ndef share(name):\n    parts = 1\n    if len(name) == 3 and name == \"abc\":\n        parts = 0\n" +
-                            "    if 0 in name:\n        sys.exit(\"no zeros\")\n    return 100 / parts\n\n\nprint(share(\"xy\"))\n";
+        // Given 1, share stops the program at sys.exit: it did not go to its end.
+        const string code = "import sys\n\n\ndef share(weeks):\n    parts = 1\n    if weeks == 1:\n        parts = 0\n" +
+                            "    if weeks / 49 * 49 != 1:\n        sys.exit(\"not one\")\n    return 100 / parts\n\n\nprint(share(5))\n";
         if (await TriedInPython(code) is not { } findings) return;
 
         var division = Assert.Single(findings, finding => finding.CheckId == "analysis-division-by-zero");
@@ -155,29 +192,36 @@ public class ContestTests : IDisposable
         Assert.Equal("Running `share(1500000001)`, with every value it was worked out to fail with, went to its end without stopping.", division.Contested);
     }
 
-    private const string TypeOfNull =
-        "function greet(person) {\n    if (person === null) {\n        console.log(\"nobody there\");\n    }\n" +
-        "    if (typeof person === \"object\") {\n        return \"someone\";\n    }\n    return \"hello \" + person.name;\n}\n\n" +
-        "console.log(greet({ name: \"sam\" }));\n";
-
+    /// <summary>typeof null is "object", so greet(null) returns before it reads a name.</summary>
     [Fact]
     public async Task JavaScriptsTypeofNullIsObjectSoTheCallReturnsFirst()
     {
-        if (await TriedInJavaScript(TypeOfNull) is not { } findings) return;
+        const string code = "function greet(person) {\n    if (person === null) {\n        console.log(\"nobody there\");\n    }\n" +
+                            "    if (typeof person === \"object\") {\n        return \"someone\";\n    }\n    return \"hello \" + person.name;\n}\n\n" +
+                            "console.log(greet({ name: \"sam\" }));\n";
+        if (await TriedInJavaScript(code) is not { } findings) return;
+
+        Assert.DoesNotContain(findings, finding => finding.CheckId == "analysis-null-used");
+    }
+
+    [Fact]
+    public async Task AJavaScriptCallGivenEveryValueThatGoesToItsEndIsSaidAgainstTheFinding()
+    {
+        const string code = "function names(weeks) {\n    let found = [];\n    if (weeks / 49 * 49 === 1) {\n        found = null;\n    }\n" +
+                            "    return found.length;\n}\n\nconsole.log(names(5));\n";
+        if (await TriedInJavaScript(code) is not { } findings) return;
 
         var nothing = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used");
-        Assert.Equal(8, nothing.Span.Line);
         Assert.Equal(Confidence.Possible, nothing.Confidence);
-        Assert.Equal("Running `greet(null)`, with every value it was worked out to fail with, went to its end without stopping.", nothing.Contested);
+        Assert.Equal("Running `names(1)`, with every value it was worked out to fail with, went to its end without stopping.", nothing.Contested);
     }
 
     [Fact]
     public async Task AJavaScriptParameterTheValuesLeaveFreeIsNeverHeldAgainstTheFinding()
     {
         // greeting is given undefined, a value the run chose, so the call going to its end is not said against the finding.
-        const string code = "function greet(person, greeting) {\n    if (person === null) {\n        console.log(\"nobody there\");\n    }\n" +
-                            "    if (typeof person === \"object\") {\n        return greeting;\n    }\n    return greeting + person.name;\n}\n\n" +
-                            "console.log(greet({ name: \"sam\" }, \"hello \"));\n";
+        const string code = "function names(weeks, greeting) {\n    let found = [];\n    if (weeks / 49 * 49 === 1) {\n        found = null;\n    }\n" +
+                            "    return greeting + found.length;\n}\n\nconsole.log(names(5, \"hello \"));\n";
         if (await TriedInJavaScript(code) is not { } findings) return;
 
         var nothing = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used");
@@ -186,16 +230,17 @@ public class ContestTests : IDisposable
     }
 
     [Fact]
-    public async Task AGoNilPointerInAnInterfaceIsNotANilInterface()
+    public async Task AGoTestThatRoundingMakesFalseIsSaidAgainstTheFinding()
     {
-        const string code = "package main\n\nimport \"fmt\"\n\ntype Person struct {\n\tName string\n}\n\nfunc greet(person *Person) string {\n" +
-                            "\tif person == nil {\n\t\tfmt.Println(\"nobody there\")\n\t}\n\tvar asked interface{} = person\n\tif asked != nil {\n" +
-                            "\t\treturn \"someone\"\n\t}\n\treturn \"hello \" + person.Name\n}\n\nfunc main() {\n\tfmt.Println(greet(&Person{Name: \"sam\"}))\n}\n";
+        // 1 / 49 * 49 is a little under 1 in a computer's numbers, so found is never set to nil.
+        const string code = "package main\n\nimport \"fmt\"\n\ntype Week struct {\n\tDays int\n}\n\nfunc days(weeks float64) int {\n" +
+                            "\tfound := &Week{Days: 7}\n\tif weeks/49*49 == 1 {\n\t\tfound = nil\n\t}\n\treturn found.Days\n}\n\n" +
+                            "func main() {\n\tfmt.Println(days(5))\n}\n";
         if (await TriedInGo(code) is not { } findings) return;
 
         var nothing = Assert.Single(findings, finding => finding.CheckId == "analysis-null-used");
         Assert.Equal(Confidence.Possible, nothing.Confidence);
-        Assert.Equal("Running `greet(nil)`, with every value it was worked out to fail with, went to its end without stopping.", nothing.Contested);
+        Assert.Equal("Running `days(1)`, with every value it was worked out to fail with, went to its end without stopping.", nothing.Contested);
     }
 
     private static Finding Contested() => new()

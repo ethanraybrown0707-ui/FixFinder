@@ -1,0 +1,3 @@
+out| Marks
+err| main.sh: line 4: total / 0 : division by 0 (error token is "0 ")
+out| -----

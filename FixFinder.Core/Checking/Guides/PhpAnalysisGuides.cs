@@ -210,7 +210,7 @@ internal static class PhpAnalysisGuides
         GuideFor(["analysis-never-true"], "A condition that can never be true",
             "The code inside an if runs only when its condition is true, and a case only when its value is the one switched on. Axiom followed the values to this point and found that, however the " +
             "program gets here, this one is not.",
-            "Whatever that code was meant to handle is not handled, and PHP says nothing about it.",
+            "Whatever code that runs only when it is true was meant to handle is not handled, and PHP says nothing about it.",
             "Check the comparison and which variable it tests. A number cannot be above one value and below a smaller one at once: that is ||, not &&.",
             """
             <?php

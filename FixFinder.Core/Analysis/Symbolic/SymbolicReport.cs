@@ -24,13 +24,21 @@ public sealed record Witness(IReadOnlyList<string> Facts, IReadOnlyList<WitnessV
     public static string WhenStartingASentence(string witness) => When(witness) is var said ? char.ToUpperInvariant(said[0]) + said[1..] : "";
 }
 
-public enum WitnessKind { Number, WholeNumber, Items, Characters, Truth, Nothing }
+public enum WitnessKind { Number, WholeNumber, Items, Characters, Text, Truth, Nothing }
 
 /// <summary>
 /// One value of a witness, precise enough to run: a parameter's value, or - with <paramref name="TypedAt"/> - what is
 /// typed at the input read on that line.
 /// </summary>
-public sealed record WitnessValue(string? Parameter, int? TypedAt, WitnessKind Kind, Solver.Rational Value);
+/// <param name="Text">For <see cref="WitnessKind.Text"/>, the text itself, which is one every language writes between quotes as it is.</param>
+public sealed record WitnessValue(string? Parameter, int? TypedAt, WitnessKind Kind, Solver.Rational Value, string? Text = null)
+{
+    /// <summary>Whether a text can be written between quotes as it is, in every language: letters, digits and marks no language reads as anything else.</summary>
+    internal static bool IsPlain(string text) => text.All(letter => char.IsAsciiLetterOrDigit(letter) || letter is ' ' or '-' or '_' or '.' or ',' or ':');
+
+    /// <summary>The text of a run given a text of this many characters, all of them <paramref name="filler"/>, or given this one.</summary>
+    internal string TextOf(char filler, int most) => Text ?? new string(filler, (int)Math.Min(Value.ToDouble(), most));
+}
 
 /// <summary>
 /// A way a path went at a test of an item whose value is not followed: the item - done[i] - and whether it was true. Before
@@ -54,7 +62,7 @@ public sealed class Outcome
     /// <summary>Inputs that make it fail, when they can be trusted.</summary>
     public Witness? Witness { get; internal set; }
 
-    /// <summary>What someone types alone can make it fail - dividing by a number read with input(), say.</summary>
+    /// <summary>What someone types, or a number picked at random, alone can make it fail - dividing by a number read with input(), say.</summary>
     public bool FromInput { get; internal set; }
 
     /// <summary>The solver ran out of budget on a question about this place, so no conclusion is safe.</summary>

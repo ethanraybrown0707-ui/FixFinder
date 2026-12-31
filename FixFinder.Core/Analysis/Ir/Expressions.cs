@@ -48,6 +48,9 @@ public static class Nothings
 
 public enum CollectionKind { List, Tuple, Set, Dictionary, Array }
 
+/// <summary>What a call named like one that reads the keyboard reads: nothing at all, for a Random's nextInt and an Iterator's next.</summary>
+public enum ReadIn { NotSaid, AFileOrAText, Nothing }
+
 /// <summary>A value computed by the program.</summary>
 public abstract record Expr(SourceSpan Span);
 
@@ -55,6 +58,9 @@ public sealed record Literal(SourceSpan Span, LiteralKind Kind, object? Value) :
 {
     /// <summary>Which nothing a null literal is: JavaScript's reader gives null and undefined their own, as its value.</summary>
     public NothingKind Nothing => Value is NothingKind kind ? kind : NothingKind.NullOrUndefined;
+
+    /// <summary>The type of a whole number written as one of a type with no numbers below 0: uint for C's <c>2u</c>. Null for any other.</summary>
+    public string? TypeWithoutASign { get; init; }
 }
 
 public sealed record Name(SourceSpan Span, string Identifier) : Expr(Span)
@@ -84,6 +90,12 @@ public sealed record Binary(SourceSpan Span, BinaryOperator Operator, Expr Left,
     /// asks about the item. It says nothing of whether the program's writer thinks $row can be null.
     /// </summary>
     public bool AskedInPassing { get; init; }
+
+    /// <summary>
+    /// Bash's <c>[ "$n" -gt 0 ]</c>, which is asked of texts: where one of them is no whole number it prints an error and fails,
+    /// whichever way it asks, so its failing does not say that <c>[ "$n" -le 0 ]</c> would succeed.
+    /// </summary>
+    public bool FailsForText { get; init; }
 }
 
 public sealed record Conditional(SourceSpan Span, Expr Test, Expr WhenTrue, Expr WhenFalse) : Expr(Span);
@@ -94,6 +106,15 @@ public sealed record Call(SourceSpan Span, Expr Callee, IReadOnlyList<Argument> 
 {
     /// <summary>The types written with a call to a generic method: FormatException in Assert.Throws&lt;FormatException&gt;(...).</summary>
     public IReadOnlyList<IrType> TypeArguments { get; init; } = [];
+
+    /// <summary>For a call named like one that reads the keyboard - nextInt, next, readLine - what else the program says it reads.</summary>
+    public ReadIn ReadsIn { get; init; }
+
+    /// <summary>Whether it is no call but a C macro used as one: SWAP(a, b). Those of its arguments that it sets are written as set by it.</summary>
+    public bool IsAMacro { get; init; }
+
+    /// <summary>"min" or "max", for a macro whose text gives back the smaller or the larger of the two it is given; null for anything else.</summary>
+    public string? Chooses { get; init; }
 
     public string? CalleeName => Callee switch
     {
@@ -109,7 +130,11 @@ public sealed record ElementAccess(SourceSpan Span, Expr Target, Expr Key) : Exp
 
 public sealed record Slice(SourceSpan Span, Expr Target, Expr? Lower, Expr? Upper, Expr? Step) : Expr(Span);
 
-public sealed record NewObject(SourceSpan Span, IrType Type, IReadOnlyList<Argument> Arguments) : Expr(Span);
+public sealed record NewObject(SourceSpan Span, IrType Type, IReadOnlyList<Argument> Arguments) : Expr(Span)
+{
+    /// <summary>Whether it only makes room, and gives nothing in it a value: C's <c>int marks[5];</c>.</summary>
+    public bool OnlyMakesRoom { get; init; }
+}
 
 /// <summary>A value converted to another type: <c>(double) total</c>, <c>(int) x</c>.</summary>
 public sealed record Cast(SourceSpan Span, IrType Type, Expr Value) : Expr(Span);
@@ -125,6 +150,9 @@ public sealed record MoreItems(SourceSpan Span, Expr Items) : Expr(Span)
 {
     /// <summary>The object whose names JavaScript's for (const name in object) goes through: there are none of null's.</summary>
     public Expr? NamesOf { get; init; }
+
+    /// <summary>Whether nothing in the loop gives the walked variable another value, so that it holds an item each time round.</summary>
+    public bool IsKeptAsItWas { get; init; }
 }
 
 /// <summary>The next item a for-each loop takes from what it walks through.</summary>
@@ -135,8 +163,14 @@ public sealed record Opaque(SourceSpan Span, string What, IReadOnlyList<Expr> Pa
 {
     public static Opaque Of(SourceSpan span, string what, params Expr[] parts) => new(span, what, parts);
 
+    /// <summary>What a call leaves in a variable it was given and may write to: grow(rows), where grow takes int&amp;, and SWAP(a, b).</summary>
+    public const string SetByTheCall = "set by the call";
+
     /// <summary>The type a type test asks for, as the program writes it: Tree in <c>node instanceof Tree</c>. Null where it asks for more than a type.</summary>
     public string? AsksFor { get; init; }
+
+    /// <summary>What the program calls it, where it is a constant whose value the reader cannot say: Kind::Small, an enum's case. Null for anything else.</summary>
+    public string? Constant { get; init; }
 
     /// <summary>
     /// Code the construct runs that is kept out of <see cref="Parts"/>, because it runs with names of the construct's own,

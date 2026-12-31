@@ -32,13 +32,15 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue Evaluate(Expr expression, Path path)
     {
         Record(expression.Span);
-        if ((IsPowerShell ? PowerShellValue(expression, path) : IsPhp ? PhpValue(expression, path) : IsRust ? RustValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
+        if ((IsPowerShell ? PowerShellValue(expression, path) : IsPhp ? PhpValue(expression, path) : IsRust ? RustValue(expression, path) : IsBash ? BashValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
 
         return expression switch
         {
             Literal { Kind: LiteralKind.Real } real when KeepsProofs => Inexactly(real, path),
             Literal literal => Constant(literal),
             Name { SaidToBeThere: true } there when Read(there.Identifier, path) is SymNull => SymUnknown.Value,
+            Name or Member or Call when IsALimitOfTheLanguage(expression, path) && NamedLimits.ValueOf(expression, _language) is { } limit => Constant(limit),
+            Name or Member or Call when IsALimitOfTheLanguage(expression, path) && NamedLimits.IsNotSaid(expression, _language) => Approximate(whole: false),
             Name name => Read(name.Identifier, path),
             Member field when FieldName(field) is { } named => Read(named, path),
             Member member => MemberValue(member, path),
@@ -59,6 +61,15 @@ public sealed partial class SymbolicExecutor
         };
     }
 
+    /// <summary>Whether a name can only be the language's own: not a variable's, and not of a type the program writes.</summary>
+    private bool IsALimitOfTheLanguage(Expr expression, Path path) => expression switch
+    {
+        Name { Identifier: var name } => !path.Store.ContainsKey(name) && !IsOwn(name),
+        Member { Target: Name { Identifier: var type } } => !path.Store.ContainsKey(type) && !IsOwn(type) && !OwnTypes.Contains(type),
+        Call { Arguments.Count: 0 } => _language == SourceLanguage.Cpp,
+        _ => false,
+    };
+
     private SymbolicValue Constant(Literal literal) => literal.Kind switch
     {
         LiteralKind.Integer => literal.Value switch
@@ -69,8 +80,7 @@ public sealed partial class SymbolicExecutor
             double real when double.IsFinite(real) => new SymNumber(LinearTerm.Of(Rational.FromDouble(real)), true),
             _ => SymUnknown.Value,
         },
-        LiteralKind.Real when literal.Value is { } real && Convert.ToDouble(real, CultureInfo.InvariantCulture) is var number && double.IsFinite(number) =>
-            new SymNumber(LinearTerm.Of(Rational.FromDouble(number)), false),
+        LiteralKind.Real when Fractional.Written(literal) is { } written => new SymNumber(LinearTerm.Of(written), false),
         LiteralKind.Boolean => new SymTruth(literal.Value is true ? Condition.True : Condition.False),
         LiteralKind.Text => new SymText(((string?)literal.Value ?? "").Length, (string?)literal.Value ?? ""),
         LiteralKind.Character when !IsPython && literal.Value is string { Length: 1 } character => new SymNumber((long)character[0], true),
@@ -112,6 +122,7 @@ public sealed partial class SymbolicExecutor
 
     private static void ForgetTypes(Path path, IReadOnlyCollection<string> changed)
     {
+        ForgetAnswers(path, answer => answer.Variables.Overlaps(changed));
         if (!path.OfTypes.IsEmpty) path.OfTypes = path.OfTypes.RemoveRange(path.OfTypes.Keys.Where(tested => changed.Contains(tested.Variable)));
     }
 
@@ -119,13 +130,18 @@ public sealed partial class SymbolicExecutor
     /// A change to the collection a variable holds - made through it, or learned about it - which is as true of every
     /// other variable holding the same collection. Giving a variable a new value is <see cref="Assign"/>.
     /// </summary>
-    private void Changed(Path path, string name, SymbolicValue value)
+    /// <param name="isLearned">Whether it only came to be known, so that what was asked of the collection before still holds.</param>
+    private void Changed(Path path, string name, SymbolicValue value, bool isLearned = false)
     {
         // It is the same object still, and so of the same types.
         var ofTypes = path.OfTypes;
+        var answers = path.Answers;
+        var holding = path.Aliases.GetValueOrDefault(name) ?? [];
         Set(path, name, value);
-        foreach (var alias in path.Aliases.GetValueOrDefault(name) ?? []) Set(path, alias, value);
+        foreach (var alias in holding) Set(path, alias, value);
         path.OfTypes = ofTypes;
+        path.Answers = answers;
+        if (!isLearned) ForgetAnswers(path, answer => answer.OfContents && (answer.Variables.Contains(name) || answer.Variables.Overlaps(holding)));
     }
 
     /// <summary>After b = a: b leaves whatever collection it shared before and shares a's, with every name already sharing it.</summary>
@@ -168,14 +184,18 @@ public sealed partial class SymbolicExecutor
     /// Other code has run: whatever this function does not own may have changed, and so may any variable whose address
     /// may have been kept somewhere.
     /// </summary>
-    private void ForgetOutside(Path path) =>
+    private void ForgetOutside(Path path)
+    {
+        ForgetAnswers(path, answer => answer.OfOutside);
         Drop(path, path.Store.Keys.Concat(path.Truths.Keys).Concat(path.OfTypes.Keys.Select(tested => tested.Variable)).Where(name => !IsOwn(name) || Addresses.Kept.Contains(name)).Distinct(StringComparer.Ordinal).ToList());
+    }
 
     /// <summary>A call or a write through a pointer has changed these variables, or may have.</summary>
     private void Forget(Path path, IEnumerable<string> changed)
     {
         var known = changed.Where(name => path.Store.ContainsKey(name) || path.Truths.ContainsKey(name) || path.OfTypes.Keys.Any(tested => tested.Variable == name)).Distinct(StringComparer.Ordinal).ToList();
         if (known.Count > 0) Drop(path, known);
+        ForgetAnswers(path, answer => answer.Variables.Overlaps(changed));
     }
 
     private SymNumber Approximate(bool whole) => new(_symbols.New("an approximation", SymbolOrigin.Approximation, whole), whole);
@@ -207,11 +227,14 @@ public sealed partial class SymbolicExecutor
     private string Subject(Expr expression) => expression switch
     {
         Name name => Named(name.Identifier),
-        Call call when IsPowerShell => $"what `{Quote(call)}` returns",
-        _ when IsPowerShell => $"`{Quote(expression)}`",
+        Call call when IsNamedAsWritten => $"what `{Quote(call)}` returns",
+        _ when IsNamedAsWritten => $"`{Quote(expression)}`",
         Call call => $"what `{IrText.AsWritten(call)}` returns",
         _ => $"`{IrText.AsWritten(expression)}`",
     };
+
+    /// <summary>Whether the program writes what the IR calls page.kind its own way: page->kind, Kind::Small, d.kind of a receiver d.</summary>
+    private bool IsNamedAsWritten => _language is SourceLanguage.PowerShell or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.Go;
 
     /// <summary>A variable as a witness says it - by the name the program gives it, not the IR's own - in backquotes.</summary>
     private string Named(string variable) => variable switch
@@ -219,7 +242,7 @@ public sealed partial class SymbolicExecutor
         Proofs.ContractText.ResultName => "the value it gives back",
 
         // The graph's own copy of what a loop goes through is what the program wrote there.
-        _ when MadeNames.IsMade(variable) && HeldByTheGraph.TryGetValue(variable, out var written) => $"`{IrText.AsWritten(written)}`",
+        _ when MadeNames.IsMade(variable) && HeldByTheGraph.TryGetValue(variable, out var written) => $"`{(IsNamedAsWritten ? Quote(written) : IrText.AsWritten(written))}`",
         _ => $"`{IrText.AsWritten(variable)}`",
     };
 
@@ -310,6 +333,13 @@ public sealed partial class SymbolicExecutor
         if (value is SymNumber number) return number;
 
         var name = VariableOf(source);
+        var written = AsTheProgramHasIt(source);
+        if (NumberKept(written, path) is { } same)
+        {
+            if (name is not null) Changed(path, name, same, isLearned: true);
+            return same;
+        }
+
         var truth = name is null ? null : path.Truths.GetValueOrDefault(name);
         var origin = InputName(name, path) is not null ? SymbolOrigin.Parameter : SymbolOrigin.Outside;
         if (KeepsProofs && origin == SymbolOrigin.Parameter) _report.TakenAsNumbers.Add(name!);
@@ -318,9 +348,29 @@ public sealed partial class SymbolicExecutor
         // Tested for truth before it was known to be a number: where it was true it is not 0, and where it was not it is.
         if (truth is not null && path.Constraints.Contains(Constraint.AtLeast(truth, 1))) path.Constraints = path.Constraints.Add(Constraint.Different(made.Term, 0));
         else if (truth is not null && path.Constraints.Contains(Constraint.AtLeast(truth, 1).Negated())) path.Constraints = path.Constraints.Add(Constraint.Same(made.Term, 0));
-        if (name is not null) Changed(path, name, made);
+        if (IsHowManyThereAre(written)) path.Constraints = path.Constraints.Add(Constraint.AtLeast(made.Term, 0));
+        if (name is not null) Changed(path, name, made, isLearned: true);
+        KeepNumber(written, made, path);
         return made;
     }
+
+    /// <summary>Whether an expression asks how many something holds, or how long it is, which is never below 0: len(rows), rows.size(), rows.length.</summary>
+    private bool IsHowManyThereAre(Expr expression) => expression switch
+    {
+        Call { Callee: Name { Identifier: "cap" } } => _language == SourceLanguage.Go,
+
+        // Go's len(rows) is read as the length of rows; a field the program calls Length may hold anything.
+        Member { MemberName: "Length" } when _language == SourceLanguage.Go => Quote(expression).StartsWith("len(", StringComparison.Ordinal),
+        Call { Callee: Name { Identifier: "strlen" } } => _language is SourceLanguage.C or SourceLanguage.Cpp,
+        Call { Callee: Member { MemberName: "size" or "length" }, Arguments.Count: 0 } => _language is SourceLanguage.Java or SourceLanguage.Cpp,
+        Call { Callee: Member { MemberName: "Count" or "LongCount" } } => _language == SourceLanguage.CSharp,
+        Call { Callee: Member { MemberName: "len" }, Arguments.Count: 0 } => _language == SourceLanguage.Rust,
+        Member { MemberName: "length" } => _language is SourceLanguage.Java or SourceLanguage.JavaScript,
+        Member { MemberName: "size" } => _language == SourceLanguage.JavaScript,
+        Member { MemberName: var named } when named.Equals("Count", StringComparison.OrdinalIgnoreCase) || named.Equals("Length", StringComparison.OrdinalIgnoreCase) =>
+            _language is SourceLanguage.CSharp or SourceLanguage.PowerShell,
+        _ => false,
+    };
 
     /// <summary>Something not known that is gone through or measured: from now on it is a collection with its own length.</summary>
     private SymSequence AsSequence(Expr source, Path path)
@@ -338,7 +388,7 @@ public sealed partial class SymbolicExecutor
                 Constraint.AtMost(made.Length, flag * LongestCollection + LinearTerm.Of(IsPowerShell ? 1 : 0)),
             ]);
 
-        if (name is not null) Changed(path, name, made);
+        if (name is not null) Changed(path, name, made, isLearned: true);
         return made;
     }
 
@@ -367,7 +417,10 @@ public sealed partial class SymbolicExecutor
     private static bool Settle(Expr at, Condition condition, Expr? test = null) =>
         condition is Known known ? known.Value : throw new ChoiceNeeded(at, condition, test);
 
-    private Condition Truth(Expr expression, Path path) => expression switch
+    private Condition Truth(Expr expression, Path path) =>
+        WorkedOut(expression, path) is var truth && truth is Undecided && AnswerTo(expression, path) is { } kept ? kept : truth;
+
+    private Condition WorkedOut(Expr expression, Path path) => expression switch
     {
         Unary { Operator: UnaryOperator.Not } negation => Truth(negation.Operand, path).Not(),
         Binary { Operator: BinaryOperator.And } both => Choose(both, both.Left, path) ? Truth(both.Right, path) : Condition.False,
@@ -392,6 +445,7 @@ public sealed partial class SymbolicExecutor
                 ? _symbols.NewPointerTest(Named(name), InputName(name, path))
                 : _symbols.New(Named(name), SymbolOrigin.Flag, variable: InputName(name, path));
             path.Constraints = path.Constraints.AddRange([Constraint.AtLeast(bit, 0), Constraint.AtMost(bit, 1)]);
+            Tie(new KeptAnswer(bit, true, Asks.Truth, name, null, [], [], false, false, false), path);
             path.Truths = path.Truths.SetItem(name, bit);
         }
 
@@ -419,6 +473,7 @@ public sealed partial class SymbolicExecutor
         {
             bit = _symbols.New($"`{Quote(test)}`", SymbolOrigin.Flag);
             path.Constraints = path.Constraints.AddRange([Constraint.AtLeast(bit, 0), Constraint.AtMost(bit, 1)]);
+            Tie(new KeptAnswer(bit, true, Asks.Type, name, null, [], [], false, false, false), path);
             path.OfTypes = path.OfTypes.SetItem((name, type), bit);
         }
 
@@ -484,6 +539,7 @@ public sealed partial class SymbolicExecutor
     {
         if (IsPowerShell) return PowerShellCompare(comparison, path);
         if (IsPhp) return PhpCompare(comparison, path);
+        if (IsBash) return BashCompare(comparison, path);
 
         var op = comparison.Operator;
 
@@ -495,6 +551,7 @@ public sealed partial class SymbolicExecutor
         {
             var tested = IsNullLiteral(comparison.Right) ? comparison.Left : comparison.Right;
             var other = Evaluate(tested, path);
+            var nothing = (Literal)(IsNullLiteral(comparison.Right) ? comparison.Right : comparison.Left);
             var equal = op is BinaryOperator.Equal or BinaryOperator.Is;
             var name = VariableOf(tested);
 
@@ -502,10 +559,10 @@ public sealed partial class SymbolicExecutor
             {
                 var parameter = InputName(name, path);
 
-                if (Choose(comparison, Condition.Either, path))
+                if (Choose(comparison, IsNothing(tested, nothing, comparison.Strict, path) ?? Condition.Either, path))
                 {
-                    other = SymNull.Value;
-                    if (name is not null) Changed(path, name, SymNull.Value);
+                    other = comparison.Strict ? SymNull.Of(nothing.Nothing) : SymNull.Value;
+                    if (name is not null) Changed(path, name, other, isLearned: true);
 
                     // A test of a parameter whose own type leaves no room for nothing - user: User, then user?.name - does not say it can be.
                     if (parameter is null || IsSaidToBeThere(parameter)) path.OutsideDecided = true;
@@ -518,7 +575,9 @@ public sealed partial class SymbolicExecutor
                 }
             }
 
-            var nothing = (Literal)(IsNullLiteral(comparison.Right) ? comparison.Right : comparison.Left);
+            // A Go list with nothing in it may be nil or not: []int{} is not, and one never given a value is.
+            if (_language == SourceLanguage.Go && other is SymSequence { Items: null or { Count: 0 } }) return Condition.Either;
+
             return SameNothing(comparison, other, SymNull.Of(nothing.Nothing)) == equal ? Condition.True : Condition.False;
         }
 
@@ -543,6 +602,14 @@ public sealed partial class SymbolicExecutor
             right = AsNumber(comparison.Right, right, path, !IsPython);
         }
 
+        // C compares a number that has a sign with one that has none as if it had none either.
+        if (!KeepsProofs && Unsigned.BitsComparedIn(comparison) is { } bits && left is SymNumber && right is SymNumber)
+        {
+            if (Unsigned.HasASign(comparison.Left)) left = WithoutASign(left, bits, path);
+            if (Unsigned.HasASign(comparison.Right)) right = WithoutASign(right, bits, path);
+        }
+
+        (left, right) = Beside(comparison, left, right);
         if (left is SymNumber a && right is SymNumber b)
         {
             return op switch
@@ -582,7 +649,7 @@ public sealed partial class SymbolicExecutor
 
         return (unary.Operator, operand) switch
         {
-            (UnaryOperator.Negate, SymNumber number) => number with { Term = -number.Term },
+            (UnaryOperator.Negate, SymNumber number) => WithoutASign(number with { Term = -number.Term }, KeepsProofs ? null : Unsigned.BitsOf(unary), path),
             (UnaryOperator.Plus, SymNumber number) => number,
             (UnaryOperator.BitNot, SymNumber number) => number with { Term = -number.Term - LinearTerm.Of(1) },
             _ => SymUnknown.Value,
@@ -625,7 +692,16 @@ public sealed partial class SymbolicExecutor
             right = AsNumber(binary.Right, right, path, !IsPython);
         }
 
-        if (left is SymNumber a && right is SymNumber b) return KeepsProofs ? Watched(binary, Arithmetic(binary, a, b, path), path) : Arithmetic(binary, a, b, path);
+        // Where a sum has no sign both its numbers lose theirs before it is worked out: -1 / 2u is 2,147,483,647 in C.
+        if (!KeepsProofs && binary.Operator is BinaryOperator.Divide or BinaryOperator.Modulo && Unsigned.BitsOf(binary) is { } bits)
+        {
+            if (Unsigned.HasASign(binary.Left)) left = WithoutASign(left, bits, path);
+            if (Unsigned.HasASign(binary.Right)) right = WithoutASign(right, bits, path);
+        }
+
+        (left, right) = Beside(binary, left, right);
+        if (left is SymNumber a && right is SymNumber b)
+            return KeepsProofs ? Watched(binary, Arithmetic(binary, a, b, path), path) : InItsType(binary, WithoutASign(Arithmetic(binary, a, b, path), Unsigned.BitsOf(binary), path));
 
         if (binary.Operator is BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo)
             OutcomeAt("analysis-division-by-zero", binary.Span, binary.Right).Unsure = true;
@@ -640,6 +716,83 @@ public sealed partial class SymbolicExecutor
         }
 
         return SymUnknown.Value;
+    }
+
+    private UnsignedNumbers? _unsigned;
+
+    private UnsignedNumbers Unsigned => _unsigned ??= new UnsignedNumbers(_language, _declared);
+
+    private Fractions? _fractional;
+
+    private Fractions Fractional => _fractional ??= new Fractions(_language, _declared);
+
+    /// <summary>Two numbers as they are once each is made what the other is, where they are of different types.</summary>
+    private (SymbolicValue Left, SymbolicValue Right) Beside(Binary both, SymbolicValue left, SymbolicValue right)
+    {
+        return (Made(both.Left, both.Right, left), Made(both.Right, both.Left, right));
+
+        SymbolicValue Made(Expr side, Expr other, SymbolicValue value) =>
+            !KeepsProofs && value is SymNumber { Term.IsConstant: true } known ? known with { Term = LinearTerm.Of(Fractional.Beside(side, other, known.Term.Constant)) } : value;
+    }
+
+    /// <summary>A fraction known exactly as the type it is worked out in has it: 0.1 + 0.2 in doubles is a little over 0.3.</summary>
+    private SymbolicValue InItsType(Binary sum, SymbolicValue answer) =>
+        answer is SymNumber { Whole: false, Term.IsConstant: true } fraction ? fraction with { Term = LinearTerm.Of(Fractional.WorkedOut(sum, fraction.Term.Constant)) } : answer;
+
+    /// <summary>
+    /// A number as a type without a sign has it: one below 0 has the number one past the type's largest added. One that may be
+    /// either is taken to be the one it was meant to be, not below 0: which it is, is not a way through the code.
+    /// </summary>
+    private SymbolicValue WithoutASign(SymbolicValue value, int? bits, Path path)
+    {
+        if (bits is not { } size || value is not SymNumber { Whole: true } number) return value;
+
+        var past = UnsignedNumbers.PastTheLargest(size);
+        if (number.Term.IsConstant && number.Term.Constant is { IsInteger: true, Numerator: var known })
+            return known.Sign >= 0 && known < past ? number : number with { Term = LinearTerm.Of(new Rational(((known % past) + past) % past, 1)) };
+
+        // Of one that is only an approximation nothing is known to begin with, and a limit on it would say no more.
+        if (number.Term.Symbols.Any(symbol => _symbols[symbol].Origin == SymbolOrigin.Approximation)) return number;
+        if (Solve(path.Constraints.Add(Constraint.Below(number.Term, 0))).IsUnsatisfiable) return number;
+
+        var before = path.Constraints;
+        if (Constrain(path, [Constraint.AtLeast(number.Term, 0)])) return number;
+
+        path.Constraints = before;
+        var wentRound = number with { Term = number.Term + LinearTerm.Of(new Rational(past, 1)) };
+        return Constrain(path, [Constraint.AtLeast(wentRound.Term, 0)]) ? wentRound : Approximate(true);
+    }
+
+    /// <summary>
+    /// A whole number made one of a type, by a cast or by the variable it is kept in: (byte) 300 is 44, and unsigned n = -1
+    /// is 4,294,967,295. One not known is taken to be one that a smaller type has room for, as sums are taken to stay in an int.
+    /// </summary>
+    private SymbolicValue MadeToFit(Expr at, Expr? made, SymbolicValue value, string type, Path path)
+    {
+        if (!Failures.NumbersWrapRound(_language) && !IsRust || value is not SymNumber { Whole: true } number || Limits(type) is not var (lowest, highest)) return value;
+
+        if (number.Term.IsConstant && number.Term.Constant is { IsInteger: true } known)
+        {
+            // Go's int has 64 bits.
+            if (known >= lowest && known <= highest || type == "int" && _language == SourceLanguage.Go) return number;
+            var size = (highest - lowest + 1).Numerator;
+            var past = (known - lowest).Numerator % size;
+            return number with { Term = LinearTerm.Of(lowest + new Rational(past.Sign < 0 ? past + size : past, 1)) };
+        }
+
+        var bits = UnsignedNumbers.Bits(type is "byte" && _language == SourceLanguage.Java ? null : type);
+        var isSmall = type is "byte" or "Byte" or "sbyte" or "short" or "Short" or "ushort" or "char" or "Character";
+        if (bits is null && !isSmall || made is not null && bits is not null && Unsigned.BitsOf(made) <= bits) return number;
+
+        if (KeepsProofs)
+        {
+            if (!Solve(path.Constraints.Add(Constraint.Below(number.Term, LinearTerm.Of(lowest)))).IsUnsatisfiable || isSmall && !Solve(path.Constraints.Add(Constraint.Above(number.Term, LinearTerm.Of(highest)))).IsUnsatisfiable)
+                path.Inexact ??= $"`{Quote(made ?? at)}` is made one of the numbers {type} has room for, {lowest} to {highest}, which changes one past them";
+            return number;
+        }
+
+        if (WithoutASign(number, bits, path) is not SymNumber fitting) return number;
+        return !isSmall || Constrain(path, [Constraint.AtLeast(fitting.Term, LinearTerm.Of(lowest)), Constraint.AtMost(fitting.Term, LinearTerm.Of(highest))]) ? fitting : Approximate(true);
     }
 
     private SymbolicValue Arithmetic(Binary binary, SymNumber a, SymNumber b, Path path)
@@ -742,6 +895,14 @@ public sealed partial class SymbolicExecutor
         if (IsPython && call.Callee is Name { Identifier: var function } && !path.Store.ContainsKey(function) && !IsOwn(function) && Builtins.Contains(function))
             return Builtin(function, call, path);
 
+        if (_language == SourceLanguage.Go && Abstract.Evaluator.MakesAGoError(call) && !path.Store.ContainsKey(((Name)((Member)call.Callee).Target).Identifier))
+        {
+            foreach (var argument in call.Arguments) Evaluate(argument.Value, path);
+            return new SymOther("error");
+        }
+
+        if (call.Chooses is { } which && StaticCall("Math", which, call, path) is { } chosen) return chosen;
+
         // Asking for memory in C can come back with nothing; both ways are followed.
         if (_language is SourceLanguage.C or SourceLanguage.Cpp && call.Callee is Name { Identifier: var asked } &&
             asked is "malloc" or "calloc" or "realloc" or "strdup" or "strndup")
@@ -785,7 +946,8 @@ public sealed partial class SymbolicExecutor
             if (MethodValue(member, receiver, arguments, call, path) is { } known) return known;
 
             AfterUnknownCall(call, arguments, path);
-            return InputValue(member.MemberName, call, path) ?? SymUnknown.Value;
+            if (call.ReadsIn == ReadIn.Nothing) return PickedAtRandom(member.MemberName, arguments, call, path) ?? SymUnknown.Value;
+            return (call.ReadsIn == ReadIn.NotSaid ? InputValue(member.MemberName, call, path) : null) ?? SymUnknown.Value;
         }
 
         Evaluate(call.Callee, path);
@@ -803,11 +965,17 @@ public sealed partial class SymbolicExecutor
         // Nothing turns on what a call standing alone gives back, so it is no reason for what happens after it.
         if (ReferenceEquals(call, _answerNotKept)) return found;
 
-        if (!Choose(call, Condition.Either, path)) return found;
+        var foundNothing = $"{Subject(call)} is {NullWord}";
+        if (!Choose(call, Condition.Either, path))
+        {
+            path.Facts = path.Facts.Remove(foundNothing);
+            return found;
+        }
+
         path.OutsideDecided = true;
         if (missing is not null) return missing;
 
-        path.Facts = path.Facts.Add($"{Subject(call)} is {NullWord}");
+        path.Facts = path.Facts.Add(foundNothing);
         return SymNull.Value;
     }
 
@@ -833,8 +1001,20 @@ public sealed partial class SymbolicExecutor
             GoesOnWithout([]);
             Certain("analysis-null-used", span, path, target);
         }
+        else if (value is SymUnknown && !IsPowerShell)
+        {
+            IsSomething(target, path);
+        }
 
         OutcomeAt("analysis-null-used", span, target);
+    }
+
+    /// <summary>A field of it was read, so it is something, and so is what it is given to: chosen, after chosen = one;.</summary>
+    private void IsSomething(Expr used, Path path)
+    {
+        if (VariableOf(used) is { } name && AskedOfByAnotherName.Contains(name) && !_volatile.Contains(name) &&
+            IsNothing(used, new Literal(used.Span, LiteralKind.Null, null), strictly: false, path) is Atom { Constraint: var isNothing })
+            path.Constraints = path.Constraints.Add(isNothing.Negated());
     }
 
     /// <summary>
@@ -845,6 +1025,7 @@ public sealed partial class SymbolicExecutor
     {
         ForgetOutside(path);
         Forget(path, Addresses.ChangedByCall(call));
+        ForgetWhatItMayChange(call, path);
 
         for (var position = 0; position < call.Arguments.Count && position < arguments.Count; position++)
             if (call.Arguments[position].Value is Name { Identifier: var passed } && arguments[position] is SymSequence sequence &&
@@ -955,7 +1136,7 @@ public sealed partial class SymbolicExecutor
 
         switch (type, method)
         {
-            case ("Math", "max" or "Max" or "min" or "Min") when values is [SymNumber a, SymNumber b]:
+            case ("Math" or "std", "max" or "Max" or "min" or "Min") when values is [SymNumber a, SymNumber b]:
                 var firstIsSmaller = Choose(call, Condition.Of(Constraint.AtMost(a.Term, b.Term)), path);
                 return (method is "min" or "Min") == firstIsSmaller ? a : b;
 
@@ -1046,6 +1227,17 @@ public sealed partial class SymbolicExecutor
         return new SymNumber(number, whole);
     }
 
+    /// <summary>random.nextInt(6) is one of 0 to 5, and random.nextInt(1, 7) one of 1 to 6: which one is not known until it runs.</summary>
+    private SymbolicValue? PickedAtRandom(string method, IReadOnlyList<SymbolicValue> given, Call call, Path path)
+    {
+        if (method is not ("nextInt" or "nextLong") || given.Any(value => value is not SymNumber { Whole: true }) || given.Count is not (1 or 2)) return null;
+
+        var (least, past) = given is [SymNumber only] ? (LinearTerm.Of(0), only.Term) : (((SymNumber)given[0]).Term, ((SymNumber)given[1]).Term);
+        var picked = _symbols.NewAtRandom($"what `{Quote(call)}` returns");
+        if (!Constrain(path, [Constraint.AtLeast(picked, least), Constraint.Below(picked, past)])) throw new PathEnded();
+        return new SymNumber(picked, true);
+    }
+
     /// <summary>What a Scanner or reader method returns: what someone types.</summary>
     private SymbolicValue? InputValue(string method, Call call, Path path) => method switch
     {
@@ -1115,7 +1307,7 @@ public sealed partial class SymbolicExecutor
                         return new SymTruth(Condition.Of(Constraint.AtLeast(length, 1)));
                     case "get" when !IsPython && sequence.Kind is CollectionKind.List or CollectionKind.Array && arguments is [SymNumber { Whole: true } index]:
                         CheckIndex(call.Span, length, index.Term, path, call.Arguments[0].Value, member.Target);
-                        return sequence.Items is { } listed && Position(index.Term, listed.Count) is { } at ? listed[at] : SymUnknown.Value;
+                        return ItemsOf(sequence) is { } listed && Position(index.Term, listed.Count) is { } at ? listed[at] : SymUnknown.Value;
                     case "copy" or "Copy" or "ToList" or "ToArray" or "clone":
                         return sequence;
                     case "keys" or "values" or "items":
@@ -1137,6 +1329,18 @@ public sealed partial class SymbolicExecutor
                 }
 
                 return null;
+
+            case SymText text when _language == SourceLanguage.Cpp:
+                // C++ changes a string where it is, so what is not known only to read it leaves it another one.
+                if (!CppText.OnlyReads.Contains(method)) Update(new SymText(method == "clear" ? 0 : ApproximateLength(path)));
+                return method switch
+                {
+                    "size" or "length" => new SymNumber(text.Length, true),
+                    "empty" => new SymTruth(Condition.Of(Constraint.Same(text.Length, 0))),
+                    "starts_with" or "ends_with" or "contains" => new SymTruth(Condition.Either),
+                    "substr" => new SymText(ApproximateLength(path)),
+                    _ => SymUnknown.Value,
+                };
 
             case SymText text:
                 switch (method)
@@ -1203,16 +1407,20 @@ public sealed partial class SymbolicExecutor
 
                 CheckIndex(element.Span, sequence.Length, index.Term, path, element.Key, element.Target);
 
-                return sequence.Items is { } items && Position(index.Term, items.Count, IsPython) is { } at ? items[at] : SymUnknown.Value;
+                return ItemsOf(sequence) is { } items && Position(index.Term, items.Count, IsPython) is { } at ? items[at] : SymUnknown.Value;
 
             case SymText text:
-                if (key is SymNumber { Whole: true } position) CheckIndex(element.Span, text.Length, position.Term, path, element.Key, element.Target);
+                if (key is SymNumber { Whole: true } position)
+                    CheckIndex(element.Span, CppText.EndsInAZero(_language) ? text.Length + LinearTerm.Of(1) : text.Length, position.Term, path, element.Key, element.Target);
                 return IsPython ? new SymText(1) : new SymNumber(ApproximateLength(path), true);
 
             default:
                 return SymUnknown.Value;
         }
     }
+
+    /// <summary>What a list's places hold, when that is known: a reference that names one of them may have been given another value.</summary>
+    private IReadOnlyList<SymbolicValue>? ItemsOf(SymSequence sequence) => _references.Places.Count > 0 ? null : sequence.Items;
 
     /// <summary>A constant index that lands inside a list of known items; Python counts negative ones from the end.</summary>
     private static int? Position(LinearTerm index, int count, bool fromEnd = false)
@@ -1293,8 +1501,10 @@ public sealed partial class SymbolicExecutor
 
         return (cast.Type.Name, value) switch
         {
-            ("int" or "long" or "short" or "byte" or "char", SymNumber { Whole: true } number) => number,
+            (_, SymNumber { Whole: true }) when Limits(cast.Type.Name) is not null => MadeToFit(cast, cast.Value, value, cast.Type.Name, path),
             ("int" or "long" or "short" or "byte" or "char", SymNumber) => Approximate(true),
+            ("double" or "float" or "decimal", SymNumber { Term.IsConstant: true } number) when !KeepsProofs =>
+                number with { Whole = false, Term = LinearTerm.Of(Fractional.KeptIn(cast.Type, number.Term.Constant)) },
             ("double" or "float" or "decimal", SymNumber number) => number with { Whole = false },
 
             // Rust's usize and u8 take a fraction without what is after the point, and a true as 1.
@@ -1336,7 +1546,7 @@ public sealed partial class SymbolicExecutor
 
         return items switch
         {
-            SymSequence { Items: { } known } when index >= 0 && index < known.Count => known[index],
+            SymSequence walked when ItemsOf(walked) is { } known && index >= 0 && index < known.Count => known[index],
             SymText => IsPython ? new SymText(1) : new SymNumber(ApproximateLength(path), true),
             SymRange range => new SymNumber(range.Start + LinearTerm.Of(range.Step * Math.Max(index, 0)), true),
             _ => SymUnknown.Value,
@@ -1361,12 +1571,17 @@ public sealed partial class SymbolicExecutor
             case "not null" when opaque.Parts is [var inner]:
                 return Evaluate(inner, path);
 
-            case "nullable value":
+            case "nullable value" or GoForms.InAnInterface:
                 foreach (var part in opaque.Parts) Evaluate(part, path);
-                return new SymOther("nullable value");
+                return new SymOther(opaque.What);
 
             case IrText.ObjectsNames when opaque.Parts is [var walked] && Evaluate(walked, path) is SymNull:
                 return new SymSequence(CollectionKind.List, 0, []);
+
+            // Where something is, is somewhere: &all[i] is never NULL, and Go's &node is never nil.
+            case "address of":
+                foreach (var part in opaque.Parts) Evaluate(part, path);
+                return new SymOther(opaque.What);
 
             case "await" or "yield":
                 foreach (var part in opaque.Parts) Evaluate(part, path);
@@ -1395,17 +1610,23 @@ public sealed partial class SymbolicExecutor
 
     private void Assign(Expr target, SymbolicValue value, Path path, Expr? source)
     {
-        if (IsPowerShell && PowerShellAssign(target, path) || IsPhp && PhpAssign(target, value, path)) return;
+        if (IsPowerShell && PowerShellAssign(target, path) || IsPhp && PhpAssign(target, value, path) || IsBash && BashAssign(target, value, path)) return;
 
         switch (target)
         {
             case Name name:
-                if (!IsPython && !IsPhp && value is SymUnknown && _declared.TryGetValue(name.Identifier, out var type))
-                    value = FromType(type, source is null ? Named(name.Identifier) : Subject(source), SymbolOrigin.Outside, path);
+                if (KeepsAnswers && value is SymTruth { Condition: Undecided }) value = OneAnswer(name.Identifier, source, path);
+                if (!IsPython && !IsPhp && !IsBash && value is SymUnknown && _declared.TryGetValue(name.Identifier, out var type))
+                    value = FromType(type, source is null or NextItem ? Named(name.Identifier) : Subject(source), SymbolOrigin.Outside, path);
 
                 // A whole number kept in a double is a fraction from then on, and dividing by a fraction that is 0 does not fail.
                 if (!IsPython && !IsPhp && value is SymNumber { Whole: true } whole && _declared.TryGetValue(name.Identifier, out var holding) && holding.IsFloatingPoint)
                     value = whole with { Whole = false };
+
+                if (!KeepsProofs && value is SymNumber { Whole: false, Term.IsConstant: true } fraction)
+                    value = fraction with { Term = LinearTerm.Of(Fractional.KeptIn(_declared.GetValueOrDefault(name.Identifier), fraction.Term.Constant)) };
+
+                if (_declared.TryGetValue(name.Identifier, out var keeping)) value = MadeToFit(name, source, value, keeping.Name, path);
 
                 // items += more extends a Python list in place, where items = items + more makes a new one - and once
                 // lowered the two look alike. For a list other names share, neither is guessed: their lengths are forgotten.
@@ -1417,10 +1638,25 @@ public sealed partial class SymbolicExecutor
 
                 Unalias(path, name.Identifier);
                 Set(path, name.Identifier, value);
+                ForgetFactsOf(name.Identifier, path);
+                if (source is not null)
+                {
+                    AnswersComeWith(source, name.Identifier, path);
+                    IsNowTheSameAs(source, name.Identifier, path);
+                }
+
                 path.Reassigned = path.Reassigned.Add(name.Identifier);
 
+                if (_references.Places.Count > 0)
+                {
+                    Forget(path, Addresses.ChangedByWriteTo(name).ToList());
+                    if (_references.Places.TryGetValue(name.Identifier, out var place)) ForgetWrittenOver(place, path);
+                }
+
                 // b = a: both names now hold the one collection, so a change made through either is a change to both.
-                if (source is Name { Identifier: var of } && of != name.Identifier && value is SymSequence or SymUnknown && !_volatile.Contains(of))
+                // C++ copies its vectors and maps, and each changes by itself.
+                if (source is Name { Identifier: var of } && of != name.Identifier && value is SymSequence or SymUnknown && !_volatile.Contains(of) &&
+                    !(_language == SourceLanguage.Cpp && value is SymSequence))
                     Alias(path, name.Identifier, of);
                 break;
 
@@ -1442,10 +1678,12 @@ public sealed partial class SymbolicExecutor
             case Member member:
                 Receiver(member, path);
                 Forget(path, Addresses.ChangedByWriteTo(member));
+                ForgetWrittenOver(member, path);
                 break;
 
             case ElementAccess element:
                 Forget(path, Addresses.ChangedByWriteTo(element));
+                ForgetWrittenOver(element, path);
                 var container = Evaluate(element.Target, path);
                 Dereferenced(element.Span, path, element.Target, container);
                 var key = Evaluate(element.Key, path);
@@ -1462,6 +1700,10 @@ public sealed partial class SymbolicExecutor
                     if (VariableOf(element.Target) is { } listed && list.Items is not null) Changed(path, listed, list with { Items = null });
                 }
 
+                break;
+
+            default:
+                ForgetWrittenOver(target, path);
                 break;
         }
     }

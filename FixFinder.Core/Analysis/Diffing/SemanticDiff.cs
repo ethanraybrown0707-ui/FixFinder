@@ -205,6 +205,8 @@ public static class SemanticDiff
                 return ($"{symbol.Origin} {identity} {symbol.IsWhole}", identity);
             }
 
+            if (symbol is { Origin: SymbolOrigin.Flag, Answers: { Key: { } question, Parameter: { } about } }) return ($"answer {question}", $"parameter {about}");
+
             if (symbol.Origin is SymbolOrigin.Parameter or SymbolOrigin.Length or SymbolOrigin.TextLength or SymbolOrigin.Flag &&
                 symbol.Variable is { } variable && function.Parameters.Any(p => p.Name == variable))
                 return ($"{symbol.Origin} parameter {variable} {symbol.IsWhole}", $"parameter {variable}");
@@ -263,6 +265,14 @@ public static class SemanticDiff
                 }
 
                 if (ids.Count == 1) continue;
+
+                // Compared with several constants, it is one of them at most.
+                if (ids.All(id => _symbols[id].Answers?.Constant is not null))
+                {
+                    if (!ids.All(id => _symbols[id].Answers!.Constant!.StartsWith("`\"", StringComparison.Ordinal))) return null;
+                    constraints.AddRange(ids.SelectMany((one, place) => ids.Skip(place + 1).Select(other => Constraint.AtMost(LinearTerm.Symbol(one) + LinearTerm.Symbol(other), 1))));
+                    continue;
+                }
 
                 // One input seen two ways - whether it is true, and its length or value - is tied together here, where
                 // the path has settled whether it is true; seen any other two ways, the solver could pick values no run can.
@@ -470,6 +480,8 @@ public static class SemanticDiff
     {
         var facts = new List<string>(pathFacts);
         var ids = relevant.Order().ToList();
+        var answeredYes = new List<AnswerWords>();
+        var answeredNo = new List<AnswerWords>();
 
         foreach (var id in ids)
         {
@@ -485,6 +497,12 @@ public static class SemanticDiff
             var yes = language == SourceLanguage.Python ? "True" : "true";
             var no = language == SourceLanguage.Python ? "False" : "false";
 
+            if (symbol is { Origin: SymbolOrigin.Flag, Answers: { } words })
+            {
+                (value.Sign <= 0 ? answeredNo : answeredYes).Add(words);
+                continue;
+            }
+
             var fact = symbol.Origin switch
             {
                 SymbolOrigin.Parameter or SymbolOrigin.Input => $"{subject} is {value}",
@@ -497,6 +515,7 @@ public static class SemanticDiff
             if (fact is not null && !facts.Any(f => f.StartsWith(subject + " ", StringComparison.Ordinal))) facts.Add(fact);
         }
 
+        SymbolicExecutor.AnswerWordsIn(facts, answeredYes, answeredNo);
         return facts.Count == 0 ? "Every time" : "When " + string.Join(" and ", facts.Take(4));
     }
 

@@ -114,6 +114,8 @@ public class KeptCompileChecksTests
     [InlineData("check.lua", true)]
     [InlineData("check.dart", true)]
     [InlineData("check.ps1", true)]
+    [InlineData("check.sh", true)]
+    [InlineData("check.bash", true)]
     [InlineData("Check.cs", false)]
     [InlineData("check.fsx", false)]
     [InlineData("check.c", false)]

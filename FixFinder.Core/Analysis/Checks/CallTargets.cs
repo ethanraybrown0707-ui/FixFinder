@@ -123,6 +123,9 @@ public sealed class CallTargets(IrProgram program)
 
                     // A PHP function is every file's once it is declared, and runs whatever it is given over what it takes.
                     SourceLanguage.Php => Single(_topLevel[name]) is { } declared ? new CallTarget(declared, false) : null,
+
+                    // A Bash script calls its own functions, whatever it gives them.
+                    SourceLanguage.Bash => Single(_topLevel[name].Where(function => function.Span.File == caller.Span.File)) is { } written ? new CallTarget(written, false) : null,
                     _ => ClassOf(caller) is { } within ? Method(within, name, arguments, bound: false) : null,
                 };
 

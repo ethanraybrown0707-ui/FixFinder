@@ -219,7 +219,7 @@ public static partial class Confirmation
 
     private static string Typed(WitnessValue value) => value.Kind switch
     {
-        WitnessKind.Characters => new string('x', (int)Math.Min(value.Value.ToDouble(), LongestList)),
+        WitnessKind.Characters or WitnessKind.Text => value.TextOf('x', LongestList),
         WitnessKind.WholeNumber => value.Value.Numerator.ToString(CultureInfo.InvariantCulture),
         _ => value.Value.ToDouble().ToString("R", CultureInfo.InvariantCulture),
     };
@@ -232,7 +232,7 @@ public static partial class Confirmation
         WitnessKind.WholeNumber when value.Value.IsInteger => value.Value.Numerator.ToString(CultureInfo.InvariantCulture),
         WitnessKind.Number => value.Value.IsInteger ? value.Value.Numerator.ToString(CultureInfo.InvariantCulture) : value.Value.ToDouble().ToString("R", CultureInfo.InvariantCulture),
         WitnessKind.Items when value.Value.IsInteger && value.Value <= LongestList => "[" + string.Join(", ", Enumerable.Repeat("0", (int)value.Value.Numerator)) + "]",
-        WitnessKind.Characters when value.Value.IsInteger && value.Value <= LongestList => "'" + new string('a', (int)value.Value.Numerator) + "'",
+        WitnessKind.Characters or WitnessKind.Text when value.Value.IsInteger && value.Value <= LongestList => $"'{value.TextOf('a', LongestList)}'",
         _ => null,
     };
 }

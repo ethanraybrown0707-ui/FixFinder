@@ -17,7 +17,9 @@ namespace FixFinder.Core.Analysis.Checks;
 /// and 1. The number's name has to say it counts - size, count, length, len, num, top, or n - so a running total of pushes
 /// is not taken for one, and the two changes have to be made side by side, in one block, so that neither is made without the
 /// other. A method that calls another of the class's methods, which may keep the rule for it, a method
-/// giving either a value of another kind - size = len(items), items = [] - and a constructor are left alone.
+/// giving either a value of another kind - size = len(items), items = [] - and a constructor are left alone. So is one that takes an
+/// item out and puts one back, a list with more than one count beside it - a log of calls, and how many of each there were - or one
+/// more methods add to without counting than with, and a number that goes up alone and never down in a class that takes items out.
 /// </remarks>
 internal static partial class CountOutOfStep
 {
@@ -61,6 +63,16 @@ internal static partial class CountOutOfStep
 
             foreach (var (items, count, keptBy) in keptTogether)
             {
+                if (keptTogether.Any(kept => kept.Items == items && kept.Count != count)) continue;
+
+                var adders = methods.Where(each => Has(each.Changes, items, Kind.Added)).ToList();
+                var addersThatCount = adders.Count(each => Has(each.Changes, count, Kind.CountedUp));
+                if (addersThatCount > 0 && adders.Count - addersThatCount > addersThatCount) continue;
+
+                var goesUpAlone = methods.Any(each => Has(each.Changes, count, Kind.CountedUp) && !Has(each.Changes, items, Kind.Added));
+                var neverGoesDown = methods.Any(each => Has(each.Changes, items, Kind.TakenOut)) && !methods.Any(each => Has(each.Changes, count, Kind.CountedDown));
+                if (goesUpAlone && neverGoesDown) continue;
+
                 foreach (var (method, changes, delegates) in methods)
                 {
                     if (ReferenceEquals(method, keptBy) || delegates) continue;
@@ -70,6 +82,7 @@ internal static partial class CountOutOfStep
                     var takenOut = Has(changes, items, Kind.TakenOut);
                     var countedUp = Has(changes, count, Kind.CountedUp);
                     var countedDown = Has(changes, count, Kind.CountedDown);
+                    if (added && takenOut) continue;
 
                     (Change? change, string what)? oneSided =
                         added && !countedUp ? (First(changes, items, Kind.Added), $"puts an item in `{items}` but leaves `{count}` as it was") :

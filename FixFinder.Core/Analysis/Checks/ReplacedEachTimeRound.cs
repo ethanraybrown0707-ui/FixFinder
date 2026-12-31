@@ -191,7 +191,7 @@ internal static class ReplacedEachTimeRound
     private static string? Starting(Expr value, SourceLanguage language) => value switch
     {
         Literal { Kind: LiteralKind.Integer, Value: long and 0 } => "0",
-        Literal { Kind: LiteralKind.Real, Value: double and 0 } => "0",
+        Literal { Kind: LiteralKind.Real, Value: var written } when Convert.ToDouble(written) == 0 => "0",
         Literal { Kind: LiteralKind.Text, Value: "" } when language is not SourceLanguage.C => "empty text",
         _ => null,
     };

@@ -67,7 +67,7 @@ public sealed record Behaviour
 
     /// <summary>
     /// Who refuses code before it runs: the compiler, or - for the languages run straight from their code, Python, JavaScript,
-    /// Ruby, PHP and Lua - the language.
+    /// Ruby, PHP, Lua and Bash - the language.
     /// </summary>
-    private static string RefusedBy(string language) => language is "Python" or "JavaScript" or "Ruby" or "PHP" or "Lua" ? language : $"The {language} compiler";
+    private static string RefusedBy(string language) => language is "Python" or "JavaScript" or "Ruby" or "PHP" or "Lua" or "Bash" ? language : $"The {language} compiler";
 }

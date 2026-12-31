@@ -42,6 +42,29 @@ public sealed record Symbol(int Id, string Describes, SymbolOrigin Origin, bool 
     /// is NULL or nullptr, and is said so: "`parent` is nullptr", not "`parent` is false".
     /// </summary>
     public bool TestsAPointer { get; init; }
+
+    /// <summary>For what a call picks at random - random.nextInt(6) - each of whose values comes up on some run, as each thing typed can be.</summary>
+    public bool AtRandom { get; init; }
+
+    /// <summary>For the answer to a question, how each way it can go is said.</summary>
+    public AnswerWords? Answers { get; init; }
+}
+
+/// <summary>How the answer to a question is said: `mode` is `"fast"`, or `mode` is not `"fast"`.</summary>
+/// <param name="Constant">What it is about is compared with, where that is a constant, so that of several only the one it is is said.</param>
+public sealed record AnswerWords(string About, string WhenSo, string WhenNot, string? Constant)
+{
+    /// <summary>What the question is known by in any version of the function, where it is about one of its parameters and nothing else.</summary>
+    public string? Key { get; init; }
+
+    /// <summary>The parameter it is about, where it is about that alone.</summary>
+    public string? Parameter { get; init; }
+
+    /// <summary>The text it is asked whether its parameter, or what was typed, is the same as.</summary>
+    public string? Text { get; init; }
+
+    /// <summary>The line what it asks about was typed at.</summary>
+    public int? TypedAt { get; init; }
 }
 
 /// <summary>An operation on values - a product of two unknowns, a division by one - that always gives the same result for the same values.</summary>
@@ -85,6 +108,12 @@ public sealed class SymbolTable
     /// <summary>A flag for whether a C or C++ pointer is anything at all, said as NULL or nullptr rather than false.</summary>
     public LinearTerm NewPointerTest(string describes, string? variable) =>
         Given(new Symbol(_symbols.Count, describes, SymbolOrigin.Flag, true, variable) { TestsAPointer = true });
+
+    /// <summary>What a call picks at random.</summary>
+    public LinearTerm NewAtRandom(string describes) => Given(new Symbol(_symbols.Count, describes, SymbolOrigin.Outside, true) { AtRandom = true });
+
+    /// <summary>Whether a question that is not followed is answered yes.</summary>
+    public LinearTerm NewAnswer(AnswerWords words, SymbolOrigin origin) => Given(new Symbol(_symbols.Count, words.About, origin, true) { Answers = words });
 
     /// <summary>
     /// The symbol asked for: the next one the earlier run made that is the same in all but its number, or else a new one.
@@ -147,7 +176,11 @@ public sealed record SymNull(NothingKind Is = NothingKind.NullOrUndefined) : Sym
 }
 
 /// <summary>Text of a length; <paramref name="TypedAt"/> is the line it was typed at, when it is input.</summary>
-public sealed record SymText(LinearTerm Length, string? Known = null, int? TypedAt = null) : SymbolicValue;
+public sealed record SymText(LinearTerm Length, string? Known = null, int? TypedAt = null) : SymbolicValue
+{
+    /// <summary>What a Bash function or script was given this text as: $1.</summary>
+    public string? GivenAs { get; init; }
+}
 
 public sealed record SymSequence(CollectionKind Kind, LinearTerm Length, IReadOnlyList<SymbolicValue>? Items = null) : SymbolicValue;
 

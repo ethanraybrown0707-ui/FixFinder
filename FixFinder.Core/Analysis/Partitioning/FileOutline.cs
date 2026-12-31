@@ -69,6 +69,12 @@ public abstract class FileOutline
     /// </summary>
     public virtual bool MayWrite(string key) => true;
 
+    /// <summary>Whether the function a key names is, for what the outline knows, written in the file, so that what it does is no secret.</summary>
+    public virtual bool MayHold(string key) => MayWrite(key);
+
+    /// <summary>The cases of each enum the file declares, by the enum's name, for a language whose outline keeps them.</summary>
+    public virtual IReadOnlyDictionary<string, IReadOnlyList<string>> EnumCases => new Dictionary<string, IReadOnlyList<string>>();
+
     /// <summary>
     /// Whether the function of a key - "Shop.perBox/0" - is the one a call by its name runs, wherever in the file the call is.
     /// Anything less, and a call by that name could run another than the one the key was offered for.

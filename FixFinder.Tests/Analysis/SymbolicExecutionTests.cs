@@ -114,7 +114,7 @@ public class SymbolicExecutionTests : IDisposable
         var program = await ReadCSharp("class App\n{\n    static int Sum()\n    {\n        int total = 0;\n        for (int i = 0; i < 10; i++) total += i;\n        return 100 / (total - 45);\n    }\n}\n");
         var function = program.Classes.Single().Methods.Single();
 
-        var loop = Assert.Single(LoopBounds.Counted(function).Values);
+        var loop = Assert.Single(LoopBounds.Counted(function, FixFinder.Core.Analysis.Abstract.HandedAddresses.None).Values);
         Assert.Equal(("i", 1), (loop.Counter, (int)loop.Step.Numerator));
 
         var report = new SymbolicExecutor(CfgBuilder.Build(function), SourceLanguage.CSharp, IrWalk.LocalNames(function, false), new HashSet<string>(),

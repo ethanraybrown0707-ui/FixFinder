@@ -1,0 +1,2 @@
+err| main.sh: line 2: 08: value too great for base (error token is "08")
+out| 

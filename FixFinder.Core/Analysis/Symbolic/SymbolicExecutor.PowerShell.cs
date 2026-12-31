@@ -147,7 +147,7 @@ public sealed partial class SymbolicExecutor
                 return new SymNumber(0, true);
             case SymUnknown:
                 var made = AsNumber(source, value, path, whole: false) with { CouldBeWhole = true };
-                if (VariableOf(source) is { } name) Changed(path, name, made);
+                if (VariableOf(source) is { } name) Changed(path, name, made, isLearned: true);
                 return made;
             default:
                 return null;
@@ -494,10 +494,10 @@ public sealed partial class SymbolicExecutor
         if (value is SymUnknown && VariableOf(tested) is var name && !(name is not null && _volatile.Contains(name)))
         {
             var parameter = InputName(name, path);
-            if (Choose(comparison, Condition.Either, path))
+            if (Choose(comparison, IsNothing(tested, (Literal)(nothingFirst ? comparison.Left : comparison.Right), strictly: false, path) ?? Condition.Either, path))
             {
                 value = SymNull.Value;
-                if (name is not null) Changed(path, name, value);
+                if (name is not null) Changed(path, name, value, isLearned: true);
                 if (parameter is null) path.OutsideDecided = true;
                 else path.NullParameters = path.NullParameters.Add(parameter);
                 path.Facts = path.Facts.Add($"{Subject(tested)} is {NullWord}");

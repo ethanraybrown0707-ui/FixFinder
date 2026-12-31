@@ -60,6 +60,9 @@ public sealed class Protocols(
 
         public Resource Kind { get; init; } = Resource.File;
 
+        /// <summary>Whether a file, or a connection, stays open until this is closed: a reader of a text or of the keyboard keeps none.</summary>
+        public bool KeepsOpen { get; init; } = true;
+
         /// <summary>When a call to one of the program's own functions opened it, which function and where it opens it.</summary>
         public Opener? OpenedBy { get; init; }
     }
@@ -91,6 +94,10 @@ public sealed class Protocols(
     }
 
     private bool IsPython => language == SourceLanguage.Python;
+
+    private WhatAReaderReads? _reads;
+
+    private WhatAReaderReads Reads => _reads ??= new WhatAReaderReads(language, AbstractChecks.DeclaredTypes(graph.Function));
 
     private readonly HashSet<SourceSpan> _reported = [];
 
@@ -276,6 +283,7 @@ public sealed class Protocols(
                     {
                         Writes = OpensForWriting(value),
                         Kind = opened.Kind,
+                        KeepsOpen = opened.Kind != Resource.File || Reads.IsAFile(value, name => state.TryGetValue(name, out var marks) && marks.Any(mark => mark.KeepsOpen && mark.Phase == Phase.Open)),
                         OpenedBy = value is Call call ? openers?.Invoke(call) : null,
                     }];
                 else if (MakesThread(value)) state[name] = [new Mark(Phase.ThreadNew, assign.Span.Line, assign.Span)];
@@ -351,19 +359,19 @@ public sealed class Protocols(
     /// that gives back a file it has just opened - belongs to it until it is closed or handed to other code: returned,
     /// stored, given to a call or to an object that wraps it. One still open and still its own on a way out of the
     /// function is never closed. Python's own top-level code is left out: the interpreter closes its files at exit. So is PHP,
-    /// which was seen to close a file as soon as no variable holds it.
+    /// which was seen to close a file as soon as no variable holds it, and Bash, where a function named open is the script's own.
     /// </summary>
     /// <param name="wayOut">How the function is left, said after "is still open": when it returns on a line, or when a line throws.</param>
     private void StillOpen(State state, string wayOut)
     {
-        if (IsPython && graph.Function.Name == IrFunction.ModuleBody || language == SourceLanguage.Php) return;
+        if (IsPython && graph.Function.Name == IrFunction.ModuleBody || language is SourceLanguage.Php or SourceLanguage.Bash) return;
 
         foreach (var (name, marks) in state)
         {
             if (name.StartsWith("monitor ", StringComparison.Ordinal) || _handedOn.Contains(name)) continue;
 
             var everyWay = marks.All(m => m.Phase == Phase.Open);
-            foreach (var opened in marks.Where(m => m.Phase == Phase.Open))
+            foreach (var opened in marks.Where(m => m is { Phase: Phase.Open, KeepsOpen: true }))
             {
                 if (!_reported.Add(opened.At)) continue;
 
@@ -505,6 +513,11 @@ public sealed class Protocols(
                 state[owner] = [.. made.Select(m => m with { Phase = Phase.Open })];
                 return true;
 
+            // Go's defer mu.Lock() takes the lock back as the function ends, for whoever called it: what lets go of it after that has it.
+            case Opaque { What: DeferredLock, Parts: [Call { Callee: Member { Target: var takenBack } }] } when Owner(takenBack) is { } owner:
+                state.Remove(owner);
+                return true;
+
             case Call { Callee: Member { Target: var taken, MemberName: var method } } call when Acquires(method) && Owner(taken) is { } owner && !_handedOn.Contains(owner):
                 state[owner] = [new Mark(Phase.Held, call.Span.Line, call.Span)];
                 return true;
@@ -567,10 +580,14 @@ public sealed class Protocols(
     {
         EvaluateInstruction { Value: Call { Callee: Member { MemberName: var method } } } when Acquires(method) || Releases(method) ||
             method is "close" or "Close" or "Dispose" or "Enter" or "Exit" => false,
+        EvaluateInstruction { Value: Opaque { What: DeferredLock } } => false,
         AssignInstruction assign => Calls(assign.Value) || Calls(assign.Target),
         EvaluateInstruction evaluate => Calls(evaluate.Value),
         _ => false,
     };
+
+    /// <summary>What Go's reader calls defer mu.Lock().</summary>
+    internal const string DeferredLock = "deferred lock";
 
     private static bool Calls(Expr expression) => expression is Call or NewObject || IrWalk.Children(expression).Any(Calls);
 
@@ -665,7 +682,7 @@ public sealed class Protocols(
                 Name { Identifier: var name } => OpenedOnceAndKept(statements, name, language),
                 _ => null,
             };
-            if (opening is null) return null;
+            if (opening is null || !new WhatAReaderReads(language, AbstractChecks.DeclaredTypes(function)).IsAFile(opening, _ => false)) return null;
 
             firstLine = Math.Min(firstLine, opening.Span.Line);
             writes |= OpensForWritingIn(opening, language);
@@ -792,13 +809,48 @@ public sealed class Protocols(
 
             foreach (var held in marks.Where(m => m.Phase == Phase.Held))
             {
-                if (!_reported.Add(held.At)) continue;
+                if (LetGoUnderTheSameTest(held.At, lockedFor) || !_reported.Add(held.At)) continue;
                 var lockName = name.StartsWith("monitor ", StringComparison.Ordinal) ? name["monitor ".Length..] : name;
                 report("analysis-lock-not-released", held.At,
                     $"The lock `{IrText.AsWritten(lockName)}` taken here is still held when the function returns on line {leave.Span.Line}, so everything else that needs it waits for ever",
                     Severity.Warning, Confidence.Likely);
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a lock taken inside an if is let go of inside a later one that asks the same: if (shared) mu.Lock(), and further down
+    /// if (shared) mu.Unlock(). The way that takes it and passes the second by is not one the program goes.
+    /// </summary>
+    private bool LetGoUnderTheSameTest(SourceSpan takenAt, string lockName)
+    {
+        var (around, letGo) = (new List<(If Branch, bool Holds)>(), new List<(If Branch, bool Holds)>());
+
+        void Look(IReadOnlyList<Stmt> statements, IReadOnlyList<(If Branch, bool Holds)> tests)
+        {
+            foreach (var statement in statements)
+            {
+                foreach (var call in IrWalk.Expressions(statement).SelectMany(IrWalk.Within).OfType<Call>())
+                {
+                    if (call.Span == takenAt) around.AddRange(tests);
+                    if (call.Callee is Member { Target: var owner, MemberName: var method } && Releases(method) && Owner(owner) == lockName) letGo.AddRange(tests);
+                }
+
+                if (statement is If branch)
+                {
+                    Look(branch.Then, [.. tests, (branch, true)]);
+                    Look(branch.Else, [.. tests, (branch, false)]);
+                }
+                else
+                {
+                    foreach (var inside in IrWalk.Blocks(statement)) Look(inside, tests);
+                }
+            }
+        }
+
+        Look(graph.Function.Body, []);
+        return around.Any(taken => letGo.Any(released => released.Holds == taken.Holds && !ReferenceEquals(released.Branch, taken.Branch) &&
+                                                         IrText.Of(released.Branch.Condition) == IrText.Of(taken.Branch.Condition)));
     }
 
     /// <summary>A call made while holding a lock, outside any try: if it throws, the unlock after it never runs.</summary>

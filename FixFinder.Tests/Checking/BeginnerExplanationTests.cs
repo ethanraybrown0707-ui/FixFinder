@@ -27,6 +27,25 @@ public class BeginnerExplanationTests
         Assert.Equal(found + ".", finding.Found);
     }
 
+    /// <summary>
+    /// A sentence begins with a capital, but not where it begins with a name of the program's: total and Total can be two names.
+    /// </summary>
+    [Theory]
+    [InlineData("total is given the text and not the sum", "total is given the text and not the sum.")]
+    [InlineData("count is never used", "Count is never used.")]
+    [InlineData("a loop is needed here", "A loop is needed here.")]
+    public void ASentenceThatBeginsWithANameKeepsItAsWritten(string message, string found)
+    {
+        using var temp = new TempFolder();
+        var path = Path.Combine(temp.Path, "marks.sh");
+        File.WriteAllText(path, "total=0\nfor a in 70 80; do\n  total=$total+$a\ndone\n");
+
+        var finding = FindingFactory.FromPattern(new Core.Logic.LogicFinding("logic-bash-sum-kept-as-text", 3, message, null), Core.LocalFixes.SourceFile.Read(path)!, null, fixCompiles: false);
+
+        Assert.Equal(found, finding.Found);
+        Assert.StartsWith(found, finding.Explanation, StringComparison.Ordinal);
+    }
+
     /// <summary>An error's own message is its title, so what is wrong is the guide's beginner explanation of it.</summary>
     [Fact]
     public void AnErrorIsExplainedByItsGuide()

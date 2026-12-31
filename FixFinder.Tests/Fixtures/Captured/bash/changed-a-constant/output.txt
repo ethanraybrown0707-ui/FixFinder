@@ -1,0 +1,2 @@
+out| 5
+err| main.sh: line 2: RATE: readonly variable

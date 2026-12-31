@@ -29,6 +29,7 @@ public static partial class ScriptWarnings
         "dart" => DartParser.AnalyzerWarnings(lines),
         "elixir" => ElixirParser.Warnings(lines),
         "fsharp" => FSharpParser.Warnings(lines),
+        "bash" => BashParser.CheckWarnings(lines),
         _ => [],
     };
 
