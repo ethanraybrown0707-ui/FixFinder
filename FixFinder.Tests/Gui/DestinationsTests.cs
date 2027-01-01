@@ -34,6 +34,9 @@ public sealed class DestinationsTests
         var railItems = EveryElement().Where(element => Attribute(element, "GroupName") == "Destinations").ToList();
 
         Assert.All(railItems, item => Assert.Equal("Nav_Click", Attribute(item, "Click")));
+
+        // Marked by a screen reader or a key, an item is not clicked, and shows its page all the same.
+        Assert.All(railItems, item => Assert.Equal("Nav_Checked", Attribute(item, "Checked")));
         Assert.Equal(["Dashboard", "Analyse", "Findings", "FixStudio", "History", "Settings"],
             railItems.Select(item => Attribute(item, "Tag")).OrderBy(tag => tag == "Settings" ? 1 : 0).ToList());
         Assert.Equal(6, EveryElement().Count(element => Attribute(element, "Click") == "Nav_Click"));

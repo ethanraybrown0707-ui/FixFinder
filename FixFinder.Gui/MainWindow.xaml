@@ -739,7 +739,7 @@
                     <TextBlock Text="AXIOM" FontSize="18" FontWeight="Bold" VerticalAlignment="Center"/>
                 </StackPanel>
                 <RadioButton x:Name="SettingsNav" AutomationProperties.AutomationId="SettingsNav" AutomationProperties.Name="Settings" DockPanel.Dock="Bottom"
-                             GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Settings" Click="Nav_Click">
+                             GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Settings" Click="Nav_Click" Checked="Nav_Checked">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;"/>
                         <TextBlock Text="Settings"/>
@@ -747,35 +747,35 @@
                 </RadioButton>
                 <StackPanel>
                     <RadioButton x:Name="DashboardNav" AutomationProperties.AutomationId="DashboardNav" AutomationProperties.Name="Dashboard"
-                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Dashboard" Click="Nav_Click">
+                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Dashboard" Click="Nav_Click" Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE80F;"/>
                             <TextBlock Text="Dashboard"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="AnalyseNav" AutomationProperties.AutomationId="AnalyseNav" AutomationProperties.Name="Analyse"
-                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Analyse" Click="Nav_Click">
+                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Analyse" Click="Nav_Click" Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE9D9;"/>
                             <TextBlock Text="Analyse"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="FindingsNav" AutomationProperties.AutomationId="FindingsNav" AutomationProperties.Name="Findings"
-                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Findings" Click="Nav_Click">
+                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="Findings" Click="Nav_Click" Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE7BA;"/>
                             <TextBlock Text="Findings"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="FixStudioNav" AutomationProperties.AutomationId="FixStudioNav" AutomationProperties.Name="Fix Studio"
-                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="FixStudio" Click="Nav_Click">
+                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="FixStudio" Click="Nav_Click" Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE90F;"/>
                             <TextBlock Text="Fix Studio"/>
                         </StackPanel>
                     </RadioButton>
                     <RadioButton x:Name="HistoryNav" AutomationProperties.AutomationId="HistoryNav" AutomationProperties.Name="History"
-                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="History" Click="Nav_Click">
+                                 GroupName="Destinations" Style="{StaticResource NavItem}" Tag="History" Click="Nav_Click" Checked="Nav_Checked">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Style="{StaticResource NavIcon}" Text="&#xE81C;"/>
                             <TextBlock Text="History"/>
@@ -909,7 +909,8 @@
                         <!-- The latest analysis: which program, its health and findings, and when. -->
                         <Border Grid.Column="0" Style="{StaticResource Card}">
                             <StackPanel x:Name="LatestCheckPanel" AutomationProperties.AutomationId="LatestCheckPanel">
-                                <TextBlock Text="Latest analysis" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                                <TextBlock x:Name="LatestCheckHeading" AutomationProperties.AutomationId="LatestCheckHeading" Text="Latest analysis"
+                                           Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
                                 <TextBlock x:Name="LatestCheckTitle" AutomationProperties.AutomationId="LatestCheckTitle" FontSize="15" FontWeight="SemiBold"
                                            TextTrimming="CharacterEllipsis" Text="Nothing analysed yet"/>
                                 <TextBlock x:Name="LatestCheckSaid" AutomationProperties.AutomationId="LatestCheckSaid" Style="{StaticResource Hint}"
@@ -917,6 +918,9 @@
                                 <Button x:Name="OpenLatestFindingsButton" AutomationProperties.AutomationId="OpenLatestFindingsButton"
                                         Content="Open its findings" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,12,0,0"
                                         Visibility="Collapsed" Click="OpenLatestFindings_Click"/>
+                                <Button x:Name="FollowAnalysisButton" AutomationProperties.AutomationId="FollowAnalysisButton"
+                                        Content="See its progress" Style="{StaticResource SmallButton}" HorizontalAlignment="Left" Margin="0,12,0,0"
+                                        Visibility="Collapsed" Click="FollowAnalysis_Click"/>
                             </StackPanel>
                         </Border>
 
@@ -1218,12 +1222,12 @@
                             </Grid>
 
                             <UniformGrid x:Name="AnalysisMeasuresPanel" Columns="4" Margin="0,12,0,0" Visibility="Collapsed">
-                                <StackPanel>
+                                <StackPanel x:Name="AnalysisSpeedPanel">
                                     <TextBlock Text="Speed" Style="{StaticResource Hint}" FontSize="11.5"/>
                                     <TextBlock x:Name="AnalysisSpeedText" AutomationProperties.AutomationId="AnalysisSpeedText" FontSize="14" FontWeight="SemiBold" Text="—"/>
                                 </StackPanel>
-                                <StackPanel>
-                                    <TextBlock Text="Time left" Style="{StaticResource Hint}" FontSize="11.5"/>
+                                <StackPanel x:Name="AnalysisTimeLeftPanel">
+                                    <TextBlock Text="Time left in this step" Style="{StaticResource Hint}" FontSize="11.5"/>
                                     <TextBlock x:Name="AnalysisTimeLeftText" AutomationProperties.AutomationId="AnalysisTimeLeftText" FontSize="14" FontWeight="SemiBold" Text="—"/>
                                 </StackPanel>
                                 <StackPanel>

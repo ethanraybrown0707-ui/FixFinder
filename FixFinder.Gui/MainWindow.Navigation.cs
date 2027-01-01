@@ -62,6 +62,7 @@ public partial class MainWindow
     private void ShowPlace(AppPlace place)
     {
         _placeShown = place;
+        _shownByMarking = null;
         SearchPopup.IsOpen = false;
         var destination = place.DestinationOf();
 
@@ -81,15 +82,6 @@ public partial class MainWindow
             (SettingsPageView, PreferencesViewTab, AppPlace.Preferences), (HelpPageView, HelpViewTab, AppPlace.Help),
         ];
         var shownPlace = place == AppPlace.Action ? AppPlace.Actions : place;
-        _markingNavigation = true;
-        foreach (var (part, tab, shownAt) in parts)
-        {
-            if (shownAt.DestinationOf() != destination) continue;
-            var shown = shownAt == shownPlace;
-            part.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
-            if (shown) tab.IsChecked = true;
-        }
-
         var railItem = destination switch
         {
             AppDestination.Analyse => AnalyseNav,
@@ -99,8 +91,25 @@ public partial class MainWindow
             AppDestination.Settings => SettingsNav,
             _ => DashboardNav,
         };
-        railItem.IsChecked = true;
-        _markingNavigation = false;
+
+        // Let go of whatever happens in between: left set, it would have every item of the rail do nothing from then on.
+        _markingNavigation = true;
+        try
+        {
+            foreach (var (part, tab, shownAt) in parts)
+            {
+                if (shownAt.DestinationOf() != destination) continue;
+                var shown = shownAt == shownPlace;
+                part.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+                if (shown) tab.IsChecked = true;
+            }
+
+            railItem.IsChecked = true;
+        }
+        finally
+        {
+            _markingNavigation = false;
+        }
 
         switch (place)
         {
@@ -141,10 +150,29 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>A destination chosen in the rail - every click, so the item already marked still goes back to its first view.</summary>
+    /// <summary>The item of the rail whose marking showed the page on screen, so the click that marked it does not show it twice.</summary>
+    private object? _shownByMarking;
+
+    /// <summary>
+    /// An item of the rail marked, however it was: by a click, by a key, or by a screen reader, which marks it and clicks
+    /// nothing. Its destination is shown, so the item marked is always the page on screen.
+    /// </summary>
+    private void Nav_Checked(object sender, RoutedEventArgs e)
+    {
+        if (_markingNavigation || !IsInitialized) return;
+        ShowDestinationOf(sender);
+        _shownByMarking = sender;
+    }
+
+    /// <summary>A click on an item of the rail: on the one already marked, which marks nothing anew, it goes back to its first view.</summary>
     private void Nav_Click(object sender, RoutedEventArgs e)
     {
-        if (!_markingNavigation && sender is RadioButton { Tag: string destinationName } && Enum.TryParse<AppDestination>(destinationName, out var destination))
+        if (!ReferenceEquals(_shownByMarking, sender)) ShowDestinationOf(sender);
+    }
+
+    private void ShowDestinationOf(object railItem)
+    {
+        if (railItem is RadioButton { Tag: string destinationName } && Enum.TryParse<AppDestination>(destinationName, out var destination))
             ShowPlace(destination.FirstPlaceOf());
     }
 

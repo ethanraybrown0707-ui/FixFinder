@@ -169,12 +169,15 @@ public static partial class AlgorithmTrial
     /// <param name="runtime">What runs the program: the Python of a Python program, the Node of a JavaScript one, the
     /// javac of a Java one.</param>
     /// <param name="java">The java of a Java program, beside its javac; nothing for any other.</param>
+    /// <param name="counted">Told how many have been tried, and of how many, as each is.</param>
     public static async Task<Outcome> TryAsync(IReadOnlyList<AlgorithmSeen> recognised, IrProgram program, string runtime, CancellationToken cancellationToken,
-        string? java = null)
+        string? java = null, Action<int, int>? counted = null)
     {
         var seen = recognised.ToList();
         var findings = new List<Finding>();
         var tried = 0;
+        var toTry = counted is null ? 0
+            : Math.Min(MostTried, seen.Count(each => each.IsUndoingPair ? PairToTurnBack(each, program) is not null : Roles(each, program) is not null));
 
         for (var index = 0; index < seen.Count && tried < MostTried; index++)
         {
@@ -182,6 +185,7 @@ public static partial class AlgorithmTrial
             if (recognition.IsUndoingPair)
             {
                 if (PairToTurnBack(recognition, program) is not { } pair) continue;
+                counted?.Invoke(tried, toTry);
                 tried++;
 
                 var (pairSaid, pairBroken) = await TurnedBackAsync(recognition, pair, program, runtime, java, cancellationToken);
@@ -192,6 +196,7 @@ public static partial class AlgorithmTrial
             }
 
             if (Roles(recognition, program) is not { } roles) continue;
+            counted?.Invoke(tried, toTry);
             tried++;
 
             var (said, broken) = await JudgedAsync(recognition, roles, program, runtime, java, ascending: true, cancellationToken);
@@ -204,6 +209,7 @@ public static partial class AlgorithmTrial
             if (broken is not null) findings.Add(FindingFor(recognition, broken));
         }
 
+        counted?.Invoke(tried, toTry);
         return new Outcome(seen, findings);
     }
 

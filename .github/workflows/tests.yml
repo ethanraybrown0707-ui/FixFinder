@@ -169,6 +169,11 @@ jobs:
           --logger "trx;LogFileName=results.trx"
           --results-directory TestResults
 
+      # Axiom's real window, opened off the screen: its own buttons pressed, and what it shows read, while programs are analysed.
+      - name: Test the window
+        if: success() || failure()
+        run: dotnet test FixFinder.Gui.Tests/FixFinder.Gui.Tests.csproj -c Release --nologo --verbosity normal
+
       # The count is read from the TRX rather than scraped from console output, which would
       # break the first time the wording of "Passed! - Failed: 0, Passed: 322" changed.
       #

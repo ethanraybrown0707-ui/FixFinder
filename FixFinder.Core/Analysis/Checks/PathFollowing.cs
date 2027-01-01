@@ -107,6 +107,13 @@ public sealed class PathFollowing
 
     private System.Diagnostics.Stopwatch? _clock;
 
+    /// <summary>The two steps of following values that are counted function by function, as they are shown.</summary>
+    public const string ReadingFunctions = "Working out what each function's values can be";
+    public const string FollowingFunctions = "Following every way through each function";
+
+    /// <summary>Told each time a function is read or followed: which of the two steps, how many functions it has done, and of how many.</summary>
+    public Action<string, int, int>? Counted { get; init; }
+
     /// <summary>Starts following paths - and the time guard - with this many functions whose paths could settle something.</summary>
     internal void StartFollowing(int couldSettle)
     {

@@ -160,9 +160,12 @@ public static partial class AbstractChecks
         // followed whatever the order; when it does, as in a file of thousands of functions, it is spent where it can settle
         // something rather than on whichever functions come first.
         var toFollow = new List<(IrFunction Function, Evaluator Evaluator, ControlFlowGraph Graph, List<AnalysisFinding>? Local, IReadOnlyList<AnalysisFinding>? Kept)>();
+        following.Counted?.Invoke(PathFollowing.ReadingFunctions, 0, functions.Count);
+        var functionsRead = 0;
         foreach (var (function, evaluator, graph) in functions)
         {
             following.ThrowIfStopped();
+            following.Counted?.Invoke(PathFollowing.ReadingFunctions, functionsRead++, functions.Count);
             if (keys is not null && cache!.TryGet(keys[function], canRefine: true, out var before, out _))
             {
                 findings.AddRange(before);
@@ -181,6 +184,8 @@ public static partial class AbstractChecks
 
             toFollow.Add((function, evaluator, graph, LocalFindings(function, evaluator, graph), null));
         }
+
+        following.Counted?.Invoke(PathFollowing.ReadingFunctions, functions.Count, functions.Count);
 
         List<AnalysisFinding> LocalFindings(IrFunction function, Evaluator evaluator, ControlFlowGraph graph)
         {
@@ -231,8 +236,16 @@ public static partial class AbstractChecks
             stoppedForShare[at] = following.LastStoppedForShare;
         }
 
+        var functionsFollowed = 0;
+        following.Counted?.Invoke(PathFollowing.FollowingFunctions, 0, ordered.Count);
+        void FollowNext(int at)
+        {
+            FirstTurn(at);
+            following.Counted?.Invoke(PathFollowing.FollowingFunctions, ++functionsFollowed, ordered.Count);
+        }
+
         for (var at = 0; at < ordered.Count; at++)
-            if (settles[at]) FirstTurn(at);
+            if (settles[at]) FollowNext(at);
 
         // Following a function again with no more work than it had would only follow the same paths again.
         var secondTurnsOutOfTime = 0;
@@ -257,7 +270,7 @@ public static partial class AbstractChecks
         following.StoppedAtShareForWork = stoppedForShare.Count(stopped => stopped) - secondTurnsOutOfTime;
 
         for (var at = 0; at < ordered.Count; at++)
-            if (!settles[at]) FirstTurn(at);
+            if (!settles[at]) FollowNext(at);
 
         following.EndSharing();
 

@@ -201,6 +201,9 @@ public class OneTypeCompileTests : IDisposable
 
         // Asked once, with the file as it is not yet compiled: that compile is waited for, so the first answer is already yes.
         Assert.True(await OneTypeCompile.CompilesAsync(source, insidePrices, CancellationToken.None));
+
+        // The first to ask about Shop has been stopped already. What Shop shows compiled alone is every change's, so the next to ask is not stopped with it.
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => OneTypeCompile.CompilesAsync(source, insideShop, new CancellationToken(canceled: true)));
         Assert.True((await CompileCheck.RunAsync(source, insidePrices, null, CancellationToken.None)).Clean);
         Assert.True(await OneTypeCompile.CompilesAsync(source, insideShop, CancellationToken.None));
         Assert.True((await CompileCheck.RunAsync(source, insideShop, null, CancellationToken.None)).Clean);

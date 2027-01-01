@@ -100,7 +100,7 @@ internal static partial class SqlChecks
                     : $"{at.Said(sum)} adds texts as if they were numbers: {(at.Dialect == SqlDialect.MySql ? "MySQL" : "SQLite")} takes a text that does not start with a number for 0, so the answer is a number. Only SQL Server joins texts with +",
                 at.Dialect == SqlDialect.MySql
                     ? new SqlChange("Join them with CONCAT", "CONCAT puts its texts one after another.", new SqlEdit(sum.Span, $"CONCAT({string.Join(", ", parts.Select(at.Written))})"))
-                    : new SqlChange("Join them with ||", "|| puts one text after another.", [.. signs.Select(sign => new SqlEdit(sign, "||"))]))
+                    : new SqlChange("Join them with ||", "|| puts one text after another, and gives NULL where one of them is NULL, as + does.", [.. signs.Select(sign => new SqlEdit(sign, "||"))]))
             {
                 Severity = Severity.Error,
                 Confidence = at.Dialect == SqlDialect.Any ? Confidence.Likely : Confidence.Certain,

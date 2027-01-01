@@ -15,6 +15,7 @@ using FixFinder.Core.Execution;
 using FixFinder.Core.Execution.Libraries;
 using FixFinder.Core.Http;
 using FixFinder.Core.Logic;
+using FixFinder.Core.Progress;
 using FixFinder.Core.Reporting;
 using FixFinder.Core.Security;
 using FixFinder.Core.Sources;
@@ -45,7 +46,7 @@ public partial class MainWindow : Window
     /// What the person chose last time they used Axiom, read when the window opens. The Settings page changes this same copy
     /// and writes each choice down as it is made, so saving it here never puts back what Settings changed.
     /// </summary>
-    private readonly Preferences _preferences = Preferences.Load();
+    internal readonly Preferences _preferences = Preferences.Load();
 
     /// <summary>What was found the last few times, so a report can say whether things are getting better.</summary>
     private readonly CheckHistory _history = CheckHistory.Load();
@@ -255,7 +256,7 @@ public partial class MainWindow : Window
     /// would fight itself for the machine and make each one slower. The scan itself and every check happen away from
     /// the window, so the list stays usable and a finished program can be read while the rest are still going.
     /// </remarks>
-    private async Task CheckFolderAsync(string folder)
+    internal async Task CheckFolderAsync(string folder)
     {
         _folderCheck?.Cancel();
         _folderCheck = new CancellationTokenSource();
@@ -310,6 +311,9 @@ public partial class MainWindow : Window
                 return;
             }
 
+            var analysis = _activity.Begin(row.Program.Entry, row.Program.Name, $"Analysing it, {checkedSoFar + 1} of {_programs.Count} in {Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))}…");
+            ShowAnalysisStarting();
+
             row.Starting();
             FolderProgressText.Text = $"Analysing {row.Program.Name} - {checkedSoFar} of {_programs.Count} done";
             ShowActivity(true, $"Analysing {checkedSoFar + 1} of {_programs.Count}…");
@@ -317,16 +321,22 @@ public partial class MainWindow : Window
             try
             {
                 var startedAt = DateTime.UtcNow;
-                var report = await CheckOneAsync(row.Program.Entry, depth, cancellation);
+                var report = await CheckOneAsync(row.Program.Entry, depth, analysis, cancellation);
                 if (report is null) row.CouldNotCheck();
                 else row.Finished(report.Findings);
+                _activity.Found(analysis, report?.Findings.Count ?? 0);
 
                 // A program analysed as part of a folder was still analysed, so it counts: the next look at that file on its
                 // own has something to be compared with, and its page has its report.
                 if (report is not null) RememberFolderProgram(row.Program.Entry, report, depth, startedAt, folder);
+                _activity.End(analysis, report is null ? ActivityState.Failed : ActivityState.Finished,
+                    report is null ? "It could not be analysed here." : $"Finished in {Shown.TookExactly(_activity.Now.Took)}: {Shown.Counted(report.Findings.Count, "finding", "findings")}.");
+                ShowAnalysisEnded();
             }
             catch (OperationCanceledException)
             {
+                _activity.End(analysis, ActivityState.Stopped, "Stopped.");
+                ShowAnalysisEnded();
                 SetBusy(false);
                 ShowActivity(false, "Stopped");
                 return;
@@ -335,6 +345,8 @@ public partial class MainWindow : Window
             {
                 _logger?.Write($"Checking {row.Program.Entry} stopped early: {ex.Message}");
                 row.CouldNotCheck();
+                _activity.End(analysis, ActivityState.Failed, $"Axiom itself failed: {ex.Message}");
+                ShowAnalysisEnded();
             }
 
             checkedSoFar++;
@@ -355,7 +367,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Analyses one program of a folder as far as <paramref name="depth"/> says, away from the window, and gives back what it found.</summary>
-    private async Task<CheckReport?> CheckOneAsync(string file, CheckDepth depth, CancellationToken cancellation)
+    private async Task<CheckReport?> CheckOneAsync(string file, CheckDepth depth, int analysis, CancellationToken cancellation)
     {
         // A quick analysis builds and runs nothing, so the libraries it would need are left as they are; nor is a folder's shell script run.
         var notRun = ProjectScan.IsReadAndNotRun(file);
@@ -371,6 +383,8 @@ public partial class MainWindow : Window
             Language = CodeLanguage.Of(file) ?? CodeLanguage.Any, Cache = _analysisCache, NotesFirst = notRun && depth != CheckDepth.Quick ? [ProjectScan.WhyReadAndNotRun] : libraries is null ? [] : [libraries],
             Limits = CheckLimits.For(depth), LargeFiles = _preferences.LargeFiles, ReadByItsLanguage = notRun && depth != CheckDepth.Quick,
         };
+
+        FollowIn(_activity, analysis, checker);
 
         return await Task.Run(() => quick ? checker.CheckCodeAsync(launch, cancellation) : checker.CheckAsync(launch, cancellation), cancellation);
     }
@@ -390,7 +404,6 @@ public partial class MainWindow : Window
                        $"analysed at {DateTime.Now:HH:mm} with the rest of {Path.GetFileName(folder.TrimEnd(Path.DirectorySeparatorChar))}";
 
         RememberCheck(file, report, depth, checkedAlone: false, notes, output, subtitle, startedAt, language, workedOutLanguage: null);
-        if (_placeShown == AppPlace.Dashboard) RefreshDashboard();
     }
 
     /// <summary>A program of the folder clicked: its page opens, with its report once it has been analysed.</summary>
@@ -440,7 +453,7 @@ public partial class MainWindow : Window
     /// Takes a program to check, and checks it straight away: in the language its file's name says, or - for a file whose
     /// name says none - with everything FixFinder knows.
     /// </summary>
-    private void Choose(string path)
+    internal void Choose(string path)
     {
         _pasting = false;
         _pastedLanguage = null;
@@ -608,10 +621,34 @@ public partial class MainWindow : Window
         FillProjectPage(_chosenPath!);
         ShowPlace(AppPlace.Analyse);
 
+        // Begun before anything is waited for, so from the click on every page shows this program and not the one before, and
+        // ended whatever happens on the way.
+        var analysis = _activity.Begin(_chosenPath!, ProgramShown(_chosenPath), quick ? "Reading the code…" : "Looking at the project's libraries…");
+        ShowAnalysisStarting();
+        (ActivityState State, string Said, CheckReport? Report) ended;
+        try
+        {
+            ended = await AnalyseChosenProgramAsync(analysis, quick);
+        }
+        catch (Exception ex)
+        {
+            SetBusy(false);
+            ShowProblem("Axiom itself failed.", ex.Message);
+            _logger?.Write($"Axiom itself failed: {ex}");
+            ended = (ActivityState.Failed, $"Axiom itself failed: {ex.Message}", null);
+        }
+
+        _activity.End(analysis, ended.State, ended.Said);
+        ShowAnalysisFinished(ended.Report);
+    }
+
+    /// <summary>Sets the program open up to run, analyses it, and gives back how that ended, what is said of it, and its report where it has one.</summary>
+    private async Task<(ActivityState State, string Said, CheckReport? Report)> AnalyseChosenProgramAsync(int analysis, bool quick)
+    {
         // Before the program is set up to run, as a restore can make the environment it runs in. A quick analysis builds and
         // runs nothing, so the libraries it would need are left as they are.
         (bool Stopped, string? Note) libraries = quick ? (false, null) : await LibrariesBeforeCheckingAsync(_chosenPath!);
-        if (libraries.Stopped) return;
+        if (libraries.Stopped) return (ActivityState.Stopped, "Stopped.", null);
 
         // A quick analysis reads a program that cannot be run here - its compiler or its interpreter was not found, or its Node.js
         // does not run TypeScript - all the same.
@@ -621,7 +658,7 @@ public partial class MainWindow : Window
         if (!_launch.Ok || _launch.Spec is null)
         {
             ShowProblem("That program cannot be run.", _launch.Problem ?? "");
-            return;
+            return (ActivityState.Failed, $"That program cannot be run. {_launch.Problem}".TrimEnd(), null);
         }
 
         var input = InputTextBox.Text is { Length: > 0 } typed ? typed : null;
@@ -666,30 +703,27 @@ public partial class MainWindow : Window
         checker.LineCaptured += OnLineCaptured;
         checker.Log += OnLog;
         checker.ReadingProgressed += OnReadingProgressed;
-        ShowAnalysisStarting(launch.NeedsCompiling && !quick ? "Compiling…" : "Reading the code…");
+        FollowIn(_activity, analysis, checker);
+        _activity.Say(analysis, launch.NeedsCompiling && !quick ? "Compiling…" : "Reading the code…");
+        ShowActivity(true, $"Analysing {ProgramShown(_chosenPath)}…");
 
-        CheckReport? finished = null;
-        var ended = "Stopped.";
         try
         {
             // A quick analysis reads the code as it was saved, and builds and runs nothing.
             var report = quick ? await checker.CheckCodeAsync(launch, _cancellation.Token) : await checker.CheckAsync(launch, _cancellation.Token);
             FinishReport(report);
-            finished = report;
-            ended = $"Finished in {Shown.Took(DateTime.UtcNow - _checkStartedAt)}: {Shown.Counted(report.Findings.Count, "finding", "findings")}.";
+            _activity.Found(analysis, report.Findings.Count);
+
+            // Stop pressed while the program itself runs ends the program, and what was found is still reported.
+            var how = _cancellation.IsCancellationRequested ? "Stopped after" : "Finished in";
+            return (ActivityState.Finished, $"{how} {Shown.TookExactly(_activity.Now.Took)}: {Shown.Counted(report.Findings.Count, "finding", "findings")}.", report);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
         {
             SetLane(SyntaxStatusText, SyntaxIcon, SyntaxProgress, "Stopped", LaneState.Stopped);
             SetLane(LogicStatusText, LogicIcon, LogicProgress, "Stopped", LaneState.Stopped);
             _logger.Write("Stopped by the user.");
-            ended = "Stopped. A file read in parts keeps the parts it finished, and analysing it again goes on from them.";
-        }
-        catch (Exception ex)
-        {
-            ShowProblem("Axiom itself failed.", ex.Message);
-            _logger.Write($"Axiom itself failed: {ex}");
-            ended = $"Axiom itself failed: {ex.Message}";
+            return (ActivityState.Stopped, "Stopped. A file read in parts keeps the parts it finished, and analysing it again goes on from them.", null);
         }
         finally
         {
@@ -704,8 +738,6 @@ public partial class MainWindow : Window
             _cancellation = null;
             SetBusy(false);
         }
-
-        ShowAnalysisFinished(finished, ended);
     }
 
     /// <summary>
@@ -1238,7 +1270,6 @@ public partial class MainWindow : Window
     {
         if (lane == CheckLane.Syntax) SyntaxStatusText.Text = message;
         else LogicStatusText.Text = message;
-        ShowAnalysisStage(message);
     });
 
     private void OnLaneFinished(CheckLane lane, string _) => Dispatcher.BeginInvoke(() =>

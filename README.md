@@ -2086,9 +2086,12 @@ where it is at a turn of the mouse wheel, a click or any other key.
   check made before this version - shows as **—**, and its note says why.
 - **Analyse** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
   **Paste code** - beside the **Analysis mode**, and where an analysis is followed as it runs. **Progress** gives the
-  stage it has reached, Axiom's memory now and the findings so far, each second, and **Stop**; for a file read in parts,
-  also the lines taken in and the lines analysed, each with a bar of its own, how many lines a second are analysed, and
-  the time left at that speed. When it ends, **Where the time went** gives the time each stage took, and Axiom goes on to
+  stage it has reached, the speed and the time left of that stage, Axiom's memory now and the findings so far, each
+  second, and **Stop**; for a file read in parts, also the lines taken in and the lines analysed, each with a bar of its
+  own. The speed is the work that finished - checks, functions, lines or changes - over the time it took, in the last
+  half minute or the last few pieces of work, and the time left is for that stage alone. Both say **Calculating…** until
+  enough has finished to measure, and **Unavailable** for a stage that counts nothing and for one that has stalled; time
+  the computer slept is not counted, and nothing is carried over from another analysis. When it ends, **Where the time went** gives the time each stage took, and Axiom goes on to
   **Findings**. **Input and expected output** gives the program its arguments, what is typed into it and what it should
   print, for as many runs as are added; **What the program printed** shows its output, and **Open log** the analysis's
   log.

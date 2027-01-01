@@ -3,6 +3,7 @@ using System.Windows;
 using FixFinder.Core.Analysis.ResourceBudgets;
 using FixFinder.Core.Benchmarking.Reporting;
 using FixFinder.Core.Engine;
+using FixFinder.Core.Progress;
 using FixFinder.Gui.Pages;
 
 namespace FixFinder.Gui;
@@ -21,7 +22,8 @@ public partial class MainWindow
     {
         var projects = Projects();
         ShowTotals(projects);
-        ShowLatestAnalysis(projects.FirstOrDefault());
+        _latestKept = projects.FirstOrDefault();
+        ShowCurrentAnalysis(_activity.Now);
         ShowThisComputer();
         ShowAccuracy();
     }
@@ -56,6 +58,33 @@ public partial class MainWindow
         ProjectsAnalysedNote.Text = totals.Projects == 0 ? "Nothing analysed yet"
             : $"{totals.CheckedInTheLastWeek} analysed in the last 7 days" + (_preferences.KeepHistory ? "" : " - the history is not being saved");
     }
+
+    /// <summary>The program analysed last of those the history holds, as the Dashboard was last filled.</summary>
+    private CheckedProject? _latestKept;
+
+    /// <summary>
+    /// The card of the analysis running now - which program, what is being done and what it has found - or, when none is, of
+    /// the last one: how it ended where it was stopped or failed, as nothing is kept of it, and what it found where it finished.
+    /// </summary>
+    private void ShowCurrentAnalysis(ActivityNow now)
+    {
+        LatestCheckHeading.Text = now.IsRunning ? "Being analysed now" : "Latest analysis";
+        FollowAnalysisButton.Visibility = now.IsRunning ? Visibility.Visible : Visibility.Collapsed;
+        if (now.State is ActivityState.None or ActivityState.Finished)
+        {
+            ShowLatestAnalysis(_latestKept);
+            return;
+        }
+
+        OpenLatestFindingsButton.Visibility = Visibility.Collapsed;
+        LatestCheckTitle.Text = now.Name;
+        LatestCheckSaid.Text = now.IsRunning
+            ? $"{now.Stage.TrimEnd('.', '…')}. {Shown.Counted(now.Found, "finding", "findings")} so far, {Shown.TookExactly(now.Took)} in."
+            : $"{now.Stage} It has no report.";
+    }
+
+    /// <summary>The analysis running now, opened in Analyse, where its progress is.</summary>
+    private void FollowAnalysis_Click(object sender, RoutedEventArgs e) => ShowPlace(AppPlace.Analyse);
 
     /// <summary>The program analysed last: its name, health and findings, and when.</summary>
     private void ShowLatestAnalysis(CheckedProject? latest)

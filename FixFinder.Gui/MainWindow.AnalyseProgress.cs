@@ -3,55 +3,77 @@ using System.Windows;
 using System.Windows.Threading;
 using FixFinder.Core.Analysis.Partitioning;
 using FixFinder.Core.Checking;
+using FixFinder.Core.Progress;
 using FixFinder.Gui.Pages;
 
 namespace FixFinder.Gui;
 
 /// <summary>
-/// Analyse's progress card: the stage the analysis is at, the lines taken in beside the lines analysed for a file read in
-/// parts, its speed and the time left at that speed, Axiom's memory now, what has been found so far - and, once it has
-/// finished, where its time went.
+/// The analysis running, as every page shows it: Analyse's progress card - its stage, the speed and time left of the step under
+/// way, Axiom's memory and what has been found so far - and the Dashboard's card of the program being analysed. All of it is
+/// read from <see cref="AnalysisActivity"/>, whichever page the analysis was started from and whichever is on screen.
 /// </summary>
 public partial class MainWindow
 {
-    /// <summary>How often Axiom's memory and the findings so far are read again while an analysis runs.</summary>
-    private static readonly TimeSpan MeasuresReadEvery = TimeSpan.FromSeconds(1);
+    /// <summary>How often the analysis running is read and shown again.</summary>
+    private static readonly TimeSpan ShownAgainEvery = TimeSpan.FromSeconds(1);
 
-    /// <summary>Reads Axiom's memory and the findings so far again while an analysis runs; stopped when it ends.</summary>
-    private DispatcherTimer? _measuresTimer;
+    /// <summary>The analysis running, or the last one that ran: the one place every page takes it from.</summary>
+    internal readonly AnalysisActivity _activity = new();
+
+    /// <summary>Shows the analysis again while it runs; stopped when it ends.</summary>
+    private DispatcherTimer? _activityTimer;
 
     /// <summary>The latest progress of reading in parts the window has not shown yet; null once it has.</summary>
     private ReadingProgress? _readingProgressToShow;
 
-    /// <summary>The progress card as an analysis starts: its stage, the measures it can show, and nothing yet of where its time went.</summary>
-    private void ShowAnalysisStarting(string stage)
+    /// <summary>How many parts of a file read in parts are analysed, in words; empty for a file read whole.</summary>
+    private string _partsSaid = "";
+
+    /// <summary>Has what a checker says of its analysis kept in the one state the pages read.</summary>
+    private static void FollowIn(AnalysisActivity activity, int analysis, ProgramChecker checker)
     {
-        AnalysisStageText.Text = stage;
+        checker.Progress += (_, message) => activity.Say(analysis, message);
+        checker.WorkCounted += work => activity.Count(analysis, work);
+        checker.FindingsChanged += findings => activity.Found(analysis, findings.Count);
+    }
+
+    /// <summary>The analysis just begun, on every page, with nothing left of the one before.</summary>
+    private void ShowAnalysisStarting()
+    {
+        _partsSaid = "";
         LinesProgressPanel.Visibility = Visibility.Collapsed;
-        AnalysisMeasuresPanel.Visibility = Visibility.Visible;
         StagesExpander.Visibility = Visibility.Collapsed;
-        AnalysisSpeedText.Text = "—";
-        AnalysisSpeedText.ToolTip = "Measured for a file read in parts. A file read whole is read at once.";
-        AnalysisTimeLeftText.Text = "—";
-        AnalysisTimeLeftText.ToolTip = "Worked out for a file read in parts, from the speed so far, once some of its lines are analysed.";
-        AnalysisFoundText.Text = "0";
-        ShowMeasuresNow();
+        AnalysisMeasuresPanel.Visibility = Visibility.Visible;
+        ShowActivity(true, $"Analysing {_activity.Now.Name}…");
+        ShowActivityNow();
 
-        _measuresTimer ??= new DispatcherTimer(MeasuresReadEvery, DispatcherPriority.Background, (_, _) => ShowMeasuresNow(), Dispatcher);
-        _measuresTimer.Start();
+        _activityTimer ??= new DispatcherTimer(ShownAgainEvery, DispatcherPriority.Normal, (_, _) => ShowActivityNow(), Dispatcher);
+        _activityTimer.Start();
     }
 
-    /// <summary>Axiom's memory now - its working set - and the findings so far.</summary>
-    private void ShowMeasuresNow()
+    /// <summary>The analysis as it stands, in Analyse and on the Dashboard: read once, so the two never differ.</summary>
+    private void ShowActivityNow()
     {
+        var now = _activity.Now;
+        AnalysisStageText.Text = now.IsRunning ? $"{StageSaid(now)}. {Shown.TookExactly(now.Took)} so far." : now.Stage;
+        AnalysisSpeedPanel.Visibility = AnalysisTimeLeftPanel.Visibility = now.IsRunning ? Visibility.Visible : Visibility.Collapsed;
+        (AnalysisSpeedText.Text, AnalysisSpeedText.ToolTip) = PaceWords.Speed(now);
+        (AnalysisTimeLeftText.Text, AnalysisTimeLeftText.ToolTip) = PaceWords.TimeLeft(now);
         AnalysisMemoryText.Text = $"{Environment.WorkingSet / (1024 * 1024):N0} MB";
-        if (_readingProgressToShow is null && LinesProgressPanel.Visibility != Visibility.Visible) AnalysisFoundText.Text = _findings.Count.ToString("N0");
+        AnalysisFoundText.Text = now.Found.ToString("N0", CultureInfo.CurrentCulture);
+        ShowCurrentAnalysis(now);
     }
 
-    /// <summary>A stage of the analysis said as it starts, by the build and run or by the reading of the code.</summary>
-    private void ShowAnalysisStage(string message)
+    /// <summary>The step under way, with how much of it is done - which the two bars say of a file read in parts.</summary>
+    private string StageSaid(ActivityNow now)
     {
-        if (LinesProgressPanel.Visibility != Visibility.Visible) AnalysisStageText.Text = message;
+        var stage = now.Stage.TrimEnd('.', '…', ' ');
+        if (now.Work is not { } work) return stage;
+        if (work.One == "line") return stage + _partsSaid;
+
+        var culture = CultureInfo.CurrentCulture;
+        return $"{stage}: {work.Done.ToString("N0", culture)} of {work.Total.ToString("N0", culture)} {(work.Total == 1 ? work.One : work.Many)}";
     }
 
     /// <summary>
@@ -70,31 +92,30 @@ public partial class MainWindow
         double Share(long part) => progress.Lines > 0 ? Math.Clamp((double)part / progress.Lines, 0, 1) : 0;
 
         LinesProgressPanel.Visibility = Visibility.Visible;
-        AnalysisStageText.Text = $"Reading {System.IO.Path.GetFileName(progress.File)} in parts: {progress.PartsDone.ToString("N0", culture)} of " +
-                                 $"{progress.Parts.ToString("N0", culture)} parts analysed, {Shown.Took(progress.Elapsed)} so far.";
+        _partsSaid = $": {progress.PartsDone.ToString("N0", culture)} of {progress.Parts.ToString("N0", culture)} parts reported";
         LinesTakenInBar.Value = Share(progress.LinesTakenIn);
         LinesTakenInText.Text = $"{progress.LinesTakenIn.ToString("N0", culture)} of {progress.Lines.ToString("N0", culture)} ({Share(progress.LinesTakenIn):P0})";
         LinesAnalysedBar.Value = Share(progress.LinesAnalysed);
         LinesAnalysedText.Text = $"{progress.LinesAnalysed.ToString("N0", culture)} of {progress.Lines.ToString("N0", culture)} ({Share(progress.LinesAnalysed):P0})";
+    }
 
-        AnalysisSpeedText.Text = progress.LinesAnalysedASecond > 0 ? $"{progress.LinesAnalysedASecond.ToString("N0", culture)} lines a second" : "—";
-        AnalysisSpeedText.ToolTip = "Lines analysed a second so far, counting only those analysed in this analysis.";
-        AnalysisTimeLeftText.Text = progress.EstimatedLeft is { } left ? $"about {Shown.Took(left)}" : "—";
-        AnalysisTimeLeftText.ToolTip = "At the speed so far: an estimate, which changes as parts of other sizes and kinds are read.";
-        AnalysisFoundText.Text = progress.Findings.ToString("N0", culture);
+    /// <summary>The analysis over, on every page, and the Dashboard's totals with what it found.</summary>
+    private void ShowAnalysisEnded()
+    {
+        _activityTimer?.Stop();
+        ShowActivityNow();
+        RefreshDashboard();
     }
 
     /// <summary>
-    /// The progress card as an analysis ends: what came of it, and where its time and memory went, stage by stage, as
-    /// measured - then the findings, in Findings, when the reader is still watching the progress.
+    /// One program's analysis over: what came of it, and where its time and memory went, stage by stage, as measured -
+    /// then the findings, in Findings, when the reader is still watching the progress.
     /// </summary>
-    private void ShowAnalysisFinished(CheckReport? report, string ended)
+    private void ShowAnalysisFinished(CheckReport? report)
     {
-        _measuresTimer?.Stop();
-        AnalysisStageText.Text = ended;
+        ShowAnalysisEnded();
         if (report is null) return;
 
-        AnalysisFoundText.Text = report.Findings.Count.ToString("N0");
         if (report.Profile is { } profile)
         {
             StagesText.Text = string.Join(Environment.NewLine, profile.Said());

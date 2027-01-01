@@ -36,6 +36,12 @@ public static class Shown
         _ => $"{Counted((int)time.TotalHours, "hour", "hours")} {Counted(time.Minutes, "minute", "minutes")}",
     };
 
+    /// <summary>A length of time to the second, for one that is going on: "1 min 32 s", "2 h 5 min".</summary>
+    public static string TookExactly(TimeSpan time) =>
+        time.TotalHours >= 1 ? $"{(int)time.TotalHours} h {time.Minutes} min"
+        : time.TotalMinutes >= 1 ? $"{(int)time.TotalMinutes} min {time.Seconds} s"
+        : $"{(int)time.TotalSeconds} s";
+
     /// <summary>"3 issues", and "1 issue" rather than "1 issues".</summary>
     public static string Counted(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
 

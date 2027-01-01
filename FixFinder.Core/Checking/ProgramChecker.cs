@@ -13,6 +13,7 @@ using FixFinder.Core.Analysis.Profiling;
 using FixFinder.Core.Logic;
 using FixFinder.Core.Parsing;
 using FixFinder.Core.Parsing.Parsers;
+using FixFinder.Core.Progress;
 using FixFinder.Core.Sources;
 
 namespace FixFinder.Core.Checking;
@@ -403,6 +404,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     /// <summary>How far reading a file in parts has got, in numbers: lines taken in and lines analysed kept apart.</summary>
     public event Action<Analysis.Partitioning.ReadingProgress>? ReadingProgressed;
+
+    /// <summary>How much of a step that can be counted is done: checks, functions, lines or changes finished, of how many.</summary>
+    public event Action<CountedWork>? WorkCounted;
     public event Action<CheckLane, string>? LaneFinished;
     public event Action<CapturedLine>? LineCaptured;
     public event Action<string>? Log;
@@ -474,6 +478,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         using (_stages.Time(CheckStages.PreciseFixes)) await FindPreciseFixesAsync(files);
         LinkWhatCallsEachFinding();
         ConfirmCircularRequires(run);
+        Progress?.Invoke(CheckLane.Logic, "Working out which findings matter most...");
         var measuring = _stages.Time(CheckStages.Measures);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
         var started = countingCalls is null ? null : await countingCalls;
@@ -718,7 +723,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             measured = await measuring.WeakSpotsAsync(chosen, results, TestReport.TestsFound(lines), run.Duration, spec.Timeout, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Measuring the tests stopped early: {ex.Message}");
             return;
@@ -761,7 +766,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             result = await repair.RunAsync(chosen, results, found, stoppedForTime, run.Duration, spec.Timeout, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Looking for the change that makes the tests pass stopped early: {ex.Message}");
             return;
@@ -837,7 +842,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             result = await repair.RunAsync(chosen, spec, assertLine, run.Duration, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Looking for the change that lets the assert hold stopped early: {ex.Message}");
             return;
@@ -938,7 +943,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _ => null,
             };
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Following the missing value back to where it came from stopped early: {ex.Message}");
             return;
@@ -1052,7 +1057,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             branches = await Analysis.Dynamic.BraceBranches.TraceAsync(dialect, chosen, source, spec.StandardInput, crashLine,
                 StoppedTheSameWay, cancellationToken);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Finding out why the line it stopped on ran stopped early: {ex.Message}");
             return;
@@ -1088,7 +1093,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             var said = await Analysis.Dynamic.WhatIfMissing.TryAsync(chosen, spec.StandardInput, cancellationToken);
             lock (_gate) _whatIf = said;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Running the program with nothing in place of what its functions gave back stopped early: {ex.Message}");
         }
@@ -2584,7 +2589,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         {
             return (await LocalFixEngine.FindAsync(context, message => Log?.Invoke(message), cancellationToken))?.Candidate;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Working out a fix for {error.Summary} failed: {ex.Message}");
             return null;
@@ -2714,6 +2719,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         LinkWhatFixesRemove();
         using (_stages.Time(CheckStages.PreciseFixes)) await FindPreciseFixesAsync(files);
         LinkWhatCallsEachFinding();
+        Progress?.Invoke(CheckLane.Logic, "Working out which findings matter most...");
         var measuring = _stages.Time(CheckStages.Measures);
         var changeHistory = await Analysis.Measures.FileChanges.ReadAsync(files, cancellationToken);
         var (criticality, criticalityOutOf, criticalityByFile, scored) =
@@ -2803,7 +2809,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         using (_stages.Time(CheckStages.LogicChecks, CheckStages.ReadingTheCode))
         {
             scans = sourcesRead.Select(source => (Source: source, Scan: LogicPatterns.ScanCounted(source, Log, LargeFiles, cancellationToken,
-                (ended, total) => Progress?.Invoke(CheckLane.Logic, $"Reading {Path.GetFileName(source.Path)} for logic mistakes: {ended} of {total} checks done...")))).ToList();
+                (ended, total) =>
+                {
+                    Progress?.Invoke(CheckLane.Logic, $"Reading {Path.GetFileName(source.Path)} for logic mistakes: {ended} of {total} checks done...");
+                    WorkCounted?.Invoke(new CountedWork($"Reading {Path.GetFileName(source.Path)} for logic mistakes", "check", "checks", ended, total));
+                }))).ToList();
         }
 
         KeepLogicScans(scans);
@@ -2852,11 +2862,14 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         using (_stages.Time(CheckStages.CheckingPatternFixes, CheckStages.ReadingTheCode))
         {
+            const string checkingPatterns = "Checking that the logic checks' changes compile";
+            var patternsChecked = 0;
             await ForEachAsync(patterns, async item =>
             {
                 var (checkedBy, compiles, verified) = await CheckPatternFixAsync(item.Source, item.Finding.Fix, cancellationToken);
                 AddFoundInTheCode(FindingFactory.FromPattern(item.Finding, item.Source, checkedBy, compiles) with { Verified = verified });
                 Interlocked.Increment(ref found);
+                WorkCounted?.Invoke(new CountedWork(checkingPatterns, "finding", "findings", Interlocked.Increment(ref patternsChecked), patterns.Count));
             }, cancellationToken);
         }
 
@@ -2908,7 +2921,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     var wholeFile = new Lazy<SourceFile?>(() => reader.PartsCompileAlone ? null : SourceFile.Read(file), LazyThreadSafetyMode.ExecutionAndPublication);
                     read = await Analysis.Partitioning.PartitionedAnalysis.ReadAsync(file, LargeFiles, reader, Path.Combine(DataFolder.Root, "parts"),
                         (found, token) => ReportPartFindingAsync(found, reader, wholeFile.Value, fixCompiles, token), said => Progress?.Invoke(CheckLane.Logic, said), Log,
-                        cancellationToken, _stages, progressed => ReadingProgressed?.Invoke(progressed));
+                        cancellationToken, _stages, progressed =>
+                        {
+                            ReadingProgressed?.Invoke(progressed);
+                            WorkCounted?.Invoke(new CountedWork($"Reading {Path.GetFileName(progressed.File)} in parts", "line", "lines", progressed.LinesAnalysed, progressed.Lines));
+                        });
                 }
 
                 using (_stages.Time(CheckStages.AddingPartsFindings, CheckStages.ReadingTheCode))
@@ -2932,7 +2949,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                      fixCompiles.Said(read.FixCompilesAtOnce) + ".");
                 allRead.Add(read);
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
             {
                 Log?.Invoke($"Reading {name} in parts stopped early: {ex.Message}");
                 NotLookedFor(CoveragePart.Values, $"Reading {name} in parts: it stopped early - {ex.Message.TrimEnd('.')}. What its finished parts found is kept, " +
@@ -3080,7 +3097,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             AddFoundInTheCode(FindingFactory.FromAnalysis(inACircle));
             return 1;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
             Log?.Invoke($"Playing out the program's imports stopped early: {ex.Message}");
             return 0;
@@ -3162,6 +3179,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         if (files.Count == 0) return 0;
 
+        // The step being counted, so that one an error ends is not shown as still going.
+        CountedWork? counting = null;
         try
         {
             var reading = ReadProgramAsync(launch, files, cancellationToken);
@@ -3200,7 +3219,11 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             // checked against their requirements, and every property they state is proven or broken below.
             var programText = new SourceText();
             var declared = Analysis.Proofs.ExplicitContracts.Read(program, programText);
-            var following = new PathFollowing { MostWork = LargeFiles.MaxSolverWork, Stop = cancellationToken };
+            var following = new PathFollowing
+            {
+                MostWork = LargeFiles.MaxSolverWork, Stop = cancellationToken,
+                Counted = (step, done, total) => WorkCounted?.Invoke(counting = new CountedWork(step, "function", "functions", done, total)),
+            };
             var findings = AbstractChecks.Run(program, programText, Cache, following, declared);
             if (following.AnythingLeft)
                 NotLookedFor(CoveragePart.Values, Coverage.PathsNotFollowedSaid(following.Functions, following.NotFollowedForWork, following.NotFollowedForTime,
@@ -3366,8 +3389,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             };
             if (!_codeOnly && _recognised.Count > 0 && trialRuntime is { } runtime)
             {
-                Progress?.Invoke(CheckLane.Logic, "Calling the sorts and searches it recognised...");
-                var tried = await Analysis.Recognition.AlgorithmTrial.TryAsync(_recognised, program, runtime, cancellationToken, trialJdk?.Java);
+                const string callingThem = "Calling the sorts and searches it recognised";
+                Progress?.Invoke(CheckLane.Logic, callingThem + "...");
+                var tried = await Analysis.Recognition.AlgorithmTrial.TryAsync(_recognised, program, runtime, cancellationToken, trialJdk?.Java,
+                    (done, total) => WorkCounted?.Invoke(counting = new CountedWork(callingThem, "function", "functions", done, total)));
 
                 // A Python sort the trials found right is called again, its comparisons counted, to say how its work grows.
                 _recognised = program.Language == SourceLanguage.Python
@@ -3393,6 +3418,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 KeepRepeatedCalls(Analysis.Recognition.AlgorithmTrial.RepeatedCallCandidates(program, launch.ChosenFile).Count, repeatedCalls.Count);
             }
 
+            // Each change is compiled in a copy of the file, one after another, which for a long file takes longer than finding them did.
+            const string checkingChanges = "Checking that the changes it would suggest compile";
+            var changes = findings.Count(finding => finding.Fix is not null);
+            var changesChecked = 0;
+            if (changes > 0)
+            {
+                Progress?.Invoke(CheckLane.Logic, checkingChanges + "...");
+                WorkCounted?.Invoke(counting = new CountedWork(checkingChanges, "change", "changes", 0, changes));
+            }
+
             foreach (var finding in findings)
             {
                 // A change an analysis worked out is checked the way a pattern's is: a copy of the file with it has to compile.
@@ -3405,13 +3440,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 {
                     AddFoundInTheCode(FindingFactory.FromAnalysis(finding));
                 }
+
+                if (finding.Fix is not null) WorkCounted?.Invoke(counting = new CountedWork(checkingChanges, "change", "changes", ++changesChecked, changes));
             }
 
             KeepValuesFollowed(program, findings.Count);
             return findings.Count + triedWrong;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(cancellationToken, ex))
         {
+            if (counting is { IsFinished: false }) WorkCounted?.Invoke(counting with { EndedEarly = true });
             Log?.Invoke($"Following the values through the code stopped early: {ex.Message}");
             NotLookedFor(CoveragePart.Values, $"Following every value through the code: it stopped early - {ex.Message.TrimEnd('.')}.");
             return 0;
@@ -3860,9 +3898,20 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             leftOver = [.. _stoppedSteps.Select(run => run.Done), .. _readAsItIs.Values];
         }
 
+        const string tryingFixes = "Trying the fixes: what each changes, whether it holds in a copy, and what it leaves in the code";
+        if (kept.Length > 0) Progress?.Invoke(CheckLane.Logic, tryingFixes + "...");
+        var stepsDone = 0;
+        void SayHowMany(int done) => WorkCounted?.Invoke(new CountedWork(tryingFixes, "step", "steps", done, kept.Length));
+        if (kept.Length > 0) SayHowMany(0);
+        async Task CountedAsync(Task step)
+        {
+            await step;
+            SayHowMany(Interlocked.Increment(ref stepsDone));
+        }
+
         try
         {
-            await Task.WhenAll(kept);
+            await Task.WhenAll(kept.Select(CountedAsync));
         }
         finally
         {
@@ -3992,7 +4041,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             if (await FixEffects.ReadAsync(source, withTheFix, files => ReadProgramAsync(launch, files, stop), stop, _valuesFollowed.Task) is not { } after) return null;
             return new FollowedFix(FixEffects.RemovedBy(fix, source, before, after), FixEffects.ImpactOf(fix, source, before, after));
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(stop, ex))
         {
             Log?.Invoke($"Reading the code again with a fix made stopped early: {ex.Message}");
             return null;
@@ -4119,7 +4168,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             Progress?.Invoke(CheckLane.Logic, "Checking the fixes...");
             found = await PreciseFixes.PreciseFixEngine.RunAsync(inputs, _cancellation);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(_cancellation, ex))
         {
             Log?.Invoke($"Checking the fixes stopped early: {ex.Message}");
             return;
@@ -4143,6 +4192,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     }
 
     /// <summary>
+    /// Whether an exception is this check, or this step of it, being stopped. A cancel that nobody asked for is a part of the check
+    /// failing, as any other exception is, and ends that part alone - never the whole check, with everything else it found.
+    /// </summary>
+    private static bool StoppedBy(CancellationToken stop, Exception ex) => ex is OperationCanceledException && stop.IsCancellationRequested;
+
+    /// <summary>
     /// Runs a copy of the program with the fix in it, to find out whether the failure stops happening.
     /// </summary>
     /// <remarks>
@@ -4159,7 +4214,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 _launch?.ChosenFile, _launch?.Spec?.StandardInput, finding.CarriedOn);
             return verified.WasTested ? verified : null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(stop, ex))
         {
             Log?.Invoke($"Trying a fix out stopped early: {ex.Message}");
             return null;
@@ -4176,7 +4231,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             var python = Path.GetExtension(fix.File).Equals(".py", StringComparison.OrdinalIgnoreCase) ? PythonInterpreter(_launch!) : null;
             return await FixDiffs.DescribeAsync(fix, python, stop, _valuesFollowed.Task) is { Count: > 0 } changes ? changes : null;
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (!StoppedBy(stop, ex))
         {
             Log?.Invoke($"Comparing a fix with the original stopped early: {ex.Message}");
             return null;

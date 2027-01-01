@@ -86,8 +86,11 @@ internal static class OneTypeCompile
         if (typeIndex < 0) return false;
 
         var lines = compiled.Types[typeIndex];
+
+        // Every change to the type waits for this one compile, so it belongs to none of them: stopped with the one that asked
+        // first, it would stop the others with it, and every later change to the type for as long as the file is kept.
         var before = await compiled.ShownAlone.GetOrAdd(lines.FirstLine,
-            _ => new Lazy<Task<IReadOnlyDictionary<string, string>?>>(() => ShownBeforeAsync(compiled, original, lines, cancellationToken))).Value;
+            _ => new Lazy<Task<IReadOnlyDictionary<string, string>?>>(() => ShownBeforeAsync(compiled, original, lines, CancellationToken.None))).Value.WaitAsync(cancellationToken);
         if (before is null) return false;
 
         var linesAdded = changed.Count - original.Lines.Count;

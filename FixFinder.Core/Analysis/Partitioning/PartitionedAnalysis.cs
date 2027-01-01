@@ -104,15 +104,11 @@ public sealed record CallsAcrossParts(int MethodsGivingMore, int PartsThatCall, 
 
 /// <summary>
 /// How far reading a file in parts has got, as it goes: the lines taken in from the file and the lines whose analysis has
-/// finished are kept apart - a line is taken in well before its part's analysis ends - with the parts, the findings so far,
-/// the time so far and, once some lines are analysed, an estimate of the time left at the speed so far.
+/// finished are kept apart - a line is taken in well before its part's analysis ends - with the parts, the findings so far
+/// and the time so far. How fast the lines go, and how long is left, is <see cref="Progress.WorkPace"/>'s to say.
 /// </summary>
 public sealed record ReadingProgress(
-    string File, long Lines, long LinesTakenIn, long LinesAnalysed, int Parts, int PartsDone, int Findings, TimeSpan Elapsed, TimeSpan? EstimatedLeft)
-{
-    /// <summary>Lines analysed a second so far, counting only those analysed in this check.</summary>
-    public double LinesAnalysedASecond { get; init; }
-}
+    string File, long Lines, long LinesTakenIn, long LinesAnalysed, int Parts, int PartsDone, int Findings, TimeSpan Elapsed);
 
 /// <summary>
 /// Reads a Java or Python file too large to read whole - ten gigabytes, a billion lines - in parts, from start to end, never
@@ -257,10 +253,29 @@ public static partial class PartitionedAnalysis
         var gate = new object();
         long linesDone = outcomes.Sum(outcome => (long)(outcome.LastLine - outcome.FirstLine + 1));
         var findingsSoFar = outcomes.Sum(outcome => outcome.Findings.Count);
-        var linesDoneAtStart = linesDone;
         long linesTakenIn = 0;
         long runsBusyTicks = 0;
         var readingClock = Stopwatch.StartNew();
+
+        // The lines whose analysis has finished: as each part's does, and not only once the run it is in has reported them all.
+        var linesAnalysed = linesDone;
+        var pace = new Progress.WorkPace(Progress.AwakeClock.Here);
+        pace.Finished(linesAnalysed, outline.Lines);
+
+        void SayHowFar() => progressed?.Invoke(new ReadingProgress(file, outline.Lines, Interlocked.Read(ref linesTakenIn), linesAnalysed, outline.Parts.Count, outcomes.Count,
+            findingsSoFar, clock.Elapsed));
+
+        void CountPart(FilePart part)
+        {
+            lock (gate)
+            {
+                linesAnalysed += part.LastLine - part.FirstLine + 1;
+                pace.Finished(linesAnalysed, outline.Lines);
+                SayHowFar();
+            }
+        }
+
+        SayHowFar();
 
         // Calls across parts. Each part's first reading offers what its static methods give back - null where two offered one
         // key - and the keys of the calls it makes to methods it does not hold; no part is given another's while the first
@@ -319,17 +334,11 @@ public static partial class PartitionedAnalysis
                 outcomes.AddRange(ended.Select(outcome => outcome with { Across = null }));
                 linesDone += ended.Sum(outcome => (long)(outcome.LastLine - outcome.FirstLine + 1));
                 findingsSoFar += ended.Sum(outcome => outcome.Findings.Count);
-                var linesNow = linesDone - linesDoneAtStart;
-                var left = linesNow > 0 ? TimeSpan.FromSeconds(readingClock.Elapsed.TotalSeconds / linesNow * (outline.Lines - linesDone)) : (TimeSpan?)null;
                 var takenIn = Interlocked.Read(ref linesTakenIn);
                 progress?.Invoke($"Reading {name} in parts: {outcomes.Count:N0} of {outline.Parts.Count:N0} parts, {linesDone:N0} of {outline.Lines:N0} lines analysed " +
                                  $"({takenIn:N0} taken in), {findingsSoFar:N0} possible mistakes so far" +
-                                 (left is { } estimate ? $" - about {Said(estimate)} left at the speed so far..." : "..."));
-                progressed?.Invoke(new ReadingProgress(file, outline.Lines, takenIn, linesDone, outline.Parts.Count, outcomes.Count, findingsSoFar,
-                    clock.Elapsed, left)
-                {
-                    LinesAnalysedASecond = readingClock.Elapsed.TotalSeconds > 0 ? linesNow / readingClock.Elapsed.TotalSeconds : 0,
-                });
+                                 (pace.Measure().Left is { } estimate ? $" - about {Said(estimate)} left at the speed so far..." : "..."));
+                SayHowFar();
             }
         }
 
@@ -413,7 +422,7 @@ public static partial class PartitionedAnalysis
 
         // A run starts once there is a turn for it and fewer runs are going than the governor allows with the memory free now;
         // while memory is short, that is when one of those going has ended.
-        async Task StartRunAsync(List<FilePart> taken, Func<FilePart, MethodsElsewhere?> elsewhereOf, Func<IReadOnlyList<PartAnalysed>, Task> afterReading)
+        async Task StartRunAsync(List<FilePart> taken, Func<FilePart, MethodsElsewhere?> elsewhereOf, Func<IReadOnlyList<PartAnalysed>, Task> afterReading, Action<FilePart>? partAnalysed = null)
         {
             using (stages.Time(Stages.WaitingForATurn, Stages.ReadingInParts))
             {
@@ -438,7 +447,7 @@ public static partial class PartitionedAnalysis
             {
                 var runStarted = Stopwatch.GetTimestamp();
                 IReadOnlyList<PartAnalysed> analysed;
-                try { analysed = await ReadBatchAsync(taken, outline, budget, reading, workFolder, elsewhereOf, log, stages, stop); }
+                try { analysed = await ReadBatchAsync(taken, outline, budget, reading, workFolder, elsewhereOf, log, stages, stop, partAnalysed); }
                 finally
                 {
                     Interlocked.Add(ref runsBusyTicks, Stopwatch.GetTimestamp() - runStarted);
@@ -491,12 +500,12 @@ public static partial class PartitionedAnalysis
 
                 var taken = batch;
                 batch = new List<FilePart>(partsPerRun);
-                await StartRunAsync(taken, FirstReadingOf, FirstReadingEndedAsync);
+                await StartRunAsync(taken, FirstReadingOf, FirstReadingEndedAsync, CountPart);
                 await LetGoOfEndedRunsAsync();
             }
 
             // Parts left over when the file's last part was read before - taken from a check stopped part way - take a turn as every run does.
-            if (batch.Count > 0) await StartRunAsync(batch, FirstReadingOf, FirstReadingEndedAsync);
+            if (batch.Count > 0) await StartRunAsync(batch, FirstReadingOf, FirstReadingEndedAsync, CountPart);
 
             await Task.WhenAll(running);
             await SayWhatOtherLinesLeaveTrueAsync();
@@ -595,7 +604,8 @@ public static partial class PartitionedAnalysis
     /// them, then each part's program analysed as a small program is.
     /// </summary>
     private static async Task<IReadOnlyList<PartAnalysed>> ReadBatchAsync(IReadOnlyList<FilePart> parts, FileOutline outline, LargeFileBudget budget,
-        PartsReader reading, string workFolder, Func<FilePart, MethodsElsewhere?> elsewhereOf, Action<string>? log, StageClock stages, CancellationToken stop)
+        PartsReader reading, string workFolder, Func<FilePart, MethodsElsewhere?> elsewhereOf, Action<string>? log, StageClock stages, CancellationToken stop,
+        Action<FilePart>? partAnalysed = null)
     {
         var partFiles = new Dictionary<string, FilePart>(StringComparer.OrdinalIgnoreCase);
         var partNumbers = $"{parts[0].Number}-{parts[^1].Number}";
@@ -628,7 +638,9 @@ public static partial class PartitionedAnalysis
             var analysing = partFiles.Select((entry, index) => Task.Run(() =>
             {
                 var program = programs.TryGetValue(entry.Key, out var read) ? read : null;
-                return AnalysedOf(entry.Value, program, logicFound[index], outline, reading, budget, elsewhereOf(entry.Value), stages, stop);
+                var analysed = AnalysedOf(entry.Value, program, logicFound[index], outline, reading, budget, elsewhereOf(entry.Value), stages, stop);
+                partAnalysed?.Invoke(entry.Value);
+                return analysed;
             }, stop)).ToList();
 
             return await Task.WhenAll(analysing);

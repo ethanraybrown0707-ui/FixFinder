@@ -38,6 +38,11 @@
     <ProjectReference Include="..\FixFinder.Desktop\FixFinder.Desktop.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The tests that open the window press its buttons by the names its layout gives them. -->
+    <InternalsVisibleTo Include="FixFinder.Gui.Tests" />
+  </ItemGroup>
+
   <Target Name="SelfSignForWdac" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug'">
     <Exec ContinueOnError="true"
           Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\sign-for-wdac.ps1&quot; -TargetPath &quot;$(TargetPath)&quot;" />

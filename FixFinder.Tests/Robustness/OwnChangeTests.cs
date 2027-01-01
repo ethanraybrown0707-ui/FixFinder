@@ -66,9 +66,16 @@ public class OwnChangeTests : IDisposable
     }
 
     /// <summary>
+    /// Mistakes a change brings to light and does not make: the first of each pair is the one changed. Texts added with + are
+    /// numbers to SQLite, and NULL where one of them is; joined with || they are texts, and NULL in the same rows.
+    /// </summary>
+    private static readonly HashSet<(string Changed, string Seen)> ThereAllAlong = [("logic-sql-texts-added", "logic-sql-missing-in-a-sum")];
+
+    /// <summary>
     /// The change, made, leaves no more of any other check's mistakes in the file than there were. Style suggestions are not
     /// counted: int.Parse(Console.ReadLine()), the change for a Console.Read() used as a number, is the usual way to read one,
-    /// and the suggestion to use TryParse in case it is not one is a suggestion, not a mistake the change made.
+    /// and the suggestion to use TryParse in case it is not one is a suggestion, not a mistake the change made. Nor is one that
+    /// was there all along and could not be seen past the first: see <see cref="ThereAllAlong"/>.
     /// </summary>
     [Theory]
     [MemberData(nameof(FindingsWithChanges))]
@@ -84,7 +91,7 @@ public class OwnChangeTests : IDisposable
         var changedFindings = ScanText(_temp.Path, extension, string.Join("\n", lines) + "\n").Where(finding => finding.Kind != FindingKind.Style);
 
         var broughtIn = changedFindings.GroupBy(finding => finding.PatternId)
-            .Where(group => group.Count() > countsBefore.GetValueOrDefault(group.Key))
+            .Where(group => group.Count() > countsBefore.GetValueOrDefault(group.Key) && !ThereAllAlong.Contains((findings[which].PatternId, group.Key)))
             .Select(group => $"{group.Key} on line {group.First().Line}")
             .ToList();
         Assert.True(broughtIn.Count == 0,
