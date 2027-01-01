@@ -1,0 +1,4 @@
+line 14: no such column: c.nmae
+  explained as: The part before the dot names a table, and the part after it a column of that table.
+  sql-nearest-column: Write name. No column here is named nmae, and name is the nearest there is.
+    14 | SELECT c.name FROM customers c;

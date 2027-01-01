@@ -1,0 +1,3 @@
+line 14: NOT NULL constraint failed: customers.name
+  explained as: The column was made NOT NULL, so every row needs a value in it, and this one has none: it was given NULL, or the column was left out of the list.
+  no change

@@ -367,6 +367,7 @@ public static partial class LocalFixEngine
         new BashLocalOutsideFunction(),
         new BashReturnOutsideFunction(),
         new BashOtherLanguagesMethod(),
+        .. SqlRules.All,
         new LuaNotEqual(),
         new LuaCompareWithDoubleEquals(),
         new LuaCompoundAssignment(),
@@ -820,7 +821,8 @@ public static partial class LocalFixEngine
 
         var syntax = IsSyntaxPhase(context.Error);
 
-        var compiled = context.FromBuild || IsCompileError(context.Error);
+        // A copy of a SQL script is run rather than compiled, so what it refuses is set against what the script was refused.
+        var compiled = context.FromBuild || IsCompileError(context.Error) || context.Error.LanguageId == Parsing.Parsers.SqlErrorParser.Id;
         var baseline = compiled || syntax ? context.AllErrors.ToList() : [];
 
         if (baseline.Count == 0)
@@ -889,6 +891,7 @@ public static partial class LocalFixEngine
         "fortran" => error.ExceptionType == "compile error" && FortranSyntaxMessage().IsMatch(error.Message ?? ""),
         "powershell" => error.ExceptionType == Parsing.Parsers.PowerShellParser.ParserError,
         "bash" => error.ExceptionType == Parsing.Parsers.BashParser.SyntaxError,
+        Parsing.Parsers.SqlErrorParser.Id => error.ExceptionType == Parsing.Parsers.SqlErrorParser.SyntaxError,
         "elixir" => error.ExceptionType == Parsing.Parsers.ElixirParser.CompileError || Parsing.Parsers.ElixirParser.SyntaxErrors.Contains(error.ExceptionType ?? ""),
         "erlang" => error.ExceptionType == Parsing.Parsers.ErlangParser.CompileError,
         "fsharp" => error.ExceptionType == Parsing.Parsers.FSharpParser.CompileError,
@@ -932,6 +935,7 @@ public static partial class LocalFixEngine
             ".dart" => "checked it with dart analyze, which runs none of it",
             ".ps1" => "checked it with PowerShell's parser, which runs none of it",
             ".sh" or ".bash" => "checked it with bash -n, which runs none of it",
+            ".sql" => "ran it in SQLite, in a database in memory",
             ".exs" or ".ex" => "compiled it with Elixir, which runs none of it but what sits directly inside a defmodule",
             ".erl" => "compiled it with erlc",
             ".fsx" => "checked it with dotnet fsi --typecheck-only, which runs none of it",

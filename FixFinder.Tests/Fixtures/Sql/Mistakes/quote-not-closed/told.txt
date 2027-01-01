@@ -1,0 +1,4 @@
+line 14: unrecognized token: "'Leeds;
+  explained as: A quote was opened and never closed, so SQLite took all that follows for a part of the text, to the end of the script.
+  sql-quote-not-closed: Close the quote. It is opened and never closed, so all that follows is a part of the text.
+    14 | SELECT name FROM customers WHERE city = 'Leeds';

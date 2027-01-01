@@ -101,7 +101,12 @@ public class CourseworkTests
         if (input is not null) plan = plan with { Spec = plan.Spec!.WithInput(input) };
 
         using var http = new FixFinderHttpClient();
-        var outcome = await new FixFinderSession(http, new FixSourceRegistry()).RunAsync(plan, new SearchBudget(Cache: CacheMode.CacheOnly));
+        var session = new FixFinderSession(http, new FixSourceRegistry());
+        var outcome = await session.RunAsync(plan, new SearchBudget(Cache: CacheMode.CacheOnly));
+
+        // What a C program reads from memory it has freed is as it was, now and then, and the program gets through: it is the crash that is asked about.
+        for (var again = 0; again < 5 && toolchain is ("c" or "cpp") && outcome.Result == SessionResult.RanFine; again++)
+            outcome = await session.RunAsync(plan, new SearchBudget(Cache: CacheMode.CacheOnly));
 
         Assert.True(outcome.Result == SessionResult.FoundFix, $"{program}: {outcome.Result} - {outcome.Headline}");
         Assert.Equal(id, outcome.Best!.Id);

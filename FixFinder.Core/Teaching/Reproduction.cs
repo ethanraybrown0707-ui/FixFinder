@@ -36,6 +36,9 @@ public static partial class Reproduction
 
         // The program's own run, as it was given its arguments and its input - kept, with what the run said, when the crash
         // and a check that found the same mistake were made one finding.
+        if (finding.Error is { LanguageId: Parsing.Parsers.SqlErrorParser.Id })
+            return "Check or run it again: SQLite refuses this statement every time, until it is changed, and goes on with the next.";
+
         if (finding.RanWith is { } given && finding.Error is not null)
             return $"Run {given.Program} {Given(given)}, as Axiom did - that run " +
                    (finding.Severity == Severity.Error && !finding.CarriedOn ? "stopped here." : "printed this here, and carried on.");

@@ -1,0 +1,4 @@
+line 14: HAVING clause on a non-aggregate query
+  explained as: HAVING picks groups, and this query makes none: it has no GROUP BY, and counts or adds nothing.
+  sql-having-without-groups: Write WHERE. HAVING picks groups, and the query makes none. What is asked of each row stands in WHERE.
+    14 | SELECT name FROM customers WHERE id > 1;

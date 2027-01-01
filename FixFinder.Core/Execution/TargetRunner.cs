@@ -40,6 +40,9 @@ public sealed class TargetRunner
             return new TargetRunResult { Outcome = RunOutcome.LaunchFailed, Lines = [], Duration = TimeSpan.Zero, LaunchError = onlyRead, Explanation = onlyRead };
         }
 
+        // SQL is run in the SQLite that is a part of Windows, inside Axiom, and no program is started.
+        if (Sql.SqlProgram.IsSql(spec.ExecutablePath)) return await Sql.SqlRun.RunAsync(spec, _parsers, LineCaptured, cancellationToken);
+
         // What go run and dotnet run would build inside the run's time is built first, on its own: what it prints is not the
         // program's, so it is not passed on, and a build that fails is left for the run to report as it always has.
         if (spec.BuildFirst is { } build)

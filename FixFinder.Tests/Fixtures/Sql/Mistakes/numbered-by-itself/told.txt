@@ -1,0 +1,4 @@
+line 3: AUTOINCREMENT is only allowed on an INTEGER PRIMARY KEY
+  explained as: SQLite numbers the rows itself only in a column written INTEGER PRIMARY KEY, with INTEGER in full: INT is another type to it here.
+  sql-numbered-by-itself: Make it INTEGER PRIMARY KEY AUTOINCREMENT. SQLite numbers the rows itself only in a column whose type is written INTEGER, in full, with AUTOINCREMENT after PRIMARY KEY.
+    3 | CREATE TABLE pets (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT);

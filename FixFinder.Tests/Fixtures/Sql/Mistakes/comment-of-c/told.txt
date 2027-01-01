@@ -1,0 +1,4 @@
+line 14: near "/": syntax error
+  explained as: SQLite met a sign where it could not stand.
+  sql-comment-of-another-language: Write the comment with --. SQLite reads a comment after --, or between /* and */.
+    14 | SELECT name FROM customers; -- all of them

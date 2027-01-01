@@ -1,0 +1,4 @@
+line 21: logic-sql-everything-passes (Error, Certain)
+  Every value passes `name <> 'Ada'` or `name <> 'Alan'` - 'Ada' passes the second - so the two together leave out only rows where `name` is NULL
+  logic-sql-everything-passes: Ask for both. A row then has to pass the two of them.
+    21 | SELECT name FROM customers WHERE name <> 'Ada' AND name <> 'Alan';

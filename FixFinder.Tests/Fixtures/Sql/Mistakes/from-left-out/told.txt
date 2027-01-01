@@ -1,0 +1,4 @@
+line 3: no such column: name
+  explained as: No table this statement reads has a column of this name.
+  sql-from-left-out: Put FROM in. With no FROM the query reads no table, and customers is taken for another name of the column before it.
+    3 | SELECT name FROM customers;

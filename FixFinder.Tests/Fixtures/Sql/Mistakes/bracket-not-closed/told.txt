@@ -1,0 +1,4 @@
+line 14: near "FROM": syntax error
+  explained as: The parts of a query stand in one order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+  sql-bracket: Close the bracket. It is opened and never closed.
+    14 | SELECT COUNT(*) FROM customers;

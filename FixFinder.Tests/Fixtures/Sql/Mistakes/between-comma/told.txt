@@ -1,0 +1,4 @@
+line 14: near ",": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-between-with-a-comma: Write AND between the two ends. BETWEEN takes its two ends with AND between them: BETWEEN 1 AND 2.
+    14 | SELECT name FROM customers WHERE id BETWEEN 1 AND 2;

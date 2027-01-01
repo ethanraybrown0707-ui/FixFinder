@@ -1,0 +1,4 @@
+line 21: logic-sql-compared-with-itself (Error, Certain)
+  `customer_id = customer_id` compares `orders.customer_id` with itself, so it holds for every row that has a value there. Inside a query in brackets, a name is that query's own column where it has one
+  logic-sql-compared-with-itself: Compare it with `c.id`. A name with its table before it says which query's it is.
+    21 | SELECT name FROM customers c WHERE EXISTS (SELECT 1 FROM orders WHERE orders.customer_id = c.id);

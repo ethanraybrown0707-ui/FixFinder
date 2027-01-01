@@ -331,7 +331,7 @@ public static partial class RecursionPatterns
     /// </summary>
     /// <remarks>
     /// The asking is no reading back, where it is written as a read - Lua's if visited[node] then, Perl's exists $seen{$n} - but
-    /// an ask handing over the answer is: C#'s TryGetValue(n, out var answer), and Go's answer, ok := memo[n].
+    /// an ask handing over the answer is: C#'s TryGetValue(n, out var answer), Go's answer, ok := memo[n], and Kotlin's memo[n]?.let { return it }.
     /// </remarks>
     private static bool OnlyAMemo(IReadOnlyList<string> masked, int header, List<int> body, string map, Memo memo, Regex called)
     {
@@ -356,7 +356,7 @@ public static partial class RecursionPatterns
     private static bool ReadsAnAnswer(string text, Regex read, Regex asked, string map)
     {
         var asks = asked.Matches(text).Where(ask => ask.Groups["map"].Value == map).ToList();
-        if (asks.Any(ask => ask.Value.Contains("TryGetValue", StringComparison.Ordinal) || ask.Value.EndsWith('}') ||
+        if (asks.Any(ask => ask.Value.Contains("TryGetValue", StringComparison.Ordinal) || ask.Value.Contains("return", StringComparison.Ordinal) ||
                             ask.Value.StartsWith(',') && Regex.IsMatch(text[..ask.Index], @"(?<![\w$])(?!_\b)[A-Za-z_]\w*\s*$")))
             return true;
 

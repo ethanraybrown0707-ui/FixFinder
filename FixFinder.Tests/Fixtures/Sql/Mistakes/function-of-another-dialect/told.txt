@@ -1,0 +1,3 @@
+line 14: no such function: NOW
+  explained as: SQLite has no function of this name.
+  no change

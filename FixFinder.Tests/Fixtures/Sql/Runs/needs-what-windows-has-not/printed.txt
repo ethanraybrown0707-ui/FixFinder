@@ -1,0 +1,9 @@
+! Axiom did not run line 3 of run.sql: it needs REGEXP, which SQLite's own shell has or can have, and the SQLite that is a part of Windows has not.
+! Axiom did not run line 4 of run.sql: it needs median, which SQLite's own shell has or can have, and the SQLite that is a part of Windows has not.
+! Axiom did not run line 5 of run.sql: it needs median, which SQLite's own shell has or can have, and the SQLite that is a part of Windows has not.
+! Axiom did not run line 6 of run.sql: it needs middle, which line 5 of run.sql was to make.
+! Axiom did not run line 7 of run.sql: it needs generate_series, which SQLite's own shell has or can have, and the SQLite that is a part of Windows has not.
+  3
+! Parse error near line 9 of run.sql: no such function: stdev
+!   SELECT stdev(mark) FROM marks;
+!          ^--- error here

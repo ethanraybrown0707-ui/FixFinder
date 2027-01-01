@@ -1,0 +1,4 @@
+line 14: near "DISTINCT": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-distinct-first: Put DISTINCT after SELECT. DISTINCT leaves out rows that are the same in every column, so it is said once, before the first of them.
+    14 | SELECT DISTINCT name, city FROM customers;

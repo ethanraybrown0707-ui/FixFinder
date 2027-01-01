@@ -1,0 +1,4 @@
+line 21: logic-sql-value-alone (Error, Certain)
+  `'Leeds'` stands on its own after OR and is not compared with `city`. SQLite takes a text that does not start with a number for false, so it adds no rows
+  logic-sql-value-alone: Compare it with `city` too. Each side of AND and OR is a condition of its own.
+    21 | SELECT name FROM customers WHERE city = 'London' OR city = 'Leeds';

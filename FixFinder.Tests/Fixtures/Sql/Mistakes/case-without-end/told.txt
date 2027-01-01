@@ -1,0 +1,4 @@
+line 14: near "FROM": syntax error
+  explained as: The parts of a query stand in one order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+  sql-word-left-out: Put END in. SQLite cannot read on from `FROM`, and it can with END before `FROM`.
+    14 | SELECT CASE WHEN id > 1 THEN 'yes' ELSE 'no' END FROM customers;

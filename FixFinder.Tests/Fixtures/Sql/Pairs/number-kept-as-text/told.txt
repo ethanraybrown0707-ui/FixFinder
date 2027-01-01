@@ -1,0 +1,12 @@
+line 23: logic-sql-numbers-as-texts (Error, Certain)
+  `mark` is made as a text, so `MAX(mark)` picks from its values letter by letter: as texts the last of them is '9', and as numbers 85
+  logic-sql-numbers-as-texts: Take them for numbers. CAST makes a number of the text. Making the column INTEGER in CREATE TABLE puts it right everywhere.
+    23 | SELECT MAX(CAST(mark AS INTEGER)) FROM marks;
+line 24: logic-sql-numbers-as-texts (Error, Certain)
+  `mark` is made as a text, so `mark > 50` compares its values letter by letter: as texts the last of them is '9', and as numbers 85
+  logic-sql-numbers-as-texts: Take them for numbers. CAST makes a number of the text. Making the column INTEGER in CREATE TABLE puts it right everywhere.
+    24 | SELECT name FROM marks WHERE CAST(mark AS INTEGER) > 50 ORDER BY mark;
+line 24: logic-sql-numbers-as-texts (Error, Certain)
+  `mark` is made as a text, so `mark` sorts its values letter by letter: as texts the last of them is '9', and as numbers 85
+  logic-sql-numbers-as-texts: Take them for numbers. CAST makes a number of the text. Making the column INTEGER in CREATE TABLE puts it right everywhere.
+    24 | SELECT name FROM marks WHERE mark > 50 ORDER BY CAST(mark AS INTEGER);

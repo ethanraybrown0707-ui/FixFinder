@@ -1,0 +1,3 @@
+line 14: misuse of aggregate function COUNT()
+  explained as: COUNT, SUM, AVG, MIN and MAX work on many rows together.
+  no change

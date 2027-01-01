@@ -1,0 +1,4 @@
+line 14: logic-sql-one-of-many-rows (Error, Certain)
+  The query in brackets gives 3 rows, and `id` is compared with one value: SQLite takes the first of them and leaves the others, and PostgreSQL stops with an error
+  logic-sql-one-of-many-rows: Compare with all of them, with IN. IN takes any number of rows.
+    14 | SELECT name FROM customers WHERE id IN (SELECT customer_id FROM orders);

@@ -1,0 +1,3 @@
+line 14: no such table: suppliers
+  explained as: No table and no view has this name when the statement runs.
+  no change

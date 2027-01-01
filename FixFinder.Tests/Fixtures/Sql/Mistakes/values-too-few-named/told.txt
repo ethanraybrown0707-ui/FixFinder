@@ -1,0 +1,4 @@
+line 14: 2 values for 3 columns
+  explained as: Each row is given another number of values than there are columns to put them in.
+  sql-columns-and-values: Leave city out of the list. 3 columns are named and 2 values given. A column that is not named gets its DEFAULT, or NULL. If it has a value, write that one instead.
+    14 | INSERT INTO customers (id, name) VALUES (4, 'Edsger');

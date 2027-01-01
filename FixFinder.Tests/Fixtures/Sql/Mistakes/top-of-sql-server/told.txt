@@ -1,0 +1,3 @@
+line 14: near "2": syntax error
+  explained as: SQLite could not read the statement past this point.
+  no change

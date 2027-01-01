@@ -2,6 +2,7 @@ using FixFinder.Core.Execution;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.Logic;
 using FixFinder.Core.Parsing;
+using FixFinder.Core.Parsing.Parsers;
 
 namespace FixFinder.Core.Checking;
 
@@ -284,7 +285,14 @@ public static class FixRun
                 continue;
             }
 
-            if (run.Error is { } still)
+            // SQLite goes on past what it refuses, so a script may have several mistakes and a right change for one of them.
+            if (original is { LanguageId: SqlErrorParser.Id } && changed is var (script, _))
+            {
+                var shown = await Sql.SqlRun.JudgeAsync(script, original, run.Lines, cancellationToken);
+                if (shown.Result != StageResult.Passed) return sofar.With(shown);
+                sofar = sofar.With(shown);
+            }
+            else if (run.Error is { } still)
             {
                 return sofar.With(VerificationStage.Ran, StageResult.Failed, (Same(still, original), carriedOn) switch
                 {
@@ -305,7 +313,7 @@ public static class FixRun
             }
         }
 
-        var ran = sofar.With(VerificationStage.Ran, StageResult.Passed,
+        var ran = original is { LanguageId: SqlErrorParser.Id } && changed is not null ? sofar : sofar.With(VerificationStage.Ran, StageResult.Passed,
             askedForMore ? IsCompilersOwn(original!) ? "The copy built, and ran until it asked for something to be typed."
                 : $"The copy did not stop with {Name(original!)} the way it did before, and ran until it asked for something to be typed."
             : original is null ? "The copy ran to the end without failing."

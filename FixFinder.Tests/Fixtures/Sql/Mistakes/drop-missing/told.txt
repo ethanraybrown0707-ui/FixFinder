@@ -1,0 +1,4 @@
+line 14: no such table: suppliers
+  explained as: No table and no view has this name when the statement runs.
+  sql-drop-if-exists: Write IF EXISTS. There is none to drop yet. With IF EXISTS, DROP does nothing where there is none.
+    14 | DROP TABLE IF EXISTS suppliers;

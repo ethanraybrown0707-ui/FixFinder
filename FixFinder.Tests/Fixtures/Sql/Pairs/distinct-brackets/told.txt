@@ -1,0 +1,3 @@
+line 21: logic-sql-distinct-of-one-column (Warning, Likely)
+  DISTINCT is not a function of `customer_id`: it leaves out rows that are the same in every column, so rows that differ in `total` all stay
+  no change

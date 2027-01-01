@@ -50,6 +50,7 @@ public sealed class ParserRegistry
             new PerlParser(),
             new LuaParser(),
             new BashParser(),
+            new SqlErrorParser(),
             new FortranParser(),
             new ErlangParser(),
             new GenericFileLineParser(),

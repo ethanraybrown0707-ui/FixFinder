@@ -1,0 +1,4 @@
+line 21: logic-sql-column-from-outside (Error, Certain)
+  `customers` has no column `customer_id`, so the name is taken from `orders` in the query around it: each row is compared with its own value, and every one passes as long as the query in brackets finds a row
+  logic-sql-column-from-outside: Ask for `id`. `orders.customer_id` refers to `customers.id`, as CREATE TABLE says.
+    21 | SELECT id FROM orders WHERE customer_id IN (SELECT id FROM customers WHERE city = 'Leeds');

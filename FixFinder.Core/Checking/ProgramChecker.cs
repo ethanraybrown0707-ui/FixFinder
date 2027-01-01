@@ -412,8 +412,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (!launch.Ok || launch.Spec is null) return new CheckReport([], [launch.Problem ?? "That program cannot be run."], "Not checked", "Not checked", null);
         StartTiming();
 
-        // A program that cannot be run here is refused with why, even given the plan that only reads its code.
-        if (launch.NotRunBecause is { } notRun) return new CheckReport([], [notRun], "Not checked", "Not checked", null);
+        // A program that cannot be run here is refused with why, even given the plan that only reads its code - but a SQL script for another
+        // database has no compiler to install that would run it, so it is read, and why it was not run is said beside what that found.
+        if (launch is { NotRunBecause: { } notRun, OnlyRead: false }) return new CheckReport([], [notRun], "Not checked", "Not checked", null);
 
         // A web page or a stylesheet has nothing to run: it is read as it was saved, as the quick check reads any program.
         if (launch.OnlyRead) return await CheckCodeAsync(launch, cancellationToken);
@@ -666,7 +667,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 : await session.RunAsync(launch with { Spec = spec }, null, cancellationToken);
 
             outcome = AsBashLeftIt(outcome, launch);
-            RecordRun(outcome, launch);
+            foreach (var line in outcome.Run?.Lines.Where(line => line.IsError && line.Text.StartsWith(Sql.SqlRun.NotRun, StringComparison.Ordinal)) ?? []) Note(line.Text);
+            if (outcome.Error is { LanguageId: Parsing.Parsers.SqlErrorParser.Id }) await RecordRefusedStatementsAsync(outcome, launch, cancellationToken);
+            else RecordRun(outcome, launch);
             RecordTests(outcome, launch);
             await RecordWarningsPrintedAsync(outcome, launch, cancellationToken);
             RecordDoctestFailuresPrinted(outcome, launch);
@@ -1550,6 +1553,45 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 CarriedOn = true,
             });
         }
+    }
+
+    /// <summary>
+    /// SQLite goes on to the next statement after one it refuses, so a run can show several, each a mistake of its own. One that was refused
+    /// only because the table it uses was never made - its CREATE TABLE was refused too - is no mistake, and is counted with that one.
+    /// </summary>
+    private async Task RecordRefusedStatementsAsync(SessionOutcome outcome, LaunchPlan launch, CancellationToken cancellationToken)
+    {
+        if (outcome.Run is not { } run || launch.ChosenFile is not { } chosen) return;
+        var errors = Sql.SqlRefusals.In(run.Lines, chosen);
+        var counted = errors.Count(refusal => refusal.Because is null);
+        if (counted > MostErrorsFixed) Note($"SQLite refused {counted} statements of their own accord, and a change was worked out for the first {MostErrorsFixed}.");
+
+        var all = errors.Select(refusal => refusal.Error).ToList();
+        await ForEachAsync(errors.Where(refusal => refusal.Because is null).Select((refusal, index) => (refusal, index)), async each =>
+        {
+            var (error, kind) = (each.refusal.Error, LocalFixEngine.IsSyntaxPhase(each.refusal.Error) ? FindingKind.Syntax : FindingKind.Runtime);
+            var fix = each.index < MostErrorsFixed ? await FixAsync(error, all, run.Lines, launch.SourceFolder, fromBuild: false, cancellationToken) : null;
+            var mayBeRight = each.refusal.KeptElsewhere is not null && fix is null;
+            var found = FindingFactory.FromError(error, kind, mayBeRight ? Severity.Warning : Severity.Error, mayBeRight ? Confidence.Possible : Confidence.Certain, chosen, fix);
+            if (mayBeRight)
+            {
+                found = found with
+                {
+                    Explanation = $"No script here makes a table or a view named `{each.refusal.KeptElsewhere}`, nor one of a name like it. In a new database SQLite refuses the statement, and there its CREATE TABLE is missing. In a database that " +
+                                  "has the table already, the statement is right.",
+                };
+            }
+
+            var others = errors.Where(other => ReferenceEquals(other.Because, error)).Select(other => $"{other.Error.Frames[0].Line}").Distinct().ToList();
+            Add(found with
+            {
+                Title = $"SQLite {(kind == FindingKind.Syntax ? "cannot read it" : "refused it")}: {error.Message}",
+                Explanation = others.Count == 0 ? found.Explanation
+                    : $"{found.Explanation} Line{(others.Count == 1 ? "" : "s")} {Sql.SqlProgram.Listed(others)} {(others.Count == 1 ? "was" : "were")} refused only because of it.",
+                CarriedOn = true,
+                RanWith = kind == FindingKind.Runtime && launch.Spec is { } spec ? new RunGiven(Path.GetFileName(launch.ShownFile ?? chosen), spec.ProgramArguments, spec.StandardInput) : null,
+            });
+        }, cancellationToken);
     }
 
     /// <summary>
@@ -2442,6 +2484,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
     private static string Summarise(SessionOutcome outcome, CompilerReport report, string chosen)
     {
+        if (Sql.SqlProgram.IsSql(chosen) && outcome.Run is { } ranInSqlite) return (ranInSqlite.Explanation ?? "").TrimEnd('.');
+
         var warnings = report.Warnings.Count > 0 ? $", with {Count(report.Warnings.Count, "warning")}" : "";
         // Code its language's own check could not read before it ran - a note says why - is never said to build, or to have no
         // syntax error.
@@ -3509,6 +3553,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         var after = await CompileCheck.RunAsync(source, changed, null, cancellationToken);
         if (after.Ran) readInParts?.CountedInAWholeCopy();
+        if (Sql.SqlProgram.IsSql(source.Path)) return await CheckSqlFixAsync(source, after, cancellationToken);
 
         if (!after.Ran)
         {
@@ -3548,6 +3593,32 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         return (null, false, Verification.NotTested.With(
             VerificationStage.Compiled, StageResult.Failed, $"A copy of {name} with this change does not compile."));
+    }
+
+    /// <summary>What running a copy of a script with a change in it shows: that SQLite still takes what it took before.</summary>
+    private static async Task<(string? CheckedBy, bool Compiles, Verification Verified)> CheckSqlFixAsync(SourceFile source, CheckResult after, CancellationToken cancellationToken)
+    {
+        if (!after.Ran)
+        {
+            var why = Sql.SqlProgram.Of(source.Path)?.NotRunBecause ?? "SQLite did not get to the end of the script in time.";
+            return ("Not run - the script does not run in SQLite as it is.", true, Verification.NotTested.With(VerificationStage.Compiled, StageResult.Skipped, why));
+        }
+
+        var name = Path.GetFileName(source.Path);
+        if (after.Clean)
+        {
+            var all = !after.Lines.Any(line => line.Text.StartsWith(Sql.SqlRun.NotRun, StringComparison.Ordinal));
+            var ran = $"SQLite ran a copy of {name} with this change and refused nothing in it{(all ? "" : ", though some of it could not be run here")}.";
+            return (ran, true, Verification.NotTested.With(VerificationStage.Compiled, StageResult.Passed, ran));
+        }
+
+        var refusedBefore = (await CompileCheck.RunAsync(source, source.Lines, null, cancellationToken)).Errors.Select(error => error.Message).ToList();
+        var refusedNow = after.Errors.Select(error => error.Message).ToList();
+        foreach (var message in refusedBefore) refusedNow.Remove(message);
+        var said = refusedNow.Count == 0 ? $"SQLite ran a copy of {name} with this change, and refused nothing that it took before." : $"SQLite ran a copy of {name} with this change, and refused this that it took before: {refusedNow[0]}.";
+        return refusedNow.Count == 0
+            ? (said, true, Verification.NotTested.With(VerificationStage.Compiled, StageResult.Passed, said))
+            : (null, false, Verification.NotTested.With(VerificationStage.Compiled, StageResult.Failed, said));
     }
 
     /// <summary>

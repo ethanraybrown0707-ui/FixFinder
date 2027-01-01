@@ -1,0 +1,3 @@
+line 14: logic-sql-text-in-a-number (Error, Certain)
+  `orders.total` is made for numbers, as INTEGER, and `'twenty'` is a text that is none. SQLite keeps it all the same, and SUM then counts it as 0
+  no change

@@ -64,7 +64,9 @@ public class StageClockTests
             {
                 using var followingStarted = new ManualResetEventSlim();
                 using var logicEnded = new ManualResetEventSlim();
-                var following = Task.Run(() =>
+
+                // A thread of its own, as one of the pool's may be a minute in coming while other tests have them all.
+                var following = Task.Factory.StartNew(() =>
                 {
                     using (clock.Time("Following values, parts", "Reading in parts"))
                     {
@@ -72,7 +74,7 @@ public class StageClockTests
                         logicEnded.Wait();
                         Thread.Sleep(80);
                     }
-                });
+                }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
                 followingStarted.Wait();
                 using (clock.Time("Logic checks, parts", "Reading in parts")) Thread.Sleep(40);

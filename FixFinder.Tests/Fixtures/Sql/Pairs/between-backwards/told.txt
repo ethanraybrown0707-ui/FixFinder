@@ -1,0 +1,4 @@
+line 21: logic-sql-between-backwards (Error, Certain)
+  BETWEEN wants the lower end first: `credit BETWEEN 100 AND 20` asks for values from 100 up to 20, and 20 is the lower of the two, so none does
+  logic-sql-between-backwards: Put the lower end first. BETWEEN takes both of its ends in.
+    21 | SELECT name FROM customers WHERE credit BETWEEN 20 AND 100;

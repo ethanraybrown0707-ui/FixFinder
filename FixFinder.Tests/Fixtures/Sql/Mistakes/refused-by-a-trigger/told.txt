@@ -1,0 +1,3 @@
+line 7: There is not that much left
+  explained as: A trigger runs on its own when rows are put in, changed or deleted.
+  no change

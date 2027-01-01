@@ -1,0 +1,4 @@
+line 14: near "customers": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-word-left-out: Put INTO in. SQLite cannot read on from `customers`, and it can with INTO before `customers`.
+    14 | INSERT INTO customers (id, name) VALUES (4, 'Edsger');

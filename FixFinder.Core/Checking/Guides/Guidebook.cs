@@ -33,7 +33,7 @@ public static class Guidebook
     /// </summary>
     internal static IEnumerable<IReadOnlyList<GuideEntry>> AllTables =>
     [
-        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, KotlinTable, OCamlGuides.All, RustTable, RubyGuides.All, PhpTable, LuaGuides.All, BashTable, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
+        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, KotlinTable, OCamlGuides.All, RustTable, RubyGuides.All, PhpTable, LuaGuides.All, BashTable, SqlGuides.All, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
     ];
 
     private static readonly IReadOnlyList<GuideEntry> JavaTable = [.. JavaGuides.All, .. AnalysisGuides.Java];
@@ -66,6 +66,7 @@ public static class Guidebook
         ".php" => PhpTable,
         ".lua" => LuaGuides.All,
         ".sh" or ".bash" => BashTable,
+        ".sql" => SqlGuides.All,
         ".pl" or ".pm" => PerlGuides.All,
         ".dart" => DartGuides.All,
         ".f90" or ".f95" or ".f03" or ".f08" => FortranGuides.All,
@@ -94,6 +95,7 @@ public static class Guidebook
         ".php" => "PHP",
         ".lua" => "Lua",
         ".sh" or ".bash" => "Bash",
+        ".sql" => "SQL",
         ".pl" or ".pm" => "Perl",
         ".dart" => "Dart",
         ".f90" or ".f95" or ".f03" or ".f08" => "Fortran",

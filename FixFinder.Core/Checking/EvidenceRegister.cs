@@ -76,7 +76,7 @@ public sealed class EvidenceRegister
     /// <summary>What one finding rests on, in the order it was seen: what stopped or refused it, the runs of its values, the run that followed it back, and its fix tried.</summary>
     private static IEnumerable<(string Source, string Said, bool Against)> SeenFor(Finding finding)
     {
-        if (FindingLayout.ErrorSeen(finding) is { } stopped) yield return (finding.Kind == FindingKind.Syntax ? FromTheCompiler : FromTheProgramsRun, stopped, false);
+        if (FindingLayout.ErrorSeen(finding) is { } stopped) yield return (finding.Kind == FindingKind.Syntax && finding.Error?.LanguageId != Parsing.Parsers.SqlErrorParser.Id ? FromTheCompiler : FromTheProgramsRun, stopped, false);
 
         switch (finding.RuleId)
         {

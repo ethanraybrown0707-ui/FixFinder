@@ -1,0 +1,8 @@
+line 3: near ")": syntax error
+  explained as: SQLite met a ) where something else had to come first.
+  sql-comma-too-many: Take the last comma out. A comma says that one more follows, and `)` comes after it.
+    3 | CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT);
+line 4: no such table: pets
+  comes from line 3
+line 5: no such table: pets
+  comes from line 3

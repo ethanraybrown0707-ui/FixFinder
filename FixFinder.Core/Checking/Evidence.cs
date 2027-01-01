@@ -25,6 +25,10 @@ public static class Evidence
         {
             parts.Add("the program was run with values that should break this line, and it broke");
         }
+        else if (finding.Error is { LanguageId: Parsing.Parsers.SqlErrorParser.Id })
+        {
+            parts.Add("the script was run in SQLite, which refused this statement");
+        }
         else if (finding.Error is { } error && finding.Kind == FindingKind.Syntax)
         {
             parts.Add(error.ErrorCode is { Length: > 0 } code
@@ -94,7 +98,7 @@ public static class Evidence
         if (finding.Slice is { Count: > 1 } slice) parts.Add($"{slice.Count} lines decide the value it goes wrong on");
 
         if (finding.Verified.IsVerified) parts.Add("and the fix was run and the failure did not come back");
-        else if (finding.Verified.ResultOf(VerificationStage.Compiled) == StageResult.Passed) parts.Add("and a copy with the fix compiles");
+        else if (finding.Verified.ResultOf(VerificationStage.Compiled) == StageResult.Passed) parts.Add(Sql.SqlProgram.IsSql(finding.File) ? "and SQLite ran a copy with the fix" : "and a copy with the fix compiles");
 
         return Sentence(string.Join("; ", parts));
     }

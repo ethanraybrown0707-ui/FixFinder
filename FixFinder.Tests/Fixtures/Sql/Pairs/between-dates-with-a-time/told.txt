@@ -1,0 +1,4 @@
+line 23: logic-sql-last-day-left-out (Warning, Likely)
+  `at` holds a time as well as a day, and '2026-01-31' stands for the start of that day, so `at BETWEEN '2026-01-01' AND '2026-01-31'` leaves out everything later on 2026-01-31: 1 row here
+  logic-sql-last-day-left-out: Ask for what is before the next day. Every time on 2026-01-31 is before '2026-02-01'.
+    23 | SELECT at FROM visits WHERE at >= '2026-01-01' AND at < '2026-02-01';

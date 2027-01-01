@@ -1,0 +1,4 @@
+line 14: ORDER BY clause should come after UNION not before
+  explained as: ORDER BY and LIMIT are said of all the rows of a UNION together, so they stand once, at the very end, and not after the first query.
+  sql-order-after-union: Put ORDER BY at the end. ORDER BY is said of the rows of both queries together, so it stands after the last of them.
+    14 | SELECT name FROM customers UNION SELECT city FROM customers ORDER BY name;

@@ -1,0 +1,5 @@
+! Parse error near line 3 of tables.sql: table pets has 1 columns but 2 values were supplied
+  Rex
+! Parse error near line 3 of run.sql: no such column: nme
+!   SELECT nme FROM pets;
+!          ^--- error here

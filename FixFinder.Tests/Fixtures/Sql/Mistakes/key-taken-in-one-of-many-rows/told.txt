@@ -1,0 +1,4 @@
+line 5: UNIQUE constraint failed: customers.id
+  explained as: The column may hold each value once - it is the PRIMARY KEY, or made UNIQUE - and another row has this one already.
+  sql-next-free-key: Give the row id 5. 2 is another row's id already, and 5 is the next that is free.
+    5 |     (5, 'Barbara');

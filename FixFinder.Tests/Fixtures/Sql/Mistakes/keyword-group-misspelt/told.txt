@@ -1,0 +1,4 @@
+line 14: near "BY": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-misspelt-word: Write GROUP. `GRUOP` is no word of SQL's, and GROUP is the nearest that SQLite can read there.
+    14 | SELECT city, COUNT(*) FROM customers GROUP BY city;

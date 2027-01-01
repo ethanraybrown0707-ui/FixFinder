@@ -1,0 +1,4 @@
+line 21: logic-sql-exists-count (Error, Certain)
+  The query inside EXISTS always gives one row, even where nothing is found - `COUNT(*)` is then a row that holds 0 - so EXISTS is always true
+  logic-sql-exists-count: Ask for the rows themselves. EXISTS then finds a row only where there is one.
+    21 | SELECT name FROM customers c WHERE EXISTS (SELECT 1 FROM orders WHERE customer_id = c.id);

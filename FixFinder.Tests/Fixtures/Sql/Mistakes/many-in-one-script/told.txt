@@ -1,0 +1,31 @@
+line 3: no such table: customer
+  explained as: No table and no view has this name when the statement runs.
+  sql-nearest-table: Write customers, write name, and write city. No table or view is named customer, and customers is the nearest there is. No column here is named nme, and name is the nearest there is. No column here is named cty, and city is the nearest there is.
+    3 | SELECT name, city FROM customers;
+line 4: near "city": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-misspelt-word: Write WHERE, and put the text in single quotes. `WHER` is no word of SQL's, and WHERE is the nearest that SQLite can read there. Without quotes London is the name of a column, and no table here has one named so.
+    4 | SELECT name FROM customers WHERE city = 'London';
+line 5: near "FROM": syntax error
+  explained as: The parts of a query stand in one order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+  sql-comma-too-many: Take the last comma out, and write name. A comma says that one more follows, and `FROM` comes after it. No column here is named nme, and name is the nearest there is.
+    5 | SELECT c.name, c.city FROM customers c;
+line 6: near "SELCT": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-misspelt-word: Write SELECT, and write FROM. `SELCT` is no word of SQL's, and SELECT is the nearest that SQLite can read there. `FORM` is no word of SQL's, and FROM is the nearest that SQLite can read there.
+    6 | SELECT name FROM customers;
+line 7: table customers has no column named nme
+  explained as: The list in brackets names a column this table does not have.
+  sql-nearest-column: Write name. customers has no column named nme, and name is the nearest it has.
+    7 | INSERT INTO customers (id, name) VALUES (1, 'Alan');
+line 8: near "&": syntax error
+  explained as: SQLite met a sign where it could not stand.
+  sql-sign-of-another-language: Write AND and OR. SQL joins two conditions with the words AND and OR. && is no sign of its, and || joins two texts.
+    8 | SELECT name FROM customers WHERE city = 'London' AND id = 1 OR id = 2;
+line 9: near ")": syntax error
+  explained as: SQLite met a ) where something else had to come first.
+  sql-comma-too-many: Take the last comma out. A comma says that one more follows, and `)` comes after it.
+    9 | CREATE TABLE ordrs (id INTEGER PRIMARY KEY);
+line 10: no such table: orders
+  explained as: No table and no view has this name when the statement runs.
+  no change

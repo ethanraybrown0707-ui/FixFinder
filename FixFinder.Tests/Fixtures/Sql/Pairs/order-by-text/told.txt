@@ -1,0 +1,4 @@
+line 21: logic-sql-ordered-by-a-text (Error, Certain)
+  `'name'` in quotes is the text itself, the same for every row, and not the column `name`, so the rows are put in no order
+  logic-sql-ordered-by-a-text: Take the quotes off. A name without quotes is the column.
+    21 | SELECT name FROM customers ORDER BY name;

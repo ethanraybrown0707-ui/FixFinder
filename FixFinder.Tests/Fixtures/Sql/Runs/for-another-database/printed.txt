@@ -1,0 +1,4 @@
+! Parse error near line 3 of run.sql: near "SELCT": syntax error
+!   SELCT CompanyName FROM Customers;
+!   ^--- error here
+! Axiom did not run lines 2, 5 and 6 of run.sql. The tables Customers and Orders are made by no script here, and Axiom runs a script only in an empty database of its own.

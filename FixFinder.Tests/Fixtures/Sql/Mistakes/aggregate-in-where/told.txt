@@ -1,0 +1,4 @@
+line 14: misuse of aggregate: COUNT()
+  explained as: COUNT, SUM, AVG, MIN and MAX work on many rows together.
+  sql-aggregate-in-having: Ask it of the groups, in HAVING. WHERE picks rows before the groups are made, so nothing is counted yet. HAVING picks groups.
+    14 | SELECT city FROM customers GROUP BY city HAVING COUNT(*) > 1;

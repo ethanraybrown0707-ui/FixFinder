@@ -549,6 +549,7 @@ internal static class LogicGuides
         .. PhpPatternGuides.All,
         .. LuaPatternGuides.All,
         .. BashPatternGuides.All,
+        .. SqlPatternGuides.All,
         .. PerlPatternGuides.All,
         .. DartPatternGuides.All,
         .. FortranPatternGuides.All,

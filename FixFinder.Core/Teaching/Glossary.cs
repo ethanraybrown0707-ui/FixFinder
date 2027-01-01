@@ -54,7 +54,7 @@ public static class Glossary
         Word("brace", "One of the pair { }, which marks where a block of code starts and ends in Java, C#, C, C++, JavaScript and Go.", "braces"),
         Word("semicolon", "The ; that ends a statement in Java, C#, C, C++ and JavaScript.", "semicolons"),
         Word("quote", "A mark around text: \"double\" or 'single'. Each opening quote needs a closing one.", "quotes"),
-        Word("statement", "One instruction in a program, such as a line that gives a variable a value.", "statements"),
+        Word("statement", "One whole instruction in a program, such as a line that gives a variable a value, or a query in SQL.", "statements"),
         Word("expression", "A piece of code that works out a value, such as total / count.", "expressions"),
         Word("declaration", "Saying that a name exists - and often its type - before it is used, as int total; does.", "declarations", "declared"),
         Word("scope", "The part of a program where a name can be used. A variable made inside a function cannot be used outside it."),

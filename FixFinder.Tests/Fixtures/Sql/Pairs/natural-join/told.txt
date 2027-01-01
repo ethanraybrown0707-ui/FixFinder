@@ -1,0 +1,4 @@
+line 21: logic-sql-natural-join (Error, Likely)
+  NATURAL JOIN joins by every column both tables have, which here is `id`, and not by `customer_id`, which says whose row it is
+  logic-sql-natural-join: Say that `customer_id` joins them. ON names the columns, so a column added to a table later changes nothing.
+    21 | SELECT name, total FROM customers JOIN orders ON orders.customer_id = customers.id;

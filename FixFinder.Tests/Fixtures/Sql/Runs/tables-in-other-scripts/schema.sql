@@ -1,0 +1,2 @@
+CREATE TABLE pets (id INTEGER PRIMARY KEY, name TEXT, owner_id INTEGER REFERENCES owners (id));
+CREATE TABLE owners (id INTEGER PRIMARY KEY, name TEXT);

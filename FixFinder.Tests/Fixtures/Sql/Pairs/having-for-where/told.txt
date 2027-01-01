@@ -1,0 +1,4 @@
+line 21: logic-sql-column-of-many-rows (Warning, Likely)
+  `credit` is asked about in HAVING once for each group, and is neither grouped by nor put into a function such as MAX, so the value of one of its rows is taken, and which one is not settled. No group here has two values of it, so these rows do not show it
+  logic-sql-column-of-many-rows: Ask it of the rows, in WHERE. WHERE picks rows before the groups are made, and HAVING picks groups.
+    21 | SELECT city, COUNT(*) FROM customers WHERE credit > 50 GROUP BY city;

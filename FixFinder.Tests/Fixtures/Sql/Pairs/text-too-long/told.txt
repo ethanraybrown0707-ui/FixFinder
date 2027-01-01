@@ -1,0 +1,3 @@
+line 22: logic-sql-text-too-long (Warning, Certain)
+  `'ABCD'` is 4 letters long, and `codes.code` is made for 3, as VARCHAR(3). SQLite does not hold a column to its length and keeps all of it, and PostgreSQL refuses the row
+  no change

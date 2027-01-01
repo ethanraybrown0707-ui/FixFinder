@@ -1,0 +1,4 @@
+line 21: logic-sql-missing-in-a-sum (Warning, Possible)
+  `city` is NULL in 1 of the 3 rows, and the whole text is NULL there, not the part that is known
+  logic-sql-missing-in-a-sum: Use '' where there is no value. COALESCE gives the first of its values that is not NULL. Where a missing `city` means something else, leave the NULL.
+    21 | SELECT name || ' of ' || COALESCE(city, '') FROM customers;

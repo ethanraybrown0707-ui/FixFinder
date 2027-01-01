@@ -1,0 +1,4 @@
+line 14: ambiguous column name: id
+  explained as: More than one table of this query has a column of this name, so SQLite cannot tell which one is meant.
+  sql-whose-column: Write customers.id. customers and orders each have a column named id, so it has to be said whose is meant. customers is the first the query reads; write orders.id where that one is meant.
+    14 | SELECT customers.id FROM customers JOIN orders ON customers.id = orders.customer_id;

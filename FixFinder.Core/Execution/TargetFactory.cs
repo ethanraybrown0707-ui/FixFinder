@@ -146,7 +146,7 @@ public static class TargetFactory
         get
         {
             var all = ByExtension.Keys
-                .Concat([".c", ".cpp", ".cc", ".cxx", ".java", ".ipynb", ".kt", ".scala", ".sc", ".ml", ".rs", ".f90", ".f95", ".f03", ".f08", ".erl", ".html", ".htm", ".css", ".scss", ".jsx", ".tsx", ".vue"])
+                .Concat([".c", ".cpp", ".cc", ".cxx", ".java", ".ipynb", ".kt", ".scala", ".sc", ".ml", ".rs", ".f90", ".f95", ".f03", ".f08", ".erl", ".html", ".htm", ".css", ".scss", ".jsx", ".tsx", ".vue", ".sql"])
                 .OrderBy(e => e, StringComparer.Ordinal);
 
             var extensions = string.Join(";", all.Select(e => "*" + e));
@@ -186,6 +186,8 @@ public static class TargetFactory
                 $"Reading {Path.GetFileName(full)} as it was saved - {readAs}.")
             { ChosenFile = full, SourceFolder = workingDirectory, OnlyRead = true };
         }
+
+        if (Sql.SqlProgram.IsSql(full)) return SqlScript(full, workingDirectory, timeout);
 
         if (extension.Equals(".ipynb", StringComparison.OrdinalIgnoreCase)) return Notebook(full, timeout);
 
@@ -446,6 +448,27 @@ public static class TargetFactory
                 ChosenFile = full, SourceFolder = workingDirectory, NotRunBecause = problem,
             },
         };
+
+    /// <summary>
+    /// A SQL script: run in the SQLite that is a part of Windows, after the scripts beside it that make the tables it uses - and, where it
+    /// is written for another database or its tables are nowhere to be found, only read.
+    /// </summary>
+    private static LaunchPlan SqlScript(string full, string workingDirectory, TimeSpan? timeout)
+    {
+        if (Sql.SqlProgram.Of(full) is not { } program) return LaunchPlan.Failed($"{Path.GetFileName(full)} could not be read from the disk.");
+
+        var spec = Build(full, "", workingDirectory, launchViaDotnet: false, timeout);
+        if (program.NotRunBecause is { } notRun)
+        {
+            return new LaunchPlan(spec, null, $"Reading {Path.GetFileName(full)} as it was saved, without running it.")
+            { ChosenFile = full, SourceFolder = workingDirectory, OnlyRead = true, NotRunBecause = notRun };
+        }
+
+        var after = program.Before.Count == 0 ? "" : $", after {string.Join(" and ", program.Before.Select(script => script.Name))}, which make{(program.Before.Count == 1 ? "s" : "")} and fill the tables it uses";
+        return new LaunchPlan(spec, null,
+            $"Running {Path.GetFileName(full)} in SQLite {Sql.SqliteDatabase.Version}, the one that is a part of Windows{after}. Its database is made in memory for this check alone, so no database of yours is touched.")
+        { ChosenFile = full, SourceFolder = workingDirectory };
+    }
 
     /// <summary>Whether an Elixir file calls Mix.install - outside its comments and text - to install the packages it uses.</summary>
     private static bool InstallsElixirPackages(string file)

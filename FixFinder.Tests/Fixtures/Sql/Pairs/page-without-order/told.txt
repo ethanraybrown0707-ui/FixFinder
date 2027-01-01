@@ -1,0 +1,3 @@
+line 21: logic-sql-page-of-no-order (Suggestion, Likely)
+  OFFSET passes over rows, and with no ORDER BY the database may give them in any order, so a row can be on two pages or on none
+  no change

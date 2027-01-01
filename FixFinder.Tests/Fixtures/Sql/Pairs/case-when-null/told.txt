@@ -1,0 +1,4 @@
+line 21: logic-sql-case-when-null (Error, Certain)
+  `WHEN NULL` is never chosen: CASE city compares `city` with each value as = does, and nothing is equal to NULL
+  logic-sql-case-when-null: Ask each WHEN in full, and the missing one with IS NULL. A CASE with no value after it takes any condition, IS NULL among them.
+    21 | SELECT name, CASE WHEN city IS NULL THEN 'nowhere' ELSE city END FROM customers;

@@ -1,0 +1,4 @@
+line 14: logic-sql-equals-null (Error, Certain)
+  `city = NULL` is never true, not even where `city` is NULL: a comparison with NULL gives NULL, which is not true. 1 row with NULL there is not found
+  logic-sql-equals-null: Ask with IS NULL. IS is the one test that NULL can pass.
+    14 | SELECT name FROM customers WHERE city IS NULL;

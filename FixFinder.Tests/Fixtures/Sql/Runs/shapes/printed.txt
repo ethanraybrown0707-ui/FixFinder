@@ -1,0 +1,18 @@
+  name|kind|weight
+  Rex|dog|12.0
+  Tom||4.25
+  ┌──────┬──────┬────────┐
+  │ name │ kind │ weight │
+  ├──────┼──────┼────────┤
+  │ Rex  │ dog  │ 12.0   │
+  │ Tom  │      │ 4.25   │
+  └──────┴──────┴────────┘
+! Parse error near line 8 of run.sql: no such column: weigth
+!   SELECT name, weight FROM pets ORDER BY weigth;
+!                            error here ---^
+  name  weight
+  ----  ------
+  Tom   4.25
+  Rex   12.0
+  "'a,b'","'say ""hi""'",3
+  "a,b","say ""hi""",3

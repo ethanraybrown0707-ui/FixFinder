@@ -1,0 +1,3 @@
+line 21: logic-sql-refers-to-no-row (Error, Certain)
+  `customer_id` of `orders` refers to a row of `customers`, and `customers` has none for 9. SQLite keeps the row all the same, as it checks references only once `PRAGMA foreign_keys = ON` is given; PostgreSQL refuses it
+  no change

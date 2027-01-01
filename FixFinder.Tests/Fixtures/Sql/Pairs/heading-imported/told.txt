@@ -1,0 +1,4 @@
+line 3: logic-sql-heading-imported (Error, Certain)
+  `marks` is there already, so every line of the file goes in as a row, and the first one is the columns' names. `marks` then has a row that says 'name', 'mark'
+  logic-sql-heading-imported: Leave the first line out. --skip 1 goes past one line of the file. The shell has it since SQLite 3.32.
+    3 | .import --skip 1 marks.csv marks

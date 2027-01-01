@@ -1,0 +1,4 @@
+line 14: logic-sql-join-without-condition (Error, Likely)
+  Nothing says which row of `orders` belongs to which of `customers`, so each row of one is put beside every row of the other: 3 and 3 rows make 9 pairs
+  logic-sql-join-without-condition: Join them by `customer_id`. `orders.customer_id` holds the `id` of the row of `customers` it belongs to, as CREATE TABLE says.
+    14 | SELECT name FROM customers JOIN orders ON orders.customer_id = customers.id;

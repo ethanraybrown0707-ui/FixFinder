@@ -37,6 +37,7 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("PHP", "<?php\necho 'hi';\n", "pasted.php")]
     [InlineData("Lua", "print('hi')\n", "pasted.lua")]
     [InlineData("Perl", "print \"hi\\n\";\n", "pasted.pl")]
+    [InlineData("SQL", "SELECT 'hi';\n", "pasted.sql")]
     [InlineData("Dart", "void main() {\n  print('hi');\n}\n", "pasted.dart")]
     [InlineData("Fortran", "program hi\n  print *, 'hi'\nend program hi\n", "pasted.f90")]
     [InlineData("PowerShell", "Write-Output 'hi'\n", "pasted.ps1")]
@@ -140,6 +141,10 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("$total = 10\n$count = 0\n$total / $count\n", "PowerShell")]
     [InlineData("$mark = [int]\"abc\"\n", "PowerShell")]
     [InlineData("$word = \"abc\"\n$word.Size()\n", "PowerShell")]
+    [InlineData("-- The pets there are\ncreate table pets (name text);\ninsert into pets values ('Rex');\nselect name from pets;\n", "SQL")]
+    [InlineData("SELECT name\nFROM customers\nORDER BY name;\n", "SQL")]
+    // A query inside another language's text does not make the program SQL.
+    [InlineData("import sqlite3\n\nshop = sqlite3.connect(\"shop.db\")\nrows = shop.execute(\"\"\"\n    SELECT name FROM customers\n    ORDER BY name\n\"\"\")\nfor row in rows:\n    print(row)\n", "Python")]
     // A page's tags and a stylesheet's rules are written in no other language.
     [InlineData("<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <title>Marks</title>\n</head>\n<body>\n  <p>70</p>\n</body>\n</html>\n", "HTML")]
     [InlineData("<div class=\"card\">\n  <h2>Marks</h2>\n  <p>70</p>\n</div>\n", "HTML")]

@@ -1,0 +1,3 @@
+line 14: table customers already exists
+  explained as: Something in the database has this name already.
+  no change

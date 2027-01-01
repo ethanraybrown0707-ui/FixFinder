@@ -1122,6 +1122,48 @@ refused by both; and the other four differ only in how the two trees were printe
 value that nothing reads, and 63 in all the rest. A failure worked out by reading Kotlin is not run to show it happens,
 only Java's own locks are followed, not a coroutine's `Mutex`, and what a fix changes is not worked out.
 
+An **SQL** script - a `.sql` file - is run in SQLite, the one that is a part of Windows 10 and later, so nothing has to
+be installed for it. Its database is made in memory for that one check and is gone when the check ends: no database of
+yours is opened or changed. Where the script uses tables it does not make, the scripts beside it that make them run
+first, then the ones that fill them: `schema.sql`, `data.sql`, `queries.sql`. Queries for a database you have already,
+with its tables made by no script there, are no mistake: they are read, what cannot be read is found, and the lines that
+need those tables are named as not run. The lines for SQLite's own shell that say what runs, or how it is printed, are
+followed - `.read`, `.import`, `.mode`, `.headers`, `.separator`, `.nullvalue`, `.print`, `.bail`, `.quit` - and the
+others are named, not run. Where one of those may hold what comes after it - `.restore`, a file that is not there,
+`ATTACH` - the script is only read, and the line is named. So is a script written for another database: `NVL` is
+Oracle's, `AUTO_INCREMENT` MySQL's, `TOP` SQL Server's, `::` PostgreSQL's, and the note says which word on which line is
+not in SQLite. Such a script is read by that database's own rules. What SQLite's own shell has and the SQLite of Windows
+was built without is no mistake of a script's: the maths functions - `sqrt`, `pow`, `ceil` - are given to it here, and a
+statement that needs another, such as `REGEXP`, `median` or `generate_series`, is named as not run.
+
+SQLite goes on after a statement it refuses, so each refused statement is a mistake of its own, in SQLite's words and
+with the line the mistake is on, where SQLite's shell gives the line its statement starts on. A statement refused only
+because the one that should have made its table was refused is counted with that one. 33 rules put right what SQLite
+refuses: a misspelt table, column, function or word of SQL's; a comma, a bracket, a quote or a word too many, or left
+out; a text without its quotes; `==`, `&&`, `//` and `#` from other languages; the parts of a query out of their order;
+WHERE where HAVING has to be; a column that two tables have; a key that is taken. Several in one statement are put right
+together. No change is offered that SQLite was not asked about first: the statement is run with it, on the tables as the
+script had made them by then. The change is then made in a copy, and the whole script run again. 93 scripts with a
+mistake in each, and two of them with many, hold what is said of each to what was read through by hand.
+
+What SQL runs without a word is read for by 44 checks: `= NULL`; `NOT IN` a list with a NULL in it; a LEFT JOIN that
+WHERE undoes; COUNT(*) that counts a customer with no orders as having one; a sum that takes a value once for each row
+of another table; two tables with nothing to join them; AND and OR with no brackets; `7 / 2`, which is 3; a last day
+that ends at midnight; a comma left out, so that one column is shown under the other's name; a column beside COUNT that
+has many values; numbers kept as texts, where '9' comes after '10'; LIMIT with no ORDER BY; a row that refers to one
+that is not there; and the heading of a file imported as a row. Where the script can be run, a check goes by the rows
+the tables hold by then, and says what they show: *2 rows of `customers` are met 3 times in all here*. Each check is
+held to a pair of scripts, one with the mistake and one without, and what is said of PostgreSQL beside SQLite was tried
+in PostgreSQL 19.
+
+The reader of SQL is Axiom's own. Over PostgreSQL's 237 regression scripts, it and PostgreSQL's own parser both read
+34,477 statements and both refuse 133; 363 are read by PostgreSQL's alone and 188 by Axiom's alone. Of the 2,072
+statements in the SQLite exercises of Exercism, it does not read one. The checks say five things of those 436 scripts,
+all of them true - a column made for whole numbers that is given sentences - nothing of pgexercises' 71 model answers,
+and nothing of the 54 scripts that make and fill its tables and those of the Sakila and Chinook databases. What an SQL
+script does is not followed value by value as a program's is, a script for another database is read and never run, and
+SQL written in another language's text is not read.
+
 An **Elixir** program - an `.exs` or `.ex` file - is compiled by Elixir itself before it runs, through a small check of
 Axiom's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
 the file, each module is compiled, and the rest is compiled into a function that is never called - so `IO.gets` waits
@@ -2741,6 +2783,7 @@ it stops with:
 | Fortran | `gfortran -Wall`, building with `-fcheck=all` |
 | PowerShell | PowerShell's own parser, on every file |
 | Bash | `bash -n` on every file, with extended patterns on where the script turns them on |
+| SQL | SQLite, which runs each statement in a database in memory |
 | Elixir | Elixir's own compiler on every file, through a check that runs none of the program |
 | Erlang | `erlc -Wall`, with the modules the program calls |
 | F# | `dotnet fsi --typecheck-only`, with the files the script loads |
@@ -3995,6 +4038,7 @@ Python, Java and C# are checked most thoroughly.
 | Go | 39 | 67 | 18 |
 | Scala | 7 | 68 | 28 |
 | Kotlin | 64 | 60 | 135 |
+| SQL | 33 | 44 | 48 |
 | OCaml | 6 | 28 | 27 |
 | Rust | 7 | 56 | 33 |
 | Ruby | 14 | 78 | 26 |
@@ -4014,8 +4058,8 @@ A guide is the explanation, the reason it matters and the example shown for one 
 one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
 for is explained as a warning, in the compiler's own words, rather than as a mistake it may not be.
 
-A crash is read in twenty-three languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Bash, Dart,
-Elixir, Erlang, F#, Perl, Lua, OCaml and Fortran, each with its own stack-trace parser, and Scala and Kotlin, whose crash is the
+A crash is read in twenty-four languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Bash, Dart,
+Elixir, Erlang, F#, Perl, Lua, OCaml, Fortran and SQL, each with its own stack-trace parser, and Scala and Kotlin, whose crash is the
 JVM's stack trace, read as Java's is and placed at the first frame in the program's own code, and TypeScript, whose
 crash is JavaScript's once its types are taken out, read as JavaScript's is. Anything else gets a generic reading of its
 file and line.
@@ -4049,6 +4093,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Fortran | yes | no | no | no | no | no | no |
 | PowerShell | yes | yes | yes | yes | yes | no | no |
 | Bash | yes | yes | no | no | no | no | no |
+| SQL | yes | no | no | no | no | no | no |
 | Elixir | yes | no | no | yes | yes | no | no |
 | Erlang | yes | no | no | yes | yes | no | no |
 | F# | yes | no | no | yes | yes | no | no |
@@ -4081,14 +4126,14 @@ A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShel
 ### The hundred languages it is being built towards
 
 Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
-December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 23 of them today, and
+December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 24 of them today, and
 follows every value through 13**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust, Kotlin and Bash. A dialect is a language of its
 own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
 its files can be opened, or a pattern matched in them.
 
 | Group | Read today | Not read yet |
 |---|---|---|
-| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Kotlin, Bash, PowerShell | Swift, SQL |
+| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Kotlin, SQL, Bash, PowerShell | Swift |
 | 2 | Ruby, Dart, Scala, Lua, Perl, Fortran, Elixir, Erlang, F#, OCaml | Objective-C, R, MATLAB, Julia, Solidity, COBOL, Assembly, Ada, Haskell, Groovy |
 | 3 | none | all 25, from ABAP and PL/SQL to Structured Text |
 | 4 | none | all 20, from Ladder Logic and Simulink to Caml |
@@ -4144,9 +4189,9 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 1. **Builds and runs it** with its own compiler or interpreter - the time chosen in Settings for each run, a minute
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
-2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 653 fix rules across the languages; an error
+2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 686 fix rules across the languages; an error
    past the twelfth is listed without one.
-3. **Reads the code for logic mistakes** with 1,392 logic checks, each written for one language or several - the table
+3. **Reads the code for logic mistakes** with 1,436 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
 4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Rust, Kotlin and Bash,

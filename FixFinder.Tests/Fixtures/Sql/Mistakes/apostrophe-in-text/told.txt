@@ -1,0 +1,4 @@
+line 14: near "Brien": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-apostrophe-in-text: Write the apostrophe twice. A ' in a text in single quotes ends it. Two together are one apostrophe of the text.
+    14 | INSERT INTO customers (id, name) VALUES (4, 'O''Brien');

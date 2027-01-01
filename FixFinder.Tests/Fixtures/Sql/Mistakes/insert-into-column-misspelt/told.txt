@@ -1,0 +1,4 @@
+line 3: table customers has no column named nme
+  explained as: The list in brackets names a column this table does not have.
+  sql-nearest-column: Write name. customers has no column named nme, and name is the nearest it has.
+    3 | INSERT INTO customers (id, name) VALUES (4, 'Edsger');

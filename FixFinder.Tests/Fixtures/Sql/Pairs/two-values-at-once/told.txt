@@ -1,0 +1,4 @@
+line 21: logic-sql-nothing-passes (Error, Certain)
+  No value passes both `city = 'London'` and `city = 'Leeds'`: both are asked of `city` in one row, which holds one value, so no row is ever found. Rows that have one or the other are asked for with OR or IN
+  logic-sql-nothing-passes: Ask for either of them. IN is true for a row that has any one of the values.
+    21 | SELECT name FROM customers WHERE city IN ('London', 'Leeds');

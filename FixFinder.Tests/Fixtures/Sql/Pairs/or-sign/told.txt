@@ -1,0 +1,4 @@
+line 21: logic-sql-or-sign (Error, Certain)
+  || joins two texts, and is worked out before = is: `city = 'London' || city = 'Leeds'` compares `city` with `'London' || city`, and the 1 or 0 of that with `'Leeds'`
+  logic-sql-or-sign: Write OR. OR is true where either of its two conditions is.
+    21 | SELECT name FROM customers WHERE city = 'London' OR city = 'Leeds';

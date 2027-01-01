@@ -1,0 +1,4 @@
+line 14: logic-sql-pattern-sign (Error, Likely)
+  In LIKE, * is an ordinary character: `name LIKE 'A*'` finds only a text that is exactly `'A*'`. The sign that stands for any letters is %
+  logic-sql-pattern-sign: Write % for any letters. % stands for any number of letters, and _ for one.
+    14 | SELECT name FROM customers WHERE name LIKE 'A%';

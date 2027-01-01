@@ -1,0 +1,4 @@
+line 14: no such table: customer
+  explained as: No table and no view has this name when the statement runs.
+  sql-nearest-table: Write customers. No table or view is named customer, and customers is the nearest there is.
+    14 | SELECT name FROM customers;

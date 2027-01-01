@@ -1,0 +1,4 @@
+line 14: logic-sql-and-for-a-comma (Error, Certain)
+  `name` is set to one value, the true or false of `'Ada L' AND city = 'Paris'`, and `city` is only compared, never changed
+  logic-sql-and-for-a-comma: Put a comma between the columns. SET takes a list of columns, each with its new value.
+    14 | UPDATE customers SET name = 'Ada L', city = 'Paris' WHERE id = 1;

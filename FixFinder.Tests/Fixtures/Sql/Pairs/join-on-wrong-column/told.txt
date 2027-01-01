@@ -1,0 +1,4 @@
+line 21: logic-sql-join-on-wrong-column (Error, Likely)
+  `c.id = o.id` puts a row of `orders` beside the row of `customers` whose number happens to be the same. Whose it is stands in `customer_id`, which refers to `customers`
+  logic-sql-join-on-wrong-column: Join by `customer_id`. CREATE TABLE says that `customer_id` holds the `id` of a row of `customers`.
+    21 | SELECT c.name, o.total FROM customers c JOIN orders o ON c.id = o.customer_id;

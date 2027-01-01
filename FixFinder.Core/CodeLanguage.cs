@@ -62,6 +62,9 @@ public sealed record CodeLanguage(
     /// <summary>Bash: what bash -n says before a script runs, and the errors Bash prints as it goes on past them.</summary>
     public static CodeLanguage Bash { get; } = new("Bash", [".sh", ".bash"], ["bash"], ["bash-"]);
 
+    /// <summary>SQL: a script run in the SQLite that is a part of Windows, and what it says of each statement it will not take.</summary>
+    public static CodeLanguage Sql { get; } = new("SQL", [".sql"], ["sql"], ["sql-"]);
+
     /// <summary>Elixir: what it says as it compiles a program, run none of it, and what stops the program it runs.</summary>
     public static CodeLanguage Elixir { get; } = new("Elixir", [".exs", ".ex"], ["elixir"], ["elixir-"]);
 
@@ -104,7 +107,7 @@ public sealed record CodeLanguage(
     /// </summary>
     public static CodeLanguage Vue { get; } = new("Vue", [".vue"], ["node"], ["js-", "ts-", "vue-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, Kotlin, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Bash, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, Kotlin, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Bash, Sql, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
 
     /// <summary>
     /// Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run: a

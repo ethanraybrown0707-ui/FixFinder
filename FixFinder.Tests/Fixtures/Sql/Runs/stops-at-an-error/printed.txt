@@ -1,0 +1,4 @@
+  first
+! Parse error near line 3 of run.sql: no such column: nothing_there
+!   SELECT nothing_there;
+!          ^--- error here

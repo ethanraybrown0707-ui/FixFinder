@@ -1,0 +1,4 @@
+line 21: logic-sql-count-star-left-join (Error, Likely)
+  COUNT(*) counts rows, and LEFT JOIN gives one row even where there is no `orders o`, so a group with none is counted as 1: 1 row here is counted that way
+  logic-sql-count-star-left-join: Count o's own rows. COUNT of a column leaves out the rows where it is NULL, and `id` is NULL only where there is no row.
+    21 | SELECT c.name, COUNT(o.id) FROM customers c LEFT JOIN orders o ON o.customer_id = c.id GROUP BY c.id, c.name;

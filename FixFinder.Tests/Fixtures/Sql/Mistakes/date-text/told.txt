@@ -1,0 +1,3 @@
+line 14: logic-sql-no-such-day (Error, Certain)
+  There is no such day as 2026-02-30, and `orders.placed` is made for dates. SQLite keeps it all the same
+  no change

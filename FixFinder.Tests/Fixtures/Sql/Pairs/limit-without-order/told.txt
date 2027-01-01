@@ -1,0 +1,3 @@
+line 21: logic-sql-first-of-no-order (Suggestion, Likely)
+  3 rows pass here, and with no ORDER BY the database may give any of them first
+  no change

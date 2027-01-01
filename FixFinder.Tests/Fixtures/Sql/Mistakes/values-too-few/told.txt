@@ -1,0 +1,4 @@
+line 14: table customers has 3 columns but 2 values were supplied
+  explained as: Each row is given another number of values than there are columns to put them in.
+  sql-columns-named: Name the columns the values are for. customers has 3 columns and 2 values are given. With the columns named, city is left out, and SQLite takes the row.
+    14 | INSERT INTO customers (id, name) VALUES (4, 'Edsger');

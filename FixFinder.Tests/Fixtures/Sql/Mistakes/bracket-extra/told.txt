@@ -1,0 +1,4 @@
+line 14: near ")": syntax error
+  explained as: SQLite met a ) where something else had to come first.
+  sql-bracket: Take out the ) that closes nothing. Every ( before it is closed already.
+    14 | SELECT COUNT(*) FROM customers;

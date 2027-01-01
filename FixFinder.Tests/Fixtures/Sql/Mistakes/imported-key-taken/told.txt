@@ -1,0 +1,3 @@
+line 2: UNIQUE constraint failed: marks.name
+  explained as: The column may hold each value once - it is the PRIMARY KEY, or made UNIQUE - and another row has this one already.
+  no change

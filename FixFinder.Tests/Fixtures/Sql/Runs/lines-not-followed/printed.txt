@@ -1,0 +1,5 @@
+! Axiom did not run line 2 of run.sql: .tables
+! Axiom did not run line 3 of run.sql: .output pets.txt
+  printed
+! Axiom did not run line 6 of run.sql: .mode json
+  two  words three

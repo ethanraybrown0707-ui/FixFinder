@@ -1,0 +1,4 @@
+line 14: sub-select returns 2 columns - expected 1
+  explained as: One value is compared with something that has several: a query in brackets that shows more columns than one, or a list of values where one belongs.
+  sql-one-column-of-the-query: Show only customer_id. `id` is one value, and is compared with one column. customer_id is the one of them that holds the same.
+    14 | SELECT name FROM customers WHERE id IN (SELECT customer_id FROM orders);

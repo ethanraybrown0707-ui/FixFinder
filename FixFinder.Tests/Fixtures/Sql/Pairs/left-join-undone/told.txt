@@ -1,0 +1,4 @@
+line 21: logic-sql-left-join-undone (Warning, Likely)
+  LEFT JOIN keeps the rows that have no `orders o`, with NULL in its columns, and `o.total > 25` then drops every one of them, as it is never true of NULL: 1 row here
+  logic-sql-left-join-undone: Move the condition into ON. ON says which rows of `orders o` fit, and the rows that none fits stay in the result.
+    21 | SELECT c.name, o.total FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND o.total > 25;

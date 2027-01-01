@@ -1,0 +1,3 @@
+line 14: logic-sql-divided-by-zero (Error, Certain)
+  `total / 0` divides by 0, and there is no such number. SQLite gives NULL for it, in every row, and PostgreSQL stops with an error
+  no change

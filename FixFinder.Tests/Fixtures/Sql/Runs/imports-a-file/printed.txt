@@ -1,0 +1,9 @@
+  Ada|well, hello|0|text
+  Alan "Al"|two
+  lines|0|text
+  Grace|short|1|null
+  Mary|long|0|text
+  Ada|90
+  Alan "Al"|
+  Grace|none
+  Mary|70

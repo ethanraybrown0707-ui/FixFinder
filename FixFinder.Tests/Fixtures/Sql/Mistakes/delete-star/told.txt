@@ -1,0 +1,4 @@
+line 14: near "*": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-word-too-many: Take out *. `*` has no place there, and SQLite reads the statement without it.
+    14 | DELETE FROM customers WHERE id = 1;

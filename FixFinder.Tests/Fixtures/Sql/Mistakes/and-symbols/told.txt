@@ -1,0 +1,4 @@
+line 14: near "&": syntax error
+  explained as: SQLite met a sign where it could not stand.
+  sql-sign-of-another-language: Write AND. SQL joins two conditions with the word AND. && is another language's sign.
+    14 | SELECT name FROM customers WHERE id = 1 AND city = 'London';

@@ -1,0 +1,4 @@
+line 15: near "WHERE": syntax error
+  explained as: The parts of a query stand in one order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+  sql-ended-too-early: Take out the ; before it. The ; ends the statement, so WHERE is left without one. SQLite reads the two as one without it.
+    14 | SELECT name FROM customers

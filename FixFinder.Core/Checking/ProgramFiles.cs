@@ -60,6 +60,7 @@ public static partial class ProgramFiles
             ".pl" or ".pm" => Follow(path, file => PerlNeighbours(file, Path.GetDirectoryName(path)!)),
             ".dart" => Follow(path, DartNeighbours),
             ".ps1" => Follow(path, PowerShellNeighbours),
+            ".sql" => Follow(path, file => file == path ? Sql.SqlProgram.FilesWith(path) : []),
             ".sh" or ".bash" => Follow(path, file => BashNeighbours(file, Path.GetDirectoryName(path)!)),
             ".exs" or ".ex" => Follow(path, file => ElixirNeighbours(file, Path.GetDirectoryName(path)!)),
             ".fsx" => Follow(path, FSharpScript.Loaded),

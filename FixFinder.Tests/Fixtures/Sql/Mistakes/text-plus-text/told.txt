@@ -1,0 +1,4 @@
+line 14: logic-sql-texts-added (Error, Likely)
+  `name + city` adds texts as if they were numbers: SQLite takes a text that does not start with a number for 0, so the answer is a number. Only SQL Server joins texts with +
+  logic-sql-texts-added: Join them with ||. || puts one text after another.
+    14 | SELECT name || city FROM customers;

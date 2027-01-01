@@ -1,0 +1,4 @@
+line 21: logic-sql-not-in-null (Error, Certain)
+  `customer_id` is NULL in 1 of the 4 rows the query in brackets gives, so NOT IN is never true here: whether a value differs from NULL is not known
+  logic-sql-not-in-null: Leave the missing values out of the list. With no NULL in it, NOT IN can tell a value that is not there.
+    21 | SELECT name FROM customers WHERE id NOT IN (SELECT customer_id FROM orders WHERE customer_id IS NOT NULL);

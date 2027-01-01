@@ -1,0 +1,6 @@
+line 22: logic-sql-date-written-another-way (Warning, Certain)
+  SQLite keeps a date as the text it is given, and its own functions read only 2026-01-05, the year first and two digits each for the month and the day: for `'05/03/2026'` they give NULL, and it sorts as a text
+  no change
+line 22: logic-sql-no-such-day (Error, Certain)
+  There is no such day as 2026-02-30, and `visits.day` is made for dates. SQLite keeps it all the same
+  no change

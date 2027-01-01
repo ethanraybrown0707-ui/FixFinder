@@ -1,0 +1,4 @@
+line 14: near "SELCT": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-misspelt-word: Write SELECT. `SELCT` is no word of SQL's, and SELECT is the nearest that SQLite can read there.
+    14 | SELECT name FROM customers;

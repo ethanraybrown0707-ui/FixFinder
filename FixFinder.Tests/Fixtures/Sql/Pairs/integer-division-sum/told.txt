@@ -1,0 +1,4 @@
+line 21: logic-sql-fraction-lost (Warning, Likely)
+  `SUM(total) / COUNT(*)` divides one whole number by another, which gives a whole number in SQLite, PostgreSQL and SQL Server, so the part after the point is gone: here 103 / 4 gives 25
+  logic-sql-fraction-lost: Make one of the numbers a decimal first. Once one of the two has a point, the answer keeps its fraction.
+    21 | SELECT 1.0 * SUM(total) / COUNT(*) FROM orders;

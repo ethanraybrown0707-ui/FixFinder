@@ -1,0 +1,4 @@
+line 14: near "customers": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-misspelt-word: Write FROM. `FORM` is no word of SQL's, and FROM is the nearest that SQLite can read there.
+    14 | SELECT name FROM customers;

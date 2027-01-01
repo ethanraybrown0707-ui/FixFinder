@@ -1,0 +1,4 @@
+line 14: near "1": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-list-in-brackets: Put the values in brackets. IN looks for a value among those in the brackets after it.
+    14 | SELECT name FROM customers WHERE id IN (1, 2);

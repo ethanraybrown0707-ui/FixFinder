@@ -1,0 +1,4 @@
+line 21: logic-sql-missing-in-a-sum (Suggestion, Possible)
+  `discount` is NULL in 2 of the 4 rows, and the whole sum is NULL there, not the part that is known
+  logic-sql-missing-in-a-sum: Use 0 where there is no value. COALESCE gives the first of its values that is not NULL. Where a missing `discount` means something else, leave the NULL.
+    21 | SELECT id, total - COALESCE(discount, 0) FROM orders;

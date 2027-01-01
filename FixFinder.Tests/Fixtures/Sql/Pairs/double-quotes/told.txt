@@ -1,0 +1,4 @@
+line 21: logic-sql-text-in-double-quotes (Warning, Certain)
+  Double quotes are for names, and nothing here is named `"Leeds"`. SQLite then takes it for a text, and PostgreSQL stops with an error
+  logic-sql-text-in-double-quotes: Write the text in single quotes. Texts stand in single quotes.
+    21 | SELECT name FROM customers WHERE city = 'Leeds';

@@ -1,0 +1,4 @@
+line 14: near "=": syntax error
+  explained as: SQLite met a sign where it could not stand.
+  sql-sign-of-another-language: Write IS without the =. IS is the whole of the comparison with NULL: IS NULL, IS NOT NULL.
+    14 | SELECT name FROM customers WHERE city IS NULL;

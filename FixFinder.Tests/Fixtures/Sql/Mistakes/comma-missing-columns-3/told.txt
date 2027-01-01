@@ -1,0 +1,4 @@
+line 14: near "city": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-comma-left-out: Put the commas in. SQLite reads a list up to where its next comma should be.
+    14 | SELECT id, name, city FROM customers;

@@ -1,0 +1,4 @@
+line 2: logic-sql-heading-imported (Error, Certain)
+  `marks` is there already, so every line of the file goes in as a row, and the first one is the columns' names. SQLite refuses 'name', 'mark' as a row: CHECK constraint failed: mark <= 100
+  logic-sql-heading-imported: Leave the first line out. --skip 1 goes past one line of the file. The shell has it since SQLite 3.32.
+    2 | .import --skip 1 --csv marks.csv marks

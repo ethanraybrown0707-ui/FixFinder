@@ -1,0 +1,4 @@
+line 14: near "order": syntax error
+  explained as: The parts of a query stand in one order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+  sql-word-for-a-name: Put order in double quotes. ORDER is a word of SQL's own, so it is taken for a name only in double quotes, and then wherever it is used. Another name needs none.
+    14 | CREATE TABLE "order" (id INTEGER);

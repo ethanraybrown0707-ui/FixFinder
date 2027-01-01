@@ -1,0 +1,26 @@
+line 2: table customers has no column named nme
+  explained as: The list in brackets names a column this table does not have.
+  sql-nearest-column: Write name. customers has no column named nme, and name is the nearest it has.
+    2 | INSERT INTO customers (id, name) VALUES (1, 'Alan');
+line 4: near "&": syntax error
+  explained as: SQLite met a sign where it could not stand.
+  sql-sign-of-another-language: Write AND and OR. SQL joins two conditions with the words AND and OR. && is no sign of its, and || joins two texts.
+    4 | SELECT name FROM customers WHERE city = 'London' AND id = 1 OR id = 2;
+line 6: no such column: name
+  explained as: No table this statement reads has a column of this name.
+  no change
+line 7: near ")": syntax error
+  explained as: SQLite met a ) where something else had to come first.
+  sql-comma-too-many: Take the last comma out. A comma says that one more follows, and `)` comes after it.
+    7 | CREATE TABLE ordrs (id INTEGER PRIMARY KEY);
+line 8: no such table: orders
+  explained as: No table and no view has this name when the statement runs.
+  no change
+line 3: logic-sql-or-sign (Error, Certain)
+  || joins two texts, and is worked out before = is: `city = 'London' || city = 'Leeds'` compares `city` with `'London' || city`, and the 1 or 0 of that with `'Leeds'`
+  logic-sql-or-sign: Write OR. OR is true where either of its two conditions is.
+    3 | SELECT name FROM customers WHERE city = 'London' OR city = 'Leeds';
+line 5: logic-sql-column-in-a-type (Error, Certain)
+  With no comma after INTEGER, SQLite takes `INTEGER name TEXT` for the type of `id`. `pets` has no column `name`
+  logic-sql-column-in-a-type: Put the comma in. `name` is then a column of its own.
+    5 | CREATE TABLE pets (id INTEGER, name TEXT);

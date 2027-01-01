@@ -1,0 +1,3 @@
+line 21: logic-sql-column-of-many-rows (Error, Certain)
+  `name` is shown beside `SUM(credit)`, which makes one row out of all of them, so the value of one of its rows is taken, and which one is not settled: here it has 3 different values, 'Ada' and 'Grace' among them
+  no change

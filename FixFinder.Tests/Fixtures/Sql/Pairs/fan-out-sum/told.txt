@@ -1,0 +1,3 @@
+line 21: logic-sql-added-many-times (Warning, Possible)
+  Each row of `customers` is met once for every row of `orders` that belongs to it, and `SUM(c.credit)` takes its value each time: 2 rows of `customers` are met 3 times in all here
+  no change

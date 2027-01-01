@@ -1,0 +1,4 @@
+line 21: logic-sql-ordered-by-a-text (Error, Certain)
+  `'city'` in quotes is the text itself, the same for every row, and not the column `city`, so all the rows are one group
+  logic-sql-ordered-by-a-text: Take the quotes off. A name without quotes is the column.
+    21 | SELECT COUNT(*) FROM customers GROUP BY city;

@@ -1,0 +1,4 @@
+line 14: logic-sql-fraction-lost (Error, Certain)
+  `COUNT(city) / COUNT(*)` divides one whole number by another, which gives a whole number in SQLite, PostgreSQL and SQL Server, so the share is 0 until it reaches the whole, and only then is it multiplied by 100: here 2 / 3 gives 0
+  logic-sql-fraction-lost: Make one of the numbers a decimal first. Once one of the two has a point, the answer keeps its fraction.
+    14 | SELECT 1.0 * COUNT(city) / COUNT(*) * 100 FROM customers;

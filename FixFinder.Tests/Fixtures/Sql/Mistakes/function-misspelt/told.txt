@@ -1,0 +1,4 @@
+line 14: no such function: CUONT
+  explained as: SQLite has no function of this name.
+  sql-nearest-function: Write COUNT. SQLite has no function named CUONT, and count is the nearest it has.
+    14 | SELECT COUNT(*) FROM customers;

@@ -26,6 +26,9 @@ public static partial class PastedCode
     [GeneratedRegex(@"\bstatic\s+(?:public\s+)?void\s+main\s*\(|\bvoid\s+main\s*\(\s*\)")]
     private static partial Regex JavaMain();
 
+    [GeneratedRegex(@"\A(?:\s|--[^\n]*|/\*.*?\*/|\.[a-z][^\n]*)*(?:select|create|insert|update|delete|drop|alter|pragma)\s", RegexOptions.IgnoreCase | RegexOptions.Singleline)]
+    private static partial Regex StartsAsSql();
+
     /// <summary>
     /// Saves the code as the file its language needs, in the folder - emptied first, so nothing pasted before is left to
     /// be read with it - and says where.
@@ -140,6 +143,11 @@ public static partial class PastedCode
             new(@"\A#!\s*(?:/usr)?/bin/(?:env\s+)?(?:ba)?sh\b"), new(@"^[ \t]*(?:fi|done|esac)\b", RegexOptions.Multiline), new(@"\bthen\s*$|;\s*do\s*$", RegexOptions.Multiline),
             new(@"\bif\s+!?\s*\[\[?\s"), new(@"\$\(\(|\$\{\w+[\[}:#%]"), new(@"^[ \t]*[A-Za-z_]\w*=(?:\$|\d|""|\()", RegexOptions.Multiline),
             new(@"^[ \t]*echo\s+(?:-\w\s+)?[""'$]?[^;]*[^;\s]\s*$", RegexOptions.Multiline), new(@"^[ \t]*read\s+-\w", RegexOptions.Multiline)]),
+        // No other language here starts a line with two of these words, and SQL is written in large letters or small.
+        (CodeLanguage.Sql, [
+            new(@"^[ \t]*select\b[^{}]*?\bfrom\s+[\w""`\[]", RegexOptions.Multiline | RegexOptions.IgnoreCase), new(@"^[ \t]*create\s+(?:temp(?:orary)?\s+)?(?:table|view|(?:unique\s+)?index|trigger)\s+\S", RegexOptions.Multiline | RegexOptions.IgnoreCase),
+            new(@"^[ \t]*insert\s+into\s+\S", RegexOptions.Multiline | RegexOptions.IgnoreCase), new(@"^[ \t]*(?:update\s+\S+\s+set|delete\s+from|drop\s+table|alter\s+table)\s", RegexOptions.Multiline | RegexOptions.IgnoreCase),
+            new(@"^[ \t]*(?:group|order)\s+by\s", RegexOptions.Multiline | RegexOptions.IgnoreCase)]),
         (CodeLanguage.Perl, [
             new(@"^[ \t]*use\s+(?:strict|warnings)\s*;", RegexOptions.Multiline), new(@"^[ \t]*my\s+[$@%]\w+", RegexOptions.Multiline),
             new(@"^[ \t]*sub\s+\w+\s*\{", RegexOptions.Multiline), new(@"\$#\w+|@_\b|\bchomp\b"), new(@"<STDIN>")]),
@@ -221,7 +229,8 @@ public static partial class PastedCode
     /// of another's: then the person says which, rather than FixFinder guessing. C++ is taken over C when it has a mark of
     /// its own, since most C is C++ too - TypeScript over JavaScript, since all JavaScript is TypeScript - SCSS over CSS,
     /// since all CSS is SCSS - JSX over JavaScript and HTML, as it is JavaScript with a page's elements in it - and a Vue
-    /// component over HTML, JavaScript and JSX, as it holds a page's template and the script of the page.
+    /// component over HTML, JavaScript and JSX, as it holds a page's template and the script of the page. Code that starts with
+    /// a statement of SQL's is SQL, and a query further down is a text in a program of another language.
     /// </summary>
     public static CodeLanguage? LanguageOf(string code)
     {
@@ -237,6 +246,12 @@ public static partial class PastedCode
         if (counted.Any(entry => entry.Language == CodeLanguage.Vue))
             counted.RemoveAll(entry => entry.Language == CodeLanguage.JavaScript || entry.Language == CodeLanguage.TypeScript || entry.Language == CodeLanguage.Html ||
                                        entry.Language == CodeLanguage.Jsx || entry.Language == CodeLanguage.Css);
+        if (counted.Any(entry => entry.Language == CodeLanguage.Sql) && counted.Count > 1)
+        {
+            if (StartsAsSql().IsMatch(code)) return CodeLanguage.Sql;
+            counted.RemoveAll(entry => entry.Language == CodeLanguage.Sql);
+        }
+
         if (counted.Count == 0) return null;
 
         var most = counted.Max(entry => entry.Count);

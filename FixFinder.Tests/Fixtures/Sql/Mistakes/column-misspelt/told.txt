@@ -1,0 +1,4 @@
+line 14: no such column: nme
+  explained as: No table this statement reads has a column of this name.
+  sql-nearest-column: Write name. No column here is named nme, and name is the nearest there is.
+    14 | SELECT name FROM customers;

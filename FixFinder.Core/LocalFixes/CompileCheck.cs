@@ -42,6 +42,7 @@ public static class CompileCheck
         ".dart" => true,
         ".ps1" => true,
         ".sh" or ".bash" => true,
+        ".sql" => true,
         ".exs" or ".ex" => true,
         ".f90" or ".f95" or ".f03" or ".f08" => true,
         ".erl" => true,
@@ -58,6 +59,9 @@ public static class CompileCheck
         string? pythonInterpreter,
         CancellationToken cancellationToken)
     {
+        // SQLite runs a changed script in a database of its own, in memory, after the scripts beside the original that make its tables.
+        if (Sql.SqlProgram.IsSql(source.Path)) return await Sql.SqlRun.CheckAsync(source.Path, string.Join("\n", lines), Timeout, cancellationToken);
+
         var folder = Path.Combine(Root, Guid.NewGuid().ToString("N")[..12]);
 
         try

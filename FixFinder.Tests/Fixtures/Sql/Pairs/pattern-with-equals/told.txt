@@ -1,0 +1,4 @@
+line 21: logic-sql-pattern-with-equals (Error, Likely)
+  `=` compares with the text as it stands, the % in it too: `name = 'A%'` finds only a text that is exactly `'A%'`
+  logic-sql-pattern-with-equals: Ask with LIKE. In LIKE's pattern, % stands for any letters.
+    21 | SELECT name FROM customers WHERE name LIKE 'A%';

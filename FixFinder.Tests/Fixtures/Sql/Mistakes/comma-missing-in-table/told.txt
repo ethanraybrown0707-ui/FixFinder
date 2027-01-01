@@ -1,0 +1,4 @@
+line 14: logic-sql-column-in-a-type (Error, Certain)
+  With no comma after INTEGER, SQLite takes `INTEGER name TEXT` for the type of `id`. `pets` has no column `name`
+  logic-sql-column-in-a-type: Put the comma in. `name` is then a column of its own.
+    14 | CREATE TABLE pets (id INTEGER, name TEXT);

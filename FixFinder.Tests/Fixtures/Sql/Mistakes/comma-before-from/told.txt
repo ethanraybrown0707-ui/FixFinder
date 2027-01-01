@@ -1,0 +1,4 @@
+line 14: near "FROM": syntax error
+  explained as: The parts of a query stand in one order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+  sql-comma-too-many: Take the last comma out. A comma says that one more follows, and `FROM` comes after it.
+    14 | SELECT id, name FROM customers;

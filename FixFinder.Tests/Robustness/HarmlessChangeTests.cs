@@ -46,6 +46,9 @@ public class HarmlessChangeTests : IDisposable
             if (File.Exists(path)) yield return ($"captured {language} {caseName} {file}", Path.GetExtension(file), File.ReadAllText(path));
         }
 
+        foreach (var script in SqlSamples.NamesIn("Pairs").SelectMany(name => Directory.EnumerateFiles(SqlSamples.FolderOf("Pairs", name), "*.sql")))
+            yield return ($"pair {Path.GetFileName(Path.GetDirectoryName(script))} {Path.GetFileName(script)}", ".sql", File.ReadAllText(script));
+
         foreach (var snippet in SnippetsTheTestsUse()) yield return snippet;
     }
 
@@ -122,7 +125,7 @@ public class HarmlessChangeTests : IDisposable
     private static string CommentLine(string extension) => extension.ToLowerInvariant() switch
     {
         ".py" or ".pyw" or ".rb" or ".pl" or ".pm" or ".ps1" or ".sh" or ".bash" or ".exs" or ".ex" => "# a comment added above the program",
-        ".lua" => "-- a comment added above the program",
+        ".lua" or ".sql" => "-- a comment added above the program",
         ".f90" or ".f95" or ".f03" or ".f08" => "! a comment added above the program",
         ".erl" => "% a comment added above the program",
         ".ml" => "(* a comment added above the program *)",

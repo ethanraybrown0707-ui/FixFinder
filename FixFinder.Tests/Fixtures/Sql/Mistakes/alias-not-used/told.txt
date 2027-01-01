@@ -1,0 +1,4 @@
+line 14: no such column: customers.name
+  explained as: The part before the dot names a table, and the part after it a column of that table.
+  sql-table-goes-by: Write c.name. customers goes by the name c in this statement, and by no other.
+    14 | SELECT c.name FROM customers c;

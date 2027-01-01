@@ -1,0 +1,4 @@
+line 14: near "WHERE": syntax error
+  explained as: The parts of a query stand in one order: SELECT, FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+  sql-clauses-in-order: Put the parts of the query in their order. They stand in this order, and WHERE came too late: FROM, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT.
+    14 | SELECT name FROM customers WHERE city IS NOT NULL ORDER BY name;

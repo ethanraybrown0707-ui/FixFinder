@@ -1,0 +1,10 @@
+CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT);
+INSERT INTO customers (id, name, city) VALUES (1, 'Ada', 'London'), (2, 'Grace', NULL);
+SELECT nme, cty FROM customer;
+SELECT name FROM customers WHER city = London;
+SELECT c.nme, c.city, FROM customers c;
+SELCT name FORM customers;
+INSERT INTO customers (id, nme) VALUES (1, 'Alan');
+SELECT name FROM customers WHERE city = 'London' && id = 1 || id = 2;
+CREATE TABLE ordrs (id INTEGER PRIMARY KEY,);
+SELECT id FROM orders;

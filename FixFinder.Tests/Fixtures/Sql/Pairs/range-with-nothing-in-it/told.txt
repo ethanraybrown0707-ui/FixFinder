@@ -1,0 +1,4 @@
+line 21: logic-sql-nothing-passes (Error, Certain)
+  No value passes both `credit < 20` and `credit > 60`: both are asked of `credit` in one row, which holds one value, so no row is ever found
+  logic-sql-nothing-passes: Ask for either of them. A row then passes where one of the two is true.
+    21 | SELECT name FROM customers WHERE credit < 20 OR credit > 60;

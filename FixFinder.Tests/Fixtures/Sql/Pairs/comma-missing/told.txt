@@ -1,0 +1,4 @@
+line 21: logic-sql-comma-left-out (Error, Likely)
+  With no comma between them, `name city` is one column: `name`, shown under the name `city`. `city` is a column of `customers` too, and it is not shown
+  logic-sql-comma-left-out: Put the comma in. `city` is then a column of its own.
+    21 | SELECT name, city FROM customers;

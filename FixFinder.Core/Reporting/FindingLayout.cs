@@ -83,6 +83,9 @@ public static class FindingLayout
     public static string? ErrorSeen(Finding finding)
     {
         if (finding.Error is not { } error || Said(error) is not { } said) return null;
+        if (error.LanguageId == Parsing.Parsers.SqlErrorParser.Id)
+            return $"SQLite {(finding.Kind == FindingKind.Syntax ? "could not read" : "refused")} the statement {WhereItStopped(finding)}: {(error.Message is { } message ? message.TrimEnd('.') + "." : said)}";
+
         if (finding.Kind == FindingKind.Syntax) return $"The compiler refused the code {Where(finding)}: {said}";
 
         return finding.CarriedOn

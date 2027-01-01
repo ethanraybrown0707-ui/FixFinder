@@ -1,0 +1,4 @@
+line 21: logic-sql-and-before-or (Warning, Possible)
+  AND is settled before OR, so `credit > 50` is asked only beside `city = 'Leeds'`, and `city = 'London'` passes whatever the rest of the row holds
+  logic-sql-and-before-or: Put brackets round the OR. What is in brackets is settled first, and the other condition is then asked of every row it leaves.
+    21 | SELECT name FROM customers WHERE (city = 'London' OR city = 'Leeds') AND credit > 50;

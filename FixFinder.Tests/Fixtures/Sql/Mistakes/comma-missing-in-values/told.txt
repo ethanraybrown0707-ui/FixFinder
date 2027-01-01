@@ -1,0 +1,4 @@
+line 14: near "'Edsger'": syntax error
+  explained as: SQLite could not read the statement past this point.
+  sql-comma-left-out: Put the comma in. SQLite reads a list up to where its next comma should be.
+    14 | INSERT INTO customers VALUES (4, 'Edsger', 'Delft');

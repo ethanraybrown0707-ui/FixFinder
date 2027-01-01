@@ -1,0 +1,4 @@
+line 15: near "SELECT": syntax error
+  explained as: This word starts a statement, and SQLite met it while the one before it was still going on.
+  sql-statement-not-ended: Put a ; after the statement before it. SELECT starts a statement of its own, and the one before it has no end.
+    14 | SELECT name FROM customers;

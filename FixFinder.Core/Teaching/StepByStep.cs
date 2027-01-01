@@ -75,6 +75,10 @@ public static class StepByStep
             "The program stopped before it had printed everything you said it should print.",
         ("algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-average-wrong" or "algorithm-parity-wrong" or "algorithm-round-trip-wrong", _) =>
             "The program can run without an error, but when Axiom called this function with a list, a number or a word of its own, the answer came back wrong - what it was called with is in what is wrong.",
+        (_, FindingKind.Syntax) when finding.Error is { LanguageId: Parsing.Parsers.SqlErrorParser.Id } =>
+            "SQLite could not read this statement, so nothing of it was done. It went on with the next one.",
+        (_, FindingKind.Runtime) when finding.Error is { LanguageId: Parsing.Parsers.SqlErrorParser.Id } =>
+            "SQLite read this statement and refused it, so nothing of it was done. It went on with the next one.",
         (_, FindingKind.Syntax) when finding.Severity == Severity.Error && finding.Error is { LanguageId: "bash" } =>
             "Bash could not make sense of this. It runs a script a command at a time as it reads it, so the commands above this one run, and nothing from here on does.",
         (_, FindingKind.Syntax) when finding.Severity == Severity.Error =>
@@ -108,6 +112,8 @@ public static class StepByStep
             "Check it again, with the same expected output: this finding goes when the program prints exactly that.",
         ("algorithm-sort-wrong" or "algorithm-search-wrong" or "algorithm-extreme-wrong" or "algorithm-prime-wrong" or "algorithm-leap-year-wrong" or "algorithm-factorial-wrong" or "algorithm-reversal-wrong" or "algorithm-gcd-wrong" or "algorithm-fibonacci-wrong" or "algorithm-merge-wrong" or "algorithm-in-order-wrong" or "algorithm-palindrome-wrong" or "algorithm-average-wrong" or "algorithm-parity-wrong" or "algorithm-round-trip-wrong", _) =>
             "Check it again: this finding goes when the function gives the right answer for everything Axiom calls it with.",
+        (_, FindingKind.Syntax or FindingKind.Runtime) when finding.Error is { LanguageId: Parsing.Parsers.SqlErrorParser.Id } =>
+            "Check it again: the script runs again, and this finding goes once SQLite takes the statement.",
         (_, FindingKind.Syntax) when finding.Severity == Severity.Error =>
             $"Check it again. Once this is right, {language} reads on past it, and the next mistake, if there is one, is the one reported.",
         (_, FindingKind.Runtime) when finding.Severity == Severity.Error =>

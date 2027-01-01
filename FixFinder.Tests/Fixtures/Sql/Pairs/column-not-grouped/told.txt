@@ -1,0 +1,3 @@
+line 21: logic-sql-column-of-many-rows (Error, Certain)
+  `total` is shown once for each group, and is neither grouped by nor put into a function such as MAX, so the value of one of its rows is taken, and which one is not settled: where `customer_id` is 1 it has 2 different values, 30 and 45 among them
+  no change

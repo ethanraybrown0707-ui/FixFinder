@@ -1,0 +1,4 @@
+line 21: logic-sql-case-never-reached (Error, Certain)
+  `WHEN credit >= 100` is never reached: CASE takes the first WHEN that is true, and every value that passes this one passes `credit >= 20` above it, as 100 does
+  logic-sql-case-never-reached: Ask about the highest limit first. Each value then meets the narrowest WHEN it passes before the wider ones.
+    21 | SELECT name, CASE WHEN credit >= 100 THEN 'plenty' WHEN credit >= 20 THEN 'some' ELSE 'none' END FROM customers;
