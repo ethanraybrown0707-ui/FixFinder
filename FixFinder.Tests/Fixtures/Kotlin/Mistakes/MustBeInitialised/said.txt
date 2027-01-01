@@ -1,0 +1,3 @@
+MustBeInitialised.kt:2:5: error: property must be initialized or be abstract.
+    var balance: Int
+    ^^^^^^^^^^^^^^^^

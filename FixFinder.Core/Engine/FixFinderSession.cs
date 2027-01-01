@@ -554,6 +554,9 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             "python" => error.ExceptionType == "EOFError" && message.Contains("EOF when reading a line", StringComparison.Ordinal),
             "java" => error.ExceptionType == "java.util.NoSuchElementException" &&
                       error.Frames.Any(frame => frame.Symbol?.Contains("Scanner", StringComparison.Ordinal) == true),
+            // kotlin.io.ReadAfterEOFException: EOF has already been reached, from readln() - or Java's own, from a Scanner.
+            "kotlin" => error.ShortExceptionType == "ReadAfterEOFException" ||
+                        error.ExceptionType == "java.util.NoSuchElementException" && error.Frames.Any(frame => frame.Symbol?.Contains("Scanner", StringComparison.Ordinal) == true),
             // java.io.EOFException: Console has reached end of input, at scala.io.StdIn.readInt.
             "scala" => error.ExceptionType == "java.io.EOFException" &&
                        error.Frames.Any(frame => frame.Symbol?.StartsWith("scala.io.StdIn", StringComparison.Ordinal) == true),

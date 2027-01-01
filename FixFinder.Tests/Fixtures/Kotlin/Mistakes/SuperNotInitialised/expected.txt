@@ -1,0 +1,4 @@
+line 3: this type has a constructor, so it must be initialized here.
+  explained as: Making a Dog makes the Animal part of it too, and that needs its brackets, with whatever the class above takes in them.
+  kotlin-super-brackets changes line 3 to:
+    | class Dog : Animal()

@@ -32,7 +32,7 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue Evaluate(Expr expression, Path path)
     {
         Record(expression.Span);
-        if ((IsPowerShell ? PowerShellValue(expression, path) : IsPhp ? PhpValue(expression, path) : IsRust ? RustValue(expression, path) : IsBash ? BashValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
+        if ((IsPowerShell ? PowerShellValue(expression, path) : IsPhp ? PhpValue(expression, path) : IsRust ? RustValue(expression, path) : IsBash ? BashValue(expression, path) : IsKotlin ? KotlinValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
 
         return expression switch
         {
@@ -117,6 +117,7 @@ public sealed partial class SymbolicExecutor
 
         path.Store = path.Store.SetItem(name, value);
         path.Truths = path.Truths.Remove(name);
+        path.HadByOthers = path.HadByOthers.Remove(name);
         ForgetTypes(path, [name]);
     }
 
@@ -259,7 +260,8 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
     {
         if (IsPhp) return PhpFromType(type, describes, origin, path, variable);
-        if (OwnTypes.Contains(type.Name)) return SymUnknown.Value;
+        if (IsKotlin && type.Nullable) return SymUnknown.Value;
+        if (OwnTypes.Contains(type.Name)) return IsKotlin && type.SaidToBeThere ? new SymOther(type.Name) : SymUnknown.Value;
         if (IsPowerShell && type.Name is "Queue" or "Stack" or "LinkedList") return new SymSequence(CollectionKind.Set, Length(describes, SymbolOrigin.Length, path, variable));
 
         var lengthOrigin = origin == SymbolOrigin.Input ? SymbolOrigin.TextLength : SymbolOrigin.Length;
@@ -290,19 +292,22 @@ public sealed partial class SymbolicExecutor
 
             case "list" or "List" or "ArrayList" or "LinkedList" or "array" or "tuple" or "IList" or "ICollection" or "Collection" or "Deque"
                 or "ArrayDeque" or "Stack" or "Queue" or "Vector" or "IReadOnlyList" or "IReadOnlyCollection" or PowerShellForms.WalkedType:
+            case "MutableList" or "Array" or "IntArray" or "LongArray" or "ShortArray" or "ByteArray" or "DoubleArray" or "FloatArray" or "BooleanArray" or "CharArray" when IsKotlin:
                 return new SymSequence(type.Name == "tuple" ? CollectionKind.Tuple : CollectionKind.List, Length(describes, lengthOrigin, path, variable));
 
             case "set" or "Set" or "HashSet" or "TreeSet" or "ISet" or "SortedSet":
+            case "MutableSet" or "LinkedHashSet" when IsKotlin:
                 return new SymSequence(CollectionKind.Set, Length(describes, lengthOrigin, path, variable));
 
             case "dict" or "Dictionary" or "Map" or "HashMap" or "TreeMap" or "IDictionary" or "SortedDictionary":
+            case "MutableMap" or "LinkedHashMap" when IsKotlin:
                 return new SymSequence(CollectionKind.Dictionary, Length(describes, lengthOrigin, path, variable));
 
             case "None":
                 return SymNull.Value;
 
             default:
-                return SymUnknown.Value;
+                return IsKotlin && type.SaidToBeThere ? new SymOther(type.Name) : SymUnknown.Value;
         }
     }
 
@@ -340,6 +345,9 @@ public sealed partial class SymbolicExecutor
             return same;
         }
 
+        var givenBack = source is Call asked ? GivesBackNumber?.Invoke(asked) : null;
+        whole &= givenBack is not { MayBeAFraction: true };
+
         var truth = name is null ? null : path.Truths.GetValueOrDefault(name);
         var origin = InputName(name, path) is not null ? SymbolOrigin.Parameter : SymbolOrigin.Outside;
         if (KeepsProofs && origin == SymbolOrigin.Parameter) _report.TakenAsNumbers.Add(name!);
@@ -348,11 +356,19 @@ public sealed partial class SymbolicExecutor
         // Tested for truth before it was known to be a number: where it was true it is not 0, and where it was not it is.
         if (truth is not null && path.Constraints.Contains(Constraint.AtLeast(truth, 1))) path.Constraints = path.Constraints.Add(Constraint.Different(made.Term, 0));
         else if (truth is not null && path.Constraints.Contains(Constraint.AtLeast(truth, 1).Negated())) path.Constraints = path.Constraints.Add(Constraint.Same(made.Term, 0));
+        if (givenBack is var (oneOf, _))
+        {
+            if (IsExactAsANumber(oneOf.Low)) path.Constraints = path.Constraints.Add(Constraint.AtLeast(made.Term, LinearTerm.Of((long)oneOf.Low)));
+            if (IsExactAsANumber(oneOf.High)) path.Constraints = path.Constraints.Add(Constraint.AtMost(made.Term, LinearTerm.Of((long)oneOf.High)));
+        }
+
         if (IsHowManyThereAre(written)) path.Constraints = path.Constraints.Add(Constraint.AtLeast(made.Term, 0));
         if (name is not null) Changed(path, name, made, isLearned: true);
         KeepNumber(written, made, path);
         return made;
     }
+
+    private static bool IsExactAsANumber(double limit) => Math.Abs(limit) < 1L << 53 && Math.Floor(limit) == limit;
 
     /// <summary>Whether an expression asks how many something holds, or how long it is, which is never below 0: len(rows), rows.size(), rows.length.</summary>
     private bool IsHowManyThereAre(Expr expression) => expression switch
@@ -376,7 +392,9 @@ public sealed partial class SymbolicExecutor
     private SymSequence AsSequence(Expr source, Path path)
     {
         var name = VariableOf(source);
-        var made = new SymSequence(CollectionKind.List, Length(name is null ? Subject(source) : Named(name), SymbolOrigin.Length, path, InputName(name, path)));
+        var made = new SymSequence(CollectionKind.List, name is not null && path.HadByOthers.Contains(name)
+            ? ApproximateLength(path)
+            : LengthAskedFor(name, path) ?? Length(name is null ? Subject(source) : Named(name), SymbolOrigin.Length, path, InputName(name, path)));
 
         // Tested for truth before it was measured: a collection is true exactly when it is not empty, so the flag that
         // stood for its truth and the length it has now must agree - at least one item when true, none when false.
@@ -554,10 +572,14 @@ public sealed partial class SymbolicExecutor
             var nothing = (Literal)(IsNullLiteral(comparison.Right) ? comparison.Right : comparison.Left);
             var equal = op is BinaryOperator.Equal or BinaryOperator.Is;
             var name = VariableOf(tested);
+            if (IsKotlin && name is not null && _declared.TryGetValue(name, out var declared) && declared.SaidToBeThere) return equal ? Condition.False : Condition.True;
 
             if (other is SymUnknown && !(name is not null && _volatile.Contains(name)))
             {
                 var parameter = InputName(name, path);
+
+                // Kotlin's compiler lets no null into a parameter whose type leaves no room for it.
+                if (IsKotlin && parameter is not null && IsSaidToBeThere(parameter)) return equal ? Condition.False : Condition.True;
 
                 if (Choose(comparison, IsNothing(tested, nothing, comparison.Strict, path) ?? Condition.Either, path))
                 {
@@ -656,6 +678,10 @@ public sealed partial class SymbolicExecutor
         };
     }
 
+    private WholeNumberAnswers WholeByType => _wholeByType ??= new WholeNumberAnswers(_language, _declared, _graph.Function);
+
+    private WholeNumberAnswers? _wholeByType;
+
     private SymbolicValue BinaryValue(Binary binary, Path path)
     {
         switch (binary.Operator)
@@ -684,6 +710,12 @@ public sealed partial class SymbolicExecutor
         var right = Evaluate(binary.Right, path);
         var numeric = binary.Operator is not BinaryOperator.Add;
 
+        if ((left is SymUnknown || right is SymUnknown) && WholeByType.BothSides(binary))
+        {
+            if (left is SymUnknown && VariableOf(binary.Left) is null) left = Approximate(true);
+            if (right is SymUnknown && VariableOf(binary.Right) is null) right = Approximate(true);
+        }
+
         if (right is SymNumber r && left is SymUnknown) left = AsNumber(binary.Left, left, path, !IsPython && r.Whole);
         if (left is SymNumber l && right is SymUnknown) right = AsNumber(binary.Right, right, path, !IsPython && l.Whole);
         if (numeric && left is SymUnknown && right is SymUnknown && VariableOf(binary.Left) is not null && VariableOf(binary.Right) is not null)
@@ -705,6 +737,14 @@ public sealed partial class SymbolicExecutor
 
         if (binary.Operator is BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo)
             OutcomeAt("analysis-division-by-zero", binary.Span, binary.Right).Unsure = true;
+
+        // prices + [5] is a list of at least one, whatever prices is: Python adds nothing else to a list.
+        if (IsPython && binary.Operator == BinaryOperator.Add && (left, right) is (SymUnknown, SymSequence { Kind: CollectionKind.List }) or (SymSequence { Kind: CollectionKind.List }, SymUnknown))
+        {
+            var longer = ApproximateLength(path);
+            path.Constraints = path.Constraints.Add(Constraint.AtLeast(longer, ((left as SymSequence) ?? (SymSequence)right).Length));
+            return new SymSequence(CollectionKind.List, longer);
+        }
 
         if (binary.Operator == BinaryOperator.Add)
         {
@@ -943,7 +983,7 @@ public sealed partial class SymbolicExecutor
             var receiver = Receiver(member, path, checking: !Failures.NothingCanRunMethods(_language));
             var arguments = call.Arguments.Select(a => Evaluate(a.Value, path)).ToList();
 
-            if (MethodValue(member, receiver, arguments, call, path) is { } known) return known;
+            if ((IsKotlin ? KotlinMethod(member, receiver, arguments, call, path) : MethodValue(member, receiver, arguments, call, path)) is { } known) return known;
 
             AfterUnknownCall(call, arguments, path);
             if (call.ReadsIn == ReadIn.Nothing) return PickedAtRandom(member.MemberName, arguments, call, path) ?? SymUnknown.Value;
@@ -994,6 +1034,12 @@ public sealed partial class SymbolicExecutor
     /// <summary>A value used as an object: a path where it is null fails here, and every other path shows it reached this safely.</summary>
     private void Dereferenced(SourceSpan span, Path path, Expr target, SymbolicValue value)
     {
+        // Kotlin's compiler lets a plain dot stand only where the value is there, or before a function that takes null too.
+        if (!IsKotlin) GoneThrough(span, path, target, value);
+    }
+
+    private void GoneThrough(SourceSpan span, Path path, Expr target, SymbolicValue value)
+    {
         if (value is SymNull nothing)
         {
             var failing = OutcomeAt("analysis-null-used", span, target);
@@ -1034,6 +1080,24 @@ public sealed partial class SymbolicExecutor
 
         if (call.Callee is Member { Target: Name { Identifier: var owner } } && path.Store.GetValueOrDefault(owner) is SymSequence changed)
             Changed(path, owner, new SymSequence(changed.Kind, LengthAfterOtherCode(changed, path)));
+
+        if (call.CalleeName is { } name && (OnlyAnswering.Contains(name) || OnlyShowing.Contains(name))) return;
+
+        if (call.Callee is Member { Target: Name { Identifier: var unknown }, MemberName: var does } && !CollectionCalls.OnlyReads(_language, does)) HadByOthers(unknown, path);
+        for (var position = 0; position < call.Arguments.Count; position++)
+            if (call.Arguments[position].Value is Name { Identifier: var given } && LeavesArgumentAlone?.Invoke(call, position) != true) HadByOthers(given, path);
+    }
+
+    /// <summary>Other code has had what a variable of no known type holds, and may have put something in it or taken something out.</summary>
+    private void HadByOthers(string variable, Path path)
+    {
+        if (_volatile.Contains(variable) || path.Store.GetValueOrDefault(variable) is not (null or SymUnknown)) return;
+
+        var sharing = (path.Aliases.GetValueOrDefault(variable) ?? []).Add(variable);
+        path.HadByOthers = path.HadByOthers.Union(sharing);
+
+        // A Python list is true only while there is something in it. An object, or a list of JavaScript's, is true whatever it holds.
+        if (IsPython) path.Truths = path.Truths.RemoveRange(sharing);
     }
 
     /// <summary>How many items a collection has once other code has had it: any number, but an array of PowerShell's or PHP's as many as before.</summary>
@@ -1217,7 +1281,7 @@ public sealed partial class SymbolicExecutor
     /// <summary>A typed text read as a number: one symbol per text, whichever way and however often it is read.</summary>
     private SymNumber Parsed(SymText text, int line, bool whole, Path path)
     {
-        var read = text.Length.Symbols.ToList() is [var only] ? only : -1;
+        var read = (text.TrimmedFrom ?? text.Length).Symbols.ToList() is [var only] ? only : -1;
         if (read >= 0 && path.Parsed.TryGetValue((read, whole), out var known)) return new SymNumber(known, whole);
 
         var number = read >= 0
@@ -1226,6 +1290,22 @@ public sealed partial class SymbolicExecutor
         if (read >= 0) path.Parsed = path.Parsed.SetItem((read, whole), number);
         return new SymNumber(number, whole);
     }
+
+    /// <summary>A typed text without the spaces around it: no longer than it was, and the same number.</summary>
+    private SymText Trimmed(SymText typed, Path path)
+    {
+        var left = _symbols.New("an approximation", SymbolOrigin.Approximation);
+        Constraint[] atMostWhatWasTyped = [Constraint.AtLeast(left, 0), Constraint.AtMost(left, typed.Length)];
+        _ofTrimmedTexts.UnionWith(atMostWhatWasTyped);
+        path.Constraints = path.Constraints.AddRange(atMostWhatWasTyped);
+        return new SymText(left, null, typed.TypedAt) { TrimmedFrom = typed.TrimmedFrom ?? typed.Length };
+    }
+
+    /// <summary>
+    /// What is known of each trimmed text's length. However long the typed one is, spaces can make either of these so: they decide nothing
+    /// about a path, and only a test of the length itself does.
+    /// </summary>
+    private readonly HashSet<Constraint> _ofTrimmedTexts = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>random.nextInt(6) is one of 0 to 5, and random.nextInt(1, 7) one of 1 to 6: which one is not known until it runs.</summary>
     private SymbolicValue? PickedAtRandom(string method, IReadOnlyList<SymbolicValue> given, Call call, Path path)
@@ -1352,6 +1432,8 @@ public sealed partial class SymbolicExecutor
                         return new SymText(text.Length);
                     case "isEmpty" or "IsEmpty" when arguments.Count == 0:
                         return new SymTruth(Condition.Of(Constraint.Same(text.Length, 0)));
+                    case "trim" or "strip" or "Trim" when arguments.Count == 0 && text.TypedAt is not null:
+                        return Trimmed(text, path);
                     case "charAt" when arguments is [SymNumber { Whole: true } index]:
                         CheckIndex(call.Span, text.Length, index.Term, path, call.Arguments[0].Value, member.Target);
                         return new SymNumber(ApproximateLength(path), true);
@@ -1673,6 +1755,16 @@ public sealed partial class SymbolicExecutor
 
             case Opaque { What: IrWalk.Unpacked, Parts: [var rest] }:
                 Assign(rest, new SymSequence(CollectionKind.List, ApproximateLength(path)), path, null);
+                break;
+
+            case Slice { Target: var cut } part when IsPython && VariableOf(cut) is { } name && Evaluate(cut, path) is SymSequence or SymUnknown:
+                Changed(path, name, part is { Lower: null, Upper: null, Step: null } && value is SymSequence putIn
+                    ? new SymSequence(CollectionKind.List, putIn.Length, putIn.Items)
+                    : new SymSequence(CollectionKind.List, ApproximateLength(path)));
+                break;
+
+            case Member { Target: var cut, MemberName: "length" } when _language == SourceLanguage.JavaScript && VariableOf(cut) is { } name && Evaluate(cut, path) is SymSequence held:
+                Changed(path, name, held with { Length = value is SymNumber { Whole: true } left ? left.Term : ApproximateLength(path), Items = null });
                 break;
 
             case Member member:

@@ -1,0 +1,6 @@
+line 3: expression 'size' of type 'Int' cannot be invoked as a function. Function 'invoke()' is not found.
+  explained as: The brackets after this name ask for it to be run, and it is a value and not a function.
+  no change
+line 4: variable expected.
+  explained as: What stands on the left of an = has to be somewhere a value can be kept, such as a variable or a place in a list.
+  no change

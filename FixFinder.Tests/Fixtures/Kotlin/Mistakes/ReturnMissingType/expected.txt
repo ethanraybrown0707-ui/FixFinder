@@ -1,0 +1,4 @@
+line 2: initializer type mismatch: expected 'Int', actual '() -> Int'.
+  explained as: What is here is a function that has not been run, and not the value it would give.
+  kotlin-braces-after-equals changes line 1 to:
+    | fun twice(n: Int) = n * 2

@@ -119,12 +119,22 @@ public static class LoopBounds
         if (inside.Any(s => Bound(s).Any(watched.Contains)) || addresses.ChangedAmong(inside).Overlaps(watched)) return false;
 
         var held = contents ?? watched;
-        return !inside.SelectMany(IrWalk.Expressions).Any(e => ChangesAny(e, watched, held));
+        return !inside.Any(s => s is Assign { Target: var written } && PutInto(written) is { } into && held.Contains(into)) &&
+            !inside.SelectMany(IrWalk.Expressions).Any(e => ChangesAny(e, watched, held));
     }
+
+    /// <summary>What may hold more, or less, once this is given a value: seen for seen[name] = true, prices for prices[:] = more, names for names.length = 0.</summary>
+    private static string? PutInto(Expr target) => target switch
+    {
+        ElementAccess { Target: Name { Identifier: var holder } } => holder,
+        Slice { Target: Name { Identifier: var holder } } => holder,
+        Member { Target: Name { Identifier: var holder } } => holder,
+        _ => null,
+    };
 
     private static bool ChangesAny(Expr expression, HashSet<string> watched, IReadOnlySet<string> contents) => expression switch
     {
-        AssignValue assigned when Targets(assigned.Target).Any(watched.Contains) => true,
+        AssignValue assigned when Targets(assigned.Target).Any(watched.Contains) || PutInto(assigned.Target) is { } into && contents.Contains(into) => true,
         Call { Callee: Member { Target: Name { Identifier: var receiver } } } when contents.Contains(receiver) => true,
         Call call when call.Arguments.Any(a => a.Value is Name { Identifier: var passed } && contents.Contains(passed)) => true,
         Opaque { What: "read from a stream" or "written to a stream", Parts: [Name { Identifier: var stream }, ..] } when contents.Contains(stream) => true,
@@ -195,6 +205,14 @@ public static class LoopBounds
             yield return (statement, condition);
         }
     }
+
+    /// <summary>
+    /// Whether what a never-ending loop's condition measures may be changed by a call inside it that is not handed it: a list the function
+    /// did not make is somebody else's as well, and <c>while items: shop.take()</c> can be taking from it.
+    /// </summary>
+    public static bool MayChangeOutOfSight(Stmt loop, Expr condition, Func<string, bool> isItsOwn, Func<Call, bool> changesNothing) =>
+        ContentsReadBy(condition).Any(name => !isItsOwn(name)) &&
+        Inside(loop).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>().Any(call => !changesNothing(call));
 
     private static bool IsDeliberate(Expr condition) => condition switch
     {

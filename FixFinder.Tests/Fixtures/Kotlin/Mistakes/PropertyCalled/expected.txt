@@ -1,0 +1,4 @@
+line 3: expression 'size' of type 'Int' cannot be invoked as a function. Function 'invoke()' is not found.
+  explained as: The brackets after this name ask for it to be run, and it is a value and not a function.
+  kotlin-not-a-call changes line 3 to:
+    |     println(marks.size)

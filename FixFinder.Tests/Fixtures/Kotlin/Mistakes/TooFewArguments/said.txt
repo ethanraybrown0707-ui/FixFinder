@@ -1,0 +1,3 @@
+TooFewArguments.kt:6:13: error: no value passed for parameter 'height'.
+    println(area(4))
+            ^^^^

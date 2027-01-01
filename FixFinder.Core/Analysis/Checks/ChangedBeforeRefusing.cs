@@ -20,13 +20,13 @@ internal static class ChangedBeforeRefusing
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, string foundBy)
     {
-        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php)) yield break;
+        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php)) yield break;
 
         foreach (var type in program.Classes)
         {
             var fields = type.Fields.Where(f => !f.IsStatic).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
             var constructors = type.Methods.Where(m => m.IsConstructor).ToList();
-            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php
+            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php
                 ? fields
                 : constructors.SelectMany(constructor => SetBy(constructor, program.Language)).ToHashSet(StringComparer.Ordinal);
 
@@ -42,7 +42,7 @@ internal static class ChangedBeforeRefusing
                 string? FieldOf(Expr target) => target switch
                 {
                     Member { Target: Name { Identifier: var owner }, MemberName: var field } when owner == receiver => field,
-                    Name { Identifier: var bare } when program.Language is SourceLanguage.Java or SourceLanguage.CSharp && fields.Contains(bare) && !locals.Contains(bare) => bare,
+                    Name { Identifier: var bare } when program.Language is SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp && fields.Contains(bare) && !locals.Contains(bare) => bare,
                     _ => null,
                 };
 
@@ -96,14 +96,14 @@ internal static class ChangedBeforeRefusing
             .OfType<string>();
     }
 
-    /// <summary>Whether a constructor calls one of its object's own methods: self.name(...) or this.name(...), or name(...) in Java and C#.</summary>
+    /// <summary>Whether a constructor calls one of its object's own methods: self.name(...) or this.name(...), or name(...) in Java, Kotlin and C#.</summary>
     private static bool Calls(IrFunction constructor, string methodName, SourceLanguage language)
     {
         var receiver = language == SourceLanguage.Python ? constructor.Parameters.FirstOrDefault()?.Name : "this";
         return IrWalk.Statements(constructor.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>().Any(call => call.Callee switch
         {
             Member { Target: Name { Identifier: var owner }, MemberName: var called } => owner == receiver && called == methodName,
-            Name { Identifier: var called } => language is SourceLanguage.Java or SourceLanguage.CSharp && called == methodName,
+            Name { Identifier: var called } => language is SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp && called == methodName,
             _ => false,
         });
     }

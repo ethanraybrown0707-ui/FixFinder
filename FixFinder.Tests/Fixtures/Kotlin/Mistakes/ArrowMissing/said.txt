@@ -1,0 +1,15 @@
+ArrowMissing\ArrowMissing.kt:4:9: error: variable expected.
+        1 = "Monday"
+        ^
+ArrowMissing\ArrowMissing.kt:4:9: error: only expressions are allowed in this context.
+        1 = "Monday"
+        ^^^^^^^^^^^^
+ArrowMissing\ArrowMissing.kt:4:11: error: assignment type mismatch: actual type is 'String', but 'Int' was expected.
+        1 = "Monday"
+          ^
+ArrowMissing\ArrowMissing.kt:4:21: error: syntax error: Expecting '->'.
+        1 = "Monday"
+                    ^
+ArrowMissing\ArrowMissing.kt:5:14: error: syntax error: Expecting '->'.
+        else = "other"
+             ^^^^^^^^^

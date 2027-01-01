@@ -1,0 +1,4 @@
+line 3: java.util.NoSuchElementException: List is empty.
+  explained as: first(), last(), max(), min(), random() and the ones that take an item off a list all need something to be in it.
+  kotlin-or-null changes line 3 to:
+    |     println(names.firstOrNull())

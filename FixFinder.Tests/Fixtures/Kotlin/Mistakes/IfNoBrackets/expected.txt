@@ -1,0 +1,4 @@
+line 3: syntax error: Expecting a condition in parentheses '(...)'.
+  explained as: What an if or a while tests, and what a for goes through, always stands in ( ) in Kotlin.
+  kotlin-brackets-round-test changes line 3 to:
+    |     if (n > 2) {

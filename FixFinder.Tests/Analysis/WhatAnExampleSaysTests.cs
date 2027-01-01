@@ -42,6 +42,7 @@ public class WhatAnExampleSaysTests : IDisposable
     {
         var said = await SaidOf(file, $$"""
             function first(items) {
+                if (items.length === 0) return 0;
                 let chosen = null;
                 for (const item of items) if (item.size > 3) chosen = item;
                 if (chosen {{asked}}) console.log("none");
@@ -62,6 +63,7 @@ public class WhatAnExampleSaysTests : IDisposable
             {
                 static int Of(List<string> items)
                 {
+                    if (items.Count == 0) return 0;
                     string chosen = null;
                     foreach (var item in items) if (item.Length > 3) chosen = item;
                     if (chosen == null) Console.WriteLine("none");
@@ -81,6 +83,9 @@ public class WhatAnExampleSaysTests : IDisposable
             <?php
             function first(array $items): int
             {
+                if (!$items) {
+                    return 0;
+                }
                 $chosen = null;
                 foreach ($items as $item) {
                     if ($item->size > 3) {
@@ -95,6 +100,18 @@ public class WhatAnExampleSaysTests : IDisposable
             """);
 
         Assert.Contains("`$item->size` is 0", said);
+    }
+
+    /// <summary>A list whose length was asked for and that is then gone through has one length: it is not 1 item long and empty.</summary>
+    [Theory]
+    [InlineData("last.js", "function last(items) {\n    if (items.length === 0) return 0;\n    let chosen = null;\n    for (const item of items) {\n        if (item.size > 3) chosen = item;\n    }\n    return chosen.size;\n}", "`items.length` is 4 and `item.size` is 0", "`items` ")]
+    [InlineData("Last.cs", "class Last\n{\n    static int Of(dynamic rows)\n    {\n        if (rows.Count == 0) return 0;\n        string chosen = null;\n        foreach (string row in rows) if (row.Length > 3) chosen = row;\n        return chosen.Length;\n    }\n}", "`rows.Count` is 4 and `row` is empty", "`rows` ")]
+    public async Task AListAndTheLengthAskedForAreOneThing(string file, string code, string expected, string twice)
+    {
+        var said = await SaidOf(file, code + "\n");
+
+        Assert.Contains(expected, said);
+        Assert.DoesNotContain(twice, said);
     }
 
     /// <summary>How many a list holds is never below 0, so the number other than 0 that an example gives is 1.</summary>

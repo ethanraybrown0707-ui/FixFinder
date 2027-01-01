@@ -55,6 +55,7 @@ public static partial class CopyPastePatterns
         new("logic-fsharp-copied-line", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp,
             new(@"^(?<lead>\s*let\s+(?:mutable\s+)?)(?<target>[A-Za-z_]\w*)\s*=(?!=)\s*(?<right>.*\S)\s*$")),
         new("logic-scala-copied-line", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(BraceAssignment)),
+        new("logic-kotlin-copied-line", CodePattern.Files(".kt"), Syntax.Kotlin, new(BraceAssignment)),
         new("logic-elixir-copied-line", CodePattern.Files(".ex", ".exs"), Syntax.Python,
             new(@"^(?<lead>\s*)(?<target>[a-z_]\w*)\s*=(?![=~>])\s*(?<right>.*\S)\s*$")),
         new("logic-erlang-copied-line", CodePattern.Files(".erl"), Syntax.Erlang,
@@ -98,6 +99,9 @@ public static partial class CopyPastePatterns
 
             var corrected = Replaced(right, original, renamed);
             if (corrected == right) continue;
+
+            // A name on its own that the change would bring in has to be one the file has: reading what nothing makes is no correction.
+            if (NamesOnTheirOwn(corrected).Except(NamesOnTheirOwn(right)).Any(made => !masked.Any(text => NamesOnTheirOwn(text).Contains(made)))) continue;
 
             var target = source.Lines[next].Substring(copied.Groups["target"].Index, copied.Groups["target"].Length);
             var aboveTarget = source.Lines[line].Substring(above.Groups["target"].Index, above.Groups["target"].Length);
@@ -144,6 +148,13 @@ public static partial class CopyPastePatterns
         [.. Regex.Split(name.TrimStart('$', '@'), @"\.|->|%")
             .SelectMany(piece => PartBreak().Split(piece))
             .Where(part => part.Length > 0)];
+
+    /// <summary>The names in the code that are not a member of something: height, read_height - not the height of box.height.</summary>
+    private static HashSet<string> NamesOnTheirOwn(string code) =>
+        [.. Word().Matches(code).Where(name => !code[..name.Index].TrimEnd().EndsWith('.') && !code[..name.Index].EndsWith("->", StringComparison.Ordinal) && !code[..name.Index].EndsWith("::", StringComparison.Ordinal) && !InAText(code, name.Index)).Select(name => name.Value)];
+
+    /// <summary>Whether a place in a line is between quotes: the key of box["height"].</summary>
+    private static bool InAText(string code, int at) => code[..at].Count(letter => letter == '"') % 2 == 1 || code[..at].Count(letter => letter == '\'') % 2 == 1;
 
     /// <summary>Whether the code uses the word as a part of one of its names - or as the whole of one, with an s for more than one.</summary>
     private static bool Uses(string code, string word) =>

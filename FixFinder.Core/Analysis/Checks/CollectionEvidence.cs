@@ -108,6 +108,10 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         return given.Count > 0 && given.All(definition => definition is { Understood: true, Value: Literal { Kind: LiteralKind.Text } });
     }
 
+    /// <summary>Whether the name is a class's, as Java and C# write one, which nothing read here gives a value: LanguageVersion.Find(written) asks no collection.</summary>
+    public bool IsAClass(string name) => Language is SourceLanguage.Java or SourceLanguage.CSharp && name.Length > 0 && char.IsUpper(name[0]) && Of(name).Lookup == Lookup.NotKnown &&
+        !Definitions(function, name).Any() && !program.Classes.SelectMany(type => type.Fields).Any(field => field.Name == name) && !FunctionIndex.Named(program, name).Any();
+
     /// <summary>Whether the name is given its values in this function, rather than being a parameter, a global or a field.</summary>
     public bool IsOwnLocal(string name) =>
         Definitions(function, name).ToList() is { Count: > 0 } found && found.All(d => !d.IsParameter && d.Understood);
@@ -224,6 +228,9 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
     /// </summary>
     private Evidence Outside(string name)
     {
+        // A function written in another sees what that one's variables hold.
+        if (Around is { } around && around.Of(name) is { Lookup: not Lookup.NotKnown } seen) return seen with { Fresh = false };
+
         var module = TopLevelCode();
 
         if (module is not null && Definitions(module, name).ToList() is { Count: > 0 } global)
@@ -232,6 +239,25 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         var field = program.Classes.Where(c => c.Name == function.Owner).SelectMany(c => c.Fields).FirstOrDefault(f => f.Name == name);
         return field is not null ? FromType(field.Type) with { Fresh = false } : Evidence.NotKnown;
     }
+
+    private (bool Sought, CollectionEvidence? Found) _around;
+
+    /// <summary>What the code of the function this one is written in shows, or null for one written in no other.</summary>
+    private CollectionEvidence? Around
+    {
+        get
+        {
+            if (!_around.Sought) _around = (true, FunctionAround() is { } outer ? new CollectionEvidence(program, outer) : null);
+            return _around.Found;
+        }
+    }
+
+    private IrFunction? FunctionAround() => function.EnclosedBy is not { } outer || outer == IrFunction.ModuleBody ? null
+        : FunctionIndex.Named(program, outer).Concat(FunctionIndex.Named(program, outer[(outer.LastIndexOf('.') + 1)..])).Distinct(ReferenceEqualityComparer.Instance).Cast<IrFunction>()
+            .Where(each => !ReferenceEquals(each, function) && (each.Name == outer || each.FullName == outer) && Holds(each.Span, function.Span)).ToList() is [var one] ? one : null;
+
+    private static bool Holds(SourceSpan outer, SourceSpan inner) =>
+        outer.File == inner.File && (outer.Line, outer.Column).CompareTo((inner.Line, inner.Column)) <= 0 && (outer.EndLine, outer.EndColumn).CompareTo((inner.EndLine, inner.EndColumn)) >= 0;
 
     private IrFunction? TopLevelCode() => FunctionIndex.Named(program, IrFunction.ModuleBody).FirstOrDefault(topLevelCode =>
         !ReferenceEquals(topLevelCode, function) && string.Equals(topLevelCode.Span.File, function.Span.File, StringComparison.OrdinalIgnoreCase));
@@ -243,7 +269,7 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
 
         return type.Name switch
         {
-            "list" or "List" or "ArrayList" or "LinkedList" or "IList" or "IReadOnlyList" or "Vector" or "ImmutableList" =>
+            "list" or "List" or "ArrayList" or "LinkedList" or "IList" or "IReadOnlyList" or "Vector" or "ImmutableList" or "MutableList" =>
                 new Evidence(Lookup.FromTheStart, "list", element),
             "array" => new Evidence(Lookup.FromTheStart, "array", element),
             "tuple" => new Evidence(Lookup.FromTheStart, "tuple"),
@@ -251,10 +277,25 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
             "set" or "frozenset" or "dict" or "range" or "Counter" or "defaultdict" or "OrderedDict" or
             "Set" or "HashSet" or "LinkedHashSet" or "TreeSet" or "SortedSet" or "EnumSet" or "ISet" or "IReadOnlySet" or "ImmutableHashSet" or
             "FrozenSet" or "Map" or "HashMap" or "LinkedHashMap" or "TreeMap" or "Hashtable" or "Dictionary" or "IDictionary" or
-            "IReadOnlyDictionary" or "SortedDictionary" or "ConcurrentDictionary" or "FrozenDictionary" => Evidence.Direct,
+            "IReadOnlyDictionary" or "SortedDictionary" or "ConcurrentDictionary" or "FrozenDictionary" or "MutableSet" or "MutableMap" => Evidence.Direct,
+            _ when Language == SourceLanguage.Kotlin => OfAKotlinType(type.Name, element),
             _ => Evidence.NotKnown,
         };
     }
+
+    /// <summary>
+    /// Kotlin's arrays, and its other types: one that says only that there are items may be a list or a set, as may a type with a name of a
+    /// letter or two that stands for any, and a class of the program's or a library's has a search of its own.
+    /// </summary>
+    private static Evidence OfAKotlinType(string name, string? element) => name switch
+    {
+        "Array" => new Evidence(Lookup.FromTheStart, "array", element),
+        "IntArray" or "LongArray" or "DoubleArray" or "FloatArray" or "BooleanArray" or "CharArray" or "ShortArray" or "ByteArray" => new Evidence(Lookup.FromTheStart, "array"),
+        "CharSequence" or "StringBuilder" => new Evidence(Lookup.FromTheStart, "text"),
+        "?" or "Any" or "Collection" or "MutableCollection" or "Iterable" or "MutableIterable" or "AbstractList" or "AbstractCollection" or "Sequence" => Evidence.NotKnown,
+        { Length: <= 2 } => Evidence.NotKnown,
+        _ => Evidence.Direct,
+    };
 
     /// <summary>What a value says about the collection it makes, when it plainly makes one.</summary>
     public Evidence FromValue(Expr value) => value switch
@@ -288,6 +329,22 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         Call { Callee: Member { Target: Name { Identifier: "List" }, MemberName: "of" } or Member { Target: Name { Identifier: "Arrays" }, MemberName: "asList" } } made
             when Language == SourceLanguage.Java => new Evidence(Lookup.FromTheStart, "list", ItemsType(made.Arguments.Select(a => a.Value).ToList())),
         Call { Callee: Member { Target: Name { Identifier: "Set" or "Map" }, MemberName: "of" } } when Language == SourceLanguage.Java => Evidence.Direct,
+        Call { Callee: Member { MemberName: "keySet" }, Arguments.Count: 0 } when Language == SourceLanguage.Java => Evidence.Direct,
+        Call { Callee: Member { MemberName: var made } } when Language == SourceLanguage.CSharp => made switch
+        {
+            "ToHashSet" or "ToDictionary" or "ToLookup" or "ToFrozenSet" or "ToFrozenDictionary" or "ToImmutableHashSet" or "ToImmutableDictionary" => Evidence.Direct,
+            "ToList" => new Evidence(Lookup.FromTheStart, "list"),
+            "ToArray" => new Evidence(Lookup.FromTheStart, "array"),
+            _ => Evidence.NotKnown,
+        },
+        Opaque { What: KotlinForms.Numbers } => Evidence.Direct,
+        Call { Callee: Member { MemberName: var made }, Arguments: var given } when Language == SourceLanguage.Kotlin => made switch
+        {
+            "toSet" or "toMutableSet" or "toHashSet" or "toMap" or "toMutableMap" or "associateWith" or "associateBy" or "associate" or "groupBy" => Evidence.Direct,
+            "split" or "lines" => new Evidence(Lookup.FromTheStart, "list", "String"),
+            "toList" or "toMutableList" or "sorted" or "sortedDescending" when given.Count == 0 => new Evidence(Lookup.FromTheStart, "list"),
+            _ => Evidence.NotKnown,
+        },
         _ => Evidence.NotKnown,
     };
 
@@ -323,6 +380,7 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         Call { Callee: Member { Target: Name { Identifier: "List" }, MemberName: "of" } } when Language == SourceLanguage.Java => true,
         Call { Callee: Member { Target: Name { Identifier: "Arrays" }, MemberName: "asList" } } made when Language == SourceLanguage.Java =>
             made.Arguments.All(a => a.Value is Literal),
+        Call { Callee: Member { MemberName: "split" or "lines" or "toList" or "toMutableList" or "sorted" or "sortedDescending" } } when Language == SourceLanguage.Kotlin => true,
         _ => false,
     };
 
@@ -344,6 +402,10 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
             (SourceLanguage.Java, LiteralKind.Integer) => "Integer",
             (SourceLanguage.Java, LiteralKind.Character) => "Character",
             (SourceLanguage.Java, LiteralKind.Boolean) => "Boolean",
+            (SourceLanguage.Kotlin, LiteralKind.Text) => "String",
+            (SourceLanguage.Kotlin, LiteralKind.Integer) => "int",
+            (SourceLanguage.Kotlin, LiteralKind.Character) => "char",
+            (SourceLanguage.Kotlin, LiteralKind.Boolean) => "boolean",
             (SourceLanguage.CSharp, LiteralKind.Text) => "string",
             (SourceLanguage.CSharp, LiteralKind.Integer) => "int",
             (SourceLanguage.CSharp, LiteralKind.Character) => "char",

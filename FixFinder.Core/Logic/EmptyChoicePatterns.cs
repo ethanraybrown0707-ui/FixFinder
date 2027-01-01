@@ -42,6 +42,7 @@ public static partial class EmptyChoicePatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, new(@"^\s*return\s+(?<empty>(?:<[^<>]*>)?\[\s*\])\s*;\s*$"), _ => "[[]]"),
         // The else after the empty list on the same line, or on the next.
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"\bif\s*\([^()]*\)\s*(?<empty>List\(\s*\)|Nil)(?:\s+else\b|\s*$)"), empty => empty == "Nil" ? "List(Nil)" : "List(List())"),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"\breturn\s+(?<empty>(?:emptyList|listOf)\s*(?:<[^()]*>)?\s*\(\s*\))\s*;?\s*$"), _ => "listOf(emptyList())"),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, new(@"\bif\s+[^\n]+?\s+then\s+(?<empty>\[\s*\])(?:\s+else\b|\s*$)"), _ => "[ [] ]"),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, new(@"\bif\s+[^\n]+?\s+then\s+(?<empty>\[\s*\])(?:\s+else\b|\s*$)"), _ => "[ [] ]"),
         new("elixir", CodePattern.Files(".ex", ".exs"), Syntax.Python, new(@"^\s*defp?\s+[a-z_]\w*[?!]?\s*\([^()]*\b0\s*\)\s*,\s*do:\s*(?<empty>\[\s*\])\s*$"), _ => "[[]]"),
@@ -115,7 +116,7 @@ public static partial class EmptyChoicePatterns
     /// A choice given back as written - a list holding a list: return [[n]], [[value]], {{n}}, vec![vec![n]], List(List(n)),
     /// ([n]) - which a base case of its own gives, making an empty one beside it right.
     /// </summary>
-    [GeneratedRegex(@"\breturn\b[^;\n]*(?:\[\s*\[|\{\s*\{|vec!\[\s*vec!|List\(\s*List\(|\(\s*\[)|(?:->|do:|then)\s*(?:\[\s*\[|\[\s*\[)")]
+    [GeneratedRegex(@"\breturn\b[^;\n]*(?:\[\s*\[|\{\s*\{|vec!\[\s*vec!|List\(\s*List\(|listOf\(\s*(?:listOf|emptyList)|\(\s*\[)|(?:->|do:|then)\s*(?:\[\s*\[|\[\s*\[)")]
     private static partial Regex GivesAChoice();
 
     /// <summary>The function a line is in - its name, its heading's line and, for Java, what it gives back - from the nearest heading at or above it.</summary>
@@ -124,7 +125,7 @@ public static partial class EmptyChoicePatterns
         for (var above = line; above >= 0; above--)
         {
             var text = masked[above];
-            var heading = Regex.Match(text, @"\b(?:def|defp|function|func|fn|sub|let\s+rec)\s+(?<name>[A-Za-z_][\w-]*[?!]?)|^\s*(?:(?:public|private|protected|static)\s+)*(?<returns>[\w<>\[\]:,\s]+?)\s+(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*\{?\s*$|^(?<name>[a-z_]\w*)\s*\([^()]*\)\s*->");
+            var heading = Regex.Match(text, @"\b(?:def|defp|function|func|fn|sub|let\s+rec)\s+(?<name>[A-Za-z_][\w-]*[?!]?)|\bfun\s+(?<name>[A-Za-z_]\w*)(?=\s*\()|^\s*(?:(?:public|private|protected|static)\s+)*(?!\s*(?:return|else|yield|throw)\b)(?<returns>[\w<>\[\]:,\s]+?)\s+(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*\{?\s*$|^(?<name>[a-z_]\w*)\s*\([^()]*\)\s*->");
             if (!heading.Success || Regex.IsMatch(heading.Groups["name"].Value, @"^(?:if|for|while|switch|return|catch|foreach)$")) continue;
             return (heading.Groups["name"].Value, above, heading.Groups["returns"].Success ? heading.Groups["returns"].Value.Trim() : "");
         }

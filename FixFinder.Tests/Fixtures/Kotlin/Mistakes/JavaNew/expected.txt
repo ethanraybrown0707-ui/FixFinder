@@ -1,0 +1,4 @@
+line 4: unresolved reference 'new'.
+  explained as: Java makes an object with the word new.
+  kotlin-new changes line 4 to:
+    |     val point = Point(3)

@@ -1,0 +1,6 @@
+NotKeyword\NotKeyword.kt:3:9: error: unresolved reference 'not'.
+    if (not done) println("x")
+        ^^^
+NotKeyword\NotKeyword.kt:3:17: error: syntax error: Expecting an element.
+    if (not done) println("x")
+                ^

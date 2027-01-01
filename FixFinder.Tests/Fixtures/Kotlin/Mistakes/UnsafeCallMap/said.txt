@@ -1,0 +1,3 @@
+UnsafeCallMap.kt:3:25: error: unsafe operator call on receiver of nullable type 'Int?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    println(ages["Ada"] + 1)
+                        ^

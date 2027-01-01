@@ -74,6 +74,7 @@ public static partial class ProgramFiles
             ".cs" => CSharpFiles(path),
             ".go" => (ProgramLayout.GoPackageOf(path).Files, true),
             ".scala" or ".sc" => (ScalaProgram.Of(path).Files, true),
+            ".kt" => (KotlinProgram.Of(path).Files, true),
             ".ml" => (OCamlProgram.Of(path).Files.Where(OCamlProgram.IsOCaml).ToList(), true),
             ".rs" => (RustProgram.Of(path).Files.Append(path).ToList(), true),
             ".f90" or ".f95" or ".f03" or ".f08" => (FortranBuild.Files(path).ToList(), true),

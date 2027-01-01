@@ -1,0 +1,5 @@
+Name?
+Exception in thread "main" kotlin.io.ReadAfterEOFException: EOF has already been reached
+	at kotlin.io.ConsoleKt.readln(Console.kt:152)
+	at RunReadlnEndKt.main(RunReadlnEnd.kt:3)
+	at RunReadlnEndKt.main(RunReadlnEnd.kt)

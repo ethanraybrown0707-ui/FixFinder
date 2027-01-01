@@ -1,0 +1,4 @@
+line 5: syntax error: Expecting '}'.
+  explained as: A { was opened and the file ended before a } closed it.
+  kotlin-unclosed-block changes what comes before line 5, adding:
+    |     }

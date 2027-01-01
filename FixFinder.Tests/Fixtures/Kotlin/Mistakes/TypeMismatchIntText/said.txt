@@ -1,0 +1,3 @@
+TypeMismatchIntText.kt:2:22: error: initializer type mismatch: expected 'String', actual 'Int'.
+    val name: String = 5
+                     ^

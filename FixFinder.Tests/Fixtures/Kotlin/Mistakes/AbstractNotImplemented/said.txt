@@ -1,0 +1,4 @@
+AbstractNotImplemented.kt:5:1: error: class 'Square' is not abstract and does not implement abstract member:
+fun area(): Double
+class Square(val side: Double) : Shape
+^^^^^^^^^^^^

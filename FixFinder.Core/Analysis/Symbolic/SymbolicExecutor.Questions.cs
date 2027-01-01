@@ -27,6 +27,9 @@ public sealed partial class SymbolicExecutor
 
         /// <summary>Whether it asks with JavaScript's === which nothing something is.</summary>
         public bool Strictly { get; init; }
+
+        /// <summary>For a number that is how many something holds, the variable that holds it: rows, of rows.length.</summary>
+        public string? LengthOf { get; init; }
     }
 
     /// <summary>What working an expression out reads.</summary>
@@ -555,8 +558,17 @@ public sealed partial class SymbolicExecutor
             else if (path.Constraints.Contains(isTrue.Negated())) path.Constraints = path.Constraints.Add(Constraint.Same(made.Term, 0));
         }
 
-        path.Answers = path.Answers.SetItem(NumberKey(source), Kept(made.Term, made.Whole, Asks.Number, source, null, reading));
+        path.Answers = path.Answers.SetItem(NumberKey(source), Kept(made.Term, made.Whole, Asks.Number, source, null, reading) with
+        {
+            LengthOf = IsHowManyThereAre(source) && ((source as Member) ?? (source as Call)?.Callee as Member) is { } asked ? VariableOf(asked.Target) : null,
+        });
     }
+
+    /// <summary>
+    /// What the program was told when it asked how many items a variable holds, before anything showed the variable to be a
+    /// collection: rows.length found to be over 0, and rows then gone through, are one list with one length.
+    /// </summary>
+    private LinearTerm? LengthAskedFor(string? variable, Path path) => variable is null ? null : path.Answers.Values.FirstOrDefault(kept => kept.LengthOf == variable)?.Answer;
 
     private static string NumberKey(Expr source) => $"{IrText.Of(source)} as a number";
 

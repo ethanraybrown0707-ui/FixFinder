@@ -47,6 +47,7 @@ public static partial class EmptyListPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, "{L}.Count -eq 0", " -or ", IgnoreCase: true, Commands: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, "{L}.isEmpty", " || "),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "{L}.isEmpty", " || "),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "{L}.isEmpty()", " || "),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, "size({L}) == 0", " .or. ", IgnoreCase: true),
     ];
 

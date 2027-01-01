@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using FixFinder.Core.LocalFixes.Rules;
 using FixFinder.Core.Checking;
 using FixFinder.Core.LocalFixes;
 
@@ -62,6 +63,9 @@ public static partial class EmptyQueuePatterns
             [@"(?<q>NAME)\s*\.\s*(?:removeFirst|removeLast)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*removeAt\s*\(\s*0\s*\)"], "{indent}while ({Q}.isNotEmpty) {open}", ReturnsFalse: "return false;"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"^(?<indent>\s*)while\s*\(\s*true\s*\)\s*(?<open>\{?)\s*$"),
             [@"(?<q>NAME)\s*\.\s*(?:dequeue|pop)\s*\(\s*\)"], "{indent}while ({Q}.nonEmpty) {open}"),
+        // poll gives null on an empty queue, which a loop can stop on, so only the ways that fail are here.
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"^(?<indent>\s*)while\s*\(\s*true\s*\)\s*(?<open>\{?)\s*$"),
+            [@"(?<q>NAME)\s*\.\s*(?:removeFirst|removeLast|remove|pop)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*removeAt\s*\(\s*0\s*\)"], "{indent}while ({Q}.isNotEmpty()) {open}", ReturnsFalse: "return false"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, new(@"^(?<indent>\s*)do\s*(?:while\s*\(\s*\.true\.\s*\))?\s*$", RegexOptions.IgnoreCase),
             [@"(?<q>NAME)\s*\(\s*(?<h>NAME)\s*\)"], "", AskingInArray: "{indent}do while ({H} <= {T})", IgnoreCase: true),
     ];
@@ -187,12 +191,23 @@ public static partial class EmptyQueuePatterns
     {
         foreach (Match word in TestWord().Matches(text))
         {
-            var asked = word.Value == "?" ? text[..word.Index] : text[(word.Index + word.Length)..];
-            if (named.IsMatch(asked)) return true;
+            if (named.IsMatch(word.Value == "?" ? text[..word.Index] : Asked(text, word.Index + word.Length))) return true;
         }
 
         return false;
     }
+
+    /// <summary>What is asked after a test's word: what its brackets hold, where the test is all in brackets - if (seen.add(next)) queue.add(next) - and otherwise the rest of the line.</summary>
+    private static string Asked(string text, int from)
+    {
+        var rest = text[from..];
+        var open = from + rest.Length - rest.TrimStart().Length;
+        return open < text.Length && text[open] == '(' && Brackets.ClosingParenthesis(text, open) is { } close && !GoesOn().IsMatch(text[(close + 1)..]) ? text[open..(close + 1)] : rest;
+    }
+
+    /// <summary>After a bracket that closes, what goes on with the same test: and, ||, a comparison, a sum, a member.</summary>
+    [GeneratedRegex(@"^\s*(?:(?:and|or|is|in|not|then)\b|&&|\|\||[.<>=!+*/%?\[-])")]
+    private static partial Regex GoesOn();
 
     /// <summary>What a return gives back: return item, return true.</summary>
     [GeneratedRegex(@"(?<![\w$.@-])return\b[ \t]*\(?(?<value>[^\s;})][^;})]*)")]

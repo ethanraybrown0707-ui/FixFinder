@@ -1,0 +1,3 @@
+IntPlusNull\IntPlusNull.kt:3:23: error: unsafe call on receiver of nullable type 'String?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+    val n: Int = typed.toInt()
+                      ^

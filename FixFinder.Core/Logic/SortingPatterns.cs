@@ -158,6 +158,11 @@ public static partial class SortingPatterns
             new(@"^(?<indent>\s*)(?:(?:private|protected|override|final)\s+)*def\s+(?<function>[A-Za-z_]\w*)\s*(?:\[[^\]]*\])?\s*\((?<parameters>[^)]*)\)"), Parameters.NameFirst,
             ["{x}.length", "{x}.size"], Slashed, ["{x}.drop( {m} )", "{x}.slice( {m} , {len} )", "{x}.takeRight( {len} - {m} )"],
             Splits: ["val ( {a} , {n} ) = {x}.splitAt( {m} )"], Empties: ["{x}.isEmpty", "{x} == Nil", "{x} == List( )"], Fills: ["{x}.nonEmpty"], SlashFloors: true),
+        new("logic-kotlin-halving-never-stops", CodePattern.Files(".kt"), Syntax.Kotlin,
+            new(@"^(?<indent>\s*)(?:(?:private|internal|public|override|open|tailrec)\s+)*fun\s+(?:<[^>]*>\s*)?(?<function>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)"), Parameters.NameFirst,
+            ["{x}.size", "{x}.length"], [.. Slashed, Halving(@"(?<e>.+)\s+shr\s+1")],
+            ["{x}.drop( {m} )", "{x}.subList( {m} , {len} )", "{x}.slice( {m} until {len} )", "{x}.takeLast( {len} - {m} )", "{x}.copyOfRange( {m} , {len} )"],
+            Empties: ["{x}.isEmpty()"], Fills: ["{x}.isNotEmpty()"], SlashFloors: true),
         new("logic-fortran-halving-never-stops", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran,
             new(@"^(?<indent>\s*)(?:(?:recursive|pure|elemental)\s+)*(?:subroutine|(?:integer\s+|real\s+)?function)\s+(?<function>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)", RegexOptions.IgnoreCase), Parameters.NameFirst,
             ["size( {x} )"], Slashed, ["{x}( {m} + 1 : )", "{x}( {m} + 1 : {len} )"], SlashFloors: true, IgnoreCase: true),
@@ -1156,6 +1161,8 @@ public static partial class SortingPatterns
         new("dart", ["{s}.where( ( {v} ) => {c} )", "{s}.where( {v} => {c} )"], ["for ( final {v} in {s} ) {", "for ( var {v} in {s} ) {"], ["{n}.add( {v} );"],
             [("{x}[ 0 ]", "{x}.sublist( 1 )"), ("{x}.first", "{x}.skip( 1 )")]),
         new("scala", ["{s}.filter( {c} )", "{s}.filter( {v} => {c} )"], ["for ( {v} <- {s} ) {"], ["{n} += {v}"], [("{x}.head", "{x}.tail"), ("{x}( 0 )", "{x}.drop( 1 )")]),
+        new("kotlin", ["{s}.filter { {c} }", "{s}.filter { {v} -> {c} }"], ["for ( {v} in {s} ) {"], ["{n}.add( {v} )", "{n} += {v}"],
+            [("{x}[ 0 ]", "{x}.drop( 1 )"), ("{x}.first()", "{x}.drop( 1 )"), ("{x}[ 0 ]", "{x}.subList( 1 , {len} )")]),
         new("fortran", ["pack( {s} , {c} )"], [], [], [("{x}( 1 )", "{x}( 2 : )")], CountsFromOne: true),
         new("elixir", ["for {v} <- {s} , {c} , do: {v}", "Enum.filter( {s} , fn {v} -> {c} end )", "Enum.filter( {s} , &( {c} ) )"], [], [], []),
         new("erlang", ["[ {v} || {v} <- {s} , {c} ]"], [], [], []),
@@ -1188,8 +1195,8 @@ public static partial class SortingPatterns
     [GeneratedRegex(@"\[\s*(?<p>[A-Za-z_]\w*)\s*\|\s*(?<r>[A-Za-z_]\w*)\s*\]|^\s*(?:\||case)\s*(?<p>[A-Za-z_]\w*)\s*::\s*(?<r>[A-Za-z_]\w*)\s*(?:->|=>)")]
     private static partial Regex PatternFirst();
 
-    /// <summary>An item of a list: items[0], items.get(0), items(1), items.head, items.First().</summary>
-    [GeneratedRegex(@"^(?<x>[$@]?[A-Za-z_]\w*)\s*(?:\[\s*[^\[\]]+\]|\(\s*[^()]+\)|\.(?:get|at|First|Last|ElementAt)\s*\([^()]*\)|\.(?:first|last|head|First|Last))$")]
+    /// <summary>An item of a list: items[0], items.get(0), items(1), items.head, items.First(), items.first().</summary>
+    [GeneratedRegex(@"^(?<x>[$@]?[A-Za-z_]\w*)\s*(?:\[\s*[^\[\]]+\]|\(\s*[^()]+\)|\.(?:get|at|first|last|First|Last|ElementAt)\s*\([^()]*\)|\.(?:first|last|head|First|Last))$")]
     private static partial Regex ItemOf();
 
     /// <summary>A type's arguments, List&lt;int&gt; and Dictionary&lt;string, int&gt; - not a comparison.</summary>
@@ -1310,6 +1317,16 @@ public static partial class SortingPatterns
             }
         }
 
+        // The list's other items given a name on a line of their own: val rest = items.drop(1), rest = items[1:].
+        foreach (var pivot in pivots.Where(pivot => pivot.OthersWritten.Count > 0).ToList())
+        {
+            foreach (var line in function.Body.Where(line => !function.Inner.Contains(line) && masked[line].Contains('=')))
+            {
+                if (Assigned().Match(masked[line]) is { Success: true } rest && pivot.OthersWritten.Any(written => written.Length > 0 && Form(written, pivot.List, dialect, options, "^", "$").IsMatch(ValueOf(rest))))
+                    pivots.Add(new Pivot(pivot.Name, pivot.List, rest.Groups["mid"].Value, []));
+            }
+        }
+
         return pivots;
     }
 
@@ -1351,7 +1368,7 @@ public static partial class SortingPatterns
         bool IsPivot(string side) => pivots.Any(pivot => Same(pivot.Name, side, dialect));
         bool IsItem(string side) => named is not null
             ? Same(side.TrimStart('*', '&'), named.TrimStart('*', '&'), dialect)
-            : side is "$_" or "_" or "&1" || Same(Spaceless(side), Spaceless(source), dialect);
+            : side is "$_" or "_" or "&1" or "it" || Same(Spaceless(side), Spaceless(source), dialect);
 
         var sign = compared.Groups["sign"].Value.ToLowerInvariant();
         var less = sign is "<" or "<=" or "=<" or "-lt" or "-le" or ".lt." or ".le.";

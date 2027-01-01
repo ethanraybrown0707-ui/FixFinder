@@ -33,7 +33,7 @@ public static class Guidebook
     /// </summary>
     internal static IEnumerable<IReadOnlyList<GuideEntry>> AllTables =>
     [
-        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, OCamlGuides.All, RustTable, RubyGuides.All, PhpTable, LuaGuides.All, BashTable, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
+        PythonGuides.All, JavaTable, CSharpTable, NativeTable, JavaScriptTable, GoTable, ScalaGuides.All, KotlinTable, OCamlGuides.All, RustTable, RubyGuides.All, PhpTable, LuaGuides.All, BashTable, PerlGuides.All, DartGuides.All, FortranGuides.All, PowerShellTable, ElixirGuides.All, ErlangGuides.All, FSharpGuides.All, TypeScriptGuides.All, LogicGuides.All, AnyLanguageAnalysisGuides.All,
     ];
 
     private static readonly IReadOnlyList<GuideEntry> JavaTable = [.. JavaGuides.All, .. AnalysisGuides.Java];
@@ -41,6 +41,7 @@ public static class Guidebook
     private static readonly IReadOnlyList<GuideEntry> NativeTable = [.. NativeGuides.All, .. AnalysisGuides.Native];
     private static readonly IReadOnlyList<GuideEntry> JavaScriptTable = [.. JavaScriptGuides.All, .. AnalysisGuides.JavaScript];
     private static readonly IReadOnlyList<GuideEntry> GoTable = [.. GoGuides.All, .. AnalysisGuides.Go];
+    private static readonly IReadOnlyList<GuideEntry> KotlinTable = [.. KotlinFormGuides.All, .. KotlinGuides.All, .. KotlinAnalysisGuides.All];
     private static readonly IReadOnlyList<GuideEntry> RustTable = [.. RustGuides.All, .. RustAnalysisGuides.All];
     private static readonly IReadOnlyList<GuideEntry> PhpTable = [.. PhpGuides.All, .. PhpAnalysisGuides.All];
     private static readonly IReadOnlyList<GuideEntry> BashTable = [.. BashGuides.All, .. BashAnalysisGuides.All];
@@ -58,6 +59,7 @@ public static class Guidebook
         ".js" or ".mjs" or ".cjs" or ".jsx" => JavaScriptTable,
         ".go" => GoTable,
         ".scala" or ".sc" => ScalaGuides.All,
+        ".kt" => KotlinTable,
         ".ml" or ".mli" => OCamlGuides.All,
         ".rs" => RustTable,
         ".rb" => RubyGuides.All,
@@ -85,6 +87,7 @@ public static class Guidebook
         ".js" or ".mjs" or ".cjs" or ".jsx" => "JavaScript",
         ".go" => "Go",
         ".scala" or ".sc" => "Scala",
+        ".kt" => "Kotlin",
         ".ml" or ".mli" => "OCaml",
         ".rs" => "Rust",
         ".rb" => "Ruby",

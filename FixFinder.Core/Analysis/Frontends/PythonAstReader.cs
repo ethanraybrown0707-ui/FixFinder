@@ -175,6 +175,13 @@ internal sealed class PythonAstReader(string file, Func<int, int, int>? fileLine
             case "Pass" or "TypeAlias":
                 break;
 
+            case "Delete":
+                foreach (var deleted in Items(node, "targets").SelectMany(DeletedTogether))
+                    yield return Kind(deleted) == "Subscript" && Expression(deleted) is var place && TakenOut(span, place) is { } taken
+                        ? new Evaluate(span, IrText.Keeping(taken, $"del {IrText.AsWritten(place)}"))
+                        : new OpaqueStmt(span, "Delete", NamesAssignedIn(deleted).ToList(), []);
+                break;
+
             default:
                 yield return new OpaqueStmt(span, Kind(node), NamesAssignedIn(node).ToList(), []);
                 break;
@@ -704,6 +711,22 @@ internal sealed class PythonAstReader(string file, Func<int, int, int>? fileLine
         "In" => BinaryOperator.In,
         "NotIn" => BinaryOperator.NotIn,
         _ => throw new InvalidDataException($"Unknown Python operator {kind}"),
+    };
+
+    /// <summary>What del (first, second) deletes, which is each of them.</summary>
+    private static IEnumerable<JsonElement> DeletedTogether(JsonElement target) =>
+        Kind(target) is "Tuple" or "List" ? Items(target, "elts").SelectMany(DeletedTogether) : [target];
+
+    /// <summary>
+    /// What del does to what an item is deleted from, as the method that does just that: del prices[0] takes out what prices.pop(0) does, and
+    /// fails where it does; del prices[:] is prices.clear(). How many items a part of a list has is not said.
+    /// </summary>
+    private static Call? TakenOut(SourceSpan span, Expr place) => place switch
+    {
+        ElementAccess item => new Call(span, new Member(span, item.Target, "pop"), [new Argument(null, item.Key)]),
+        Slice { Lower: null, Upper: null, Step: null } all => new Call(span, new Member(span, all.Target, "clear"), []),
+        Slice part => new Call(span, new Member(span, part.Target, "__delitem__"), new (string Names, Expr? At)[] { ("start", part.Lower), ("stop", part.Upper), ("step", part.Step) }.Where(bound => bound.At is not null).Select(bound => new Argument(bound.Names, bound.At!)).ToList()),
+        _ => null,
     };
 
     private static IEnumerable<string> NamesAssignedIn(JsonElement node) => node.ValueKind switch

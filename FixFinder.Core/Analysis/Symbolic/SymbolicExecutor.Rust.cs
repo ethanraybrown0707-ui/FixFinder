@@ -70,17 +70,23 @@ public sealed partial class SymbolicExecutor
                 return Approximate(true);
 
             case Opaque { What: RustForms.Numbers, Parts: [var first, var past, ..] } numbers:
-                var (start, stop) = (AsNumber(first, Evaluate(first, path), path, whole: true), AsNumber(past, Evaluate(past, path), path, whole: true));
-                var step = numbers.Parts.Count > 2 && Evaluate(numbers.Parts[2], path) is SymNumber { Term: { IsConstant: true, Constant: var size } } && size.IsInteger && !size.IsZero ? size : (Rational?)null;
-                return step switch
-                {
-                    null => new SymOther(numbers.What),
-                    { Sign: < 0 } back => new SymRange(stop.Term - LinearTerm.Of(1), start.Term - LinearTerm.Of(1), back),
-                    { } forward => new SymRange(start.Term, stop.Term, forward),
-                };
+                return NumbersFrom(numbers, first, past, path);
 
             default:
                 return null;
         }
+    }
+
+    /// <summary>The numbers from one up to, and not with, another, by the step that is the third part where there is one.</summary>
+    private SymbolicValue NumbersFrom(Opaque numbers, Expr first, Expr past, Path path)
+    {
+        var (start, stop) = (AsNumber(first, Evaluate(first, path), path, whole: true), AsNumber(past, Evaluate(past, path), path, whole: true));
+        var step = numbers.Parts.Count > 2 && Evaluate(numbers.Parts[2], path) is SymNumber { Term: { IsConstant: true, Constant: var size } } && size.IsInteger && !size.IsZero ? size : (Rational?)null;
+        return step switch
+        {
+            null => new SymOther(numbers.What),
+            { Sign: < 0 } back => new SymRange(stop.Term - LinearTerm.Of(1), start.Term - LinearTerm.Of(1), back),
+            { } forward => new SymRange(start.Term, stop.Term, forward),
+        };
     }
 }

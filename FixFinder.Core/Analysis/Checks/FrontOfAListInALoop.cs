@@ -28,7 +28,7 @@ namespace FixFinder.Core.Analysis.Checks;
 /// else the program does with the list, which is for whoever knows the program to decide.
 /// </para>
 /// </remarks>
-internal static class FrontOfAListInALoop
+internal static partial class FrontOfAListInALoop
 {
     public const string Rule = "analysis-list-front-in-loop";
 
@@ -40,6 +40,7 @@ internal static class FrontOfAListInALoop
     {
         [SourceLanguage.Python] = ("pop", "insert"),
         [SourceLanguage.Java] = ("remove", "add"),
+        [SourceLanguage.Kotlin] = ("removeAt", "add"),
         [SourceLanguage.CSharp] = ("RemoveAt", "Insert"),
     };
 
@@ -77,10 +78,10 @@ internal static class FrontOfAListInALoop
             // Walking the list while taking from it is a different mistake, with a check of its own.
             if (loops.Any(loop => loop is ForEach { Items: Name { Identifier: var walked } } && walked == front.List)) continue;
 
-            var growing = loops.LastOrDefault(loop => !RunsAFixedNumberOfTimes(loop, program.Language));
+            var growing = loops.LastOrDefault(loop => !RunsAFixedNumberOfTimes(loop, program.Language) && !OnceInALoop.IsDone(loop, front.Call) && !MadeEachTimeIn(loop, front.List));
             if (growing is null || !reported.Add((front.List, growing.Span))) continue;
 
-            if (Moving(program, function, evidence, front.List) is not { } kind) continue;
+            if (Moving(program, function, evidence, front.List, source) is not { } kind) continue;
 
             yield return new AnalysisFinding(
                 Rule,
@@ -96,11 +97,23 @@ internal static class FrontOfAListInALoop
         }
     }
 
+    /// <summary>Whether each pass of a loop makes the list anew, which takes as long as moving its items does: parts = row.split(",").</summary>
+    private static bool MadeEachTimeIn(Stmt loop, string list) => IrWalk.Statements(PerformanceChecks.BodyOf(loop)).Any(statement => statement switch
+    {
+        Assign { Compound: null, Value: not Binary } assigned => IrWalk.Binds(assigned.Target, list),
+        Declare { Initial: not null } declared => declared.Variable == list,
+        _ => false,
+    });
+
     /// <summary>The call, when it takes the first item of a named list or puts one in front of it: the position written as 0.</summary>
     private static FrontCall? Front(Expr expression, (string Take, string Put) methods, SourceText source) => expression switch
     {
         Call { Callee: Member { Target: Name list, MemberName: var method }, Arguments: [{ Name: null, Value: var position }] } call
             when method == methods.Take && WrittenAsZero(position, source) => new FrontCall(call, list.Identifier, method, Takes: true),
+
+        // Only Kotlin's lists that are Java's ArrayList are looked at further on, and there this is removeAt(0).
+        Call { Callee: Member { Target: Name list, MemberName: "removeFirst" or "removeFirstOrNull" }, Arguments.Count: 0 } call when methods.Take == "removeAt" =>
+            new FrontCall(call, list.Identifier, call.CalleeName!, Takes: true),
 
         Call { Callee: Member { Target: Name list, MemberName: var method }, Arguments: [{ Name: null, Value: var position }, { Name: null }] } call
             when method == methods.Put && WrittenAsZero(position, source) => new FrontCall(call, list.Identifier, method, Takes: false),
@@ -158,13 +171,20 @@ internal static class FrontOfAListInALoop
     };
 
     /// <summary>What the list is, in the message's words, when the code shows it is one that moves its items; null otherwise.</summary>
-    private static string? Moving(IrProgram program, IrFunction function, CollectionEvidence evidence, string list) => program.Language switch
+    private static string? Moving(IrProgram program, IrFunction function, CollectionEvidence evidence, string list, SourceText source) => program.Language switch
     {
         SourceLanguage.Python => evidence.Of(list) is { Lookup: Lookup.FromTheStart, Kind: "list" } ? "a list" : null,
         SourceLanguage.Java => AlwaysMadeAs(program, function, list, "ArrayList") ? "an ArrayList" : null,
+        SourceLanguage.Kotlin => CollectionEvidence.Definitions(function, list).ToList() is { Count: > 0 } made &&
+            made.All(each => each is { Understood: true, IsParameter: false, Value: CollectionLiteral { Kind: CollectionKind.List } given } &&
+                             KotlinsArrayList().IsMatch(source.Of(given.Span))) ? "an ArrayList" : null,
         SourceLanguage.CSharp => AlwaysMadeAs(program, function, list, "List") ? "a List" : null,
         _ => null,
     };
+
+    /// <summary>mutableListOf(...), arrayListOf(...) and ArrayList(), which all make Java's ArrayList - and not ArrayDeque(), whose front is as near as its end.</summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:mutableListOf|arrayListOf|ArrayList)\b")]
+    private static partial System.Text.RegularExpressions.Regex KotlinsArrayList();
 
     /// <summary>
     /// Whether every value the name can hold is of this class: every place the function gives it one declares it as the

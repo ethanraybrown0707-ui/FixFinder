@@ -1,0 +1,36 @@
+coroutines.kt:1:8: error: unresolved reference 'kotlinx'.
+import kotlinx.coroutines.*
+       ^^^^^^^
+coroutines.kt:2:8: error: unresolved reference 'kotlinx'.
+import kotlinx.coroutines.flow.Flow
+       ^^^^^^^
+coroutines.kt:4:14: error: unresolved reference 'runBlocking'.
+fun main() = runBlocking {
+             ^^^^^^^^^^^
+coroutines.kt:5:15: error: unresolved reference 'launch'.
+    val job = launch {
+              ^^^^^^
+coroutines.kt:6:9: error: unresolved reference 'delay'.
+        delay(100)
+        ^^^^^
+coroutines.kt:10:32: error: cannot infer type for type parameter 'R'. Specify it explicitly.
+    val answers = listOf(1, 2).map { async { it * 2 } }
+                               ^^^
+coroutines.kt:10:38: error: unresolved reference 'async'.
+    val answers = listOf(1, 2).map { async { it * 2 } }
+                                     ^^^^^
+coroutines.kt:11:21: error: unresolved reference 'awaitAll'.
+    println(answers.awaitAll().sum())
+                    ^^^^^^^^
+coroutines.kt:12:20: error: initializer type mismatch: expected 'Int', actual 'String'.
+    val total: Int = "three"
+                   ^
+coroutines.kt:16:5: error: unresolved reference 'delay'.
+    delay(10)
+    ^^^^^
+coroutines.kt:17:12: error: unresolved reference 'withContext'.
+    return withContext(Dispatchers.IO) { 3 }
+           ^^^^^^^^^^^
+coroutines.kt:17:24: error: unresolved reference 'Dispatchers'.
+    return withContext(Dispatchers.IO) { 3 }
+                       ^^^^^^^^^^^

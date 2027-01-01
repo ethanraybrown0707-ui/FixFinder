@@ -7,7 +7,7 @@ namespace FixFinder.Core.Checking.Guides;
 /// other end counted one too far, a changed copy thrown away - each with its example written in that language, as a reader of
 /// that language would write it.
 /// </summary>
-internal static class EveryLanguagePatternGuides
+internal static partial class EveryLanguagePatternGuides
 {
     private static GuideEntry ResultDropped(string id, string example) =>
         GuideFor([id], "A changed copy thrown away",
@@ -290,11 +290,12 @@ internal static class EveryLanguagePatternGuides
         GuideFor([id], "An item that is not a list given back to the flattening",
             "Flattening a list of items and lists goes through its items: a list is flattened in turn, by calling the same " +
             "function, and an item that is not a list goes into the result as it is. Here that item is given to the flattening " +
-            "function again: yield flatten(x) where yield x is meant.",
-            "Python's flatten is a generator, and calling it only makes a generator object: five came out where 1 2 3 4 5 is " +
-            "right. Where the function goes through what it is given, the item - or a list holding just it - goes back in for " +
-            "ever, until the stack runs out: Java's StackOverflowError, Ruby's stack level too deep.",
-            "Give back the item itself, with yield.",
+            "function again" + (id.StartsWith("logic-python-", StringComparison.Ordinal) ? ": yield flatten(x) where yield x is meant." : "."),
+            (id.StartsWith("logic-python-", StringComparison.Ordinal)
+                ? "A flatten that uses yield is a generator, and calling it only makes a generator object: five came out where 1 2 3 4 5 is right. "
+                : "") +
+            "Where the function goes through what it is given, the item - or a list holding just it - goes back in for ever, until the stack runs out.",
+            id.StartsWith("logic-python-", StringComparison.Ordinal) ? "Give back the item itself, with yield." : "Put the item itself into the result.",
             example);
 
     private static GuideEntry SubsetsWithoutFirstDropped(string id, string example) =>

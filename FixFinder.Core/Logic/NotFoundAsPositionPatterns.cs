@@ -65,6 +65,8 @@ public static partial class NotFoundAsPositionPatterns
             "PowerShell reads -1 as the last item, so the last one is used as if it were found", IgnoreCase: true),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, @"^\s*(?:val|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*(?<called>(?>[\w.]+))\s*\(",
             @"(?<![\w$.])(?<list>(?>[A-Za-z_]\w*))\s*\(\s*{P}\s*\)", "Scala stops with ArrayIndexOutOfBoundsException", ListsDeclared: true),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, @"^\s*(?:val|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*(?<called>(?>[\w.]+))\s*\(",
+            Brackets + @"|(?<![\w$])(?<list>(?>[A-Za-z_]\w*))\s*\.\s*(?:get|elementAt)\s*\(\s*{P}\s*\)", "Kotlin stops with an index out of bounds"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, @"^\s*(?<name>(?>[A-Za-z]\w*))\s*=\s*(?<called>(?>\w+))\s*\(",
             @"(?<![\w$%])(?<list>(?>[A-Za-z]\w*))\s*\(\s*{P}\s*\)",
             "Fortran reads outside the array - built with bounds checked it stops, and without, it reads whatever is there",
@@ -194,6 +196,7 @@ public static partial class NotFoundAsPositionPatterns
             "perl" => PerlFunction(),
             "powershell" => PowerShellFunction(),
             "scala" => ScalaFunction(),
+            "kotlin" => KotlinFunction(),
             "fortran" => FortranFunction(),
             _ => TypedFunction(),
         };
@@ -229,6 +232,9 @@ public static partial class NotFoundAsPositionPatterns
 
     [GeneratedRegex(@"\bdef\s+(?<name>(?>\w+))")]
     private static partial Regex ScalaFunction();
+
+    [GeneratedRegex(@"\bfun\s+(?:<[^>]*>\s*)?(?:[\w<>?]+\.)?(?<name>(?>\w+))\s*\(")]
+    private static partial Regex KotlinFunction();
 
     [GeneratedRegex(@"\bfunction\s+(?<name>(?>\w+))\s*\(", RegexOptions.IgnoreCase)]
     private static partial Regex FortranFunction();

@@ -1,0 +1,4 @@
+line 2: initializer type mismatch: expected 'Int', actual 'String'.
+  explained as: Text and numbers are different things to Kotlin, even when the text looks like a number: "20" is two letters, and readln() always gives text.
+  kotlin-convert changes line 2 to:
+    |     val age: Int = readln().toInt()

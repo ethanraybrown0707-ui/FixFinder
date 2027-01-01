@@ -1,0 +1,4 @@
+line 3: unnecessary safe call on a receiver of non-null type 'String'.
+  explained as: ?.
+  kotlin-needless-null-check changes line 3 to:
+    |     println(name.length)

@@ -1,0 +1,3 @@
+ReturnMissingType\ReturnMissingType.kt:2:27: error: initializer type mismatch: expected 'Int', actual '() -> Int'.
+fun main() { val t: Int = twice(3); println(t) }
+                          ^^^^^

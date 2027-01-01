@@ -1,0 +1,7 @@
+line 3: type inference failed. The value of the type parameter 'K' must be mentioned in input types (argument types, receiver type, or expected type). Try to specify it explicitly.
+  explained as: A map is asked for a value by one of its keys, and this asks with something that is not of the keys' type.
+  no change
+line 6: argument type mismatch: actual type is 'Int', but 'String' was expected.
+  explained as: Text and numbers are different things to Kotlin, even when the text looks like a number: "20" is two letters, and readln() always gives text.
+  kotlin-convert changes line 6 to:
+    |     more[1.toString()] = 2

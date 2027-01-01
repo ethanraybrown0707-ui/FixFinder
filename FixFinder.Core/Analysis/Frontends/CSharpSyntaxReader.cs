@@ -92,6 +92,8 @@ internal sealed class CSharpSyntaxReader(string file)
                         new IrField(Span(v), v.Identifier.ValueText, fieldType, v.Initializer is { } initial ? Initial(initial.Value, fieldType) : null, isStatic)
                         {
                             IsVolatile = HasModifier(field.Modifiers, SyntaxKind.VolatileKeyword),
+                            IsPrivate = !HasModifier(type.Modifiers, SyntaxKind.PartialKeyword) &&
+                                        !field.Modifiers.Any(modifier => modifier.Kind() is SyntaxKind.PublicKeyword or SyntaxKind.ProtectedKeyword or SyntaxKind.InternalKeyword),
                         }));
                     break;
 
@@ -859,6 +861,12 @@ internal sealed class CSharpSyntaxReader(string file)
                 Pattern(subject, both.Left, Span(both.Left)), Pattern(subject, both.Right, Span(both.Right))),
             RecursivePatternSyntax { Type: null, PositionalPatternClause: null, PropertyPatternClause.Subpatterns.Count: 0 } =>
                 new Binary(span, BinaryOperator.NotEqual, subject, nothing),
+            // marks is { Count: > 0 } asks that marks is something, and then that marks.Count is above 0.
+            RecursivePatternSyntax { Type: null, PositionalPatternClause: null, PropertyPatternClause.Subpatterns: [{ NameColon.Name.Identifier.ValueText: "Count" or "Length" } size] } when subject is Name =>
+                new Binary(span, BinaryOperator.And, new Binary(span, BinaryOperator.NotEqual, subject, nothing) { AskedInPassing = true },
+                    Pattern(new Member(Span(size), subject, size.NameColon!.Name.Identifier.ValueText), size.Pattern, Span(size))),
+            // pair is var (first, last) takes a pair apart, so there has to be one.
+            VarPatternSyntax { Designation: ParenthesizedVariableDesignationSyntax } => new Binary(span, BinaryOperator.NotEqual, subject, nothing),
             VarPatternSyntax or DiscardPatternSyntax => new Literal(span, LiteralKind.Boolean, true),
             DeclarationPatternSyntax { Type: var type } => Opaque.Of(span, "is pattern", subject) with { AsksFor = type.ToString() },
             TypePatternSyntax { Type: var type } => Opaque.Of(span, "is pattern", subject) with { AsksFor = type.ToString() },

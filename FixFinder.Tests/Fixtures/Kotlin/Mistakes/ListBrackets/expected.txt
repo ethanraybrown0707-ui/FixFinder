@@ -1,0 +1,4 @@
+line 2: the feature "collection literals" is experimental and should be enabled explicitly. This can be done by supplying the compiler argument '-Xcollection-literals', but note that no stability guarantees are provided.
+  explained as: Square brackets with values in them make a list in Python and JavaScript.
+  kotlin-list-of changes line 2 to:
+    |     val marks = listOf(4, 5)

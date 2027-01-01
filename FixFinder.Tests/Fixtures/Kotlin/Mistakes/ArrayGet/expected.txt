@@ -1,0 +1,7 @@
+line 3: unresolved reference 'add' on receiver of type 'Array<Int>'.
+  explained as: An array keeps the number of places it was made with, so nothing can be added to it or taken out.
+  no change
+line 5: argument type mismatch: actual type is 'String', but 'Int' was expected.
+  explained as: Text and numbers are different things to Kotlin, even when the text looks like a number: "20" is two letters, and readln() always gives text.
+  kotlin-convert changes line 5 to:
+    |     marks[0] = "x".toInt()

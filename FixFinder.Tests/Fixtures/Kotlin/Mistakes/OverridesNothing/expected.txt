@@ -1,0 +1,4 @@
+line 8: 'sounds' overrides nothing.
+  explained as: override says that this takes the place of something in the class above, and that class has nothing with this name and these parameters.
+  kotlin-nearest-override changes line 8 to:
+    |     override fun sound(): String {

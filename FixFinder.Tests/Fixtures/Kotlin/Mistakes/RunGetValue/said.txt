@@ -1,0 +1,5 @@
+Exception in thread "main" java.util.NoSuchElementException: Key Bob is missing in the map.
+	at kotlin.collections.MapsKt__MapWithDefaultKt.getOrImplicitDefaultNullable(MapWithDefault.kt:25)
+	at kotlin.collections.MapsKt__MapsKt.getValue(Maps.kt:439)
+	at RunGetValueKt.main(RunGetValue.kt:3)
+	at RunGetValueKt.main(RunGetValue.kt)

@@ -281,6 +281,7 @@ public class GivingNothingTests
     [Theory]
     [InlineData("main.java", true)]
     [InlineData("Main.scala", true)]
+    [InlineData("main.kt", false)]
     [InlineData("main.mts", true)]
     [InlineData("main.ps1", true)]
     [InlineData("main.py", false)]

@@ -28,10 +28,10 @@ public static partial class LibraryErrors
     private static partial Regex ModuleNotFound();
 
     [GeneratedRegex(@"^package (?<package>[\w.]+) does not exist")]
-    private static partial Regex PackageDoesNotExist();
+    internal static partial Regex PackageDoesNotExist();
 
     [GeneratedRegex(@"^cannot find symbol \(symbol:\s*(?<kind>class|interface|method|variable|static)\s+(?<name>[\w$]+)")]
-    private static partial Regex CannotFindSymbol();
+    internal static partial Regex CannotFindSymbol();
 
     /// <summary>Where javac looked for a symbol: inside a type - "location: class Person" - or on a variable of one.</summary>
     [GeneratedRegex(@"location:\s*(?:(?<inside>class|interface|enum|record)\s+|variable\s+[\w$]+\s+of\s+type\s+)(?<type>[\w$.]+)")]
@@ -51,7 +51,7 @@ public static partial class LibraryErrors
     private static partial Regex TypeDeclaration();
 
     /// <summary>The packages under javax that are Java's own; javax.servlet, javax.persistence and javax.xml.bind are libraries.</summary>
-    private static readonly string[] JavaxInTheJdk =
+    internal static readonly string[] JavaxInTheJdk =
     [
         "javax.swing", "javax.sql", "javax.naming", "javax.net", "javax.crypto", "javax.imageio", "javax.sound", "javax.print",
         "javax.script", "javax.xml.parsers", "javax.xml.transform", "javax.xml.stream", "javax.xml.validation", "javax.xml.xpath",
@@ -75,6 +75,9 @@ public static partial class LibraryErrors
         ("org.jsoup", "jsoup"), ("org.json", "JSON-java"), ("javax.servlet", "the Servlet API"), ("jakarta.servlet", "Jakarta Servlet"),
         ("javax.persistence", "JPA"), ("jakarta.persistence", "Jakarta Persistence"), ("org.hibernate", "Hibernate"),
         ("javax.xml.bind", "JAXB"), ("jakarta.xml.bind", "Jakarta XML Binding"),
+        ("kotlinx.coroutines", "kotlinx.coroutines"), ("kotlinx.serialization", "kotlinx.serialization"), ("kotlinx.datetime", "kotlinx-datetime"),
+        ("kotlin.test", "kotlin.test"), ("io.ktor", "Ktor"), ("org.jetbrains.exposed", "Exposed"), ("androidx", "Android's Jetpack libraries"),
+        ("android", "Android"), ("okhttp3", "OkHttp"), ("retrofit2", "Retrofit"), ("io.mockk", "MockK"), ("io.kotest", "Kotest"), ("org.koin", "Koin"),
     ];
 
     /// <summary>
@@ -91,7 +94,24 @@ public static partial class LibraryErrors
         // A library or a version of Scala that is not in Scala CLI's cache - which a check never downloads - is not here either.
         if (ScalaProgram.IsScala(chosen)) return ScalaDownloadErrors.Sort(errors, chosen);
 
+        // So is one a Kotlin program's project names, and one a Kotlin file by itself brings in.
+        if (KotlinProgram.IsKotlin(chosen)) return KotlinLibraryErrors.Sort(errors, chosen);
+
         if (!chosen.EndsWith(".java", StringComparison.OrdinalIgnoreCase) || errors.Count == 0) return new Sorted(errors, null, 0);
+
+        // A Java file's project may be part Kotlin, and what is written in that is not missing either.
+        if (KotlinLibraryErrors.OfItsKotlin(errors, chosen) is { Errors.Count: > 0, Note: { } inKotlin } kotlins)
+        {
+            var others = SortJava(errors.Except(kotlins.Errors).ToList(), chosen);
+            return others with { Note = others.Note is null ? inKotlin : $"{inKotlin} {others.Note}", FromLibraries = others.FromLibraries + kotlins.Errors.Count, NotBuilt = others.NotBuilt ?? "It uses the project's Kotlin, which it was built without" };
+        }
+
+        return SortJava(errors, chosen);
+    }
+
+    private static Sorted SortJava(IReadOnlyList<ParsedError> errors, string chosen)
+    {
+        if (errors.Count == 0) return new Sorted(errors, null, 0);
 
         var libraries = JavaLibraries.For(chosen);
 
@@ -327,20 +347,7 @@ public static partial class LibraryErrors
             : projectsMissing ? $"{(one ? "it" : "they")} may be part of a project of its Gradle build that Axiom could not find, or come from a library"
             : $"{(one ? "it comes" : "they come")} from a library";
 
-        var whereLibraries = libraries switch
-        {
-            { Missing.Count: > 0, DeclaredIn: { } declared } =>
-                $"{And(libraries.Missing.Select(missing => missing.Name).Distinct(StringComparer.Ordinal).Take(6).ToList())} " +
-                $"{(libraries.Missing.Count == 1 ? "is" : "are")} named in {declared} but not on this computer: {libraries.Missing[0].Reason}. Opening the " +
-                "project in its IDE, or building it once with its build tool, downloads what it needs - a check never downloads anything, and " +
-                "Axiom does not restore a Java project's libraries.",
-            { MissingProjects.Count: > 0 } => "",
-            { DeclaredIn: { } declared } =>
-                $"None of the libraries from {declared} has {(one ? "it" : "them")}, so the library {(one ? "it comes" : "they come")} from is not named there.",
-            _ =>
-                "Nothing says where that library is: Axiom looks for a pom.xml or a build.gradle, jars in a lib, libs or jars folder, and the " +
-                "libraries IntelliJ, Eclipse and VS Code record for the project, and found none of them.",
-        };
+        var whereLibraries = WhereLooked(libraries, one, "Java");
 
         var where = string.Join(" ", new[] { projectsMissing ? ProjectsNotFound(libraries) : "", whereLibraries }.Where(part => part.Length > 0));
 
@@ -366,10 +373,27 @@ public static partial class LibraryErrors
                     $"{(addedTo.Count == 1 ? "that use is" : "those uses are")} right cannot be told until {(oneLibrary ? "it is" : "they are")} on this computer.";
 
         return $"{packages} {(one ? "is" : "are")} not part of Java or {ofThisProgram}: {comesFrom}. {where}{unread} So the program could not be built, and " +
-               $"{theErrors} not shown as mistakes in the code. {added} The code was still read for mistakes.";
+               $"{theErrors} not shown as {(errors == 1 ? "a mistake" : "mistakes")} in the code. {added} The code was still read for mistakes.";
     }
 
-    private static string? LibraryOf(string package) =>
+    /// <summary>Where a library that is not here was looked for, and what the project says of it.</summary>
+    /// <param name="language">The language the project is said to be in.</param>
+    internal static string WhereLooked(JavaLibraries libraries, bool one, string language) => libraries switch
+    {
+        { Missing.Count: > 0, DeclaredIn: { } declared } =>
+            $"{And(libraries.Missing.Select(missing => missing.Name).Distinct(StringComparer.Ordinal).Take(6).ToList())} " +
+            $"{(libraries.Missing.Count == 1 ? "is" : "are")} named in {declared} but not on this computer: {libraries.Missing[0].Reason}. Opening the " +
+            "project in its IDE, or building it once with its build tool, downloads what it needs - a check never downloads anything, and " +
+            $"Axiom does not restore a {language} project's libraries.",
+        { MissingProjects.Count: > 0 } => "",
+        { DeclaredIn: { } declared } =>
+            $"None of the libraries from {declared} has {(one ? "it" : "them")}, so the library {(one ? "it comes" : "they come")} from is not named there.",
+        _ =>
+            "Nothing says where that library is: Axiom looks for a pom.xml or a build.gradle, jars in a lib, libs or jars folder, and the " +
+            "libraries IntelliJ, Eclipse and VS Code record for the project, and found none of them.",
+    };
+
+    internal static string? LibraryOf(string package) =>
         KnownLibraries.FirstOrDefault(known => Within(package, known.Package)).Library;
 
     /// <summary>
@@ -476,7 +500,7 @@ public static partial class LibraryErrors
 
     private static string Count(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
 
-    private static string And(IReadOnlyList<string> items) => items.Count switch
+    internal static string And(IReadOnlyList<string> items) => items.Count switch
     {
         0 => "",
         1 => items[0],
@@ -484,7 +508,7 @@ public static partial class LibraryErrors
     };
 
     /// <summary>How many letters must change to turn one package name into another.</summary>
-    private static int Distance(string a, string b)
+    internal static int Distance(string a, string b)
     {
         if (Math.Abs(a.Length - b.Length) > 2) return 3;
 

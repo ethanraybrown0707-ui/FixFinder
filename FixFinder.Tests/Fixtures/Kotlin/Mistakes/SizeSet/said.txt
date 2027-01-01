@@ -1,0 +1,3 @@
+SizeSet\SizeSet.kt:3:11: error: 'val' cannot be reassigned.
+    marks.size = 3
+          ^^^^

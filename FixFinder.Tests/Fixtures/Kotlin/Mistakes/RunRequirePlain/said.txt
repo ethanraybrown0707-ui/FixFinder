@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.IllegalArgumentException: Failed requirement.
+	at RunRequirePlainKt.half(RunRequirePlain.kt:2)
+	at RunRequirePlainKt.main(RunRequirePlain.kt:7)
+	at RunRequirePlainKt.main(RunRequirePlain.kt)

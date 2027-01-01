@@ -1,0 +1,3 @@
+IfNoElse.kt:3:18: error: 'if' must have both main and 'else' branches when used as an expression.
+    val result = if (mark >= 40) "pass"
+                 ^^

@@ -1,0 +1,3 @@
+UnsafeArgument.kt:6:19: error: argument type mismatch: actual type is 'String?', but 'String' was expected.
+    println(shout(readlnOrNull()))
+                  ^^^^^^^^^^^^^^

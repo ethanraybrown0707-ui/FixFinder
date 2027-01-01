@@ -1,0 +1,21 @@
+Semi\Semi.kt:4:5: error: syntax error: Expecting a top level declaration.
+    println("b")
+    ^^^^^^^
+Semi\Semi.kt:4:12: error: syntax error: Expecting a top level declaration.
+    println("b")
+           ^
+Semi\Semi.kt:4:13: error: syntax error: Expecting a top level declaration.
+    println("b")
+            ^
+Semi\Semi.kt:4:14: error: syntax error: Expecting a top level declaration.
+    println("b")
+             ^
+Semi\Semi.kt:4:15: error: syntax error: Expecting a top level declaration.
+    println("b")
+              ^
+Semi\Semi.kt:4:16: error: syntax error: Expecting a top level declaration.
+    println("b")
+               ^
+Semi\Semi.kt:5:1: error: syntax error: Expecting a top level declaration.
+}
+^

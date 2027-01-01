@@ -1,0 +1,3 @@
+ConstText.kt:1:1: error: const 'val' has type 'List<Int>'. Only primitive types and 'String' are allowed.
+const val LIMIT = listOf(1)
+^^^^^

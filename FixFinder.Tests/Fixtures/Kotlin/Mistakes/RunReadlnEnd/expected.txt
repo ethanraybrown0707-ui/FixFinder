@@ -1,0 +1,3 @@
+line 3: kotlin.io.ReadAfterEOFException: EOF has already been reached
+  explained as: readln() waits for a line, and there was none left to read: nothing was typed, or what was typed had fewer lines than the program asks for.
+  no change

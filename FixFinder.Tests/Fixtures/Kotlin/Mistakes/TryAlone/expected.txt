@@ -1,0 +1,3 @@
+line 2: syntax error: Expecting 'catch' or 'finally'.
+  explained as: A try says what to do when something goes wrong in it, or what to do at the end whatever happened.
+  no change

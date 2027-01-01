@@ -1,0 +1,4 @@
+line 3: java.util.ConcurrentModificationException
+  explained as: A for loop was going through a list, a set or a map, and something was added to it or taken from it on the way.
+  kotlin-loop-over-a-copy changes line 3 to:
+    |     for (mark in marks.toList()) {

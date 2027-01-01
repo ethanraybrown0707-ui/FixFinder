@@ -1,0 +1,3 @@
+PropertyCalled.kt:3:19: error: expression 'size' of type 'Int' cannot be invoked as a function. Function 'invoke()' is not found.
+    println(marks.size())
+                  ^^^^

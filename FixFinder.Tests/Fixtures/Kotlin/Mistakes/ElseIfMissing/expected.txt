@@ -1,0 +1,4 @@
+line 4: unresolved reference 'elif'.
+  explained as: Kotlin has no word for "else if" of its own: it is written as the two words, else if.
+  kotlin-other-languages-word changes line 4 to:
+    |     else if (n > 1) println("c")

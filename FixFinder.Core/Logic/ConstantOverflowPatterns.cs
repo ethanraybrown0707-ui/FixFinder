@@ -20,6 +20,8 @@ public static partial class ConstantOverflowPatterns
             (id, source, masked) => ConstantOverflow(id, source, masked, "int", "long"), Severity.Error, Confidence.Certain),
         new CodePattern("logic-scala-constant-overflow", CodePattern.Files(".scala", ".sc"), Syntax.Scala,
             (id, source, masked) => ConstantOverflow(id, source, masked, "Int", "Long"), Severity.Error, Confidence.Certain),
+        new CodePattern("logic-kotlin-constant-overflow", CodePattern.Files(".kt"), Syntax.Kotlin,
+            (id, source, masked) => ConstantOverflow(id, source, masked, "Int", "Long"), Severity.Error, Confidence.Certain),
     ];
 
     /// <summary><c>365 * 24 * 60 * 60 * 1000</c> - whole numbers, with nothing after them to make them longs, joined by * + or -.</summary>
@@ -39,7 +41,7 @@ public static partial class ConstantOverflowPatterns
         return total;
     }
 
-    /// <summary>What an int holds of a whole number too big for it: the number wrapped round, as Java and Scala work it out.</summary>
+    /// <summary>What an int holds of a whole number too big for it: the number wrapped round, as Java, Scala and Kotlin work it out.</summary>
     private static int Wrapped(BigInteger exact) => unchecked((int)(uint)(exact & uint.MaxValue));
 
     /// <summary>
@@ -59,8 +61,8 @@ public static partial class ConstantOverflowPatterns
                 var line = source.Lines[index];
                 var first = arithmetic.Groups["first"];
                 var changed = line[..(first.Index + first.Length)] + "L" + line[(first.Index + first.Length)..];
-                changed = Regex.Replace(changed, $@"^(\s*)(?:{intType}\s+(?=[A-Za-z_]\w*\s*=)|(?<scala>(?:val|var)\s+[A-Za-z_]\w*\s*:\s*){intType}\b)",
-                    match => match.Groups["scala"].Success ? match.Groups[1].Value + match.Groups["scala"].Value + longType : match.Groups[1].Value + longType + " ");
+                changed = Regex.Replace(changed, $@"^(\s*)(?:{intType}\s+(?=[A-Za-z_]\w*\s*=)|(?<named>(?:val|var)\s+[A-Za-z_]\w*\s*:\s*){intType}\b)",
+                    match => match.Groups["named"].Success ? match.Groups[1].Value + match.Groups["named"].Value + longType : match.Groups[1].Value + longType + " ");
 
                 yield return new LogicFinding(id, index + 1,
                     FormattableString.Invariant(

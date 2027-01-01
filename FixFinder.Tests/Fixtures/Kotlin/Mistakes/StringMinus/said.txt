@@ -1,0 +1,9 @@
+StringMinus\StringMinus.kt:4:15: error: unresolved reference 'minus' for operator '-' on receiver of type 'String'.
+    println(a - b)
+              ^
+StringMinus\StringMinus.kt:5:15: error: unresolved reference 'times' for operator '*' on receiver of type 'String'.
+    println(a * 2)
+              ^
+StringMinus\StringMinus.kt:6:13: error: unresolved reference 'unaryMinus' for operator '-' on receiver of type 'String'.
+    println(-a)
+            ^

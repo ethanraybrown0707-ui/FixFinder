@@ -1,0 +1,4 @@
+line 3: function invocation 'uppercase()' expected.
+  explained as: This is a function, and a function has to be called to do its work: with brackets after its name, even when there is nothing to put in them.
+  kotlin-call-brackets changes line 3 to:
+    |     println(name.uppercase())

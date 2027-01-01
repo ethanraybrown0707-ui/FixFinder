@@ -1,0 +1,18 @@
+Reserved\Reserved.kt:2:5: error: this variable must either have an explicit type or be initialized.
+    val object = 5
+    ^^^
+Reserved\Reserved.kt:2:8: error: syntax error: Expecting property name or receiver type.
+    val object = 5
+       ^
+Reserved\Reserved.kt:2:9: error: named object '<no name provided>' cannot be local. Try to use an anonymous object instead.
+    val object = 5
+        ^^^^^^
+Reserved\Reserved.kt:2:16: error: syntax error: Name expected.
+    val object = 5
+               ^
+Reserved\Reserved.kt:2:18: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val object = 5
+                 ^
+Reserved\Reserved.kt:3:19: error: syntax error: Expecting a class body.
+    println(object)
+                  ^

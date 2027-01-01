@@ -1,0 +1,3 @@
+JavaNew.kt:4:17: error: unresolved reference 'new'.
+    val point = new Point(3)
+                ^^^

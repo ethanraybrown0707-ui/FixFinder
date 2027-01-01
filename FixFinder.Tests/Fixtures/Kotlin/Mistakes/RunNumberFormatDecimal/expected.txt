@@ -1,0 +1,4 @@
+line 3: java.lang.NumberFormatException: For input string: "4.5"
+  explained as: Text can only be turned into a number when all of it is one.
+  kotlin-or-null changes line 3 to:
+    |     println((typed.toIntOrNull() ?: 0))

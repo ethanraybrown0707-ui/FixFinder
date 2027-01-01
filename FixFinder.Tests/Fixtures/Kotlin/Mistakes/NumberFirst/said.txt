@@ -1,0 +1,3 @@
+NumberFirst\NumberFirst.kt:3:5: error: variable expected.
+    5 = x
+    ^

@@ -63,7 +63,7 @@ public static partial class RootCauses
     };
 
     /// <summary>The same thing said by compilers that give no code for it.</summary>
-    [GeneratedRegex(@"(?:cannot find symbol|undefined(?::|\s+(?:reference to|variable|name))|is not defined|has no attribute)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?:cannot find symbol|unresolved reference '|undefined(?::|\s+(?:reference to|variable|name))|is not defined|has no attribute)", RegexOptions.IgnoreCase)]
     private static partial Regex SaysMissing();
 
     /// <summary>The name a diagnostic is about: the one thing it quotes, in whichever way that compiler quotes it.</summary>

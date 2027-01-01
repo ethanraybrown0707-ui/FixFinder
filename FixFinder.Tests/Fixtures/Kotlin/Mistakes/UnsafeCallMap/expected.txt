@@ -1,0 +1,4 @@
+line 3: unsafe operator call on receiver of nullable type 'Int?'. Consider using a safe call '?.' or non-null asserted call '!!.'.
+  explained as: One side of this sum can be null - nothing at all - and there is no adding to or comparing with nothing.
+  kotlin-value-for-null changes line 3 to:
+    |     println((ages["Ada"] ?: 0) + 1)

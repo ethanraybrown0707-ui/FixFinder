@@ -1,0 +1,3 @@
+SuperNotInitialised.kt:3:13: error: this type has a constructor, so it must be initialized here.
+class Dog : Animal
+            ^^^^^^

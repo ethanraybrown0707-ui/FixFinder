@@ -1,0 +1,4 @@
+line 3: 'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.
+  explained as: This was part of Kotlin once and is no longer to be used.
+  kotlin-deprecated-name changes line 3 to:
+    |     println(name.uppercase())

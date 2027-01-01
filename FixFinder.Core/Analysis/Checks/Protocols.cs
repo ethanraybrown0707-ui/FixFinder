@@ -23,14 +23,62 @@ public sealed class Protocols(
     /// <summary>What the rest of the program settles about the locks and files of each function.</summary>
     /// <param name="LetGoOnly">Locks some function lets go of without ever taking: one function takes such a lock for another to let go of.</param>
     /// <param name="OpenIsItsOwn">Whether the program has an open of its own, which need not give back a file.</param>
-    public sealed record ElsewhereInTheProgram(IReadOnlySet<string> LetGoOnly, bool OpenIsItsOwn)
+    /// <param name="NeverClosed">The private fields that no code of their class closes, or hands to anything that might.</param>
+    public sealed record ElsewhereInTheProgram(IReadOnlySet<string> LetGoOnly, bool OpenIsItsOwn, IReadOnlySet<string> NeverClosed)
     {
-        public static ElsewhereInTheProgram Of(IrProgram program) => new(
+        /// <summary>Each fact in words, so that a function's kept findings are only used again while all of them still hold.</summary>
+        public IEnumerable<string> InWords => LetGoOnly.Select(name => $"let go of without being taken: {name}").Concat(NeverClosed.Select(name => $"never closed: {name}"))
+            .Append($"open is its own: {OpenIsItsOwn}");
+
+        /// <param name="isAllOfIt">Whether the program holds all the code there is to read, and not one part of a large file.</param>
+        public static ElsewhereInTheProgram Of(IrProgram program, bool isAllOfIt = true) => new(
             program.AllFunctions.SelectMany(function => LocksOf(function, program.Language, Releases).Except(LocksOf(function, program.Language, Acquires))).ToHashSet(StringComparer.Ordinal),
             program.Language == SourceLanguage.Python && (
                 program.Functions.Any(function => function is { Name: "open", Owner: null }) ||
                 program.Functions.Where(function => function.Name == IrFunction.ModuleBody).SelectMany(module => IrWalk.Statements(module.Body))
-                    .Any(statement => statement is Assign { Target: Name { Identifier: "open" }, Value: Name or Member or Call })));
+                    .Any(statement => statement is Assign { Target: Name { Identifier: "open" }, Value: Name or Member or Call })),
+            isAllOfIt ? LeftOpenByAll(program) : new HashSet<string>());
+
+        private static HashSet<string> LeftOpenByAll(IrProgram program)
+        {
+            var held = program.Classes.SelectMany(type => type.Fields).ToLookup(field => field.Name, StringComparer.Ordinal)
+                .Where(fields => fields.All(field => field.IsPrivate && field.Initial is null)).Select(fields => fields.Key).ToHashSet(StringComparer.Ordinal);
+            if (held.Count == 0) return held;
+
+            foreach (var function in program.AllFunctions)
+            {
+                held.ExceptWith(function.ReadUnseen);
+                foreach (var statement in IrWalk.Statements(function.Body))
+                    foreach (var expression in statement is Assign { Target: var target, Value: var given } && Owner(target) is not null ? [given] : IrWalk.Expressions(statement)) Visit(expression);
+            }
+
+            return held;
+
+            // writer.println(line) and writer != null leave it open. Whatever else is done with it may close it, or let something close it.
+            void Visit(Expr expression)
+            {
+                switch (expression)
+                {
+                    case Member { Target: var holder, MemberName: var asked } when Owner(holder) is { } used && held.Contains(used):
+                        if (MayLetGo.Contains(asked)) held.Remove(used);
+                        break;
+                    case Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual, Left: var compared, Right: Literal { Kind: LiteralKind.Null } } when Owner(compared) is not null:
+                        break;
+                    case Name or Member when Owner(expression) is { } mentioned:
+                        held.Remove(mentioned);
+                        break;
+                    default:
+                        foreach (var child in IrWalk.Children(expression)) Visit(child);
+                        break;
+                }
+            }
+        }
+
+        /// <summary>What closes a file, or sees that what was written has reached it.</summary>
+        private static readonly IReadOnlySet<string> MayLetGo = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "close", "Close", "Dispose", "DisposeAsync", "flush", "Flush", "FlushAsync", "AutoFlush", "checkError", "disconnect", "shutdown", "stop",
+        };
     }
 
     private static IEnumerable<string> LocksOf(IrFunction function, SourceLanguage language, Func<string, SourceLanguage, bool> does) =>
@@ -370,6 +418,10 @@ public sealed class Protocols(
         {
             if (name.StartsWith("monitor ", StringComparison.Ordinal) || _handedOn.Contains(name)) continue;
 
+            // One kept in a field, or in a variable of the code around, is for other code to close - if any does.
+            var isItsOwn = Own.Contains(name);
+            if (!isItsOwn && elsewhere?.NeverClosed.Contains(name) != true) continue;
+
             var everyWay = marks.All(m => m.Phase == Phase.Open);
             foreach (var opened in marks.Where(m => m is { Phase: Phase.Open, KeepsOpen: true }))
             {
@@ -381,8 +433,10 @@ public sealed class Protocols(
 
                 var openedHow = opened.OpenedBy is { } opener ? $"opened here - `{opener.Function}` opens it on line {opener.OpensOnLine} and gives it back -" : "opened here,";
                 report(opened.Kind == Resource.File ? "analysis-resource-not-closed" : "analysis-connection-not-closed", opened.At,
-                    $"`{IrText.AsWritten(name)}`, {openedHow} is still open {(everyWay ? "" : "on some ways ")}{wayOut}, and nothing " +
-                    $"else was given it to close - {consequence}. {CloseAdviceFor(opened.Kind)}",
+                    isItsOwn
+                        ? $"`{IrText.AsWritten(name)}`, {openedHow} is still open {(everyWay ? "" : "on some ways ")}{wayOut}, and nothing " +
+                          $"else was given it to close - {consequence}. {CloseAdviceFor(opened.Kind)}"
+                        : $"`{IrText.AsWritten(name)}`, {openedHow} is kept in a field, and nothing in the program closes it - {consequence}. {CloseAdviceForAField}",
                     IsPython ? Severity.Suggestion : Severity.Warning, Confidence.Likely);
             }
         }
@@ -474,11 +528,22 @@ public sealed class Protocols(
         _ => CloseAdvice,
     };
 
+    /// <summary>The names the function binds for itself: in a language that declares its variables, one it only gives a value to is a field or belongs to the code around.</summary>
+    private HashSet<string> Own => _own ??= IrWalk.LocalNames(graph.Function,
+        assigningDeclares: language is SourceLanguage.Python or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Bash);
+
+    private HashSet<string>? _own;
+
+    private string CloseAdviceForAField => language == SourceLanguage.CSharp
+        ? "Give the class a `Dispose()` that disposes of it, and call that when the object is done with"
+        : "Give the class a `close()` that closes it, and call that when the object is done with";
+
     private string CloseAdvice => language switch
     {
         SourceLanguage.Python => "Open it with `with open(...) as f:`, which closes it however the function ends",
         SourceLanguage.CSharp => "Declare it with `using`, which disposes of it however the method ends",
         SourceLanguage.PowerShell => "Close it in a finally block, which runs however the function ends",
+        SourceLanguage.Kotlin => "Read or write it inside `.use { ... }`, which closes it however the function ends",
         _ => "Open it in a try-with-resources - try (var reader = ...) { ... } - which closes it however the method ends",
     };
 
@@ -518,7 +583,7 @@ public sealed class Protocols(
                 state.Remove(owner);
                 return true;
 
-            case Call { Callee: Member { Target: var taken, MemberName: var method } } call when Acquires(method) && Owner(taken) is { } owner && !_handedOn.Contains(owner):
+            case Call { Callee: Member { Target: var taken, MemberName: var method } } call when Acquires(method) && !IsOfCoroutines(taken) && Owner(taken) is { } owner && !_handedOn.Contains(owner):
                 state[owner] = [new Mark(Phase.Held, call.Span.Line, call.Span)];
                 return true;
 
@@ -526,7 +591,7 @@ public sealed class Protocols(
                 state["monitor " + guarded] = [new Mark(Phase.Held, enter.Span.Line, enter.Span)];
                 return true;
 
-            case Call { Callee: Member { Target: var released, MemberName: var method } } release when Releases(method) && Owner(released) is { } owner && state.ContainsKey(owner):
+            case Call { Callee: Member { Target: var released, MemberName: var method } } release when Releases(method) && !IsOfCoroutines(released) && Owner(released) is { } owner && state.ContainsKey(owner):
                 if (reporting) ReleasedAgain(state, owner, IrText.AsWritten(owner), release, method);
                 state[owner] = [new Mark(Phase.Released, release.Span.Line, release.Span)];
                 return true;
@@ -560,7 +625,7 @@ public sealed class Protocols(
         var consequence = (language, method) switch
         {
             (SourceLanguage.Python, _) => "Python's threading raises RuntimeError",
-            (SourceLanguage.Java, _) => "it throws IllegalMonitorStateException",
+            (SourceLanguage.Java or SourceLanguage.Kotlin, _) => "it throws IllegalMonitorStateException",
             (SourceLanguage.CSharp, _) => "Monitor.Exit throws SynchronizationLockException",
             (SourceLanguage.Go, "RUnlock") => "Go stops the whole program with \"fatal error: sync: RUnlock of unlocked RWMutex\"",
             (SourceLanguage.Go, _) => "Go stops the whole program with \"fatal error: sync: unlock of unlocked mutex\"",
@@ -628,6 +693,13 @@ public sealed class Protocols(
     private bool Acquires(string method) => Acquires(method, language);
 
     private bool Releases(string method) => Releases(method, language);
+
+    /// <summary>
+    /// Whether a lock is not known to be one of Java's: a Mutex of Kotlin's coroutines has a lock and an unlock too, is let go of by whoever
+    /// names its owner, and is not in the library Kotlin comes with.
+    /// </summary>
+    private bool IsOfCoroutines(Expr held) => language == SourceLanguage.Kotlin &&
+        !(Owner(held) is { } name && AbstractChecks.DeclaredTypes(graph.Function).TryGetValue(name, out var type) && type.Name is "ReentrantLock" or "Lock" or "ReadLock" or "WriteLock");
 
     private static bool Acquires(string method, SourceLanguage language) =>
         language == SourceLanguage.Python ? method == "acquire" : method is "lock" or "lockInterruptibly" or "Lock" or "RLock";

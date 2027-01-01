@@ -1,0 +1,3 @@
+AndWord\AndWord.kt:3:23: error: argument type mismatch: actual type is 'Int', but 'Boolean' was expected.
+    if (a > 1 and a < 5) println("x")
+                      ^

@@ -139,6 +139,7 @@ public static class FindingLayout
                     ? "a copy with the change ran without the error"
                     : "a copy with the change ran to the end"),
                 StageResult.Failed => new FixCertainty(Confidence.Possible, "a copy with the change was run, and it still failed"),
+                _ when verified.LeavesOnlyOtherErrors => new FixCertainty(Confidence.Possible, "a copy with the change no longer has this error, but it was not run, as its other errors keep it from building"),
                 _ => verified.ResultOf(VerificationStage.Compiled) switch
                 {
                     StageResult.Passed => new FixCertainty(Confidence.Possible, MadeTheBreakingCallAgain(finding)

@@ -1,0 +1,3 @@
+line 2: destructuring of type 'Pair<Int, Int>' requires operator function 'component3()'.
+  explained as: val (a, b) = ...
+  no change

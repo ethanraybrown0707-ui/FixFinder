@@ -1,0 +1,3 @@
+line 2: java.lang.StackOverflowError
+  explained as: A function called itself, and that call did the same, until there was no room left for the calls.
+  no change

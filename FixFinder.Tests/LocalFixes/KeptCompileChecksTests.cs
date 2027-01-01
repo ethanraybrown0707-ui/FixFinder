@@ -126,6 +126,7 @@ public class KeptCompileChecksTests
     [InlineData("check.ex", false)]
     [InlineData("check.ml", false)]
     [InlineData("check.scala", false)]
+    [InlineData("check.kt", false)]
     public void OnlyTheLanguagesWhoseCheckReadsNothingTheKeyDoesNotListAreKept(string file, bool kept) =>
         Assert.Equal(kept, KeptCompileChecks.KeptFor(file));
 

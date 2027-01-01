@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.IllegalArgumentException: not enough money
+	at RunThrowKt.withdraw(RunThrow.kt:2)
+	at RunThrowKt.main(RunThrow.kt:7)
+	at RunThrowKt.main(RunThrow.kt)

@@ -41,6 +41,12 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
     public bool NullnessKnown { get; init; } = true;
 
     /// <summary>
+    /// Whether the program had shown there to be something in this collection before code that is not followed was given it: it may hold
+    /// nothing now, and nothing says that it does. Of a number, that it is such a collection's size.
+    /// </summary>
+    public bool SizeForgotten { get; init; }
+
+    /// <summary>
     /// Whether the number is only what arithmetic makes of the value: Bash works out <c>(( n > 5 ))</c> of any text, taking an empty one
     /// for 0, 010 for 8 and a name for what the variable of that name holds, so what the text itself is stays open.
     /// </summary>
@@ -85,10 +91,16 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
 
     public bool MayBeNull => MayBe(ValueKind.Null);
 
+    /// <summary>Whether a size was lost where two ways meet: one way that had never shown there to be anything says that there may be nothing.</summary>
+    private bool ForgottenInBoth(AbstractValue other) => (SizeForgotten || other.SizeForgotten) && WasShownToHoldSomething && other.WasShownToHoldSomething;
+
+    private bool WasShownToHoldSomething => SizeForgotten || (IsNumber ? Number.Low : Length.Low) >= 1;
+
     public AbstractValue Join(AbstractValue other) =>
         new(Kinds | other.Kinds, Number.Join(other.Number), Length.Join(other.Length))
         {
             NullnessKnown = NullnessKnown && other.NullnessKnown,
+            SizeForgotten = ForgottenInBoth(other),
             NothingIs = NothingJoined(other),
             OnlyAsArithmeticReadsIt = OnlyAsArithmeticReadsIt || other.OnlyAsArithmeticReadsIt,
         };
@@ -97,6 +109,7 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
         new(Kinds | next.Kinds, Number.Widen(next.Number), Length.Widen(next.Length))
         {
             NullnessKnown = NullnessKnown && next.NullnessKnown,
+            SizeForgotten = ForgottenInBoth(next),
             NothingIs = NothingJoined(next),
             OnlyAsArithmeticReadsIt = OnlyAsArithmeticReadsIt || next.OnlyAsArithmeticReadsIt,
         };
@@ -105,6 +118,7 @@ public sealed record AbstractValue(ValueKind Kinds, Interval Number, Interval Le
         new(Kinds & next.Kinds, Number.Narrow(next.Number), Length.Narrow(next.Length))
         {
             NullnessKnown = NullnessKnown && next.NullnessKnown,
+            SizeForgotten = ForgottenInBoth(next),
             NothingIs = (Kinds & next.Kinds & ValueKind.Null) == 0 ? NothingKind.NullOrUndefined
                 : NothingIs != NothingKind.NullOrUndefined ? NothingIs : next.NothingIs,
             OnlyAsArithmeticReadsIt = OnlyAsArithmeticReadsIt || next.OnlyAsArithmeticReadsIt,

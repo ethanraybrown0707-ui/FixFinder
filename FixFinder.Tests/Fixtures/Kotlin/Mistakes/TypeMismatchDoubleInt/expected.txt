@@ -1,0 +1,4 @@
+line 2: initializer type mismatch: expected 'Int', actual 'Double'.
+  explained as: Kotlin never turns one kind of number into another by itself.
+  kotlin-declared-number-type changes line 2 to:
+    |     val count: Double = 5.5

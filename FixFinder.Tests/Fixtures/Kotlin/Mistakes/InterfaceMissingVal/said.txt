@@ -1,0 +1,4 @@
+InterfaceMissingVal\InterfaceMissingVal.kt:2:1: error: class 'Square' is not abstract and does not implement abstract member:
+val sides: Int
+class Square : Shape
+^^^^^^^^^^^^

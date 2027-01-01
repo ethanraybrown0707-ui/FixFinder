@@ -1,0 +1,3 @@
+Exception in thread "main" java.lang.IllegalStateException: not finished
+	at RunErrorKt.main(RunError.kt:2)
+	at RunErrorKt.main(RunError.kt)

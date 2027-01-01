@@ -1,0 +1,3 @@
+UnitUsed.kt:6:22: error: initializer type mismatch: expected 'Int', actual 'Unit'.
+    val total: Int = show(3)
+                     ^^^^

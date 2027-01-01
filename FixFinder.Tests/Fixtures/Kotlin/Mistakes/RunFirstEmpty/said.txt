@@ -1,0 +1,4 @@
+Exception in thread "main" java.util.NoSuchElementException: List is empty.
+	at kotlin.collections.CollectionsKt___CollectionsKt.first(_Collections.kt:226)
+	at RunFirstEmptyKt.main(RunFirstEmpty.kt:3)
+	at RunFirstEmptyKt.main(RunFirstEmpty.kt)

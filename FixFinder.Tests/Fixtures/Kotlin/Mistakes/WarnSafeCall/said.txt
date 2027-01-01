@@ -1,0 +1,3 @@
+WarnSafeCall.kt:3:17: warning: unnecessary safe call on a receiver of non-null type 'String'.
+    println(name?.length)
+                ^^

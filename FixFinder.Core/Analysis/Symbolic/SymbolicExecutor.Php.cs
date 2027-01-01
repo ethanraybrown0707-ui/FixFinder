@@ -560,7 +560,7 @@ public sealed partial class SymbolicExecutor
             case "strtoupper" or "strtolower" or "strrev" or "ucfirst" or "lcfirst" or "ucwords" when given is [SymText text, ..]:
                 return new SymText(text.Length);
             case "trim" or "ltrim" or "rtrim" or "chop" when given is [SymText { TypedAt: not null } typed]:
-                return typed;
+                return Trimmed(typed, path);
             case "trim" or "ltrim" or "rtrim" or "chop" when given is [SymText text, ..]:
                 return new SymText(PhpLength(path, LinearTerm.Of(0), text.Length));
         }

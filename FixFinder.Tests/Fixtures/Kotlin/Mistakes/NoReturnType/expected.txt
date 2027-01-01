@@ -1,0 +1,4 @@
+line 2: return type mismatch: expected 'Unit', actual 'Int'.
+  explained as: This function says nothing about what it gives back, which means it gives back nothing: Kotlin calls that Unit.
+  kotlin-result-type changes line 1 to:
+    | fun doubled(n: Int): Int {

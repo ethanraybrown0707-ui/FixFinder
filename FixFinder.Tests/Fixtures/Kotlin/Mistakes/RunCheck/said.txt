@@ -1,0 +1,3 @@
+Exception in thread "main" java.lang.IllegalStateException: the shop is shut
+	at RunCheckKt.main(RunCheck.kt:3)
+	at RunCheckKt.main(RunCheck.kt)

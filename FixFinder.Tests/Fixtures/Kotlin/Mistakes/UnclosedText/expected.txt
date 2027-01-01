@@ -1,0 +1,4 @@
+line 2: syntax error: Expecting '"'.
+  explained as: A piece of text starts at a " and has to end at another before its line does.
+  kotlin-unclosed-string changes line 2 to:
+    |     println("hello")

@@ -169,6 +169,14 @@ public static partial class VisitedPatterns
             new(Kind.Flags, @"List\s*(?:<\s*bool\s*>)?\.filled\(\s*[^,()]+,\s*false\s*\)",
                 new(@"(?<not>!\s*)?(?<![\w.])(?<set>[A-Za-z_]\w*)" + Index), @"\b{s}\s*(?:\[[^\]]*\]\s*)+=(?!=)", "{s}[{item}] = true;", Typed: @"\bList\s*<\s*bool\s*>"),
         ], TypeFirst: true, Declared: TypedDeclared),
+        new("logic-kotlin-visited-never-added", CodePattern.Files(".kt"), Syntax.Kotlin, Blocks.Braces,
+        [
+            new(Kind.Set, @"(?:mutableSetOf|hashSetOf|linkedSetOf|HashSet|LinkedHashSet|TreeSet)\s*(?:<[^()]*>)?\s*\(\s*\)",
+                new(@"(?<not>!\s*)?\b(?<set>[A-Za-z_]\w*)\.contains\(\s*(?<item>[^()]+?)\s*\)|(?<!\bfor\s*\([^()]*)\b(?<item>[A-Za-z_][\w.]*)\s+(?<not>!)?in\s+(?<set>[A-Za-z_]\w*)\b"),
+                @"\b{s}\s*\+=|\b{s}\.(?:add|addAll)\(", "{s}.add({item})", Typed: @":\s*(?:Mutable|Hash|LinkedHash)?Set\s*<"),
+            new(Kind.Flags, @"(?:BooleanArray\s*\([^()]*\)|(?:Array|MutableList)\s*\([^()]*\)\s*\{\s*false\s*\})",
+                new(@"(?<not>!\s*)?(?<![\w.])(?<set>[A-Za-z_]\w*)" + Index), @"\b{s}\s*(?:\[[^\]]*\]\s*)+=(?!=)", "{s}[{item}] = true", Typed: @":\s*BooleanArray\b"),
+        ]),
         new("logic-scala-visited-never-added", CodePattern.Files(".scala", ".sc"), Syntax.Scala, Blocks.Braces,
         [
             new(Kind.Set, @"(?:(?:scala\.collection\.)?mutable\.)?(?:Hash|Linked)?Set(?:\[[^\]]*\])?\s*(?:\(\s*\)|\.empty(?:\[[^\]]*\])?)",
@@ -439,7 +447,7 @@ public static partial class VisitedPatterns
         return line;
     }
 
-    [GeneratedRegex(@"\b(?:def|fn|func|function|sub)\s+(?:\([^()]*\)\s*)?(?:[\w$]+\s*(?:\.|::|:)\s*)*(?<name>[A-Za-z_$][\w$-]*[?!]?)", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(?:def|fn|func|function|sub|fun)\s+(?:\([^()]*\)\s*)?(?:[\w$]+\s*(?:\.|::|:)\s*)*(?<name>[A-Za-z_$][\w$-]*[?!]?)", RegexOptions.IgnoreCase)]
     private static partial Regex DefinedByWord();
 
     [GeneratedRegex(@"(?<![\w$])(?<name>[A-Za-z_$][\w$]*)\s*[:=]\s*(?:async\s+)?(?:function\b|\([^()]*\)\s*(?::[^=]*)?=>|[A-Za-z_$][\w$]*\s*=>)")]

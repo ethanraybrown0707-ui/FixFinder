@@ -22,6 +22,7 @@ public static partial class NeverRunningLoopPatterns
         Loop("logic-ruby-loop-never-runs", CodePattern.Files(".rb"), Syntax.Python, RubyRange(), RubyChange),
         Loop("logic-rust-loop-never-runs", CodePattern.Files(".rs"), Syntax.CLike, RustRange(), RustChange),
         Loop("logic-scala-loop-never-runs", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ScalaRange(), ScalaChange),
+        Loop("logic-kotlin-loop-never-runs", CodePattern.Files(".kt"), Syntax.Kotlin, KotlinRange(), KotlinChange),
         Loop("logic-lua-loop-never-runs", CodePattern.Files(".lua"), Syntax.Lua, LuaRange(), LuaChange),
         Loop("logic-fsharp-loop-never-runs", CodePattern.Files(".fsx"), Syntax.FSharp, FSharpRange(), FSharpChange),
         Loop("logic-perl-loop-never-runs", CodePattern.Files(".pl", ".pm"), Syntax.Perl, PerlRange(), PerlChange),
@@ -73,6 +74,16 @@ public static partial class NeverRunningLoopPatterns
     private static partial Regex ScalaRange();
 
     private static string? ScalaChange(Match loop) => $"{loop.Groups["start"].Value} {loop.Groups["kind"].Value} {loop.Groups["stop"].Value} by -1";
+
+    /// <summary>for (i in 10..1) or for (i in 10 until 0), whose first number is the larger - Kotlin counts down with downTo.</summary>
+    [GeneratedRegex(@"\bfor\s*\(\s*\w+\s+in\s+(?<range>(?<start>-?\d+)\s*(?:\.\.(?<before><)?|\s(?<before>until)\s)\s*(?<stop>-?\d+))(?![\w.])")]
+    private static partial Regex KotlinRange();
+
+    private static string? KotlinChange(Match loop)
+    {
+        var last = loop.Groups["before"].Success ? Number(loop, "stop") + 1 : Number(loop, "stop");
+        return $"{loop.Groups["start"].Value} downTo {last.ToString(CultureInfo.InvariantCulture)}";
+    }
 
     /// <summary>for i = 10, 1 do - two numbers, the first larger, and no step.</summary>
     [GeneratedRegex(@"\bfor\s+[A-Za-z_]\w*\s*=\s*(?<range>(?<start>-?\d+)\s*,\s*(?<stop>-?\d+))\s+do\b")]

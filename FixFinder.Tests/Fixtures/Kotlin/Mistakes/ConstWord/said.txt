@@ -1,0 +1,3 @@
+ConstWord\ConstWord.kt:2:5: error: modifier 'const' is not applicable to 'local variable'.
+    const val rate = 3
+    ^^^^^

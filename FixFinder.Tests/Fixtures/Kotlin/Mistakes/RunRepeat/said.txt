@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.IllegalArgumentException: Count 'n' must be non-negative, but was -1.
+	at kotlin.text.StringsKt__StringsJVMKt.repeat(StringsJVM.kt:864)
+	at RunRepeatKt.main(RunRepeat.kt:2)
+	at RunRepeatKt.main(RunRepeat.kt)

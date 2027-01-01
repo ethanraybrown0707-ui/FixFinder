@@ -9,7 +9,8 @@ public sealed partial class GccClangParser : IStackTraceParser, IMultiErrorParse
     public string LanguageId => "gcc";
     public string DisplayName => "gcc / clang";
 
-    [GeneratedRegex(@"^(?<file>(?:[A-Za-z]:)?[^\s:][^:]*?):(?<line>\d+):(?<col>\d+):\s*(?<sev>fatal error|error|warning|note):\s*(?<msg>.*)$")]
+    /// <summary>gcc's and clang's way to write an error - and Kotlin's, which has a reader of its own, so a file of Kotlin is passed over.</summary>
+    [GeneratedRegex(@"^(?<file>(?:[A-Za-z]:)?[^\s:][^:]*?)(?<!\.kts?):(?<line>\d+):(?<col>\d+):\s*(?<sev>fatal error|error|warning|note):\s*(?<msg>.*)$")]
     private static partial Regex DiagnosticPattern();
 
     [GeneratedRegex(@"^(?<file>(?:[A-Za-z]:)?[^:\r\n]+?):(?:(?<line>\d+):)?\([^)]*\):\s*undefined reference to [`'‘](?<symbol>[^'`’]+)['’]\s*$")]

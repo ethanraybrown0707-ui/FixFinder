@@ -114,6 +114,48 @@ public class AnalysisCacheTests : IDisposable
         Assert.Equal(0, cache.LastRun.Reused);
     }
 
+    /// <summary>
+    /// Whether a file kept in a field is ever closed is up to every method of its class, called by the one that opens it or not:
+    /// what was found while End did nothing is not said again once End closes the file, nor kept from being said once it stops.
+    /// </summary>
+    [Fact]
+    public async Task ClosingAFieldInAnotherMethodAnalysesTheOneThatOpensItAgain()
+    {
+        const string diary = """
+            using System.IO;
+
+            class Diary
+            {
+                private readonly StreamWriter _lines;
+
+                public Diary(string path)
+                {
+                    _lines = new StreamWriter(path);
+                    _lines.WriteLine("started");
+                }
+
+                public void End() { }
+            }
+            """;
+        var cache = new AnalysisCache();
+        var path = Path.Combine(_temp.Path, "Diary.cs");
+
+        async Task<IReadOnlyList<string>> Found(string code)
+        {
+            await File.WriteAllTextAsync(path, code);
+            var program = await CSharpFrontend.ReadAsync([path]);
+            var cached = Described(AbstractChecks.Run(program, new SourceText(), cache));
+            Assert.Equal(Described(AbstractChecks.Run(program, new SourceText())), cached);
+            return cached;
+        }
+
+        var closing = diary.Replace("End() { }", "End() { _lines.Dispose(); }");
+
+        Assert.StartsWith("analysis-resource-not-closed 9:", Assert.Single(await Found(diary)), StringComparison.Ordinal);
+        Assert.Empty(await Found(closing));
+        Assert.Single(await Found(diary));
+    }
+
     /// <summary>A function changed below the others leaves the ones above it, which neither call it nor move, as they were.</summary>
     [Fact]
     public async Task AFunctionThatCallsNothingChangedIsReused()

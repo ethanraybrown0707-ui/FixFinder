@@ -1,0 +1,24 @@
+ClassWord\ClassWord.kt:2:5: error: this variable must either have an explicit type or be initialized.
+    val class = "A1"
+    ^^^
+ClassWord\ClassWord.kt:2:8: error: syntax error: Expecting property name or receiver type.
+    val class = "A1"
+       ^
+ClassWord\ClassWord.kt:2:15: error: syntax error: Name expected.
+    val class = "A1"
+              ^
+ClassWord\ClassWord.kt:2:17: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val class = "A1"
+                ^^^^
+ClassWord\ClassWord.kt:3:9: error: syntax error: Expecting property name or receiver type.
+    val in = 3
+        ^^
+ClassWord\ClassWord.kt:4:13: error: syntax error: Expecting an argument.
+    println(class)
+            ^
+ClassWord\ClassWord.kt:4:13: error: syntax error: Expecting ')'.
+    println(class)
+            ^^^^^
+ClassWord\ClassWord.kt:4:18: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(class)
+                 ^

@@ -43,7 +43,7 @@ project's libraries writes, when you turn that on.
    and the fix is general advice for the kind of mistake, it follows the line it is for, as written - *Line 2 is
    `print(grades[2])`.* - and the advice itself names nothing the program may not have (a test checks that no guide's
    fix writes, as code, a name its example made up); the exact code to change; **why Axiom thinks this**, as a list
-   of what it saw, each marked - with, for a Python program that stopped, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua,
+   of what it saw, each marked - with, for a Python program that stopped, or a Java, Kotlin, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua,
    Ruby, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null,
    a **variable timeline** of what each variable held, line by line; and then
    **Learn more** - what this kind of mistake is, why it matters, and **step by step**: the file and line to go to, with
@@ -1077,6 +1077,51 @@ right: in pi-hole's `piholeDebug.sh`, a line that asks whether `${file_lines}` i
 already asked. A script brought in with `source` is read, but a call to one of its functions is not followed into, and
 of what a command prints, only that `wc -l` and `grep -c` print a count is known.
 
+A **Kotlin** program - a `.kt` file - is built by the Kotlin compiler and run by Java. The compiler is a Java program, so
+Axiom starts it with the `java` of a JDK on this computer, and installs nothing for it: the one `KOTLIN_HOME` names, the
+one on PATH, or else the newest that Scoop, SDKMAN or Chocolatey put here or that IntelliJ IDEA or Android Studio
+brought with it. How it ran says which. What is built goes into Axiom's build folder, and nothing is written into the
+program's. A file under a Gradle or Maven project's `src/main/kotlin` is built with every Kotlin file there, with the Java files
+in the project's `src/main/java`, and with the libraries it names that are on this computer. When one is not, the errors
+that may be there only because of it are not shown as mistakes: a note says which library it is and how many they were. Anywhere else, a program is the chosen file and the Kotlin files
+around it that its code uses, and a file that defines a name the chosen file defines too is another program, and left
+out. A `.kts` script is not read. A Java file that uses its project's Kotlin is built without it, and that is said too.
+
+Java's trace numbers the lines of an inlined function - `first { ... }`, `forEach`, or one of the program's own - from
+past the end of the file: `marks.kt:23`, for a file of 17 lines. The class Kotlin built holds a map of them, which Axiom
+reads, so each line of a crash is said where it was written. The `!!` that stops a program on a null comes with no
+message, so what was null is read from the line, and followed back as a Java program's is: a copy prints what each name
+was given, and what each `return` gave back. Only a function whose body is in braces is followed, not `fun find() = ...`.
+
+What the compiler refuses becomes a change: `let` or `const` becomes `val`, and `val` `var` where it is given a second
+value; Java's `int total = 0;`, `String[] names` and `for (int i = 0; i < 3; i++)` are written as Kotlin writes them;
+`a ? b : c` becomes `if (a) b else c`; `new` goes, and `elif`, `None` and `&&` written as `and` become Kotlin's own; a
+misspelt name becomes the nearest there is; a name from a library gets its `import`; `.` becomes `?.` where the value
+may be null, or a value is given for when it is; `listOf` becomes `mutableListOf` where something is added; a value is
+turned into the type that is asked for; and `open`, `override`, `suspend` and a class's own `val` are put where the
+message asks for them. So does what stops a program: `/` by zero, `first { }` with nothing that fits, `0..marks.size`, a
+function that never stops calling itself, and a list changed by the loop that walks it. There are 64 such rules,
+and 184 programs with a mistake in each, whose messages were taken from Kotlin 2.5.0, hold them to what Kotlin says.
+
+Kotlin's code is read for logic mistakes by 60 checks. Nine are its own: `0..marks.size` used as positions;
+`"$word.length"`, which prints the word and then `.length`; an array printed as it is, `[I@` and a code;
+`(7 / 2).toDouble()`, which is 3.0; `===` between two texts; `line.split("\\s+")`, which looks for the characters `\s+`, as
+Kotlin's `split` takes plain text; `List(3) { row }`, whose rows are one row; `digit.code` taken for the digit a Char
+shows; and two decimals compared with `==`. The others are those described below with the languages that share them. Each was
+held to a pair of programs, one with the mistake and one without, built and run with Kotlin 2.5.0.
+
+**Every value is followed through a Kotlin program**, read by Axiom's own reader. What Kotlin
+does was measured first, in Kotlin 2.5.0, and is what the analyses take it to do: a value whose
+type has no `?` is never null, and the compiler refuses `.` on one that has, so only `!!` is said to stop on a null;
+which function a call goes to follows Kotlin's own order, a class's own before one added to it from outside; a class is
+final unless it says `open`; and a `return` inside braces handed to another function leaves the function around it, if
+those braces are run at all. The reader was tried on the 3,026 Kotlin files of okhttp, kotlinx.coroutines, Exposed,
+Exercism's Kotlin exercises and TheAlgorithms' Kotlin. For 3,020 it gave the same tree as Kotlin's own parser; two are
+refused by both; and the other four differ only in how the two trees were printed. The analyses make 599 claims on them:
+536 in three of okhttp's test files, which only check that its old names still compile, mostly by giving a variable a
+value that nothing reads, and 63 in all the rest. A failure worked out by reading Kotlin is not run to show it happens,
+only Java's own locks are followed, not a coroutine's `Mutex`, and what a fix changes is not worked out.
+
 An **Elixir** program - an `.exs` or `.ex` file - is compiled by Elixir itself before it runs, through a small check of
 Axiom's that runs none of it but what sits directly inside a `defmodule`, as running it would: Elixir's parser reads
 the file, each module is compiled, and the rest is compiled into a function that is never called - so `IO.gets` waits
@@ -1189,7 +1234,7 @@ crash is read as JavaScript's, at the lines of the `.ts` file as written, in a f
 rules are TypeScript's: a misspelt name, a `const` given a new value, and an import without its extension -
 `'./helpers'` for `'./helpers.ts'`, which Node finds only by its whole name - become fixes, and so do a bracket, a
 closing brace or a quote left open, a `)` missing before a block's `{`, and a comma missing between two items; each
-change is checked in a copy - by the same check - and run. JavaScript's 100 logic checks read it too, in the JavaScript
+change is checked in a copy - by the same check - and run. JavaScript's 95 logic checks read it too, in the JavaScript
 Node runs - its lines with every type replaced by spaces, by Node's own `stripTypeScriptTypes`, so each line and column
 is where it was - and a check's change is made to the lines as written, types and all: `for (let i: number = 0; i <=
 names.length; i++)` becomes `for (let i: number = 0; i < names.length; i++)`. The Node.js the program runs with takes
@@ -2084,15 +2129,15 @@ where it is at a turn of the mouse wheel, a click or any other key.
 | **Line** | The file and line it is on - for a notebook, the cell and the line in it. |
 | **Summary** | For a crash traced back to where it began, the line it stopped on and the line the root cause was introduced on: *Crash on line 10. Root cause introduced on line 9.* |
 | **Cause** | Why it happened in this program, before anything about the language: what the check that found it said of this code, or what the compiler or the run said of this line - *The program stopped on line 10 with TypeError: ...*; for an error the program printed and carried on past - a PHP or Perl warning, an error PowerShell printed as the script went on, an exception printed by a run that ended with success - *The program printed this on line 3, and carried on: ...* |
-| **How it got there** | For a program that stopped on a missing value - None in Python, F# and OCaml; null, undefined, nil or undef in Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl and Rust; undefined, false, none or error in Erlang; NULL in C; and $null in a PowerShell script that printed an error on it - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
-| **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
+| **How it got there** | For a program that stopped on a missing value - None in Python, F# and OCaml; null, undefined, nil or undef in Java, Kotlin, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl and Rust; undefined, false, none or error in Erlang; NULL in C; and $null in a PowerShell script that printed an error on it - the way it went, in the order the run took it: each call that made it or passed it on, the line that gave it back, the line that set it and the line that stopped, each call set further in than the one that made it - *`main()`, line 21 - calls `load_member(3)`*, then *`find_member()`, line 8 - gives back None: `return None`*. Every step is one the run, or the copy that followed the value, recorded. For any other crash whose trace lists more than one of the program's own lines - in Python, Java, JavaScript, TypeScript, C#, Go, Rust, C, C++, PHP, Dart, Lua, Ruby, Elixir, Erlang and F# - the calls the trace listed, outermost first: *The top level, line 17 - calls `main()`*, then each line that called the next function in, down to *`average()`, line 3 - stops on `return total // len(values)`*. |
+| **Why this line ran** | For a program that stopped with an error in its own code - in Python, Java, Kotlin, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl and C - or a PowerShell script that printed one: each if, else if, else and while around the line it stopped on, or printed it on, outermost first, whether it was true or false the last time the call that stopped reached it, and what the names its condition reads held then - *`while index <= len(prices):` on line 4 was true - `index` was `3`, `prices` was `[3, 4, 5]`*. Every value is one a run recorded: Python's second run as that call reached the condition, the other languages' copy as described below. |
 | **Most likely fix** | What to change. Where a run traced the value a program stopped on, and the only change worked out makes the line skip that value, this is what the trace says to decide instead. |
 | **Fix confidence** | How sure Axiom is of the fix, read off how far the change was taken: **Certain** - a copy with it printed what you said it should; **Likely** - a copy with it ran without the error, or to the end; **Possible** - it builds but was not run - or only the call that broke the line was made again on a copy with it, not the whole program - it was not tried, or it only stops the failure, which leaves what should happen instead to you. |
 | **How this fix was checked** | For a finding whose fix the fix engine took through its checks: the fix's status, and each stage with its mark - ✓ passed, ✗ failed, ? inconclusive, – not run - and what was done at it. See [How a fix is checked](#how-a-fix-is-checked). |
 | **What this fix assumes** | What has to be true for the fix to be right that Axiom cannot check - for a guard against dividing by 0, that 0 is what the line should give then. |
 | **Other fixes considered** | The other changes the fix engine worked out for the finding, each with its status and why. |
 | **Why Axiom thinks this** | What it saw, a line each, marked ✓ or ✕: what the run that traced the value recorded, or what stands behind the finding; what goes against it - a call given every value it was worked out to fail with that went to its end; then how each stage of trying the fix went. Under it, the ids of the evidence it rests on, from the check's Evidence. |
-| **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust, C and PowerShell the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Elixir as its `inspect` writes it, `%{name: "Ada", age: 36}`; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug; in Scala as its own `toString` writes it, `List(40, 55)` or `Map(Ada -> a)`, with text in quotes and an array as its items, `Array(3, 4, 5)`; in C as a whole number, a number with a point, a letter or text in quotes, true or false, or an address - NULL when it is one - with a struct, or a type the file names for itself, not shown; and in PowerShell as JSON on one line, as `ConvertTo-Json -Compress` writes it, `{"Ada":"a"}`. In a saved report, each variable is a fold to open. |
+| **Variable timeline** | For a Python program that stopped with an error in its own code, or a Java, Kotlin, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust or C program that stopped on a missing value, or a PowerShell script that printed an error on $null: choose a variable, and see each value it held where the program stopped, in order, with the line that gave it - or, for a parameter, the call that did. Every value is one the program held. In Python a second run records them as it goes: each time a name was given a value, and each time a list, dictionary or set it held grew or shrank, up to the last 50 for each. In Java, Scala, JavaScript, TypeScript, C#, Go, PHP, Dart, Lua, Ruby, Elixir, Perl, Rust, C and PowerShell the copy that follows the missing value back prints them: after each line that does nothing but give a variable a value, in the method or function it stopped in - or the file's top level - from the call that began it, up to 60 such lines and the last 50 values of each. In JavaScript and TypeScript a Map is shown as its keys and values and a Set as its items, which JSON alone would write as {}. In Go a pointer inside a list or a map is followed, where Go's own `%+v` writes its address, and nil is written as nil. In PHP a value is written as `json_encode` writes it, an object with its class's name first; in Dart as its `toString` writes it - an object of the program's own class as `Instance of 'Member'` - with text in quotes; and in Lua a table as its items and then its keys, `{apples = {count = 4}}`, where Lua's own `tostring` writes an address; in Ruby as `inspect` writes it, without an object's address; in Elixir as its `inspect` writes it, `%{name: "Ada", age: 36}`; in Perl as `Data::Dumper` writes it, on one line, with a hash's keys in order; in Rust with `{:?}`, or as `None`, `Some(..)` or `(its type has no Debug)` for a type without Debug; in Scala as its own `toString` writes it, `List(40, 55)` or `Map(Ada -> a)`, with text in quotes and an array as its items, `Array(3, 4, 5)`; in C as a whole number, a number with a point, a letter or text in quotes, true or false, or an address - NULL when it is one - with a struct, or a type the file names for itself, not shown; and in PowerShell as JSON on one line, as `ConvertTo-Json -Compress` writes it, `{"Ada":"a"}`. In a saved report, each variable is a fold to open. |
 | **What this kind of mistake is** | Under **Learn more**: the explanation for someone new to programming, with the idea behind it spelled out in plain words - after what happened in this program, never before it. |
 | **Why it matters** | What goes wrong because of it. |
 | **To see it happen** | How to make it happen yourself, said only from what Axiom ran or worked out: the call a run confirmed it with - call `take(flag=False)`; what the program's own run was given - run share.py typing `12` then `0`; the values worked out from the code that make it fail; or the language refusing the code before it starts. A finding nothing ran - a way of writing code that is usually a mistake - has none, rather than a guess, and so does one whose values a call was given in full and went to its end with. |
@@ -2286,7 +2331,7 @@ given 2, `if n > 0:` was true with `n` as `2`, though the call given 0 reached t
 more than one line, and the else of a for, a while or a try, are left out with their chain, as what was decided there
 is not read here; and when the run does not record the call reaching one of the conditions, none is shown.
 
-Java, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl, C and C++ say it too, whatever the error, from
+Java, Kotlin, Scala, JavaScript, TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl, C and C++ say it too, whatever the error, from
 a copy of the program that prints what each condition read - C's and C++'s on Windows with gcc and g++, where the copy is built with
 Axiom's crash report, so the same crash is one of the same kind on the same line: through a null pointer when the
 program's was, or not. Their ifs, else ifs, elses and whiles are read from the blocks: a brace on the header's line or
@@ -2665,7 +2710,7 @@ what its name says, is deleted and compiled again. Up to 2,000 are kept, and pas
 deleted. They are kept for Python, Java, JavaScript, TypeScript, Ruby, PHP, Lua, Dart, PowerShell and Bash, whose check reads
 nothing but the copy and its toolchain - or, for Java, nothing the key does not list. C# and F# are not kept: their
 compiler is the .NET SDK `dotnet` chooses, which changes when an SDK is installed without `dotnet` itself changing; nor
-are C, C++, Go, Rust, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
+are C, C++, Go, Rust, Kotlin, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
 key does not list in full; Perl, whose check loads installed modules; or Elixir, which runs on an Erlang installed
 elsewhere. Those are remembered only while Axiom is open, as they were before. **Settings** says how many are kept and
 **Clear kept compiles** deletes them; `axiom <file> --cold` checks without using or keeping any, and `--benchmark`
@@ -2685,6 +2730,7 @@ it stops with:
 | JavaScript | `node --check` on every file, told whether it is a module or CommonJS (below) |
 | Go | `go build`, then `go vet` |
 | Scala | Scala CLI's `compile`, offline, with `-deprecation`, and `-Wunused:imports,privates,locals` from Scala 2.13 on |
+| Kotlin | the Kotlin compiler, with `-Wextra` from Kotlin 2.1 on |
 | OCaml | `ocamlc -g`, with OCaml's default warnings |
 | Rust | `rustc`, with its default warnings, its messages as JSON so its suggested changes come with them |
 | Ruby | `ruby -wc` on every file, with its warnings |
@@ -3049,7 +3095,7 @@ stopped - never to have run to the end - and an edit only counts if the program 
 
 In every language it can read, the logic check also **follows every value through the code** (abstract interpretation).
 Each language is read by a parser that agrees with its own compiler where there is one to ask - Python's `ast`, javac's
-tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++, JavaScript, Rust, PHP and Bash, where this machine has no
+tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++, JavaScript, Rust, PHP, Kotlin and Bash, where this machine has no
 parser to ask. Everything lands in one shared form, and each
 function becomes a graph of the ways through it. Every variable is tracked as the kinds of value it can hold, its range of
 numbers, its range of lengths and whether it can be null, through every branch and loop until nothing changes:
@@ -3071,7 +3117,7 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | Using a file after it is closed | `handle.readline()` after the `with` block that opened it |
 | Using a connection or a socket after it is closed | `conn.execute(...)` after `conn.close()` - a sqlite3 connection, or a socket in Python, Java or C# |
 | Sending on a socket before connecting it | `socket.socket()`, then `sendall` with no `connect`; `new Socket()`, then `getOutputStream()`; `new TcpClient()`, then `GetStream()` |
-| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust and Bash |
+| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust, Kotlin and Bash |
 | Text a page was sent, printed as it came (PHP) | `echo $_GET['name']`, as any HTML in it becomes part of the page |
 | A number taken below 0 that its type cannot hold (Rust) | `marks.len() - 1` when `marks` is empty, as a `usize` holds nothing below 0 |
 | Changing the size of an array (PowerShell) | `$marks = 70, 80`, then `$marks.Add(90)`, as a PowerShell array never changes size |
@@ -3329,7 +3375,7 @@ variables unless declared `value`.
 **A flag a loop never sets** is a flag set to false - or 0 - just before a loop with an if in it, and tested by an if after
 the loop, when nothing in the function ever gives it another value: `if found` after the loop is never true and `if not
 found` always is, so a search for 2 in 1, 2, 3 printed `found it` and then `missing` in eighteen of its nineteen
-languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell and Bash have it followed through the
+languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Kotlin and Bash have it followed through the
 code: no assignment, increment, loop variable, handler or call it is passed to as C#'s `out` or `ref` may give it a value, and a
 parameter, a name a nested function or a lambda shares, and one whose address is taken are left alone. A switch such as
 `debug = False` is not one: nothing is said unless the flag is set just before a loop that searches. Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, F# and OCaml have a logic check: the flag set off on the line
@@ -3387,7 +3433,7 @@ the file declares is taken as one. F#, OCaml, Elixir and Erlang answer not found
 has to match, and have no check of it.
 
 The ten languages whose values are not followed through the code - Ruby, Lua, Perl, Dart, Scala, Fortran, Elixir, Erlang, F# and OCaml - and PHP, PowerShell and Rust have a logic check for **two comparisons of one number** that decide less
-than they seem to, which the analyses find in the other eight as a condition that can never be true or is always true:
+than they seem to, which the analyses find in Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and Kotlin as a condition that can never be true or is always true:
 `mark > 100 && mark < 0`, which no number makes true, so what it decides never happens; `answer != 1 || answer != 2`,
 which every number makes true; and `score >= 50 && score > 40`, whose second half adds nothing - often a range with one
 side facing the wrong way. Each comparison is of the same name with a number, written either way round, in the
@@ -3857,7 +3903,8 @@ the finding saying that Axiom cannot see which kind of collection it is. What th
 its kind as well: one asked for `prices.items()`, or for `prices[name]` where `name in prices` is asked, is a dictionary.
 A loop whose number of passes is written into the code - over `["-v", "-q"]` - a text written into it, such as `vowels =
 "aeiou"`, which is as long whatever the program is given, and a collection each pass goes through anew, such as the line a
-loop over a file has just read, are left alone.
+loop over a file has just read, are left alone. So is a search the loop is always over after - `at = names.index(wanted)`
+and then `break`, or `return wanted in names` - which is made once, if at all.
 
 Where Axiom can show that a change gives exactly the same answers, the finding shows it on your own lines - a set
 made once before the loop and searched instead - and says why it is quicker. That takes all of these: the list is the
@@ -3881,15 +3928,16 @@ their sum; nothing reads the text inside the loop or from a lambda written in th
 loop's `var` takes the type of the items its collection is declared to hold - `List<string>`, `String[]`. The logic
 lane's own pattern for the same `+=` is folded into this finding, so the line is reported once.
 
-Taking the first item out of a list, or putting one in front of it, inside a loop is reported as well - `queue.pop(0)`
-or `history.insert(0, line)` in Python, `remove(0)` or `add(0, x)` on a Java `ArrayList`, `RemoveAt(0)` or
+Taking the first item out of a list, or putting one in front of it, inside a loop is reported as well - `queue.pop(0)`,
+`del queue[0]` or `history.insert(0, line)` in Python, `remove(0)` or `add(0, x)` on a Java `ArrayList`, `RemoveAt(0)` or
 `Insert(0, x)` on a C# `List`. Each language's documentation says these move every other item one place, so doing one on
 every pass makes the work grow with the passes times the length of the list, and a queue emptied from the front costs the
 square of its length. Only a list the code shows moves its items is reported: a Java list only when every value it can
 hold is made as an `ArrayList`, since a `LinkedList` takes from its front without moving anything, and never a deque, a
 dictionary or a parameter nothing describes. A loop with a number of passes written into the code - `range(3)`, a list
 written out in full, `i < 3` - does the moving a fixed number of times and is left alone, as is a loop over the same list,
-which the check for a collection changed while looping covers. No change is offered: a `deque`, an `ArrayDeque` or a
+which the check for a collection changed while looping covers, a loop that is over once it has taken one, and a list each
+pass makes anew, such as `parts = row.split(",")`, since making it takes as long as moving its items. No change is offered: a `deque`, an `ArrayDeque` or a
 `Queue` does not do everything a list does - a deque has no slices, an `ArrayDeque` holds no nulls, and neither an
 `ArrayDeque` nor a `Queue` can be read by position - so the guide shows what to use, and whether it fits is left to
 whoever knows the rest of the program. JavaScript's `shift()` is left out, since how long it takes is up to the engine rather than the language.
@@ -3938,35 +3986,36 @@ Python, Java and C# are checked most thoroughly.
 
 | Language | Fix rules | Logic checks | Guides |
 |---|---:|---:|---:|
-| Python | 92 | 117 | 41 |
-| Java | 67 | 104 | 51 |
+| Python | 92 | 117 | 42 |
+| Java | 67 | 104 | 53 |
 | C# | 53 | 91 | 49 |
-| C | 47 | 69 | 39 |
-| C++ | 46 | 85 | 39 |
-| JavaScript | 45 | 100 | 16 |
+| C | 47 | 69 | 43 |
+| C++ | 46 | 85 | 43 |
+| JavaScript | 45 | 95 | 16 |
 | Go | 39 | 67 | 18 |
 | Scala | 7 | 68 | 28 |
-| OCaml | 6 | 28 | 26 |
+| Kotlin | 64 | 60 | 135 |
+| OCaml | 6 | 28 | 27 |
 | Rust | 7 | 56 | 33 |
 | Ruby | 14 | 78 | 26 |
-| PHP | 18 | 74 | 18 |
-| Lua | 12 | 66 | 26 |
+| PHP | 17 | 74 | 18 |
+| Lua | 12 | 66 | 25 |
 | Perl | 14 | 71 | 26 |
 | Dart | 16 | 63 | 23 |
-| Fortran | 14 | 50 | 20 |
+| Fortran | 14 | 50 | 19 |
 | PowerShell | 11 | 75 | 16 |
 | Bash | 33 | 34 | 41 |
 | Elixir | 15 | 38 | 29 |
-| Erlang | 13 | 29 | 23 |
-| F# | 17 | 42 | 33 |
+| Erlang | 13 | 29 | 24 |
+| F# | 17 | 42 | 34 |
 | TypeScript | 49 | 96 | 26 |
 
 A guide is the explanation, the reason it matters and the example shown for one kind of mistake. Every logic check has
 one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
 for is explained as a warning, in the compiler's own words, rather than as a mistake it may not be.
 
-A crash is read in twenty-two languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Bash, Dart,
-Elixir, Erlang, F#, Perl, Lua, OCaml and Fortran, each with its own stack-trace parser, and Scala, whose crash is the
+A crash is read in twenty-three languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Bash, Dart,
+Elixir, Erlang, F#, Perl, Lua, OCaml and Fortran, each with its own stack-trace parser, and Scala and Kotlin, whose crash is the
 JVM's stack trace, read as Java's is and placed at the first frame in the program's own code, and TypeScript, whose
 crash is JavaScript's once its types are taken out, read as JavaScript's is. Anything else gets a generic reading of its
 file and line.
@@ -3989,6 +4038,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | JavaScript | yes | yes | yes | yes | yes | yes | no |
 | Go | yes | yes | yes | yes | yes | yes | no |
 | Scala | yes | no | no | yes | .scala | no | no |
+| Kotlin | yes | yes | no | yes | no | no | no |
 | OCaml | yes | no | no | yes | yes | no | no |
 | Rust | yes | yes | yes | yes | yes | no | no |
 | Ruby | yes | no | no | yes | yes | no | no |
@@ -4026,19 +4076,19 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 - **Fix's effect** - what a fix changes in what the program does is worked out, by reading the file before and after it.
 - **Read in parts** - a file too large to read whole on the computer checking it is read in parts, every line of it.
 
-A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShell, rustc - runs only where they are installed.
+A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShell, rustc, Kotlin - runs only where they are installed.
 
 ### The hundred languages it is being built towards
 
 Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
-December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 22 of them today, and
-follows every value through 12**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust and Bash. A dialect is a language of its
+December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 23 of them today, and
+follows every value through 13**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust, Kotlin and Bash. A dialect is a language of its
 own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
 its files can be opened, or a pattern matched in them.
 
 | Group | Read today | Not read yet |
 |---|---|---|
-| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Bash, PowerShell | Kotlin, Swift, SQL |
+| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Kotlin, Bash, PowerShell | Swift, SQL |
 | 2 | Ruby, Dart, Scala, Lua, Perl, Fortran, Elixir, Erlang, F#, OCaml | Objective-C, R, MATLAB, Julia, Solidity, COBOL, Assembly, Ada, Haskell, Groovy |
 | 3 | none | all 25, from ABAP and PL/SQL to Structured Text |
 | 4 | none | all 20, from Ladder Logic and Simulink to Caml |
@@ -4094,12 +4144,12 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 1. **Builds and runs it** with its own compiler or interpreter - the time chosen in Settings for each run, a minute
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
-2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 556 fix rules across the languages; an error
+2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 653 fix rules across the languages; an error
    past the twelfth is listed without one.
-3. **Reads the code for logic mistakes** with 1,332 logic checks, each written for one language or several - the table
+3. **Reads the code for logic mistakes** with 1,392 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
-4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Rust and Bash,
+4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Rust, Kotlin and Bash,
    each read by its own language's parser or a reader of Axiom's own, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or
@@ -4128,7 +4178,7 @@ A check of a program does all of this, as far as its language allows - Python, J
    line it failed on, and tests in a file of their own that all pass measured with up to 24 small changes to the code
    they call, each made in a copy, none started once a minute has gone.
 9. **Follows a crash back**, when the program stopped with an error in its own code: a Python program is run a second
-   time recording what each variable held and what the conditions around the line read; a Java, Scala, JavaScript,
+   time recording what each variable held and what the conditions around the line read; a Java, Kotlin, Scala, JavaScript,
    TypeScript, C#, Go, Rust, PHP, Dart, Lua, Ruby, Elixir, Perl or C program that stopped on a missing value, or a PowerShell
    script that printed an error on $null, is copied and run again with a line printed wherever the value could have come
    from; and one of those languages that stopped - or, in PowerShell, printed its error - inside an if, an else or a

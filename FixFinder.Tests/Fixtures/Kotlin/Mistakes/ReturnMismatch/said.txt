@@ -1,0 +1,3 @@
+ReturnMismatch.kt:2:12: error: return type mismatch: expected 'Int', actual 'String'.
+    return "$n$n"
+           ^^^^^^

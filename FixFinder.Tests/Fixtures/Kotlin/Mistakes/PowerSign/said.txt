@@ -1,0 +1,43 @@
+PowerSign\PowerSign.kt:2:5: error: none of the following candidates is applicable:
+
+fun println(message: Any?): Unit:
+  Too many arguments for 'fun println(message: Any?): Unit'.
+
+fun println(message: Int): Unit:
+  Too many arguments for 'fun println(message: Int): Unit'.
+
+fun println(message: Long): Unit:
+  Too many arguments for 'fun println(message: Long): Unit'.
+
+fun println(message: Byte): Unit:
+  Too many arguments for 'fun println(message: Byte): Unit'.
+
+fun println(message: Short): Unit:
+  Too many arguments for 'fun println(message: Short): Unit'.
+
+fun println(message: Char): Unit:
+  Too many arguments for 'fun println(message: Char): Unit'.
+
+fun println(message: Boolean): Unit:
+  Too many arguments for 'fun println(message: Boolean): Unit'.
+
+fun println(message: Float): Unit:
+  Too many arguments for 'fun println(message: Float): Unit'.
+
+fun println(message: Double): Unit:
+  Too many arguments for 'fun println(message: Double): Unit'.
+
+fun println(message: CharArray): Unit:
+  Too many arguments for 'fun println(message: CharArray): Unit'.
+
+fun println(): Unit:
+  Too many arguments for 'fun println(): Unit'.
+  Too many arguments for 'fun println(): Unit'.
+    println(2 ** 3)
+    ^^^^^^^
+PowerSign\PowerSign.kt:2:16: error: syntax error: Expecting an element.
+    println(2 ** 3)
+               ^
+PowerSign\PowerSign.kt:2:17: error: syntax error: Expecting ','.
+    println(2 ** 3)
+                ^

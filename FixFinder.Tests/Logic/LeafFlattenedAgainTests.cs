@@ -30,6 +30,7 @@ public class LeafFlattenedAgainTests : IDisposable
     public static TheoryData<string, string, string, int, int, int, string> Mistakes => new()
     {
         { "flatten.dart", "List<Object> flatten(List<Object> items) {\n  final flat = <Object>[];\n  for (final item in items) {\n    if (item is List<Object>) {\n      flat.addAll(flatten(item));\n    } else {\n      flat.add(flatten([item]));\n    }\n  }\n  return flat;\n}\n\nvoid main() {\n  print(flatten([\n    [1, [2, 3]],\n    4,\n    [\n      [5]\n    ],\n    <Object>[]\n  ]).join(' '));\n}\n", "logic-dart-leaf-flattened-again", 7, 7, 1, "      flat.add(item);" },
+        { "putin.dart", "List<Object> flatten(List<Object> items) {\n  final flat = <Object>[];\n  for (final item in items) {\n    if (item is List<Object>) {\n      flat.addAll(flatten(item));\n    } else {\n      flat.addAll(flatten([item]));\n    }\n  }\n  return flat;\n}\n", "logic-dart-leaf-flattened-again", 7, 7, 1, "      flat.add(item);" },
         { "flatten.erl", "-module(flatten).\n-export([main/0]).\n\nflatten([]) -> [];\nflatten([Item | Rest]) when is_list(Item) -> flatten(Item) ++ flatten(Rest);\nflatten([Item | Rest]) -> [flatten([Item]) | flatten(Rest)].\n\nmain() ->\n    io:format(\"~s~n\", [lists:join(\" \", [integer_to_list(N) || N <- flatten([[1, [2, 3]], 4, [[5]], []])])]).\n", "logic-erlang-leaf-flattened-again", 6, 6, 1, "flatten([Item | Rest]) -> [Item | flatten(Rest)]." },
         { "flatten.exs", "defmodule Flat do\n  def flatten(items) do\n    Enum.flat_map(items, fn\n      item when is_list(item) -> flatten(item)\n      item -> [flatten([item])]\n    end)\n  end\nend\n\nIO.puts(Enum.join(Flat.flatten([[1, [2, 3]], 4, [[5]], []]), \" \"))\n", "logic-elixir-leaf-flattened-again", 5, 5, 1, "      item -> [item]" },
         { "flatten.go", "package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc flatten(items []any) []any {\n\tvar flat []any\n\tfor _, item := range items {\n\t\tif inner, isList := item.([]any); isList {\n\t\t\tflat = append(flat, flatten(inner)...)\n\t\t} else {\n\t\t\tflat = append(flat, flatten([]any{item}))\n\t\t}\n\t}\n\treturn flat\n}\n\nfunc main() {\n\tnested := []any{[]any{1, []any{2, 3}}, 4, []any{[]any{5}}, []any{}}\n\tfmt.Println(strings.Trim(fmt.Sprint(flatten(nested)), \"[]\"))\n}\n", "logic-go-leaf-flattened-again", 14, 14, 1, "\t\t\tflat = append(flat, item)" },
@@ -45,6 +46,17 @@ public class LeafFlattenedAgainTests : IDisposable
         { "flatten.ts", "type Nested = number | Nested[];\n\nfunction flatten(items: Nested[]): Nested[] {\n  const flat: Nested[] = [];\n  for (const item of items) {\n    if (Array.isArray(item)) {\n      flat.push(...flatten(item));\n    } else {\n      flat.push(...flatten([item]));\n    }\n  }\n  return flat;\n}\n\nconsole.log(flatten([[1, [2, 3]], 4, [[5]], []]).join(\" \"));\n", "logic-js-leaf-flattened-again", 9, 9, 1, "      flat.push(item);" },
         { "Program.cs", "using System;\nusing System.Collections.Generic;\n\npublic static class Program\n{\n    static IEnumerable<object> Flatten(List<object> items)\n    {\n        foreach (var item in items)\n        {\n            if (item is List<object> inner)\n            {\n                foreach (var each in Flatten(inner))\n                {\n                    yield return each;\n                }\n            }\n            else\n            {\n                yield return Flatten(new List<object> { item });\n            }\n        }\n    }\n\n    public static void Main()\n    {\n        var nested = new List<object> { new List<object> { 1, new List<object> { 2, 3 } }, 4, new List<object> { new List<object> { 5 } }, new List<object>() };\n        Console.WriteLine(string.Join(\" \", Flatten(nested)));\n    }\n}\n", "logic-csharp-leaf-flattened-again", 19, 19, 1, "                yield return item;" },
     };
+
+    /// <summary>What Python's yield does is said of Python alone: in another language flatten gives back no generator.</summary>
+    [Theory]
+    [MemberData(nameof(Mistakes))]
+    public void OnlyPythonIsToldOfItsGenerators(string fileName, string code, string check, int line, int changeAt, int removed, string added)
+    {
+        _ = (line, changeAt, removed, added);
+        var found = Assert.Single(LogicPatterns.All.Where(pattern => pattern.Id == check).SelectMany(pattern => pattern.Find(Program(fileName, code))));
+
+        Assert.Equal(fileName.EndsWith(".py", StringComparison.Ordinal), found.Message.Contains("generator", StringComparison.Ordinal));
+    }
 
     [Theory]
     [MemberData(nameof(Mistakes))]

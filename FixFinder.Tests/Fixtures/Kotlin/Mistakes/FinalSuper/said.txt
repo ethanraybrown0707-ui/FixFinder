@@ -1,0 +1,3 @@
+FinalSuper.kt:3:27: error: this type is final, so it cannot be extended.
+class Dog(name: String) : Animal(name)
+                          ^^^^^^

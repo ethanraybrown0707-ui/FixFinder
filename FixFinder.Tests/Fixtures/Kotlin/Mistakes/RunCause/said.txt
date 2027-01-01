@@ -1,0 +1,10 @@
+Exception in thread "main" java.lang.IllegalStateException: bad mark
+	at RunCauseKt.parse(RunCause.kt:5)
+	at RunCauseKt.main(RunCause.kt:10)
+	at RunCauseKt.main(RunCause.kt)
+Caused by: java.lang.NumberFormatException: For input string: "x"
+	at java.base/java.lang.NumberFormatException.forInputString(NumberFormatException.java:67)
+	at java.base/java.lang.Integer.parseInt(Integer.java:662)
+	at java.base/java.lang.Integer.parseInt(Integer.java:778)
+	at RunCauseKt.parse(RunCause.kt:3)
+	... 2 more

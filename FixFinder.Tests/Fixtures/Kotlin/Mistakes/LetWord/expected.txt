@@ -1,0 +1,4 @@
+line 2: unresolved reference 'let'.
+  explained as: A variable is made with val or var in Kotlin.
+  kotlin-let changes line 2 to:
+    |     val total = 5

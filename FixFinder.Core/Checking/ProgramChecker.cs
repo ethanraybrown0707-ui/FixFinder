@@ -879,7 +879,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private static readonly IReadOnlySet<string> MissingValueFollowedFor = new HashSet<string>(StringComparer.Ordinal)
     {
         "python", "java", "scala", "node", "csharp", "go", "gcc", "php", "dart", "lua", "ruby", "elixir", "fsharp", "erlang", "ocaml",
-        "perl", "rust", "powershell",
+        "perl", "rust", "powershell", "kotlin",
     };
 
     /// <summary>
@@ -900,7 +900,10 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     private async Task TraceMissingValueAsync(SessionOutcome outcome, LaunchPlan launch, CancellationToken cancellationToken)
     {
         if (outcome.Run is not { } run || outcome.Error is not { } error || launch.ChosenFile is not { } chosen || launch.Spec is not { } spec) return;
-        if (error.Message is not { } message || NotebookScript.Of(chosen) is not null || TestReport.ResultsIn(run.Lines.Select(line => line.Text)).Count > 0) return;
+
+        // Kotlin's !! stops the program without a message, and what was null is read from the line instead.
+        if ((error.Message ?? (error.LanguageId == "kotlin" ? "" : null)) is not { } message) return;
+        if (NotebookScript.Of(chosen) is not null || TestReport.ResultsIn(run.Lines.Select(line => line.Text)).Count > 0) return;
         if (LocalFixContext.OwnFrame(error) is not { Line: { } crashLine } frame) return;
         if (!FollowsMissingValueIn(error.LanguageId, frame.File ?? chosen)) return;
 
@@ -913,6 +916,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 "python" => await FollowNoneAsync(launch, run, error, frame, chosen, message, crashLine, cancellationToken),
                 "java" => await FollowNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "scala" => await FollowScalaNullAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
+                "kotlin" => await FollowKotlinNullAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "node" => await FollowUndefinedAsync(error, frame, chosen, spec.StandardInput, message, crashLine, cancellationToken),
                 "csharp" => await FollowCSharpNullAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
                 "go" => await FollowGoNilAsync(error, frame, chosen, spec.StandardInput, crashLine, cancellationToken),
@@ -1157,6 +1161,17 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         var doing = string.Format(Analysis.Dynamic.JavaNullOrigin.DoingIn(message), cause.Name);
         return new Followed(cause, source, Analysis.Dynamic.ScalaNullOrigin.GuardFor(cause, source, doing), traced.Timeline);
+    }
+
+    /// <summary>Where a Kotlin program's null came from, and the change that skips it on the line it stopped on. What was null is the one thing the line puts !! after.</summary>
+    private static async Task<Followed?> FollowKotlinNullAsync(ParsedError error, ErrorFrame frame, string chosen, string? typed, int crashLine, CancellationToken cancellationToken)
+    {
+        if (error.ShortExceptionType != "NullPointerException" || JvmFileStoppedIn(error, frame, chosen) is not var (file, source, calledFrom)) return null;
+        if (await Analysis.Dynamic.KotlinNullOrigin.TraceAsync(chosen, file, typed, crashLine, calledFrom, cancellationToken) is not { } traced) return null;
+        if (traced.Cause is not { } cause) return new Followed(null, source, null, traced.Timeline);
+
+        var doing = string.Format(Analysis.Dynamic.KotlinNullOrigin.Doing, cause.Name);
+        return new Followed(cause, source, Analysis.Dynamic.KotlinNullOrigin.GuardFor(cause, source, doing), traced.Timeline);
     }
 
     /// <summary>
@@ -1841,6 +1856,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
             return $"{Path.GetFileName(chosen)} is part of {(package is { Length: > 0 } ? $"the Go package {package}" : "a Go package")}, not a program, so " +
                    $"there is nothing in it to run: Go runs only package main, starting at its func main(). Its functions are there for other code to call{tests}. " +
                    "The code in this file was still read for mistakes.";
+        }
+
+        if (error.LanguageId == "kotlin" && (error.Message ?? "").StartsWith("Main method not found", StringComparison.Ordinal))
+        {
+            return $"{Path.GetFileName(chosen)} has no main, so there is nothing in it to run: a Kotlin program starts at fun main(), outside every class. " +
+                   "Choose the file of the program that has one. The code in this file was still read for mistakes.";
         }
 
         if (error.LanguageId == "scala" && error.Message == "No main class found")
@@ -3172,9 +3193,9 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
             // One input for each way through the program that what is typed decides, run to show what each way does, and one at
             // each edge between two ways - one below or above an answer, where the way changes - for a program run on its own,
-            // not one with a window or a server, which a run that waits for nobody would not show. A Java or C# program is tried
+            // not one with a window or a server, which a run that waits for nobody would not show. A Java, Kotlin or C# program is tried
             // once it has built - the syntax lane builds it while this one reads it.
-            if (!_codeOnly && program.Language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp && launch.ChosenFile is { } chosen && launch.Spec is { } spec &&
+            if (!_codeOnly && program.Language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp && launch.ChosenFile is { } chosen && launch.Spec is { } spec &&
                 NotebookScript.Of(chosen) is null && RunsUntilStoppedOf(chosen) is null &&
                 Analysis.Dynamic.InputsToTry.WaysAndEdgesFor(program, chosen) is { Ways.Count: > 0 } waysAndEdges &&
                 (program.Language == SourceLanguage.Python || await _built))
@@ -3409,6 +3430,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ".rs" => SourceLanguage.Rust,
         ".php" => SourceLanguage.Php,
         ".sh" or ".bash" => SourceLanguage.Bash,
+        ".kt" => SourceLanguage.Kotlin,
         _ => null,
     };
 
@@ -3446,6 +3468,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         if (AllReadAs(SourceLanguage.Bash)) return BashFrontend.ReadAsync(files, cancellationToken);
 
+        if (AllReadAs(SourceLanguage.Kotlin)) return KotlinFrontend.ReadAsync(files, cancellationToken);
+
         return null;
     }
 
@@ -3462,7 +3486,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     /// said as <paramref name="copied"/> - some of the file's lines - rather than by the file's name, when that is given.
     /// </remarks>
     private async Task<(string? CheckedBy, bool Compiles, Verification Verified)> CheckPatternFixAsync(
-        SourceFile source, LocalFix? fix, CancellationToken cancellationToken, PartsFixCompiles? readInParts = null, string? copied = null)
+        SourceFile source, LocalFix? fix, CancellationToken cancellationToken, PartsFixCompiles? readInParts = null, string? copied = null,
+        ParsedError? mended = null)
     {
         if (fix is null || fix.ApplyTo(source) is not { } changed) return (null, false, Verification.NotTested);
 
@@ -3501,7 +3526,16 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
 
         var before = await CompileCheck.RunAsync(source, source.Lines, null, cancellationToken);
         var editedTo = fix.StartLine + Math.Max(fix.NewLines.Count, 1) - 1;
-        var inEdit = after.Errors.Any(e => LocalFixContext.OwnFrame(e)?.Line is { } line && line >= fix.StartLine - 1 && line <= editedTo + 1);
+        var edited = ErrorsLeft.Changed.By(fix);
+        var inEdit = after.Errors.Any(e => LocalFixContext.OwnFrame(e)?.Line is { } line && line >= fix.StartLine - 1 && line <= editedTo + 1 &&
+                                           (edited.HoldsInTheCopy(line) || !ErrorsLeft.WasThere(e, before.Errors, Path.GetFileName(source.Path), edited)));
+
+        if (mended is not null && before.Ran && ErrorsLeft.OthersThan(mended, before.Errors, after.Errors, Path.GetFileName(source.Path), edited) is { } others)
+        {
+            return ($"A copy of {name} with this change no longer has this error.", true, Verification.NotTested.With(
+                VerificationStage.Compiled, StageResult.Inconclusive,
+                $"A copy of {name} with this change no longer has this error, but it has {ErrorsLeft.Said(others)}, so it does not build yet."));
+        }
 
         if (before.Ran && after.Errors.Count <= before.Errors.Count && !inEdit)
         {
@@ -3986,7 +4020,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                 }
             },
             LargeReadingsWaitFor = _valuesFollowed.Task,
-            Compile = async (source, fix, stop) => (await CheckPatternFixAsync(source, fix, stop)).Verified,
+            Compile = async (source, fix, mended, stop) => (await CheckPatternFixAsync(source, fix, stop, mended: mended)).Verified,
             FileOf = FixFile,
             PythonInterpreter = PythonInterpreter(launch),
             FailedNow = _failedNow,

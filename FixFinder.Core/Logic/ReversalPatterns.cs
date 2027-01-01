@@ -39,6 +39,7 @@ public static partial class ReversalPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, "{P} = {N}", IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, "{P} = {N};"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "{P} = {N}"),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "{P} = {N}"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, "{P} = {N}", IgnoreCase: true),
     ];
 

@@ -1,0 +1,3 @@
+line 8: cannot access 'balance': it is private in 'Account'.
+  explained as: private keeps a thing for the class it is in: code outside cannot read it - or, where only its setter is private, cannot change it.
+  no change

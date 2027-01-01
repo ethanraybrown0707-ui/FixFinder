@@ -1,0 +1,4 @@
+line 8: 'sound' in 'Animal' is final and cannot be overridden.
+  explained as: A function in a Kotlin class can only be replaced by a class below it when it says so, with the word open.
+  kotlin-open-member changes line 2 to:
+    |     open fun sound(): String {

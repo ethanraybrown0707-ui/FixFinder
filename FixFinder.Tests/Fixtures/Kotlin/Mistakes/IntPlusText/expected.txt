@@ -1,0 +1,4 @@
+line 2: none of the following candidates is applicable:
+  explained as: A number can only have a number added to it.
+  kotlin-number-and-text changes line 2 to:
+    |     val total = 5.toString() + "3"

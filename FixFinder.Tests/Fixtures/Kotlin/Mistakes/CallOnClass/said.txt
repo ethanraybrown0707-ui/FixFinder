@@ -1,0 +1,3 @@
+CallOnClass\CallOnClass.kt:2:27: error: unresolved reference 'open'.
+fun main() { println(Till.open()) }
+                          ^^^^

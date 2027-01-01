@@ -1,0 +1,18 @@
+Def\Def.kt:1:1: error: syntax error: Expecting a top level declaration.
+def main() {
+^^^
+Def\Def.kt:1:5: error: syntax error: Expecting a top level declaration.
+def main() {
+    ^^^^
+Def\Def.kt:1:9: error: syntax error: Expecting a top level declaration.
+def main() {
+        ^
+Def\Def.kt:1:10: error: syntax error: Expecting a top level declaration.
+def main() {
+         ^
+Def\Def.kt:1:12: error: syntax error: Expecting a top level declaration.
+def main() {
+           ^
+Def\Def.kt:1:12: error: function declaration must have a name.
+def main() {
+           ^

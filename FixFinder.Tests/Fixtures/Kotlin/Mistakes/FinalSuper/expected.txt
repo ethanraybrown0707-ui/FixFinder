@@ -1,0 +1,4 @@
+line 3: this type is final, so it cannot be extended.
+  explained as: A Kotlin class can only be built on when it says so, with the word open.
+  kotlin-open-class changes line 1 to:
+    | open class Animal(val name: String)

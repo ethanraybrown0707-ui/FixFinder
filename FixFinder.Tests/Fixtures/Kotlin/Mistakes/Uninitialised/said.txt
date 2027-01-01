@@ -1,0 +1,3 @@
+Uninitialised.kt:3:13: error: variable 'total' must be initialized.
+    println(total)
+            ^^^^^

@@ -1,0 +1,6 @@
+line 3: unresolved reference 'switch'.
+  explained as: Kotlin has no switch or case.
+  no change
+line 4: unresolved reference 'case'.
+  explained as: Kotlin has no switch or case.
+  no change

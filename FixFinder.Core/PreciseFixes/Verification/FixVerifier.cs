@@ -5,6 +5,7 @@ using FixFinder.Core.Analysis.Proofs;
 using FixFinder.Core.Analysis.Recognition;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
+using FixFinder.Core.Parsing;
 using FixFinder.Core.LocalFixes;
 using FixFinder.Core.PreciseFixes.Context;
 using FixFinder.Core.PreciseFixes.Generation;
@@ -157,7 +158,7 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
         }
 
         // 3. A copy builds - what the check found of the finding's own fix, else a compile of each changed file now.
-        record = await CompilesAsync(record, candidate, files, isTheFindingsOwn ? finding.Verified : null, cancellationToken);
+        record = await CompilesAsync(record, candidate, files, isTheFindingsOwn ? finding.Verified : null, finding.Error, cancellationToken);
 
         // 4. The problem is no longer found, by what found it: a run for a failure, the code-reading checks for the rest.
         CheckingVerification? copyRun = null;
@@ -316,6 +317,9 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
     private static FixVerificationRecord FromCheck(FixVerificationRecord record, FixStage stage, CheckingVerification verified, VerificationStage from)
     {
         if (verified.Steps.FirstOrDefault(step => step.Stage == from) is not { } step) return record;
+        if (stage == FixStage.FindingGone && step.OtherErrorsLeft is not null)
+            return record.With(stage, VerificationStatus.Passed, "the compiler no longer reports this error for a copy with the change");
+
         var status = step.Result switch
         {
             StageResult.Passed => VerificationStatus.Passed,
@@ -327,7 +331,8 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
     }
 
     private async Task<FixVerificationRecord> CompilesAsync(
-        FixVerificationRecord record, RepairCandidate candidate, IReadOnlyList<ChangedFile> files, CheckingVerification? ownVerified, CancellationToken cancellationToken)
+        FixVerificationRecord record, RepairCandidate candidate, IReadOnlyList<ChangedFile> files, CheckingVerification? ownVerified, ParsedError? mended,
+        CancellationToken cancellationToken)
     {
         // The finding's own fix was compiled, or run in a copy that had to be built first, by the check itself.
         if (ownVerified?.ResultOf(VerificationStage.Compiled) is not null) return FromCheck(record, FixStage.Compiles, ownVerified, VerificationStage.Compiled);
@@ -342,7 +347,7 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
             var change = candidate.Changes.Count(each => string.Equals(Path.GetFullPath(each.File), file.Source.Path, StringComparison.OrdinalIgnoreCase)) == 1
                 ? candidate.Changes.First(each => string.Equals(Path.GetFullPath(each.File), file.Source.Path, StringComparison.OrdinalIgnoreCase))
                 : WholeFileChange(file.Source, file.Changed, candidate.Main);
-            var checkedNow = FromCheck(FixVerificationRecord.Empty, FixStage.Compiles, await compile(file.Source, change, cancellationToken), VerificationStage.Compiled);
+            var checkedNow = FromCheck(FixVerificationRecord.Empty, FixStage.Compiles, await compile(file.Source, change, mended, cancellationToken), VerificationStage.Compiled);
             if (checkedNow.OutcomeOf(FixStage.Compiles) is { } outcome) outcomes.Add((outcome.Status, outcome.Detail));
         }
 
@@ -488,7 +493,7 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
 
     /// <summary>Whether a copy of a program in this file's language is built before it runs.</summary>
     private static bool Builds(string file) =>
-        CompiledLanguages.Handles(Path.GetExtension(file)) || Path.GetExtension(file).ToLowerInvariant() is ".java" or ".cs" or ".go" or ".rs" or ".scala" or ".ml" or ".dart" or ".f90";
+        CompiledLanguages.Handles(Path.GetExtension(file)) || Path.GetExtension(file).ToLowerInvariant() is ".java" or ".cs" or ".go" or ".rs" or ".scala" or ".kt" or ".ml" or ".dart" or ".f90";
 
     private static string Names(IReadOnlyList<ChangedFile> files) =>
         files.Count == 1 ? Path.GetFileName(files[0].Source.Path) : string.Join(", ", files.Select(file => Path.GetFileName(file.Source.Path)));

@@ -1,0 +1,4 @@
+line 4: java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds for length 2
+  explained as: Positions start at 0, so 2 items have positions 0 and 1, and the last is always one less than the size.
+  kotlin-range-to-size changes line 3 to:
+    |     for (i in marks.indices) {

@@ -44,12 +44,15 @@ public class CrossLanguageMistakeTests : IDisposable
     [InlineData("main.go", "logic-go-odd-test-negative", "package main\n\nfunc odd(n int) bool {\n\treturn n%2 == 1\n}\n", 4, "\treturn n%2 != 0")]
     [InlineData("main.rs", "logic-rust-odd-test-negative", "fn odd(n: i32) -> bool {\n    n % 2 == 1\n}\n", 2, "    n % 2 != 0")]
     [InlineData("main.scala", "logic-scala-odd-test-negative", "def odd(n: Int) = n % 2 == 1\n", 1, "def odd(n: Int) = n % 2 != 0")]
+    [InlineData("main.kt", "logic-kotlin-odd-test-negative", "fun odd(n: Int) = n % 2 == 1\n", 1, "fun odd(n: Int) = n % 2 != 0")]
     [InlineData("main.php", "logic-php-odd-test-negative", "<?php\nfunction odd($n) { return $n % 2 == 1; }\n", 2, "function odd($n) { return $n % 2 != 0; }")]
     [InlineData("main.f90", "logic-fortran-odd-test-negative", "logical function odd(n)\n  integer :: n\n  odd = mod(n, 2) .eq. 1\nend function odd\n", 3, "  odd = mod(n, 2) .ne. 0")]
     [InlineData("main.erl", "logic-erlang-odd-test-negative", "-module(main).\n-export([odd/1]).\nodd(N) -> N rem 2 =:= 1.\n", 3, "odd(N) -> N rem 2 =/= 0.")]
     [InlineData("main.exs", "logic-elixir-odd-test-negative", "odd = fn n -> rem(n, 2) == 1 end\n", 1, "odd = fn n -> rem(n, 2) != 0 end")]
     [InlineData("main.fsx", "logic-fsharp-odd-test-negative", "let odd n = n % 2 = 1\n", 1, "let odd n = n % 2 <> 0")]
     [InlineData("main.ps1", "logic-powershell-odd-test-negative", "function Test-Odd($n) { $n % 2 -eq 1 }\n", 1, "function Test-Odd($n) { $n % 2 -ne 0 }")]
+    // The place from the other end, one too far, in a loop over every place there is.
+    [InlineData("main.scala", "logic-scala-mirror-index", "object Main {\n  def turned(word: String): String = {\n    var made = \"\"\n    for (i <- word.indices) made += word(word.length - i)\n    made\n  }\n}\n", 4, "    for (i <- word.indices) made += word(word.length - 1 - i)")]
     // A date written with the wrong letters.
     [InlineData("app.py", "logic-python-date-format-minutes", "from datetime import datetime\nprint(datetime.now().strftime(\"%d/%M/%Y\"))\n", 2, "print(datetime.now().strftime(\"%d/%m/%Y\"))")]
     [InlineData("main.rb", "logic-ruby-date-format-minutes", "puts Time.now.strftime('%Y%M%d')\n", 1, "puts Time.now.strftime('%Y%m%d')")]

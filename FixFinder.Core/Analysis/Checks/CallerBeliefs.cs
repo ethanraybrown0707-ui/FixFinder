@@ -147,7 +147,7 @@ internal static class CallerBeliefs
                 _ => Array.Empty<Expr>(),
             };
             if (tests.Any(test => TestsForNothing(test, variable)))
-                return (true, language is not (SourceLanguage.Python or SourceLanguage.Php) || tests.SelectMany(IrWalk.Within).Any(part => ComparesWithNothing(part, variable) && !IsAskedInPassing(part)), null);
+                return (true, language is not (SourceLanguage.Python or SourceLanguage.Php) && !tests.All(AsksOnlyAfterItsType) || tests.SelectMany(IrWalk.Within).Any(part => ComparesWithNothing(part, variable) && !IsAskedInPassing(part)), null);
 
             var parts = IrWalk.Expressions(statement).SelectMany(IrWalk.Within).ToList();
             var used = parts.FirstOrDefault(e => UsesAsObject(e, variable));
@@ -190,9 +190,16 @@ internal static class CallerBeliefs
     private static bool TestsForNothing(Expr test, string variable) => IrWalk.Within(test).Any(e => e switch
     {
         Binary compare => ComparesWithNothing(compare, variable),
+        Opaque { What: InstanceOf or IsPattern, Parts: [var asked, ..] } => IsVariable(asked, variable),
         Unary { Operator: UnaryOperator.Not, Operand: var operand } => IsVariable(operand, variable),
         _ => false,
     }) || IsVariable(test, variable) || test is Binary { Operator: BinaryOperator.And or BinaryOperator.Or } both && (IsVariable(both.Left, variable) || IsVariable(both.Right, variable));
+
+    private const string InstanceOf = "instanceof", IsPattern = "is pattern";
+
+    /// <summary>spring instanceof Gap is false where there is no spring, so the code past it is safe; but it asks which kind it is, and not whether there is one.</summary>
+    private static bool AsksOnlyAfterItsType(Expr test) => IrWalk.Within(test).Any(part => part is Opaque { What: InstanceOf or IsPattern }) &&
+        !IrWalk.Within(test).Any(part => part is Binary { Left: Literal { Kind: LiteralKind.Null } } or Binary { Right: Literal { Kind: LiteralKind.Null } });
 
     private static bool IsVariable(Expr expression, string variable) => expression is Name { Identifier: var name } && name == variable;
 

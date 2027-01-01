@@ -1,0 +1,4 @@
+line 3: none of the following candidates is applicable:
+  explained as: The two sides of this < or > are of types that cannot be put in order together: text and a number, most often.
+  kotlin-compare-types changes line 3 to:
+    |     if (typed.toInt() > 5) {

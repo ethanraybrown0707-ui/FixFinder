@@ -1,0 +1,4 @@
+line 3: no 'set' operator method providing array access.
+  explained as: The [ ] = on this line puts a value into something that cannot be changed: a list from listOf, a map from mapOf, or a piece of text.
+  kotlin-mutable-collection changes line 2 to:
+    |     val marks = mutableListOf(1, 2)

@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.ArithmeticException: / by zero
+	at RunDivideKt.average(RunDivide.kt:2)
+	at RunDivideKt.main(RunDivide.kt:6)
+	at RunDivideKt.main(RunDivide.kt)

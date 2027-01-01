@@ -1,0 +1,3 @@
+line 2: cannot infer type for type parameter 'T'. Specify it explicitly.
+  explained as: A list, a set or a map made empty holds nothing Kotlin could tell its type from, so it cannot know what will go in it.
+  no change

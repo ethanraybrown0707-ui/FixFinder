@@ -37,6 +37,8 @@ internal sealed class ChangedWhileLooping(
 
     private bool IsPowerShell => Language == SourceLanguage.PowerShell;
 
+    private bool IsKotlin => Language == SourceLanguage.Kotlin;
+
     /// <summary>
     /// A PowerShell loop by the variable it walks: itself for <c>foreach ($mark in $marks)</c>, and one over $words for
     /// <c>foreach ($key in $words.Keys)</c>, which walks the hashtable as its keys are asked for. A copy - <c>@($words.Keys)</c> - is neither.
@@ -52,7 +54,7 @@ internal sealed class ChangedWhileLooping(
 
     public void Check()
     {
-        if (Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell)) return;
+        if (Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.PowerShell)) return;
 
         foreach (var written in IrWalk.Statements(graph.Function.Body).OfType<ForEach>())
         {
@@ -126,15 +128,15 @@ internal sealed class ChangedWhileLooping(
     private string? FieldOf(Expr expression) => expression switch
     {
         Member { Target: Name { Identifier: "self" or "this" }, MemberName: var named } => named,
-        Name { Identifier: var named } when !IsPython && !evaluator.DeclaredTypes.ContainsKey(named) && evaluator.Locals?.Contains(named) == false => named,
+        Name { Identifier: var named } when !IsPython && !IsKotlin && !evaluator.DeclaredTypes.ContainsKey(named) && evaluator.Locals?.Contains(named) == false => named,
         _ => null,
     };
 
     private static ValueKind? KindOfType(string type) => type switch
     {
-        "List" or "ArrayList" or "LinkedList" or "Vector" or "Stack" or "IList" => ValueKind.List,
-        "Map" or "HashMap" or "TreeMap" or "LinkedHashMap" or "Hashtable" or "Dictionary" or "SortedDictionary" or "IDictionary" => ValueKind.Dictionary,
-        "Set" or "HashSet" or "TreeSet" or "LinkedHashSet" or "SortedSet" or "ISet" => ValueKind.Set,
+        "List" or "ArrayList" or "LinkedList" or "Vector" or "Stack" or "IList" or "MutableList" => ValueKind.List,
+        "Map" or "HashMap" or "TreeMap" or "LinkedHashMap" or "Hashtable" or "Dictionary" or "SortedDictionary" or "IDictionary" or "MutableMap" => ValueKind.Dictionary,
+        "Set" or "HashSet" or "TreeSet" or "LinkedHashSet" or "SortedSet" or "ISet" or "MutableSet" => ValueKind.Set,
         _ => null,
     };
 
@@ -200,7 +202,7 @@ internal sealed class ChangedWhileLooping(
             if (call.Callee is Member { Target: var changed, MemberName: var method } && Changes(method, kind) &&
                 ThroughAnotherName(changed, loop, holder, state) is { } alias)
             {
-                Report(call, loop, kind, method, via: null, alias == NameOf(loop.Items) ? null : alias);
+                Report(call, loop, kind, method, via: null, alias == NameOf(loop.Items) || SamePath(changed, loop.Items) ? null : alias);
                 continue;
             }
 
@@ -220,16 +222,18 @@ internal sealed class ChangedWhileLooping(
     /// <summary>Whether a method changes a collection of this kind for certain: anything that adds to or removes from a list, only removing from the others.</summary>
     private bool Changes(string method, ValueKind kind) =>
         Effects.Removing.Contains(method) || kind == ValueKind.List && Effects.Adding.Contains(method) ||
-        IsPowerShell && kind == ValueKind.Set && method is "Enqueue" or "Push" or "AddFirst" or "AddLast";
+        IsPowerShell && kind == ValueKind.Set && method is "Enqueue" or "Push" or "AddFirst" or "AddLast" ||
+        IsKotlin && kind == ValueKind.List && method is "removeAt";
 
     /// <summary>
     /// The name an expression changes the loop's collection through, when it is not the loop's own name for it - which
-    /// the pattern check already reports, but for PowerShell, which has none. Null when it is some other collection.
+    /// the pattern check already reports, but for PowerShell and Kotlin, which have none. Null when it is some other collection.
     /// </summary>
     private string? ThroughAnotherName(Expr changed, ForEach loop, string holder, AbstractState state)
     {
         if (!Denotes(changed, loop, holder, state)) return null;
-        return NameOf(changed) is { } name && (name != NameOf(loop.Items) || IsPowerShell) ? name : null;
+        if (IsKotlin && changed is Member { MemberName: var property }) return property;
+        return NameOf(changed) is { } name && (name != NameOf(loop.Items) || IsPowerShell || IsKotlin) ? name : null;
     }
 
     /// <summary>
@@ -243,11 +247,14 @@ internal sealed class ChangedWhileLooping(
         return expression is Member && loop.Items is Member && SamePath(expression, loop.Items);
     }
 
-    /// <summary>The variable an expression is, in the terms the abstract state uses: this.items in Java and C# is the field items.</summary>
+    /// <summary>
+    /// The variable an expression is, in the terms the abstract state uses: this.items in Java and C# is the field items. A Kotlin property is
+    /// read as this.items however it is written, so items by itself is a variable, which may have the property's name.
+    /// </summary>
     private string? NameOf(Expr expression) => expression switch
     {
         Name { Identifier: var name } => name,
-        Member { Target: Name { Identifier: "this" }, MemberName: var field } when !IsPython => field,
+        Member { Target: Name { Identifier: "this" }, MemberName: var field } when !IsPython && !IsKotlin => field,
         _ => null,
     };
 
@@ -287,6 +294,7 @@ internal sealed class ChangedWhileLooping(
         var outcome = Language switch
         {
             SourceLanguage.Java => "while the for-each loop is walking over it, so the loop's next step can throw ConcurrentModificationException",
+            SourceLanguage.Kotlin => "while the loop is going through it, so the loop's next step can throw ConcurrentModificationException",
             SourceLanguage.CSharp => "while the foreach loop is walking over it, so the loop's next step throws InvalidOperationException",
             SourceLanguage.PowerShell => PowerShellOutcome,
             _ when kind == ValueKind.Dictionary => "while the for loop is walking over it, so the loop stops with RuntimeError: dictionary changed size during iteration",

@@ -32,6 +32,7 @@ public static class CompileCheck
         ".py" or ".java" or ".cs" => true,
         ".js" or ".mjs" or ".cjs" or ".go" => true,
         ".scala" or ".sc" => true,
+        ".kt" => true,
         ".ml" => true,
         ".rs" => true,
         ".rb" => true,
@@ -305,7 +306,7 @@ public static class CompileCheck
         foreach (var (name, value) in spec.ExtraEnvironment.OrderBy(pair => pair.Key, StringComparer.Ordinal))
             key.Append(name).Append('=').Append(value).Append('\n');
 
-        if (extension is ".java" or ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".go" or ".h" or ".hpp" or ".hh" or ".hxx" or ".scala" or ".sc" or ".ml" or ".rs" or
+        if (extension is ".java" or ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".go" or ".h" or ".hpp" or ".hh" or ".hxx" or ".scala" or ".sc" or ".kt" or ".ml" or ".rs" or
             ".f90" or ".f95" or ".f03" or ".f08" or ".erl")
         {
             if (extension != ".java" && Directives().Any(line => line.Contains("..", StringComparison.Ordinal)))
@@ -331,6 +332,7 @@ public static class CompileCheck
         if (extension == ".java") return [ProgramLayout.JavaSourceRoot(original)];
         if (extension == ".go") return [Path.GetDirectoryName(original)!];
         if (extension is ".scala" or ".sc") return [ScalaProgram.SbtSourceRoot(Path.GetFullPath(original)) ?? Path.GetDirectoryName(original)!];
+        if (extension == ".kt") return [KotlinProgram.FolderReadFrom(original)];
         if (extension == ".ml") return [Path.GetDirectoryName(original)!];
         if (extension == ".rs") return RustProgram.Of(original).Files.Select(file => Path.GetDirectoryName(file)!).Distinct(StringComparer.OrdinalIgnoreCase);
         if (FortranBuild.Extensions.Contains(extension)) return [Path.GetDirectoryName(original)!];
@@ -486,6 +488,10 @@ public static class CompileCheck
 
                 return Spec(scala.Cli.Program, ScalaSetup.Arguments("compile", scala, Path.Combine(folder, "workspace"), programWithCopy, mainClass: null), folder);
             }
+
+            // The copy is compiled with the rest of its program, read from where it is.
+            case ".kt":
+                return KotlinBuild.Check(original, copy, folder, Timeout);
 
             case ".ml":
             {

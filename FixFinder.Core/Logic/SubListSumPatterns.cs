@@ -51,6 +51,7 @@ public static partial class SubListSumPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, "{sum} = [Math]::Max(0, {sum} + {item})", [], Semicolons: false, IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, null, ["if ({sum} < 0) {sum} = 0;"], Semicolons: true),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "{sum} = math.max(0, {sum} + {item})", [], Semicolons: false),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "{sum} = maxOf(0, {sum} + {item})", [], Semicolons: false),
 
         // Fortran's max wants both of one type - gfortran refused max(0, total + 2.0) for a real total - so the sum is started
         // again by a test, whatever its type.
@@ -75,8 +76,8 @@ public static partial class SubListSumPatterns
     [GeneratedRegex(@"^[$@]?[A-Za-z_]\w*(?:\s*[\[(]\s*[$@]?[A-Za-z_]\w*\s*[\])])?$")]
     private static partial Regex Item();
 
-    /// <summary>A max: max(...), Math.max, std::max, math.max, [Math]::Max, .max(...), [a, b].max.</summary>
-    [GeneratedRegex(@"\bmax\b", RegexOptions.IgnoreCase)]
+    /// <summary>A max: max(...), Math.max, std::max, math.max, [Math]::Max, .max(...), [a, b].max, maxOf(...).</summary>
+    [GeneratedRegex(@"\bmax(?:Of)?\b", RegexOptions.IgnoreCase)]
     private static partial Regex Maximum();
 
     /// <summary>A comparison: &lt;, &gt;, &lt;=, &gt;=, -gt, -lt, .gt., .lt. - not -&gt;, =&gt;, &lt;&lt; or &gt;&gt;.</summary>

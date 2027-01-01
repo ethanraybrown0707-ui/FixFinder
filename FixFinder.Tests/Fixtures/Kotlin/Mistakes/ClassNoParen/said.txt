@@ -1,0 +1,3 @@
+ClassNoParen\ClassNoParen.kt:4:15: error: unresolved reference 'x' on receiver of type 'Point'.
+    println(p.x)
+              ^

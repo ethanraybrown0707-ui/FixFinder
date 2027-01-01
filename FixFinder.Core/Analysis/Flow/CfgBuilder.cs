@@ -85,7 +85,7 @@ public static class CfgBuilder
                 case Evaluate evaluate:
                     Emit(new EvaluateInstruction(evaluate.Span, evaluate.Value));
                     if (evaluate.NeverReturns) Seal(new Raise(evaluate.Span, null));
-                    else if (evaluate.ForgetsIfItComesBack is { Count: > 0 } forgotten) Emit(new ForgetInstruction(evaluate.Span, forgotten, []) { ChangesNothing = true });
+                    else if (evaluate.ForgetsIfItComesBack is { Count: > 0 } forgotten) Emit(new ForgetInstruction(evaluate.Span, forgotten, []) { ChangesNothing = true, MayBeTheEnd = evaluate.MayGuardWhatFollows });
                     break;
 
                 case Assign assign:
@@ -375,7 +375,13 @@ public static class CfgBuilder
             Seal(new Branch(loop.Span, new MoreItems(loop.Span, items) { NamesOf = namesOf, IsKeptAsItWas = isKept }, body.Id, (otherwise ?? after).Id));
 
             _current = body;
-            Emit(new AssignInstruction(loop.Span, loop.Target, new NextItem(loop.Span, items)));
+            var keysOf = loop.Items switch
+            {
+                Call { Callee: Member { Target: var map, MemberName: "keySet" or "keys" }, Arguments.Count: 0 } => map,
+                Member { Target: var map, MemberName: "Keys" or "keys" } => map,
+                _ => null,
+            };
+            Emit(new AssignInstruction(loop.Span, loop.Target, new NextItem(loop.Span, items) { KeysOf = keysOf }));
             InRegion(new LoopRegion(after.Id, head.Id, label), () => Lower(loop.Body));
             JumpTo(head, loop.Span);
 

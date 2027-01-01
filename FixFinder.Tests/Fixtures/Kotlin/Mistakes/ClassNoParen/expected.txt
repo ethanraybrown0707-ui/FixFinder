@@ -1,0 +1,4 @@
+line 4: unresolved reference 'x' on receiver of type 'Point'.
+  explained as: A value can only be asked for what its type has: a String has a length, but nothing called lenght.
+  kotlin-keep-parameter changes line 1 to:
+    | class Point(val x: Int)

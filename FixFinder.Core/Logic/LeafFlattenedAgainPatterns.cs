@@ -37,6 +37,7 @@ public static partial class LeafFlattenedAgainPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, "-is", new(@"(?<item>\$[A-Za-z_]\w*)\s+-is\s+\[(?:array|object\[\]|System\.Array)\]", RegexOptions.IgnoreCase), IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, " is ", new(@"(?<item>[A-Za-z_]\w*)\s+is\s+(?:List|Iterable)\b")),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "case", new(@"\bcase\s+(?<item>[A-Za-z_]\w*)\s*:\s*(?:List|Seq)\["), Cases: true),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, " is ", new(@"(?<item>[A-Za-z_]\w*)\s+is\s+(?:Mutable)?(?:List|Collection|Iterable)<")),
         new("elixir", CodePattern.Files(".ex", ".exs"), Syntax.Python, "is_list", new(@"(?<item>[a-z_]\w*)\s+when\s+is_list\(\s*\k<item>\s*\)\s*->"), Cases: true),
         new("erlang", CodePattern.Files(".erl"), Syntax.Erlang, "is_list", new(@"\[\s*(?<item>[A-Z_]\w*)\s*\|\s*[A-Z_]\w*\s*\]\s*\)\s*when\s+is_list\(\s*\k<item>\s*\)"), Cases: true),
     ];
@@ -69,10 +70,13 @@ public static partial class LeafFlattenedAgainPatterns
             {
                 if (GivenToItself(masked[line], function, item, options) is not { } call) continue;
                 var written = source.Lines[line];
-                var changed = written[..call.Index] + item + written[(call.Index + call.Length)..];
+                // flat.addAll(flatten(listOf(item))) puts a list's items in: the item itself goes in with add.
+                var before = PutsAListIn().Replace(written[..call.Index], putsIn => putsIn.Value[0] switch { 'e' => "append(", 'A' => "Add(", _ => "add(" });
+                var changed = before + item + written[(call.Index + call.Length)..];
                 var told = $"Line {line + 1} gives `{item}`, which is not a list, to `{function}` again - the function written for lists - where the " +
-                           $"item itself belongs in the flat list. Python's flatten is a generator, and calling it gives back a generator object, " +
-                           "not the item; where the function goes through what it is given, the item goes back in for ever, until the stack runs out.";
+                           "item itself belongs in the flat list. " + (dialect.Language == "python"
+                               ? "Calling a function that uses yield gives back a generator object, not the item; and where the function goes through what it is given, the item goes back in for ever, until the stack runs out."
+                               : "Where the function goes through what it is given, the item goes back in for ever, until the stack runs out.");
                 yield return new LogicFinding(id, line + 1, told,
                     LocalFix.ReplaceLine(id, $"Give back the item itself: {item}",
                         $"An item that is not a list is already flat: it goes into the result as it is.",
@@ -81,6 +85,10 @@ public static partial class LeafFlattenedAgainPatterns
             }
         }
     }
+
+    /// <summary>What puts every item of a list into another, just before the call: addAll(, AddRange(, extend(.</summary>
+    [GeneratedRegex(@"(?<=\.)(?:addAll|AddRange|extend)\s*\(\s*$")]
+    private static partial Regex PutsAListIn();
 
     /// <summary>Whether a line just above the test goes through items under the item's name: for x in, for (Object x :, for (const item of, foreach (var item in, |item|, for my $item, range, as $item.</summary>
     private static bool ALoopsItem(IReadOnlyList<string> masked, int test, string item, RegexOptions options)
@@ -95,7 +103,7 @@ public static partial class LeafFlattenedAgainPatterns
     {
         for (var above = line; above >= 0; above--)
         {
-            var heading = Regex.Match(masked[above], @"\b(?:def|defp|function\*?|func|fn|sub)\s+(?<name>[A-Za-z_][\w-]*)|^\s*(?:(?:public|private|protected|static)\s+)*[\w<>\[\],]+\s+(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*\{?\s*$|^(?<name>[a-z_]\w*)\s*\(");
+            var heading = Regex.Match(masked[above], @"\b(?:def|defp|function\*?|func|fn|sub)\s+(?<name>[A-Za-z_][\w-]*)|\bfun\s+(?<name>[A-Za-z_]\w*)(?=\s*\()|^\s*(?:(?:public|private|protected|static)\s+)*(?!\s*(?:return|else|yield|throw)\b)[\w<>\[\],]+\s+(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*\{?\s*$|^(?<name>[a-z_]\w*)\s*\(");
             if (heading.Success && !Regex.IsMatch(heading.Groups["name"].Value, @"^(?:if|for|while|switch|return|foreach|catch)$")) return heading.Groups["name"].Value;
         }
 
@@ -161,7 +169,7 @@ public static partial class LeafFlattenedAgainPatterns
     private static Match? GivenToItself(string text, string function, string item, RegexOptions options)
     {
         var name = Regex.Escape(item);
-        var wrapped = $@"(?:{name}|\[\s*{name}\s*\]|\{{\s*{name}\s*\}}|new\s+List\s*<\s*\w+\s*>\s*\{{\s*{name}\s*\}}|@\(\s*,?\s*{name}\s*\)|List\(\s*{name}\s*\)|\[\]\s*(?:any|interface\{{\}})\s*\{{\s*{name}\s*\}})";
+        var wrapped = $@"(?:{name}|\[\s*{name}\s*\]|\{{\s*{name}\s*\}}|new\s+List\s*<\s*\w+\s*>\s*\{{\s*{name}\s*\}}|@\(\s*,?\s*{name}\s*\)|List\(\s*{name}\s*\)|(?:list|mutableList|arrayList)Of\(\s*{name}\s*\)|\[\]\s*(?:any|interface\{{\}})\s*\{{\s*{name}\s*\}})";
         // A spread before the call is taken away with it; one dot before the name, something.flatten(...), is another function's.
         var call = new Regex($@"(?:\.\.\.)?(?<![\w$-])(?<![^.]\.){Regex.Escape(function)}\s*\(\s*{wrapped}\s*\)|\(\s*{Regex.Escape(function)}\s+{wrapped}\s*\)", options);
         return call.Match(text) is { Success: true } found ? found : null;

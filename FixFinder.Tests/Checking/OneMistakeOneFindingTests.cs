@@ -54,6 +54,11 @@ public class OneMistakeOneFindingTests(ITestOutputHelper output) : IDisposable
     [InlineData("count.py", "python", "RecursionError", "maximum recursion depth exceeded", "analysis-recursion-never-ends")]
     [InlineData("Count.java", "java", "java.lang.StackOverflowError", null, "analysis-recursion-never-ends")]
     [InlineData("count.js", "node", "RangeError", "Maximum call stack size exceeded", "analysis-recursion-never-ends")]
+    [InlineData("Count.kt", "kotlin", "java.lang.StackOverflowError", null, "logic-kotlin-recursion-never-stops")]
+    [InlineData("Marks.kt", "kotlin", "java.lang.NullPointerException", null, "analysis-null-used")]
+    [InlineData("Marks.kt", "kotlin", "java.util.NoSuchElementException", "List is empty.", "analysis-empty-collection")]
+    [InlineData("Marks.kt", "kotlin", "java.util.NoSuchElementException", "Key Bob is missing in the map.", null)]
+    [InlineData("Marks.kt", "kotlin", "java.lang.IndexOutOfBoundsException", "Index 2 out of bounds for length 2", "analysis-index-out-of-range")]
     public void ACrashIsTiedToTheCheckForTheSameMistakeByItsNameAndMessage(string file, string language, string type, string? message, string? family)
     {
         var finding = FindingFactory.FromError(Crash(language, type, message), FindingKind.Runtime, Severity.Error, Confidence.Certain, Path.Combine(@"C:\work", file));

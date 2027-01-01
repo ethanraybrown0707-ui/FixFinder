@@ -1,0 +1,3 @@
+ThrowText\ThrowText.kt:2:11: error: type mismatch: inferred type is 'String', but 'Throwable' was expected.
+    throw "bad"
+          ^^^^^

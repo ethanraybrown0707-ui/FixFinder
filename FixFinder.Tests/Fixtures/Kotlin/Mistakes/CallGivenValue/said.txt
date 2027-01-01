@@ -1,0 +1,9 @@
+CallGivenValue\CallGivenValue.kt:3:11: error: expression 'size' of type 'Int' cannot be invoked as a function. Function 'invoke()' is not found.
+    marks.size() = 3
+          ^^^^
+CallGivenValue\CallGivenValue.kt:3:11: error: variable expected.
+    marks.size() = 3
+          ^^^^^^
+CallGivenValue\CallGivenValue.kt:4:11: error: variable expected.
+    marks.first() = 3
+          ^^^^^^^

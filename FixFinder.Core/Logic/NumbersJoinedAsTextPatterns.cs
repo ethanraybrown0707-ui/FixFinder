@@ -17,7 +17,8 @@ public static partial class NumbersJoinedAsTextPatterns
     public static IReadOnlyList<ILogicPattern> All { get; } =
     [
         new CodePattern("logic-numbers-joined-as-text", Joining, Syntax.CLike, NumbersJoined, Severity.Warning, Confidence.Likely),
-        new CodePattern("logic-scala-numbers-joined-as-text", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ScalaNumbersJoined, Severity.Warning, Confidence.Likely),
+        new CodePattern("logic-scala-numbers-joined-as-text", CodePattern.Files(".scala", ".sc"), Syntax.Scala, NamedWithValNumbersJoined, Severity.Warning, Confidence.Likely),
+        new CodePattern("logic-kotlin-numbers-joined-as-text", CodePattern.Files(".kt"), Syntax.Kotlin, NamedWithValNumbersJoined, Severity.Warning, Confidence.Likely),
         new CodePattern("logic-powershell-numbers-joined-as-text", CodePattern.Files(".ps1"), Syntax.Python, PowerShellNumbersJoined, Severity.Warning, Confidence.Likely),
     ];
 
@@ -40,8 +41,8 @@ public static partial class NumbersJoinedAsTextPatterns
     private static Regex ScriptNumber(string name) =>
         new($@"\b(?:let|const|var)\s+{Regex.Escape(name)}\s*=\s*-?\d+(?:\.\d+)?\s*;?\s*$");
 
-    /// <summary>A Scala name that holds a number: <c>val first = 70</c>, or one declared with a number's type, <c>var count: Int</c>.</summary>
-    private static Regex ScalaNumber(string name) =>
+    /// <summary>A Scala or Kotlin name that holds a number: <c>val first = 70</c>, or one declared with a number's type, <c>var count: Int</c>.</summary>
+    private static Regex NumberNamedWithVal(string name) =>
         new($@"\b(?:val|var)\s+{Regex.Escape(name)}\s*(?:=\s*-?\d+(?:\.\d+)?[LlDdFf]?\s*;?\s*$|:\s*(?:Int|Long|Short|Byte|Double|Float)\b)");
 
     /// <summary>A PowerShell variable given a number, <c>$first = 70</c>, or declared as one, <c>[int]$count</c> - in any case.</summary>
@@ -54,8 +55,8 @@ public static partial class NumbersJoinedAsTextPatterns
         return Joined(id, source, masked, TextThenTwoValues(), script ? ScriptNumber : TypedNumber);
     }
 
-    private static IEnumerable<LogicFinding> ScalaNumbersJoined(string id, SourceFile source, IReadOnlyList<string> masked) =>
-        Joined(id, source, masked, TextThenTwoValues(), ScalaNumber);
+    private static IEnumerable<LogicFinding> NamedWithValNumbersJoined(string id, SourceFile source, IReadOnlyList<string> masked) =>
+        Joined(id, source, masked, TextThenTwoValues(), NumberNamedWithVal);
 
     private static IEnumerable<LogicFinding> PowerShellNumbersJoined(string id, SourceFile source, IReadOnlyList<string> masked) =>
         Joined(id, source, masked, TextThenTwoDollarValues(), PowerShellNumber);

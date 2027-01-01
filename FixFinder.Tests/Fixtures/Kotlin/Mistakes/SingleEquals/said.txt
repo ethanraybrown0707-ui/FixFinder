@@ -1,0 +1,6 @@
+SingleEquals.kt:3:9: error: 'val' cannot be reassigned.
+    if (mark = 40) {
+        ^^^^
+SingleEquals.kt:3:9: error: only expressions are allowed in this context.
+    if (mark = 40) {
+        ^^^^^^^^^

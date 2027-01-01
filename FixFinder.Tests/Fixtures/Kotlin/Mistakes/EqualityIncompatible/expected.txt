@@ -1,0 +1,4 @@
+line 3: operator '==' cannot be applied to 'String' and 'Int'.
+  explained as: The two sides are of types that can never be equal, so the answer would always be the same, and Kotlin refuses to ask.
+  kotlin-compare-types changes line 3 to:
+    |     if (typed.toInt() == 5) {

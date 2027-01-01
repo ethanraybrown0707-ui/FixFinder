@@ -1,0 +1,6 @@
+UnresolvedType.kt:1:14: error: unresolved reference 'ArayList'.
+fun size(of: ArayList<Int>): Int {
+             ^^^^^^^^
+UnresolvedType.kt:2:15: error: unresolved reference 'size'.
+    return of.size
+              ^^^^

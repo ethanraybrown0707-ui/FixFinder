@@ -80,6 +80,7 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
     {
         "strip", "lstrip", "rstrip", "lower", "upper", "title", "capitalize", "casefold", "swapcase", "replace", "format", "join", "center", "ljust",
         "rjust", "zfill", "trim", "toLowerCase", "toUpperCase", "concat", "substring", "Trim", "TrimStart", "TrimEnd", "ToLower", "ToUpper",
+        "uppercase", "lowercase", "trimStart", "trimEnd", "trimIndent", "removePrefix", "removeSuffix", "padStart", "padEnd", "orEmpty",
         "ToLowerInvariant", "ToUpperInvariant", "Replace", "Substring", "Insert", "PadLeft", "PadRight", "ToString", "toString", "Format", "Concat", "Join",
     };
 
@@ -90,7 +91,7 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
     private SourceLanguage Language => program.Language;
 
     /// <summary>Whether the places where text runs as code, a shell command or SQL are known in a language's code.</summary>
-    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Bash;
+    internal static bool KnowsWhereTextRuns(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Bash;
 
     /// <summary>
     /// How many places in a function's own code text runs as code, a shell command or SQL - eval and exec, os.system, a
@@ -212,12 +213,12 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
     }
 
     /// <summary>
-    /// main's String[] args in Java and C# - what the program was started with, which whoever starts it controls. From Java
+    /// main's String[] args in Java and C#, Array&lt;String&gt; in Kotlin - what the program was started with, which whoever starts it controls. From Java
     /// 25 a main need not be static: java makes an object of the class and calls its main, args and all.
     /// </summary>
     private bool IsProgramArguments(IrFunction function, IrParameter parameter) =>
         !IsPython && (function.IsStatic || Language == SourceLanguage.Java) && function.Name is "main" or "Main" &&
-        function.Parameters.Count == 1 && parameter.Type.Name is "array" or "String[]" or "string[]";
+        function.Parameters.Count == 1 && parameter.Type.Name is "array" or "String[]" or "string[]" or "Array";
 
     private static Dictionary<string, HashSet<Origin>> Copy(Dictionary<string, HashSet<Origin>> state) =>
         state.ToDictionary(pair => pair.Key, pair => new HashSet<Origin>(pair.Value), StringComparer.Ordinal);
@@ -339,6 +340,9 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
             case Opaque { What: "formatted text" } text:
                 return Union(function, text.Parts, state);
 
+            case Opaque { What: KotlinForms.SaidToBeThere } sure:
+                return Union(function, sure.Parts, state);
+
             case Conditional choice:
                 return Union(function, [choice.WhenTrue, choice.WhenFalse], state);
 
@@ -386,6 +390,8 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
         Call { Callee: Member { MemberName: "nextLine" or "next" or "readLine" }, Arguments.Count: 0, ReadsIn: not ReadIn.Nothing } read when !IsPython =>
             new Origin("read in", read.Span, SaysWhere: true),
         Call { Callee: Member { Target: Name { Identifier: "IO" }, MemberName: "readln" } } typed when Language == SourceLanguage.Java =>
+            new Origin("the user typed", typed.Span, SaysWhere: true),
+        Call { Callee: Name { Identifier: "readln" or "readLine" or "readlnOrNull" }, Arguments.Count: 0 } typed when Language == SourceLanguage.Kotlin =>
             new Origin("the user typed", typed.Span, SaysWhere: true),
         Call { Callee: Member { Target: Name { Identifier: "Console" }, MemberName: "ReadLine" } } typed =>
             new Origin("the user typed", typed.Span, SaysWhere: true),
@@ -468,8 +474,10 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
                 CommandRule,
             { Callee: Member { MemberName: "execute" or "executemany" or "executescript" } } when IsPython => SqlRule,
             { Callee: Member { MemberName: "exec" } } when Language == SourceLanguage.Java => CommandRule,
+            // exec(arrayOf("ping", host)) hands each argument over by itself, which is what to do.
+            { Callee: Member { MemberName: "exec" }, Arguments: [{ Value: not CollectionLiteral }, ..] } when Language == SourceLanguage.Kotlin => CommandRule,
             { Callee: Member { MemberName: "executeQuery" or "executeUpdate" or "execute" or "addBatch" or "prepareStatement" or "prepareCall" } }
-                when Language == SourceLanguage.Java => SqlRule,
+                when Language is SourceLanguage.Java or SourceLanguage.Kotlin => SqlRule,
             { Callee: Member { Target: Name { Identifier: "Process" }, MemberName: "Start" } } when Language == SourceLanguage.CSharp => CommandRule,
             { CalleeName: var command } when Language == SourceLanguage.PowerShell && (Is(command, "Invoke-Expression") || Is(command, "iex")) => CodeRule,
             _ => null,
@@ -513,12 +521,14 @@ internal sealed partial class Taint(IrProgram program, CallTargets targets)
                 SourceLanguage.Python => $"{what} - so typing `;` and another command runs that too. Pass the command as a list to subprocess.run, without shell=True",
                 SourceLanguage.Java => $"{what} - so that text becomes part of the command line, and can add arguments of its own choosing. " +
                     "Pass the command and each argument separately, as a String[] or to a ProcessBuilder",
+                SourceLanguage.Kotlin => $"{what} - so that text becomes part of the command line, and can add arguments of its own choosing. " +
+                    "Pass the command and each argument separately, to a ProcessBuilder or in arrayOf(...)",
                 _ => $"{what} - so that text chooses what runs. Check it against the commands the program means to run before starting one",
             },
             _ => $"{what} - so typing `' OR '1'='1` changes what the query does (SQL injection). " +
                 (IsPython
                     ? "Pass the values separately: execute(\"SELECT ... WHERE name = ?\", (name,))"
-                    : Language == SourceLanguage.Java
+                    : Language is SourceLanguage.Java or SourceLanguage.Kotlin
                         ? "Use a PreparedStatement with ? placeholders, and set the values with setString"
                         : "Use parameters: command.Parameters.AddWithValue(\"@name\", name)"),
         };

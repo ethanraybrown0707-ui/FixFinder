@@ -1,0 +1,3 @@
+ElseIfMissing.kt:4:5: error: unresolved reference 'elif'.
+    elif (n > 1) println("c")
+    ^^^^

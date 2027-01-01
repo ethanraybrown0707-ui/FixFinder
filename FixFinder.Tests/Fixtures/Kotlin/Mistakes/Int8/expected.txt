@@ -1,0 +1,8 @@
+line 3: initializer type mismatch: expected 'Int', actual 'Long'.
+  explained as: Kotlin never turns one kind of number into another by itself.
+  kotlin-declared-number-type changes line 3 to:
+    |     val n: Long = 3000000000
+line 4: initializer type mismatch: expected 'Float', actual 'Double'.
+  explained as: Kotlin never turns one kind of number into another by itself.
+  kotlin-convert changes line 4 to:
+    |     val f: Float = 2.5f

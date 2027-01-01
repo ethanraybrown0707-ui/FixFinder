@@ -1,0 +1,6 @@
+Modulo\Modulo.kt:2:23: error: initializer type mismatch: expected 'Boolean', actual 'Int'.
+    val even: Boolean = 4 % 2
+                      ^
+Modulo\Modulo.kt:4:16: error: initializer type mismatch: expected 'Int', actual 'Double'.
+    val n: Int = 5 / 2.0
+               ^

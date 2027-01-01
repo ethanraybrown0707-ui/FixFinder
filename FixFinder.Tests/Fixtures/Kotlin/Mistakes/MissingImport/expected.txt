@@ -1,0 +1,25 @@
+line 2: unresolved reference 'Scanner'.
+  explained as: This name comes from a library, and a file only sees a library's names once it imports them.
+  kotlin-import changes what comes before line 1, adding:
+    | import java.util.Scanner
+    |
+line 3: unresolved reference 'sqrt'.
+  explained as: This name comes from a library, and a file only sees a library's names once it imports them.
+  kotlin-import changes what comes before line 1, adding:
+    | import kotlin.math.sqrt
+    |
+line 3: unresolved reference 'abs'.
+  explained as: This name comes from a library, and a file only sees a library's names once it imports them.
+  kotlin-import changes what comes before line 1, adding:
+    | import kotlin.math.abs
+    |
+line 3: unresolved reference 'Random'.
+  explained as: This name comes from a library, and a file only sees a library's names once it imports them.
+  kotlin-import changes what comes before line 1, adding:
+    | import kotlin.random.Random
+    |
+line 3: unresolved reference 'LocalDate'.
+  explained as: This name comes from a library, and a file only sees a library's names once it imports them.
+  kotlin-import changes what comes before line 1, adding:
+    | import java.time.LocalDate
+    |

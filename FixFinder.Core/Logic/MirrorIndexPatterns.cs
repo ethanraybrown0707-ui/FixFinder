@@ -63,6 +63,7 @@ public static partial class MirrorIndexPatterns
         Mirror("logic-powershell-mirror-index", CodePattern.Files(".ps1"), Syntax.Python),
         Mirror("logic-fsharp-mirror-index", CodePattern.Files(".fsx", ".fs"), Syntax.FSharp),
         Mirror("logic-scala-mirror-index", CodePattern.Files(".scala", ".sc"), Syntax.Scala),
+        Mirror("logic-kotlin-mirror-index", CodePattern.Files(".kt"), Syntax.Kotlin),
         Mirror("logic-elixir-mirror-index", CodePattern.Files(".exs", ".ex"), Syntax.Python),
         MirrorFromOne("logic-lua-mirror-index", CodePattern.Files(".lua"), Syntax.Lua, Lua),
         MirrorFromOne("logic-fortran-mirror-index", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, Fortran),
@@ -133,7 +134,7 @@ public static partial class MirrorIndexPatterns
     private static bool CountsFromZero(IReadOnlyList<string> masked, int usedOn, string index)
     {
         var i = Regex.Escape(index);
-        var fromZero = $@"(?<![\w$.]){i}\s*(?::=|=)\s*0\s*[;,]|(?<![\w$.]){i}\s+in\s+(?:range\(\s*(?:0\s*,\s*)?[^,)]*\)|0\s*\.\.)|(?<![\w$.]){i}\s*<-\s*0\s+(?:until|to)\b" +
+        var fromZero = $@"(?<![\w$.]){i}\s*(?::=|=)\s*0\s*[;,]|(?<![\w$.]){i}\s+in\s+(?:range\(\s*(?:0\s*,\s*)?[^,)]*\)|0\s*\.\.|0\s+until\b)|(?<![\w$.]){i}\s*(?:\bin\b|<-)\s*[\w.]+\.indices\b|(?<![\w$.]){i}\s*<-\s*0\s+(?:until|to)\b" +
                        $@"|\(\s*0\s*\.{{2,3}}[^)]*\)\.each\s+do\s*\|\s*{i}\s*\||(?:for|foreach)\s+my\s+{i}\s*\(\s*0\s*\.\.|\(\s*0\s*\.\..*fn\s+{i}\s*->";
 
         return Enumerable.Range(Math.Max(0, usedOn - MostLinesToTheLoop), Math.Min(usedOn + 1, MostLinesToTheLoop + 1))

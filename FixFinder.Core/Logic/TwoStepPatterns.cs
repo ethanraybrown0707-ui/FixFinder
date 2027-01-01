@@ -43,6 +43,7 @@ public static partial class TwoStepPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, " -or ", " -and ", IgnoreCase: true, Strict: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, " || ", " && "),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, " || ", " && "),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, " || ", " && "),
     ];
 
     public static IReadOnlyList<ILogicPattern> All { get; } =
@@ -52,7 +53,7 @@ public static partial class TwoStepPatterns
     ];
 
     /// <summary>A name moved two on along one link: hare = hare.next.next, hare!.Next!.Next, hare-&gt;next-&gt;next, hare.getSuccessor().getSuccessor(), next[next[hare]].</summary>
-    [GeneratedRegex(@"^\s*(?<h>[$@]?[A-Za-z_]\w*)\s*(?::=|=(?!=))\s*(?:\k<h>\s*!?\s*(?:\.|->)\s*(?<link>[A-Za-z_]\w*)\s*!?\s*(?:\.|->)\s*\k<link>|\k<h>\s*\.\s*(?<getter>get[A-Za-z_]\w*)\s*\(\s*\)\s*\.\s*\k<getter>\s*\(\s*\)|(?<array>[A-Za-z_]\w*)\s*\[\s*\k<array>\s*\[\s*\k<h>\s*\]\s*\])\s*;?\s*$")]
+    [GeneratedRegex(@"^\s*(?<h>[$@]?[A-Za-z_]\w*)\s*(?::=|=(?!=))\s*(?:\k<h>\s*!{0,2}\s*(?:\.|->)\s*(?<link>[A-Za-z_]\w*)\s*!{0,2}\s*(?:\.|->)\s*\k<link>|\k<h>\s*\.\s*(?<getter>get[A-Za-z_]\w*)\s*\(\s*\)\s*\.\s*\k<getter>\s*\(\s*\)|(?<array>[A-Za-z_]\w*)\s*\[\s*\k<array>\s*\[\s*\k<h>\s*\]\s*\])\s*;?\s*$")]
     private static partial Regex TwoOn();
 
     /// <summary>A test's word: if, elif, else if, elsif, elseif, unless, while, until.</summary>
@@ -72,7 +73,7 @@ public static partial class TwoStepPatterns
 
             // Its next one read once - not twice - by the link it moves along.
             var oneOn = moved.Groups["link"].Success
-                ? new Regex($@"(?<![\w$@.]){name}\s*!?\s*(?:\.|->)\s*{Regex.Escape(moved.Groups["link"].Value)}(?!\w)(?!\s*!?\s*(?:\.|->)\s*{Regex.Escape(moved.Groups["link"].Value)}(?!\w))", options)
+                ? new Regex($@"(?<![\w$@.]){name}\s*!{{0,2}}\s*(?:\.|->)\s*{Regex.Escape(moved.Groups["link"].Value)}(?!\w)(?!\s*!{{0,2}}\s*(?:\.|->)\s*{Regex.Escape(moved.Groups["link"].Value)}(?!\w))", options)
                 : moved.Groups["getter"].Success
                     ? new Regex($@"(?<![\w$@.]){name}\s*\.\s*{Regex.Escape(moved.Groups["getter"].Value)}\s*\(\s*\)(?!\s*\.\s*{Regex.Escape(moved.Groups["getter"].Value)})", options)
                     : new Regex($@"(?<![\w$@.]){Regex.Escape(moved.Groups["array"].Value)}\s*\[\s*{name}\s*\]", options);

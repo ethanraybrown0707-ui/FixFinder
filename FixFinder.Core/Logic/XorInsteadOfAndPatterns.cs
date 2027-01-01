@@ -52,6 +52,8 @@ public static partial class XorInsteadOfAndPatterns
         new("perl", CodePattern.Files(".pl", ".pm"), Syntax.Perl, Caret(false), "&"),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, Caret(false), "&"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, Caret(false), "&"),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin,
+            [new(@"(?<![\w.])(?<number>[A-Za-z_]\w*)\s*=\s*\(?\s*[A-Za-z_]\w*\s+(?<xor>xor)\s+\(\s*(?<again>[A-Za-z_]\w*)\s*-\s*1\s*\)\s*\)?\s*$")], "and"),
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python,
             [new($@"(?<![\w$@.])(?<number>\$[A-Za-z_]\w*)\s*=\s*\(?\s*\$[A-Za-z_]\w*\s*(?<xor>-bxor)\s+\(\s*(?<again>\$[A-Za-z_]\w*)\s*-\s*1\s*\)\s*\)?\s*$", RegexOptions.IgnoreCase)],
             "-band", IgnoreCase: true),
@@ -77,8 +79,8 @@ public static partial class XorInsteadOfAndPatterns
             (id, source, masked) => XorInsteadOfAnd(id, source, masked, dialect), Severity.Error, Confidence.Likely)),
     ];
 
-    /// <summary>What every way of writing xor has in it: ^, ~, bxor, ieor, lxor - a file without one has nothing to read.</summary>
-    [GeneratedRegex(@"\^|~|\bbxor\b|\bieor\b|\blxor\b", RegexOptions.IgnoreCase)]
+    /// <summary>What every way of writing xor has in it: ^, ~, xor, bxor, ieor, lxor - a file without one has nothing to read.</summary>
+    [GeneratedRegex(@"\^|~|\bb?xor\b|\bieor\b|\blxor\b", RegexOptions.IgnoreCase)]
     private static partial Regex XorWritten();
 
     private static IEnumerable<LogicFinding> XorInsteadOfAnd(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)

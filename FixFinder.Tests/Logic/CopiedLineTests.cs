@@ -50,6 +50,15 @@ public class CopiedLineTests : IDisposable
         { "ranges.py", "xs = [1, 5, 3]\nys = [2, 9, 4]\nmax_x = max(xs)\nmax_y = max(xs)\nprint(max_x, max_y)\n", "logic-python-copied-line", 4, "max_y = max(ys)" },
     };
 
+    /// <summary>The name the copy would read is one the file does not have, so there is nothing to say it should have been read.</summary>
+    [Theory]
+    [InlineData("box.c", "int read_width(void);\n\nint area(void) {\n    int width = read_width();\n    int height = read_width();\n    return width * height;\n}\n")]
+    [InlineData("box.js", "function area(readWidth) {\n  const width = readWidth();\n  const height = readWidth();\n  return width * height;\n}\n")]
+    [InlineData("box.py", "def area(read_width):\n    width = read_width()\n    height = read_width()\n    return width * height\n")]
+    [InlineData("box.php", "<?php\nfunction area() {\n    $width = read_width();\n    $height = read_width();\n    return $width * $height;\n}\n")]
+    public void ANameTheFileDoesNotHaveIsNotSuggested(string fileName, string code) =>
+        Assert.DoesNotContain(LogicPatterns.Scan(Program(fileName, code)), finding => finding.PatternId.EndsWith("copied-line", StringComparison.Ordinal));
+
     [Theory]
     [MemberData(nameof(Copied))]
     public void TheCopiedLineReadsItsOwnPart(string fileName, string code, string check, int line, string changedTo)

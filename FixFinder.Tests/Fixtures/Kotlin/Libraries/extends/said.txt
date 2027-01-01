@@ -1,0 +1,51 @@
+extends.kt:1:12: error: unresolved reference 'springframework'.
+import org.springframework.stereotype.Service
+           ^^^^^^^^^^^^^^^
+extends.kt:2:12: error: unresolved reference 'junit'.
+import org.junit.jupiter.api.Test
+           ^^^^^
+extends.kt:3:12: error: unresolved reference 'junit'.
+import org.junit.jupiter.api.Assertions.assertEquals
+           ^^^^^
+extends.kt:4:8: error: unresolved reference 'javafx'.
+import javafx.application.Application
+       ^^^^^^
+extends.kt:5:8: error: unresolved reference 'javafx'.
+import javafx.stage.Stage
+       ^^^^^^
+extends.kt:7:2: error: unresolved reference 'Service'.
+@Service
+ ^^^^^^^
+extends.kt:8:15: error: unresolved reference 'Application'.
+class Marks : Application() {
+              ^^^^^^^^^^^
+extends.kt:9:31: error: unresolved reference 'Stage'.
+    override fun start(stage: Stage) {
+                              ^^^^^
+extends.kt:10:15: error: unresolved reference 'title'.
+        stage.title = "Marks"
+              ^^^^^
+extends.kt:11:15: error: unresolved reference 'show'.
+        stage.show()
+              ^^^^
+extends.kt:12:9: error: unresolved reference 'Application'.
+        super.start(stage)
+        ^^^^^
+extends.kt:12:15: error: unresolved reference 'start'.
+        super.start(stage)
+              ^^^^^
+extends.kt:15:6: error: unresolved reference 'Test'.
+    @Test
+     ^^^^
+extends.kt:17:9: error: unresolved reference 'assertEquals'.
+        assertEquals(4, 2 + 2)
+        ^^^^^^^^^^^^
+extends.kt:21:23: error: unresolved reference 'Application'.
+fun show(application: Application): String = application.toString()
+                      ^^^^^^^^^^^
+extends.kt:24:5: error: unresolved reference 'Application'.
+    Application.launch(Marks::class.java)
+    ^^^^^^^^^^^
+extends.kt:26:11: error: unresolved reference 'stop' on receiver of type 'Marks'.
+    marks.stop()
+          ^^^^

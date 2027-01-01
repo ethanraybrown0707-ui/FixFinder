@@ -1,0 +1,6 @@
+ThisOutside\ThisOutside.kt:2:13: error: 'this' is not defined in this context.
+    println(this)
+            ^^^^
+ThisOutside\ThisOutside.kt:3:13: error: no supertypes are accessible in this context.
+    val s = super.toString()
+            ^^^^^

@@ -1,0 +1,3 @@
+line 5: class 'Square' is not abstract and does not implement abstract member:
+  explained as: The class says it is one of another kind, which promises that certain functions are there.
+  no change

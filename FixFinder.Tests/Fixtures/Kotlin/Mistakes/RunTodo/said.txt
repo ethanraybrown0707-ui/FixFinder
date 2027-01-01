@@ -1,0 +1,4 @@
+Exception in thread "main" kotlin.NotImplementedError: An operation is not implemented: work out the area
+	at RunTodoKt.area(RunTodo.kt:2)
+	at RunTodoKt.main(RunTodo.kt:6)
+	at RunTodoKt.main(RunTodo.kt)

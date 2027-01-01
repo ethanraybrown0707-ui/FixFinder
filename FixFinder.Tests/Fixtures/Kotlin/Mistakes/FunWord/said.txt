@@ -1,0 +1,15 @@
+FunWord\FunWord.kt:2:5: error: this variable must either have an explicit type or be initialized.
+    var fun = 3
+    ^^^
+FunWord\FunWord.kt:2:8: error: syntax error: Expecting property name or receiver type.
+    var fun = 3
+       ^
+FunWord\FunWord.kt:2:12: error: syntax error: Expecting '('.
+    var fun = 3
+           ^
+FunWord\FunWord.kt:3:13: error: function 'anonymous' must have a body.
+    println(fun)
+            ^^^
+FunWord\FunWord.kt:3:16: error: syntax error: Expecting '('.
+    println(fun)
+               ^

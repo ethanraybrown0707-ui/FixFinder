@@ -1,0 +1,8 @@
+line 3: syntax error: Expecting ')'.
+  explained as: A ( was opened and not closed before the line went on to something else.
+  kotlin-lambda-braces changes line 3 to:
+    |     println(marks.map { m -> m * 2 })
+line 4: unresolved reference 'it'.
+  explained as: it is the name of the value a lambda is handed, and a lambda is written between { and }.
+  kotlin-lambda-braces changes line 4 to:
+    |     println(marks.filter { it > 1 })

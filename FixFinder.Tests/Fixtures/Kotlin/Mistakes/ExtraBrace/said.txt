@@ -1,0 +1,3 @@
+ExtraBrace.kt:4:1: error: syntax error: Expecting a top level declaration.
+}
+^

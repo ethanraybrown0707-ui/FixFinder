@@ -195,6 +195,11 @@ internal sealed class BashScript
 
             case "local" or "declare" or "typeset" or "export" or "readonly" or "unset":
                 foreach (var declared in words.Skip(first + 1).OfType<string>().Where(word => !word.StartsWith('-'))) yield return WithoutItem(declared);
+
+                // unset 'names[2]' names its array in quotes.
+                if (name == "unset")
+                    foreach (var quoted in command.Words.Skip(first + 1).Where(word => word.Plain is null).Select(BashSyntaxParser.WithoutQuotes).Where(word => word.IndexOf('[') > 0))
+                        yield return WithoutItem(quoted);
                 break;
 
             case "let":

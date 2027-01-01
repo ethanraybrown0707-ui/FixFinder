@@ -33,6 +33,7 @@ public static class SymbolicChecks
         {
             MostWork = following?.Share ?? SymbolicExecutor.MostWorkOfOneFunction,
             MayReturnNull = call => evaluator.CallReturns?.Invoke(call) is { MayBeNull: true },
+            GivesBackNumber = call => evaluator.CallReturns?.Invoke(call) is { IsNumber: true } given ? (given.Number, given.MayBe(ValueKind.Real)) : null,
             OwnTypes = evaluator.OwnTypes,
             EnumCases = evaluator.EnumCases,
             Addresses = evaluator.Addresses,
@@ -170,9 +171,10 @@ public static class SymbolicChecks
         var none = Failures.Nothing(language, outcome.Nothing ?? NothingKind.NullOrUndefined);
 
         var onNothing = language == SourceLanguage.Php ? PhpNull.At(function, span, outcome.Culprit).Does($"`{whole}`") : $"`{whole}` fails with {OnNothing(language, whole, culprit, SetAt(function, span))}";
-        var onEmpty = language == SourceLanguage.Php ? Failures.GivenNothing(whole) : Failure(language, "empty");
+        var onEmpty = language == SourceLanguage.Php ? Failures.GivenNothing(whole) : Failures.TakingFromEmpty(language);
         var onZero = Failures.DividingByZero(language, forWhatIsLeft: language == SourceLanguage.Rust && check == "analysis-division-by-zero" && TakesWhatIsLeft(function, span));
         var state = FailingState(check, none);
+        var (indexed, onOutside) = Failures.OutsideOf(language, check == "analysis-index-out-of-range" ? TypeIndexedAt(function, span) : null);
 
         if (!outcome.Forced)
         {
@@ -198,7 +200,7 @@ public static class SymbolicChecks
             var failing = check switch
             {
                 "analysis-division-by-zero" => $"`{culprit}` is 0 when {when}, so `{whole}` fails with {onZero}",
-                "analysis-index-out-of-range" => $"`{culprit}` is outside the list when {when}, so `{whole}` fails with {Failure(language, "index")}",
+                "analysis-index-out-of-range" => $"`{culprit}` is outside the {indexed} when {when}, so `{whole}` fails with {onOutside}",
                 "analysis-null-used" => $"`{culprit}` is {none} when {when}, so {onNothing}",
                 Failures.BelowZero => $"`{culprit}` is below 0 when {when}, so it fails with {Failures.TakingBelowZero}",
                 _ => $"`{culprit}` is empty when {when}, so `{whole}` fails with {onEmpty}",
@@ -216,7 +218,7 @@ public static class SymbolicChecks
             return check switch
             {
                 "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here{example} so `{whole}` fails with {onZero}",
-                "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here{example} so `{whole}` fails with {Failure(language, "index")}",
+                "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the {indexed} here{example} so `{whole}` fails with {onOutside}",
                 "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here{example} so {onNothing}",
                 Failures.BelowZero => $"On one way through the code `{culprit}` is always below 0 here{example} so it fails with {Failures.TakingBelowZero}",
                 _ => $"On one way through the code `{culprit}` is always empty here{example} so `{whole}` fails with {onEmpty}",
@@ -226,7 +228,7 @@ public static class SymbolicChecks
         return check switch
         {
             "analysis-division-by-zero" => $"On one way through the code `{culprit}` is always 0 here, so `{whole}` fails with {onZero}",
-            "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the list here, so `{whole}` fails with {Failure(language, "index")}",
+            "analysis-index-out-of-range" => $"On one way through the code `{culprit}` is always outside the {indexed} here, so `{whole}` fails with {onOutside}",
             "analysis-null-used" => $"On one way through the code `{culprit}` is always {none} here, so {onNothing}",
             Failures.BelowZero => $"On one way through the code `{culprit}` is always below 0 here, so it fails with {Failures.TakingBelowZero}",
             _ => $"On one way through the code `{culprit}` is always empty here, so `{whole}` fails with {onEmpty}",
@@ -274,9 +276,8 @@ public static class SymbolicChecks
     private static string? SetAt(IrFunction function, SourceSpan span) =>
         IrWalk.Statements(function.Body).OfType<Assign>().Select(assign => assign.Target).OfType<Member>().FirstOrDefault(target => target.Span == span)?.MemberName;
 
-    private static string Failure(SourceLanguage language, string kind) => kind switch
-    {
-        "index" => Failures.OutsideTheList(language),
-        _ => Failures.TakingFromEmpty(language),
-    };
+    /// <summary>The type declared of what is asked for a position at a place: String for word in word[3]. Null where none is.</summary>
+    private static IrType? TypeIndexedAt(IrFunction function, SourceSpan span) =>
+        IrWalk.Statements(function.Body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<ElementAccess>().FirstOrDefault(item => item.Span == span) is { Target: Name { Identifier: var name } } &&
+        AbstractChecks.DeclaredTypes(function).TryGetValue(name, out var type) ? type : null;
 }

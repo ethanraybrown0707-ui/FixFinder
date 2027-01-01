@@ -33,13 +33,20 @@ public sealed partial class Evaluator
                 return given.IsOnly(ValueKind.Integer) && given.Number.Meet(target.Number) == given.Number ? given : target;
 
             case Opaque { What: RustForms.Numbers, Parts: [var first, var past, ..] }:
-                var (start, stop) = (Evaluate(first, state), Evaluate(past, state));
-                if (!start.IsNumber || !stop.IsNumber) return AbstractValue.Of(ValueKind.Range);
-                var count = stop.Number.Subtract(start.Number).Meet(Interval.NonNegative);
-                return new AbstractValue(ValueKind.Range, new Interval(start.Number.Low, stop.Number.High - 1), count.IsEmpty ? Interval.Exactly(0) : new Interval(0, count.High));
+                return NumbersFrom(first, past, state);
 
             default:
                 return null;
         }
+    }
+
+    /// <summary>The numbers from one up to, and not with, another.</summary>
+    private AbstractValue NumbersFrom(Expr first, Expr past, AbstractState state)
+    {
+        var (start, stop) = (Evaluate(first, state), Evaluate(past, state));
+        if (!start.IsNumber || !stop.IsNumber) return AbstractValue.Of(ValueKind.Range);
+
+        var count = stop.Number.Subtract(start.Number).Meet(Interval.NonNegative);
+        return new AbstractValue(ValueKind.Range, new Interval(start.Number.Low, stop.Number.High - 1), count.IsEmpty ? Interval.Exactly(0) : new Interval(0, count.High));
     }
 }

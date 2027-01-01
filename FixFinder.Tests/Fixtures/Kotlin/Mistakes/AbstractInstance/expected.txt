@@ -1,0 +1,3 @@
+line 6: cannot create an instance of an abstract class.
+  explained as: An abstract class or an interface is an outline: part of it is left for other classes to fill in, so there can be no object of it alone.
+  no change

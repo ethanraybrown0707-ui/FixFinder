@@ -26,8 +26,11 @@ public sealed class ParserRegistry
             // Scala's before Java's: a Scala program's crash is a JVM stack trace, which Java's parser is as sure of as
             // Scala's, and the first of two equally sure parsers is the one used. Scala's is sure only of a trace through .scala files.
             new ScalaRuntimeParser(),
+            // Kotlin's, for the same reason, is sure only of a trace that a .kt file started.
+            new KotlinRuntimeParser(),
             new JavaStackTraceParser(),
             new ScalaCompileParser(),
+            new KotlinCompileParser(),
             new OCamlCompileParser(),
             new OCamlExceptionParser(),
             new GoPanicParser(),

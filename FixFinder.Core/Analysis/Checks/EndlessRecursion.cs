@@ -20,7 +20,7 @@ namespace FixFinder.Core.Analysis.Checks;
 /// </para>
 /// <para>
 /// What each language then does, as it was run here: Python 3.13 stops with RecursionError: maximum recursion depth exceeded,
-/// Java 21 with StackOverflowError, .NET 10 ends the whole program with "Stack overflow.", Node.js with RangeError: Maximum
+/// Java 21 and Kotlin 2.5 on it with StackOverflowError, .NET 10 ends the whole program with "Stack overflow.", Node.js with RangeError: Maximum
 /// call stack size exceeded, Go with fatal error: stack overflow, and PowerShell 5.1 with "The script failed due to call depth
 /// overflow.", after which the script carries on. C and C++ are not here: gcc -Wall already warns of it,
 /// "infinite recursion detected".
@@ -70,7 +70,8 @@ internal static class EndlessRecursion
 
             var next = calls.First(call => ReferenceEquals(call.Callee, ring[1 % ring.Count]));
             var called = source.Of(next.At.Span) is { Length: > 0 } text ? text : IrText.AsWritten(next.At);
-            var stops = language == SourceLanguage.Bash && IsMadeToBePrinted(function, next.At) ? "each waits for what the one after it prints" : failure;
+            var stops = language == SourceLanguage.Bash && IsMadeToBePrinted(function, next.At) ? "each waits for what the one after it prints"
+                : IsALoopInDisguise(function, language, source) ? "marked tailrec, it is made into a loop, which goes round for ever" : failure;
             var message = ring.Count == 1
                 ? $"`{function.Name}` cannot return without calling itself - every way through it reaches `{called}` - so each call makes " +
                   $"another, and they never end: {stops}"
@@ -81,6 +82,11 @@ internal static class EndlessRecursion
             yield return new AnalysisFinding(CheckId, next.At.Span, message, Severity.Error, Confidence.Likely, FindingKind.Logic, foundBy);
         }
     }
+
+    /// <summary>Whether a Kotlin function is marked tailrec: a call of itself at its end then goes back to its start, and takes no room.</summary>
+    private static bool IsALoopInDisguise(IrFunction function, SourceLanguage language, SourceText source) =>
+        language == SourceLanguage.Kotlin && source.Lines(function.Span.File) is var lines && function.Span.Line >= 1 && function.Span.Line <= lines.Count &&
+        System.Text.RegularExpressions.Regex.IsMatch(lines[function.Span.Line - 1], @"\btailrec\b");
 
     /// <summary>Whether a Bash function is called for what it prints: $(factorial $((n - 1))).</summary>
     private static bool IsMadeToBePrinted(IrFunction function, Call call) =>
@@ -193,6 +199,7 @@ internal static class EndlessRecursion
     {
         SourceLanguage.Python => "Python stops it with RecursionError: maximum recursion depth exceeded",
         SourceLanguage.Java => "Java stops it with a StackOverflowError",
+        SourceLanguage.Kotlin => "the program stops with a StackOverflowError",
         SourceLanguage.CSharp => ".NET ends the whole program with Stack overflow.",
         SourceLanguage.JavaScript => "Node.js stops it with RangeError: Maximum call stack size exceeded",
         SourceLanguage.Go => "Go stops it with fatal error: stack overflow",

@@ -4,6 +4,7 @@ using FixFinder.Core.Analysis.Ir;
 using FixFinder.Core.Analysis.Proofs;
 using FixFinder.Core.Checking;
 using FixFinder.Core.LocalFixes;
+using FixFinder.Core.Parsing;
 using FixFinder.Core.Logic;
 using FixFinder.Core.PreciseFixes.Context;
 using FixFinder.Core.PreciseFixes.Evidence;
@@ -72,7 +73,7 @@ public sealed class PreciseFixInputs
     public Task? LargeReadingsWaitFor { get; init; }
 
     /// <summary>Compiles a copy of a file with a change, as the check compiles a logic check's fix.</summary>
-    public Func<SourceFile, LocalFix, CancellationToken, Task<Checking.Verification>>? Compile { get; init; }
+    public Func<SourceFile, LocalFix, ParsedError?, CancellationToken, Task<Checking.Verification>>? Compile { get; init; }
 
     /// <summary>The file a fix is in, read once for every fix in it, as the check reads it.</summary>
     public Func<string, SourceFile?> FileOf { get; init; } = SourceFile.Read;

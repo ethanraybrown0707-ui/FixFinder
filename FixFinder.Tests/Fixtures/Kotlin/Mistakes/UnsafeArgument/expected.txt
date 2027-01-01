@@ -1,0 +1,4 @@
+line 6: argument type mismatch: actual type is 'String?', but 'String' was expected.
+  explained as: The function needs a value that is there, and this one can be null - its type ends in ?.
+  kotlin-argument-for-null changes line 6 to:
+    |     println(shout(readlnOrNull() ?: ""))

@@ -1,0 +1,9 @@
+Length\Length.kt:3:19: error: unresolved reference 'length' on receiver of type 'List<Int>'.
+    println(marks.length)
+                  ^^^^^^
+Length\Length.kt:4:19: error: unresolved reference 'size' on receiver of type 'String'.
+    println("cat".size)
+                  ^^^^
+Length\Length.kt:5:19: error: function invocation 'count()' expected.
+    println(marks.count)
+                  ^^^^^

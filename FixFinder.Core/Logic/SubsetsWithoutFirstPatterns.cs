@@ -64,6 +64,8 @@ public static partial class SubsetsWithoutFirstPatterns
             new(@"^\s*(?:final|var|List\s*<.+>)\s+(?<out>[A-Za-z_]\w*)\s*=\s*(?<empty>(?:<.+>)?\[\s*\])\s*;\s*$"), (_, rest) => $"[...{rest}]"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "List(", new(@"\bList\(\s*(?:Nil|List\(\s*\))\s*\)"),
             (rest, map) => $"{rest} ++ {map}", null, null),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "listOf(", new(@"\blistOf\(\s*(?:emptyList|listOf)\s*(?:<[^()]*>)?\s*\(\s*\)\s*\)"),
+            (rest, map) => $"{rest} + {map}", null, null),
         new("elixir", CodePattern.Files(".ex", ".exs"), Syntax.Python, "[[", new(@"\[\s*\[\s*\]\s*\]"),
             (rest, map) => $"{rest} ++ {map}", null, null),
         new("erlang", CodePattern.Files(".erl"), Syntax.Erlang, "[[", new(@"\[\s*\[\s*\]\s*\]"),
@@ -387,6 +389,6 @@ public static partial class SubsetsWithoutFirstPatterns
         return null;
     }
 
-    [GeneratedRegex(@"\b(?:def|defp|function|func|fn|sub|let\s+rec)\s+(?<name>[A-Za-z_][\w-]*[?!]?)|^\s*(?:(?:public|private|protected|static|internal)\s+)*[\w<>\[\]:,\s]+?\s+(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*\{?\s*$|^(?<name>[a-z_]\w*)\s*\(.*->")]
+    [GeneratedRegex(@"\b(?:def|defp|function|func|fn|sub|let\s+rec)\s+(?<name>[A-Za-z_][\w-]*[?!]?)|\bfun\s+(?<name>[A-Za-z_]\w*)(?=\s*\()|^\s*(?:(?:public|private|protected|static|internal)\s+)*[\w<>\[\]:,\s]+?\s+(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*\{?\s*$|^(?<name>[a-z_]\w*)\s*\(.*->")]
     private static partial Regex Heading();
 }

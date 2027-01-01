@@ -1,0 +1,3 @@
+InstanceFromCompanion.kt:4:30: error: unresolved reference 'count'.
+        fun show() = println(count)
+                             ^^^^^

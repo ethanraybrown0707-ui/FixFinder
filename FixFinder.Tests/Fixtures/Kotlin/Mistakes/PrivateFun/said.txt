@@ -1,0 +1,3 @@
+PrivateFun\PrivateFun.kt:2:29: error: cannot access 'fun open(): Int': it is private in 'Till'.
+fun main() { println(Till().open()) }
+                            ^^^^

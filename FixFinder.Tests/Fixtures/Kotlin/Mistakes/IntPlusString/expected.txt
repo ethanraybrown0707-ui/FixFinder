@@ -1,0 +1,4 @@
+line 3: none of the following candidates is applicable:
+  explained as: + is asked of what stands on its left, and here that is a number.
+  kotlin-number-and-text changes line 3 to:
+    |     println(n.toString() + " marks")

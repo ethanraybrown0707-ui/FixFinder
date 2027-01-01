@@ -42,6 +42,7 @@ public static partial class OperandsBackwardsPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, Patterns: true),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, Patterns: true),

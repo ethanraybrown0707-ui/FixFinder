@@ -42,7 +42,7 @@ internal static class SortInALoop
 
             foreach (var call in IrWalk.Statements(body).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within).OfType<Call>())
             {
-                if (SortedList(call) is not { } list || changed.Contains(list) || !reported.Add(call)) continue;
+                if (SortedList(call) is not { } list || changed.Contains(list) || OnceInALoop.IsDone(loop, call) || !reported.Add(call)) continue;
 
                 yield return new AnalysisFinding(
                     Rule,

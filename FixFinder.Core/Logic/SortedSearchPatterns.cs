@@ -78,6 +78,10 @@ public static partial class SortedSearchPatterns
             new(@"^\s*(?:val|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*(?:Array|List|Vector|IndexedSeq|ArrayBuffer)\((?<items>[^()]*)\)\s*$"),
             new(@"^\s*(?:Array|List|Vector|IndexedSeq)\((?<items>[^()]*)\)\s*$"),
             [new(@"(?<![\w.])(?<list>(?>[A-Za-z_]\w*))\s*\.\s*search\s*\(")]),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin,
+            new(@"^\s*(?:val|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*(?:listOf|mutableListOf|arrayListOf|arrayOf|intArrayOf|longArrayOf|doubleArrayOf)\((?<items>[^()]*)\)\s*$"),
+            new(@"^\s*(?:listOf|mutableListOf|arrayListOf|arrayOf|intArrayOf|longArrayOf|doubleArrayOf)\((?<items>[^()]*)\)\s*$"),
+            [new(@"(?<![\w.])(?<list>(?>[A-Za-z_]\w*))\s*\.\s*binarySearch(?:By)?\s*[({]")]),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran,
             new(@"^\s*(?:integer|real)\b[^:]*::\s*(?<name>(?>\w+))\s*(?:\(\s*\d+\s*\))?\s*=\s*(?:\[(?<items>[^\[\]]*)\]|\(/(?<items>[^/]*)/\))\s*$", RegexOptions.IgnoreCase),
             new(@"^\s*(?:\[(?<items>[^\[\]]*)\]|\(/(?<items>[^/]*)/\))\s*$"), [], IgnoreCase: true),
@@ -339,6 +343,7 @@ public static partial class SortedSearchPatterns
         "ruby" => RubyDefines().IsMatch(line),
         "php" or "lua" => WordFunction().IsMatch(line),
         "scala" => ScalaDefines().IsMatch(line),
+        "kotlin" => KotlinDefines().IsMatch(line),
         "fortran" => FortranDefines().IsMatch(line),
         "js" => WordFunction().IsMatch(line) || JsMethod().IsMatch(line),
         _ => !line.TrimEnd().EndsWith(';') && TypedDefines().IsMatch(line),
@@ -361,6 +366,9 @@ public static partial class SortedSearchPatterns
 
     [GeneratedRegex(@"\bdef\s")]
     private static partial Regex ScalaDefines();
+
+    [GeneratedRegex(@"\bfun\s")]
+    private static partial Regex KotlinDefines();
 
     [GeneratedRegex(@"\b(?:function|subroutine)\s", RegexOptions.IgnoreCase)]
     private static partial Regex FortranDefines();

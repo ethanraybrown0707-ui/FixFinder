@@ -1,0 +1,4 @@
+line 2: initializer type mismatch: expected 'Double', actual 'Int'.
+  explained as: Kotlin never turns one kind of number into another by itself.
+  kotlin-convert changes line 2 to:
+    |     val price: Double = 5.0

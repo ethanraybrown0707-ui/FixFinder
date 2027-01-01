@@ -1,0 +1,4 @@
+line 6: argument type mismatch: actual type is 'String', but 'Int' was expected.
+  explained as: Text and numbers are different things to Kotlin, even when the text looks like a number: "20" is two letters, and readln() always gives text.
+  kotlin-convert changes line 6 to:
+    |     println(doubled("4".toInt()))

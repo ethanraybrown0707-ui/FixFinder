@@ -1,0 +1,3 @@
+TrueWord\TrueWord.kt:2:16: error: unresolved reference 'True'.
+    val done = True
+               ^^^^

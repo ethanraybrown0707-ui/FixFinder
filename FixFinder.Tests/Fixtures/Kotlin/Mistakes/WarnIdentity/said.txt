@@ -1,0 +1,3 @@
+WarnIdentity.kt:4:17: warning: identity equality for arguments of types 'Int' and 'Int' is deprecated.
+    println(if (total === limit) "same" else "different")
+                ^^^^^^^^^^^^^^^

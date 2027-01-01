@@ -1,0 +1,4 @@
+line 6: 'area' hides member of supertype 'Shape' and needs an 'override' modifier.
+  explained as: The class or interface above has a function of this name already.
+  kotlin-add-override changes line 6 to:
+    |     override fun area(): Double {

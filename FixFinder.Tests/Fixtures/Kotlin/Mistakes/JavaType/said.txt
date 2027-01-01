@@ -1,0 +1,12 @@
+JavaType.kt:2:5: error: unresolved reference 'int'.
+    int total = 0
+    ^^^
+JavaType.kt:2:15: error: syntax error: Expecting an element.
+    int total = 0
+              ^
+JavaType.kt:2:17: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    int total = 0
+                ^
+JavaType.kt:3:13: error: unresolved reference 'total'.
+    println(total)
+            ^^^^^

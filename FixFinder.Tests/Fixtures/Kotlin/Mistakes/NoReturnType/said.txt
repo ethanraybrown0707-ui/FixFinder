@@ -1,0 +1,3 @@
+NoReturnType.kt:2:12: error: return type mismatch: expected 'Unit', actual 'Int'.
+    return n * 2
+           ^^^^^

@@ -1,0 +1,3 @@
+BreakOutside.kt:3:9: error: 'break' and 'continue' are only allowed inside loops.
+        break
+        ^^^^^

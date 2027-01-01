@@ -83,6 +83,7 @@ internal sealed class JavaAstReader(string file, Func<int, int, int>? fileLineOf
                         Field(member, "initializer") is { } initial ? Expression(initial) : null, HasModifier(member, "STATIC"))
                     {
                         IsVolatile = HasModifier(member, "VOLATILE"),
+                        IsPrivate = HasModifier(member, "PRIVATE"),
                     });
                     break;
                 case { } when IsTypeDeclaration(member):
@@ -178,6 +179,22 @@ internal sealed class JavaAstReader(string file, Func<int, int, int>? fileLineOf
 
         var lambda = new IrFunction(span, name, owner, Parameters(node), IrType.Unknown, body) { EnclosedBy = enclosedBy };
         return lambda with { OuterNames = Captured(lambda) };
+    }
+
+    /// <summary>
+    /// names.forEach(kept::add) hands on code that adds to kept, as names.forEach(name -> kept.add(name)) does, so it is read as that lambda.
+    /// String::valueOf and ArrayList::new are of a class, and use no variable.
+    /// </summary>
+    private Expr MethodReference(JsonElement node, SourceSpan span)
+    {
+        if (Field(node, "qualifierExpression") is not { } of || ClassNamed(of) is { Length: > 0 } name && char.IsUpper(name[0])) return Opaque.Of(span, "method reference");
+
+        var given = new IrParameter(span, MadeNames.For("given", 0), IrType.Unknown);
+        var called = new Call(span, new Member(span, Expression(of), Text(node, "name")), [new Argument(null, new Name(span, given.Name))]);
+        var owner = _enclosing.Count > 0 ? _enclosing.Peek() : _owners.Count > 0 ? _owners.Peek() : null;
+        var run = new IrFunction(span, $"lambda at line {span.Line}", owner, [given], IrType.Unknown, [new Evaluate(span, called)]) { EnclosedBy = _enclosing.Count > 0 ? _enclosing.Peek() : null };
+        _functions.Add(run with { OuterNames = Captured(run) });
+        return Opaque.Of(span, "lambda expression");
     }
 
     /// <summary>The names a lambda uses from the code around it. Java only lets it read the method's variables, never change them.</summary>
@@ -563,7 +580,7 @@ internal sealed class JavaAstReader(string file, Func<int, int, int>? fileLineOf
                 return Opaque.Of(span, "lambda expression");
 
             case "MEMBER_REFERENCE":
-                return Opaque.Of(span, "method reference");
+                return MethodReference(node, span);
 
             case "SWITCH_EXPRESSION":
                 return Opaque.Of(span, "switch expression", Expression(Field(node, "expression")!.Value));

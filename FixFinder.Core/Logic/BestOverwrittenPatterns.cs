@@ -42,6 +42,7 @@ public static partial class BestOverwrittenPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, "[math]::Max({B}, {X})", "[math]::Min({B}, {X})", IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, "max({B}, {X})", "min({B}, {X})"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "math.max({B}, {X})", "math.min({B}, {X})"),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "maxOf({B}, {X})", "minOf({B}, {X})"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, "max({B}, {X})", "min({B}, {X})", IgnoreCase: true),
     ];
 

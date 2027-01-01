@@ -1,0 +1,3 @@
+ParamNoType\ParamNoType.kt:1:11: error: an explicit type is required on a value parameter.
+fun twice(n) {
+          ^

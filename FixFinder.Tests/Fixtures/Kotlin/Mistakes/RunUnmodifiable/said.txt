@@ -1,0 +1,5 @@
+Exception in thread "main" java.lang.UnsupportedOperationException
+	at java.base/java.util.AbstractList.add(AbstractList.java:155)
+	at java.base/java.util.AbstractList.add(AbstractList.java:113)
+	at RunUnmodifiableKt.main(RunUnmodifiable.kt:3)
+	at RunUnmodifiableKt.main(RunUnmodifiable.kt)

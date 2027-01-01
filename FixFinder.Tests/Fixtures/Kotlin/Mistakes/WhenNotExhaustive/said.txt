@@ -1,0 +1,3 @@
+WhenNotExhaustive.kt:4:12: error: 'when' expression must be exhaustive. Add the 'AMBER' branch or an 'else' branch.
+    return when (light) {
+           ^^^^

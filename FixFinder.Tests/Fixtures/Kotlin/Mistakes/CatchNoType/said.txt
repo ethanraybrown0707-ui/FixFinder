@@ -1,0 +1,6 @@
+CatchNoType\CatchNoType.kt:2:31: error: an explicit type is required on a value parameter.
+    try { println(1) } catch (e) { println(e) }
+                              ^
+CatchNoType\CatchNoType.kt:2:32: error: syntax error: Parameters must have type annotation.
+    try { println(1) } catch (e) { println(e) }
+                               ^

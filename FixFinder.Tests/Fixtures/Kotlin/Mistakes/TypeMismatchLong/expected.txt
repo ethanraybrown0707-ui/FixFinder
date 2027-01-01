@@ -1,0 +1,4 @@
+line 3: initializer type mismatch: expected 'Int', actual 'Long'.
+  explained as: Kotlin never turns one kind of number into another by itself.
+  kotlin-declared-number-type changes line 3 to:
+    |     val small: Long = big

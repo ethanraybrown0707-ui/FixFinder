@@ -1,0 +1,12 @@
+line 3: unresolved reference 'length' on receiver of type 'List<Int>'.
+  explained as: How many things a list, a set, a map or an array holds is its size.
+  kotlin-nearest-part changes line 3 to:
+    |     println(marks.size)
+line 4: unresolved reference 'size' on receiver of type 'String'.
+  explained as: How many characters a piece of text has is its length.
+  kotlin-nearest-part changes line 4 to:
+    |     println("cat".length)
+line 5: function invocation 'count()' expected.
+  explained as: This is a function, and a function has to be called to do its work: with brackets after its name, even when there is nothing to put in them.
+  kotlin-call-brackets changes line 5 to:
+    |     println(marks.count())

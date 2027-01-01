@@ -1,0 +1,9 @@
+JavaSwitch.kt:3:5: error: unresolved reference 'switch'.
+    switch (day) {
+    ^^^^^^
+JavaSwitch.kt:4:9: error: unresolved reference 'case'.
+        case 1: println("Monday")
+        ^^^^
+JavaSwitch.kt:4:14: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+        case 1: println("Monday")
+             ^^^^^^^^^^^^^^^^^^^^

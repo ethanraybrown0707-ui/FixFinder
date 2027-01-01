@@ -1,0 +1,30 @@
+ForSemi\ForSemi.kt:5:5: error: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun <T> Enumeration<T>.iterator(): Iterator<T>
+fun <T> Iterator<T>.iterator(): Iterator<T>
+fun <K, V> Map<out K, V>.iterator(): Iterator<Map.Entry<K, V>>
+fun <K, V> MutableMap<K, V>.iterator(): MutableIterator<MutableMap.MutableEntry<K, V>>
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+    for (i = 0; i < 3; i++) {
+    ^^^^^^^^^^
+ForSemi\ForSemi.kt:5:12: error: syntax error: Expecting 'in'.
+    for (i = 0; i < 3; i++) {
+           ^
+ForSemi\ForSemi.kt:5:13: error: syntax error: Expecting ')'.
+    for (i = 0; i < 3; i++) {
+            ^
+ForSemi\ForSemi.kt:5:17: error: unresolved reference 'i'.
+    for (i = 0; i < 3; i++) {
+                ^
+ForSemi\ForSemi.kt:5:24: error: unresolved reference 'i'.
+    for (i = 0; i < 3; i++) {
+                       ^
+ForSemi\ForSemi.kt:5:25: error: unresolved reference 'i'.
+    for (i = 0; i < 3; i++) {
+                        ^^
+ForSemi\ForSemi.kt:5:27: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    for (i = 0; i < 3; i++) {
+                          ^
+ForSemi\ForSemi.kt:6:17: error: unresolved reference 'i'.
+        println(i)
+                ^

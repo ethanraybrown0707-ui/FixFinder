@@ -11,7 +11,7 @@ namespace FixFinder.Tests;
 /// </summary>
 /// <remarks>
 /// Python, Java, C# and Go are read by their own compilers' parsers, which have met every kind of broken program there
-/// is. JavaScript, C, C++, Rust, PHP and Bash are read by parsers written here, and those have only met the programs somebody thought to
+/// is. JavaScript, C, C++, Rust, PHP, Bash and Kotlin are read by parsers written here, and those have only met the programs somebody thought to
 /// try - one of them has already hung on a class member it did not expect. Students hand in code that is half written,
 /// mid-edit or pasted wrong, so these have to survive anything.
 /// <para>
@@ -245,6 +245,38 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
         """,
     ];
 
+    private static readonly string[] Kotlin =
+    [
+        """"
+        package school.marks
+        import kotlin.math.max as larger
+        data class Student(val name: String, var marks: List<Int> = emptyList()) { val best get() = marks.maxOrNull() ?: 0 }
+        sealed interface Shape { class Circle(val r: Double) : Shape; object Nothing : Shape }
+        fun <T : Comparable<T>> List<T>.top(count: Int = 1, by: (T) -> T = { it }): List<T> = sortedByDescending(by).take(count)
+        fun area(shape: Shape?): Double = when (shape) { is Shape.Circle -> 3.14 * shape.r * shape.r; null, Shape.Nothing -> 0.0 }
+        fun main(args: Array<String>) {
+            val ages = mutableMapOf("Ada" to 36, "Alan" to 41); ages["Grace"] = 85
+            outer@ for ((index, name) in ages.keys.withIndex()) { for (i in 10 downTo 0 step 3) { if (i < index) continue@outer else break } }
+            val text = """line ${ages["Ada"]!! + 1} of "$args" ${if (ages.isEmpty()) "none" else "${ages.size}"}
+                done""".trimMargin()
+            println(Student("Ada", listOf(70, 80)).copy(name = "x").marks.top(2) { -it }.map { (it * 2) shr 1 })
+        }
+        """",
+        """
+        class Account private constructor(private val owner: String?) : Comparable<Account> {
+            var balance: Int = 0
+                private set(value) { field = if (value < 0) throw IllegalArgumentException("$value") else value }
+            lateinit var note: String
+            companion object { const val LIMIT = 1_000L; @JvmStatic fun of(name: String) = Account(name).apply { balance = 5; note = "" } }
+            override operator fun compareTo(other: Account) = balance.compareTo(other.balance)
+            tailrec fun halve(n: Int = balance): Int = if (n <= 1) n else halve(n / 2)
+            fun tried(): Int? = try { owner?.length?.let { it + 1 } ?: return null } catch (e: Exception) { e.message!!.length } finally { println('\'') }
+        }
+        /* one /* two */ */
+        fun run(vararg all: Int) { var i = 0; do { i++; if (i in all || i !in 1..9) continue } while (i < all.size); while (true) { break } }
+        """,
+    ];
+
     /// <summary>One of five kinds of damage, done to a program at a place the seed picks.</summary>
     private static (string Source, string What) Mangle(string source, Random random)
     {
@@ -414,6 +446,12 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
     public async Task ThePhpReaderSurvivesAnythingItIsGiven()
     {
         Report(await AttackAsync(Php, ".php", files => PhpFrontend.ReadAsync(files), seed: 1995));
+    }
+
+    [Fact]
+    public async Task TheKotlinReaderSurvivesAnythingItIsGiven()
+    {
+        Report(await AttackAsync(Kotlin, ".kt", files => KotlinFrontend.ReadAsync(files), seed: 2011));
     }
 
     [Fact]

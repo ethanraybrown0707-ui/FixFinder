@@ -709,11 +709,6 @@ internal sealed partial class BashReader(string file, BashScript script)
             };
             yield return (name, value);
         }
-
-        // unset 'names[2]' names its array in quotes.
-        if (simple.Named == "unset")
-            foreach (var quoted in simple.Words.Skip(1).Where(word => word.Plain is null).Select(BashSyntaxParser.WithoutQuotes).Where(word => word.IndexOf('[') > 0).Select(word => word[..word.IndexOf('[')]))
-                if (_names.Arrays.Contains(quoted)) yield return (quoted, Opaque.Of(span, BashForms.WithoutAnItem, new Name(span, quoted)));
     }
 
     /// <summary>let "count = count + 1", and let count++.</summary>

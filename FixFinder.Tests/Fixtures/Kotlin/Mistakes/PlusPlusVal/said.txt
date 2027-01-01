@@ -1,0 +1,6 @@
+PlusPlusVal\PlusPlusVal.kt:3:5: error: 'val' cannot be reassigned.
+    n++
+    ^
+PlusPlusVal\PlusPlusVal.kt:4:5: error: 'val' cannot be reassigned.
+    n += 1
+    ^

@@ -1,0 +1,3 @@
+MissingParen.kt:2:20: error: syntax error: Expecting ')'.
+    println("hello"
+                   ^

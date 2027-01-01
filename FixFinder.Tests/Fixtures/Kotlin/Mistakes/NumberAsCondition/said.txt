@@ -1,0 +1,3 @@
+NumberAsCondition.kt:3:9: error: condition type mismatch: inferred type is 'Int' but 'Boolean' was expected.
+    if (count) {
+        ^^^^^

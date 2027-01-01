@@ -1,0 +1,12 @@
+IfNoBrackets\IfNoBrackets.kt:3:7: error: syntax error: Expecting a condition in parentheses '(...)'.
+    if n > 2 {
+      ^
+IfNoBrackets\IfNoBrackets.kt:3:12: error: candidate 'fun <T, R> DeepRecursiveFunction<T, R>.invoke(value: T): R' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+    if n > 2 {
+           ^
+IfNoBrackets\IfNoBrackets.kt:3:12: error: cannot infer type for type parameter 'T'. Specify it explicitly.
+    if n > 2 {
+           ^^^
+IfNoBrackets\IfNoBrackets.kt:3:12: error: cannot infer type for type parameter 'R'. Specify it explicitly.
+    if n > 2 {
+           ^^^

@@ -37,11 +37,12 @@ internal static class TextBuiltInALoop
     {
         "toString", "ToString", "substring", "Substring", "trim", "Trim", "strip", "toUpperCase", "toLowerCase", "ToUpper", "ToLower",
         "ToUpperInvariant", "ToLowerInvariant", "repeat", "replace", "Replace", "valueOf", "format", "Format", "join", "Join",
+        "uppercase", "lowercase", "padStart", "padEnd", "joinToString",
     };
 
     public static IEnumerable<AnalysisFinding> In(IrProgram program, IrFunction function, SourceText source)
     {
-        if (program.Language is not (SourceLanguage.Java or SourceLanguage.CSharp)) yield break;
+        if (program.Language is not (SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp)) yield break;
 
         var declared = DeclaredTypes(function, program.Language);
         var texts = declared.Where(pair => pair.Value.Name is "String" or "string").Select(pair => pair.Key).ToHashSet(StringComparer.Ordinal);
@@ -55,7 +56,7 @@ internal static class TextBuiltInALoop
             foreach (var text in texts.Where(t => !reported.Contains(t)))
             {
                 var additions = body.OfType<Assign>().Where(assign => PiecesAdded(assign, text) is not null).ToList();
-                if (additions.Count == 0) continue;
+                if (additions.All(addition => OnceInALoop.IsDone(loop, addition.Value))) continue;
 
                 // Set to something new on every pass, the text does not grow from one pass to the next of this loop.
                 if (body.Any(statement => SetsOtherwise(statement, text, additions))) continue;
@@ -81,7 +82,7 @@ internal static class TextBuiltInALoop
     {
         var code = source.Of(addition.Span).TrimEnd(';');
         var doing = code.Length is > 0 and <= 80 ? $"`{code}`" : $"adding to `{text}`";
-        var type = language == SourceLanguage.Java ? "String" : "string";
+        var type = language == SourceLanguage.CSharp ? "string" : "String";
 
         return $"`{text}` is a {type}, and a {type} never changes once it is made, so {doing} makes a new one on every pass of the loop " +
                $"that begins on line {loop.Span.Line}, copying all the text built so far into it - the work grows with the square of the number of pieces";
@@ -133,7 +134,7 @@ internal static class TextBuiltInALoop
         IrType Plain(Declare declaration)
         {
             if (!declaration.Type.IsUnknown) return declaration.Type;
-            if (declaration.Initial is Literal { Kind: LiteralKind.Text }) return IrType.Named(language == SourceLanguage.Java ? "String" : "string");
+            if (declaration.Initial is Literal { Kind: LiteralKind.Text }) return IrType.Named(language == SourceLanguage.CSharp ? "string" : "String");
 
             var loop = statements.OfType<ForEach>().FirstOrDefault(each => each.Target is Name target && target.Span == declaration.Span);
             return loop?.Items is Name { Identifier: var items } && written.TryGetValue(items, out var collection) && ItemsOf(collection) is { } item
@@ -154,7 +155,7 @@ internal static class TextBuiltInALoop
     private static readonly HashSet<string> HoldingOneType = new(StringComparer.Ordinal)
     {
         "List", "IList", "IReadOnlyList", "ICollection", "IReadOnlyCollection", "IEnumerable", "Collection", "Iterable",
-        "ArrayList", "LinkedList", "Set", "HashSet", "ISet", "SortedSet", "TreeSet", "LinkedHashSet",
+        "ArrayList", "LinkedList", "MutableList", "MutableSet", "Set", "HashSet", "ISet", "SortedSet", "TreeSet", "LinkedHashSet",
     };
 
     /// <summary>The type of the items a collection declared with this type holds, when the type says so.</summary>
@@ -172,7 +173,7 @@ internal static class TextBuiltInALoop
     private static LocalFix? Change(
         IrProgram program, IrFunction function, Stmt loop, string text, List<Assign> additions, IReadOnlyDictionary<string, IrType> declared, SourceText source)
     {
-        var java = program.Language == SourceLanguage.Java;
+        var language = program.Language;
         if (!AlwaysWrittenText(function, text, additions) || MentionedInside(loop, text, additions) || SeenByNestedFunction(program, function, text)) return null;
         if (InsideTry(function.Body, loop)) return null;
 
@@ -184,7 +185,8 @@ internal static class TextBuiltInALoop
         var builder = $"{text}Builder";
         if (lines.Any(line => System.Text.RegularExpressions.Regex.IsMatch(line, $@"\b{builder}\b"))) return null;
 
-        var append = java ? "append" : "Append";
+        var append = language == SourceLanguage.CSharp ? "Append" : "append";
+        var ends = language == SourceLanguage.Kotlin ? "" : ";";
         var replaced = new Dictionary<int, string>();
         foreach (var addition in additions)
         {
@@ -193,7 +195,7 @@ internal static class TextBuiltInALoop
             if (AloneOnItsLine(addition, lines, source) is not { } lead) return null;
             if (pieces.Select(piece => PieceText(piece, source)).ToList() is not { } written || written.Any(w => w is null)) return null;
 
-            replaced[addition.Span.Line] = $"{lead}{builder}" + string.Concat(written.Select(w => $".{append}({w})")) + ";";
+            replaced[addition.Span.Line] = $"{lead}{builder}" + string.Concat(written.Select(w => $".{append}({w})")) + ends;
         }
 
         var loopLine = lines[loop.Span.Line - 1];
@@ -201,13 +203,18 @@ internal static class TextBuiltInALoop
         var loopLines = Enumerable.Range(loop.Span.Line, loop.Span.EndLine - loop.Span.Line + 1)
             .Select(number => replaced.GetValueOrDefault(number) ?? lines[number - 1]);
 
-        var making = java ? $"StringBuilder {builder} = new StringBuilder().append({text});" : $"var {builder} = new System.Text.StringBuilder({text});";
-        var back = java ? $"{text} = {builder}.toString();" : $"{text} = {builder}.ToString();";
+        var making = language switch
+        {
+            SourceLanguage.Java => $"StringBuilder {builder} = new StringBuilder().append({text});",
+            SourceLanguage.Kotlin => $"val {builder} = StringBuilder({text})",
+            _ => $"var {builder} = new System.Text.StringBuilder({text});",
+        };
+        var back = $"{text} = {builder}.{(language == SourceLanguage.CSharp ? "ToString" : "toString")}(){ends}";
 
         return new LocalFix
         {
             RuleId = Rule,
-            Title = $"Build `{text}` in a StringBuilder, and make the {(java ? "String" : "string")} once after the loop",
+            Title = $"Build `{text}` in a StringBuilder, and make the {(language == SourceLanguage.CSharp ? "string" : "String")} once after the loop",
             Explanation =
                 $"Each piece is added to the end of `{builder}`, which grows its buffer as it needs to, instead of copying all of `{text}` on every pass. " +
                 $"`{text}` is given the finished text as soon as the loop ends. Every piece is text, a character, a number or a truth value, which a " +
@@ -226,6 +233,7 @@ internal static class TextBuiltInALoop
         Name { Identifier: var name } => declared.TryGetValue(name, out var type) && WrittenAlike.Contains(type.Name) && !type.Nullable,
         Binary { Operator: BinaryOperator.Add } joined => WritesAlike(joined.Left, declared) || WritesAlike(joined.Right, declared) || IsText(joined),
         Call { Callee: Member { MemberName: var method } } => TextMethods.Contains(method),
+        Opaque { What: KotlinForms.Text } => true,
         Conditional choice => WritesAlike(choice.WhenTrue, declared) && WritesAlike(choice.WhenFalse, declared),
         _ => false,
     };
@@ -233,7 +241,7 @@ internal static class TextBuiltInALoop
     /// <summary>A sum with written text anywhere in it is text itself.</summary>
     private static bool IsText(Expr expression) => expression switch
     {
-        Literal { Kind: LiteralKind.Text } => true,
+        Literal { Kind: LiteralKind.Text } or Opaque { What: KotlinForms.Text } => true,
         Binary { Operator: BinaryOperator.Add } joined => IsText(joined.Left) || IsText(joined.Right),
         _ => false,
     };

@@ -1,0 +1,3 @@
+OverridesNothing.kt:8:5: error: 'sounds' overrides nothing.
+    override fun sounds(): String {
+    ^^^^^^^^

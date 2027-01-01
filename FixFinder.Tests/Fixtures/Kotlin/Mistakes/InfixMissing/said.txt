@@ -1,0 +1,186 @@
+InfixMissing.kt:3:11: error: none of the following candidates is applicable:
+
+fun <T> Array<out T>.contains(element: T): Boolean:
+  Candidate 'fun <T> Array<out T>.contains(element: T): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ByteArray.contains(element: Byte): Boolean:
+  Candidate 'fun ByteArray.contains(element: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ShortArray.contains(element: Short): Boolean:
+  Candidate 'fun ShortArray.contains(element: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun IntArray.contains(element: Int): Boolean:
+  Candidate 'fun IntArray.contains(element: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun LongArray.contains(element: Long): Boolean:
+  Candidate 'fun LongArray.contains(element: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun BooleanArray.contains(element: Boolean): Boolean:
+  Candidate 'fun BooleanArray.contains(element: Boolean): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun CharArray.contains(element: Char): Boolean:
+  Candidate 'fun CharArray.contains(element: Char): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun <T> Iterable<T>.contains(element: T): Boolean:
+  Candidate 'fun <T> Iterable<T>.contains(element: T): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun <K, V> Map<out K, V>.contains(key: K): Boolean:
+  Candidate 'fun <K, V> Map<out K, V>.contains(key: K): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun <T : Comparable<T>, R : ClosedRange<T>, Iterable<T>> R.contains(element: T?): Boolean:
+  Candidate 'fun <T : Comparable<T>, R : ClosedRange<T>, Iterable<T>> R.contains(element: T?): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun <T : Comparable<T>, R : OpenEndRange<T>, Iterable<T>> R.contains(element: T?): Boolean:
+  Candidate 'fun <T : Comparable<T>, R : OpenEndRange<T>, Iterable<T>> R.contains(element: T?): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun IntRange.contains(element: Int?): Boolean:
+  Candidate 'fun IntRange.contains(element: Int?): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun LongRange.contains(element: Long?): Boolean:
+  Candidate 'fun LongRange.contains(element: Long?): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun CharRange.contains(element: Char?): Boolean:
+  Candidate 'fun CharRange.contains(element: Char?): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Int>.contains(value: Byte): Boolean:
+  Candidate 'fun ClosedRange<Int>.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Long>.contains(value: Byte): Boolean:
+  Candidate 'fun ClosedRange<Long>.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Short>.contains(value: Byte): Boolean:
+  Candidate 'fun ClosedRange<Short>.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Int>.contains(value: Byte): Boolean:
+  Candidate 'fun OpenEndRange<Int>.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Long>.contains(value: Byte): Boolean:
+  Candidate 'fun OpenEndRange<Long>.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Short>.contains(value: Byte): Boolean:
+  Candidate 'fun OpenEndRange<Short>.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun IntRange.contains(value: Byte): Boolean:
+  Candidate 'fun IntRange.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun LongRange.contains(value: Byte): Boolean:
+  Candidate 'fun LongRange.contains(value: Byte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Float>.contains(value: Double): Boolean:
+  Candidate 'fun ClosedRange<Float>.contains(value: Double): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Double>.contains(value: Float): Boolean:
+  Candidate 'fun ClosedRange<Double>.contains(value: Float): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Double>.contains(value: Float): Boolean:
+  Candidate 'fun OpenEndRange<Double>.contains(value: Float): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Long>.contains(value: Int): Boolean:
+  Candidate 'fun ClosedRange<Long>.contains(value: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Byte>.contains(value: Int): Boolean:
+  Candidate 'fun ClosedRange<Byte>.contains(value: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Short>.contains(value: Int): Boolean:
+  Candidate 'fun ClosedRange<Short>.contains(value: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Long>.contains(value: Int): Boolean:
+  Candidate 'fun OpenEndRange<Long>.contains(value: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Byte>.contains(value: Int): Boolean:
+  Candidate 'fun OpenEndRange<Byte>.contains(value: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Short>.contains(value: Int): Boolean:
+  Candidate 'fun OpenEndRange<Short>.contains(value: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun LongRange.contains(value: Int): Boolean:
+  Candidate 'fun LongRange.contains(value: Int): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Int>.contains(value: Long): Boolean:
+  Candidate 'fun ClosedRange<Int>.contains(value: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Byte>.contains(value: Long): Boolean:
+  Candidate 'fun ClosedRange<Byte>.contains(value: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Short>.contains(value: Long): Boolean:
+  Candidate 'fun ClosedRange<Short>.contains(value: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Int>.contains(value: Long): Boolean:
+  Candidate 'fun OpenEndRange<Int>.contains(value: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Byte>.contains(value: Long): Boolean:
+  Candidate 'fun OpenEndRange<Byte>.contains(value: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Short>.contains(value: Long): Boolean:
+  Candidate 'fun OpenEndRange<Short>.contains(value: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun IntRange.contains(value: Long): Boolean:
+  Candidate 'fun IntRange.contains(value: Long): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Int>.contains(value: Short): Boolean:
+  Candidate 'fun ClosedRange<Int>.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Long>.contains(value: Short): Boolean:
+  Candidate 'fun ClosedRange<Long>.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ClosedRange<Byte>.contains(value: Short): Boolean:
+  Candidate 'fun ClosedRange<Byte>.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Int>.contains(value: Short): Boolean:
+  Candidate 'fun OpenEndRange<Int>.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Long>.contains(value: Short): Boolean:
+  Candidate 'fun OpenEndRange<Long>.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun OpenEndRange<Byte>.contains(value: Short): Boolean:
+  Candidate 'fun OpenEndRange<Byte>.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun IntRange.contains(value: Short): Boolean:
+  Candidate 'fun IntRange.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun LongRange.contains(value: Short): Boolean:
+  Candidate 'fun LongRange.contains(value: Short): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun UIntRange.contains(element: UInt?): Boolean:
+  Candidate 'fun UIntRange.contains(element: UInt?): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ULongRange.contains(element: ULong?): Boolean:
+  Candidate 'fun ULongRange.contains(element: ULong?): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun UIntRange.contains(value: UByte): Boolean:
+  Candidate 'fun UIntRange.contains(value: UByte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ULongRange.contains(value: UByte): Boolean:
+  Candidate 'fun ULongRange.contains(value: UByte): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ULongRange.contains(value: UInt): Boolean:
+  Candidate 'fun ULongRange.contains(value: UInt): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun UIntRange.contains(value: ULong): Boolean:
+  Candidate 'fun UIntRange.contains(value: ULong): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun UIntRange.contains(value: UShort): Boolean:
+  Candidate 'fun UIntRange.contains(value: UShort): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun ULongRange.contains(value: UShort): Boolean:
+  Candidate 'fun ULongRange.contains(value: UShort): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun <T> Sequence<T>.contains(element: T): Boolean:
+  Candidate 'fun <T> Sequence<T>.contains(element: T): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun CharSequence.contains(other: CharSequence, ignoreCase: Boolean = ...): Boolean:
+  Candidate 'fun CharSequence.contains(other: CharSequence, ignoreCase: Boolean = ...): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun CharSequence.contains(char: Char, ignoreCase: Boolean = ...): Boolean:
+  Candidate 'fun CharSequence.contains(char: Char, ignoreCase: Boolean = ...): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+
+fun CharSequence.contains(regex: Regex): Boolean:
+  Candidate 'fun CharSequence.contains(regex: Regex): Boolean' is inapplicable because of a receiver type mismatch. Actual receiver type is 'Int'.
+    if (x in 1...10) println("in")
+          ^^
+InfixMissing.kt:3:15: error: syntax error: Expecting ').
+    if (x in 1...10) println("in")
+              ^
+InfixMissing.kt:3:15: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    if (x in 1...10) println("in")
+              ^^^^^^^^^^^^^^^^^^^^

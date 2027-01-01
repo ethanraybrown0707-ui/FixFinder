@@ -1,0 +1,15 @@
+CurlyQuotes.kt:2:13: error: syntax error: Expecting an argument.
+    println(“hello”)
+            ^
+CurlyQuotes.kt:2:13: error: syntax error: Expecting ')'.
+    println(“hello”)
+            ^
+CurlyQuotes.kt:2:14: error: unresolved reference 'hello'.
+    println(“hello”)
+             ^^^^^
+CurlyQuotes.kt:2:19: error: syntax error: Expecting an element.
+    println(“hello”)
+                  ^
+CurlyQuotes.kt:2:20: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(“hello”)
+                   ^

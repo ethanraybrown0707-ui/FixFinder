@@ -182,10 +182,10 @@ public static class NeverReturning
             switch (call.Callee)
             {
                 case Name { Identifier: var name }:
-                    return AllAlwaysRaise(name) || RaisesElsewhere(_language == SourceLanguage.Java ? caller.Owner ?? "" : "", name, call) || _language == SourceLanguage.Java && name == "fail" && !_named[name].Any();
+                    return AllAlwaysRaise(name, call) || RaisesElsewhere(_language == SourceLanguage.Java ? caller.Owner ?? "" : "", name, call) || _language == SourceLanguage.Java && name == "fail" && !_named[name].Any();
 
                 case Member { Target: Name { Identifier: "self" or "cls" or "this" }, MemberName: var method }:
-                    return AllAlwaysRaise(method) || caller.Owner is { } of && RaisesElsewhere(of, method, call) || OfATestCase.Contains(method) && !_named[method].Any() && caller.Owner is { } owner && IsATestCase(owner);
+                    return AllAlwaysRaise(method, call) || caller.Owner is { } of && RaisesElsewhere(of, method, call) || OfATestCase.Contains(method) && !_named[method].Any() && caller.Owner is { } owner && IsATestCase(owner);
 
                 case Member { Target: Name { Identifier: var type }, MemberName: var method }:
                     if (_language == SourceLanguage.Go && OfAGoTest.Contains(method) && caller.Parameters.Any(given => given.Name == type && given.Type.Name.Contains("testing.", StringComparison.Ordinal))) return true;
@@ -194,7 +194,7 @@ public static class NeverReturning
 
                     // argparse's and optparse's parser.error(...) prints the usage and exits.
                     if (_language == SourceLanguage.Python && method is "error" or "exit" && type.EndsWith("parser", StringComparison.OrdinalIgnoreCase) && !_named[method].Any()) return true;
-                    return !_classes[type].Any() && !Logs.Contains(type) && _named[method].Any(held => held.Owner is not null) && AllAlwaysRaise(method);
+                    return !_classes[type].Any() && !Logs.Contains(type) && _named[method].Any(held => held.Owner is not null) && AllAlwaysRaise(method, call);
 
                 default:
                     return false;
@@ -204,7 +204,15 @@ public static class NeverReturning
         private bool RaisesElsewhere(string owner, string name, Call call) =>
             _elsewhere is not null && !_named[name].Any() && _elsewhere(Checks.MethodsElsewhere.KeyOf(owner, name, call.Arguments.Count));
 
-        private bool AllAlwaysRaise(string name) => _named[name].Any() && _named[name].All(_alwaysRaise.Contains);
+        /// <summary>Whether every function a call may run always raises: of several with one name, those that take as many arguments as it gives, where any does.</summary>
+        private bool AllAlwaysRaise(string name, Call call)
+        {
+            var named = _named[name].ToList();
+            var taking = _language is SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.Cpp or SourceLanguage.Kotlin
+                ? named.Where(function => function.Parameters.Count == call.Arguments.Count).ToList()
+                : [];
+            return (taking.Count > 0 ? taking : named) is { Count: > 0 } mayRun && mayRun.All(_alwaysRaise.Contains);
+        }
 
         /// <summary>Whether a Python class is made from unittest's TestCase, directly or through the program's own classes.</summary>
         private bool IsATestCase(string name, int depth = 0) =>

@@ -124,6 +124,10 @@ public static partial class RecursionPatterns
             new(@"^(?<indent>\s*)def\s+(?<function>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)"), Body.BracesOrIndented, FirstWord,
             Memo: new(new(@"\b(?<map>[A-Za-z_]\w*)\.contains\(\s*(?<key>[A-Za-z_]\w*)\s*\)"), @"\b{m}\s*\([^()]+\)\s*=(?!=)|\b{m}\s*\+=|\b{m}\.(?:put|update|getOrElseUpdate|addOne)\(",
                 (indent, map, key, answer, end, said, asked) => [$"{indent}{map}({key}) = {answer}", $"{indent}{(said ? "return " : "")}{map}({key})"])),
+        new("logic-kotlin-recursion-never-stops", CodePattern.Files(".kt"), Syntax.Kotlin,
+            new(@"^(?<indent>\s*)(?:(?:private|internal|public|override|open|tailrec)\s+)*fun\s+(?:<[^>]*>\s*)?(?<function>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)"), Body.Braces, FirstWord,
+            Memo: new(new(@"\b(?<map>[A-Za-z_]\w*)\.(?:containsKey|contains)\(\s*(?<key>[A-Za-z_]\w*)\s*\)|\bif\s*\(\s*(?<key>[A-Za-z_]\w*)\s+in\s+(?<map>[A-Za-z_]\w*)\s*\)|\b(?<map>[A-Za-z_]\w*)\[\s*(?<key>[A-Za-z_]\w*)\s*\]\s*\?\.\s*let\s*\{\s*return\s+it\s*\}"), @"\b{m}\s*\[[^\]]+\]\s*=(?!=)|\b{m}\.(?:put|putIfAbsent|getOrPut|putAll|computeIfAbsent)\(",
+                (indent, map, key, answer, end, said, asked) => [$"{indent}{map}[{key}] = {answer}", $"{indent}return {map}.getValue({key})"])),
     ];
 
     public static IReadOnlyList<ILogicPattern> All { get; } =
@@ -332,12 +336,12 @@ public static partial class RecursionPatterns
     private static bool OnlyAMemo(IReadOnlyList<string> masked, int header, List<int> body, string map, Memo memo, Regex called)
     {
         var name = Regex.Escape(map);
-        var read = new Regex($@"(?<![\w$])[$%]?{name}\s*(?:\[|\.(?:get|at|TryGetValue|fetch|getOrElse)\(|\{{|\()");
+        var read = new Regex($@"(?<![\w$])[$%]?{name}\s*(?:\[|\.(?:get|getValue|at|TryGetValue|fetch|getOrElse)\(|\{{|\()");
         if (!body.Any(line => ReadsAnAnswer(masked[line], read, memo.Asked, map))) return false;
 
         var named = new Regex($@"(?<![\w$])[$%]?{name}(?![\w$])");
         var madeEmpty = new Regex($@"^\s*(?:(?:static|final|private|public|readonly|const|let|var|val|local|my|our)\s+)*(?:[\w.:<>\[\], ?]+\s+)?[$%]?{name}\s*(?::[^=]*)?" +
-                                  $@"(?:=\s*(?:\{{\s*\}}|dict\(\s*\)|new\s*[\w.<>\[\], ]*\(\s*\)|map\[[^\]]+\][\w\[\]*.]*\{{\s*\}}|mutable\.\w+(?:\[[^\]]*\])?\(\s*\)|@\{{\s*\}}|<[^>]*>\s*\{{\s*\}}|\(\s*\)))?\s*;?\s*$");
+                                  $@"(?:=\s*(?:\{{\s*\}}|dict\(\s*\)|new\s*[\w.<>\[\], ]*\(\s*\)|map\[[^\]]+\][\w\[\]*.]*\{{\s*\}}|mutable\.\w+(?:\[[^\]]*\])?\(\s*\)|@\{{\s*\}}|<[^>]*>\s*\{{\s*\}}|(?:mutableMapOf|hashMapOf|linkedMapOf|(?:Linked)?HashMap)\s*(?:<[^=]*>)?\s*\(\s*\)|\(\s*\)))?\s*;?\s*$");
 
         var inside = new HashSet<int>(body) { header };
         var outside = Enumerable.Range(0, masked.Count).Where(line => !inside.Contains(line) && named.IsMatch(masked[line])).ToList();
@@ -352,7 +356,7 @@ public static partial class RecursionPatterns
     private static bool ReadsAnAnswer(string text, Regex read, Regex asked, string map)
     {
         var asks = asked.Matches(text).Where(ask => ask.Groups["map"].Value == map).ToList();
-        if (asks.Any(ask => ask.Value.Contains("TryGetValue", StringComparison.Ordinal) ||
+        if (asks.Any(ask => ask.Value.Contains("TryGetValue", StringComparison.Ordinal) || ask.Value.EndsWith('}') ||
                             ask.Value.StartsWith(',') && Regex.IsMatch(text[..ask.Index], @"(?<![\w$])(?!_\b)[A-Za-z_]\w*\s*$")))
             return true;
 

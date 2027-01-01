@@ -1,0 +1,4 @@
+fun twice(int n): Int {
+    return n * 2
+}
+fun main() { println(twice(3)) }

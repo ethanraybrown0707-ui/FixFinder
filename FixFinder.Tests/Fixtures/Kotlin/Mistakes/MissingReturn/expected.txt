@@ -1,0 +1,3 @@
+line 5: missing return statement.
+  explained as: The function says it gives back a value, and there is a way through it that comes to the } with none returned: when no if on the way was true, for one.
+  no change

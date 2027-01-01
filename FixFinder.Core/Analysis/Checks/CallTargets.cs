@@ -9,7 +9,7 @@ public sealed record CallTarget(IrFunction Function, bool Bound)
     /// A method a subclass can replace, so what this one returns says nothing certain about what the call returns. Only
     /// top-level, nested and static functions are certainly the code that runs.
     /// </summary>
-    public bool Overridable => MayBeReplaced || Function.Owner is not null && !Function.IsStatic && Function.EnclosedBy is null or IrFunction.ModuleBody;
+    public bool Overridable => MayBeReplaced || Function.Owner is not null && !Function.IsStatic && !Function.CannotBeReplaced && Function.EnclosedBy is null or IrFunction.ModuleBody;
 
     /// <summary>Whether another class's method may run in its place though it is static, as PHP's <c>static::make()</c> runs the class's own that it is called on.</summary>
     public bool MayBeReplaced { get; init; }
@@ -97,6 +97,8 @@ public sealed class CallTargets(IrProgram program)
 
     public CallTarget? Resolve(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
     {
+        if (program.Language == SourceLanguage.Kotlin) return InKotlin(call, caller, callerLocals);
+
         var arguments = call.Arguments.Count;
 
         switch (call.Callee)
@@ -266,6 +268,99 @@ public sealed class CallTargets(IrProgram program)
         if (program.Language == SourceLanguage.Php) return Single(named) is { } only ? new CallTarget(only, false) : null;
 
         return Single(named.Where(m => m.Parameters.Count == arguments)) is { } overload ? new CallTarget(overload, false) : null;
+    }
+
+    /// <summary>
+    /// The Kotlin function a call runs: the class's own first, as Kotlin looks there, then the one outside every class. Functions of one name
+    /// are told apart by what they take, seen in Kotlin 2.5.0, and where two could both be meant neither is chosen, nor one whose parameter is
+    /// of another type than what it is handed: another of the name may be in a file not read. A name that starts with a capital may be a
+    /// class under a name given elsewhere, so what it makes is not taken for a function. One added to a type is handed what it is asked of first.
+    /// </summary>
+    private CallTarget? InKotlin(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
+    {
+        switch (call.Callee)
+        {
+            case Name { Identifier: var name }:
+                if (Single(_nested[$"{caller.FullName}/{name}"]) is { } nested) return new CallTarget(nested, false);
+                if (callerLocals.Contains(name) && caller.Name != IrFunction.ModuleBody || name.Length > 0 && char.IsUpper(name[0])) return null;
+
+                // A function of that name in any class may be one this class has from the class it is made from, which comes first.
+                if (ClassOf(caller) is { } within && program.Classes.Any(type => type.Methods.Any(method => method.Name == name))) return OwnInKotlin(within, name, call, caller);
+                return Single(_topLevel[name].Where(function => TakesInKotlin(function, call))) is { } free && IsHandedWhatItTakes(free, call, caller, sure: false) ? new CallTarget(free, false) : null;
+
+            case Member { Target: Name { Identifier: "this" }, MemberName: var method } when ClassOf(caller) is { } owner:
+                return OwnInKotlin(owner, method, call, caller);
+
+            case Member { Target: Name { Identifier: var type }, MemberName: var method } when !callerLocals.Contains(type) && _classes[type].Any():
+                return OwnInKotlin(type, method, call, caller) is { Function.IsStatic: true } ofTheObject ? ofTheObject : null;
+
+            default:
+                return null;
+        }
+    }
+
+    private CallTarget? OwnInKotlin(string owner, string name, Call call, IrFunction caller)
+    {
+        if (name.Length > 0 && char.IsUpper(name[0]) || Single(_classes[owner]) is not { } type || program.MayRunAMethodNotHeld?.Invoke(MethodsElsewhere.KeyOf(owner, name, call.Arguments.Count)) == true) return null;
+        if (Single(type.Methods.Where(method => method.Name == name && TakesInKotlin(method, call))) is not { Parameters: not [{ Name: "this" }, ..] } own) return null;
+
+        // The class this one is made from may have another of the name, which takes something else.
+        return IsHandedWhatItTakes(own, call, caller, sure: type.Bases.Count > 0) ? new CallTarget(own, false) : null;
+    }
+
+    /// <summary>Whether what a call hands over is of the types the function takes, as far as its own words say. With <paramref name="sure"/>, they have to say so of each.</summary>
+    private bool IsHandedWhatItTakes(IrFunction function, Call call, IrFunction caller, bool sure)
+    {
+        for (var at = 0; at < call.Arguments.Count; at++)
+        {
+            var given = call.Arguments[at];
+            var parameter = given.Name is { } named ? function.Parameters.FirstOrDefault(each => each.Name == named) : function.Parameters.ElementAtOrDefault(at);
+            if (parameter is null or { Kind: ParameterKind.Rest }) break;
+
+            var (type, taken) = (PlainTypeOf(given.Value, caller), parameter.Type.Name);
+            var fits = type == taken || type == AnyWholeNumber && WholeNumbers.Contains(taken) || type == AnyFraction && parameter.Type.IsFloatingPoint;
+            if (!fits && (sure || type is not null && IsPlain(type) && IsPlain(taken))) return false;
+        }
+
+        return true;
+    }
+
+    private const string AnyWholeNumber = "a whole number", AnyFraction = "a number with a fraction";
+
+    private static readonly HashSet<string> WholeNumbers = new(StringComparer.Ordinal) { "int", "long", "short", "sbyte", "byte", "uint", "ulong", "ushort" };
+
+    /// <summary>Whether nothing of another type is ever one of these: a number, a text, a letter, or true or false.</summary>
+    private static bool IsPlain(string type) => type is "String" or "boolean" or "char" or "double" or "float" or AnyWholeNumber or AnyFraction || WholeNumbers.Contains(type);
+
+    /// <summary>The type an expression plainly has: a variable's own, a literal's, or that of the sum it is worked out with. Null where it is not plain.</summary>
+    private string? PlainTypeOf(Expr expression, IrFunction caller) => expression switch
+    {
+        Name { Identifier: var name } => TypesIn(caller).TryGetValue(name, out var type) ? type.Name : null,
+        Literal { Kind: LiteralKind.Integer } => AnyWholeNumber,
+        Literal { Kind: LiteralKind.Real } => AnyFraction,
+        Literal { Kind: LiteralKind.Text } => "String",
+        Literal { Kind: LiteralKind.Character } => "char",
+        Literal { Kind: LiteralKind.Boolean } => "boolean",
+        Binary { Operator: BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply or BinaryOperator.Divide or BinaryOperator.Modulo, Left: var left } => PlainTypeOf(left, caller),
+        Unary { Operator: UnaryOperator.Negate, Operand: var operand } => PlainTypeOf(operand, caller),
+        Cast { Type: var type } => type.Name,
+        _ => null,
+    };
+
+    private readonly Dictionary<IrFunction, Dictionary<string, IrType>> _typesIn = new(ReferenceEqualityComparer.Instance);
+
+    private Dictionary<string, IrType> TypesIn(IrFunction function) => _typesIn.TryGetValue(function, out var known) ? known : _typesIn[function] = AbstractChecks.DeclaredTypes(function);
+
+    private static bool TakesInKotlin(IrFunction function, Call call)
+    {
+        if (function.IsDecorated) return false;
+
+        var parameters = function.Parameters;
+        var takesMany = parameters.Any(parameter => parameter.Kind == ParameterKind.Rest);
+        if (call.Arguments.Count < parameters.Count(parameter => parameter is { Default: null, Kind: not ParameterKind.Rest }) || !takesMany && call.Arguments.Count > parameters.Count) return false;
+
+        // A { ... } goes to a parameter that is a function, so to another function of the name where this one has none for it.
+        return takesMany || call.Arguments is not [.., { Value: Opaque { What: "lambda expression" } }] || parameters is [.., { Type: var last }] && (last.IsUnknown || last.Name == "fun");
     }
 
     private static T? Single<T>(IEnumerable<T> candidates) where T : class

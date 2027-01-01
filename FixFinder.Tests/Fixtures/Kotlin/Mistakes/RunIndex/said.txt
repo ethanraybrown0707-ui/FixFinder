@@ -1,0 +1,6 @@
+4
+5
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 2 out of bounds for length 2
+	at java.base/java.util.Arrays$ArrayList.get(Arrays.java:4266)
+	at RunIndexKt.main(RunIndex.kt:4)
+	at RunIndexKt.main(RunIndex.kt)

@@ -72,6 +72,9 @@ public static partial class BuiltNeverReadPatterns
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ScalaDeclared(),
             @"^\s*{N}\s*(?:\+\+?=(?<added>.*)|\.\s*(?:append|addOne|addAll|appendAll|prepend|put|update|enqueue|push|insert)\s*\((?<added>.*)\)|\((?<added>[^)]*)\)\s*=(?!=)(?<added>.*))\s*;?\s*$",
             @"(?<![\w$]){V}\s*:\s*(?<type>[^,()]+?)\s*[,)]", LastLineGivesBack: true),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, KotlinDeclared(),
+            @"^\s*{N}\s*(?:\+=(?<added>.*)|\.\s*(?:add|addAll|addFirst|addLast|put|putAll|push|append|appendLine|insert)\s*\((?<added>.*)\)|\[(?<added>[^\]]*)\]\s*=(?!=)(?<added>.*))\s*;?\s*$",
+            @"(?<![\w$]){V}\s*:\s*(?<type>[^,()]+?)\s*[,)]", LastLineGivesBack: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, FSharpDeclared(),
             @"^\s*{N}\s*(?:\.\s*(?:Add|AddRange|Insert|Append|AppendLine|Push|Enqueue)\s*\((?<added>.*)\)(?:\s*\|>\s*ignore)?|\.\[(?<added>[^\]]*)\]\s*<-(?<added>.*))\s*$",
             @"\(\s*{V}\s*:\s*(?<type>[^)]+?)\s*\)", LastLineGivesBack: true),
@@ -120,6 +123,9 @@ public static partial class BuiltNeverReadPatterns
             if (dialect.Language == "python" && PythonScopes.FunctionAround(masked, declared) is null &&
                 !PythonScopes.HeadersAround(masked, declared).Any(around => Regex.IsMatch(masked[around], @"^if\s+__name__\s*=="))) continue;
 
+            // A Kotlin property is public unless it says private: what a class, an object or a file holds can be read by another file.
+            if (dialect.Language == "kotlin" && !Regex.IsMatch(masked[declared], @"^\s*private\b") && !IsInAFunction(masked, declared)) continue;
+
             // Outside any function, another part of the file can read it too.
             IReadOnlyList<string> namedOnNoOtherLine = dialect.Language == "python" && !PythonBlocks.IsTheFunctionsOwn(masked, declared, name) ? [name] : [];
 
@@ -151,6 +157,14 @@ public static partial class BuiltNeverReadPatterns
                     $"`{name}` is filled but never read: the function gives back `{value}`, and nothing uses `{name}`, so everything put in it is lost", null);
         }
     }
+
+    /// <summary>Whether what a Kotlin line stands in, straight outside it, is work being done - a function, a loop, a lambda - and not a class, an object or the file.</summary>
+    private static bool IsInAFunction(IReadOnlyList<string> masked, int declared) =>
+        EnclosingLines.Of(masked, declared, pastBracesAlone: true).FirstOrDefault(-1) is var around and >= 0 && !HoldsProperties().IsMatch(masked[around]);
+
+    /// <summary>A line that opens, or ends the heading of, a Kotlin class, interface or object: class Shop(, companion object {, ) : Factory {, val seen = object : Watcher {.</summary>
+    [GeneratedRegex(@"^(?!.*\bfun\b).*\b(?:class|interface|object)\b|^\s*\)\s*:\s*[A-Z]\w*.*\{\s*$|^\s*(?:private|internal|public|protected)?\s*\)\s*\{\s*$")]
+    private static partial Regex HoldsProperties();
 
     /// <summary>A line opening a function: def, function.</summary>
     [GeneratedRegex(@"^\s*(?:async\s+)?(?:(?:public|private|protected|static|final|abstract)\s+)*(?:def|function)\b", RegexOptions.IgnoreCase)]
@@ -361,6 +375,10 @@ public static partial class BuiltNeverReadPatterns
     /// <summary>val result = ListBuffer[Int](), val seen = mutable.Set[Int](), val text = new StringBuilder.</summary>
     [GeneratedRegex(@"^\s+val\s+(?<name>(?>\w+))\s*(?::\s*[^=]+)?=\s*(?:new\s+)?(?:(?:scala\.collection\.)?mutable\.)?(?<made>ListBuffer|ArrayBuffer|StringBuilder|HashMap|HashSet|LinkedHashMap|LinkedHashSet|Queue|Stack|TreeMap|TreeSet|ArrayDeque|Set|Map)(?:\[[^\]=]*\])?\s*(?:\(\s*\))?\s*$")]
     private static partial Regex ScalaDeclared();
+
+    /// <summary>val result = mutableListOf&lt;Int&gt;(), val seen = HashSet&lt;Int&gt;(), val text = StringBuilder().</summary>
+    [GeneratedRegex(@"^\s+val\s+(?<name>(?>\w+))\s*(?::\s*[^=]+)?=\s*(?<made>mutableListOf|mutableMapOf|mutableSetOf|arrayListOf|hashMapOf|hashSetOf|linkedMapOf|linkedSetOf|ArrayList|HashMap|HashSet|LinkedHashMap|LinkedHashSet|LinkedList|ArrayDeque|TreeMap|TreeSet|StringBuilder)\s*(?:<[^=()]*>)?\s*\(\s*\)\s*$")]
+    private static partial Regex KotlinDeclared();
 
     /// <summary>let result = ResizeArray&lt;int&gt;(), let seen = HashSet&lt;int&gt;(), let text = StringBuilder().</summary>
     [GeneratedRegex(@"^\s+let\s+(?<name>(?>\w+))\s*=\s*(?:new\s+)?(?<made>(?:System\.Collections\.Generic\.)?(?:List|HashSet|Dictionary|Queue|Stack)|ResizeArray|(?:System\.Text\.)?StringBuilder)\s*(?:<[^>]*>)?\s*\(\s*\)\s*$")]

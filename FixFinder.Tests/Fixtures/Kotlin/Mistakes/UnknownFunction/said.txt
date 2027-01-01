@@ -1,0 +1,3 @@
+UnknownFunction.kt:3:13: error: unresolved reference 'averge'.
+    println(averge(marks))
+            ^^^^^^

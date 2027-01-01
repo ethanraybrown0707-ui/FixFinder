@@ -254,14 +254,14 @@ public static class ConceptMap
         {
             CheckIds =
             [
-                "logic-percent-divided-first", "logic-go-percent-divided-first", "logic-rust-percent-divided-first", "logic-scala-percent-divided-first",
+                "logic-percent-divided-first", "logic-go-percent-divided-first", "logic-rust-percent-divided-first", "logic-scala-percent-divided-first", "logic-kotlin-percent-divided-first",
                 "logic-ruby-percent-divided-first", "logic-fsharp-percent-divided-first", "logic-fortran-percent-divided-first",
                 "logic-ocaml-percent-divided-first",
             ],
         },
         new(Concepts.TextToNumber) { CheckIds = ["logic-fsharp-input-compared-as-text"] },
         new(Concepts.OffByOne) { CheckIds = ["logic-fsharp-loop-to-length"] },
-        new(Concepts.WrongType) { CheckIds = ["logic-numbers-joined-as-text", "logic-scala-numbers-joined-as-text", "logic-powershell-numbers-joined-as-text"] },
+        new(Concepts.WrongType) { CheckIds = ["logic-numbers-joined-as-text", "logic-scala-numbers-joined-as-text", "logic-kotlin-numbers-joined-as-text", "logic-powershell-numbers-joined-as-text"] },
 
         // A value that is not there, before anything about types or calls: these are what None, null and nil look like.
         new(Concepts.NothingThere)
@@ -341,9 +341,9 @@ public static class ConceptMap
         new(Concepts.ChangingAConstant) { Codes = ["CS0191", "CS0198", "CS0200"] },
         new(Concepts.ChangingAConstant) { Message = Words(@"cannot assign a value to final variable|Assignment to constant variable|Reassignment to val|assignment of read-only|is not mutable") },
 
-        new(Concepts.WholeNumberDivision) { CheckIds = ["logic-integer-division", "logic-python-floor-division-average", "logic-scala-integer-average", "logic-ocaml-integer-average", "logic-go-integer-average", "logic-rust-integer-average", "logic-ruby-integer-average"] },
+        new(Concepts.WholeNumberDivision) { CheckIds = ["logic-integer-division", "logic-python-floor-division-average", "logic-scala-integer-average", "logic-kotlin-integer-average", "logic-ocaml-integer-average", "logic-go-integer-average", "logic-rust-integer-average", "logic-ruby-integer-average"] },
 
-        new(Concepts.OffByOne) { CheckIds = ["logic-off-by-one-length", "logic-python-range-skips-last", "logic-scala-range-to-length", "logic-ocaml-for-to-length", "logic-go-loop-to-length", "logic-rust-range-to-length", "logic-ruby-range-to-length", "logic-php-loop-to-count", "logic-lua-loop-from-zero", "logic-perl-loop-to-count", "logic-dart-loop-to-length", "logic-powershell-loop-to-count", "logic-elixir-range-to-length"] },
+        new(Concepts.OffByOne) { CheckIds = ["logic-off-by-one-length", "logic-python-range-skips-last", "logic-scala-range-to-length", "logic-kotlin-range-to-size", "logic-ocaml-for-to-length", "logic-go-loop-to-length", "logic-rust-range-to-length", "logic-ruby-range-to-length", "logic-php-loop-to-count", "logic-lua-loop-from-zero", "logic-perl-loop-to-count", "logic-dart-loop-to-length", "logic-powershell-loop-to-count", "logic-elixir-range-to-length"] },
 
         new(Concepts.EndlessLoop)
         {
@@ -366,7 +366,7 @@ public static class ConceptMap
             CheckIds =
             [
                 "logic-java-string-equals", "logic-c-string-equals", "logic-java-wrapper-equality", "logic-js-loose-equality",
-                "logic-python-is-literal", "logic-js-compare-with-new-array", "logic-python-none-comparison", "logic-scala-array-equals",
+                "logic-python-is-literal", "logic-js-compare-with-new-array", "logic-python-none-comparison", "logic-scala-array-equals", "logic-kotlin-text-identity",
                 "logic-ocaml-physical-equality", "logic-php-search-compared-with-false",
             ],
         },

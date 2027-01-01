@@ -1,0 +1,4 @@
+line 5: syntax error: Expecting 'in'.
+  explained as: A for loop in Kotlin names a variable, then the word in, then what to go through.
+  kotlin-java-for changes line 5 to:
+    |     for (i in 0 until 3) {

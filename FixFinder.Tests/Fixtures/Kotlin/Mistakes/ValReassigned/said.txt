@@ -1,0 +1,3 @@
+ValReassigned.kt:4:9: error: 'val' cannot be reassigned.
+        total += mark
+        ^^^^^

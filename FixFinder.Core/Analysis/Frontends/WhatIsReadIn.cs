@@ -22,7 +22,7 @@ internal static class WhatIsReadIn
 
     public static IrProgram Mark(IrProgram program)
     {
-        if (program.Language != SourceLanguage.Java) return program;
+        if (program.Language is not (SourceLanguage.Java or SourceLanguage.Kotlin)) return program;
 
         var fields = program.Classes.SelectMany(type => type.Fields).ToLookup(field => field.Name, StringComparer.Ordinal);
         return program with

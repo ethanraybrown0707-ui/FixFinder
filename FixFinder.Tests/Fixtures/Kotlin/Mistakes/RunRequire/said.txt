@@ -1,0 +1,4 @@
+Exception in thread "main" java.lang.IllegalArgumentException: n must not be negative, was -4
+	at RunRequireKt.half(RunRequire.kt:2)
+	at RunRequireKt.main(RunRequire.kt:7)
+	at RunRequireKt.main(RunRequire.kt)

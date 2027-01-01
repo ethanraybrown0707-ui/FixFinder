@@ -1,0 +1,3 @@
+line 7: kotlin.UninitializedPropertyAccessException: lateinit property name has not been initialized
+  explained as: lateinit is a promise that a value will be given before it is read.
+  no change

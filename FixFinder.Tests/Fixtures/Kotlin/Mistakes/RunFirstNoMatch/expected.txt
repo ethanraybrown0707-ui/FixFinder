@@ -1,0 +1,4 @@
+line 3: java.util.NoSuchElementException: Collection contains no element matching the predicate.
+  explained as: first, last, single and their like take what matches a test, and nothing here did.
+  kotlin-or-null changes line 3 to:
+    |     println(names.firstOrNull { it.startsWith("C") })

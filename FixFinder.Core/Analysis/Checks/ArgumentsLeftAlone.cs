@@ -16,7 +16,7 @@ namespace FixFinder.Core.Analysis.Checks;
 /// look, code that is not the program's own or that a subclass can replace, a field or item written to, the collection
 /// kept under another name or handed back, or the function waiting or yielding, which lets other code run in between.
 /// </remarks>
-public sealed class ArgumentsLeftAlone(IrProgram program, CallTargets targets)
+public sealed partial class ArgumentsLeftAlone(IrProgram program, CallTargets targets)
 {
     /// <summary>
     /// Python builtins that change nothing they are given. Those that call a function they are handed - map and filter
@@ -41,7 +41,7 @@ public sealed class ArgumentsLeftAlone(IrProgram program, CallTargets targets)
     /// set and text methods, and the collection and text readers of Java, C# and JavaScript. A view that can change
     /// what it shows - Java's keySet, values and subList - is not one of them.
     /// </summary>
-    private static readonly IReadOnlySet<string> LookingMethods = new HashSet<string>(StringComparer.Ordinal)
+    internal static readonly IReadOnlySet<string> LookingMethods = new HashSet<string>(StringComparer.Ordinal)
     {
         "count", "index", "copy", "get", "isdisjoint", "issubset", "issuperset", "union", "intersection", "difference",
         "symmetric_difference", "capitalize", "casefold", "center", "endswith", "find", "isalnum", "isalpha", "isdecimal", "isdigit",
@@ -65,6 +65,7 @@ public sealed class ArgumentsLeftAlone(IrProgram program, CallTargets targets)
     {
         ("out", "println"), ("out", "print"), ("out", "printf"), ("Console", "WriteLine"), ("Console", "Write"),
         ("console", "log"), ("console", "error"), ("console", "warn"), ("console", "info"),
+        ("fmt", "Println"), ("fmt", "Printf"), ("fmt", "Print"), ("fmt", "Sprintf"),
     };
 
     private readonly IrProgram _program = program;
@@ -247,6 +248,7 @@ public sealed class ArgumentsLeftAlone(IrProgram program, CallTargets targets)
     {
         Member { Target: Name { Identifier: "System" }, MemberName: "out" } when !_namesTheProgramDefines.Contains("System") => "out",
         Name { Identifier: var name and ("Console" or "console") } when !_namesTheProgramDefines.Contains(name) => name,
+        Name { Identifier: "fmt" } when _program.Language == SourceLanguage.Go && !_namesTheProgramDefines.Contains("fmt") => "fmt",
         _ => null,
     };
 

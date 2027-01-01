@@ -1,0 +1,15 @@
+MissingImport\MissingImport.kt:2:17: error: unresolved reference 'Scanner'.
+    val typed = Scanner(System.`in`)
+                ^^^^^^^
+MissingImport\MissingImport.kt:3:13: error: unresolved reference 'sqrt'.
+    println(sqrt(4.0) + Math.sqrt(4.0) + abs(-3) + Random.nextInt(3) + LocalDate.now())
+            ^^^^
+MissingImport\MissingImport.kt:3:42: error: unresolved reference 'abs'.
+    println(sqrt(4.0) + Math.sqrt(4.0) + abs(-3) + Random.nextInt(3) + LocalDate.now())
+                                         ^^^
+MissingImport\MissingImport.kt:3:52: error: unresolved reference 'Random'.
+    println(sqrt(4.0) + Math.sqrt(4.0) + abs(-3) + Random.nextInt(3) + LocalDate.now())
+                                                   ^^^^^^
+MissingImport\MissingImport.kt:3:72: error: unresolved reference 'LocalDate'.
+    println(sqrt(4.0) + Math.sqrt(4.0) + abs(-3) + Random.nextInt(3) + LocalDate.now())
+                                                                       ^^^^^^^^^

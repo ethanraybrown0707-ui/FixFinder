@@ -290,6 +290,12 @@ public static partial class LocalFixEngine
         new ScalaProcedureSyntax(),
         new ScalaDivisionGuard(),
         new ScalaRangeUntil(),
+        .. KotlinRules.All,
+        new KotlinDivisionGuard(),
+        new KotlinRangeToSize(),
+        new KotlinOrNull(),
+        new KotlinLoopOverACopy(),
+        new KotlinRecursionBaseCase(),
         new OCamlAddRec(),
         new OCamlHint(),
         new OCamlFloatOperator(),
@@ -824,7 +830,10 @@ public static partial class LocalFixEngine
                 : new(false, $"the copy no longer compiles: {check.Errors.FirstOrDefault()?.Message ?? "exit " + check.ExitCode}");
         }
 
-        var inEdit = check.Errors.FirstOrDefault(e => LineOf(e) is { } line && line >= editedFrom - 1 && line <= editedTo + 1);
+        // An error on the line above or below may be the change's doing - unless the program had it there already.
+        var changed = ErrorsLeft.Changed.By(fix);
+        var inEdit = check.Errors.FirstOrDefault(e => LineOf(e) is { } line && line >= editedFrom - 1 && line <= editedTo + 1 &&
+                                                      (changed.HoldsInTheCopy(line) || !ErrorsLeft.WasThere(e, baseline, Path.GetFileName(fix.File), changed)));
         if (inEdit is not null) return new(false, $"the changed lines still fail: {inEdit.Message}");
 
         var key = KeyOf(context.Error);
@@ -870,6 +879,7 @@ public static partial class LocalFixEngine
         "node" => error.ExceptionType == "SyntaxError" && !(error.Message ?? "").StartsWith("The requested module", StringComparison.Ordinal),
         "java" => error.ExceptionType == "compile error" && JavaSyntaxMessage().IsMatch(error.Message ?? ""),
         "scala" => error.ExceptionType == "compile error" && (error.ErrorCode == "E040" || ScalaSyntaxMessage().IsMatch(error.Message ?? "")),
+        "kotlin" => error.ExceptionType == Parsing.Parsers.KotlinCompileParser.CompileError && (error.Message ?? "").StartsWith("syntax error", StringComparison.Ordinal),
         "ocaml" => error.ExceptionType == "compile error" && (error.Message ?? "").StartsWith("Syntax error", StringComparison.Ordinal),
         "rust" => error.ExceptionType == "compile error" && error.ErrorCode is null && RustSyntaxMessage().IsMatch(error.Message ?? ""),
         "ruby" => error.ExceptionType == "SyntaxError",
@@ -911,6 +921,7 @@ public static partial class LocalFixEngine
             ".js" or ".mjs" or ".cjs" => "checked it with node --check, which parses it and runs none of it",
             ".go" => "built it with go build",
             ".scala" or ".sc" => "compiled it with Scala CLI",
+            ".kt" => "compiled it with the Kotlin compiler",
             ".ml" => "compiled it with ocamlc",
             ".rs" => "compiled it with rustc",
             ".f90" or ".f95" or ".f03" or ".f08" => "checked it with gfortran -fsyntax-only, which builds none of it",

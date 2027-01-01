@@ -1,0 +1,9 @@
+StaticWord\StaticWord.kt:2:5: error: syntax error: Expecting member declaration.
+    static fun open() = 5
+    ^^^^^^
+StaticWord\StaticWord.kt:3:5: error: syntax error: Expecting member declaration.
+    static val rate = 3
+    ^^^^^^
+StaticWord\StaticWord.kt:5:27: error: unresolved reference 'open'.
+fun main() { println(Till.open()) }
+                          ^^^^

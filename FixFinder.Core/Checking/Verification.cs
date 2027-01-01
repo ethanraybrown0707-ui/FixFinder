@@ -28,7 +28,14 @@ public enum StageResult
 }
 
 /// <param name="Detail">What was done, in words a reader can check the claim against.</param>
-public sealed record VerificationStep(VerificationStage Stage, StageResult Result, string Detail);
+public sealed record VerificationStep(VerificationStage Stage, StageResult Result, string Detail)
+{
+    /// <summary>
+    /// For a compile error the change put right in a program that has others: how many the copy still has, which keep it from building.
+    /// Null for every other step.
+    /// </summary>
+    public int? OtherErrorsLeft { get; init; }
+}
 
 /// <summary>
 /// What FixFinder actually established about a fix, stage by stage.
@@ -70,6 +77,10 @@ public sealed record Verification
                 ? "Not verified"
                 : "Partly checked";
 
-    public Verification With(VerificationStage stage, StageResult result, string detail) =>
-        this with { Steps = [.. Steps.Where(step => step.Stage != stage), new VerificationStep(stage, result, detail)] };
+    public Verification With(VerificationStage stage, StageResult result, string detail) => With(new VerificationStep(stage, result, detail));
+
+    public Verification With(VerificationStep taken) => this with { Steps = [.. Steps.Where(step => step.Stage != taken.Stage), taken] };
+
+    /// <summary>Whether a copy no longer had the compile error the fix is for, but did not build yet, as it still had others.</summary>
+    public bool LeavesOnlyOtherErrors => Steps.Any(step => step.OtherErrorsLeft is not null);
 }

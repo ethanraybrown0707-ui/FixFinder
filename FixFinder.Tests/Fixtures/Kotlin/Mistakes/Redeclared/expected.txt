@@ -1,0 +1,3 @@
+line 3: conflicting declarations:
+  explained as: Two things in the same place are given the same name, so there would be no telling which of them the name means.
+  no change

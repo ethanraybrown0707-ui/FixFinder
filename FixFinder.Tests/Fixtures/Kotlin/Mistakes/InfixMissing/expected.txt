@@ -1,0 +1,4 @@
+line 3: syntax error: Expecting ').
+  explained as: The way this is written is not Kotlin.
+  kotlin-range-dots changes line 3 to:
+    |     if (x in 1..10) println("in")

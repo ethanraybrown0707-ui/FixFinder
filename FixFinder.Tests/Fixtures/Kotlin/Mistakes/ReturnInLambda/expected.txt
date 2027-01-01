@@ -1,0 +1,4 @@
+line 2: 'return' is prohibited here.
+  explained as: Inside a function written as { ...
+  kotlin-lambda-return changes line 2 to:
+    |     val twice = { n: Int -> n * 2 }

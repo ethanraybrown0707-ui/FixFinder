@@ -1,0 +1,4 @@
+line 3: unresolved reference 'lenght' on receiver of type 'String'.
+  explained as: A value can only be asked for what its type has: a String has a length, but nothing called lenght.
+  kotlin-nearest-part changes line 3 to:
+    |     println(name.length)

@@ -1,0 +1,4 @@
+line 3: unresolved reference 'add' on receiver of type 'List<Int>'.
+  explained as: listOf, mapOf and setOf make collections that are only for reading, so a List has no add or remove.
+  kotlin-mutable-collection changes line 2 to:
+    |     val marks = mutableListOf(1, 2)

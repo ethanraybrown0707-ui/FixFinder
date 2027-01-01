@@ -1,0 +1,4 @@
+line 2: initializer type mismatch: expected 'String', actual 'Int'.
+  explained as: Every value has a type, and the place it goes to says which it takes.
+  kotlin-convert changes line 2 to:
+    |     val name: String = 5.toString()

@@ -1,0 +1,45 @@
+gson.kt:3:12: error: unresolved reference 'google'.
+import com.google.gson.Gson
+           ^^^^^^
+gson.kt:4:12: error: unresolved reference 'google'.
+import com.google.gson.annotations.SerializedName
+           ^^^^^^
+gson.kt:5:15: error: unresolved reference 'maths'.
+import kotlin.maths.sqrt
+              ^^^^^
+gson.kt:6:15: error: unresolved reference 'test'.
+import kotlin.test.Test
+              ^^^^
+gson.kt:7:13: error: unresolved reference 'utl'.
+import java.utl.Scanner
+            ^^^
+gson.kt:8:20: error: unresolved reference 'ap'.
+import com.example.ap.Helper
+                   ^^
+gson.kt:9:24: error: unresolved reference 'Missing'.
+import com.example.app.Missing
+                       ^^^^^^^
+gson.kt:11:20: error: unresolved reference 'SerializedName'.
+data class Person(@SerializedName("full_name") val name: String)
+                   ^^^^^^^^^^^^^^
+gson.kt:14:18: error: unresolved reference 'Gson'.
+    val person = Gson().fromJson("{}", Person::class.java)
+                 ^^^^
+gson.kt:16:16: error: unresolved reference 'Gson'.
+    val text = Gson().toJson(person)
+               ^^^^
+gson.kt:18:20: error: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun <T> Enumeration<T>.iterator(): Iterator<T>
+fun <T> Iterator<T>.iterator(): Iterator<T>
+fun <K, V> Map<out K, V>.iterator(): Iterator<Map.Entry<K, V>>
+fun <K, V> MutableMap<K, V>.iterator(): MutableIterator<MutableMap.MutableEntry<K, V>>
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+    for (letter in text) println(letter)
+                   ^^^^
+gson.kt:19:13: error: unresolved reference 'sqrt'.
+    println(sqrt(9.0))
+            ^^^^
+gson.kt:20:13: error: unresolved reference 'totl'.
+    println(totl)
+            ^^^^

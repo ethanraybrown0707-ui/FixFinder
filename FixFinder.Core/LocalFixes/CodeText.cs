@@ -56,6 +56,9 @@ public enum Syntax
     /// $( ) holds code, both running on over as many lines as they need; and here-documents, from &lt;&lt;END to END.
     /// </summary>
     Bash,
+
+    /// <summary>Kotlin's: C's comments, which hold others, text that puts in values, "$total of ${marks.size}", and """ over several lines.</summary>
+    Kotlin,
 }
 
 /// <summary>What the text between two backticks is in a language written as C is.</summary>
@@ -111,6 +114,7 @@ public static partial class CodeText
     public static string Mask(string line, Syntax syntax, ref string? open)
     {
         if (syntax == Syntax.Bash) return BashText.Mask(line, ref open);
+        if (syntax == Syntax.Kotlin) return KotlinText.Mask(line, ref open);
 
         var chars = line.ToCharArray();
         var i = 0;
@@ -672,6 +676,7 @@ public static partial class CodeText
     private static int? CommentStart(string line, Syntax syntax)
     {
         if (syntax == Syntax.Bash) return BashText.CommentStart(line);
+        if (syntax == Syntax.Kotlin) return KotlinText.CommentStart(line);
 
         for (var i = 0; i < line.Length; i++)
         {

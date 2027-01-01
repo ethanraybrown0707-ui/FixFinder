@@ -1,0 +1,8 @@
+line 2: initializer type mismatch: expected 'Char', actual 'String'.
+  explained as: Every value has a type, and the place it goes to says which it takes.
+  kotlin-convert changes line 2 to:
+    |     val c: Char = 'a'
+line 3: initializer type mismatch: expected 'String', actual 'Char'.
+  explained as: Every value has a type, and the place it goes to says which it takes.
+  kotlin-convert changes line 3 to:
+    |     val s: String = "a"

@@ -1,0 +1,12 @@
+LetWord\LetWord.kt:2:5: error: unresolved reference 'let'.
+    let total = 5
+    ^^^
+LetWord\LetWord.kt:2:15: error: syntax error: Expecting an element.
+    let total = 5
+              ^
+LetWord\LetWord.kt:2:17: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    let total = 5
+                ^
+LetWord\LetWord.kt:3:13: error: unresolved reference 'total'.
+    println(total)
+            ^^^^^

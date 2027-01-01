@@ -33,6 +33,10 @@ public static class WarningRatings
     private static Rule RubyWords(string message, FindingKind kind, Severity severity, Confidence confidence, string? samePattern = null) =>
         new(new Regex(message, RegexOptions.IgnoreCase), [], new WarningRating(kind, severity, confidence, samePattern), "ruby");
 
+    /// <summary>Kotlin's warnings, by their words, as Kotlin 2.5 writes them: "condition is always 'true'."</summary>
+    private static Rule KotlinWords(string message, FindingKind kind, Severity severity, Confidence confidence, string? samePattern = null) =>
+        new(new Regex(message, RegexOptions.IgnoreCase), [], new WarningRating(kind, severity, confidence, samePattern), "kotlin");
+
     /// <summary>
     /// TypeScript's compiler's errors, every one: tsc refuses the program for each, though Node.js, which takes the types out
     /// unchecked, runs it - so each is an error in the code, as certain as the compiler that found it.
@@ -84,6 +88,16 @@ public static class WarningRatings
         ScalaWords(@"will always yield (?:false|true)", FindingKind.Logic, Severity.Warning, Confidence.Certain),
         ScalaWords(@"^unused (?:import|local definition|private member)|is never used", FindingKind.Style, Severity.Suggestion, Confidence.Certain),
         ScalaWords(@"is deprecated|^Procedure syntax", FindingKind.Style, Severity.Suggestion, Confidence.Certain),
+
+        // A test that comes out the same every time, code no run reaches and a value thrown away are mistakes; an unused name changes nothing.
+        KotlinWords(@"^(?:condition|check for instance) is always", FindingKind.Logic, Severity.Warning, Confidence.Certain, FindingFactory.TestDecidesNothing),
+        KotlinWords(@"^unreachable code|^duplicate branch condition|^lambda expression is never invoked|^'==' on arrays compares", FindingKind.Logic, Severity.Warning, Confidence.Certain),
+        KotlinWords(@"^this cast can never succeed", FindingKind.Runtime, Severity.Error, Confidence.Certain),
+        KotlinWords(@"^division by zero", FindingKind.Runtime, Severity.Error, Confidence.Certain, "analysis-division-by-zero"),
+        KotlinWords(@"^unused return value|^expression is unused|^identity equality for|recursive but no tail calls|^recursive call is not a tail call", FindingKind.Logic, Severity.Warning, Confidence.Likely),
+        KotlinWords(@"^assigned value is never read", FindingKind.Logic, Severity.Warning, Confidence.Likely, FindingFactory.ValueNeverRead),
+        KotlinWords(@"^variable is (?:unused|never read)|^initializer is redundant", FindingKind.Style, Severity.Suggestion, Confidence.Certain, FindingFactory.ValueNeverRead),
+        KotlinWords(@"^unnecessary |^cast is redundant|'else' is redundant|^elvis operator|^this extension is shadowed|is never used, consider|^unchecked cast|deprecated", FindingKind.Style, Severity.Suggestion, Confidence.Certain),
 
         Words(@"""is"" with|""is not"" with", FindingKind.Logic, Severity.Warning, Confidence.Likely, "logic-python-is-literal"),
         Words(@"assertion is always true", FindingKind.Logic, Severity.Warning, Confidence.Certain, "logic-python-assert-tuple"),

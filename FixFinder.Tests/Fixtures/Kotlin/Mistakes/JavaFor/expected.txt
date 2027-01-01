@@ -1,0 +1,4 @@
+line 2: only expressions are allowed here.
+  explained as: What stands between these brackets has to be a value, and this is not one.
+  kotlin-java-for changes line 2 to:
+    |     for (i in 0 until 3) {

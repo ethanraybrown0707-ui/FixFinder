@@ -1,6 +1,6 @@
 namespace FixFinder.Core.Analysis.Ir;
 
-public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust, Php, Bash }
+public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust, Php, Bash, Kotlin }
 
 public static class SourceLanguages
 {
@@ -61,6 +61,9 @@ public sealed record IrField(SourceSpan Span, string Name, IrType Type, Expr? In
 {
     /// <summary>Declared volatile: every thread sees each write to it straight away.</summary>
     public bool IsVolatile { get; init; }
+
+    /// <summary>Whether no code but its own class's can reach it, and all of the class is in this file.</summary>
+    public bool IsPrivate { get; init; }
 }
 
 public sealed record IrFunction(
@@ -83,6 +86,9 @@ public sealed record IrFunction(
 
     /// <summary>Whether a decorator wraps it - one that can change what calling it means, like @property.</summary>
     public bool IsDecorated { get; init; }
+
+    /// <summary>Whether no class made from this one can put another in its place, as Kotlin has it unless the class and the function are both marked open.</summary>
+    public bool CannotBeReplaced { get; init; }
 
     /// <summary>The function this one is written inside - it can see and change that function's variables - or the module.</summary>
     public string? EnclosedBy { get; init; }

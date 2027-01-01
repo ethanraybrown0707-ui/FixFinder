@@ -1,0 +1,3 @@
+UnknownMember.kt:3:18: error: unresolved reference 'lenght' on receiver of type 'String'.
+    println(name.lenght)
+                 ^^^^^^

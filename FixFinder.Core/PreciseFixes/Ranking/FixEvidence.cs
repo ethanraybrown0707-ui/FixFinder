@@ -98,6 +98,9 @@ public static class CandidateRanking
                 "the problem is no longer found, and every check that applied passed - " +
                 string.Join(", ", behaviour.Select(stage => FixVerificationRecord.Named(stage).ToLowerInvariant())) + " among them");
 
+        if (gone == VerificationStatus.Passed && record.OutcomeOf(FixStage.Compiles) is { Status: VerificationStatus.Inconclusive })
+            return (FixStatus.Inconclusive, "the error is gone from a copy with it, but the copy has other errors to put right before it can be built and run");
+
         if (gone == VerificationStatus.Passed && (record.StatusOf(FixStage.Compiles) == VerificationStatus.Passed ||
                                                   record.StatusOf(FixStage.Parses) == VerificationStatus.Passed))
         {

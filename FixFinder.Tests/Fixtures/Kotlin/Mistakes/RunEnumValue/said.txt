@@ -1,0 +1,5 @@
+Exception in thread "main" java.lang.IllegalArgumentException: No enum constant Light.BLUE
+	at java.base/java.lang.Enum.valueOf(Enum.java:293)
+	at Light.valueOf(RunEnumValue.kt)
+	at RunEnumValueKt.main(RunEnumValue.kt:4)
+	at RunEnumValueKt.main(RunEnumValue.kt)

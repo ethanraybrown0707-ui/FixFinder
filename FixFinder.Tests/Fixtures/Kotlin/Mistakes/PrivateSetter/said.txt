@@ -1,0 +1,3 @@
+PrivateSetter.kt:8:13: error: cannot access 'balance': it is private in 'Account'.
+    account.balance = 6
+            ^^^^^^^

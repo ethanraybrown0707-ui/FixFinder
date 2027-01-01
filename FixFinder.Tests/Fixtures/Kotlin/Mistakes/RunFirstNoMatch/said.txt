@@ -1,0 +1,3 @@
+Exception in thread "main" java.util.NoSuchElementException: Collection contains no element matching the predicate.
+	at RunFirstNoMatchKt.main(RunFirstNoMatch.kt:7)
+	at RunFirstNoMatchKt.main(RunFirstNoMatch.kt)

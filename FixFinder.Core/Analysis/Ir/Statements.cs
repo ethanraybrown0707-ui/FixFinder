@@ -16,6 +16,12 @@ public sealed record Evaluate(SourceSpan Span, Expr Value) : Stmt(Span)
     /// <see cref="Frontends.MayNotComeBack"/>.
     /// </summary>
     public IReadOnlyList<string> ForgetsIfItComesBack { get; init; } = [];
+
+    /// <summary>
+    /// Whether the if around such a call has a way on without one - <c>if (ready) total += size; else give_up("not ready");</c> - so that
+    /// the call may be what keeps the code below from being reached with what the if found.
+    /// </summary>
+    public bool MayGuardWhatFollows { get; init; }
 }
 
 public sealed record Assign(SourceSpan Span, Expr Target, Expr Value, BinaryOperator? Compound = null) : Stmt(Span)

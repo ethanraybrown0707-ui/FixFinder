@@ -1,0 +1,3 @@
+line 2: java.lang.IllegalArgumentException: not enough money
+  explained as: A function was called with a value it does not take, and its own check stopped the program.
+  no change

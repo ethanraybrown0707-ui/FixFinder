@@ -86,6 +86,12 @@ public sealed record Binary(SourceSpan Span, BinaryOperator Operator, Expr Left,
     public IrType? HasToFit { get; init; }
 
     /// <summary>
+    /// Whether the language's own types say that both sides are whole numbers, whatever can be worked out of either: marks.sum(), of a
+    /// list of Int in Kotlin, is one though what it comes to is not followed. False where nothing says so.
+    /// </summary>
+    public bool OfWholeNumbers { get; init; }
+
+    /// <summary>
     /// A test for null that the language makes by itself on the way to something else: of $row in <c>isset($row['name'])</c>, which
     /// asks about the item. It says nothing of whether the program's writer thinks $row can be null.
     /// </summary>
@@ -156,7 +162,11 @@ public sealed record MoreItems(SourceSpan Span, Expr Items) : Expr(Span)
 }
 
 /// <summary>The next item a for-each loop takes from what it walks through.</summary>
-public sealed record NextItem(SourceSpan Span, Expr Items) : Expr(Span);
+public sealed record NextItem(SourceSpan Span, Expr Items) : Expr(Span)
+{
+    /// <summary>The map whose keys the loop goes through, each of which it finds something under: names, for names.keySet() and for names.Keys.</summary>
+    public Expr? KeysOf { get; init; }
+}
 
 /// <summary>Something the front end could not represent: its value is unknown, but what it contains is still visited.</summary>
 public sealed record Opaque(SourceSpan Span, string What, IReadOnlyList<Expr> Parts) : Expr(Span)

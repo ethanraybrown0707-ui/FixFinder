@@ -1,0 +1,3 @@
+FunctionNotCalled.kt:3:18: error: function invocation 'uppercase()' expected.
+    println(name.uppercase)
+                 ^^^^^^^^^

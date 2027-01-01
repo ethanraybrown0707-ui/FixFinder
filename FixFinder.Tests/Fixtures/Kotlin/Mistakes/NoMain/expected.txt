@@ -1,0 +1,3 @@
+line 0: launcher error: Main method not found in class NoMainKt, please define the main method as:
+  explained as: A Kotlin program starts at a function called main, outside every class, and this file has none.
+  no change

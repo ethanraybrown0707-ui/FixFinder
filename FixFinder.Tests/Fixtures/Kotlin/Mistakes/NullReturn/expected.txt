@@ -1,0 +1,4 @@
+line 3: null cannot be a value of a non-null type 'Int'.
+  explained as: A type written as String always holds text: null, which is nothing at all, is not allowed there.
+  kotlin-nullable-type changes line 1 to:
+    | fun find(name: String): Int? {

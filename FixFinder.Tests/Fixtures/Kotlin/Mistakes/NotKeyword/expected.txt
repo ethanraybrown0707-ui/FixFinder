@@ -1,0 +1,4 @@
+line 3: unresolved reference 'not'.
+  explained as: Kotlin turns a test round with a ! straight before it: !done is true when done is false.
+  kotlin-not changes line 3 to:
+    |     if (!done) println("x")

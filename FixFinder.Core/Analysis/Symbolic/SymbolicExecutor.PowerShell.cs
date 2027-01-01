@@ -44,7 +44,7 @@ public sealed partial class SymbolicExecutor
         undone.Approximated = true;
         undone.Instruction++;
         FinishRun(undone);
-        if (_seen.Add($"{undone.Instruction} without the step before|{Fingerprint(undone)}")) _pending.Push(undone);
+        if (_seen.Add($"{undone.Instruction} without the step before|{Fingerprint(undone)}")) _pending.Add(undone);
     }
 
     private static IEnumerable<string> AssignedBy(Instruction instruction) => instruction switch

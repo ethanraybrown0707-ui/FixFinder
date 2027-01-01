@@ -60,6 +60,7 @@ public static partial class AlignmentPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ParenIndex: true),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, IgnoreCase: true, ParenIndex: true),
     ];
 

@@ -1,0 +1,6 @@
+line 2: syntax error: Expecting member declaration.
+  explained as: Inside a class stand its val, var and fun, and this line does not start as one of those.
+  no change
+line 3: syntax error: Expecting member declaration.
+  explained as: Inside a class stand its val, var and fun, and this line does not start as one of those.
+  no change

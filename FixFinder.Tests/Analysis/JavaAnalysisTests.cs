@@ -169,8 +169,8 @@ public class JavaAnalysisTests : IDisposable
         var finding = Assert.Single(findings, f => f.CheckId == "analysis-index-out-of-range");
         Assert.Equal(LineOf(ShortestPaths, "done[node] = true"), finding.Span.Line);
         Assert.Equal(Confidence.Possible, finding.Confidence);
-        Assert.Equal("`node` is outside the list when `done[i]` is true every time it is tested, so `done[node]` fails with an " +
-            "IndexOutOfBoundsException - Axiom cannot tell what `done` holds by then, so this may never happen", finding.Message);
+        Assert.Equal("`node` is outside the array when `done[i]` is true every time it is tested, so `done[node]` fails with an " +
+            "ArrayIndexOutOfBoundsException - Axiom cannot tell what `done` holds by then, so this may never happen", finding.Message);
     }
 
     /// <summary>The same search over a list it is given: what is passed in can be all true, so that way stays likely.</summary>

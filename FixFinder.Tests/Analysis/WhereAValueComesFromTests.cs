@@ -93,7 +93,7 @@ public class WhereAValueComesFromTests : IDisposable
             [
                 (9, "`people` is 0 when what `random.nextInt(5)` returns is 0, so `sweets / people` fails with an ArithmeticException"),
                 (24, "`random.nextInt(2)` can be 0 here, and then `12 / random.nextInt(2)` fails with an ArithmeticException"),
-                (26, "`random.nextInt(4)` is outside the list when it is 3, so `marks[random.nextInt(4)]` fails with an IndexOutOfBoundsException"),
+                (26, "`random.nextInt(4)` is outside the array when it is 3, so `marks[random.nextInt(4)]` fails with an ArrayIndexOutOfBoundsException"),
             ],
             found.Where(finding => finding.CheckId is "analysis-division-by-zero" or "analysis-index-out-of-range").Select(finding => (finding.Span.Line, finding.Message.TrimEnd('.'))));
         Assert.DoesNotContain(found, finding => finding.Message.Contains("typed"));

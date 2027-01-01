@@ -1,0 +1,6 @@
+CharPlus\CharPlus.kt:2:17: error: initializer type mismatch: expected 'Char', actual 'String'.
+    val c: Char = "a"
+                ^
+CharPlus\CharPlus.kt:3:19: error: initializer type mismatch: expected 'String', actual 'Char'.
+    val s: String = 'a'
+                  ^

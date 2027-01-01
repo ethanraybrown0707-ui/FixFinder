@@ -41,6 +41,7 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("Fortran", "program hi\n  print *, 'hi'\nend program hi\n", "pasted.f90")]
     [InlineData("PowerShell", "Write-Output 'hi'\n", "pasted.ps1")]
     [InlineData("Bash", "echo 'hi'\n", "pasted.sh")]
+    [InlineData("Kotlin", "fun main() {\n    println(\"hi\")\n}\n", "pasted.kt")]
     [InlineData("Elixir", "IO.puts(\"hi\")\n", "pasted.exs")]
     [InlineData("Erlang", "-module(hello).\n-export([main/0]).\n\nmain() -> io:format(\"hi~n\").\n", "hello.erl")]
     [InlineData("F#", "printfn \"hi\"\n", "pasted.fsx")]
@@ -111,6 +112,9 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("program marks\n  implicit none\n  integer :: total\n  total = 10\n  print *, total\nend program marks\n", "Fortran")]
     // A line starting $marks = is PHP's too, but Write-Output, -gt and foreach ($mark in $marks) are PowerShell's alone.
     [InlineData("$marks = 70, 80\nforeach ($mark in $marks) {\n    if ($mark -gt 75) {\n        Write-Output $mark\n    }\n}\n", "PowerShell")]
+    // println( is Scala's and Rust's too, and val is Scala's, but fun, listOf and when { are Kotlin's alone.
+    [InlineData("fun main() {\n    val marks = listOf(70, 80)\n    for (mark in marks) {\n        println(mark)\n    }\n}\n", "Kotlin")]
+    [InlineData("data class Student(val name: String, val mark: Int)\n\nfun grade(student: Student): String = when {\n    student.mark >= 70 -> \"A\"\n    else -> \"B\"\n}\n", "Kotlin")]
     // echo and a name with a $ are PHP's too, but [ ... ], then and fi, and do and done, are Bash's alone.
     [InlineData("name=\"Ada\"\nif [ \"$name\" = \"Ada\" ]; then\n  echo \"Hello, $name\"\nfi\n", "Bash")]
     [InlineData("#!/bin/bash\ntotal=0\nfor mark in 70 80; do\n  total=$(( total + mark ))\ndone\necho \"$total\"\n", "Bash")]

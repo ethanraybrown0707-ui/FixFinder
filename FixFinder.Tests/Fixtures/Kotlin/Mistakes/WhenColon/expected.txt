@@ -1,0 +1,8 @@
+line 4: syntax error: Expecting '->'.
+  explained as: Each branch of a when is a value, an arrow and what to do for it.
+  kotlin-when-arrow changes line 4 to:
+    |         1 -> println("Monday")
+line 5: syntax error: Expecting '->'.
+  explained as: Each branch of a when is a value, an arrow and what to do for it.
+  kotlin-when-arrow changes line 5 to:
+    |         else -> println("other")

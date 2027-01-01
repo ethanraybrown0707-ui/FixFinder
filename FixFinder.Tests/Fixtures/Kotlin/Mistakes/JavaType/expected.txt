@@ -1,0 +1,4 @@
+line 2: unresolved reference 'int'.
+  explained as: This line gives a variable its type the way Java and C do, with the type first.
+  kotlin-java-declaration changes line 2 to:
+    |     var total: Int = 0

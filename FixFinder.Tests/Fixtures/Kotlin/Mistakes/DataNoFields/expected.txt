@@ -1,0 +1,3 @@
+line 1: data class must have at least one primary constructor parameter.
+  explained as: A data class is made to hold values, and Kotlin writes its printing and comparing from the ones in its brackets.
+  no change

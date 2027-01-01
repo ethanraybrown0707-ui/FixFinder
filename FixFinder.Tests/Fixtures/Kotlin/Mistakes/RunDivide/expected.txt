@@ -1,0 +1,4 @@
+line 2: java.lang.ArithmeticException: / by zero
+  explained as: A whole number was divided by 0, or the rest of such a division was asked for with %, and that has no answer.
+  kotlin-division-guard changes line 2 to:
+    |     return (if (marks.size == 0) 0 else marks.sum() / marks.size)

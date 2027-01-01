@@ -1,0 +1,3 @@
+TypeMismatchIntDouble.kt:2:23: error: initializer type mismatch: expected 'Double', actual 'Int'.
+    val price: Double = 5
+                      ^

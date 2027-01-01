@@ -1,0 +1,3 @@
+AssignInIf.kt:3:9: error: only expressions are allowed in this context.
+    if (done = true) {
+        ^^^^^^^^^^^

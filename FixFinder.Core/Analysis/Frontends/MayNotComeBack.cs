@@ -9,7 +9,8 @@ namespace FixFinder.Core.Analysis.Frontends;
 /// </summary>
 /// <remarks>
 /// What the test found is then no reason to say anything of the code below: past the call, what was asked about and what the if's ways
-/// give a value to is taken as not known. A call that is known to come back - one of the program's own, one that prints or logs,
+/// give a value to is taken as not known, and where the if has a way on without such a call, nothing that goes wrong only on the way
+/// through the call is claimed. A call that is known to come back - one of the program's own, one that prints or logs,
 /// one that adds to a list - changes nothing: <c>if user is None: print("nobody")</c> does go on with a user that is None.
 /// </remarks>
 public static class MayNotComeBack
@@ -93,35 +94,52 @@ public static class MayNotComeBack
         }
 
         /// <param name="around">What the ifs around the block asked about or give a value to; null where the code after the block's end is not after them.</param>
-        private List<Stmt> Block(IReadOnlyList<Stmt> block, HashSet<string>? around)
+        /// <param name="othersGoOn">Whether one of those ifs has a way on that does not end in a call that may not come back.</param>
+        private List<Stmt> Block(IReadOnlyList<Stmt> block, HashSet<string>? around, bool othersGoOn = false)
+        {
+            var last = LastOf(block);
+            return block.Select((statement, at) => Marked(statement, at == last ? around : null, othersGoOn)).ToList();
+        }
+
+        private static int LastOf(IReadOnlyList<Stmt> block)
         {
             var last = block.Count - 1;
             while (last > 0 && block[last] is Break) last--;
-            return block.Select((statement, at) => Marked(statement, at == last ? around : null)).ToList();
+            return last;
         }
 
-        private Stmt Marked(Stmt statement, HashSet<string>? around)
+        /// <summary>Whether every way through a block ends in a call that may not come back, or leaves the code after it out.</summary>
+        private bool EndsSo(IReadOnlyList<Stmt> block) => block.Count > 0 && block[LastOf(block)] switch
+        {
+            Evaluate { NeverReturns: true } or Return or Throw or Continue => true,
+            Evaluate { Value: Call call } => MayEnd(call),
+            If branch => EndsSo(branch.Then) && EndsSo(branch.Else),
+            _ => false,
+        };
+
+        private Stmt Marked(Stmt statement, HashSet<string>? around, bool othersGoOn)
         {
             switch (statement)
             {
                 case Evaluate evaluated:
                     var forgets = ForgottenAfter(evaluated.Value, around);
-                    return forgets.Count == 0 && evaluated.ForgetsIfItComesBack.Count == 0 ? evaluated : evaluated with { ForgetsIfItComesBack = forgets };
+                    return forgets.Count == 0 && evaluated.ForgetsIfItComesBack.Count == 0 ? evaluated : evaluated with { ForgetsIfItComesBack = forgets, MayGuardWhatFollows = othersGoOn || evaluated.Value is Binary };
 
                 case If branch:
                     var asked = Around(around, [branch], branch.Condition);
-                    return branch with { Then = Block(branch.Then, asked), Else = Block(branch.Else, asked) };
+                    return branch with { Then = Block(branch.Then, asked, othersGoOn || !EndsSo(branch.Else)), Else = Block(branch.Else, asked, othersGoOn || !EndsSo(branch.Then)) };
 
                 case Switch choice:
                     var chosen = Around(around, [choice], choice.Subject);
-                    return choice with { Cases = choice.Cases.Select(option => option with { Body = Block(option.Body, chosen) }).ToList() };
+                    var someGoOn = othersGoOn || !choice.Cases.All(option => EndsSo(option.Body));
+                    return choice with { Cases = choice.Cases.Select(option => option with { Body = Block(option.Body, chosen, someGoOn) }).ToList() };
 
                 case Try attempt:
                     var tried = Around(around, [attempt], null);
                     return attempt with
                     {
                         Body = Block(attempt.Body, null), Else = Block(attempt.Else, null), Finally = Block(attempt.Finally, null),
-                        Handlers = attempt.Handlers.Select(handler => handler with { Body = Block(handler.Body, tried) }).ToList(),
+                        Handlers = attempt.Handlers.Select(handler => handler with { Body = Block(handler.Body, tried, othersGoOn: true) }).ToList(),
                     };
 
                 case While loop:
@@ -131,9 +149,9 @@ public static class MayNotComeBack
                 case ForEach loop:
                     return loop with { Body = Block(loop.Body, null), Else = Block(loop.Else, null) };
                 case Using used:
-                    return used with { Body = Block(used.Body, around) };
+                    return used with { Body = Block(used.Body, around, othersGoOn) };
                 case Labeled labeled:
-                    return labeled with { Body = Block(labeled.Body, around) };
+                    return labeled with { Body = Block(labeled.Body, around, othersGoOn) };
                 default:
                     return statement;
             }

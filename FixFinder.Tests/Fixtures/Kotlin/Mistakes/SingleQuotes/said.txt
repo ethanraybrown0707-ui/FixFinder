@@ -1,0 +1,3 @@
+SingleQuotes.kt:2:13: error: too many characters in a character literal.
+    println('hello')
+            ^^^^^^^

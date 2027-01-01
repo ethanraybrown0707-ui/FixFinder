@@ -1,0 +1,3 @@
+FunNoBrackets\FunNoBrackets.kt:1:9: error: syntax error: Expecting '('.
+fun main {
+        ^

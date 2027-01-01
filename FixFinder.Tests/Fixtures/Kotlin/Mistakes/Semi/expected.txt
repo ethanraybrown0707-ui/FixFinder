@@ -1,0 +1,3 @@
+line 4: syntax error: Expecting a top level declaration.
+  explained as: Outside every { }, a file holds only definitions: fun, class, val and the like.
+  no change

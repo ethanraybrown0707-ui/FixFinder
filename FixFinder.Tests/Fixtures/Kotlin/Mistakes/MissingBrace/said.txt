@@ -1,0 +1,3 @@
+MissingBrace.kt:5:2: error: syntax error: Expecting '}'.
+}
+ ^

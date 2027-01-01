@@ -19,7 +19,8 @@ public static partial class PercentDividedFirstPatterns
         Divided("logic-percent-divided-first", CodePattern.Files(".c", ".cpp", ".cc", ".cxx", ".c++", ".java", ".cs"), Syntax.CLike, CLikeWhole),
         Divided("logic-go-percent-divided-first", CodePattern.Files(".go"), Syntax.CLike, GoWhole),
         Divided("logic-rust-percent-divided-first", CodePattern.Files(".rs"), Syntax.CLike, RustWhole),
-        Divided("logic-scala-percent-divided-first", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ScalaWhole),
+        Divided("logic-scala-percent-divided-first", CodePattern.Files(".scala", ".sc"), Syntax.Scala, WholeNamedWithVal),
+        Divided("logic-kotlin-percent-divided-first", CodePattern.Files(".kt"), Syntax.Kotlin, WholeNamedWithVal),
         Divided("logic-ruby-percent-divided-first", CodePattern.Files(".rb"), Syntax.Python, RubyWhole),
         Divided("logic-fsharp-percent-divided-first", CodePattern.Files(".fsx"), Syntax.FSharp, FSharpWhole),
         Divided("logic-fortran-percent-divided-first", CodePattern.Files(".f90", ".f95", ".f03", ".f08"), Syntax.Fortran, FortranWhole),
@@ -58,8 +59,8 @@ public static partial class PercentDividedFirstPatterns
     private static bool RustWhole(string name, IReadOnlyList<string> masked) =>
         AnyLine(masked, Declared(@"\blet\s+(?:mut\s+)?NAME\s*(?::\s*[iu](?:8|16|32|64|128|size)\s*)?=\s*(?:-?\d+(?:_?[iu](?:8|16|32|64|128|size))?(?![.\w])|[A-Za-z_][\w.]*\.len\(\))|\blet\s+(?:mut\s+)?NAME\s*:\s*[iu](?:8|16|32|64|128|size)\b|[(,]\s*NAME\s*:\s*[iu](?:8|16|32|64|128|size)\b", name));
 
-    /// <summary>Scala: val name = 45, var name: Int, or a parameter name: Int.</summary>
-    private static bool ScalaWhole(string name, IReadOnlyList<string> masked) =>
+    /// <summary>Scala and Kotlin: val name = 45, var name: Int, or a parameter name: Int.</summary>
+    private static bool WholeNamedWithVal(string name, IReadOnlyList<string> masked) =>
         AnyLine(masked, Declared(@"\b(?:val|var)\s+NAME\s*(?::\s*(?:Int|Long|Short|Byte)\s*)?=\s*-?\d+L?(?![.\w])|\b(?:val|var)\s+NAME\s*:\s*(?:Int|Long|Short|Byte)\b|[(,]\s*NAME\s*:\s*(?:Int|Long)\b", name));
 
     /// <summary>Ruby: given a whole number - 45, gets.to_i, xs.length - and nothing that holds a fraction.</summary>

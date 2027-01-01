@@ -1,0 +1,6 @@
+Int8\Int8.kt:3:16: error: initializer type mismatch: expected 'Int', actual 'Long'.
+    val n: Int = 3000000000
+               ^
+Int8\Int8.kt:4:18: error: initializer type mismatch: expected 'Float', actual 'Double'.
+    val f: Float = 2.5
+                 ^

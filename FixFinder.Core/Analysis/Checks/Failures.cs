@@ -127,6 +127,18 @@ public static class Failures
     public static string SettingAPropertyOfNothing(string property) =>
         $"the error \"The property '{property}' cannot be found on this object. Verify that the property exists and can be set.\"";
 
+    /// <summary>
+    /// What is asked for a position it does not have, in a word, and what that fails with. Java's brackets are only ever an array's; Kotlin's
+    /// are a text's, an array's or a list's, and each fails in its own way.
+    /// </summary>
+    public static (string Called, string Failure) OutsideOf(SourceLanguage language, IrType? type) => (language, type?.Name) switch
+    {
+        (SourceLanguage.Java, _) or (SourceLanguage.Kotlin, "Array" or "IntArray" or "LongArray" or "DoubleArray" or "FloatArray" or "BooleanArray" or "CharArray" or "ShortArray" or "ByteArray") =>
+            ("array", "an ArrayIndexOutOfBoundsException"),
+        (SourceLanguage.Kotlin, "String") => ("text", "a StringIndexOutOfBoundsException"),
+        _ => ("list", OutsideTheList(language)),
+    };
+
     public static string OutsideTheList(SourceLanguage language) => language switch
     {
         SourceLanguage.Python => "IndexError",
@@ -183,6 +195,13 @@ public static class Failures
             ("analysis-empty-collection", SourceLanguage.Python) => failing is Call { Callee: Member { MemberName: "pop" or "popleft" } } ? ["IndexError"] : null,
             ("analysis-empty-collection", SourceLanguage.Java) => JavaTakingRaises(failing, declared),
             ("analysis-empty-collection", SourceLanguage.CSharp) => ["InvalidOperationException"],
+
+            // listOf(4, 5)[2] is refused by the array inside it, mutableListOf(4, 5)[2] by the list, and "ab"[2] by the text.
+            ("analysis-division-by-zero", SourceLanguage.Kotlin) => ["ArithmeticException"],
+            ("analysis-not-a-number", SourceLanguage.Kotlin) => ["NumberFormatException"],
+            ("analysis-null-used", SourceLanguage.Kotlin) => ["NullPointerException"],
+            ("analysis-index-out-of-range", SourceLanguage.Kotlin) => ["ArrayIndexOutOfBoundsException", "IndexOutOfBoundsException", "StringIndexOutOfBoundsException"],
+            ("analysis-empty-collection", SourceLanguage.Kotlin) => ["NoSuchElementException"],
 
             // PowerShell raises each as an error a catch block of any of the types above it takes.
             ("analysis-division-by-zero", SourceLanguage.PowerShell) => ["DivideByZeroException"],
@@ -250,19 +269,19 @@ public static class Failures
     /// Whether taking an item from nothing goes wrong. In Go a nil slice has no items and a nil map reads as missing, so
     /// neither fails; walking through either is fine too.
     /// </summary>
-    public static bool NothingCanBeIndexed(SourceLanguage language) => language is SourceLanguage.Go;
+    public static bool NothingCanBeIndexed(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Kotlin;
 
     /// <summary>Whether walking through nothing goes wrong: ranging over a nil slice, map or channel in Go, or over $null in PowerShell, goes round no times.</summary>
-    public static bool NothingCanBeWalked(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.PowerShell;
+    public static bool NothingCanBeWalked(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.PowerShell or SourceLanguage.Kotlin;
 
     /// <summary>
     /// Whether a method can run on nothing. A Go method with a pointer receiver runs even when the pointer is nil - the
     /// standard library relies on it - so only reading a field of nothing is a mistake.
     /// </summary>
-    public static bool NothingCanRunMethods(SourceLanguage language) => language is SourceLanguage.Go;
+    public static bool NothingCanRunMethods(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Kotlin;
 
     /// <summary>Whether reading a property of nothing goes wrong: PowerShell's $null gives $null for any, with no error.</summary>
-    public static bool ReadingAPropertyOfNothingFails(SourceLanguage language) => language is not SourceLanguage.PowerShell;
+    public static bool ReadingAPropertyOfNothingFails(SourceLanguage language) => language is not (SourceLanguage.PowerShell or SourceLanguage.Kotlin);
 
     /// <summary>Whether dividing always gives a fraction's kind of number: JavaScript has one number type, and Python's / always does.</summary>
     public static bool DivisionGivesReal(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.JavaScript;
@@ -299,5 +318,5 @@ public static class Failures
     /// Whether what a method was called on can itself be nothing. In Go it can, and <c>if c == nil</c> at the top of a
     /// method is ordinary code, not a test that can never be true.
     /// </summary>
-    public static bool ReceiverCanBeNothing(SourceLanguage language) => language is SourceLanguage.Go;
+    public static bool ReceiverCanBeNothing(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Kotlin;
 }

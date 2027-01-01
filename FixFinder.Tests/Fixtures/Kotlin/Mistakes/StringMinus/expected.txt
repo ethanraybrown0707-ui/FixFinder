@@ -1,0 +1,9 @@
+line 4: unresolved reference 'minus' for operator '-' on receiver of type 'String'.
+  explained as: This does arithmetic with a piece of text.
+  no change
+line 5: unresolved reference 'times' for operator '*' on receiver of type 'String'.
+  explained as: This does arithmetic with a piece of text.
+  no change
+line 6: unresolved reference 'unaryMinus' for operator '-' on receiver of type 'String'.
+  explained as: This does arithmetic with a piece of text.
+  no change

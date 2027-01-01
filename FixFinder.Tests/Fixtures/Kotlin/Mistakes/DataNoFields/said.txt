@@ -1,0 +1,3 @@
+DataNoFields.kt:1:17: error: data class must have at least one primary constructor parameter.
+data class Point()
+                ^^

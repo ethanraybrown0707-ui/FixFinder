@@ -1,0 +1,3 @@
+DeprecatedName.kt:3:18: error: 'fun String.toUpperCase(): String' is deprecated. Use uppercase() instead.
+    println(name.toUpperCase())
+                 ^^^^^^^^^^^

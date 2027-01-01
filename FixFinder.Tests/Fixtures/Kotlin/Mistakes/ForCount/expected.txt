@@ -1,0 +1,3 @@
+line 2: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+  explained as: A for loop goes through a range or a collection, one item at a time, and this is not one Kotlin can go through.
+  no change

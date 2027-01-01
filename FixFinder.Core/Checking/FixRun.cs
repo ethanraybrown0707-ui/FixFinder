@@ -89,7 +89,7 @@ public static class FixRun
                 return sofar.With(VerificationStage.Ran, StageResult.Skipped, "There was nothing on this machine to run it with.");
             }
 
-            return await JudgeAsync(sofar, plan, original, expected, cancellationToken, typed, carriedOn);
+            return await JudgeAsync(sofar, plan, original, expected, cancellationToken, typed, carriedOn, files is [var only] ? only : null);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -220,7 +220,7 @@ public static class FixRun
 
     internal static async Task<Verification> JudgeAsync(
         Verification sofar, LaunchPlan plan, ParsedError? original, ExpectedBehaviour? expected, CancellationToken cancellationToken, string? typed = null,
-        bool carriedOn = false)
+        bool carriedOn = false, (SourceFile Source, IReadOnlyList<string> Lines)? changed = null)
     {
         var runner = new TargetRunner(new ParserRegistry());
 
@@ -234,6 +234,18 @@ public static class FixRun
 
             if (build.Outcome != RunOutcome.ExitedClean)
             {
+                if (original is not null && ErrorsLeft.IsACompileError(original) && changed is var (source, lines))
+                {
+                    var before = await CompileCheck.RunAsync(source, source.Lines, null, cancellationToken);
+                    var left = ErrorsLeft.OthersThan(original, before.Ran ? before.Errors : [], CompileCheck.ErrorsIn(new ParserRegistry(), build.Lines),
+                        Path.GetFileName(source.Path), ErrorsLeft.Changed.Between(source.Lines, lines));
+                    if (left is { } others)
+                    {
+                        return sofar.With(new VerificationStep(VerificationStage.Ran, StageResult.Inconclusive,
+                            $"The copy no longer has this error. It has {ErrorsLeft.Said(others)}, so it does not build yet and was not run.") { OtherErrorsLeft = others });
+                    }
+                }
+
                 return sofar.With(VerificationStage.Ran, StageResult.Failed,
                     build.Error is { } error ? $"The copy did not build: {Name(error)}." : "The copy did not build.");
             }
@@ -246,6 +258,7 @@ public static class FixRun
         var checkingOutput = expected is { IsEmpty: false };
 
         var mismatched = (string?)null;
+        var askedForMore = false;
 
         foreach (var want in wanted)
         {
@@ -261,6 +274,15 @@ public static class FixRun
             // A copy that never started, or was stopped, showed nothing about the change either way.
             if (run.Outcome is RunOutcome.LaunchFailed or RunOutcome.Cancelled)
                 return sofar.With(VerificationStage.Ran, StageResult.Skipped, "The copy could not be started, so it was not run.");
+
+            // Going on until it asks for something nobody typed is going past where it stopped - or past a build that failed.
+            if (run.Error is { } asked && original is not null && !Same(asked, original) &&
+                Engine.FixFinderSession.AskedForInput(asked, run.Lines, spec.WorkingDirectory, nothingTyped: string.IsNullOrEmpty(spec.StandardInput)))
+            {
+                askedForMore = true;
+                if (checkingOutput && mismatched is null && OutputComparison.Compare(OutputComparison.Printed(run), want.ExpectedOutput) is { } tooShort) mismatched = tooShort.Describe();
+                continue;
+            }
 
             if (run.Error is { } still)
             {
@@ -284,7 +306,9 @@ public static class FixRun
         }
 
         var ran = sofar.With(VerificationStage.Ran, StageResult.Passed,
-            original is null ? "The copy ran to the end without failing."
+            askedForMore ? IsCompilersOwn(original!) ? "The copy built, and ran until it asked for something to be typed."
+                : $"The copy did not stop with {Name(original!)} the way it did before, and ran until it asked for something to be typed."
+            : original is null ? "The copy ran to the end without failing."
             : IsCompilersOwn(original) ? "The copy built, and ran without stopping with an error."
             : carriedOn ? $"The copy ran and did not print {Name(original)} the way it did before."
             : $"The copy ran and did not stop with {Name(original)} the way it did before.");

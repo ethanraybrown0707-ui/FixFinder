@@ -1,0 +1,3 @@
+line 2: function 'area' without a body must be abstract.
+  explained as: This function has a heading and nothing for it to do.
+  no change

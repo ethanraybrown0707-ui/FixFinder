@@ -1,0 +1,3 @@
+NoTypeNoValue\NoTypeNoValue.kt:2:9: error: this variable must either have an explicit type or be initialized.
+    val total
+        ^^^^^

@@ -36,7 +36,7 @@ public sealed partial class SymbolicExecutor
     private readonly ConstraintSolver _solver = new() { MostBranches = 60, MostPivots = 300 };
     private readonly Dictionary<string, SolverResult> _solved = [];
     private readonly SymbolicReport _report = new();
-    private readonly Stack<Path> _pending = new();
+    private readonly List<Path> _pending = [];
     private readonly HashSet<string> _seen = [];
     private int _steps;
     private long _constraintsAsked;
@@ -123,6 +123,9 @@ public sealed partial class SymbolicExecutor
     /// <summary>The work done so far, counted as <see cref="MostWork"/> counts it.</summary>
     private long Work => _constraintsAsked + _solver.ConstraintsWorkedOn;
 
+    /// <summary>The numbers a call to one of the program's own functions can give back, where its code or its type says - never below 0 from one declared to give a u64 - and whether one may be a fraction.</summary>
+    public Func<Call, (Interval OneOf, bool MayBeAFraction)?>? GivesBackNumber { get; init; }
+
     /// <summary>Whether a call runs one of the program's own functions whose summary says it can return null.</summary>
     public Func<Call, bool>? MayReturnNull { get; init; }
 
@@ -197,6 +200,9 @@ public sealed partial class SymbolicExecutor
         public ImmutableDictionary<(int, bool), LinearTerm> Parsed = ImmutableDictionary<(int, bool), LinearTerm>.Empty;
         public ImmutableDictionary<string, LinearTerm> Truths = ImmutableDictionary<string, LinearTerm>.Empty;
 
+        /// <summary>The variables of no known type that other code has had since they were given their value, so that how much each holds is anybody's guess.</summary>
+        public ImmutableHashSet<string> HadByOthers = ImmutableHashSet.Create<string>(StringComparer.Ordinal);
+
         /// <summary>Whether what a variable holds is of each type a test on the path asked of it, by the type as the program writes it.</summary>
         public ImmutableDictionary<(string Variable, string Type), LinearTerm> OfTypes = ImmutableDictionary<(string Variable, string Type), LinearTerm>.Empty;
 
@@ -207,6 +213,9 @@ public sealed partial class SymbolicExecutor
         public ImmutableDictionary<string, LinearTerm> Asked = ImmutableDictionary<string, LinearTerm>.Empty;
         public string? AskedOf;
         public bool Approximated;
+
+        /// <summary>Whether the path went past a call that may not come back, where another way did not: a failure on it may never be reached.</summary>
+        public bool MayHaveEnded;
 
         /// <summary>
         /// When proofs are kept: each whole-number sum, difference and product the path worked out in a language whose numbers
@@ -242,6 +251,9 @@ public sealed partial class SymbolicExecutor
         /// </summary>
         public ImmutableList<UnfollowedItem> Unfollowed = [];
 
+        /// <summary>How many times the path has gone round a loop again, whichever loop it was.</summary>
+        public int Turns;
+
         public int Block;
         public int Instruction;
 
@@ -264,7 +276,7 @@ public sealed partial class SymbolicExecutor
     public SymbolicReport Explore()
     {
         _clock.Start();
-        foreach (var start in Starts()) _pending.Push(start);
+        _pending.AddRange(Starts());
 
         while (_pending.Count > 0)
         {
@@ -275,12 +287,29 @@ public sealed partial class SymbolicExecutor
             }
 
             _report.Paths++;
-            Run(_pending.Pop());
+            Run(NextToFollow());
         }
 
         _report.Symbols = _symbols;
         _report.Work = Work;
         return _report;
+    }
+
+    /// <summary>
+    /// The last way put aside, so that one way is followed to its end before the next is begun - until half of what the search may do
+    /// is done. From then on it is the one that has gone round loops the fewest times: the many ways round one loop, all with the same
+    /// answer before it, do not use up what the other answer needed.
+    /// </summary>
+    private Path NextToFollow()
+    {
+        var at = _pending.Count - 1;
+        if (_report.Paths > MostPaths / 2 || _steps > MostSteps / 2 || Work > MostWork / 2)
+            for (var earlier = at - 1; earlier >= 0; earlier--)
+                if (_pending[earlier].Turns < _pending[at].Turns) at = earlier;
+
+        var next = _pending[at];
+        _pending.RemoveAt(at);
+        return next;
     }
 
     /// <summary>Whether the time guard has run out - noted in the report, as the one limit the computer's speed decides.</summary>
@@ -323,7 +352,7 @@ public sealed partial class SymbolicExecutor
             foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, Named(parameter.Name), SymbolOrigin.Parameter, start, parameter.Name));
 
             // Left out where it has None or null for its default, or given nothing where TypeScript's type, or PHP's, says it may be.
-            var declaredMissing = (_language == SourceLanguage.JavaScript || IsPhp) && parameter.Type.Nullable;
+            var declaredMissing = (_language == SourceLanguage.JavaScript || IsPhp || IsKotlin) && parameter.Type.Nullable;
             if (declaredMissing || parameter.Default is Literal { Kind: LiteralKind.Null })
             {
                 var nulls = starts.Select(start =>
@@ -338,7 +367,8 @@ public sealed partial class SymbolicExecutor
             }
         }
 
-        if (!IsPython && function.Owner is not null && !function.IsStatic)
+        // What a Kotlin function added to a type inside a class is asked of is one of its parameters, by the same name.
+        if (!IsPython && function.Owner is not null && !function.IsStatic && function.Parameters is not [{ Name: "this" }, ..])
             foreach (var start in starts) Set(start, "this", Failures.ReceiverCanBeNothing(_language) ? SymUnknown.Value : new SymOther("this"));
 
         return starts;
@@ -439,7 +469,7 @@ public sealed partial class SymbolicExecutor
                         {
                             var caught = next.Copy();
                             FinishRun(caught);
-                            if (Enter(caught, block.Id, handler)) _pending.Push(caught);
+                            if (Enter(caught, block.Id, handler)) _pending.Add(caught);
                         }
                         return;
 
@@ -490,7 +520,7 @@ public sealed partial class SymbolicExecutor
                 forked.Constraints = forked.Constraints.AddRange(knownOfMade);
                 if (item is { } went) forked.Unfollowed = forked.Unfollowed.Add(went.Taken(holds));
                 if (cases is null) forked.Approximated = true;
-                if (Constrain(forked, @case, decided: true)) _pending.Push(forked);
+                if (Constrain(forked, @case, decided: true)) _pending.Add(forked);
             }
         }
     }
@@ -541,7 +571,7 @@ public sealed partial class SymbolicExecutor
             var escaped = path.Copy();
             Drop(escaped, assigned);
             escaped.Approximated = true;
-            if (Enter(escaped, block.Id, handler)) _pending.Push(escaped);
+            if (Enter(escaped, block.Id, handler)) _pending.Add(escaped);
         }
     }
 
@@ -576,6 +606,7 @@ public sealed partial class SymbolicExecutor
                 }
 
                 path.Visits = path.Visits.SetItem(target, turns);
+                path.Turns++;
             }
         }
 
@@ -589,6 +620,7 @@ public sealed partial class SymbolicExecutor
             }
 
             path.Visits = path.Visits.SetItem(target, arrivals);
+            if (arrivals > 1) path.Turns++;
         }
 
         path.Block = target;
@@ -683,7 +715,7 @@ public sealed partial class SymbolicExecutor
                 continue;
             }
 
-            if (Enter(next, from, target)) _pending.Push(next);
+            if (Enter(next, from, target)) _pending.Add(next);
         }
     }
 
@@ -737,7 +769,10 @@ public sealed partial class SymbolicExecutor
 
             case ForgetInstruction forget:
                 foreach (var part in forget.Parts) Evaluate(part, path);
-                Drop(path, forget.Names);
+
+                // Where the call does come back, what the path has found out still holds.
+                if (forget.MayBeTheEnd && !KeepsProofs) path.MayHaveEnded = true;
+                else Drop(path, forget.Names);
                 path.Approximated = true;
                 break;
 
@@ -786,16 +821,17 @@ public sealed partial class SymbolicExecutor
         $"{path.Block}|{string.Join(";", path.Store.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={Render(p.Value)}"))}" +
         $"|{string.Join("&", path.Constraints.Select(c => c.ToString()).Order(StringComparer.Ordinal))}" +
         $"|{string.Join(",", path.Taken.OrderBy(p => p.Key, StringComparer.Ordinal))}|{string.Join(",", path.Visits.OrderBy(p => p.Key))}" +
-        $"|{string.Join(",", path.Limits.OrderBy(p => p.Key))}|{string.Join(",", path.Facts)}|{path.Approximated}|{path.Unfollowed.IsEmpty}" +
+        $"|{string.Join(",", path.Limits.OrderBy(p => p.Key))}|{string.Join(",", path.Facts)}|{path.Approximated}|{path.MayHaveEnded}|{path.Unfollowed.IsEmpty}" +
         $"|{string.Join(",", path.Truths.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}" +
         (path.OfTypes.IsEmpty ? "" : $"|{string.Join(",", path.OfTypes.Select(p => $"{p.Key.Variable} {p.Key.Type}={p.Value}").Order(StringComparer.Ordinal))}") +
         (path.Answers.IsEmpty ? "" : $"|{string.Join(",", path.Answers.Select(p => $"{p.Key}={p.Value.Answer}").Order(StringComparer.Ordinal))}") +
+        (path.HadByOthers.IsEmpty ? "" : $"|{string.Join(",", path.HadByOthers.Order(StringComparer.Ordinal))}") +
         $"|{string.Join(",", path.Asked.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"))}";
 
     private static string Render(SymbolicValue value) => value switch
     {
         SymNumber number => $"N({number.Term},{number.Whole}{(number.CouldBeWhole ? "?" : "")})",
-        SymText text => $"T({text.Length},{text.Known},{text.TypedAt})",
+        SymText text => $"T({text.Length},{text.Known},{text.TypedAt}{(text.TrimmedFrom is { } whole ? $",{whole}" : "")})",
         SymSequence sequence => $"S({sequence.Kind},{sequence.Length},[{string.Join(",", sequence.Items?.Select(Render) ?? [])}])",
         SymRange range => $"R({range.Start},{range.Stop},{range.Step})",
         _ => value.ToString(),
@@ -843,6 +879,8 @@ public sealed partial class SymbolicExecutor
             if (result.Verdict == Verdict.Unknown) outcome.Unsure = true;
             if (!result.IsSatisfiable) continue;
 
+            if (path.MayHaveEnded) continue;
+
             failed = true;
             outcome.CanFail = true;
             End(path, asked, EndKind.Fails, null, $"{check}@{span.Line}", @case);
@@ -880,6 +918,8 @@ public sealed partial class SymbolicExecutor
     private void SeenToFail(string check, SourceSpan span, Path path, Expr culprit)
     {
         var outcome = OutcomeAt(check, span, culprit);
+        if (path.MayHaveEnded) return;
+
         outcome.CanFail = true;
 
         if (Trusted(path, path.Constraints) && Solve(path.Constraints) is { IsSatisfiable: true } result)
@@ -897,7 +937,7 @@ public sealed partial class SymbolicExecutor
     private bool Settled(Path path) => !path.ThroughLoop && !path.OutsideDecided && Trusted(path, path.Constraints);
 
     private bool Trusted(Path path, IEnumerable<Constraint> constraints) =>
-        !path.Approximated && constraints.SelectMany(c => c.Term.Symbols).All(id => _symbols[id].Origin != SymbolOrigin.Approximation);
+        !path.Approximated && constraints.Where(c => !_ofTrimmedTexts.Contains(c)).SelectMany(c => c.Term.Symbols).All(id => _symbols[id].Origin != SymbolOrigin.Approximation);
 
     /// <summary>
     /// The witness in the program's own terms, naming only what matters: the symbols in the failing case and in the
@@ -915,6 +955,10 @@ public sealed partial class SymbolicExecutor
 
         // A number that may be a fraction is said as a whole one where that does as well: `place` is -1, not -0.5.
         if (model.Any(each => !_symbols[each.Key].IsWhole && !each.Value.IsInteger) && _solver.Check(held, _ => true) is { IsSatisfiable: true, Model: { } inWhole }) model = inWhole;
+
+        // What unseen code gives back may be of a type with no numbers below 0, so one is given as the example only where no other will do.
+        var belowZero = model.Where(each => each.Value.Sign < 0 && _symbols[each.Key].Origin == SymbolOrigin.Outside).Select(each => Constraint.AtLeast(LinearTerm.Symbol(each.Key), LinearTerm.Of(Rational.Zero))).ToList();
+        if (belowZero.Count > 0 && Solve(held.AddRange(belowZero)) is { IsSatisfiable: true, Model: { } fromZeroUp }) model = fromZeroUp;
 
         var facts = new List<string>(path.Facts);
         var values = path.NullParameters.Select(name => new WitnessValue(name, null, WitnessKind.Nothing, Rational.Zero)).ToList();

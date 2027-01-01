@@ -416,6 +416,35 @@ public class RustAnalysisTests(ITestOutputHelper output) : IDisposable
     [MemberData(nameof(Messages))]
     public async Task WhatIsSaidIsWhatRustDoes(string code, string said) => Assert.Equal(said, Assert.Single(await FoundAsync(code)).Message);
 
+    /// <summary>
+    /// A loop that can go round any number of times does not use up the search before the ways on past it are looked at, and what code that is not
+    /// here gives back is said to be a number any type has: the type of this one has none below 0.
+    /// </summary>
+    [Fact]
+    public async Task AFailurePastAnEarlierWayOutIsFoundWithNumbersTheTypeHas()
+    {
+        var findings = await FoundAsync("""
+            use super::{signs_of_a_factor, step};
+
+            pub fn factor(number: u64, check: bool) -> u64 {
+                if number <= 1 {
+                    return number;
+                }
+                if check && signs_of_a_factor(number) == 0 {
+                    return number;
+                }
+                let mut found = 1u64;
+                while found == 1 || found == number {
+                    found = step(number, found % (number - 3));
+                }
+                found
+            }
+            """);
+
+        Assert.Contains(findings, finding => finding.CheckId == "analysis-division-by-zero" && finding.Span.Line == 12 && finding.Message.StartsWith("`number - 3` is 0 when `number` is 3", StringComparison.Ordinal));
+        Assert.DoesNotContain(findings, finding => finding.Message.Contains(" is -", StringComparison.Ordinal) || finding.Message.Contains("returns is -", StringComparison.Ordinal));
+    }
+
     private async Task<IReadOnlyList<AnalysisFinding>> FoundAsync(string code)
     {
         var path = Path.Combine(_temp.Path, "marks.rs");

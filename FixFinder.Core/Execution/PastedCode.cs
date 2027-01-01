@@ -108,6 +108,12 @@ public static partial class PastedCode
             new(@"\bdef\s+main\s*\(\s*\w+\s*:\s*Array\s*\[\s*String\s*\]\s*\)"), new(@"^[ \t]*@main\s+def\b", RegexOptions.Multiline),
             new(@"^[ \t]*object\s+\w+\s+extends\s+App\b", RegexOptions.Multiline), new(@"^[ \t]*(?:lazy\s+)?val\s+\w+(?:\s*:\s*[^=\n]+)?\s*=", RegexOptions.Multiline),
             new(@"^[ \t]*import\s+scala\.", RegexOptions.Multiline)]),
+        // println( is Scala's and Rust's too, so it is counted only where Kotlin's fun or val is about.
+        (CodeLanguage.Kotlin, [
+            new(@"^[ \t]*(?:(?:private|public|internal|override|suspend|inline|operator|tailrec|infix|open)\s+)*fun\s+(?:<[^>\n]+>\s*)?(?:[\w<>?]+\.)?\w+\s*\(", RegexOptions.Multiline),
+            new(@"^[ \t]*fun\s+main\s*\([^)\n]*\)\s*(?:=|\{)", RegexOptions.Multiline), new(@"\b(?:listOf|mutableListOf|mapOf|mutableMapOf|setOf|arrayOf|intArrayOf)\s*[(<]"),
+            new(@"\breadln(?:OrNull)?\s*\(\s*\)"), new(@"\bdata\s+class\s+\w+\s*\(\s*(?:private\s+)?va[lr]\b"), new(@"^[ \t]*import\s+kotlinx?\.", RegexOptions.Multiline),
+            new(@"\bwhen\s*(?:\([^)\n]*\)\s*)?\{\s*$", RegexOptions.Multiline)]),
         (CodeLanguage.OCaml, [
             new(@"^[ \t]*let\s+\(\)\s*=", RegexOptions.Multiline), new(@"^[ \t]*let\s+rec\s+\w+", RegexOptions.Multiline),
             new(@"\bprint_(?:endline|string|int|float|newline)\b"), new(@"\bPrintf\.printf\b"),

@@ -1,0 +1,4 @@
+line 3: java.lang.UnsupportedOperationException: Empty collection can't be reduced.
+  explained as: reduce starts from the first item, and there was none.
+  kotlin-or-null changes line 3 to:
+    |     println(marks.reduceOrNull { a, b -> a + b })

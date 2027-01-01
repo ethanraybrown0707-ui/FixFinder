@@ -1,0 +1,3 @@
+JavaTernary.kt:3:29: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val result = mark >= 40 ? "pass" : "fail"
+                            ^^^^^^^^^^^^^^^^^

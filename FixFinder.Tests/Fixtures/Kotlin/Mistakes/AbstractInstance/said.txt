@@ -1,0 +1,3 @@
+AbstractInstance.kt:6:13: error: cannot create an instance of an abstract class.
+    println(Shape().area())
+            ^^^^^^^

@@ -1,0 +1,10 @@
+Redeclared.kt:2:9: error: conflicting declarations:
+local val total: Int
+local val total: Int
+    val total = 1
+        ^^^^^
+Redeclared.kt:3:9: error: conflicting declarations:
+local val total: Int
+local val total: Int
+    val total = 2
+        ^^^^^

@@ -1,0 +1,3 @@
+line 2: type mismatch: inferred type is 'String', but 'Throwable' was expected.
+  explained as: throw stops a function with an exception, and only an exception can be thrown.
+  no change

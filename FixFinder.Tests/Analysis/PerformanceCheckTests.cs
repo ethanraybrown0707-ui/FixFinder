@@ -122,6 +122,23 @@ public class PerformanceCheckTests : IDisposable
         Assert.Empty(found);
     }
 
+    /// <summary>A search the loop leaves straight after is made once, if at all. One made before the loop goes on is made on every pass.</summary>
+    [Theory]
+    [InlineData("a break after it", "        if row > 3:\n            print(known.index(wanted))\n            break\n", false)]
+    [InlineData("given back", "        if row > 3:\n            return known.index(wanted)\n", false)]
+    [InlineData("both answers leave", "        if row > 3:\n            if wanted in known:\n                return row\n            return None\n", false)]
+    [InlineData("raised", "        if row > 3:\n            raise ValueError(known.index(wanted))\n", false)]
+    [InlineData("the list cut past what was found", "        while wanted in known:\n            del known[:known.index(wanted) + 1]\n", false)]
+    [InlineData("one answer goes on", "        if row > 3:\n            if wanted in known:\n                return row\n", true)]
+    [InlineData("raised where the loop catches it", "        try:\n            if wanted in known:\n                raise ValueError(row)\n        except ValueError:\n            print(row)\n", true)]
+    [InlineData("a loop of its own is left, not this one", "        for turn in rows:\n            if wanted in known:\n                print(turn)\n            break\n", true)]
+    public async Task WhatTheLoopDoesOnceIsNotDoneOnEveryPass(string shape, string body, bool isReported)
+    {
+        if (await CheckAsync("def look(names, wanted, rows):\n    known = list(names)\n    for row in rows:\n" + body + "    return None\n") is not { } findings) return;
+
+        Assert.True(findings.Count > 0 == isReported, $"{shape}: {string.Join("; ", findings.Select(finding => finding.Message))}");
+    }
+
     [Fact]
     public async Task ACollectionAssignedInsideTheLoopIsLeftAlone()
     {
@@ -481,6 +498,43 @@ public class PerformanceCheckTests : IDisposable
 
         Assert.Equal("        var namesSet = new HashSet<string>(names);", fix.NewLines[0]);
         Assert.Contains("namesSet.Contains(person) && !banned.Contains(person)", fix.NewLines[^1]);
+    }
+
+    /// <summary>A set made from a list, the keys of a dictionary, and a class whose method is called Find are none of them looked through from the start.</summary>
+    [Fact]
+    public async Task ACSharpSetMadeFromAListAndAClassWithAFindAreLeftAlone()
+    {
+        var path = await WriteAsync("Looking.cs", """
+            using System;
+            using System.Collections.Generic;
+            using System.Linq;
+
+            public static class Found
+            {
+                public static int Find(string name) => name.Length;
+            }
+
+            public static class Looking
+            {
+                public static int CountKnown(IReadOnlySet<string> known, string[] people)
+                {
+                    var longNames = people.Where(person => person.Length > 2).ToHashSet(StringComparer.Ordinal);
+                    var ages = people.Distinct().ToDictionary(person => person, person => person.Length);
+                    var found = 0;
+                    foreach (var person in people)
+                    {
+                        if (known.Contains(person)) found++;
+                        if (longNames.Contains(person)) found++;
+                        if (ages.Keys.Contains(person)) found++;
+                        if (Found.Find(person) > 2) found++;
+                    }
+
+                    return found;
+                }
+            }
+            """);
+
+        Assert.Empty(PerformanceChecks.Run(await CSharpFrontend.ReadAsync([path]), new SourceText()));
     }
 
     [Fact]

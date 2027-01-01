@@ -101,6 +101,23 @@ public class ListFrontCheckTests : IDisposable
             finding.Message);
     }
 
+    /// <summary>del queue[0] moves every other item just as queue.pop(0) does, and is shown as the program writes it.</summary>
+    [Fact]
+    public async Task DeletingTheFirstItemIsReportedAsItIsWritten()
+    {
+        if (await PythonAsync("""
+            def serve(items):
+                queue = list(items)
+                while queue:
+                    print(queue[0])
+                    del queue[0]
+            """) is not { } found) return;
+
+        var finding = Assert.Single(found);
+        Assert.Equal(5, finding.Span.Line);
+        Assert.StartsWith("`del queue[0]` takes the first item out of `queue`, a list, and every item after it moves one place", finding.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>A loop with a written number of passes inside one that grows: the growing loop is the one reported.</summary>
     [Fact]
     public async Task TheLoopReportedIsTheOneWhosePassesGrow()
@@ -132,6 +149,8 @@ public class ListFrontCheckTests : IDisposable
     [InlineData("a parameter nothing describes", "def f(queue):\n    while queue:\n        queue.pop(0)\n")]
     [InlineData("the loop walks the same list", "def f(items):\n    names = list(items)\n    for name in names:\n        names.pop(0)\n")]
     [InlineData("the last item, which moves nothing", "def f(items):\n    stack = list(items)\n    while stack:\n        stack.pop()\n")]
+    [InlineData("the loop is over once it has taken one", "def f(rows, items):\n    queue = list(items)\n    for row in rows:\n        if row > 3:\n            first = queue.pop(0)\n            print(first)\n            break\n    return queue\n")]
+    [InlineData("each pass makes the list it takes from", "def f(rows):\n    for row in rows:\n        parts = row.split(\",\")\n        print(parts.pop(0), parts)\n")]
     public async Task WhatTheCodeDoesNotShowIsLeftAlone(string shape, string code)
     {
         if (await PythonAsync(code) is not { } found) return;

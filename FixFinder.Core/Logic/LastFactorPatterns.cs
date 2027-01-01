@@ -46,6 +46,8 @@ public static partial class LastFactorPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, new(@"^\s*return\s+(?<empty>@\(\s*\))\s*$"), (_, number, _) => $"@({number})", IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, new(@"^\s*return\s+(?<empty>(?:<\w+>)?\[\s*\])\s*;\s*$"), (_, number, _) => $"[{number}]"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"^\s*(?:return\s+)?(?<empty>List\(\s*\)|Nil)\s*$"), (_, number, _) => $"List({number})"),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"^\s*return\s+(?<empty>(?:emptyList|listOf|mutableListOf)\s*(?:<\w*>)?\s*\(\s*\))\s*;?\s*$"),
+            (empty, number, _) => empty.StartsWith("mutable", StringComparison.Ordinal) ? $"mutableListOf({number})" : $"listOf({number})"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, new(@"^\s*\w+\s*=\s*(?<empty>\[\s*integer\s*::\s*\])\s*$", RegexOptions.IgnoreCase), (_, number, _) => $"[{number}]", IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, new(@"^\s*\|\s*None\s*->\s*(?<empty>\[\s*\])\s*$"), (_, number, _) => $"[ {number} ]", Arms: true),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, new(@"^\s*\|\s*None\s*->\s*(?<empty>\[\s*\])\s*$"), (_, number, _) => $"[ {number} ]", Arms: true),
@@ -150,7 +152,7 @@ public static partial class LastFactorPatterns
     {
         for (var above = line; above >= 0; above--)
         {
-            var heading = Regex.Match(masked[above], @"\b(?:def|function|fn|func|sub)\s+(?<name>[A-Za-z_][\w-]*)|^\s*(?:(?:public|private|protected|static|recursive)\s+)*(?:[\w<>\[\]:]+\s+)?(?:function\s+)?(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*(?:->\s*[^{]+|result\s*\(\w+\)|:\s*[\w<>\[\]]+\s*=?)?\s*\{?\s*$", RegexOptions.IgnoreCase);
+            var heading = Regex.Match(masked[above], @"\b(?:def|function|fn|func|sub)\s+(?<name>[A-Za-z_][\w-]*)|\bfun\s+(?<name>[A-Za-z_]\w*)(?=\s*\()|^\s*(?:(?:public|private|protected|static|recursive)\s+)*(?:[\w<>\[\]:]+\s+)?(?:function\s+)?(?<name>[A-Za-z_]\w*)\s*\([^)]*\)\s*(?:->\s*[^{]+|result\s*\(\w+\)|:\s*[\w<>\[\]]+\s*=?)?\s*\{?\s*$", RegexOptions.IgnoreCase);
             if (heading.Success && !Regex.IsMatch(heading.Groups["name"].Value, @"^(?:if|for|while|switch|return|catch)$")) return heading.Groups["name"].Value;
         }
 

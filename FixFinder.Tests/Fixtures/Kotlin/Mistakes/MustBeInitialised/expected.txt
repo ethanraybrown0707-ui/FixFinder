@@ -1,0 +1,3 @@
+line 2: property must be initialized or be abstract.
+  explained as: What a class holds has to start with a value.
+  no change

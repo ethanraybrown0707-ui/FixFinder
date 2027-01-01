@@ -41,7 +41,7 @@ public static class NamedLimits
     {
         (SourceLanguage.C or SourceLanguage.Cpp, Name { Identifier: var name }) => OfCNotSaid.Contains(name),
         (SourceLanguage.Cpp, Call) => OfATypeAsked(expression) is not null,
-        (SourceLanguage.Java, Member { Target: Name { Identifier: "Double" or "Float" }, MemberName: "MAX_VALUE" or "MIN_VALUE" or "POSITIVE_INFINITY" or "NEGATIVE_INFINITY" or "NaN" }) => true,
+        (SourceLanguage.Java or SourceLanguage.Kotlin, Member { Target: Name { Identifier: "Double" or "Float" }, MemberName: "MAX_VALUE" or "MIN_VALUE" or "POSITIVE_INFINITY" or "NEGATIVE_INFINITY" or "NaN" }) => true,
         (SourceLanguage.CSharp, Member
         {
             Target: Name { Identifier: "double" or "float" or "decimal" or "Double" or "Single" or "Decimal" or "uint" or "ulong" or "nint" or "nuint" or "UInt32" or "UInt64" },
@@ -75,6 +75,18 @@ public static class NamedLimits
         {
             ("Integer", "MAX_VALUE") => int.MaxValue,
             ("Integer", "MIN_VALUE") => int.MinValue,
+            ("Long", "MAX_VALUE") => long.MaxValue,
+            ("Long", "MIN_VALUE") => long.MinValue,
+            ("Short", "MAX_VALUE") => short.MaxValue,
+            ("Short", "MIN_VALUE") => short.MinValue,
+            ("Byte", "MAX_VALUE") => sbyte.MaxValue,
+            ("Byte", "MIN_VALUE") => sbyte.MinValue,
+            _ => null,
+        },
+        (SourceLanguage.Kotlin, Member { Target: Name { Identifier: var type }, MemberName: var limit }) => (type, limit) switch
+        {
+            ("Int", "MAX_VALUE") => int.MaxValue,
+            ("Int", "MIN_VALUE") => int.MinValue,
             ("Long", "MAX_VALUE") => long.MaxValue,
             ("Long", "MIN_VALUE") => long.MinValue,
             ("Short", "MAX_VALUE") => short.MaxValue,

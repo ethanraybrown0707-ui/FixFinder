@@ -1,0 +1,18 @@
+ColonReturn\ColonReturn.kt:1:1: error: function 'twice' must have a body.
+fun twice(n: Int) -> Int {
+^^^^^^^^^^^^^^^^^
+ColonReturn\ColonReturn.kt:1:19: error: syntax error: Expecting a top level declaration.
+fun twice(n: Int) -> Int {
+                  ^^
+ColonReturn\ColonReturn.kt:1:22: error: syntax error: Expecting a top level declaration.
+fun twice(n: Int) -> Int {
+                     ^^^
+ColonReturn\ColonReturn.kt:1:26: error: syntax error: Expecting a top level declaration.
+fun twice(n: Int) -> Int {
+                         ^
+ColonReturn\ColonReturn.kt:1:26: error: function declaration must have a name.
+fun twice(n: Int) -> Int {
+                         ^
+ColonReturn\ColonReturn.kt:2:12: error: unresolved reference 'n'.
+    return n * 2
+           ^

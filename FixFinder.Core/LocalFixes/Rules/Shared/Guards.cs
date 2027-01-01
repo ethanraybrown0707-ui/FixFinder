@@ -163,9 +163,9 @@ internal static partial class Guards
         var (start, end, _, divisor) = division;
         var expression = line[start..end];
 
-        // Scala has no ?: - its if is an expression of its own, with a value either way.
+        // Scala and Kotlin have no ?: - their if is an expression of its own, with a value either way.
         var guarded = python ? $"({expression} if {divisor} else 0)"
-            : syntax == Syntax.Scala ? $"(if ({divisor} == 0) 0 else {expression})"
+            : syntax is Syntax.Scala or Syntax.Kotlin ? $"(if ({divisor} == 0) 0 else {expression})"
             : $"({divisor} == 0 ? 0 : {expression})";
 
         return line[..start] + guarded + line[end..];

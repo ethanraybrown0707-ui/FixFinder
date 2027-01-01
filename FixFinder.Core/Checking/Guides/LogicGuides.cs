@@ -540,6 +540,8 @@ internal static class LogicGuides
         .. BracePatternGuides.All,
         .. ManagedPatternGuides.All,
         .. ScalaPatternGuides.All,
+        .. KotlinPatternGuides.All,
+        .. EveryLanguagePatternGuides.Kotlin,
         .. OCamlPatternGuides.All,
         .. GoPatternGuides.All,
         .. RustPatternGuides.All,

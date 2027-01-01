@@ -35,6 +35,7 @@ internal static partial class CountOutOfStep
     {
         "pop", "popleft", "pop_back", "pop_front", "remove", "discard", "erase", "shift", "poll", "pollFirst", "pollLast", "removeFirst",
         "removeLast", "dequeue", "Remove", "RemoveAt", "Pop", "Dequeue", "RemoveFirst", "RemoveLast",
+        "removeAt", "removeFirstOrNull", "removeLastOrNull",
     };
 
     private enum Kind { Added, TakenOut, CountedUp, CountedDown, GivenAnotherValue }

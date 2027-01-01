@@ -7,7 +7,7 @@ namespace FixFinder.Core.Logic;
 /// <summary>
 /// What compareTo gives back, compared with 1 or -1. compareTo gives back a negative number, zero or a positive one - not
 /// only -1 and 1: run with javac and Scala 3.8.4, "apple".compareTo("cherry") was -2, so == -1 was false, with nothing said
-/// by javac -Xlint:all or Scala CLI. The change asks only for the sign: &lt; 0 for before, &gt; 0 for after.
+/// by javac -Xlint:all or Scala CLI, and Kotlin 2.5.0 gave the same false with no warning. The change asks only for the sign: &lt; 0 for before, &gt; 0 for after.
 /// </summary>
 public static partial class CompareToPatterns
 {
@@ -15,6 +15,7 @@ public static partial class CompareToPatterns
     [
         new CodePattern("logic-java-compare-to-one", CodePattern.Files(".java"), Syntax.CLike, CompareToOne, Severity.Error, Confidence.Certain),
         new CodePattern("logic-scala-compare-to-one", CodePattern.Files(".scala", ".sc"), Syntax.Scala, CompareToOne, Severity.Error, Confidence.Certain),
+        new CodePattern("logic-kotlin-compare-to-one", CodePattern.Files(".kt"), Syntax.Kotlin, CompareToOne, Severity.Error, Confidence.Certain),
     ];
 
     /// <summary><c>a.compareTo(b) == -1</c> - or compareToIgnoreCase - compared with 1 or -1 by == or !=.</summary>

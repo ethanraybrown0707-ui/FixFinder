@@ -1,0 +1,4 @@
+line 2: syntax error: Expecting ')'.
+  explained as: A ( was opened and not closed before the line went on to something else.
+  kotlin-unclosed-bracket changes line 2 to:
+    |     println("hello")

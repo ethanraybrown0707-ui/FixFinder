@@ -1,0 +1,3 @@
+MissingOverride.kt:6:9: error: 'area' hides member of supertype 'Shape' and needs an 'override' modifier.
+    fun area(): Double {
+        ^^^^

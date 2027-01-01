@@ -1,0 +1,3 @@
+line 1: const 'val' has type 'List<Int>'. Only primitive types and 'String' are allowed.
+  explained as: const val is worked out as the program is built, so it can only hold a number, true or false, a character or text.
+  no change

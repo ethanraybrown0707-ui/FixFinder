@@ -180,6 +180,9 @@ public sealed record SymText(LinearTerm Length, string? Known = null, int? Typed
 {
     /// <summary>What a Bash function or script was given this text as: $1.</summary>
     public string? GivenAs { get; init; }
+
+    /// <summary>The length of the typed text this is without the spaces around it: read as a number, both are the same one.</summary>
+    public LinearTerm? TrimmedFrom { get; init; }
 }
 
 public sealed record SymSequence(CollectionKind Kind, LinearTerm Length, IReadOnlyList<SymbolicValue>? Items = null) : SymbolicValue;

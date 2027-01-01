@@ -1,0 +1,3 @@
+WhileAssign\WhileAssign.kt:3:13: error: only expressions are allowed in this context.
+    while ((line = readlnOrNull()) != null) println(line)
+            ^^^^^^^^^^^^^^^^^^^^^

@@ -1,0 +1,12 @@
+ParamJava\ParamJava.kt:1:11: error: an explicit type is required on a value parameter.
+fun twice(int n): Int {
+          ^^^
+ParamJava\ParamJava.kt:1:14: error: syntax error: Expecting comma or ')'.
+fun twice(int n): Int {
+             ^
+ParamJava\ParamJava.kt:1:15: error: an explicit type is required on a value parameter.
+fun twice(int n): Int {
+              ^
+ParamJava\ParamJava.kt:4:22: error: no value passed for parameter 'n'.
+fun main() { println(twice(3)) }
+                     ^^^^^

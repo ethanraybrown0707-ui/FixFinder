@@ -1,0 +1,13 @@
+CompareTextInt.kt:3:15: error: none of the following candidates is applicable:
+
+fun compareTo(other: String): Int
+fun <T> Comparable<T>.compareTo(other: T): Int:
+  'operator' modifier is required on 'fun <T> Comparable<T>.compareTo(other: T): Int'.
+
+fun String.compareTo(other: String, ignoreCase: Boolean = ...): Int:
+  'operator' modifier is required on 'fun String.compareTo(other: String, ignoreCase: Boolean = ...): Int'.
+    if (typed > 5) {
+              ^
+CompareTextInt.kt:3:17: error: argument type mismatch: actual type is 'Int', but 'String' was expected.
+    if (typed > 5) {
+                ^

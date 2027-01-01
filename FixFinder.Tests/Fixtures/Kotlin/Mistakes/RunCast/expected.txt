@@ -1,0 +1,3 @@
+line 3: java.lang.ClassCastException: class java.lang.String cannot be cast to class java.lang.Integer (java.lang.String and java.lang.Integer are in module java.base of loader 'bootstrap')
+  explained as: as says that a value is of a type, and it was not.
+  no change

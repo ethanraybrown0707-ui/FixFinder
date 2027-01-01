@@ -1,0 +1,81 @@
+PrintNull\PrintNull.kt:3:13: error: none of the following candidates is applicable:
+
+fun <T : Comparable<T>> maxOf(a: T, b: T): T:
+  Argument type mismatch: actual type is 'Int', but 'String' was expected.
+
+fun maxOf(a: Byte, b: Byte): Byte:
+  Argument type mismatch: actual type is 'String', but 'Byte' was expected.
+
+fun maxOf(a: Short, b: Short): Short:
+  Argument type mismatch: actual type is 'String', but 'Short' was expected.
+
+fun maxOf(a: Int, b: Int): Int:
+  Argument type mismatch: actual type is 'String', but 'Int' was expected.
+
+fun maxOf(a: Long, b: Long): Long:
+  Argument type mismatch: actual type is 'String', but 'Long' was expected.
+
+fun maxOf(a: Float, b: Float): Float:
+  Argument type mismatch: actual type is 'String', but 'Float' was expected.
+  Argument type mismatch: actual type is 'Int', but 'Float' was expected.
+
+fun maxOf(a: Double, b: Double): Double:
+  Argument type mismatch: actual type is 'String', but 'Double' was expected.
+  Argument type mismatch: actual type is 'Int', but 'Double' was expected.
+
+fun <T : Comparable<T>> maxOf(a: T, vararg other: T): T:
+  Argument type mismatch: actual type is 'Int', but 'String' was expected.
+
+fun maxOf(a: Byte, vararg other: Byte): Byte:
+  Argument type mismatch: actual type is 'String', but 'Byte' was expected.
+
+fun maxOf(a: Short, vararg other: Short): Short:
+  Argument type mismatch: actual type is 'String', but 'Short' was expected.
+
+fun maxOf(a: Int, vararg other: Int): Int:
+  Argument type mismatch: actual type is 'String', but 'Int' was expected.
+
+fun maxOf(a: Long, vararg other: Long): Long:
+  Argument type mismatch: actual type is 'String', but 'Long' was expected.
+
+fun maxOf(a: Float, vararg other: Float): Float:
+  Argument type mismatch: actual type is 'String', but 'Float' was expected.
+  Argument type mismatch: actual type is 'Int', but 'Float' was expected.
+
+fun maxOf(a: Double, vararg other: Double): Double:
+  Argument type mismatch: actual type is 'String', but 'Double' was expected.
+  Argument type mismatch: actual type is 'Int', but 'Double' was expected.
+
+fun maxOf(a: UInt, b: UInt): UInt:
+  Argument type mismatch: actual type is 'String', but 'UInt' was expected.
+  Argument type mismatch: actual type is 'Int', but 'UInt' was expected.
+
+fun maxOf(a: ULong, b: ULong): ULong:
+  Argument type mismatch: actual type is 'String', but 'ULong' was expected.
+  Argument type mismatch: actual type is 'Int', but 'ULong' was expected.
+
+fun maxOf(a: UByte, b: UByte): UByte:
+  Argument type mismatch: actual type is 'String', but 'UByte' was expected.
+  Argument type mismatch: actual type is 'Int', but 'UByte' was expected.
+
+fun maxOf(a: UShort, b: UShort): UShort:
+  Argument type mismatch: actual type is 'String', but 'UShort' was expected.
+  Argument type mismatch: actual type is 'Int', but 'UShort' was expected.
+
+fun maxOf(a: UInt, vararg other: UInt): UInt:
+  Argument type mismatch: actual type is 'String', but 'UInt' was expected.
+  Argument type mismatch: actual type is 'Int', but 'UInt' was expected.
+
+fun maxOf(a: ULong, vararg other: ULong): ULong:
+  Argument type mismatch: actual type is 'String', but 'ULong' was expected.
+  Argument type mismatch: actual type is 'Int', but 'ULong' was expected.
+
+fun maxOf(a: UByte, vararg other: UByte): UByte:
+  Argument type mismatch: actual type is 'String', but 'UByte' was expected.
+  Argument type mismatch: actual type is 'Int', but 'UByte' was expected.
+
+fun maxOf(a: UShort, vararg other: UShort): UShort:
+  Argument type mismatch: actual type is 'String', but 'UShort' was expected.
+  Argument type mismatch: actual type is 'Int', but 'UShort' was expected.
+    val a = maxOf("a", 3)
+            ^^^^^

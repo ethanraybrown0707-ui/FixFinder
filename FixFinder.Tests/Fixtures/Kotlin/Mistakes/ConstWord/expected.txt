@@ -1,0 +1,4 @@
+line 2: modifier 'const' is not applicable to 'local variable'.
+  explained as: const is for a value fixed when the program is built, outside every function.
+  kotlin-const-inside changes line 2 to:
+    |     val rate = 3

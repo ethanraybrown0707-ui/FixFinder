@@ -1,0 +1,3 @@
+TypeMismatchDoubleInt.kt:2:20: error: initializer type mismatch: expected 'Int', actual 'Double'.
+    val count: Int = 5.5
+                   ^

@@ -59,6 +59,7 @@ public static class LogicPatterns
         .. CLikeReviewPatterns.All,
         .. ManagedReviewPatterns.All,
         .. ScalaLogicPatterns.All,
+        .. KotlinLogicPatterns.All,
         .. OCamlLogicPatterns.All,
         .. GoLogicPatterns.All,
         .. DecimalAndSearchPatterns.All,

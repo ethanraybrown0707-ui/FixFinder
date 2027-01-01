@@ -1,0 +1,3 @@
+TooManyArguments.kt:6:24: error: too many arguments for 'fun area(width: Int, height: Int): Int'.
+    println(area(4, 5, 6))
+                       ^

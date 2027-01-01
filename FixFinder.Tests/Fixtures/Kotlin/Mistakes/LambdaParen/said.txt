@@ -1,0 +1,18 @@
+LambdaParen\LambdaParen.kt:3:19: error: cannot infer type for type parameter 'R'. Specify it explicitly.
+    println(marks.map(m -> m * 2))
+                  ^^^
+LambdaParen\LambdaParen.kt:3:23: error: unresolved reference 'm'.
+    println(marks.map(m -> m * 2))
+                      ^
+LambdaParen\LambdaParen.kt:3:24: error: syntax error: Expecting ')'.
+    println(marks.map(m -> m * 2))
+                       ^
+LambdaParen\LambdaParen.kt:3:25: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    println(marks.map(m -> m * 2))
+                        ^^^^^^^^^^
+LambdaParen\LambdaParen.kt:4:26: error: unresolved reference 'it'.
+    println(marks.filter(it > 1))
+                         ^^
+LambdaParen\LambdaParen.kt:4:26: error: argument type mismatch: actual type is 'Boolean', but '(Int) -> Boolean' was expected.
+    println(marks.filter(it > 1))
+                         ^^^^^^

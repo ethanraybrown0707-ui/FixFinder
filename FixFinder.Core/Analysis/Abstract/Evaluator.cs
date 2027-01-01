@@ -17,11 +17,12 @@ public sealed partial class Evaluator(SourceLanguage language)
     private static readonly HashSet<string> Growing = new(StringComparer.Ordinal)
     {
         "append", "insert", "appendleft", "add", "addFirst", "addLast", "push", "unshift", "offer", "Add", "Insert", "Push", "Enqueue", "AddFirst", "AddLast",
+        "push_back", "push_front", "emplace_back", "emplace_front",
     };
 
     private static readonly HashSet<string> CertainlyShrinking = new(StringComparer.Ordinal)
     {
-        "pop", "popleft", "shift", "RemoveAt", "removeFirst", "removeLast", "Pop", "Dequeue", "RemoveFirst", "RemoveLast",
+        "pop", "popleft", "shift", "RemoveAt", "removeFirst", "removeLast", "Pop", "Dequeue", "RemoveFirst", "RemoveLast", "pop_back", "pop_front",
     };
 
     private static readonly HashSet<string> MaybeShrinking = new(StringComparer.Ordinal) { "remove", "discard", "Remove", "poll", "splice" };
@@ -56,6 +57,15 @@ public sealed partial class Evaluator(SourceLanguage language)
     /// call; null when no call is known to.
     /// </summary>
     public Func<Call, int, bool>? LeavesArgumentAlone { get; init; }
+
+    /// <summary>
+    /// Whether the program's own code may take something out of the collection given as a call's argument at a place, so that a test
+    /// before the call - that it is not empty - says nothing of it after; null when no call is known to.
+    /// </summary>
+    public Func<Call, int, bool>? MayTakeSomethingFrom { get; init; }
+
+    /// <summary>The function whose code is worked out, where it is one of the program's.</summary>
+    public IrFunction? Within { get; init; }
 
     /// <summary>Types the program declared for its variables; in Java and C# a variable can only ever hold its declared type.</summary>
     public IReadOnlyDictionary<string, IrType> DeclaredTypes { get; init; } = new Dictionary<string, IrType>();
@@ -111,9 +121,15 @@ public sealed partial class Evaluator(SourceLanguage language)
     private AbstractState StoreOne(AbstractState state, string name, AbstractValue value)
     {
         if (IsVolatile(name)) return state.Without(name);
-        if (Escaping.Contains(name) && value.MayBe(Shared)) value = value with { Length = value.Length.Join(Interval.NonNegative) };
+        if (Escaping.Contains(name) && value.MayBe(Shared) && !KeepsItsSize(name)) value = OfAnySize(value);
         return state.With(name, value);
     }
+
+    /// <summary>Whether a variable holds one of Java's arrays, which have as many places as they were made with whoever is given them.</summary>
+    internal bool KeepsItsSize(string name) => language == SourceLanguage.Java && DeclaredTypes.TryGetValue(name, out var type) && type.Name == "array";
+
+    /// <summary>Whether a variable holds its list itself, and no other name or object does: one given another's is given a copy.</summary>
+    internal bool HoldsCopies => language is SourceLanguage.Cpp or SourceLanguage.Php or SourceLanguage.Bash or SourceLanguage.Rust;
 
     /// <summary>Whether other code can change a variable at any call: one a function written inside this one uses, by any of its names.</summary>
     private bool IsVolatile(string name) => Volatile.Contains(name) || Volatile.Count > 0 && References.Sharing(name).Any(Volatile.Contains);
@@ -131,7 +147,9 @@ public sealed partial class Evaluator(SourceLanguage language)
     private bool IsPython => language == SourceLanguage.Python;
 
     public AbstractValue Evaluate(Expr expression, AbstractState state) =>
-        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : IsPhp ? PhpValue(expression, state) : IsBash ? BashValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
+        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : IsPhp ? PhpValue(expression, state) : IsBash ? BashValue(expression, state) : IsKotlin ? KotlinValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
+
+    private static AbstractValue SizeOf(AbstractValue measured) => AbstractValue.Integer(measured.Length.Meet(Interval.NonNegative)) with { SizeForgotten = measured.SizeForgotten };
 
     private AbstractValue EvaluateAsShared(Expr expression, AbstractState state) => expression switch
     {
@@ -139,7 +157,7 @@ public sealed partial class Evaluator(SourceLanguage language)
         Cast cast => CastValue(cast, state),
         Member field when FieldName(field) is { } named && state.Knows(named) => state[named],
         Member { MemberName: "length" or "Length" or "Count" } measured when Evaluate(measured.Target, state).IsOnly(ValueKind.Sized) =>
-            AbstractValue.Integer(Evaluate(measured.Target, state).Length.Meet(Interval.NonNegative)),
+            SizeOf(Evaluate(measured.Target, state)),
         Name { SaidToBeThere: true } there when state[there.Identifier] is { MayBeNull: true, IsNull: false } value => value.WithoutNull() with { NullnessKnown = false },
         Name or Member or Call when IsALimitOfTheLanguage(expression, state) && NamedLimits.ValueOf(expression, language) is { } limit => Constant(limit),
         Name name => state.Knows(name.Identifier) ? state[name.Identifier]
@@ -293,6 +311,10 @@ public sealed partial class Evaluator(SourceLanguage language)
 
     private Fractions? _fractional;
 
+    internal WholeNumberAnswers WholeByType => _wholeByType ??= new WholeNumberAnswers(language, DeclaredTypes, Within);
+
+    private WholeNumberAnswers? _wholeByType;
+
     private Fractions Fractional => _fractional ??= new Fractions(language, DeclaredTypes);
 
     /// <summary>Two numbers as they are once each is made what the other is, where they are of different types.</summary>
@@ -393,7 +415,8 @@ public sealed partial class Evaluator(SourceLanguage language)
     /// <summary>
     /// Outside Python a whole number that grows past what an int holds wraps round to a negative one - which is exactly
     /// what overflow checks like (offset + length) &lt; 0 look for. A result could wrap when a finite end passes an int's
-    /// limit, or when two values with no limit are combined; a counter with no limit going up by one is not evidence.
+    /// limit, or when a value with no limit is added to one that has none or may be large, as digit is to zone * 10; a
+    /// counter with no limit going up by one is not evidence.
     /// </summary>
     private Interval Wrapped(ValueKind kinds, Interval left, Interval right, Interval result, bool multiplying = false)
     {
@@ -403,11 +426,12 @@ public sealed partial class Evaluator(SourceLanguage language)
         var passesALimit = PastAnInt(result.Low) || PastAnInt(result.High);
         var bothUnlimited = multiplying
             ? (Unlimited(left) && Grows(right)) || (Unlimited(right) && Grows(left))
-            : double.IsPositiveInfinity(left.High) && double.IsPositiveInfinity(right.High) || double.IsNegativeInfinity(left.Low) && double.IsNegativeInfinity(right.Low);
+            : GoPast(left.High, right.High) || GoPast(-left.Low, -right.Low);
 
         return passesALimit || bothUnlimited ? Interval.Top : result;
 
         static bool PastAnInt(double end) => !double.IsInfinity(end) && end is < int.MinValue or > int.MaxValue;
+        static bool GoPast(double one, double other) => double.IsPositiveInfinity(one) && other > MostOfAStep || double.IsPositiveInfinity(other) && one > MostOfAStep;
         static bool Unlimited(Interval range) => double.IsInfinity(range.Low) || double.IsInfinity(range.High);
         static bool Grows(Interval factor) => !(factor.IsExact && Math.Abs(factor.Low) <= 1);
     }
@@ -553,7 +577,8 @@ public sealed partial class Evaluator(SourceLanguage language)
 
             if (!IsPython && receiver.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary))
             {
-                if (method is "size" or "Count") return AbstractValue.Integer(receiver.Length.Meet(Interval.NonNegative));
+                if (method == "size" || method == "Count" && call.Arguments.Count == 0) return SizeOf(receiver);
+                if (method == "Count") return AbstractValue.Integer(new Interval(0, receiver.Length.High));
                 if (method is "isEmpty" or "contains" or "containsKey" or "Contains" or "ContainsKey" or "Any") return AbstractValue.Boolean;
                 if (method is "indexOf" or "IndexOf") return AbstractValue.Integer(new Interval(-1, double.PositiveInfinity));
             }
@@ -667,7 +692,7 @@ public sealed partial class Evaluator(SourceLanguage language)
         switch (function)
         {
             case "len":
-                return AbstractValue.Integer(first.MayBe(ValueKind.Sized) ? first.Length.Meet(Interval.NonNegative) : Interval.NonNegative);
+                return first.MayBe(ValueKind.Sized) ? SizeOf(first) : AbstractValue.Integer(Interval.NonNegative);
             case "int":
                 return AbstractValue.Integer(first.IsNumber ? first.Number.Truncate() : Interval.Top);
             case "float":
@@ -736,7 +761,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     {
         if (IsPhp) return PhpFromType(type);
 
-        var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : type.Name switch
+        var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : IsKotlin && KotlinCollection(type.Name) is { } held ? held : type.Name switch
         {
             "byte" when language is SourceLanguage.PowerShell or SourceLanguage.Rust => AbstractValue.Integer(new Interval(0, 255)),
             "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp => AbstractValue.Integer(new Interval(Interval.ZeroOfItsType, 255)),
@@ -760,7 +785,9 @@ public sealed partial class Evaluator(SourceLanguage language)
             _ => AbstractValue.Unknown,
         };
 
-        if (IsPython || !IsPrimitive(type.Name)) value = value with { NullnessKnown = false };
+        // Kotlin's String is never null, as its String? can be, and so with every type but one that is only a name for another.
+        if (IsKotlin && type.SaidToBeThere) value = value.WithoutNull() with { NullnessKnown = true };
+        else if (IsPython || !IsPrimitive(type.Name)) value = value with { NullnessKnown = false };
         return type.Nullable ? value.Join(AbstractValue.NullOf(type.NothingIs)) : value;
     }
 
@@ -776,7 +803,9 @@ public sealed partial class Evaluator(SourceLanguage language)
 
         var truncates = language is SourceLanguage.C or SourceLanguage.Cpp && value.IsOnly(ValueKind.Real) && FromType(declared).IsOnly(ValueKind.Integer);
         if (truncates) value = AbstractValue.Integer(value.Number.Truncate());
-        return value.IsOnly(ValueKind.Integer) && FromType(declared).IsOnly(ValueKind.Integer) ? AbstractValue.Integer(KeptIn(declared, value.Number)) : value;
+        return value.IsOnly(ValueKind.Integer) && FromType(declared).IsOnly(ValueKind.Integer)
+            ? AbstractValue.Integer(KeptIn(declared, value.Number)) with { NullnessKnown = value.NullnessKnown || IsPrimitive(declared.Name) }
+            : value;
     }
 
     /// <summary>Java and C# value types, which can never hold null.</summary>
@@ -796,6 +825,7 @@ public sealed partial class Evaluator(SourceLanguage language)
                 state = PastDividing(state, assign.Value);
                 var called = ForgetOthersAfterCalls(AfterCalls(state, assign.Value), assign.Value);
                 var written = AssignTo(called, assign.Target, assigned, assign.Value);
+                if (assign is { Target: Name key, Value: NextItem next } && MapOfTheKeys(next, called) is { } walked) written = written.WithKey(IrText.Of(walked), IrText.Of(key));
                 return ChangesOthers(assign.Target) ? Forget(written, Addresses.ChangedByWriteTo(assign.Target)) : written;
 
             case EvaluateInstruction { Value: Name or Member }:
@@ -841,6 +871,16 @@ public sealed partial class Evaluator(SourceLanguage language)
 
         return state;
     }
+
+    /// <summary>
+    /// The map whose keys a loop goes through: names, for names.keySet() and names.Keys, and for names itself in Python. Null for a loop over
+    /// anything else.
+    /// </summary>
+    private Expr? MapOfTheKeys(NextItem next, AbstractState state) =>
+        next.KeysOf ?? (IsPython && next.Items is Name map && state[map.Identifier].IsOnly(ValueKind.Dictionary) ? map : null);
+
+    /// <summary>The most one number is taken to go up by when it is a step: more than that, added to a number with no limit, may go past what an int holds.</summary>
+    private const int MostOfAStep = short.MaxValue;
 
     /// <summary>Whether giving one variable another's value makes a second one: a C++ string, vector or map is copied, and each changes by itself.</summary>
     private bool IsCopiedByGiving(AbstractValue value) => language == SourceLanguage.Cpp && value.IsOnly(ValueKind.Text | ValueKind.Sized);
@@ -891,6 +931,18 @@ public sealed partial class Evaluator(SourceLanguage language)
 
             case Member field when FieldName(field) is { } named:
                 return Rebind(state, named, value);
+
+            // prices[:] = more leaves as many items as more holds; prices[1:] = more leaves those before it too.
+            case Slice { Target: Name { Identifier: var cut } } part when IsPython && state[cut].MayBe(ValueKind.Sized):
+                return Store(state, cut, part is { Lower: null, Upper: null, Step: null } && value.IsOnly(ValueKind.Sized)
+                    ? state[cut] with { Length = value.Length, SizeForgotten = value.SizeForgotten }
+                    : OfAnySize(state[cut]));
+
+            // names.length = 1 leaves the first of a JavaScript array, and names.length = 0 none of it.
+            case Member { Target: Name { Identifier: var cut }, MemberName: "length" } when language == SourceLanguage.JavaScript && state[cut].MayBe(ValueKind.Sized):
+                return Store(state, cut, value.IsOnly(ValueKind.Integer) && value.Number.Meet(Interval.NonNegative) is { IsEmpty: false } left
+                    ? state[cut] with { Length = left, SizeForgotten = value.SizeForgotten }
+                    : OfAnySize(state[cut]));
 
             case ElementAccess place when IsPhp:
                 return PhpItemGiven(state, place);
@@ -943,6 +995,24 @@ public sealed partial class Evaluator(SourceLanguage language)
         return state;
     }
 
+    /// <summary>The same reading of the code, with these variables followed though code written inside the function can change them: only how much they hold is not.</summary>
+    public Evaluator FollowingToo(IReadOnlySet<string> changedByOthers) => new(language)
+    {
+        Volatile = Volatile.Except(changedByOthers).ToHashSet(StringComparer.Ordinal),
+        Escaping = Escaping.Concat(changedByOthers).ToHashSet(StringComparer.Ordinal),
+        Addresses = Addresses,
+        Locals = Locals,
+        CallReturns = CallReturns,
+        LeavesArgumentAlone = LeavesArgumentAlone,
+        MayTakeSomethingFrom = MayTakeSomethingFrom,
+        DeclaredTypes = DeclaredTypes,
+        Within = Within,
+        OwnTypes = OwnTypes,
+        EnumCases = EnumCases,
+        References = References,
+        Constants = Constants,
+    };
+
     /// <summary>The control-flow graph's own temporaries - ~items0, ~result2 - which the program never names.</summary>
     private static bool IsHidden(string name) => MadeNames.IsMade(name);
 
@@ -973,7 +1043,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     /// written on its own, and the setdefault in <c>groups.setdefault(key, []).append(item)</c>. A call only one way
     /// through a ?: or past an &amp;&amp; makes may not run, so what it changes is joined with what held without it.
     /// </summary>
-    private AbstractState AfterCalls(AbstractState state, Expr expression)
+    internal AbstractState AfterCalls(AbstractState state, Expr expression)
     {
         switch (expression)
         {
@@ -1005,9 +1075,9 @@ public sealed partial class Evaluator(SourceLanguage language)
     }
 
     private AbstractState AnyNumberOfTimes(AbstractState state, Call call) =>
-        call.Callee is Member { Target: Name { Identifier: var owner }, MemberName: var method } && !LeavesLength.Contains(method) &&
+        call.Callee is Member { Target: Name { Identifier: var owner }, MemberName: var method } && !LeavesTheLength(method) &&
         state[owner] is var collection && collection.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary)
-            ? Store(state, owner, collection with { Length = Interval.NonNegative })
+            ? Store(state, owner, OfAnySize(collection))
             : state;
 
     /// <summary>Methods of a collection that leave it with as many items as it had.</summary>
@@ -1016,6 +1086,26 @@ public sealed partial class Evaluator(SourceLanguage language)
         "sort", "reverse", "copy", "index", "count", "get", "keys", "values", "items", "size", "isEmpty", "contains", "containsKey", "indexOf",
         "Contains", "ContainsKey", "IndexOf", "Sort", "Reverse",
     };
+
+    private bool LeavesTheLength(string method) => LeavesLength.Contains(method) || CollectionCalls.OnlyReads(language, method);
+
+    /// <summary>A collection given to code that is not followed, which may have put things in it or taken them out.</summary>
+    private static AbstractValue OfAnySize(AbstractValue collection) =>
+        collection with { Length = Interval.NonNegative, SizeForgotten = collection.SizeForgotten || collection.Length.Low >= 1 };
+
+    /// <summary>Whether what may be a list is known to have so many items, or fewer, because the code has asked how many.</summary>
+    private static bool IsMeasured(AbstractValue value) =>
+        value.MayBe(ValueKind.List | ValueKind.Set | ValueKind.Dictionary) && (value.SizeForgotten || value.Length != Interval.NonNegative && !value.Length.IsTop);
+
+    private static bool IsACollection(AbstractState state, Name name) => state[name.Identifier].IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary);
+
+    private AbstractState WithNothingIn(AbstractState state, Name collection) =>
+        state[collection.Identifier].Length.Contains(0) ? Store(state, collection.Identifier, state[collection.Identifier].WithLength(Interval.Exactly(0)) with { SizeForgotten = false }) : AbstractState.Unreachable;
+
+    private AbstractState WithSomethingIn(AbstractState state, Name collection) =>
+        state[collection.Identifier] is var held && IsACollection(state, collection) && held.Length.Meet(AtLeastOne) is { IsEmpty: false }
+            ? Store(state, collection.Identifier, held.WithLength(AtLeastOne) with { SizeForgotten = false })
+            : state;
 
     /// <summary>A call can change what it is called on, and anything mutable handed to an unknown function.</summary>
     private AbstractState AfterCall(AbstractState state, Call call)
@@ -1035,7 +1125,7 @@ public sealed partial class Evaluator(SourceLanguage language)
             if (argument.Value is Name handed && !LeftAlone(call, position)) state = state.WithoutKeysOf(IrText.Of(handed));
 
         if (call.Callee is Member { Target: Name owner, MemberName: var method } && state[owner.Identifier] is var collection &&
-            collection.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary))
+            (collection.IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary) || IsPython && IsMeasured(collection)))
         {
             var length = collection.Length;
             var changed = method switch
@@ -1052,14 +1142,20 @@ public sealed partial class Evaluator(SourceLanguage language)
                 "clear" => Interval.Exactly(0),
                 "Clear" when IsPowerShell => Interval.Exactly(0),
                 "extend" or "update" => new Interval(length.Low, double.PositiveInfinity),
-                _ when LeavesLength.Contains(method) => length,
+                _ when LeavesTheLength(method) => length,
 
                 // The key may be there already, and then nothing is put in.
                 "setdefault" => new Interval(Math.Max(1, length.Low), length.High + 1),
-                _ => Interval.NonNegative,
+                "__delitem__" => CollectionCalls.LeftAfterDeletingPart(call, length),
+                _ => (Interval?)null,
             };
-            state = Store(state, owner.Identifier, collection with { Length = changed });
+            state = Store(state, owner.Identifier, changed is { } size ? collection with { Length = size } : OfAnySize(collection));
         }
+
+        // What is only known to have a length may be a list, which its methods change, or a text, which they do not.
+        else if (call.Callee is Member { Target: Name { Identifier: var measured }, MemberName: var does } && state[measured] is var sized &&
+                 IsMeasured(sized) && !KeepsItsSize(measured) && !LeavesTheLength(does) && !ArgumentsLeftAlone.LookingMethods.Contains(does))
+            state = Store(state, measured, OfAnySize(sized));
 
         // C++ changes a string where it is: after name.push_back(letter) its length is another one.
         if (language == SourceLanguage.Cpp && call.Callee is Member { Target: Name { Identifier: var text }, MemberName: var asked } &&
@@ -1068,12 +1164,15 @@ public sealed partial class Evaluator(SourceLanguage language)
 
         foreach (var (argument, position) in call.Arguments.Select((argument, position) => (argument, position)))
         {
-            if (argument.Value is Name passed && state[passed.Identifier].IsOnly(ValueKind.List | ValueKind.Set | ValueKind.Dictionary) &&
-                state[passed.Identifier].MayBe(Shared) &&
+            if (argument.Value is Name passed && (IsACollection(state, passed) || IsMeasured(state[passed.Identifier])) && state[passed.Identifier].MayBe(Shared) &&
                 !(IsPython && call.Callee is Name { Identifier: var builtin } && Builtins.Contains(builtin)) &&
-                !LeftAlone(call, position))
-                state = Store(state, passed.Identifier, state[passed.Identifier] with { Length = Interval.NonNegative });
+                !LeftAlone(call, position) && !KeepsItsSize(passed.Identifier))
+                state = Store(state, passed.Identifier, MayTakeSomethingFrom?.Invoke(call, position) == true
+                    ? state[passed.Identifier] with { Length = Interval.NonNegative, SizeForgotten = false }
+                    : OfAnySize(state[passed.Identifier]));
         }
+
+        if (CollectionCalls.HasOneOnceBack(language, call) is { } shown) state = WithSomethingIn(state, shown);
 
         return state;
     }
@@ -1170,7 +1269,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     /// <summary>Whether a test calls anything but what only asks after a collection: <c>items.size() &gt; 0</c> changes nothing.</summary>
     private bool MayChangeOthers(Expr condition) => condition switch
     {
-        Call { Callee: Member { Target: var asked, MemberName: var method } } call when LeavesLength.Contains(method) =>
+        Call { Callee: Member { Target: var asked, MemberName: var method } } call when LeavesTheLength(method) =>
             MayChangeOthers(asked) || call.Arguments.Any(argument => MayChangeOthers(argument.Value)),
         Call => CallsOtherCode(condition),
         _ => IrWalk.Children(condition).Any(MayChangeOthers),
@@ -1211,6 +1310,11 @@ public sealed partial class Evaluator(SourceLanguage language)
             // typeof x === "number" says what x is, and with it whether x is something.
             case Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual } typed when TypeOfTest(typed) is var (asked, kind):
                 return OfKind(state, asked, kind, holds == (typed.Operator == BinaryOperator.Equal));
+
+            // marks?.Any() == true is the test itself. What is not true may be null, and what is false is not: only these say which it was.
+            case Binary { Operator: BinaryOperator.Equal or BinaryOperator.NotEqual, Left: Call or Conditional, Right: Literal { Kind: LiteralKind.Boolean, Value: bool wanted } } said
+                when language is SourceLanguage.Java or SourceLanguage.CSharp && (wanted || holds == (said.Operator == BinaryOperator.Equal)):
+                return Assume(state, said.Left, holds == (said.Operator == BinaryOperator.Equal) == wanted);
 
             case Binary comparison when Comparison(comparison.Operator):
                 return Compare(state, comparison, holds);
@@ -1284,6 +1388,17 @@ public sealed partial class Evaluator(SourceLanguage language)
             case Call { Callee: Name { Identifier: "len" }, Arguments: [{ Value: Name sized }] }:
                 var measured = state[sized.Identifier];
                 return Store(state, sized.Identifier, measured.WithLength(holds ? new Interval(1, double.PositiveInfinity) : Interval.Exactly(0)));
+
+            case Call { Callee: Member { Target: Name anyOf, MemberName: "Any" }, Arguments.Count: 0 } when !holds && language == SourceLanguage.CSharp && IsACollection(state, anyOf):
+                return WithNothingIn(state, anyOf);
+
+            case Call asksIfEmpty when CollectionCalls.AskedIfEmpty(language, asksIfEmpty) is { } emptied && IsACollection(state, emptied):
+                return holds ? WithNothingIn(state, emptied)
+                    : state[emptied.Identifier].Length.Meet(AtLeastOne).IsEmpty ? AbstractState.Unreachable
+                    : WithSomethingIn(state, emptied);
+
+            case Call asksForOne when holds && CollectionCalls.HasOneWhere(language, asksForOne) is { } holding:
+                return WithSomethingIn(AfterBeingAsked(state, asksForOne.Arguments), holding);
 
             default:
                 if (Truthy(Evaluate(condition, state), language) is { } known) return known == holds ? state : AbstractState.Unreachable;

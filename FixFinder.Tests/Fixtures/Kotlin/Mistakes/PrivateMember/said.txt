@@ -1,0 +1,3 @@
+PrivateMember.kt:6:23: error: cannot access 'var balance: Int': it is private in 'Account'.
+    println(Account().balance)
+                      ^^^^^^^

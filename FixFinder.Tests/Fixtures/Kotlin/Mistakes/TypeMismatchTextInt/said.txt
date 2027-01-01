@@ -1,0 +1,3 @@
+TypeMismatchTextInt.kt:2:18: error: initializer type mismatch: expected 'Int', actual 'String'.
+    val age: Int = "20"
+                 ^

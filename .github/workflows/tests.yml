@@ -123,6 +123,20 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $unpacked
           Join-Path $unpacked "z3-5.5.0-x64-win\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
+      # Kotlin's tests - each mistake's program built and run, its change tried in a copy, and a project of Kotlin and Java built
+      # together - were written against this version's own messages. JetBrains' own release, checked against the SHA-256 digest
+      # published beside it, is unpacked, and KOTLIN_HOME names it, where Axiom looks first. Without it those tests return early.
+      - name: Install Kotlin 2.5.0 for the tests that build Kotlin
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP "kotlin-compiler-2.5.0.zip"
+          Invoke-WebRequest -Uri "https://github.com/JetBrains/kotlin/releases/download/v2.5.0/kotlin-compiler-2.5.0.zip" -OutFile $archive
+          $digest = (Get-FileHash -Path $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -ne "eed3e0c994d7588d27f74e80c5623a97118006d78ed2c5bb756af97903815a27") { throw "Kotlin's archive has SHA-256 $digest, not the published one" }
+          $unpacked = Join-Path $env:RUNNER_TEMP "kotlin"
+          Expand-Archive -Path $archive -DestinationPath $unpacked
+          "KOTLIN_HOME=$(Join-Path $unpacked 'kotlinc')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       # Erlang's and Elixir's tests - what erlc, erl and elixir really say, the fixes compiled and run, and a missing value
       # followed back in a copy of the program - need Erlang/OTP and Elixir, which no runner image has. Without them, those
       # tests return early. These are the versions the tests' expected texts were measured with, installed by the Erlang
@@ -246,6 +260,13 @@ jobs:
             Write-Host ("{0,-8} {1}" -f 'z3', (& z3 --version))
           } else {
             Write-Host ("{0,-8} {1}" -f 'z3', 'not present')
+          }
+
+          # The Kotlin tests build with the compiler installed for them, whose folder says which version it is.
+          if ($env:KOTLIN_HOME -and (Test-Path (Join-Path $env:KOTLIN_HOME 'build.txt'))) {
+            Write-Host ("{0,-8} {1}" -f 'kotlin', (Get-Content (Join-Path $env:KOTLIN_HOME 'build.txt')))
+          } else {
+            Write-Host ("{0,-8} {1}" -f 'kotlin', 'not present')
           }
 
           # The tests of pytest files run with the pytest installed for them; without it they return early.

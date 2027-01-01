@@ -1,0 +1,8 @@
+Exception in thread "main" java.io.FileNotFoundException: marks.txt (The system cannot find the file specified)
+	at java.base/java.io.FileInputStream.open0(Native Method)
+	at java.base/java.io.FileInputStream.open(FileInputStream.java:213)
+	at java.base/java.io.FileInputStream.<init>(FileInputStream.java:152)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText(FileReadWrite.kt:135)
+	at kotlin.io.FilesKt__FileReadWriteKt.readText$default(FileReadWrite.kt:135)
+	at RunNoFileKt.main(RunNoFile.kt:4)
+	at RunNoFileKt.main(RunNoFile.kt)

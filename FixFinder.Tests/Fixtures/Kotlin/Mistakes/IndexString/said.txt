@@ -1,0 +1,6 @@
+IndexString\IndexString.kt:3:13: error: type inference failed. The value of the type parameter 'K' must be mentioned in input types (argument types, receiver type, or expected type). Try to specify it explicitly.
+    println(ages[0])
+            ^^^^^^^
+IndexString\IndexString.kt:5:19: error: argument type mismatch: actual type is 'String', but 'Int' was expected.
+    println(marks["a"])
+                  ^^^

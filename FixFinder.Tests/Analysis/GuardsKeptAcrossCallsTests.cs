@@ -53,6 +53,10 @@ public class GuardsKeptAcrossCallsTests : IDisposable
     [InlineData("a helper that calls itself",
         "def total(prices, at=0):\n    return 0 if at >= len(prices) else prices[at] + total(prices, at + 1)\n\n\n" +
         "def average(prices):\n    if len(prices) == 0:\n        return 0\n    return total(prices) / len(prices)\n\n\nprint(average([4]))\n")]
+    [InlineData("a helper that keeps the first three",
+        "def keep_three(prices):\n    del prices[3:]\n\n\ndef average(prices):\n    if len(prices) == 0:\n        return 0\n    keep_three(prices)\n    return 10 / len(prices)\n\n\nprint(average([4]))\n")]
+    [InlineData("a helper that stops taking items out while there are still some",
+        "def trim(prices):\n    while len(prices) > 3:\n        prices.pop()\n\n\ndef average(prices):\n    if len(prices) == 0:\n        return 0\n    trim(prices)\n    return 10 / len(prices)\n\n\nprint(average([4]))\n")]
     public async Task AGuardHoldsAcrossAHelperThatOnlyLooks(string shape, string code)
     {
         if (await Analyse(code) is not { } findings) return;
@@ -66,6 +70,10 @@ public class GuardsKeptAcrossCallsTests : IDisposable
         "def drain(prices):\n    prices.clear()\n    return 0\n\n\ndef average(prices):\n    if len(prices) == 0:\n        return 0\n    drain(prices)\n    return 10 / len(prices)\n\n\nprint(average([4]))\n")]
     [InlineData("a helper that keeps the list in another, which is emptied after",
         "def keep(prices, store):\n    store.append(prices)\n    return 0\n\n\ndef average(prices):\n    if len(prices) == 0:\n        return 0\n    saved = []\n    keep(prices, saved)\n    saved[0].clear()\n    return 10 / len(prices)\n\n\nprint(average([4]))\n")]
+    [InlineData("a helper that deletes the first item",
+        "def drop_first(prices):\n    del prices[0]\n\n\ndef average(prices):\n    if len(prices) == 0:\n        return 0\n    drop_first(prices)\n    return 10 / len(prices)\n\n\nprint(average([4]))\n")]
+    [InlineData("a helper that deletes the whole of it by its places",
+        "def drop_all(prices):\n    del prices[0:]\n\n\ndef average(prices):\n    if not prices:\n        return 0\n    drop_all(prices)\n    return 10 / len(prices)\n\n\nprint(average([4]))\n")]
     [InlineData("a helper that hands the list to another that takes an item out",
         "def drop(items):\n    items.pop()\n\n\ndef tidy(prices):\n    drop(prices)\n\n\ndef average(prices):\n    if len(prices) == 0:\n        return 0\n    tidy(prices)\n    return 10 / len(prices)\n\n\nprint(average([4]))\n")]
     [InlineData("a helper that hands the list back, emptied through what it gave back",

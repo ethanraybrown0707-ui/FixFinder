@@ -1,0 +1,3 @@
+line 4: 'when' expression must be exhaustive. Add the 'AMBER' branch or an 'else' branch.
+  explained as: A when used for its value has to give one for everything it could be handed.
+  no change

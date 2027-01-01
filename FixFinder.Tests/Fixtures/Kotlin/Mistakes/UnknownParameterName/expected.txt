@@ -1,0 +1,4 @@
+line 6: no parameter with name 'hight' found.
+  explained as: A value can be passed by the name of its parameter, as in area(width = 4).
+  kotlin-nearest-parameter changes line 6 to:
+    |     println(area(width = 4, height = 5))

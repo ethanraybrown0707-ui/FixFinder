@@ -1,0 +1,4 @@
+line 2: syntax error: Expecting an argument.
+  explained as: Kotlin was waiting for a value here and found something it cannot be: a sign with nothing after it, or a character that is not one of its own, such as the curly quotes a word processor puts in place of ".
+  kotlin-plain-quotes changes line 2 to:
+    |     println("hello")

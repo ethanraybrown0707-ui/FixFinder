@@ -115,6 +115,7 @@ internal static partial class LeftOpenRulesByLanguage
     private static readonly LeftOpen.Writing RubyText = new(Files(".rb"), Syntax.Python, "'\"", "#", "", ClosesAtLineEnd: false, Interpolation: "#{", InterpolatingText: "\"");
     private static readonly LeftOpen.Writing ScalaText = new(
         Files(".scala", ".sc"), Syntax.Scala, "\"", "//", "", ClosesAtLineEnd: false, Interpolation: "${", InterpolatingText: @"(?<![A-Za-z0-9_])[sf]""");
+    private static readonly LeftOpen.Writing Kotlin = new(Files(".kt"), Syntax.Kotlin, "\"", "//", "", ClosesAtLineEnd: true, Interpolation: "${");
     private static readonly LeftOpen.Writing CSharpText = CSharp with { Interpolation = "{", InterpolatingText = @"(?:\$@?|@\$)""" };
     private static readonly LeftOpen.Writing PhpText = Php with { Interpolation = "{$", InterpolatingText = "\"" };
 
@@ -153,6 +154,10 @@ internal static partial class LeftOpenRulesByLanguage
         new BlockLeftOpen("dart-unclosed-block", context => context.Error is { LanguageId: "dart", ErrorCode: "expected_token" } && Says(context, "dart", "find '}'"), Dart),
 
         new StringLeftOpen("fsharp-unclosed-string", context => context.Error is { LanguageId: "fsharp", ErrorCode: "FS0514" }, FSharp),
+
+        new StringLeftOpen("kotlin-unclosed-string", context => Says(context, "kotlin", "Expecting '\"'"), Kotlin),
+        new BracketLeftOpen("kotlin-unclosed-bracket", context => Says(context, "kotlin", "Expecting ')'") || Says(context, "kotlin", "Expecting ']'") || Says(context, "kotlin", "Expecting '}'"), Kotlin),
+        new BlockLeftOpen("kotlin-unclosed-block", context => Says(context, "kotlin", "Expecting '}'"), Kotlin),
 
         // Perl says only "syntax error", so the rule acts only on a line whose own brackets do not balance.
         new BracketLeftOpen("perl-unclosed-bracket", context => Says(context, "perl", "syntax error"), Perl),

@@ -1,0 +1,12 @@
+JavaText\JavaText.kt:2:12: error: unresolved reference 'name'.
+    String name = "Ada"
+           ^^^^
+JavaText\JavaText.kt:2:17: error: syntax error: Expecting an element.
+    String name = "Ada"
+                ^
+JavaText\JavaText.kt:2:19: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    String name = "Ada"
+                  ^^^^^
+JavaText\JavaText.kt:3:13: error: unresolved reference 'name'.
+    println(name)
+            ^^^^

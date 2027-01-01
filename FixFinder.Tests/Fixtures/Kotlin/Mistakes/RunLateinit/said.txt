@@ -1,0 +1,4 @@
+Exception in thread "main" kotlin.UninitializedPropertyAccessException: lateinit property name has not been initialized
+	at Player.getName(RunLateinit.kt:2)
+	at RunLateinitKt.main(RunLateinit.kt:7)
+	at RunLateinitKt.main(RunLateinit.kt)

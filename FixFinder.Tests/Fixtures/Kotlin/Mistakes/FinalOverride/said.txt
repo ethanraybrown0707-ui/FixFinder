@@ -1,0 +1,3 @@
+FinalOverride.kt:8:5: error: 'sound' in 'Animal' is final and cannot be overridden.
+    override fun sound(): String {
+    ^^^^^^^^

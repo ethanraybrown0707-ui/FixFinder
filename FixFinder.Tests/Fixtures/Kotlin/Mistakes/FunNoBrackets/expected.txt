@@ -1,0 +1,4 @@
+line 1: syntax error: Expecting '('.
+  explained as: A function has ( ) after its name, even when it takes nothing.
+  kotlin-main-brackets changes line 1 to:
+    | fun main() {

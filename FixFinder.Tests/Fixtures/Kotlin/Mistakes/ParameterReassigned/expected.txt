@@ -1,0 +1,4 @@
+line 2: 'val' cannot be reassigned.
+  explained as: A val is given its value once and keeps it.
+  kotlin-val-to-var changes what comes before line 2, adding:
+    |     var n = n

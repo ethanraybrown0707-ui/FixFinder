@@ -1,0 +1,3 @@
+line 2: an explicit type is required on a value parameter.
+  explained as: Kotlin has to know what type of value each parameter takes, and it is written after the name: name, colon, type.
+  no change

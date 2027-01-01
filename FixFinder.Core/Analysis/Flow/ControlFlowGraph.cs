@@ -19,6 +19,9 @@ public sealed record ForgetInstruction(SourceSpan Span, IReadOnlyList<string> Na
 {
     /// <summary>Whether the names keep what they hold, and it is only no longer known: past a call that may not come back.</summary>
     public bool ChangesNothing { get; init; }
+
+    /// <summary>Whether the way through here may be one the program never goes on from, where another way past does without the call.</summary>
+    public bool MayBeTheEnd { get; init; }
 }
 
 /// <summary>The end of a <c>with</c> or <c>using</c> block, where the resource is closed.</summary>

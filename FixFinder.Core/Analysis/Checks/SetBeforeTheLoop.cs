@@ -29,10 +29,15 @@ internal static partial class SetBeforeTheLoop
     [GeneratedRegex(@"^(async\s+for|for|foreach|while|do)\b")]
     private static partial Regex LoopKeyword();
 
+    /// <summary>A Kotlin line the next one goes on with: one ending in a sign or an opening bracket, or an if, a loop or an else whose { is still to come.</summary>
+    [GeneratedRegex(@"(?:[-+*/%=<>&|,(\[?:.]|\belse)$|^(?:\}\s*)?(?:else\s+)?(?:if|for|while)\b.*\)$")]
+    private static partial Regex GoesOn();
+
     /// <summary>Types from each language's library whose equality and hash agree, so a set finds just what the list did.</summary>
     private static readonly Dictionary<SourceLanguage, HashSet<string>> AgreeingTypes = new()
     {
         [SourceLanguage.Java] = new(StringComparer.Ordinal) { "String", "Integer", "Long", "Short", "Byte", "Character", "Boolean" },
+        [SourceLanguage.Kotlin] = new(StringComparer.Ordinal) { "String", "int", "long", "short", "sbyte", "char", "boolean" },
         [SourceLanguage.CSharp] = new(StringComparer.Ordinal) { "string", "int", "long", "short", "byte", "sbyte", "uint", "ulong", "ushort", "char", "bool" },
     };
 
@@ -125,10 +130,10 @@ internal static partial class SetBeforeTheLoop
         };
     }
 
-    /// <summary>A membership test a set can answer the same way: Python's in, Java's contains, C#'s Contains, JavaScript's includes.</summary>
+    /// <summary>A membership test a set can answer the same way: Python's and Kotlin's in, Java's contains, C#'s Contains, JavaScript's includes.</summary>
     private static bool Rewritable(PerformanceChecks.Search search, SourceLanguage language) => (language, search.Method) switch
     {
-        (SourceLanguage.Python, null) => true,
+        (SourceLanguage.Python or SourceLanguage.Kotlin, null) => true,
         (SourceLanguage.Java, "contains") => true,
         (SourceLanguage.CSharp, "Contains") => true,
         (SourceLanguage.JavaScript, "includes") => true,
@@ -151,6 +156,10 @@ internal static partial class SetBeforeTheLoop
                 return ($"{set}<{elements}> {setName} = new {hashSet}<>({collection});", "HashSet",
                     $"{elements}'s equals and hashCode agree, so the set finds exactly what the list found.");
 
+            case SourceLanguage.Kotlin:
+                return ($"val {setName} = {collection}.toSet()", "Set",
+                    "The items are texts, whole numbers, characters or truth values, which a Set compares just as the list did.");
+
             case SourceLanguage.CSharp:
                 var generic = lines.Any(l => l.Trim() == "using System.Collections.Generic;") ? "HashSet" : "System.Collections.Generic.HashSet";
                 return ($"var {setName} = new {generic}<{elements}>({collection});", "HashSet",
@@ -163,7 +172,7 @@ internal static partial class SetBeforeTheLoop
     }
 
     /// <summary>
-    /// Whether a set would compare the items as the list does. Java and C# need a library type whose equality and hash
+    /// Whether a set would compare the items as the list does. Java, Kotlin and C# need a library type whose equality and hash
     /// agree; Python needs every item, and everything looked for, to be a plain value a set can hold - an unhashable one
     /// would make the set fail where the list did not.
     /// </summary>
@@ -172,7 +181,7 @@ internal static partial class SetBeforeTheLoop
     {
         switch (language)
         {
-            case SourceLanguage.Java or SourceLanguage.CSharp:
+            case SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp:
                 return what.Elements is { } elements && AgreeingTypes[language].Contains(elements);
 
             case SourceLanguage.Python:
@@ -351,6 +360,8 @@ internal static partial class SetBeforeTheLoop
         ElementAccess element => ReferenceEquals(element.Target, mention),
         Unary { Operator: UnaryOperator.Not } => true,
         Call { Callee: Name { Identifier: var called } } when language == SourceLanguage.Python => PythonReaders.Contains(called),
+        Call { Callee: Name { Identifier: "println" or "print" } } when language == SourceLanguage.Kotlin => true,
+        Opaque { What: KotlinForms.Text } when language == SourceLanguage.Kotlin => true,
         Call { Callee: Member { Target: var printer, MemberName: "println" or "print" or "printf" or "WriteLine" or "Write" or "log" } } =>
             printer is Name { Identifier: "console" or "Console" } or Member { Target: Name { Identifier: "System" }, MemberName: "out" or "err" },
         _ => false,
@@ -418,7 +429,7 @@ internal static partial class SetBeforeTheLoop
             if (before.Length == 0 || before.StartsWith("//", StringComparison.Ordinal) || before.StartsWith('*') || before.StartsWith("/*", StringComparison.Ordinal))
                 continue;
 
-            return before.EndsWith('{') || before.EndsWith('}') || before.EndsWith(';');
+            return before.EndsWith('{') || before.EndsWith('}') || before.EndsWith(';') || language == SourceLanguage.Kotlin && !GoesOn().IsMatch(before);
         }
 
         return true;

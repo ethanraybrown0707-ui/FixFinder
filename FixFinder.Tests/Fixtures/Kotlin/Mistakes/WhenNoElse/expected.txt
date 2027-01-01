@@ -1,0 +1,3 @@
+line 2: 'when' expression must be exhaustive. Add an 'else' branch.
+  explained as: A when used for its value has to give one for everything it could be handed.
+  no change

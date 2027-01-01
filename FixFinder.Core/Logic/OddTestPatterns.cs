@@ -21,6 +21,7 @@ public static partial class OddTestPatterns
         Odd("logic-go-odd-test-negative", CodePattern.Files(".go"), Syntax.CLike, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-rust-odd-test-negative", CodePattern.Files(".rs"), Syntax.CLike, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-scala-odd-test-negative", CodePattern.Files(".scala", ".sc"), Syntax.Scala, CLikeRemainder(), CLikeChange, "%"),
+        Odd("logic-kotlin-odd-test-negative", CodePattern.Files(".kt"), Syntax.Kotlin, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-php-odd-test-negative", CodePattern.Files(".php"), Syntax.CLike, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-fortran-odd-test-negative", CodePattern.Files(".f90", ".f95", ".f03", ".f08"), Syntax.Fortran, FortranRemainder(), FortranChange, "mod"),
         Odd("logic-erlang-odd-test-negative", CodePattern.Files(".erl"), Syntax.Erlang, ErlangRemainder(), ErlangChange, "rem"),

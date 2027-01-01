@@ -1,0 +1,3 @@
+line 3: java.lang.IllegalStateException: the shop is shut
+  explained as: check(...), error(...) or a throw stopped the program because something was not as it has to be at this point.
+  no change

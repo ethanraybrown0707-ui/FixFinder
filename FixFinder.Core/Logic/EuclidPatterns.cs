@@ -41,6 +41,7 @@ public static partial class EuclidPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, Juxtaposed: true, IgnoreCase: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, Juxtaposed: true),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, Juxtaposed: true),
@@ -188,7 +189,7 @@ public static partial class EuclidPatterns
     private static int? Heading(IReadOnlyList<string> masked, int line, int callAt, string function, RegexOptions options)
     {
         var name = Regex.Escape(function);
-        var heading = new Regex($@"\b(?:def|defp|function|func|fn|sub|let\s+rec|let)\s+{name}\b|^\s*(?:(?:public|private|protected|static|final|inline|recursive|integer|int|long|unsigned|u?int\d*|i\d+|u\d+|Int|Long|BigInteger|number|var)\s+)+{name}\s*\(|^{name}\s*\(", options);
+        var heading = new Regex($@"\b(?:def|defp|function|func|fn|sub|fun|let\s+rec|let)\s+{name}\b|^\s*(?:(?:public|private|protected|static|final|inline|recursive|integer|int|long|unsigned|u?int\d*|i\d+|u\d+|Int|Long|BigInteger|number|var)\s+)+{name}\s*\(|^{name}\s*\(", options);
         for (var at = line; at >= 0; at--)
         {
             var text = at == line ? masked[at][..callAt] : masked[at];

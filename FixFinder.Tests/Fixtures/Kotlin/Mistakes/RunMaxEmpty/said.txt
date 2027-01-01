@@ -1,0 +1,4 @@
+Exception in thread "main" java.util.NoSuchElementException
+	at kotlin.collections.CollectionsKt___CollectionsKt.maxOrThrow(_Collections.kt:2276)
+	at RunMaxEmptyKt.main(RunMaxEmpty.kt:3)
+	at RunMaxEmptyKt.main(RunMaxEmpty.kt)

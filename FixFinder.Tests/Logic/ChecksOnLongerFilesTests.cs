@@ -99,6 +99,24 @@ public sealed class ChecksOnLongerFilesTests : IDisposable
               }
             }
             """, "" },
+        { ".kt", "", """
+            class Shelf# {
+                val items# = mutableListOf<Int>()
+                var size# = 0
+                fun push#(item: Int) {
+                    items# += item
+                    size# += 1
+                }
+                fun drop#(wanted: Int): Int {
+                    var best# = 0
+                    for (each in items#) {
+                        if (each > best#) best# = each
+                    }
+                    size# -= 1
+                    return best#
+                }
+            }
+            """, "" },
         { ".pl", "package Shelf;", """
             sub push_# {
                 my ($self, $item) = @_;

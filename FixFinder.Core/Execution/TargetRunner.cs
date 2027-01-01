@@ -198,6 +198,13 @@ public sealed class TargetRunner
             if (parsed.Frames.Count > 0) CulpritFrameSelector.Select(parsed, SourceRoots);
         }
 
+        // Code Kotlin copied in from an inline function has lines past the file's end: the class it built says where each was written.
+        if (parsed is { LanguageId: "kotlin", Frames.Count: > 0 })
+        {
+            parsed = KotlinInlined.Placed(parsed, spec);
+            CulpritFrameSelector.Select(parsed, SourceRoots);
+        }
+
         if (parsed is not null)
             Log?.Invoke($"Detected: {parsed.LanguageId} · {parsed.Summary} · confidence {parsed.Confidence}");
 

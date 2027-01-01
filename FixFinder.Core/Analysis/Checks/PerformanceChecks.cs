@@ -34,6 +34,7 @@ public static class PerformanceChecks
     {
         [SourceLanguage.Python] = new(StringComparer.Ordinal) { "index", "count", "find" },
         [SourceLanguage.Java] = new(StringComparer.Ordinal) { "contains", "indexOf", "lastIndexOf" },
+        [SourceLanguage.Kotlin] = new(StringComparer.Ordinal) { "contains", "indexOf", "lastIndexOf" },
         [SourceLanguage.CSharp] = new(StringComparer.Ordinal) { "Contains", "IndexOf", "LastIndexOf", "Find" },
         [SourceLanguage.JavaScript] = new(StringComparer.Ordinal) { "includes", "indexOf", "lastIndexOf", "find" },
     };
@@ -41,7 +42,7 @@ public static class PerformanceChecks
     /// <summary>Methods that change the collection they are called on, in any of the languages.</summary>
     internal static readonly HashSet<string> Changing = new(StringComparer.Ordinal)
     {
-        "append", "extend", "insert", "remove", "pop", "clear", "sort", "reverse", "add", "discard", "update", "popitem", "setdefault",
+        "append", "extend", "insert", "remove", "pop", "clear", "__delitem__", "sort", "reverse", "add", "discard", "update", "popitem", "setdefault",
         "Add", "AddRange", "Insert", "InsertRange", "Remove", "RemoveAt", "RemoveAll", "RemoveRange", "Clear", "Sort", "Reverse",
         "addAll", "removeAll", "retainAll", "removeIf", "set", "put", "push", "unshift", "shift", "splice", "fill", "copyWithin", "replaceAll",
     };
@@ -104,10 +105,10 @@ public static class PerformanceChecks
 
             // A collection the loop itself builds or changes is a different collection each pass, and turning it into a
             // set would change what the program does rather than how long it takes.
-            if (changed.Contains(search.Collection.Identifier)) continue;
+            if (changed.Contains(search.Collection.Identifier) || OnceInALoop.IsDone(loop, search.Whole)) continue;
 
             var what = evidence.Of(search.Collection.Identifier);
-            if (what.Lookup == Lookup.Direct || evidence.IsATextWrittenHere(search.Collection.Identifier)) continue;
+            if (what.Lookup == Lookup.Direct || evidence.IsATextWrittenHere(search.Collection.Identifier) || evidence.IsAClass(search.Collection.Identifier)) continue;
 
             findings.Add(new AnalysisFinding(
                 RepeatedSearchRule,
@@ -146,6 +147,8 @@ public static class PerformanceChecks
             (SourceLanguage.Python, _) => ("a list, a tuple or a string", null),
             (SourceLanguage.Java, "contains") => ("a List or a String", "a Set"),
             (SourceLanguage.Java, _) => ("a List or a String", null),
+            (SourceLanguage.Kotlin, null or "contains") => ("a List, an array or a String", "a Set or a Map"),
+            (SourceLanguage.Kotlin, _) => ("a List, an array or a String", null),
             (SourceLanguage.CSharp, "Contains") => ("a List, an array or a string", "a HashSet"),
             (SourceLanguage.CSharp, "Find") => ("a List", null),
             (SourceLanguage.CSharp, _) => ("a List or a string", null),
@@ -161,8 +164,8 @@ public static class PerformanceChecks
     /// <summary>The collection a search looks through, when the expression is a search of one by name.</summary>
     private static Search? Searched(Expr expression, SourceLanguage language) => expression switch
     {
-        // Python's `x in items`. JavaScript's in asks whether an object has a property, which is no search at all.
-        Binary { Operator: BinaryOperator.In or BinaryOperator.NotIn, Right: Name collection } when language == SourceLanguage.Python =>
+        // Python's and Kotlin's `x in items`. JavaScript's in asks whether an object has a property, which is no search at all.
+        Binary { Operator: BinaryOperator.In or BinaryOperator.NotIn, Right: Name collection } when language is SourceLanguage.Python or SourceLanguage.Kotlin =>
             new Search(expression, collection, null),
 
         // items.contains(x), items.IndexOf(x), items.includes(x) and the rest.

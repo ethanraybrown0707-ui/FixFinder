@@ -1,0 +1,9 @@
+NoOperator\NoOperator.kt:3:14: error: at least one leading whitespace is required.
+    println(2a)
+             ^
+NoOperator\NoOperator.kt:3:14: error: unresolved reference 'a' on receiver of type 'Int'.
+    println(2a)
+             ^
+NoOperator\NoOperator.kt:3:15: error: syntax error: Expecting an element.
+    println(2a)
+              ^

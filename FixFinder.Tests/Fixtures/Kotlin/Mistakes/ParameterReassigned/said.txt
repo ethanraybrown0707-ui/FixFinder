@@ -1,0 +1,3 @@
+ParameterReassigned.kt:2:5: error: 'val' cannot be reassigned.
+    n = n / 2
+    ^

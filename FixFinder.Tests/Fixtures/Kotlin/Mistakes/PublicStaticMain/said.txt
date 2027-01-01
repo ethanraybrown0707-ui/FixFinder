@@ -1,0 +1,33 @@
+PublicStaticMain\PublicStaticMain.kt:1:8: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+       ^^^^^^
+PublicStaticMain\PublicStaticMain.kt:1:15: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+              ^^^^
+PublicStaticMain\PublicStaticMain.kt:1:20: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                   ^^^^
+PublicStaticMain\PublicStaticMain.kt:1:24: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                       ^
+PublicStaticMain\PublicStaticMain.kt:1:25: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                        ^^^^^^
+PublicStaticMain\PublicStaticMain.kt:1:31: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                              ^
+PublicStaticMain\PublicStaticMain.kt:1:32: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                               ^
+PublicStaticMain\PublicStaticMain.kt:1:34: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                                 ^^^^
+PublicStaticMain\PublicStaticMain.kt:1:38: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                                     ^
+PublicStaticMain\PublicStaticMain.kt:1:40: error: syntax error: Expecting a top level declaration.
+public static void main(String[] args) {
+                                       ^
+PublicStaticMain\PublicStaticMain.kt:1:40: error: function declaration must have a name.
+public static void main(String[] args) {
+                                       ^

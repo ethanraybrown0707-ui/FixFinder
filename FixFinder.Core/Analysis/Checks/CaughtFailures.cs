@@ -49,6 +49,17 @@ internal static class CaughtFailures
             ["IndexOutOfBoundsException"] = "RuntimeException", ["ArrayIndexOutOfBoundsException"] = "IndexOutOfBoundsException",
             ["NoSuchElementException"] = "RuntimeException", ["EmptyStackException"] = "RuntimeException",
         },
+        // Kotlin's are Java's, under the names Java gives them.
+        [SourceLanguage.Kotlin] = new(StringComparer.Ordinal)
+        {
+            ["Exception"] = "Throwable", ["Error"] = "Throwable", ["RuntimeException"] = "Exception", ["AssertionError"] = "Error",
+            ["NotImplementedError"] = "Error", ["StackOverflowError"] = "Error",
+            ["ArithmeticException"] = "RuntimeException", ["NullPointerException"] = "RuntimeException", ["ClassCastException"] = "RuntimeException",
+            ["IllegalArgumentException"] = "RuntimeException", ["NumberFormatException"] = "IllegalArgumentException",
+            ["IllegalStateException"] = "RuntimeException", ["ConcurrentModificationException"] = "RuntimeException",
+            ["IndexOutOfBoundsException"] = "RuntimeException", ["ArrayIndexOutOfBoundsException"] = "IndexOutOfBoundsException",
+            ["StringIndexOutOfBoundsException"] = "IndexOutOfBoundsException", ["NoSuchElementException"] = "RuntimeException",
+        },
         [SourceLanguage.CSharp] = new(StringComparer.Ordinal)
         {
             ["SystemException"] = "Exception",

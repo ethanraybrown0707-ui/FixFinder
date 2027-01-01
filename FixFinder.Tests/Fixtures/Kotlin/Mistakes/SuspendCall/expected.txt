@@ -1,0 +1,4 @@
+line 4: suspend function 'suspend fun load(): Int' can only be called from a coroutine or another suspend function.
+  explained as: A function marked suspend can wait without holding the program up, so it can only be called from another suspend function or from a coroutine, which know how to wait.
+  kotlin-suspend changes line 3 to:
+    | suspend fun main() {

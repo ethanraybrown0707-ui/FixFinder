@@ -105,6 +105,10 @@ public static partial class FindingFactory
             ("NoSuchElementException", _, ".java") => "analysis-empty-collection",
             // Scala's None.get: the crash, and the check that finds .get on an Option nothing checked first, are one mistake.
             ("NoSuchElementException", _, ".scala" or ".sc") => "logic-scala-option-get",
+            ("NoSuchElementException", null or "" or "List is empty." or "Collection is empty." or "Array is empty." or "Char sequence is empty." or "ArrayDeque is empty.", ".kt") => "analysis-empty-collection",
+            ("NullPointerException", _, ".kt") => "analysis-null-used",
+            ("IndexOutOfBoundsException" or "ArrayIndexOutOfBoundsException" or "StringIndexOutOfBoundsException", _, ".kt") => "analysis-index-out-of-range",
+            ("StackOverflowError", _, ".kt") => KotlinCallsNeverEnd,
             ("InvalidOperationException", "Stack empty." or "Queue empty." or "Sequence contains no elements", ".cs") => "analysis-empty-collection",
 
             // A file, a connection or a socket used when closed, and a socket used before it was connected - as Python 3.13 on
@@ -193,6 +197,7 @@ public static partial class FindingFactory
         (_, ".rs") => RustPatternFor.GetValueOrDefault(checkId),
         (_, ".php") => PhpPatternFor.GetValueOrDefault(checkId),
         (_, ".sh" or ".bash") => BashPatternFor.GetValueOrDefault(checkId),
+        (_, ".kt") => KotlinPatternFor.GetValueOrDefault(checkId),
         ("analysis-loop-never-ends", ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".cs" or ".js" or ".mjs" or ".cjs") => "logic-loop-never-advances",
         _ => null,
     };
@@ -261,6 +266,33 @@ public static partial class FindingFactory
         ["logic-bash-case-never-reached"] = BashTestDecidesNothing,
         ["analysis-value-never-read"] = "logic-bash-local-hides-status",
     };
+
+    /// <summary>
+    /// What a check finds in a Kotlin program that an analysis, a crash or the compiler's own warning also says, on the same line: each is
+    /// one mistake, whichever of them found it.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> KotlinPatternFor = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["analysis-never-true"] = TestDecidesNothing,
+        ["analysis-always-true"] = TestDecidesNothing,
+        ["logic-kotlin-branch-never-reached"] = TestDecidesNothing,
+        ["logic-kotlin-float-equality"] = TestDecidesNothing,
+        ["analysis-overwritten-before-read"] = ValueNeverRead,
+        ["analysis-parameter-change-lost"] = ValueNeverRead,
+        ["analysis-loop-never-runs"] = "logic-kotlin-loop-never-runs",
+        ["analysis-recursion-never-ends"] = KotlinCallsNeverEnd,
+        ["analysis-loop-can-get-stuck"] = KotlinCallsNeverEnd,
+        ["logic-kotlin-halving-never-stops"] = KotlinCallsNeverEnd,
+        ["logic-kotlin-euclid-pair-not-moved"] = KotlinCallsNeverEnd,
+        ["logic-kotlin-visited-never-added"] = KotlinCallsNeverEnd,
+        ["logic-kotlin-taken-from-empty"] = "analysis-empty-collection",
+        ["logic-kotlin-no-stop-when-empty"] = "analysis-empty-collection",
+        ["logic-kotlin-mirror-index"] = "analysis-index-out-of-range",
+        ["logic-kotlin-not-found-as-position"] = "analysis-index-out-of-range",
+        ["logic-kotlin-two-steps-one-asked"] = "analysis-null-used",
+    };
+
+    internal const string KotlinCallsNeverEnd = "logic-kotlin-recursion-never-stops";
 
     internal const string BashTestDecidesNothing = "logic-bash-test-of-one-word";
 
@@ -384,7 +416,7 @@ public static partial class FindingFactory
             Fix = fix,
             Change = fix is not null ? CodeChange.From(fix, source) : null,
             CameFrom = FixOrigin.OwnRule(fix?.RuleId),
-            Family = RustPatternFor.GetValueOrDefault(finding.PatternId) ?? BashPatternFor.GetValueOrDefault(finding.PatternId) ?? finding.PatternId,
+            Family = RustPatternFor.GetValueOrDefault(finding.PatternId) ?? BashPatternFor.GetValueOrDefault(finding.PatternId) ?? KotlinPatternFor.GetValueOrDefault(finding.PatternId) ?? finding.PatternId,
         };
     }
 

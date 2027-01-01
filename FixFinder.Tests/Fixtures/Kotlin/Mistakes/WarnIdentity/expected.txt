@@ -1,0 +1,4 @@
+line 4: identity equality for arguments of types 'Int' and 'Int' is deprecated.
+  explained as: === asks whether two are the very same object, and == whether they are equal.
+  kotlin-equal-not-same changes line 4 to:
+    |     println(if (total == limit) "same" else "different")

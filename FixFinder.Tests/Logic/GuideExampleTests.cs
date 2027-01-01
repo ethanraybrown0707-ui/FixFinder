@@ -105,6 +105,7 @@ public class GuideExampleTests : IDisposable
             ["PHP"] = (PhpGuides.All, ".php"), ["Lua"] = (LuaGuides.All, ".lua"), ["Perl"] = (PerlGuides.All, ".pl"), ["Dart"] = (DartGuides.All, ".dart"),
             ["Fortran"] = (FortranGuides.All, ".f90"), ["PowerShell"] = (PowerShellGuides.All, ".ps1"),
             ["Bash"] = (BashGuides.All, ".sh"), ["Bash's analyses"] = (BashAnalysisGuides.All, ".sh"),
+            ["Kotlin"] = (KotlinGuides.All, ".kt"), ["Kotlin's analyses"] = (KotlinAnalysisGuides.All, ".kt"),
             ["PowerShell's analyses"] = (PowerShellAnalysisGuides.All, ".ps1"), ["Elixir"] = (ElixirGuides.All, ".exs"),
             ["Erlang"] = (ErlangGuides.All, ".erl"), ["F#"] = (FSharpGuides.All, ".fsx"), ["TypeScript"] = (TypeScriptGuides.All, ".ts"),
         };

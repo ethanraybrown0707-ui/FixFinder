@@ -35,7 +35,7 @@ public static class ProgramCopy
     public const long MostBytes = 50 * 1024 * 1024;
 
     /// <summary>
-    /// The folder a copy of the program has to hold: for Java, C and C++ the one that holds both its source and the
+    /// The folder a copy of the program has to hold: for Java, Kotlin, C and C++ the one that holds both its source and the
     /// folder it starts from; for C# its project; for Go its module; for a Python package the folder it is run from.
     /// </summary>
     public static string RootOf(string file)

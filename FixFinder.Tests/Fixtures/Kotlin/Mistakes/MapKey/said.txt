@@ -1,0 +1,6 @@
+MapKey\MapKey.kt:3:15: error: type inference failed. The value of the type parameter 'K' must be mentioned in input types (argument types, receiver type, or expected type). Try to specify it explicitly.
+    val age = ages[1]
+              ^^^^^^^
+MapKey\MapKey.kt:6:10: error: argument type mismatch: actual type is 'Int', but 'String' was expected.
+    more[1] = 2
+         ^

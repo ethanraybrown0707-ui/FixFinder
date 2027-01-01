@@ -1,0 +1,3 @@
+AddToList.kt:3:11: error: unresolved reference 'add' on receiver of type 'List<Int>'.
+    marks.add(5)
+          ^^^

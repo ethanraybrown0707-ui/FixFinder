@@ -1,0 +1,3 @@
+SemicolonLess.kt:2:14: error: syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+    val a = 1 val b = 2
+             ^

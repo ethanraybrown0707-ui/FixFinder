@@ -1,0 +1,13 @@
+ConflictingOverloads.kt:1:1: error: conflicting overloads:
+fun twice(n: Int): Int
+fun twice(n: Int): Int = n * 2
+^^^^^^^^^^^^^^^^^^^^^^
+ConflictingOverloads.kt:2:1: error: conflicting overloads:
+fun twice(n: Int): Int
+fun twice(n: Int): Int = n + n
+^^^^^^^^^^^^^^^^^^^^^^
+ConflictingOverloads.kt:5:13: error: overload resolution ambiguity between candidates:
+fun twice(n: Int): Int
+fun twice(n: Int): Int
+    println(twice(4))
+            ^^^^^

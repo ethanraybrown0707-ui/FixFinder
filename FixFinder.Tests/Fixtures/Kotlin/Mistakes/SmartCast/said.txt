@@ -1,0 +1,3 @@
+SmartCast.kt:6:17: error: smart cast to 'String' is impossible, because 'item' is a mutable property that could be mutated concurrently.
+        println(box.item.length)
+                ^^^^^^^^

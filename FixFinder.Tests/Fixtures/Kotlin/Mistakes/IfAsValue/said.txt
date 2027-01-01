@@ -1,0 +1,3 @@
+IfAsValue\IfAsValue.kt:3:16: error: 'if' must have both main and 'else' branches when used as an expression.
+    val word = if (n > 3) "big"
+               ^^

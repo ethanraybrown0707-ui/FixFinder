@@ -1,0 +1,3 @@
+TypeMismatchLong.kt:3:22: error: initializer type mismatch: expected 'Int', actual 'Long'.
+    val small: Int = big
+                     ^^^

@@ -42,6 +42,7 @@ public static partial class SelectionPatterns
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python, IgnoreCase: true, Commands: true),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, IgnoreCase: true),
     ];
 

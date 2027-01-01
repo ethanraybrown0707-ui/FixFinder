@@ -1,0 +1,3 @@
+EqualityIncompatible.kt:3:9: error: operator '==' cannot be applied to 'String' and 'Int'.
+    if (typed == 5) {
+        ^^^^^^^^^^

@@ -1,0 +1,12 @@
+ForNoBrackets\ForNoBrackets.kt:2:5: error: method 'iterator()' is ambiguous for this expression. Applicable candidates:
+fun <T> Enumeration<T>.iterator(): Iterator<T>
+fun <T> Iterator<T>.iterator(): Iterator<T>
+fun <K, V> Map<out K, V>.iterator(): Iterator<Map.Entry<K, V>>
+fun <K, V> MutableMap<K, V>.iterator(): MutableIterator<MutableMap.MutableEntry<K, V>>
+fun CharSequence.iterator(): CharIterator
+fun BufferedInputStream.iterator(): ByteIterator
+    for n in 1..3 {
+    ^^^^^^^^^^^^^^^
+ForNoBrackets\ForNoBrackets.kt:2:8: error: syntax error: Expecting '(' to open a loop range.
+    for n in 1..3 {
+       ^

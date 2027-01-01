@@ -38,6 +38,7 @@ public static partial class AnyInsteadOfAllPatterns
         new("perl", CodePattern.Files(".pl", ".pm"), Syntax.Perl, new(@"(?<![\w$@%>])(?:List::Util::)?(?<word>any)(?=\s*\{)"), "all"),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, new(@"\.\s*(?<word>any)(?=\s*\()"), "every"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"\.\s*(?<word>exists)(?=\s*[({])"), "forall"),
+        new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"\.\s*(?<word>any)(?=\s*[({])"), "all"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, new(@"(?<![\w%])(?<word>any)(?=\s*\()", RegexOptions.IgnoreCase), "all", IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, new(@"\b(?:List|Seq|Array)\.(?<word>exists)\b"), "forall"),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, new(@"\b(?:List|Array|Seq)\.(?<word>exists)\b"), "for_all"),

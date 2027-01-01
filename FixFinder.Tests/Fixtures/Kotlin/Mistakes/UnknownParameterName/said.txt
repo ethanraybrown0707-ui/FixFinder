@@ -1,0 +1,6 @@
+UnknownParameterName.kt:6:13: error: no value passed for parameter 'height'.
+    println(area(width = 4, hight = 5))
+            ^^^^
+UnknownParameterName.kt:6:29: error: no parameter with name 'hight' found.
+    println(area(width = 4, hight = 5))
+                            ^^^^^

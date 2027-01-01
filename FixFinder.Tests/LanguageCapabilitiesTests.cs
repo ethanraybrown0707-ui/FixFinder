@@ -1,7 +1,9 @@
 using System.Text.RegularExpressions;
 using FixFinder.Core;
 using FixFinder.Core.Checking;
+using FixFinder.Core.Checking.Guides;
 using FixFinder.Core.Engine;
+using FixFinder.Core.Logic;
 using FixFinder.Core.PreciseFixes.Rules;
 
 namespace FixFinder.Tests;
@@ -100,7 +102,7 @@ public class LanguageCapabilitiesTests
         choosing = choosing[..choosing.IndexOf("_ => null", StringComparison.Ordinal)];
         var followed = Regex.Matches(choosing, "\"(?<parser>[a-z]+)\" => await Follow").Select(match => match.Groups["parser"].Value).ToList();
 
-        Assert.Equal(18, followed.Count);
+        Assert.Equal(19, followed.Count);
         Assert.All(followed, parser => Assert.True(ProgramChecker.FollowsMissingValueIn(parser, "program.c"), parser));
         Assert.False(ProgramChecker.FollowsMissingValueIn("generic", "program.c"));
         Assert.True(ProgramChecker.FollowsMissingValueIn("gcc", "program.cpp"));
@@ -122,6 +124,41 @@ public class LanguageCapabilitiesTests
         Assert.StartsWith($"What Axiom does for each of the {CodeLanguage.All.Count - 1} languages it reads", lines[0]);
         Assert.All(CodeLanguage.All.Where(language => !language.IsAny), language => Assert.Contains(lines, line => line.StartsWith(language.Name + " ", StringComparison.Ordinal)));
         Assert.All(LanguageCapabilities.Columns, column => Assert.Contains($"  {column.Heading}: {column.Meaning}.", lines));
+    }
+
+    /// <summary>
+    /// The README's table of how much is checked, and the totals it gives after it, are what the code holds: each language's fix rules by
+    /// the start of their ids, the logic checks that read a file of it, and the guides written for its own errors.
+    /// </summary>
+    [Fact]
+    public void TheReadmesCountsAreTheCodes()
+    {
+        var readme = File.ReadAllText(Path.Combine(Repository(), "README.md")).Replace("\r\n", "\n");
+        var rules = FixRuleRegistry.Catalogue.Where(entry => entry.Kind == FixRuleRegistry.ErrorRule).Select(entry => entry.Metadata.RuleId).Distinct(StringComparer.Ordinal).ToList();
+        var checks = LogicPatterns.All.ToList();
+        int ChecksOf(params string[] files) => checks.Count(check => files.Any(check.Extensions.Contains));
+
+        (string Language, string[] Rules, string[] Files, int Guides)[] table =
+        [
+            ("Python", ["python"], [".py"], PythonGuides.All.Count), ("Java", ["java"], [".java"], JavaGuides.All.Count),
+            ("C#", ["csharp"], [".cs"], CSharpGuides.All.Count), ("C", ["c"], [".c"], NativeGuides.All.Count), ("C++", ["cpp"], [".cpp"], NativeGuides.All.Count),
+            ("JavaScript", ["js"], [".js"], JavaScriptGuides.All.Count), ("Go", ["go"], [".go"], GoGuides.All.Count), ("Scala", ["scala"], [".scala"], ScalaGuides.All.Count),
+            ("Kotlin", ["kotlin"], [".kt"], KotlinFormGuides.All.Count + KotlinGuides.All.Count), ("OCaml", ["ocaml"], [".ml"], OCamlGuides.All.Count),
+            ("Rust", ["rust"], [".rs"], RustGuides.All.Count), ("Ruby", ["ruby"], [".rb"], RubyGuides.All.Count), ("PHP", ["php"], [".php"], PhpGuides.All.Count),
+            ("Lua", ["lua"], [".lua"], LuaGuides.All.Count), ("Perl", ["perl"], [".pl"], PerlGuides.All.Count), ("Dart", ["dart"], [".dart"], DartGuides.All.Count),
+            ("Fortran", ["fortran"], [".f90"], FortranGuides.All.Count), ("PowerShell", ["powershell"], [".ps1"], PowerShellGuides.All.Count),
+            ("Bash", ["bash"], [".sh"], BashGuides.All.Count), ("Elixir", ["elixir"], [".exs"], ElixirGuides.All.Count), ("Erlang", ["erlang"], [".erl"], ErlangGuides.All.Count),
+            ("F#", ["fsharp"], [".fsx"], FSharpGuides.All.Count), ("TypeScript", ["js", "ts"], [".js", ".ts"], TypeScriptGuides.All.Count),
+        ];
+
+        Assert.Equal(CodeLanguage.All.Where(language => language is { IsAny: false, IsOnlyRead: false }).Select(language => language.Name).Order(StringComparer.Ordinal), table.Select(row => row.Language).Order(StringComparer.Ordinal));
+        Assert.All(table, row => Assert.Contains($"\n| {row.Language} | {rules.Count(rule => row.Rules.Contains(rule.Split('-')[0]))} | {ChecksOf(row.Files)} | {row.Guides} |\n", readme, StringComparison.Ordinal));
+
+        var onlyPages = FixRuleRegistry.Catalogue.Where(entry => entry.Kind == FixRuleRegistry.LogicCheck).Count(entry => entry.Metadata.Languages.All(language => language is "HTML" or "CSS" or "SCSS" or "JSX" or "Vue"));
+        Assert.Contains($"from {rules.Count} fix rules across the languages", readme, StringComparison.Ordinal);
+        Assert.Contains($"with {checks.Count:N0} logic checks, each written for one language or several", readme, StringComparison.Ordinal);
+        Assert.Contains($"and {onlyPages} read only a web page's HTML", readme, StringComparison.Ordinal);
+        Assert.Contains($"JavaScript's {ChecksOf(".js")} logic checks read it too", readme, StringComparison.Ordinal);
     }
 
     /// <summary>The hundred languages are the ones they were fixed as, in their five groups, none twice.</summary>

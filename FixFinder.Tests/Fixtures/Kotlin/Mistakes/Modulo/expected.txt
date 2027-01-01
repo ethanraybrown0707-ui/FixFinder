@@ -1,0 +1,7 @@
+line 2: initializer type mismatch: expected 'Boolean', actual 'Int'.
+  explained as: Every value has a type, and the place it goes to says which it takes.
+  no change
+line 4: initializer type mismatch: expected 'Int', actual 'Double'.
+  explained as: Kotlin never turns one kind of number into another by itself.
+  kotlin-declared-number-type changes line 4 to:
+    |     val n: Double = 5 / 2.0

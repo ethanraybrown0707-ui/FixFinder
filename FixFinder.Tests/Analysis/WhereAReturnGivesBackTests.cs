@@ -57,16 +57,29 @@ public class WhereAReturnGivesBackTests
     }
 
     [Theory]
-    [InlineData("members.php", "<?php\nfunction findMember(array $members, string $wanted) {\n    if (count($members) == 0) { return null; }\n    foreach ($members as $member) {\n        if ($member->name === $wanted) {\n            return $member;\n        }\n    }\n    return new Member(\"nobody\");\n}\n", "findMember", "6,9")]
-    [InlineData("members.js", "function findMember(members, wanted) {\n  if (members.length === 0) return null;\n  return members.find((member) => member.name === wanted);\n}\n", "findMember", "3")]
+    [InlineData("members.php", "<?php\nfunction findMember(array $members, string $wanted) {\n    if (count($members) == 0) { error_log(\"none\"); return null; }\n    foreach ($members as $member) {\n        if ($member->name === $wanted) {\n            return $member;\n        }\n    }\n    return new Member(\"nobody\");\n}\n", "findMember", "6,9")]
+    [InlineData("members.js", "function findMember(members, wanted) {\n  if (members.length === 0) { console.log(\"none\"); return null; }\n  return members.find((member) => member.name === wanted);\n}\n", "findMember", "3")]
     [InlineData("members.rs", "fn find(members: &[Member], id: u32) -> Option<&Member> {\n    if members.is_empty() {\n        return None;\n    }\n    let check = |member: &&Member| {\n        return member.id == id;\n    };\n    members.iter().find(check)\n}\n", "find", "3")]
-    [InlineData("members.c", "struct member *find(struct member *members, int count, int id) {\n    if (count == 0) { return NULL; }\n    return &members[0];\n}\n", "find", "3")]
+    [InlineData("members.c", "struct member *find(struct member *members, int count, int id) {\n    if (count == 0) { puts(\"none\"); return NULL; }\n    return &members[0];\n}\n", "find", "3")]
     public void AReturnTheCopyDoesNotPrintAtStopsTheFunctionBeingSaidToHaveReachedItsEnd(string file, string program, string function, string printed)
     {
         var (code, read) = Read(file, program, function);
 
         Assert.Equal(printed.Split(',').Select(int.Parse), code.Returns(read));
         Assert.True(code.ReturnsWhereNothingIsPrinted(read));
+    }
+
+    /// <summary>A return straight after its if, on the same line, is the line's one statement, and the copy prints at it as at any other.</summary>
+    [Theory]
+    [InlineData("members.php", "<?php\nfunction findMember(array $members) {\n    if (count($members) == 0) { return null; }\n    return $members[0];\n}\n", "findMember", "3,4")]
+    [InlineData("members.js", "function findMember(members) {\n  if (members.length === 0) return null;\n  return members[0];\n}\n", "findMember", "2,3")]
+    [InlineData("members.c", "struct member *find(struct member *members, int count) {\n    if (count == 0) { return NULL; }\n    return &members[0];\n}\n", "find", "2,3")]
+    public void AReturnOnTheLineOfItsIfIsPrintedAt(string file, string program, string function, string printed)
+    {
+        var (code, read) = Read(file, program, function);
+
+        Assert.Equal(printed.Split(',').Select(int.Parse), code.Returns(read));
+        Assert.False(code.ReturnsWhereNothingIsPrinted(read));
     }
 
     [Theory]

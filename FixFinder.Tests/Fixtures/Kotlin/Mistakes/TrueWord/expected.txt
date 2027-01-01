@@ -1,0 +1,4 @@
+line 2: unresolved reference 'True'.
+  explained as: Kotlin writes its two answers to a yes-or-no question in small letters: true and false.
+  kotlin-other-languages-word changes line 2 to:
+    |     val done = true

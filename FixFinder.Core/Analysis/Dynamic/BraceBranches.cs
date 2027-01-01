@@ -26,6 +26,7 @@ internal static partial class BraceBranches
     {
         ".java" => JavaNullOrigin.Dialect,
         ".scala" => ScalaNullOrigin.Dialect,
+        ".kt" => KotlinNullOrigin.Dialect,
         ".cs" => CSharpNullOrigin.Dialect,
         ".js" or ".mjs" or ".cjs" or ".ts" or ".mts" or ".cts" => JavaScriptMissingOrigin.Dialect,
         ".go" => GoNilOrigin.Dialect,

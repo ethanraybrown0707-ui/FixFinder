@@ -546,11 +546,7 @@ internal static class BraceMissingValue
             // Found in the masked line, so a ; or a return in a comment or in text is passed over. A last line whose value a
             // function gives back has no return: all of it is what is given back.
             var code = masked[line - 1];
-            var at = code.IndexOf("return", StringComparison.Ordinal);
-            var end = code.LastIndexOf(';');
-            if (!Regex.IsMatch(code, @"^\s*return\b")) (at, end) = (code.Length - code.TrimStart().Length, code.TrimEnd().Length - 1);
-            if (at < 0) return;
-            if (end < at) end = code.TrimEnd().Length - 1;
+            var (at, end) = BraceCode.ReturnOn(code) ?? (code.Length - code.TrimStart().Length, code.TrimEnd().Length - 1);
             _lines[line - 1] = text[..at] + dialect.WrappedReturn(statement, text[at..(end + 1)]) + text[(end + 1)..];
         }
     }
@@ -853,7 +849,7 @@ internal static class BraceMissingValue
             foreach (var line in code.Returns(function).Where(line => line != call.Returned))
             {
                 steps.Add(NeverRan(line, call.During, inThatCall: true));
-                evidence.Add($"Line {line} did not run in that call.");
+                evidence.Add($"Line {line} did not {(code.ReturnsAfterItsIf(line) ? "return" : "run")} in that call.");
             }
 
             // What it gave back was another of the program's calls' value - return found, where found = findMember(id) gave it,
@@ -940,10 +936,12 @@ internal static class BraceMissingValue
         /// </summary>
         private string NeverRan(int line, IReadOnlyList<string> during, bool inThatCall)
         {
-            var said = $"Line {line}, {Code(code.Text(line))}, never ran{(inThatCall ? " in that call" : "")}";
+            var isOnTheIfsLine = code.ReturnsAfterItsIf(line);
+            var said = $"Line {line}, {Code(code.Text(line))}, {(isOnTheIfsLine ? "gave nothing back" : "never ran")}{(inThatCall ? " in that call" : "")}";
 
             if (code.IfAbove(line) is { } condition && during.Count(each => each == $"if {condition}") is > 0 and var checks)
-                return $"{said}: the if on line {condition}, {Code(code.Text(condition))}, was checked {Times(checks)} and was never true.";
+                return isOnTheIfsLine ? $"{said}: its test was checked {Times(checks)} and was never true."
+                    : $"{said}: the if on line {condition}, {Code(code.Text(condition))}, was checked {Times(checks)} and was never true.";
 
             return said + ".";
         }
@@ -982,8 +980,19 @@ internal enum ReturnFrom
 /// <summary>A file's lines, read once: where its functions are, and what sets, returns and decides in each.</summary>
 internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<string> lines, IReadOnlyList<string> masked)
 {
-    [GeneratedRegex(@"^\s*return\b[^;{}]*;?\s*$")]
+    /// <summary>
+    /// A line whose one statement is a return with its value: by itself, or straight after an if, an else or both, in braces or not -
+    /// <c>if (found == null) return null</c>. Not Kotlin's return@forEach, which leaves only the block it names.
+    /// </summary>
+    [GeneratedRegex(@"^\s*(?:(?<return>return\b(?!@)[^;{}]*;?)|(?:\}\s*)?(?=else\b|if\b)(?:else\b\s*)?(?:(?<if>if)\b[^{};]*\{\s*(?<return>return\b(?!@)[^;{}]*;?)\s*\}|(?<if>if)\s*\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)\s*(?<return>return\b(?!@)[^;{}]*;?)|\{\s*(?<return>return\b(?!@)[^;{}]*;?)\s*\}|(?<return>return\b(?!@)[^;{}]*;?)))\s*$")]
     private static partial Regex ReturnStatement();
+
+    /// <summary>Where the return of a line that holds no other statement starts and ends, 0-based, both of them in it - or null.</summary>
+    public static (int At, int End)? ReturnOn(string masked) =>
+        ReturnStatement().Match(masked) is { Success: true } line ? (line.Groups["return"].Index, line.Groups["return"].Index + line.Groups["return"].Value.TrimEnd().Length - 1) : null;
+
+    /// <summary>Whether the line's return comes after an if on the line, so that the line can run without returning.</summary>
+    public bool ReturnsAfterItsIf(int line) => ReturnStatement().Match(masked[line - 1]) is { Success: true } said && said.Groups["if"].Success;
 
     [GeneratedRegex(@"^\s*return\s+(?<name>[A-Za-z_$][\w$]*)\s*;?\s*$")]
     private static partial Regex ReturnedVariable();
@@ -1328,8 +1337,8 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
         }
     }
 
-    /// <summary>Where the return that starts the line is.</summary>
-    private int ReturnColumn(int line) => masked[line - 1].Length - masked[line - 1].TrimStart().Length;
+    /// <summary>Where the line's return is - or, for a last line given back without one, its value.</summary>
+    private int ReturnColumn(int line) => ReturnOn(masked[line - 1]) is var (at, _) ? at : masked[line - 1].Length - masked[line - 1].TrimStart().Length;
 
     /// <summary>
     /// What a return at the column of the line gives back from, told from the blocks around it, innermost first, out to the
@@ -1437,7 +1446,7 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     /// <summary>The variable a return gives back, when that is all it gives - return best; or a last line given back, best - or null.</summary>
     public string? ReturnedName(int line)
     {
-        var returned = ReturnedVariable().Match(masked[line - 1]);
+        var returned = ReturnedVariable().Match(ReturnOn(masked[line - 1]) is var (at, end) ? masked[line - 1][at..(end + 1)] : masked[line - 1]);
         if (!returned.Success && FunctionAround(line) is { } function && LastLineGivenBack(function) == line) returned = NameAlone().Match(masked[line - 1]);
 
         return returned.Success && returned.Groups["name"].Value is not ("null" or "nil" or "undefined" or "this" or "true" or "false")
@@ -1469,6 +1478,7 @@ internal sealed partial class BraceCode(BraceDialect dialect, IReadOnlyList<stri
     /// <summary>The if or else if a line is the first statement under, when its block opens on its own line: the line that runs only when it is true.</summary>
     public int? IfAbove(int line)
     {
+        if (ReturnsAfterItsIf(line)) return line;
         var braceOnItsOwn = false;
 
         for (var above = line - 1; above >= 1; above--)

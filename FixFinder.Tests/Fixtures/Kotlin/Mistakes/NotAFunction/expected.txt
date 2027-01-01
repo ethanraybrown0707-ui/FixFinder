@@ -1,0 +1,3 @@
+line 3: unresolved reference 'total'.
+  explained as: Every name - a variable, a function, a class - has to be there before it can be used: defined in the program, part of Kotlin itself, or brought in with an import.
+  no change

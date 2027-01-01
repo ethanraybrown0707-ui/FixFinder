@@ -41,6 +41,7 @@ public static partial class UnreachableBranchPatterns
         new("go-", CodePattern.Files(".go"), Syntax.CLike, BareBraceChains),
         new("rust-", CodePattern.Files(".rs"), Syntax.CLike, BareBraceChains),
         new("scala-", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ScalaChains),
+        new("kotlin-", CodePattern.Files(".kt"), Syntax.Kotlin, KotlinChains),
         new("python-", CodePattern.Files(".py", ".pyw"), Syntax.Python, PythonChains),
         new("ruby-", CodePattern.Files(".rb"), Syntax.Python, KeywordChains(@"if\b", @"elsif\b", @"^\s*(?:else|end)\b", @"(?:\s+then\b.*)?$")),
         new("lua-", CodePattern.Files(".lua"), Syntax.Lua, KeywordChains(@"if\b", @"elseif\b", @"^\s*(?:else|end)\b", @"\s+then\b.*$")),
@@ -201,6 +202,10 @@ public static partial class UnreachableBranchPatterns
     /// <summary>Scala's: if (...) with braces, as Java's, or Scala 3's if cond then, else if cond then, at one indentation.</summary>
     private static IEnumerable<Chain> ScalaChains(IReadOnlyList<string> masked) =>
         BraceChains(masked).Concat(KeywordChains(@"if\b", @"else\s+if\b", @"^\s*else\b(?!\s+if)", @"\s+then\b.*$")(masked));
+
+    /// <summary>Kotlin's: if (...) with braces, as Java's, or when { with a test and an arrow on each line.</summary>
+    private static IEnumerable<Chain> KotlinChains(IReadOnlyList<string> masked) =>
+        BraceChains(masked).Concat(ClauseChains(@"\bwhen\s*\{\s*$", @"^\s*\}")(masked));
 
     /// <summary>
     /// Chains written with keywords and indentation: a first header, the headers after it at its indentation, and a line that

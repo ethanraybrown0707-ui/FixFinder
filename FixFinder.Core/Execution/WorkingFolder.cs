@@ -11,7 +11,7 @@ namespace FixFinder.Core.Execution;
 /// program that opened scores.txt was reported as crashing with a FileNotFoundException. The build still goes where it
 /// always did; only the folder the program starts from changes.
 ///
-/// Java starts from the project's folder - the one holding src, or src/main/java - because that is where an IDE or a
+/// Java and Kotlin start from the project's folder - the one holding src, or src/main/java - because that is where an IDE or a
 /// build tool starts it. C and C++ start beside their source, as a program built at a command line does - or, built by a
 /// Makefile or CMakeLists.txt, in that file's folder, where make is run. Either way, a
 /// file the program names in quotes settles it: if it is not in that folder but is in one of the others the program
@@ -31,12 +31,12 @@ public static partial class WorkingFolder
     private static partial Regex CharacterLiteral();
 
     public static bool Chooses(string file) => Path.GetExtension(file).ToLowerInvariant() is
-        ".java" or ".c" or ".cpp" or ".cc" or ".cxx" or ".c++";
+        ".java" or ".kt" or ".c" or ".cpp" or ".cc" or ".cxx" or ".c++";
 
     public static Choice For(string chosen)
     {
         var file = Path.GetFullPath(chosen);
-        var build = IsJava(file) ? null : NativeBuild.For(file).Build;
+        var build = RunsOnJava(file) ? null : NativeBuild.For(file).Build;
         var folders = FoldersToStartFrom(file, build);
         var named = FilesNamedIn(SourcesOf(file));
 
@@ -65,7 +65,7 @@ public static partial class WorkingFolder
         var sourceRoot = SourceRoot(file);
         var root = IsInside(sourceRoot, start) ? start : sourceRoot;
 
-        if (IsJava(file) || NativeBuild.For(file).Build is not { } build) return root;
+        if (RunsOnJava(file) || NativeBuild.For(file).Build is not { } build) return root;
 
         while (!IsInside(build.Folder, root) && Path.GetDirectoryName(root) is { } parent) root = parent;
         return root;
@@ -79,8 +79,8 @@ public static partial class WorkingFolder
     {
         var beside = Path.GetDirectoryName(file)!;
 
-        IEnumerable<string> folders = IsJava(file)
-            ? [JavaProjectFolder(ProgramLayout.JavaSourceRoot(file)), ProgramLayout.JavaSourceRoot(file), beside]
+        IEnumerable<string> folders = RunsOnJava(file)
+            ? [JavaProjectFolder(SourceRoot(file)), SourceRoot(file), beside]
             : build is not null ? [build.Folder, beside, FolderHoldingSrc(beside) ?? beside]
             : [beside, FolderHoldingSrc(beside) ?? beside];
 
@@ -93,14 +93,14 @@ public static partial class WorkingFolder
         !string.Equals(folder, Path.GetDirectoryName(file), StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// The folder an IDE or a build tool starts a Java program from: the one holding src/main/java or src/test/java in a
-    /// Maven or Gradle layout, the one holding src when the source is kept in src, and otherwise the source root itself.
+    /// The folder an IDE or a build tool starts a Java or Kotlin program from: the one holding src/main/java, src/test/java or
+    /// src/main/kotlin in a Maven or Gradle layout, the one holding src when the source is kept in src, and otherwise the source root itself.
     /// </summary>
     public static string JavaProjectFolder(string sourceRoot)
     {
         var root = new DirectoryInfo(sourceRoot);
 
-        if (Named(root, "java") && root.Parent is { } kind && (Named(kind, "main") || Named(kind, "test")) &&
+        if ((Named(root, "java") || Named(root, "kotlin")) && root.Parent is { } kind && (Named(kind, "main") || Named(kind, "test")) &&
             kind.Parent is { } src && Named(src, "src") && src.Parent is { } project)
         {
             return project.FullName;
@@ -119,7 +119,10 @@ public static partial class WorkingFolder
         !string.Equals(folder, Path.GetDirectoryName(file), StringComparison.OrdinalIgnoreCase) &&
         !string.Equals(folder, SourceRoot(file), StringComparison.OrdinalIgnoreCase);
 
-    private static string SourceRoot(string file) => IsJava(file) ? ProgramLayout.JavaSourceRoot(file) : Path.GetDirectoryName(file)!;
+    private static string SourceRoot(string file) =>
+        IsJava(file) ? ProgramLayout.JavaSourceRoot(file) : KotlinProgram.IsKotlin(file) ? KotlinProgram.FolderReadFrom(file) : Path.GetDirectoryName(file)!;
+
+    private static bool RunsOnJava(string file) => IsJava(file) || KotlinProgram.IsKotlin(file);
 
     private static bool IsJava(string file) => Path.GetExtension(file).Equals(".java", StringComparison.OrdinalIgnoreCase);
 
@@ -133,6 +136,7 @@ public static partial class WorkingFolder
 
     private static IEnumerable<string> SourcesOf(string file)
     {
+        if (KotlinProgram.IsKotlin(file)) return KotlinProgram.Of(file).Files;
         if (!IsJava(file)) return ProgramLayout.NativeSources(file);
 
         try

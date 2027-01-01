@@ -1,0 +1,3 @@
+AbstractBody\AbstractBody.kt:2:5: error: function 'area' without a body must be abstract.
+    fun area(): Double
+    ^^^^^^^^^^^^^^^^^^

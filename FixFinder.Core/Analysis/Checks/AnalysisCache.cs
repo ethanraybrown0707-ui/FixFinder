@@ -14,8 +14,8 @@ namespace FixFinder.Core.Analysis.Checks;
 /// and where they are; every function it can call, found by name so that a call through any object still counts, and by
 /// following its calls through what its module imports, whatever name the function was imported under; every function
 /// those can call in turn; every line of every file that is not inside a function - imports, exports, typedefs,
-/// fields, code at the top level; and the list of every function the program has, with what each declares global. Code at
-/// the top level depends on every function in its file as well, since any of them may change its variables. Change any
+/// fields, code at the top level; the list of every function the program has, with what each declares global; and what the
+/// whole program settles about its locks, its files and the numbers it names. Code at the top level depends on every function in its file as well, since any of them may change its variables. Change any
 /// of that and the function is
 /// analysed again. When the readers' positions cannot be relied on - a function with no end, or two that overlap without
 /// one being inside the other - every line of every file counts instead, so only an unchanged program is reused. The
@@ -57,7 +57,8 @@ public sealed class AnalysisCache
     internal void Finished(int reused, int analysed) => LastRun = (reused, analysed);
 
     /// <summary>The key each function's findings are kept under: a hash of everything the function's analysis depends on.</summary>
-    internal static Dictionary<IrFunction, string> KeysFor(IrProgram program, SourceText source)
+    /// <param name="settledByTheWholeProgram">What the check of a function is told of code it need not call, in words: that no method closes a field, say.</param>
+    internal static Dictionary<IrFunction, string> KeysFor(IrProgram program, SourceText source, IEnumerable<string> settledByTheWholeProgram)
     {
         var functions = program.AllFunctions.ToList();
         var files = program.Files.Concat(functions.Select(f => f.Span.File)).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -68,6 +69,7 @@ public sealed class AnalysisCache
         foreach (var file in files) context.Append(file).Append('\n').Append(OutsideFunctions(file, ownLines, source)).Append('\n');
         foreach (var function in functions.OrderBy(f => f.FullName, StringComparer.Ordinal).ThenBy(f => f.Span.Line))
             context.Append(Signature(function)).Append('\n');
+        foreach (var settled in settledByTheWholeProgram.Order(StringComparer.Ordinal)) context.Append(settled).Append('\n');
         var contextHash = Hash(context.ToString());
 
         var owning = new HashSet<IrFunction>(ownLines, ReferenceEqualityComparer.Instance);

@@ -1,0 +1,6 @@
+ArrayGet\ArrayGet.kt:3:11: error: unresolved reference 'add' on receiver of type 'Array<Int>'.
+    marks.add(3)
+          ^^^
+ArrayGet\ArrayGet.kt:5:16: error: argument type mismatch: actual type is 'String', but 'Int' was expected.
+    marks[0] = "x"
+               ^^^

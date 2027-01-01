@@ -374,6 +374,7 @@ public static partial class CandidateRanker
         "java" => ["java", "spring", "android"],
         "go" => ["go"],
         "scala" => ["scala", "scala-3", "sbt"],
+        "kotlin" => ["kotlin", "java", "android"],
         "ocaml" => ["ocaml"],
         "rust" => ["rust"],
         "gcc" => ["c++", "c", "gcc", "clang"],

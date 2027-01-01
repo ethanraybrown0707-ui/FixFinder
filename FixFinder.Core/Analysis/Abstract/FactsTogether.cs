@@ -102,6 +102,12 @@ public sealed class FactsTogether
     /// <summary>The pairs followed, by where each stands among the names: true where they are the same, false where they are not.</summary>
     private readonly Dictionary<int, Pair> _pairs;
 
+    /// <summary>
+    /// Kept beside the names: true until the way goes past a call that may not come back, where another way did not. The code after it may
+    /// then never be reached with what the way holds.
+    /// </summary>
+    private const string StillGoingOn = "<still going on>";
+
     private bool FollowsMoreThanNames => _fields.Count > 0 || _pairs.Count > 0;
 
     /// <summary>
@@ -112,7 +118,7 @@ public sealed class FactsTogether
 
     private bool IsPython => _evaluator.Language == SourceLanguage.Python;
 
-    /// <summary>Whether taking a field of nothing, or an item, ends the way it is on. PHP and PowerShell say so and go on.</summary>
+    /// <summary>Whether taking a field of nothing, or an item, ends the way it is on. PHP and PowerShell say so and go on, and Kotlin's compiler lets no other code do it.</summary>
     private readonly bool _usingNothingStops;
 
     /// <summary>The variables followed only because one asked about is given them, whose own tests - of the one given them - say nothing of them.</summary>
@@ -125,8 +131,8 @@ public sealed class FactsTogether
         _fixpoint = fixpoint;
         _evaluator = evaluator;
         _pairs = pairs.Select((pair, at) => (Pair: pair, At: names.Count + at)).ToDictionary(each => each.At, each => each.Pair);
-        _names = [.. names, .. pairs.Select(pair => $"{pair.One} == {pair.Other}")];
-        _usingNothingStops = evaluator.Language is not (SourceLanguage.Php or SourceLanguage.PowerShell or SourceLanguage.Bash or SourceLanguage.Rust);
+        _names = names.Count == 0 ? [] : [.. names, .. pairs.Select(pair => $"{pair.One} == {pair.Other}"), StillGoingOn];
+        _usingNothingStops = evaluator.Language is not (SourceLanguage.Php or SourceLanguage.PowerShell or SourceLanguage.Bash or SourceLanguage.Rust or SourceLanguage.Kotlin);
         _fields = _names.Select((name, at) => (name, at)).Where(each => each.name.Contains('.') && !_pairs.ContainsKey(each.at)).ToDictionary(each => each.at, each => each.name.Split('.'));
         _entry = Followed();
     }
@@ -235,7 +241,8 @@ public sealed class FactsTogether
     /// Whether some way to an instruction - or, past the last, to the block's end - leaves the variable nothing. True as
     /// well when the ways were too many to follow.
     /// </summary>
-    public bool CanBeNothing(string name, int block, int instruction)
+    /// <param name="tested">The tests within the instruction that what is asked about is past, and how each came out.</param>
+    public bool CanBeNothing(string name, int block, int instruction, IReadOnlyCollection<(Expr Test, bool Holds)>? tested = null)
     {
         var at = _names.IndexOf(name);
         if (_entry is null || at < 0) return true;
@@ -249,7 +256,8 @@ public sealed class FactsTogether
             state = _evaluator.Apply(state, before);
         }
 
-        return here.Any(way => (way[at].Kinds & Kinds.AnyNothing) != 0);
+        foreach (var (test, holds) in tested ?? []) here = here.SelectMany(way => Where(way, test, holds)).Distinct().ToList();
+        return here.Any(way => (way[at].Kinds & Kinds.AnyNothing) != 0 && way[_names.Count - 1].Kinds == Kinds.True);
     }
 
     /// <summary>A field reached through names alone, as list.head is; null for anything else.</summary>
@@ -327,7 +335,7 @@ public sealed class FactsTogether
         if (_names.Count == 0) return null;
 
         var start = _fixpoint.EntryOf(_graph.Entry);
-        var entry = new Dictionary<int, HashSet<Way>> { [_graph.Entry] = [new Way([.. _names.Select((name, at) => _pairs.ContainsKey(at) ? MayBeTheSame : _fields.ContainsKey(at) ? NotKnown : FactOf(start[name]))])] };
+        var entry = new Dictionary<int, HashSet<Way>> { [_graph.Entry] = [new Way([.. _names.Select((name, at) => name == StillGoingOn ? new Fact(Kinds.True) : _pairs.ContainsKey(at) ? MayBeTheSame : _fields.ContainsKey(at) ? NotKnown : FactOf(start[name]))])] };
         var pending = new Queue<(int Block, List<Way> Arriving)>([(_graph.Entry, [.. entry[_graph.Entry]])]);
         var steps = 0;
 
@@ -451,6 +459,9 @@ public sealed class FactsTogether
                 case DeclareInstruction declare:
                     var fresh = WithoutPairs(Written(way, new Name(declare.Span, declare.Variable)), pair => pair.Names.Contains(declare.Variable));
                     after.Add(Set(fresh, declare.Variable, FactOf(_evaluator.FromType(declare.Type))));
+                    break;
+                case ForgetInstruction { MayBeTheEnd: true }:
+                    after.Add(Set(AfterOtherCode(way), StillGoingOn, new Fact(Kinds.Something)));
                     break;
                 case ForgetInstruction forget:
                     after.Add(forget.Names.Aggregate(AfterOtherCode(WithoutPairs(way, pair => pair.Names.Overlaps(forget.Names))), (forgetting, name) => Set(forgetting, name, new Fact(Kinds.Any))));
@@ -615,8 +626,11 @@ public sealed class FactsTogether
             _pairs.FirstOrDefault(pair => pair.Value.Asks(one, another)) is { Value: not null } together)
             return Kept(way, together.Key, same ? Kinds.True : Kinds.False);
 
-        var (tested, other) = compare.Left is Name || PlaceOf(compare.Left) >= 0 ? (compare.Left, compare.Right) : (compare.Right, compare.Left);
+        var (tested, other) = compare.Left is Name or AssignValue || PlaceOf(compare.Left) >= 0 ? (compare.Left, compare.Right) : (compare.Right, compare.Left);
         if (tested is AssignValue { Target: Name given }) (way, tested) = (Changed(way, tested, AbstractState.Start), given);
+
+        // (e.prev = tail) == null asks it of tail.
+        else if (tested is AssignValue { ValueBeforeAssigning: false } kept && SameThings.InTheEnd(kept) is Name handedOn) (way, tested) = (Changed(way, tested, AbstractState.Start), handedOn);
         if (PlaceOf(tested) is not (>= 0 and var at)) return [way];
 
         if (other is Literal { Kind: LiteralKind.Null } nothing)

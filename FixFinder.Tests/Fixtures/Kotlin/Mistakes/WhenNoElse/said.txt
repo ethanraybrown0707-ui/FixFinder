@@ -1,0 +1,3 @@
+WhenNoElse.kt:2:12: error: 'when' expression must be exhaustive. Add an 'else' branch.
+    return when {
+           ^^^^

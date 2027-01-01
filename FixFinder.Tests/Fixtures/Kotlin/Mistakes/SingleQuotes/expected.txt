@@ -1,0 +1,4 @@
+line 2: too many characters in a character literal.
+  explained as: Single quotes hold one character, 'a'.
+  kotlin-double-quotes changes line 2 to:
+    |     println("hello")

@@ -1,0 +1,4 @@
+line 2: syntax error: Expecting '(' to open a loop range.
+  explained as: What an if or a while tests, and what a for goes through, always stands in ( ) in Kotlin.
+  kotlin-brackets-round-test changes line 2 to:
+    |     for (n in 1..3) {

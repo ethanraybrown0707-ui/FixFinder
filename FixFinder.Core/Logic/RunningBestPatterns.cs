@@ -104,6 +104,11 @@ public static partial class RunningBestPatterns
             new(@"^\s*for\s*\(?\s*(?<item>[a-z_]\w*)\s*<-\s*(?<items>[a-z_][\w.]*)\s*\)?\s*(?:do\b|\{|$)"),
             new(@"^\s*for\s*\(?\s*(?<index>[a-z_]\w*)\s*<-\s*0\s+(?:until|to)\b"),
             items => $"{items}(0)", 0, "a list"),
+        new("logic-kotlin-best-starts-at-zero", CodePattern.Files(".kt"), Syntax.Kotlin,
+            new(@"^(?<indent>\s*)var\s+(?<name>[a-z_]\w*)(?:\s*:\s*\w+)?\s*=\s*(?<zero>0(?:\.0)?)\s*$"),
+            new(@"^\s*for\s*\(\s*(?<item>[a-z_]\w*)\s+in\s+(?<items>[a-z_][\w.]*)\s*\)"),
+            new(@"^\s*for\s*\(\s*(?<index>[a-z_]\w*)\s+in\s+(?:0\s*(?:until\b|\.\.)|[a-z_][\w.]*\.indices\b)"),
+            items => $"{items}[0]", 0, "a list"),
     ];
 
     public static IReadOnlyList<ILogicPattern> All { get; } =

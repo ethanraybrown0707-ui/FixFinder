@@ -40,7 +40,6 @@ public static partial class AbstractChecks
         Proofs.ExplicitContracts? declared = null, MethodsElsewhere? elsewhere = null)
     {
         var findings = new List<AnalysisFinding>();
-        var keys = cache is null ? null : AnalysisCache.KeysFor(program, source);
         following ??= new PathFollowing();
         var targets = new CallTargets(program);
         var effects = new Effects(program, targets);
@@ -50,6 +49,27 @@ public static partial class AbstractChecks
         var promises = new Dictionary<IrFunction, Promise>(ReferenceEqualityComparer.Instance);
         var contracts = new Dictionary<IrFunction, IReadOnlyList<Precondition>>(ReferenceEqualityComparer.Instance);
         declared ??= Proofs.ExplicitContracts.Read(program, source);
+        // Nothing is followed of a variable that code written inside the function can change, as kept can be after run(names, kept.append):
+        // a division by what it holds is looked at again as one by any other variable, which a test before it may have shown not to be 0.
+        bool SettledByATestOfWhatOthersChange(AnalysisFinding division, Evaluator evaluator, ControlFlowGraph graph)
+        {
+            if (evaluator.Volatile.Count == 0 || Find(graph, division.Span) is not Binary { Right: var dividedBy }) return false;
+            var changedByOthers = IrWalk.Names(dividedBy).Where(evaluator.Volatile.Contains).ToHashSet(StringComparer.Ordinal);
+            if (changedByOthers.Count == 0) return false;
+
+            var asItsOwn = evaluator.FollowingToo(changedByOthers);
+            var divisors = new List<AbstractValue>();
+            new FunctionChecks(graph, Fixpoint.Run(graph, asItsOwn, StartOf(graph.Function, asItsOwn)), asItsOwn, source, [], targets, effects, ContractsOf)
+            {
+                DivisionMade = (binary, divisor) =>
+                {
+                    if (binary.Span == division.Span) divisors.Add(divisor);
+                },
+            }.Run();
+
+            return divisors.All(divisor => divisor.IsNumber && (divisor.SizeForgotten || !divisor.Number.Contains(0)));
+        }
+
         IReadOnlyList<Precondition> ContractsOf(IrFunction callee) => contracts.TryGetValue(callee, out var known) ? known : contracts[callee] = Contracts.Of(callee, declared);
 
         // Built once for the program: which functions are written inside which is a fact about the whole program, and
@@ -57,7 +77,7 @@ public static partial class AbstractChecks
         var nesting = new Nesting(program);
 
         // The program's own functions that give back a file they have just opened, so a call to one opens a file at the caller.
-        var elsewhereInTheProgram = Protocols.ElsewhereInTheProgram.Of(program);
+        var elsewhereInTheProgram = Protocols.ElsewhereInTheProgram.Of(program, isAllOfIt: elsewhere is null);
         var openers = program.AllFunctions
             .Where(_ => !elsewhereInTheProgram.OpenIsItsOwn)
             .Select(function => (Function: function, Opener: Protocols.OpenerOf(function, program.Language)))
@@ -65,6 +85,8 @@ public static partial class AbstractChecks
             .ToDictionary(each => each.Function, each => each.Opener!, (IEqualityComparer<IrFunction>)ReferenceEqualityComparer.Instance);
 
         var constants = NumbersNamedOnce(program);
+        var keys = cache is null ? null : AnalysisCache.KeysFor(program, source,
+            elsewhereInTheProgram.InWords.Concat(constants.Select(constant => $"{constant.Key} is {constant.Value.ToString("R", CultureInfo.InvariantCulture)}")));
         var enumCases = EnumCases.Of(program);
         var functions = program.AllFunctions.Select(function =>
         {
@@ -76,6 +98,7 @@ public static partial class AbstractChecks
                 Escaping = Scopes.Escaping(function),
                 Locals = locals,
                 Constants = constants,
+                Within = function,
                 DeclaredTypes = program.Language == SourceLanguage.Php ? WhileAsGiven(DeclaredTypes(function), function) : DeclaredTypes(function),
                 OwnTypes = ownTypes,
                 EnumCases = enumCases,
@@ -84,6 +107,7 @@ public static partial class AbstractChecks
                     ? !target.Overridable && summaries.TryGetValue(target.Function, out var returned) ? returned : null
                     : elsewhere is null ? null : GivenElsewhere(call, function, locals),
                 LeavesArgumentAlone = (call, position) => leftAlone.LeavesAlone(call, position, function, locals),
+                MayTakeSomethingFrom = (call, position) => leftAlone.MayTakeSomethingFrom(call, position, function, locals),
             };
             return (Function: function, Evaluator: evaluator, Graph: CfgBuilder.Build(function));
         }).ToList();
@@ -168,6 +192,7 @@ public static partial class AbstractChecks
                 FollowedThoughDecorated = declared.OnlyContractDecorators,
                 Openers = openers,
                 ElsewhereInTheProgram = elsewhereInTheProgram,
+                HandedOn = leftAlone,
             }.Run();
             return local;
         }
@@ -247,7 +272,7 @@ public static partial class AbstractChecks
             }
 
             var uncaught = CaughtFailures.Uncaught(refined[at] ?? read[at]!, function, program, evaluator.DeclaredTypes)
-                .Where(finding => finding.CheckId != "analysis-division-by-zero" || !SettledByTheCodeAround(finding, graph, nesting)).ToList();
+                .Where(finding => finding.CheckId != "analysis-division-by-zero" || !SettledByTheCodeAround(finding, graph, nesting) && !SettledByATestOfWhatOthersChange(finding, evaluator, graph)).ToList();
             var found = WithSlices(graph, uncaught).Select(finding => finding with { Function = function.FullName }).ToList();
             findings.AddRange(found);
             analysed++;
@@ -270,6 +295,7 @@ public static partial class AbstractChecks
 
         findings.AddRange(ReplacedEachTimeRound.Find(program, source, "following what each loop gives a variable that starts at 0"));
         findings.AddRange(InnerLoopSharesCounter.Find(program, "following which variable each loop counts with"));
+        findings.AddRange(TwoTextsAtOnce.Find(program, source, "comparing the texts each test asks about").Where(found => !findings.Any(said => said.CheckId == found.CheckId && said.Span.Line == found.Span.Line)).ToList());
         findings.AddRange(DeclarationHidesOuter.Find(program, nesting, source, "following which variable each name means in each block"));
 
         findings.AddRange(FlagNeverSet.Find(program, functions.Select(f => f.Function), source,
@@ -417,6 +443,8 @@ public static partial class AbstractChecks
                 Locals = evaluator.Locals,
                 CallReturns = evaluator.CallReturns,
                 LeavesArgumentAlone = evaluator.LeavesArgumentAlone,
+                MayTakeSomethingFrom = evaluator.MayTakeSomethingFrom,
+                Within = evaluator.Within,
                 DeclaredTypes = evaluator.DeclaredTypes,
                 OwnTypes = evaluator.OwnTypes,
                 References = evaluator.References,
@@ -445,7 +473,7 @@ public static partial class AbstractChecks
         bool NeverZero((IrFunction Function, Evaluator Evaluator, ControlFlowGraph Graph) callee, Dictionary<string, AbstractValue> bound, SourceSpan at)
         {
             var start = bound.Aggregate(StartOf(callee.Function, callee.Evaluator), (state, given) => callee.Evaluator.Store(state, given.Key, given.Value));
-            var divisors = new List<Interval?>();
+            var divisors = new List<AbstractValue>();
 
             new FunctionChecks(callee.Graph, Fixpoint.Run(callee.Graph, callee.Evaluator, start), callee.Evaluator, source, [], targets, effects, contractsOf)
             {
@@ -456,7 +484,7 @@ public static partial class AbstractChecks
             }.Run();
 
             // A division these arguments never reach is never by zero; one whose divisor cannot be bounded may be.
-            return divisors.All(divisor => divisor is { } range && !range.IsTop && !range.Contains(0));
+            return divisors.All(divisor => divisor is { IsNumber: true, Number: var range } && !range.IsTop && !range.Contains(0));
         }
 
         return findings.Select(finding => finding.CheckId == division && finding.Function is { } name && dividing.Contains(name) && NoCallMakesItZero(finding)
@@ -658,7 +686,7 @@ public static partial class AbstractChecks
             state = evaluator.Store(state, parameter.Name, value);
         }
 
-        if (evaluator.Language != SourceLanguage.Python && function.Owner is not null && !function.IsStatic)
+        if (evaluator.Language != SourceLanguage.Python && function.Owner is not null && !function.IsStatic && function.Parameters is not [{ Name: "this" }, ..])
             state = state.With("this", Failures.ReceiverCanBeNothing(evaluator.Language)
                 ? AbstractValue.Of(ValueKind.Object) with { NullnessKnown = false }
                 : AbstractValue.Of(ValueKind.Object));
@@ -706,11 +734,14 @@ public static partial class AbstractChecks
         /// <summary>What the rest of the program settles about each function's locks and files.</summary>
         public Protocols.ElsewhereInTheProgram? ElsewhereInTheProgram { get; init; }
 
+        /// <summary>What the program's functions do to what they are handed, and to what they can reach without being handed it.</summary>
+        public ArgumentsLeftAlone? HandedOn { get; init; }
+
         /// <summary>Told of each call to one of the program's own functions, with what its parameters get from here - null when that cannot be told.</summary>
         public Action<CallTarget, Dictionary<string, AbstractValue>?>? CallMade { get; init; }
 
         /// <summary>Told of each division, with the values its divisor can have here - null when it is not known to be a number.</summary>
-        public Action<Binary, Interval?>? DivisionMade { get; init; }
+        public Action<Binary, AbstractValue>? DivisionMade { get; init; }
 
         private bool IsPython => evaluator.Language == SourceLanguage.Python;
 
@@ -726,7 +757,17 @@ public static partial class AbstractChecks
         private bool CanBeNothing(string name, bool andFields, bool andPairs)
         {
             if (!_factsAbout.TryGetValue((name, andFields, andPairs), out var facts)) _factsAbout[(name, andFields, andPairs)] = facts = FactsTogether.About(name, graph, fixpoint, evaluator, andFields, andPairs);
-            return facts?.CanBeNothing(name, _at.Block, _at.Instruction) != false;
+            return facts?.CanBeNothing(name, _at.Block, _at.Instruction, _testedWithin) != false;
+        }
+
+        /// <summary>The tests inside the value being looked through that came out one way for the part now looked at: the one of a != null ? a : b, for a and for b.</summary>
+        private readonly List<(Expr Test, bool Holds)> _testedWithin = [];
+
+        private void InspectWhere(Expr part, Expr test, bool holds, AbstractState state)
+        {
+            _testedWithin.Add((test, holds));
+            Inspect(part, evaluator.Assume(state, test, holds));
+            _testedWithin.RemoveAt(_testedWithin.Count - 1);
         }
 
         /// <summary>The program's own classes that are threads - class Worker extends Thread - whose objects start and join like one.</summary>
@@ -810,7 +851,7 @@ public static partial class AbstractChecks
         {
             var locals = (evaluator.Locals ?? new HashSet<string>()).Except(evaluator.Volatile).ToHashSet(StringComparer.Ordinal);
 
-            foreach (var (_, condition) in LoopBounds.NeverEnding(graph.Function, locals, evaluator.Addresses))
+            foreach (var (loop, condition) in LoopBounds.NeverEnding(graph.Function, locals, evaluator.Addresses))
             {
                 var tests = Leaves(condition).ToList();
                 var head = graph.Blocks.FirstOrDefault(b => b.IsLoopHead && b.Terminator is Branch branch && tests.Contains(branch.Condition, ReferenceEqualityComparer.Instance));
@@ -818,6 +859,9 @@ public static partial class AbstractChecks
 
                 var entry = fixpoint.EntryOf(head.Id);
                 if (!entry.IsReachable || !evaluator.Assume(entry, condition, true).IsReachable) continue;
+                if (HandedOn is { } handedOn && !evaluator.HoldsCopies && LoopBounds.MayChangeOutOfSight(loop, condition,
+                        name => entry[name].IsOnly(ValueKind.Text) || evaluator.KeepsItsSize(name) || !evaluator.Escaping.Contains(name) && handedOn.IsItsOwn(name, graph.Function),
+                        call => handedOn.ChangesNothing(call, graph.Function))) continue;
 
                 var names = string.Join(" or ", IrWalk.Names(condition).Where(locals.Contains).Select(IrText.AsWritten).Distinct().Select(n => $"`{n}`"));
                 Report("analysis-loop-never-ends", condition.Span, $"Nothing inside the loop changes {names}, so once `{Quote(condition)}` is true the loop never ends",
@@ -871,29 +915,30 @@ public static partial class AbstractChecks
             findings.Add(new AnalysisFinding(id, span, message, severity, confidence, kind, FoundBy) { Raises = raises });
 
         private string Quote(Expr expression) =>
-            IsRust && IrText.Kept(expression) is { } kept ? kept : source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
+            (IsRust || IsKotlin) && IrText.Kept(expression) is { } kept ? kept : source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
         /// <param name="asCallee">Whether this is what a call runs, which some languages allow on nothing.</param>
         private void Inspect(Expr expression, AbstractState state, bool asCallee = false)
         {
             if (IsRust) CheckRust(expression, state);
+            if (IsKotlin) CheckKotlin(expression, state);
             switch (expression)
             {
                 case Binary { Operator: BinaryOperator.And } both:
                     Inspect(both.Left, state);
-                    Inspect(both.Right, evaluator.Assume(state, both.Left, true));
+                    InspectWhere(both.Right, both.Left, holds: true, state);
                     return;
 
                 case Binary { Operator: BinaryOperator.Or } either:
                     Inspect(either.Left, state);
-                    Inspect(either.Right, evaluator.Assume(state, either.Left, false));
+                    InspectWhere(either.Right, either.Left, holds: false, state);
                     return;
 
                 case Conditional choice:
                     RecordChoice(choice, state);
                     Inspect(choice.Test, state);
-                    Inspect(choice.WhenTrue, evaluator.Assume(state, choice.Test, true));
-                    Inspect(choice.WhenFalse, evaluator.Assume(state, choice.Test, false));
+                    InspectWhere(choice.WhenTrue, choice.Test, holds: true, state);
+                    InspectWhere(choice.WhenFalse, choice.Test, holds: false, state);
                     return;
 
                 // A comma list works out one value after another, so each is read as the assignments before it left the
@@ -941,7 +986,7 @@ public static partial class AbstractChecks
                     break;
 
                 case ElementAccess element:
-                    CheckNotNull(element.Target, element, state, "taking an item from it");
+                    if (!IsKotlin) CheckNotNull(element.Target, element, state, "taking an item from it");
                     CheckIndex(element, state);
                     break;
 
@@ -1150,13 +1195,15 @@ public static partial class AbstractChecks
             if (binary.Operator is not (BinaryOperator.Divide or BinaryOperator.FloorDivide or BinaryOperator.Modulo)) return;
 
             var dividend = evaluator.Evaluate(binary.Left, state);
-            var divisor = evaluator.Evaluate(binary.Right, state);
-            DivisionMade?.Invoke(binary, divisor.IsNumber ? divisor.Number : null);
+
+            // The left side runs first, where the language says which does: marks.Max() stops the program before marks.Count is divided by.
+            var divisor = evaluator.Evaluate(binary.Right, evaluator.Language is SourceLanguage.Java or SourceLanguage.CSharp ? evaluator.AfterCalls(state, binary.Left) : state);
+            DivisionMade?.Invoke(binary, divisor);
             if (IsPowerShell) CheckDividingByNothing(binary, dividend, divisor);
             if (!divisor.IsNumber) return;
-            if (binary.Operator == BinaryOperator.Modulo && !dividend.IsNumber) return;
+            if (binary.Operator == BinaryOperator.Modulo && !dividend.IsNumber && !evaluator.WholeByType.BothSides(binary)) return;
 
-            var integersOnly = Failures.WholeNumberDivision(evaluator.Language,
+            var integersOnly = evaluator.WholeByType.BothSides(binary) || Failures.WholeNumberDivision(evaluator.Language,
                 dividend.IsOnly(ValueKind.Integer | ValueKind.Boolean), divisor.IsOnly(ValueKind.Integer | ValueKind.Boolean),
                 dividend.IsOnly(ValueKind.Real), divisor.IsOnly(ValueKind.Real), binary.Left is Literal, binary.Right is Literal) ||
                 IsPowerShell && divisor.IsOnly(ValueKind.Integer) && WholeWhenNothingIsWalked(binary);
@@ -1170,7 +1217,7 @@ public static partial class AbstractChecks
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` is always 0 here, so `{Quote(binary)}` fails with {failure}", Severity.Error, Confidence.Certain);
             }
-            else if (range.Contains(0) && !range.IsTop && !range.StartsWhereItsTypeDoes && (range.Low == 0 || range.High == 0 || IsRust && MadeFromWhatStartsAtZero(binary.Right, state)) && binary.Right is not Literal && Followable(binary.Right) && !CountsWhatIsWalked(binary))
+            else if (range.Contains(0) && !range.IsTop && !divisor.SizeForgotten && !range.StartsWhereItsTypeDoes && (range.Low == 0 || range.High == 0 || IsRust && MadeFromWhatStartsAtZero(binary.Right, state)) && binary.Right is not Literal && Followable(binary.Right) && !CountsWhatIsWalked(binary))
             {
                 Report("analysis-division-by-zero", binary.Span,
                     $"`{Quote(binary.Right)}` can still be 0 here, so `{Quote(binary)}` can fail with {failure}", Severity.Error, Confidence.Possible);
@@ -1308,7 +1355,7 @@ public static partial class AbstractChecks
 
             var size = length.IsExact ? $"has {length.Low} item{(length.Low == 1 ? "" : "s")}" : $"has at most {length.High} items";
             Report("analysis-index-out-of-range", element.Span,
-                $"`{Quote(element.Target)}` {size} here, so `{Quote(element)}` asks for a position that does not exist - {Failures.OutsideTheList(evaluator.Language)}" +
+                $"`{Quote(element.Target)}` {size} here, so `{Quote(element)}` asks for a position that does not exist - {Failures.OutsideOf(evaluator.Language, element.Target is Name { Identifier: var name } && evaluator.DeclaredTypes.TryGetValue(name, out var type) ? type : null).Failure}" +
                 SharedWith(element.Target, state),
                 Severity.Error, Confidence.Certain);
         }
@@ -1413,6 +1460,7 @@ public static partial class AbstractChecks
             SourceLanguage.PowerShell when method == "Peek" => Failures.TakingFromEmpty(SourceLanguage.PowerShell),
             SourceLanguage.Java when method is "pop" or "element" or "getFirst" or "getLast" or "removeFirst" or "removeLast" =>
                 "a NoSuchElementException (EmptyStackException for a Stack)",
+            SourceLanguage.Kotlin when method is "first" or "last" or "single" or "random" or "max" or "min" or "removeFirst" or "removeLast" => Failures.TakingFromEmpty(SourceLanguage.Kotlin),
             _ => null,
         };
 
@@ -1797,7 +1845,7 @@ public static partial class AbstractChecks
 
             foreach (var (span, (testedCanBeTrue, testedCanBeFalse, block, branch)) in _conditions)
             {
-                if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) || IsBash && AsksAfterASetting(branch.Condition) ||
+                if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) || IsAskedForTheCompiler(branch.Condition) || IsBash && AsksAfterASetting(branch.Condition) ||
                     branch.Condition is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(branch.Condition) ||
                     HoldsATestAlreadySaid(branch.Condition)) continue;
 
@@ -1826,7 +1874,10 @@ public static partial class AbstractChecks
                 if (block.IsLoopHead)
                 {
                     if (!canBeTrue && fixpoint.WayOutOf(block.Id)?.Target == unguarded)
-                        Report("analysis-loop-never-runs", span, $"`{text}` is already false when the loop is reached, so the loop never runs",
+                        // for (i in 5..1) asks nothing in words: what its test is written as is where the numbers end.
+                        Report("analysis-loop-never-runs", span, branch.Condition is Binary { Left: Name counter, Right: var end } asked && end.Span == asked.Span
+                                ? $"`{IrText.AsWritten(counter)}` would start {(asked.Operator is BinaryOperator.Less or BinaryOperator.Greater ? "at or past" : "past")} `{text}`, where the loop ends, so the loop never runs"
+                                : $"`{text}` is already false when the loop is reached, so the loop never runs",
                             Severity.Warning, Confidence.Likely, FindingKind.Logic);
                     continue;
                 }
@@ -1855,7 +1906,7 @@ public static partial class AbstractChecks
 
             foreach (var (span, (canBeTrue, canBeFalse, choice)) in _choices)
             {
-                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) || IsBash && AsksAfterASetting(choice.Test) ||
+                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) || IsAskedForTheCompiler(choice.Test) || IsBash && AsksAfterASetting(choice.Test) ||
                     choice.Test is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(choice.Test) ||
                     HoldsATestAlreadySaid(choice.Test)) continue;
 

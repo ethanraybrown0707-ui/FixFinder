@@ -1,0 +1,3 @@
+SuspendCall.kt:4:13: error: suspend function 'suspend fun load(): Int' can only be called from a coroutine or another suspend function.
+    println(load())
+            ^^^^

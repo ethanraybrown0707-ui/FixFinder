@@ -1,0 +1,3 @@
+line 2: this variable must either have an explicit type or be initialized.
+  explained as: Kotlin works out a variable's type from the value it is given.
+  no change

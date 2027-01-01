@@ -1,0 +1,18 @@
+FunctionKeyword.kt:1:1: error: syntax error: Expecting a top level declaration.
+function main() {
+^^^^^^^^
+FunctionKeyword.kt:1:10: error: syntax error: Expecting a top level declaration.
+function main() {
+         ^^^^
+FunctionKeyword.kt:1:14: error: syntax error: Expecting a top level declaration.
+function main() {
+             ^
+FunctionKeyword.kt:1:15: error: syntax error: Expecting a top level declaration.
+function main() {
+              ^
+FunctionKeyword.kt:1:17: error: syntax error: Expecting a top level declaration.
+function main() {
+                ^
+FunctionKeyword.kt:1:17: error: function declaration must have a name.
+function main() {
+                ^

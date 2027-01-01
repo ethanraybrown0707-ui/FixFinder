@@ -84,11 +84,17 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
             {
                 _numbers[key] = number = _shown.Count;
                 _shown.Add(shown ?? IrText.AsWritten(key));
-                if (key.StartsWith("length of ", StringComparison.Ordinal)) Facts.Add(Constraint.AtLeast(LinearTerm.Symbol(number), LinearTerm.Of(0)));
+                if (key.StartsWith(LengthOf, StringComparison.Ordinal)) Facts.Add(Constraint.AtLeast(LinearTerm.Symbol(number), LinearTerm.Of(0)));
             }
 
             return LinearTerm.Symbol(number);
         }
+
+        /// <summary>The collections whose lengths the loop rests on, each with its length.</summary>
+        public IEnumerable<(string Collection, LinearTerm Length)> Measured => _numbers.Where(pair => pair.Key.StartsWith(LengthOf, StringComparison.Ordinal))
+            .Select(pair => (pair.Key[LengthOf.Length..], LinearTerm.Symbol(pair.Value)));
+
+        private const string LengthOf = "length of ";
 
         public LinearTerm Fresh(string what) => Of($"{what} #{_shown.Count}", what);
 
@@ -324,6 +330,16 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
         Binary { Operator: BinaryOperator.Add or BinaryOperator.Subtract or BinaryOperator.Multiply or BinaryOperator.Divide } worked => IsDecimal(worked.Left, decimals) || IsDecimal(worked.Right, decimals),
         _ => false,
     };
+
+    /// <summary>
+    /// That what the function is not handed holds something. Nothing says that it does not - a field's array is as long as the code
+    /// that made it has it - so a state the loop can only be in where it is empty is not known to come about.
+    /// </summary>
+    private IEnumerable<Constraint> NotEmpty(Quantities quantities) => quantities.Measured
+        .Where(measured => function.Parameters.All(parameter => parameter.Name != measured.Collection) || Given(measured.Collection))
+        .Select(measured => Constraint.AtLeast(measured.Length, LinearTerm.Of(1)));
+
+    private bool Given(string name) => IrWalk.Statements(function.Body).SelectMany(Given).Any(given => given.Name == name);
 
     /// <summary>The collection an expression measures: len(a), a.length, a.Length, a.size(), a.Count, a.length().</summary>
     private static string? LengthOf(Expr expression) => expression switch
@@ -695,11 +711,17 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
     {
         SourceLanguage.Python => $"len({IrText.AsWritten(access.Collection)})",
         SourceLanguage.Java => access.ByMethod ? $"{IrText.AsWritten(access.Collection)}.size()" : $"{IrText.AsWritten(access.Collection)}.length",
+        SourceLanguage.Kotlin => $"{IrText.AsWritten(access.Collection)}.{(IsText(access.Collection) ? "length" : "size")}",
         SourceLanguage.PowerShell => $"{IrText.AsWritten(access.Collection)}.Count",
         SourceLanguage.Php => $"count({IrText.AsWritten(access.Collection)})",
         SourceLanguage.Rust => $"{IrText.AsWritten(access.Collection)}.len()",
         _ => $"{IrText.AsWritten(access.Collection)}.Length",
     };
+
+    /// <summary>Whether a name of the function is a text: given one written out, or declared as a String.</summary>
+    private bool IsText(string name) =>
+        function.Parameters.Any(parameter => parameter.Name == name && parameter.Type.Name == "String") ||
+        IrWalk.Statements(function.Body).OfType<Declare>().Any(made => made.Variable == name && (made.Type.Name == "String" || made.Initial is Literal { Kind: LiteralKind.Text }));
 
     /// <param name="when">Which time round the loop it is - first or last - or null for where the read's tests first let it through.</param>
     private void ReportIndex(CountedLoop loop, Access access, LinearTerm counterValue, LinearTerm index, Quantities quantities, string? when, bool pastTheEnd)
@@ -713,6 +735,8 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
             (SourceLanguage.Java, true) => "an IndexOutOfBoundsException",
             (SourceLanguage.Java, false) => "an ArrayIndexOutOfBoundsException",
             (SourceLanguage.CSharp, _) => "an IndexOutOfRangeException",
+            (SourceLanguage.Kotlin, _) => IsText(access.Collection) ? "a StringIndexOutOfBoundsException"
+                : Failures.OutsideOf(language, AbstractChecks.DeclaredTypes(function).GetValueOrDefault(access.Collection)).Failure,
             (SourceLanguage.PowerShell or SourceLanguage.Go or SourceLanguage.Rust, _) => Failures.OutsideTheList(language),
             _ => "undefined behaviour - reading memory outside the array",
         };
@@ -793,7 +817,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
             if (Deciding(way).Any(name => !way.Values[name].Equals(start[name]) && quantities.RestsOnWhatIsNotFollowed(way.Values[name])) || way.Conditions.Any(quantities.IsSettledByWhatIsNotFollowed)) continue;
 
             var unchanged = changed.Select(name => Constraint.Same(way.Values[name], start[name])).ToList();
-            var stuck = new List<Constraint>([.. quantities.Facts, .. quantities.OfTheStatesLookedAt, .. holds, .. invariants, .. way.Conditions, .. unchanged]);
+            var stuck = new List<Constraint>([.. quantities.Facts, .. quantities.OfTheStatesLookedAt, .. NotEmpty(quantities), .. holds, .. invariants, .. way.Conditions, .. unchanged]);
 
             if (Solve(stuck) is not { IsSatisfiable: true, Model: { } model }) continue;
 

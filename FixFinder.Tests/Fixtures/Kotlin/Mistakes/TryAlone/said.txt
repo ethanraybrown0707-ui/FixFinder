@@ -1,0 +1,3 @@
+TryAlone\TryAlone.kt:2:23: error: syntax error: Expecting 'catch' or 'finally'.
+    try { println(1) }
+                      ^

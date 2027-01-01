@@ -1,0 +1,9 @@
+line 2: syntax error: Expecting property name or receiver type.
+  explained as: A name was expected here, and what stands there cannot be one.
+  no change
+line 3: syntax error: Expecting property name or receiver type.
+  explained as: A name was expected here, and what stands there cannot be one.
+  no change
+line 4: syntax error: Expecting an argument.
+  explained as: Kotlin was waiting for a value here and found something it cannot be: a sign with nothing after it, or a character that is not one of its own, such as the curly quotes a word processor puts in place of ".
+  no change
