@@ -93,7 +93,7 @@ public class NativeStandardsLiveTests : IDisposable
         Assert.Empty(report.Errors);
         Assert.StartsWith("main.cpp does not compile as C++17 - ", report.Problem);
         Assert.Contains(" said of main.cpp:4: ", report.Problem);
-        Assert.EndsWith("- and does as C++20, so it was built as C++20. Choosing a standard in Settings holds every program to that one instead.", report.Problem);
+        Assert.EndsWith("- and does as C++20, so it was built as C++20. A standard its Makefile or CMakeLists.txt gives is kept to instead.", report.Problem);
         Assert.Equal("c++20", NativeStandards.RememberedFor(main));
         Assert.Contains(" as C++20, the standard its code was found to be written to,", TargetFactory.FromFile(main).Explanation);
     }

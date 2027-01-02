@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.FixStudioView"
+             x:DataType="p:FixStudioPage">
+  <ScrollViewer>
+    <StackPanel Margin="26,16,26,26" Spacing="16">
+
+      <Grid ColumnDefinitions="Auto,*,Auto">
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <Button Classes="choice" Classes.chosen="{Binding IsLearning}" Content="Learn" Command="{Binding Learn}" ToolTip.Tip="Keeps the corrected code back until you ask for it, so you can try first." AutomationProperties.AutomationId="Learn"/>
+          <Button Classes="choice" Classes.chosen="{Binding IsFixing}" Content="Fix" Command="{Binding Fix}" ToolTip.Tip="Shows the corrected code straight away." AutomationProperties.AutomationId="Fix"/>
+        </StackPanel>
+        <Button Grid.Column="2" Command="{Binding Undo}" ToolTip.Tip="{Binding UndoSaid}" ToolTip.ShowOnDisabled="True" AutomationProperties.AutomationId="Undo">
+          <StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource UndoIcon}" Size="15"/><TextBlock Text="Undo last fix"/></StackPanel>
+        </Button>
+      </Grid>
+
+      <ItemsControl ItemsSource="{Binding SaidOfTheFix}" IsVisible="{Binding !!SaidOfTheFix.Count}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+
+      <Border Classes="card" IsVisible="{Binding HasNoFix}">
+        <StackPanel Spacing="10"><TextBlock Classes="heading" Text="No fix to show"/><TextBlock Classes="quiet wraps" Text="{Binding EmptySaid}"/>
+          <Button Classes="link" Content="Go to Findings" Command="{Binding $parent[Window].((p:Shell)DataContext).ShowPlace}" CommandParameter="{x:Static p:AppPlace.Findings}"/></StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding HasFix}">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="8">
+            <TextBlock Classes="heading wraps" Text="{Binding Title}" FontSize="18" AutomationProperties.AutomationId="FixTitle"/>
+            <c:SaidText Classes="quiet" Said="{Binding Chosen.Title}"/>
+            <c:SaidText Said="{Binding Chosen.MostLikelyFix}"/>
+            <TextBlock Classes="quiet wraps" Text="{Binding Chosen.FixConfidenceText}" IsVisible="{Binding Chosen.HasFixConfidence}"/>
+            <StackPanel Spacing="4" IsVisible="{Binding Chosen.HasFixAssumptions}" Margin="0,4,0,0">
+              <TextBlock Classes="label" Text="What it takes for granted"/>
+              <ItemsControl ItemsSource="{Binding Chosen.FixAssumptions}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Classes="quiet" Said="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </StackPanel>
+          </StackPanel>
+          <Border Grid.Column="1" Classes="chip" Classes.good="{Binding IsStatusGood}" Classes.error="{Binding IsStatusBad}" IsVisible="{Binding HasStatus}" VerticalAlignment="Top" Margin="14,2,0,0"
+                  ToolTip.Tip="{Binding Chosen.FixStatusText}"><TextBlock Text="{Binding Status}" AutomationProperties.AutomationId="FixStatus"/></Border>
+        </Grid>
+      </Border>
+
+      <Border Classes="card" Padding="0" IsVisible="{Binding HasFix}">
+        <StackPanel>
+          <Grid ColumnDefinitions="*,Auto,Auto" Margin="22,14">
+            <TextBlock Classes="heading" Text="The code" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Content="{Binding CorrectionText}" Command="{Binding ShowCorrection}" IsVisible="{Binding Chosen.HasCorrection, FallbackValue=False}" Margin="0,0,10,0" AutomationProperties.AutomationId="ShowCorrection"/>
+            <Button Grid.Column="2" Command="{Binding CopyCode}" AutomationProperties.AutomationId="CopyCode"><StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource CopyIcon}" Size="15"/><TextBlock Text="{Binding CopyText}"/></StackPanel></Button>
+          </Grid>
+          <Border Classes="rule"/>
+
+          <TextBlock Classes="quiet wraps" Margin="22,16" IsVisible="{Binding IsCorrectionHidden}"
+                     Text="The corrected code is kept back so you can try first. Work out the change from what the fix says above, then show it to compare."/>
+
+          <Grid RowDefinitions="Auto,Auto" IsVisible="{Binding ShowsComparison}" AutomationProperties.AutomationId="CodeComparison">
+            <Grid ColumnDefinitions="*,*" Margin="0,0,0,2">
+              <TextBlock Classes="label" Text="Before" Margin="22,10"/>
+              <Border Grid.Column="1" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1,0,0,0"><TextBlock Classes="label" Text="After" Margin="16,10"/></Border>
+            </Grid>
+            <ItemsControl Grid.Row="1" ItemsSource="{Binding Comparison}" Focusable="False" Margin="0,0,0,10">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="p:ComparedLine">
+                  <Grid ColumnDefinitions="*,*">
+                    <Border Classes="side" Classes.removed="{Binding IsRemoved}" Padding="10,1,6,1">
+                      <Grid ColumnDefinitions="40,18,*"><TextBlock Classes="lineNumber" Text="{Binding BeforeNumber}"/><TextBlock Grid.Column="1" Classes="code" Text="{Binding BeforeMark}" TextAlignment="Center"/><c:CodeText Grid.Column="2" Pieces="{Binding BeforePieces}" TextWrapping="Wrap"/></Grid>
+                    </Border>
+                    <Border Grid.Column="1" Classes="side" Classes.added="{Binding IsAdded}" Padding="4,1,10,1" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1,0,0,0">
+                      <Grid ColumnDefinitions="40,18,*"><TextBlock Classes="lineNumber" Text="{Binding AfterNumber}"/><TextBlock Grid.Column="1" Classes="code" Text="{Binding AfterMark}" TextAlignment="Center"/><c:CodeText Grid.Column="2" Pieces="{Binding AfterPieces}" TextWrapping="Wrap"/></Grid>
+                    </Border>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+
+          <StackPanel Margin="22,12" Spacing="7" IsVisible="{Binding ShowsExample}">
+            <TextBlock Classes="quiet wraps" Text="{Binding Chosen.ExampleLabel}"/>
+            <Border Classes="codeBox">
+              <ItemsControl ItemsSource="{Binding Example}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:CodeLine"><c:CodeText Pieces="{Binding Pieces}" TextWrapping="Wrap"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </Border>
+          </StackPanel>
+
+          <Border Classes="rule"/>
+          <TextBlock Classes="quiet wraps" Margin="22,12,22,0" IsVisible="{Binding Chosen.IsNotApplied, FallbackValue=False}" AutomationProperties.AutomationId="WhyNotApplied"><Run Text="Left for you to make. "/><Run Text="{Binding Chosen.WhyNotApplied}"/></TextBlock>
+          <WrapPanel HorizontalAlignment="Right" ItemSpacing="10" LineSpacing="8" Margin="22,14">
+            <Button Command="{Binding SearchOnline}" IsVisible="{Binding CanSearch}" AutomationProperties.AutomationId="SearchOnline"
+                    ToolTip.Tip="Sends the error's text, with paths and addresses taken out, to GitHub and Stack Overflow. Your code is never sent.">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource GlobeIcon}" Size="15"/><TextBlock Text="{Binding SearchText}"/></StackPanel>
+            </Button>
+            <Button Content="{Binding Chosen.ApplyEverywhereText}" Command="{Binding ApplyEverywhere}" IsVisible="{Binding Chosen.CanApplyEverywhere, FallbackValue=False}"/>
+            <Button Classes="primary" Command="{Binding Apply}" IsVisible="{Binding Chosen.CanApplyFix, FallbackValue=False}" AutomationProperties.AutomationId="Apply">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource CheckIcon}" Size="16"/><TextBlock Text="Apply fix"/></StackPanel>
+            </Button>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card" IsVisible="{Binding HasFix}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="heading" Text="How this fix was checked"/>
+          <ItemsControl ItemsSource="{Binding Checks}" Focusable="False" IsVisible="{Binding HasChecks}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="10"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="p:FixCheck">
+                <Border Classes="codeBox" ToolTip.Tip="{Binding Detail}" AutomationProperties.Name="{Binding Spoken}" MaxWidth="360">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Panel VerticalAlignment="Top">
+                      <c:LineIcon Lines="{StaticResource CheckIcon}" Size="17" IsVisible="{Binding IsPassed}" TextElement.Foreground="{DynamicResource GoodBrush}"/>
+                      <c:LineIcon Lines="{StaticResource CrossIcon}" Size="17" IsVisible="{Binding IsFailed}" TextElement.Foreground="{DynamicResource ErrorBrush}"/>
+                      <TextBlock Text="?" Classes="quiet label" Width="17" TextAlignment="Center" IsVisible="{Binding IsNotSettled}"/>
+                    </Panel>
+                    <c:SaidText Said="{Binding Name}" MaxWidth="300"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <c:SaidText Classes="quiet" Said="{Binding Chosen.CheckedText}" IsVisible="{Binding Chosen.HasCheck, FallbackValue=False}"/>
+          <TextBlock Classes="quiet wraps" Text="No fix for this finding was written as a change, so there was none to check." IsVisible="{Binding !HasChecks}"/>
+
+          <Expander Header="What was tried, and what it changes">
+            <StackPanel Spacing="14">
+              <StackPanel Spacing="4" IsVisible="{Binding Chosen.HasVerification, FallbackValue=False}"><TextBlock Classes="label" Text="Verification"/>
+                <ItemsControl ItemsSource="{Binding Chosen.VerificationLines}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:FindingRow+VerificationLine"><Grid ColumnDefinitions="22,*"><TextBlock Text="{Binding Mark}" Classes.Good="{Binding Passed}" Classes.Poor="{Binding Failed}"/><c:SaidText Grid.Column="1" Said="{Binding Text}"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                <c:SaidText Said="{Binding Chosen.VerificationSummary}"/>
+              </StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding Chosen.HasFixChanges, FallbackValue=False}"><TextBlock Classes="label" Text="What the fix changes"/><ItemsControl ItemsSource="{Binding Chosen.FixChanges}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding Chosen.HasFixBrings, FallbackValue=False}"><TextBlock Classes="label" Text="What the fix brings"/><ItemsControl ItemsSource="{Binding Chosen.FixBrings}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding Chosen.HasOtherFixes, FallbackValue=False}"><TextBlock Classes="label" Text="Other fixes considered"/><ItemsControl ItemsSource="{Binding Chosen.OtherFixes}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel>
+              <StackPanel Spacing="4" IsVisible="{Binding Chosen.HasOrigin, FallbackValue=False}"><TextBlock Classes="label" Text="Where this fix came from"/><c:SaidText Said="{Binding Chosen.OriginText}"/><Button Classes="link" Content="Open its page" Command="{Binding OpenOrigin}" IsVisible="{Binding Chosen.HasOriginLink, FallbackValue=False}"/></StackPanel>
+            </StackPanel>
+          </Expander>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

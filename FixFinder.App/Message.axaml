@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="FixFinder.App.Message"
+        Title="Axiom" Icon="/Assets/Axiom.ico"
+        Width="480" SizeToContent="Height" CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
+  <StackPanel Margin="24" Spacing="22">
+    <SelectableTextBlock x:Name="Said" TextWrapping="Wrap"/>
+    <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+      <Button x:Name="No" IsCancel="True"/>
+      <Button x:Name="Yes" Classes="primary" IsDefault="True"/>
+    </StackPanel>
+  </StackPanel>
+</Window>

@@ -97,7 +97,7 @@ public static partial class JavaVersionErrors
                 return $"{classFile} was built for Java {builtFor} - its class file's version is {wrong.Groups["found"].Value} - and {built} reads " +
                        $"class files only up to Java {readsUpTo}'s. " +
                        (newer is not null
-                           ? $"Java {newer.VersionText} ({newer.FoundIn}) is on this computer and can read it: choosing Java {builtFor} in Settings builds the program with it."
+                           ? $"Java {newer.VersionText} ({newer.FoundIn}) is on this computer and can read it, and builds the program where its project asks for Java {builtFor}, as with maven.compiler.release in a pom.xml."
                            : $"No JDK of Java {builtFor} or later is on this computer. Install one - {JavaSetup.InstallAdvice(builtFor)}");
             }
         }
@@ -165,7 +165,7 @@ public static partial class JavaVersionErrors
         var newer = Jdks.AtLeast(standard);
         return start + $"became part of Java in Java {standard}, and the program was built with {built}, where it is only a preview. " +
                (newer is not null
-                   ? $"Java {newer.VersionText} ({newer.FoundIn}) is on this computer and can build it: choosing Java {standard} in Settings builds the program with it."
+                   ? $"Java {newer.VersionText} ({newer.FoundIn}) is on this computer and can build it, and does where its project asks for Java {standard}, as with maven.compiler.release in a pom.xml."
                    : $"No JDK of Java {standard} or later is on this computer. Install one - {JavaSetup.InstallAdvice(standard)}");
     }
 

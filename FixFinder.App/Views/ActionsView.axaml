@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.ActionsView"
+             x:DataType="p:ActionsPage">
+  <Grid Margin="26,16,26,22">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="2*" MinWidth="260"/>
+      <ColumnDefinition Width="14"/>
+      <ColumnDefinition Width="3*" MinWidth="300"/>
+    </Grid.ColumnDefinitions>
+    <DockPanel>
+      <WrapPanel DockPanel.Dock="Top" ItemSpacing="8" LineSpacing="8" Margin="0,0,12,12" IsVisible="{Binding CanNarrow}">
+        <ComboBox ItemsSource="{Binding Program.Choices}" SelectedItem="{Binding Program.Chosen}" IsVisible="{Binding Program.IsUseful}" AutomationProperties.Name="Program" AutomationProperties.AutomationId="ActionsProgram"/>
+        <ComboBox ItemsSource="{Binding Impact.Choices}" SelectedItem="{Binding Impact.Chosen}" IsVisible="{Binding Impact.IsUseful}" AutomationProperties.Name="Impact" AutomationProperties.AutomationId="ActionsImpact"/>
+        <ComboBox ItemsSource="{Binding Confidence.Choices}" SelectedItem="{Binding Confidence.Chosen}" IsVisible="{Binding Confidence.IsUseful}" AutomationProperties.Name="Confidence" AutomationProperties.AutomationId="ActionsConfidence"/>
+      </WrapPanel>
+      <TextBlock DockPanel.Dock="Bottom" Classes="quiet small wraps" Text="{Binding NotHeldSaid}" IsVisible="{Binding HasNotHeld}" Margin="0,8,12,0"/>
+      <Panel>
+        <TextBlock Classes="quiet wraps" Text="{Binding EmptySaid}" IsVisible="{Binding HasNoActions}" Margin="4,10"/>
+        <ListBox Classes="cards" ItemsSource="{Binding Actions}" SelectedItem="{Binding Chosen}" AutomationProperties.Name="Recommended actions" AutomationProperties.AutomationId="ActionsList">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="p:ActionRow">
+              <StackPanel Spacing="6">
+                <c:SaidText Classes="label" Said="{Binding Title}" IsHitTestVisible="False"/>
+                <TextBlock Classes="quiet small wraps"><Run Text="{Binding Project}"/><Run Text=", "/><Run Text="{Binding IssuesSaid}"/><Run Text=", "/><Run Text="{Binding Impact}"/><Run Text=" impact, health "/><Run Text="{Binding HealthGain}"/></TextBlock>
+                <TextBlock Classes="Good small" Text="Marked as done" IsVisible="{Binding MarkedDone}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
+    </DockPanel>
+    <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" AutomationProperties.Name="Width of the list"/>
+
+    <Border Grid.Column="2" Classes="card" Padding="0" IsVisible="{Binding HasActions}">
+      <ScrollViewer>
+        <StackPanel Margin="22,18,22,22" Spacing="18">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="5">
+              <c:SaidText Classes="heading" Said="{Binding Chosen.Title}" FontSize="18" LineHeight="25" AutomationProperties.AutomationId="ActionTitle"/>
+              <Button Classes="link" Content="{Binding Chosen.Project}" Command="{Binding $parent[Window].((p:Shell)DataContext).OpenProgram}" CommandParameter="{Binding Chosen.ProjectFile}" ToolTip.Tip="Opens the program's findings"/>
+            </StackPanel>
+            <Button Grid.Column="1" Content="{Binding MarkDoneText}" Command="{Binding MarkDone}" VerticalAlignment="Top" ToolTip.Tip="A note for yourself in this session. Analysing the program again says whether it is."/>
+          </Grid>
+          <c:CardGrid NarrowestCard="160" Gap="14">
+            <StackPanel Spacing="3"><TextBlock Classes="label" Text="Impact"/><TextBlock FontSize="18" Text="{Binding ImpactSaid}"/><TextBlock Classes="quiet small wraps" Text="{Binding ImpactNote}"/></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Classes="label" Text="Effort"/><TextBlock FontSize="18" Text="{Binding Effort}"/><TextBlock Classes="quiet small wraps" Text="{Binding EffortNote}"/></StackPanel>
+            <StackPanel Spacing="3"><TextBlock Classes="label" Text="Confidence"/><TextBlock FontSize="18" Text="{Binding ConfidenceSaid}"/><TextBlock Classes="quiet small wraps" Text="{Binding ConfidenceNote}"/></StackPanel>
+          </c:CardGrid>
+          <StackPanel Spacing="5"><TextBlock Classes="label" Text="Why it matters"/><c:SaidText Said="{Binding WhyItMatters}"/><c:SaidText Said="{Binding Explanation}" IsVisible="{Binding Explanation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/></StackPanel>
+          <StackPanel Spacing="5"><TextBlock Classes="label" Text="What it gives"/><ItemsControl ItemsSource="{Binding Gives}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}" Margin="0,1"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel>
+          <StackPanel Spacing="5"><TextBlock Classes="label" Text="What to do"/>
+            <ItemsControl ItemsSource="{Binding ToDo}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:ApproachStep"><Grid ColumnDefinitions="26,*" Margin="0,3"><TextBlock Classes="quiet" Text="{Binding Number}"/><StackPanel Grid.Column="1"><TextBlock Classes="quiet small" Text="{Binding Where}"/><c:SaidText Said="{Binding What}"/></StackPanel></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </StackPanel>
+          <StackPanel Spacing="5"><TextBlock Classes="label" Text="Files it changes"/>
+            <ItemsControl ItemsSource="{Binding Files}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:AffectedFile"><Grid ColumnDefinitions="Auto,*"><Button Classes="link" Content="{Binding Name}" ToolTip.Tip="{Binding Path}" Command="{Binding $parent[Window].((p:Shell)DataContext).ShowCode}" CommandParameter="{Binding}"/><TextBlock Grid.Column="1" Classes="quiet wraps" Text="{Binding Lines}" VerticalAlignment="Center" Margin="12,0,0,0"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          </StackPanel>
+          <StackPanel Spacing="5"><TextBlock Classes="label" Text="Sources"/>
+            <ItemsControl ItemsSource="{Binding Sources}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:EvidenceGroup"><StackPanel Margin="0,2"><TextBlock Classes="quiet small" Text="{Binding Kind}"/>
+              <ItemsControl ItemsSource="{Binding Sources}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:EvidenceLink"><Panel><Button Classes="link" IsVisible="{Binding HasUrl}" Command="{Binding $parent[UserControl].((p:ActionsPage)DataContext).OpenSource}" CommandParameter="{Binding}"><TextBlock Classes="wraps" Text="{Binding Name}"/></Button><TextBlock Classes="wraps" Text="{Binding Name}" IsVisible="{Binding !HasUrl}"/></Panel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            <TextBlock Classes="quiet wraps" Text="{Binding SearchedSaid}"/>
+          </StackPanel>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

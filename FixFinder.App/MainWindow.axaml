@@ -1,0 +1,104 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:FixFinder.Presentation"
+        xmlns:c="using:FixFinder.App.Controls"
+        xmlns:v="using:FixFinder.App.Views"
+        x:Class="FixFinder.App.MainWindow"
+        x:DataType="p:Shell"
+        Title="Axiom" Icon="/Assets/Axiom.ico"
+        Width="1280" Height="800" MinWidth="860" MinHeight="600"
+        WindowStartupLocation="CenterScreen"
+        DragDrop.AllowDrop="True">
+
+  <Window.Resources>
+    <DataTemplate x:Key="RailItem" DataType="p:RailItem">
+      <Button Classes="rail" Classes.shown="{Binding IsShown}" Command="{Binding $parent[Window].((p:Shell)DataContext).GoTo}" CommandParameter="{Binding Destination}"
+              ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding Name}">
+        <Grid ColumnDefinitions="3,14,18,13,*">
+          <Border Classes="bar" Margin="0,8" CornerRadius="2"/>
+          <c:LineIcon Grid.Column="2" Lines="{Binding Destination, Converter={x:Static v:IconOf.Destination}}"/>
+          <TextBlock Grid.Column="4" Text="{Binding Name}" VerticalAlignment="Center"/>
+        </Grid>
+      </Button>
+    </DataTemplate>
+  </Window.Resources>
+
+  <Grid ColumnDefinitions="214,*">
+    <Border Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="14,0">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="11" Height="68" Margin="6,0,0,0">
+          <Image Source="/Assets/logo.png" Width="28" Height="28"/>
+          <TextBlock Text="Axiom" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="0,1,0,0" Padding="0,12">
+          <ContentControl Content="{Binding SettingsItem}" ContentTemplate="{StaticResource RailItem}" HorizontalContentAlignment="Stretch" Focusable="False"/>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Rail}" ItemTemplate="{StaticResource RailItem}" VerticalAlignment="Top" Focusable="False" Margin="0,6,0,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Spacing="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Grid.Column="1">
+      <Border DockPanel.Dock="Top" Height="68" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="0,0,0,1" Padding="26,0">
+        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+          <TextBox x:Name="SearchBox" Width="280" Text="{Binding Search}" PlaceholderText="{Binding SearchHint}" AutomationProperties.Name="Search" AutomationProperties.AutomationId="Search">
+            <TextBox.InnerLeftContent><c:LineIcon Lines="{StaticResource FindingsIcon}" Size="16" Margin="11,0,0,0"/></TextBox.InnerLeftContent>
+          </TextBox>
+          <Popup PlacementTarget="{Binding #SearchBox}" Placement="BottomEdgeAlignedLeft" VerticalOffset="6" IsOpen="{Binding IsSearching, Mode=OneWay}">
+            <Border Classes="card" Width="460" MaxHeight="420" Padding="6">
+              <Panel>
+                <TextBlock Text="Nothing has those words in its name." Classes="quiet" Margin="10" IsVisible="{Binding HasNoMatch}"/>
+                <ListBox x:Name="MatchList" ItemsSource="{Binding Matches}" AutomationProperties.Name="Search results" AutomationProperties.AutomationId="SearchResults">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate DataType="p:SearchMatch">
+                      <Grid ColumnDefinitions="74,*">
+                        <TextBlock Text="{Binding Kind}" Classes="quiet small" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1">
+                          <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding Detail}" Classes="quiet small" TextTrimming="PathSegmentEllipsis"/>
+                        </StackPanel>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </Panel>
+            </Border>
+          </Popup>
+
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+            <Button Command="{Binding ShowPlace}" CommandParameter="{x:Static p:AppPlace.Analyse}" Classes="choice" Classes.chosen="{Binding Progress.IsBusy}"
+                    ToolTip.Tip="What Axiom is doing. Opens Analyse, where its progress is."
+                    AutomationProperties.Name="{Binding Progress.Status}" AutomationProperties.AutomationId="Status">
+              <StackPanel Orientation="Horizontal" Spacing="9">
+                <Panel Width="8" Height="8">
+                  <Ellipse Fill="{DynamicResource GoodBrush}" IsVisible="{Binding Progress.IsReady}"/>
+                  <Ellipse Fill="{DynamicResource AccentBrush}" IsVisible="{Binding Progress.IsBusy}"/>
+                </Panel>
+                <TextBlock Text="{Binding Progress.Status}" FontSize="13" MaxWidth="420" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </Button>
+            <TextBlock Text="{Binding Progress.UseSaid}" Classes="quiet" FontSize="13" VerticalAlignment="Center" MinWidth="176" TextAlignment="Right"
+                       ToolTip.Tip="What Axiom itself uses now. The compilers and programs it starts are not in it." AutomationProperties.AutomationId="Use"/>
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <StackPanel DockPanel.Dock="Top" Margin="26,20,26,0" Spacing="3">
+        <TextBlock x:Name="PageTitle" Classes="title" Text="{Binding Title}" AutomationProperties.AutomationId="PageTitle" AutomationProperties.HeadingLevel="1"/>
+        <TextBlock Classes="quiet wraps" Text="{Binding Subtitle}"/>
+        <ItemsControl ItemsSource="{Binding Tabs}" IsVisible="{Binding HasTabs}" Margin="0,8,0,0" Focusable="False">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="p:PlaceTab">
+              <Button Classes="tab" Classes.shown="{Binding IsShown}" Content="{Binding Name}" Command="{Binding $parent[Window].((p:Shell)DataContext).ShowPlace}"
+                      CommandParameter="{Binding Place}" AutomationProperties.AutomationId="{Binding Place, StringFormat='{}{0}Tab'}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+
+      <v:PageOnScreen x:Name="PageShown" Page="{Binding Page}"/>
+    </DockPanel>
+  </Grid>
+</Window>

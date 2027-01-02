@@ -1,0 +1,29 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:FixFinder.Presentation"
+        xmlns:c="using:FixFinder.App.Controls"
+        x:Class="FixFinder.App.OnlineSearchWindow"
+        x:DataType="p:OnlineSearch"
+        Title="Found online - Axiom" Icon="/Assets/Axiom.ico" Width="820" Height="680" MinWidth="520" MinHeight="420" WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="24">
+    <WrapPanel DockPanel.Dock="Bottom" HorizontalAlignment="Right" ItemSpacing="10" LineSpacing="8" Margin="0,14,0,0">
+      <Button Content="Open the page" Command="{Binding OpenPage}"/>
+      <Button Content="Next result" Command="{Binding Next}" ToolTip.Tip="{Binding NextSaid}" ToolTip.ShowOnDisabled="True"/>
+      <Button Classes="primary" Content="Copy" Command="{Binding Copy}"/>
+    </WrapPanel>
+    <ScrollViewer>
+      <StackPanel Spacing="14">
+        <StackPanel Spacing="5"><TextBlock Classes="heading wraps" Text="{Binding Headline}"/><SelectableTextBlock Classes="code wraps" Text="{Binding ErrorSaid}"/><TextBlock Classes="quiet wraps" Text="{Binding Explanation}"/></StackPanel>
+        <Border Classes="card">
+          <StackPanel Spacing="7">
+            <TextBlock Classes="label wraps" Text="{Binding Title}"/><TextBlock Classes="quiet wraps" Text="{Binding Source}"/><SelectableTextBlock Classes="quiet small wraps" Text="{Binding Address}"/>
+            <TextBlock Classes="wraps" Text="{Binding WhyShown}"/><TextBlock Classes="quiet wraps" Text="{Binding Attribution}"/><TextBlock Classes="quiet wraps" Text="{Binding PlaceSaid}"/>
+          </StackPanel>
+        </Border>
+        <StackPanel Spacing="7"><TextBlock Classes="label wraps" Text="{Binding ContentTitle}"/>
+          <Border Classes="codeBox" Padding="0,8"><ItemsControl ItemsSource="{Binding Content}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:DiffRow"><Border Classes="side" Classes.removed="{Binding IsRemoved}" Classes.added="{Binding IsAdded}" Padding="12,1"><SelectableTextBlock Classes="code wraps" Classes.quiet="{Binding IsNote}" Classes.label="{Binding IsHeader}" Text="{Binding Text}"/></Border></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Border></StackPanel>
+        <TextBlock Classes="quiet wraps" Text="{Binding CopySaid}"/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</Window>

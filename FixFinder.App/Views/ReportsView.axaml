@@ -1,0 +1,49 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.ReportsView"
+             x:DataType="p:ReportsPage">
+  <ScrollViewer>
+    <StackPanel Margin="26,16,26,26" Spacing="18">
+      <Border Classes="card">
+        <StackPanel Spacing="11">
+          <TextBlock Classes="heading" Text="Save the report open"/>
+          <TextBlock Classes="quiet wraps" Text="{Binding ReportSaid}" AutomationProperties.AutomationId="ReportOpen"/>
+          <WrapPanel ItemSpacing="10" LineSpacing="8">
+            <Button Classes="primary" Command="{Binding Save}" CommandParameter="{x:Static p:ReportFormat.WebPage}" ToolTip.Tip="Everything the report shows" AutomationProperties.AutomationId="SaveWebPage"><StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource SaveIcon}" Size="15"/><TextBlock Text="Web page"/></StackPanel></Button>
+            <Button Content="PDF" Command="{Binding Save}" CommandParameter="{x:Static p:ReportFormat.Pdf}" ToolTip.Tip="The summary, and each finding's cause, fix and code" AutomationProperties.AutomationId="SavePdf"/>
+            <Button Content="JSON" Command="{Binding Save}" CommandParameter="{x:Static p:ReportFormat.Json}" ToolTip.Tip="What was found and where, for another program to read" AutomationProperties.AutomationId="SaveJson"/>
+            <Button Content="{Binding CopyText}" Command="{Binding Copy}" AutomationProperties.AutomationId="CopyReport"/>
+          </WrapPanel>
+        </StackPanel>
+      </Border>
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <Grid ColumnDefinitions="*,Auto"><StackPanel Spacing="3"><TextBlock Classes="heading" Text="Analyses kept"/><TextBlock Classes="quiet wraps" Text="{Binding KeptSaid}"/></StackPanel><Button Grid.Column="1" Content="Save the history" Command="{Binding SaveHistory}" VerticalAlignment="Top" Margin="12,0,0,0"/></Grid>
+          <TextBlock Classes="quiet wraps" Text="No analysis yet. Each one made is listed here." IsVisible="{Binding HasNone}"/>
+          <Border Classes="table" IsVisible="{Binding !HasNone}">
+            <StackPanel>
+              <Border Classes="tableHead"><Grid ColumnDefinitions="3*,2*,100,100,80,80,80"><TextBlock Text="Program"/><TextBlock Grid.Column="1" Text="When"/><TextBlock Grid.Column="2" Text="Depth"/><TextBlock Grid.Column="3" Text="Health"/><TextBlock Grid.Column="4" Text="Issues"/><TextBlock Grid.Column="5" Text="Actions"/></Grid></Border>
+              <ListBox Classes="rows" ItemsSource="{Binding Reports}" MaxHeight="520" AutomationProperties.Name="Analyses kept" AutomationProperties.AutomationId="ReportsList">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="p:ReportRow">
+                    <Grid ColumnDefinitions="3*,2*,100,100,80,80,80">
+                      <TextBlock Text="{Binding Project}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Check.File}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="1" Text="{Binding Date}" ToolTip.Tip="{Binding WhenExactly}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Depth}" VerticalAlignment="Center"/>
+                      <c:BandText Grid.Column="3" Text="{Binding Health}" Band="{Binding HealthBand}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="4" Text="{Binding Issues}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="5" Text="{Binding Actions}" VerticalAlignment="Center"/>
+                      <Button Grid.Column="6" Classes="link" Content="Open" HorizontalAlignment="Right" ToolTip.Tip="{Binding OpenTip}" Command="{Binding $parent[Window].((p:Shell)DataContext).OpenProgram}" CommandParameter="{Binding Check.File}"/>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

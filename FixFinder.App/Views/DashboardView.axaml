@@ -1,0 +1,98 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.DashboardView"
+             x:DataType="p:DashboardPage">
+  <ScrollViewer>
+    <c:CardGrid Margin="26,18,26,26">
+
+      <Border Classes="card">
+        <Grid ColumnDefinitions="*,Auto">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="heading" Text="Code health"/>
+            <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding HasHealth}" Margin="0,6,0,0">
+              <c:BandText Classes="number" Text="{Binding HealthSaid}" Band="{Binding HealthBand}" AutomationProperties.AutomationId="DashboardHealth"/>
+              <TextBlock Text="/ 100" FontSize="21" Classes="quiet" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
+            </StackPanel>
+            <TextBlock Classes="quiet wraps" Text="{Binding HealthSinceAWeekAgo}" IsVisible="{Binding HasHealthAWeekAgo}"/>
+            <TextBlock Classes="quiet wraps" Text="{Binding AnalysedLately}" IsVisible="{Binding HasAnalysed}"/>
+            <TextBlock Classes="quiet wraps" Text="{Binding HealthCountedOver}"/>
+          </StackPanel>
+          <Panel Grid.Column="1" Width="104" Height="104" Margin="16,0,4,0" VerticalAlignment="Center" IsVisible="{Binding HasHealth}" AutomationProperties.AccessibilityView="Raw">
+            <Ellipse Stroke="{DynamicResource TrackBrush}" StrokeThickness="9"/>
+            <Arc Stroke="{DynamicResource AccentBrush}" StrokeThickness="9" StrokeLineCap="Round" StartAngle="-90" SweepAngle="{Binding HealthAngle}"/>
+          </Panel>
+        </Grid>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="9">
+          <TextBlock Classes="heading" Text="Open issues"/>
+          <TextBlock Classes="number" Text="{Binding Issues}" AutomationProperties.AutomationId="DashboardIssues"/>
+          <WrapPanel ItemSpacing="8" LineSpacing="6">
+            <Border Classes="chip error" IsVisible="{Binding HasErrors}">
+              <StackPanel Orientation="Horizontal" Spacing="5"><c:LineIcon Lines="{StaticResource ErrorIcon}" Size="14"/><TextBlock Text="{Binding Errors}"/></StackPanel>
+            </Border>
+            <Border Classes="chip warning" IsVisible="{Binding HasWarnings}">
+              <StackPanel Orientation="Horizontal" Spacing="5"><c:LineIcon Lines="{StaticResource WarningIcon}" Size="14"/><TextBlock Text="{Binding Warnings}"/></StackPanel>
+            </Border>
+            <Border Classes="chip suggestion" IsVisible="{Binding HasSuggestions}">
+              <StackPanel Orientation="Horizontal" Spacing="5"><c:LineIcon Lines="{StaticResource SuggestionIcon}" Size="14"/><TextBlock Text="{Binding Suggestions}"/></StackPanel>
+            </Border>
+          </WrapPanel>
+          <Button Classes="link" IsVisible="{Binding HasFixesReady}" Command="{Binding $parent[Window].((p:Shell)DataContext).ShowFixes}">
+            <StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource CheckIcon}" Size="16"/><TextBlock Text="{Binding FixesReadySaid}"/></StackPanel>
+          </Button>
+          <TextBlock Classes="quiet wraps" Text="{Binding IssuesCountedOver}"/>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <DockPanel>
+          <StackPanel DockPanel.Dock="Bottom" Spacing="10">
+            <Border Classes="rule"/>
+            <Button Classes="link" Command="{Binding $parent[Window].((p:Shell)DataContext).OpenLatest}" AutomationProperties.AutomationId="DashboardCheckLink">
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="{Binding CheckLink}"/><c:LineIcon Lines="{StaticResource ArrowRightIcon}" Size="16"/></StackPanel>
+            </Button>
+          </StackPanel>
+          <StackPanel Spacing="9" Margin="0,0,0,14">
+            <TextBlock Classes="quiet" Text="{Binding CheckHeading}"/>
+            <TextBlock Classes="heading" Text="{Binding CheckTitle}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="DashboardCheckTitle"/>
+            <StackPanel Spacing="8" IsVisible="{Binding Progress.IsCounted}">
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Classes="quiet wraps" Text="{Binding Progress.StepCount}"/>
+                <TextBlock Grid.Column="1" Classes="label" Text="{Binding Progress.StepShareSaid}"/>
+              </Grid>
+              <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress.StepShare}" AutomationProperties.Name="How much of this step is done"/>
+              <Grid ColumnDefinitions="*,*">
+                <TextBlock Classes="quiet wraps" ToolTip.Tip="{Binding Progress.SpeedWhy}"><Run Text="Speed: "/><Run Text="{Binding Progress.Speed}"/></TextBlock>
+                <TextBlock Grid.Column="1" Classes="quiet wraps" ToolTip.Tip="{Binding Progress.TimeLeftWhy}"><Run Text="Left in this step: "/><Run Text="{Binding Progress.TimeLeft}"/></TextBlock>
+              </Grid>
+            </StackPanel>
+            <ProgressBar IsIndeterminate="True" IsVisible="{Binding Progress.IsNotCounted}" AutomationProperties.Name="This step does not say how much of it is done"/>
+            <TextBlock Classes="quiet wraps" Text="{Binding CheckSaid}" AutomationProperties.AutomationId="DashboardCheckSaid"/>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="9">
+          <TextBlock Classes="heading" Text="Computer and speed"/>
+          <WrapPanel ItemSpacing="22" LineSpacing="2">
+            <TextBlock FontSize="21" FontWeight="SemiBold" Text="{Binding Processors}"/>
+            <TextBlock FontSize="21" FontWeight="SemiBold" Text="{Binding MemoryFree}"/>
+          </WrapPanel>
+          <TextBlock Classes="quiet wraps" Text="{Binding MemoryTotal}"/>
+          <TextBlock Classes="quiet wraps" Text="{Binding LargeFilesPlan}"/>
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+            <TextBlock Classes="quiet" Text="Axiom's own CPU use" Margin="0,0,14,0"/>
+            <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" Value="{Binding Progress.ProcessorNow}" VerticalAlignment="Center" AutomationProperties.Name="Axiom's own CPU use"/>
+            <TextBlock Grid.Column="2" Classes="quiet" Text="{Binding Progress.ProcessorSaid}" MinWidth="44" TextAlignment="Right"/>
+          </Grid>
+        </StackPanel>
+      </Border>
+
+    </c:CardGrid>
+  </ScrollViewer>
+</UserControl>

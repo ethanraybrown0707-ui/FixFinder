@@ -2,12 +2,12 @@
 setlocal
 
 set "SCRIPT_DIR=%~dp0"
-set "DLL_PATH=%SCRIPT_DIR%FixFinder.Gui\bin\Debug\net10.0-windows\FixFinder.Gui.dll"
+set "DLL_PATH=%SCRIPT_DIR%FixFinder.App\bin\Debug\net10.0\AxiomApp.dll"
 
 if not exist "%DLL_PATH%" (
     echo.
     echo Could not find "%DLL_PATH%".
-    echo Build it first:  dotnet build FixFinder.Gui\FixFinder.Gui.csproj
+    echo Build it first:  dotnet build FixFinder.App\FixFinder.App.csproj
     pause
     exit /b 1
 )

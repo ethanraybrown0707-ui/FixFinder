@@ -3,10 +3,8 @@
   Puts an "Axiom" shortcut on the Desktop pointing at the published exe.
 
 .DESCRIPTION
-  The shortcut's working directory is set to the folder holding the exe, which is the part
-  worth getting right: Axiom writes its Logs\ folder relative to where it starts, and a
-  shortcut launched with the Desktop as its working directory would scatter run logs there
-  instead of keeping them beside the tool.
+  The shortcut's working directory is set to the folder holding the exe, rather than left as
+  the Desktop, so nothing started from it takes the Desktop for its own folder.
 
   Run publish-exe.ps1 first. The shortcut points at a specific file, so republishing to the
   same path keeps working, but moving the folder means running this again.

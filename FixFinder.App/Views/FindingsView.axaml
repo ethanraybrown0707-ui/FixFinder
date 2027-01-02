@@ -1,0 +1,219 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             xmlns:core="using:FixFinder.Core.Checking"
+             xmlns:teaching="using:FixFinder.Core.Teaching"
+             x:Class="FixFinder.App.Views.FindingsView"
+             x:DataType="p:FindingsPage">
+  <Grid Margin="26,16,26,22">
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition Width="2*" MinWidth="260"/>
+      <ColumnDefinition Width="14"/>
+      <ColumnDefinition Width="3*" MinWidth="300"/>
+    </Grid.ColumnDefinitions>
+
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Top" Spacing="10" Margin="0,0,12,12">
+        <ComboBox ItemsSource="{Binding Programs}" SelectedItem="{Binding Program}" AutomationProperties.Name="Program" AutomationProperties.AutomationId="FindingsProgram">
+          <ComboBox.ItemTemplate>
+            <DataTemplate DataType="p:ProgramChoice">
+              <StackPanel Orientation="Horizontal" Spacing="12" ToolTip.Tip="{Binding File}">
+                <TextBlock Text="{Binding Name}"/>
+                <c:BandText Text="{Binding Health}" Band="{Binding Band}"/>
+              </StackPanel>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="quiet small wraps" Text="{Binding ReportSaid}" IsVisible="{Binding ReportSaid, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <ItemsControl ItemsSource="{Binding SaidOfTheFix}" IsVisible="{Binding !!SaidOfTheFix.Count}" Focusable="False" AutomationProperties.AutomationId="SaidOfTheFix"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        <Border BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="0,0,0,1">
+          <Grid ColumnDefinitions="Auto,Auto,*">
+            <Button Classes="tab" Classes.shown="{Binding IsProblems}" Content="{Binding ProblemsText}" Command="{Binding ShowProblems}" AutomationProperties.AutomationId="Problems"/>
+            <Button Grid.Column="1" Classes="tab" Classes.shown="{Binding IsSpeed}" Content="{Binding SpeedText}" Command="{Binding ShowSpeed}" AutomationProperties.AutomationId="Speed"/>
+            <TextBlock Grid.Column="2" Classes="quiet small" Text="{Binding TotalSaid}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+        <ItemsControl ItemsSource="{Binding Filters}" IsVisible="{Binding IsProblems}" Focusable="False">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="7" LineSpacing="7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="p:FindingsFilter">
+              <Button Classes="choice round" Classes.chosen="{Binding IsChosen}" Content="{Binding Text}" Command="{Binding $parent[UserControl].((p:FindingsPage)DataContext).Show}" CommandParameter="{Binding}" AutomationProperties.AutomationId="{Binding Shows}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <ComboBox ItemsSource="{Binding Status.Choices}" SelectedItem="{Binding Status.Chosen}" IsVisible="{Binding Status.IsUseful}" AutomationProperties.Name="Status" AutomationProperties.AutomationId="FindingsStatus"/>
+        <TextBox Text="{Binding Search}" IsVisible="{Binding CanSearch}" PlaceholderText="Find in this list" AutomationProperties.Name="Find in this list" AutomationProperties.AutomationId="FindingsSearch"/>
+      </StackPanel>
+
+      <Panel>
+        <StackPanel Spacing="6" Margin="4,16,16,0" IsVisible="{Binding IsEmpty}">
+          <TextBlock Classes="heading wraps" Text="{Binding EmptyTitle}" AutomationProperties.AutomationId="EmptyTitle"/>
+          <TextBlock Classes="quiet wraps" Text="{Binding EmptySaid}"/>
+        </StackPanel>
+        <ListBox Classes="cards" ItemsSource="{Binding Listed}" SelectedItem="{Binding Chosen}" IsVisible="{Binding !IsEmpty}" AutomationProperties.Name="Findings" AutomationProperties.AutomationId="FindingsList">
+          <ListBox.ItemTemplate>
+            <DataTemplate DataType="p:FindingRow">
+              <StackPanel Spacing="7">
+                <WrapPanel ItemSpacing="7" LineSpacing="5">
+                  <Border Classes="chip" Classes.error="{Binding IsError}" Classes.warning="{Binding IsWarning}" Classes.suggestion="{Binding IsSuggestion}"><TextBlock Text="{Binding SeverityText}"/></Border>
+                  <Border Classes="chip"><TextBlock Text="{Binding ConfidenceText}"/></Border>
+                  <Border Classes="chip" IsVisible="{Binding HasStatus}"><TextBlock Text="{Binding StatusText}"/></Border>
+                </WrapPanel>
+                <TextBlock Classes="quiet small" Text="{Binding LocationText}" TextTrimming="CharacterEllipsis"/>
+                <c:SaidText Classes="label" Said="{Binding Title}" IsHitTestVisible="False"/>
+                <c:SaidText Classes="quiet" Said="{Binding SummaryText}" IsVisible="{Binding HasSummary}" IsHitTestVisible="False" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </Panel>
+    </DockPanel>
+
+    <GridSplitter Grid.Column="1" Background="Transparent" ResizeDirection="Columns" AutomationProperties.Name="Width of the list"/>
+
+    <Border Grid.Column="2" Classes="card" Padding="0" IsVisible="{Binding HasChosen}">
+      <DockPanel DataContext="{Binding Chosen}" x:DataType="p:FindingRow">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="0,1,0,0" Padding="20,13">
+          <WrapPanel HorizontalAlignment="Right" ItemSpacing="10" LineSpacing="8">
+            <Button Command="{Binding $parent[UserControl].((p:FindingsPage)DataContext).ShowInFolder}" Content="Show in folder"/>
+            <Button Command="{Binding $parent[UserControl].((p:FindingsPage)DataContext).Ignore}" IsEnabled="{Binding !WasFixed}" Content="{Binding IgnoreText}" AutomationProperties.AutomationId="Ignore"
+                    ToolTip.Tip="Leaves it out of the list, and keeps it under Ignored. It still counts in the health and the reports. Another finding of the same rule on a line that reads the same is ignored with it."/>
+            <Button Classes="primary" Command="{Binding $parent[Window].((p:Shell)DataContext).OpenInFixStudio}" AutomationProperties.AutomationId="OpenInFixStudio">
+              <StackPanel Orientation="Horizontal" Spacing="8"><TextBlock Text="Open in Fix Studio"/><c:LineIcon Lines="{StaticResource ArrowRightIcon}" Size="16"/></StackPanel>
+            </Button>
+          </WrapPanel>
+        </Border>
+
+        <ScrollViewer x:Name="Explanation">
+          <StackPanel Margin="22,18,22,22" Spacing="16" AutomationProperties.AutomationId="FindingExplained">
+            <StackPanel Spacing="9">
+              <c:SaidText Classes="heading" Said="{Binding Title}" FontSize="18" LineHeight="25"/>
+              <WrapPanel ItemSpacing="7" LineSpacing="6">
+                <Border Classes="chip" Classes.error="{Binding IsError}" Classes.warning="{Binding IsWarning}" Classes.suggestion="{Binding IsSuggestion}"><TextBlock Text="{Binding SeverityText}"/></Border>
+                <Border Classes="chip" ToolTip.Tip="{Binding ConfidenceTooltip}"><TextBlock Text="{Binding ConfidenceText}"/></Border>
+                <Border Classes="chip"><TextBlock Text="{Binding KindText}"/></Border>
+                <Border Classes="chip" IsVisible="{Binding HasStatus}" ToolTip.Tip="{Binding StatusTooltip}"><TextBlock Text="{Binding StatusText}"/></Border>
+                <TextBlock Classes="quiet" Text="{Binding LocationText}" VerticalAlignment="Center"/>
+              </WrapPanel>
+              <Border Classes="rule" Margin="0,4,0,0"/>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+              <TextBlock Classes="label" Text="What happened"/>
+              <c:SaidText Said="{Binding SummaryText}" IsVisible="{Binding HasSummary}"/>
+              <c:SaidText Said="{Binding Cause}"/>
+              <c:SaidText Said="{Binding WitnessText}" IsVisible="{Binding HasWitness}"/>
+              <c:SaidText Said="{Binding ConfirmationText}" IsVisible="{Binding HasConfirmation}"/>
+              <c:SaidText Said="{Binding ContestedText}" IsVisible="{Binding HasContested}"/>
+              <c:SaidText Said="{Binding DemonstratedText}" IsVisible="{Binding HasDemonstrated}"/>
+              <c:SaidText Said="{Binding ScheduleText}" IsVisible="{Binding HasSchedule}"/>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasPath}">
+              <TextBlock Classes="label" Text="How it got there"/>
+              <ItemsControl ItemsSource="{Binding Path}" Focusable="False">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="p:PathRow">
+                    <Grid ColumnDefinitions="Auto,18,*">
+                      <Border Width="{Binding Indent}"/>
+                      <Panel Grid.Column="1"><Border Width="1" Background="{DynamicResource ControlEdgeBrush}" HorizontalAlignment="Left" Margin="3,0"/><Ellipse Width="7" Height="7" Fill="{DynamicResource FaintBrush}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,8"/></Panel>
+                      <c:SaidText Grid.Column="2" Said="{Binding Text}" Margin="0,2"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="6" IsVisible="{Binding HasWhyThisLineRan}">
+              <TextBlock Classes="label" Text="Why this line ran"/>
+              <ItemsControl ItemsSource="{Binding WhyThisLineRan}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}" Margin="0,1"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+              <TextBlock Classes="label" Text="What to do"/>
+              <c:SaidText Said="{Binding MostLikelyFix}"/>
+            </StackPanel>
+
+            <Expander Header="Why Axiom thinks this" HorizontalAlignment="Stretch">
+              <StackPanel Spacing="6">
+                <ItemsControl ItemsSource="{Binding Reasons}" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="p:FindingRow+MarkedReason">
+                      <Grid ColumnDefinitions="22,*"><TextBlock Text="{Binding Mark}" Classes.Poor="{Binding Failed}"/><c:SaidText Grid.Column="1" Said="{Binding Text}"/></Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <c:SaidText Classes="quiet" Said="{Binding RestsOnText}"/>
+              </StackPanel>
+            </Expander>
+
+            <Expander Header="How its variables changed" IsVisible="{Binding HasTimeline}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="quiet wraps" Text="{Binding TimelineIntroduction}"/>
+                <ComboBox ItemsSource="{Binding TimelineNames}" SelectedItem="{Binding SelectedTimelineName}" AutomationProperties.Name="Variable"/>
+                <c:SaidText Said="{Binding TimelineSummary}"/>
+                <ItemsControl ItemsSource="{Binding TimelineRows}" Focusable="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="p:FindingRow+TimelineRow">
+                      <Grid ColumnDefinitions="*,*" Margin="0,2"><c:SaidText Classes="quiet" Said="{Binding GivenBy}"/><SelectableTextBlock Grid.Column="1" Classes="code wraps" Text="{Binding Value}"/></Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </Expander>
+
+            <Expander Header="Learn more">
+              <StackPanel Spacing="14">
+                <StackPanel Spacing="5" IsVisible="{Binding HasLearnMore}"><TextBlock Classes="label" Text="What this kind of mistake is"/><c:SaidText Said="{Binding LearnMore}"/></StackPanel>
+                <StackPanel Spacing="5"><TextBlock Classes="label" Text="Why it matters"/><c:SaidText Said="{Binding WhyItMatters}"/></StackPanel>
+                <StackPanel Spacing="5"><TextBlock Classes="label" Text="Working it out"/>
+                  <ItemsControl ItemsSource="{Binding Steps}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:FindingRow+NumberedStep"><Grid ColumnDefinitions="24,*" Margin="0,1"><TextBlock Classes="quiet" Text="{Binding Number}"/><c:SaidText Grid.Column="1" Said="{Binding Text}"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </StackPanel>
+                <StackPanel Spacing="5" IsVisible="{Binding HasReproduce}"><TextBlock Classes="label" Text="To see it happen"/><c:SaidText Said="{Binding Reproduce}"/></StackPanel>
+                <StackPanel Spacing="5" IsVisible="{Binding HasMessage}"><TextBlock Classes="label" Text="{Binding MessageHeading}"/><Border Classes="codeBox"><SelectableTextBlock Classes="code wraps" Text="{Binding MessageText}"/></Border><c:SaidText Said="{Binding HowToReadMessage}"/></StackPanel>
+                <StackPanel Spacing="5" IsVisible="{Binding HasWords}"><TextBlock Classes="label" Text="Words used here"/>
+                  <ItemsControl ItemsSource="{Binding Words}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="teaching:GlossaryEntry"><SelectableTextBlock TextWrapping="Wrap" Margin="0,2"><Run FontWeight="SemiBold" Text="{Binding Word}"/><Run Text=": "/><Run Text="{Binding Meaning}"/></SelectableTextBlock></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </StackPanel>
+                <StackPanel Spacing="5"><TextBlock Classes="label wraps" Text="{Binding IdeaTitle}"/><c:SaidText Said="{Binding Idea}"/></StackPanel>
+                <StackPanel Spacing="5"><TextBlock Classes="label" Text="Next time"/><c:SaidText Said="{Binding NextTime}"/></StackPanel>
+              </StackPanel>
+            </Expander>
+
+            <Expander Header="More detail" IsExpanded="{Binding IsExpanded}">
+              <StackPanel Spacing="14">
+                <c:SaidText Said="{Binding FoundByText}" IsVisible="{Binding HasFoundBy}"/>
+                <c:SaidText Said="{Binding ExplainsText}" IsVisible="{Binding Explains}"/>
+                <c:SaidText Said="{Binding FollowsText}" IsVisible="{Binding Follows}"/>
+                <StackPanel Spacing="5" IsVisible="{Binding HasSlice}"><TextBlock Classes="label" Text="The lines that decide it"/><Border Classes="codeBox"><ScrollViewer HorizontalScrollBarVisibility="Auto"><SelectableTextBlock Classes="code" Text="{Binding SliceCode}"/></ScrollViewer></Border></StackPanel>
+                <StackPanel Spacing="5" IsVisible="{Binding HasCalledBy}"><TextBlock Classes="label" Text="What calls it"/>
+                  <ItemsControl ItemsSource="{Binding CalledBy}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><c:SaidText Said="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                </StackPanel>
+                <StackPanel Spacing="5" IsVisible="{Binding HasState}"><TextBlock Classes="label wraps" Text="{Binding StateHeading}"/>
+                  <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                    <StackPanel>
+                      <ItemsControl ItemsSource="{Binding StateColumns}" Focusable="False" Margin="36,0,0,0"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Classes="code" FontWeight="SemiBold" Width="130" Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                      <ItemsControl ItemsSource="{Binding StateRows}" Focusable="False">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="core:StateRow">
+                            <StackPanel Orientation="Horizontal" Classes.failed="{Binding IsWhereItFailed}" Margin="0,2">
+                              <TextBlock Classes="quiet" Width="36" Text="{Binding Number}" Classes.Poor="{Binding IsWhereItFailed}"/>
+                              <ItemsControl ItemsSource="{Binding Values}" Focusable="False"><ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><TextBlock Classes="code" Width="130" Text="{Binding}" TextTrimming="CharacterEllipsis"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+                            </StackPanel>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </StackPanel>
+                  </ScrollViewer>
+                  <TextBlock Classes="quiet wraps" Text="{Binding StateCutNote}" IsVisible="{Binding StateWasCut}"/>
+                </StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding HasFurtherReading}"><TextBlock Classes="label" Text="Read more about this"/><Button Classes="link" Command="{Binding $parent[UserControl].((p:FindingsPage)DataContext).OpenReading}"><TextBlock Classes="wraps" Text="{Binding FurtherReadingText}"/></Button></StackPanel>
+                <StackPanel Spacing="4" IsVisible="{Binding HasWeakness}"><TextBlock Classes="label" Text="Classified as (MITRE CWE)"/><Button Classes="link" Command="{Binding $parent[UserControl].((p:FindingsPage)DataContext).OpenWeakness}"><TextBlock Classes="wraps" Text="{Binding WeaknessText}"/></Button></StackPanel>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

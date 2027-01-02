@@ -1,0 +1,57 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Axiom's window, written once for Windows, Linux and macOS. It holds views only: what they show is worked out in
+    FixFinder.Presentation, which knows nothing of any window, and the analysis itself in FixFinder.Core.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>AxiomApp</AssemblyName>
+    <RootNamespace>FixFinder.App</RootNamespace>
+    <Company>Ethan Brown</Company>
+    <Authors>Ethan Brown</Authors>
+    <Product>Axiom</Product>
+    <AssemblyTitle>Axiom</AssemblyTitle>
+    <ApplicationIcon>Assets\Axiom.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The icon and the logo made by Assets\make-icon.py. The picture they are made from stays out of the exe. -->
+    <AvaloniaResource Include="Assets\logo.png;Assets\Axiom.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FixFinder.App.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FixFinder.Presentation\FixFinder.Presentation.csproj" />
+  </ItemGroup>
+
+  <!-- The debugging files of the drawing libraries, over 100 MB, are of no use beside a published Axiom. -->
+  <Target Name="LeaveOutNativeDebuggingFiles" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="SelfSignForWdac" AfterTargets="Build" Condition="'$(Configuration)' == 'Debug' and '$(OS)' == 'Windows_NT'">
+    <Exec ContinueOnError="true"
+          Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\sign-for-wdac.ps1&quot; -TargetPath &quot;$(TargetPath)&quot;" />
+    <!-- The launcher exe beside the DLL too, so everything of Axiom's the build makes is signed. -->
+    <Exec ContinueOnError="true" Condition="Exists('$(TargetDir)$(AssemblyName).exe')"
+          Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildProjectDirectory)\..\sign-for-wdac.ps1&quot; -TargetPath &quot;$(TargetDir)$(AssemblyName).exe&quot;" />
+  </Target>
+
+</Project>

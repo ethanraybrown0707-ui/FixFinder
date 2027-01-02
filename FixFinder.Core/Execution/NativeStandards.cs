@@ -13,8 +13,8 @@ namespace FixFinder.Core.Execution;
 /// <remarks>
 /// Newer standards are tried first - C++20 and C++23, C23 - for code that uses what they added, then older ones - C++14,
 /// C17 - for code that uses what a later one took out: std::auto_ptr and std::random_shuffle, which C++17 removed, or
-/// C written before C23 made bool a keyword. Only a standard chosen by nobody is ever changed: one chosen in Settings,
-/// or given by the program's Makefile or CMakeLists.txt, is kept to.
+/// C written before C23 made bool a keyword. Only a standard chosen by nobody is ever changed: one given by the
+/// program's Makefile or CMakeLists.txt is kept to.
 /// </remarks>
 public static partial class NativeStandards
 {
@@ -95,7 +95,7 @@ public static partial class NativeStandards
 
             var explained = failed.FirstOrDefault(error => !places.Contains(Place(error))) is { } answered
                 ? $"{Path.GetFileName(chosen)} does not compile as {Shown(used, compiler)} - {compiler} said of {Where(answered)}: \"{answered.Message}\" - and " +
-                  $"does as {Shown(standard, compiler)}, so it was built as {Shown(standard, compiler)}. Choosing a standard in Settings holds every program to that one instead."
+                  $"does as {Shown(standard, compiler)}, so it was built as {Shown(standard, compiler)}. A standard its Makefile or CMakeLists.txt gives is kept to instead."
                 : $"{Path.GetFileName(chosen)} does not compile as {Shown(used, compiler)} and does as {Shown(standard, compiler)}, so it was built as {Shown(standard, compiler)}.";
 
             return new Found(standard, explained);

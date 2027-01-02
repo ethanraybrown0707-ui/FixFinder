@@ -1,0 +1,26 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="FixFinder.App.App"
+             Name="Axiom"
+             RequestedThemeVariant="Dark">
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Theme/Colours.axaml"/>
+        <ResourceInclude Source="/Theme/Icons.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#2F6FE0" RegionColor="#111317"/>
+        <ColorPaletteResources x:Key="Light" Accent="#2563D4" RegionColor="#F4F5F8"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="/Theme/Styles.axaml"/>
+  </Application.Styles>
+
+</Application>

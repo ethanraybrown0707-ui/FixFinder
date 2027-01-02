@@ -5,10 +5,10 @@
     traces, fingerprinting errors, searching GitHub / Stack Overflow, ranking candidates,
     parsing and applying unified diffs, and verifying a fix by re-running.
 
-    Deliberately targets plain net10.0, NOT net10.0-windows, and does not set UseWPF. That is
-    the whole reason this is a separate project from FixFinder.Gui: it makes it physically
-    impossible to put a MessageBox in a stack-trace parser, and it lets FixFinder.Tests run
-    the parsers, the diff engine and the ranker headlessly.
+    Deliberately refers to no window and no one system: that is the whole reason this is a
+    separate project from FixFinder.App. It makes it impossible to open a window from a
+    stack-trace parser, and it lets FixFinder.Tests run the parsers, the diff engine and the
+    ranker without a screen.
   -->
 
   <PropertyGroup>

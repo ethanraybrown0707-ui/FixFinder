@@ -36,7 +36,7 @@ public static class PageScrolling
 
     /// <summary>What a key scrolls, or null for a key that does not scroll a page.</summary>
     /// <param name="key">
-    /// The key's name as WPF gives it. Page Up and Page Down each have two names there - PageUp and Prior, PageDown and Next -
+    /// The key's name as the window gives it. Page Up and Page Down each have two names there - PageUp and Prior, PageDown and Next -
     /// and either may be the one given.
     /// </param>
     /// <param name="modifierHeld">Whether Ctrl, Shift, Alt or the Windows key was held with it.</param>

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.CompareView"
+             x:DataType="p:ComparePage">
+  <ScrollViewer>
+    <StackPanel Margin="26,16,26,26" Spacing="18">
+      <Border Classes="card" IsVisible="{Binding HasNone}"><TextBlock Classes="quiet wraps" Text="Nothing to compare yet. A program analysed twice can be compared here."/></Border>
+      <Border Classes="card" IsVisible="{Binding HasSome}">
+        <StackPanel Spacing="14">
+          <TextBlock Classes="quiet wraps" Text="Findings are matched by the fingerprint each analysis kept of them: the rule, and the code of the line. The code itself is never kept."/>
+          <StackPanel Spacing="5"><TextBlock Classes="label" Text="Program"/>
+            <ComboBox ItemsSource="{Binding Programs}" SelectedItem="{Binding Program}" AutomationProperties.Name="Program" AutomationProperties.AutomationId="CompareProgram"><ComboBox.ItemTemplate><DataTemplate x:DataType="p:ProgramToCompare"><TextBlock Text="{Binding File}" TextTrimming="PathSegmentEllipsis"/></DataTemplate></ComboBox.ItemTemplate></ComboBox></StackPanel>
+          <Grid ColumnDefinitions="*,14,*">
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Earlier"/><ComboBox ItemsSource="{Binding Analyses}" SelectedItem="{Binding Earlier}" AutomationProperties.Name="Earlier analysis" AutomationProperties.AutomationId="Earlier"/></StackPanel>
+            <StackPanel Grid.Column="2" Spacing="5"><TextBlock Classes="label" Text="Later"/><ComboBox ItemsSource="{Binding Analyses}" SelectedItem="{Binding Later}" AutomationProperties.Name="Later analysis" AutomationProperties.AutomationId="Later"/></StackPanel>
+          </Grid>
+          <WrapPanel ItemSpacing="40" LineSpacing="12" IsVisible="{Binding HasComparison}">
+            <StackPanel><TextBlock Classes="number Good" Text="{Binding FixedSaid}" AutomationProperties.AutomationId="Fixed"/><TextBlock Classes="quiet" Text="Fixed"/></StackPanel>
+            <StackPanel><TextBlock Classes="number" Text="{Binding NewSaid}" AutomationProperties.AutomationId="New"/><TextBlock Classes="quiet" Text="New"/></StackPanel>
+            <StackPanel><TextBlock Classes="number" Text="{Binding StillThereSaid}" AutomationProperties.AutomationId="StillThere"/><TextBlock Classes="quiet" Text="Still there"/></StackPanel>
+          </WrapPanel>
+          <TextBlock Classes="wraps" Text="{Binding ComparedSaid}" AutomationProperties.AutomationId="Compared"/>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

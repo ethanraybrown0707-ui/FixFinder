@@ -3,7 +3,7 @@
   Publishes Axiom as a single self-contained exe - Axiom.exe - and signs it.
 
 .DESCRIPTION
-  Produces one file with the .NET runtime and WPF bundled inside, so it runs on a machine with no
+  Produces one file with the .NET runtime and the window's drawing library bundled inside, so it runs on a machine with no
   .NET installed. That is what makes it worth doing at all - a framework-dependent
   exe is a few hundred KB but is just a launcher for a runtime that has to already be there, which
   is no more portable than the DLL it replaces.
@@ -22,6 +22,9 @@
   Built with .NET 10 and not compressed, measured later the same day in turn with that .NET 8
   exe, which then opened in 0.88 s holding 130 MB: the 64-bit exe, 151.5 MB, opened in 0.86 s
   holding 129 MB, and the 32-bit one, 144.1 MB, in 0.88 s holding 119 MB.
+
+  All of these had the window Axiom had until version 6.6. README.md, under On an older computer, has what
+  the exe with the window that took its place measured.
 
   The exe is Authenticode-signed with the same local certificate the Debug DLLs use. Read the
   warning printed at the end before assuming that makes them runnable everywhere: local trust
@@ -51,7 +54,7 @@ param(
     [ValidatePattern('^\d+\.\d+\.\d+$')]
     [string]$Version,
 
-    # Skip the runtime bundle: much smaller, but requires the .NET 10 desktop runtime installed.
+    # Skip the runtime bundle: much smaller, but requires the .NET 10 runtime installed.
     [switch]$FrameworkDependent,
 
     # Compress the bundle: less than half the size, for sharing, but it holds more memory and opens more slowly.
@@ -70,10 +73,10 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $output = if ($Runtime -eq "win-x64") { Join-Path $root "publish" } else { Join-Path $root "publish-$Runtime" }
 
-# The application: its project, the exe dotnet names after its assembly, and the name a person sees. FixFinder.Gui is
+# The application: its project, the exe dotnet names after its assembly, and the name a person sees. AxiomApp is
 # the assembly, but the thing a person double-clicks should just be Axiom.
 $applications = @(
-    @{ Project = "FixFinder.Gui\FixFinder.Gui.csproj"; Built = "FixFinder.Gui.exe"; Final = "Axiom.exe" }
+    @{ Project = "FixFinder.App\FixFinder.App.csproj"; Built = "AxiomApp.exe"; Final = "Axiom.exe" }
 )
 
 foreach ($application in $applications) {

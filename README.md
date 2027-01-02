@@ -12,30 +12,30 @@ the exact code to change, why Axiom thinks so - and only then what this kind of 
 
 There is no AI in it. Every check is ordinary code you can read: compiler and interpreter output, rules that work a fix
 out from an error message, patterns that recognise mistakes in the code itself, and a search that tries small changes
-until the program prints what it should. Axiom changes none of your code unless you press **Apply this fix** on a
+until the program prints what it should. Axiom changes none of your code unless you press **Apply fix** on a
 finding, and it offers that only for a small fix it is certain of - one that made a copy of the program print what you
 said it should - keeping the file as it was first. The only other thing it writes into a project is what restoring the
 project's libraries writes, when you turn that on.
 
 ## Using it
 
-1. **Choose a program.** On the **Overview**, drop the file on the window, or press **File…** and pick it, and it is
+1. **Choose a program.** In **Analyse**, drop the file on the window, or press **Open file** and pick it, and it is
    analysed straight away, as the language its name says - `.py` as Python, `.java` as Java, and so on; a file whose name
-   says no language Axiom checks is run as its kind of file is run. Its page opens, under **Projects**, and
-   **Re-analyse**, at its top, analyses it again after a change. When the file is hard to find, press **Paste code**,
-   paste the program's code into the box and press **Analyse this code**: its language is worked out from what only that
+   says no language Axiom checks is run as its kind of file is run. **Findings** opens when it is done, and
+   **Analyse again**, in **Analyse**, analyses it again after a change. When the file is hard to find, press **Paste code**,
+   paste the program's code into the box and press **Analyse code**: its language is worked out from what only that
    language writes - `System.out.println`, `#include <iostream>`, a `def` line ending in `:` - and when the code shows no
-   language more than another, Axiom asks for it in the box beside the button rather than guessing. **Folder…**, or a
-   folder dropped on the window, analyses every program in a folder, and **Clone…** clones a git repository and then
-   analyses its folder. How far an analysis goes is the **Analysis mode** beside them - see *The pages*, below.
+   language more than another, Axiom asks for it in the box above the code rather than guessing. **Open folder**, or a
+   folder dropped on the window, analyses every program in a folder, and **Clone repository** clones a git repository and then
+   analyses its folder. How far an analysis goes is the **Depth** under them - see *The pages*, below.
 2. **Both checks run at once.** The program is compiled if it needs to be, and run, while its code is read for logic
    mistakes. Which version of its language it needs is worked out from its project and its own code - there is nothing
    to choose.
 3. **Optionally, say what it should print.** Arguments, the input to type and the expected output go in the boxes under
-   the program, and **+ Add another run** adds more. With them, a program that runs but prints the wrong thing is caught
+   **Test inputs and expected output**, and **Add another test** adds more. With them, a program that runs but prints the wrong thing is caught
    too, and the change that makes it right is searched for.
 4. **Read the report.** It has two tabs, laid out the same way. **Problems** lists what is wrong, and its filters show
-   every problem, or only the errors, warnings or suggestions. **Efficiency** lists ways the program could do less work
+   every problem, or only the errors, warnings or suggestions. **Speed** lists ways the program could do less work
    as its data grows - none of them is a mistake. Every finding is explained for someone new to programming, in plain
    words, and always in the same order, this program first: the **summary**; the **cause**, in the program's own names
    and lines; the **most likely fix**, with its **fix confidence** - how sure Axiom is of the change, which is not
@@ -52,27 +52,27 @@ project's libraries writes, when you turn that on.
    the finding uses - index, exception, divisor - are each explained in a sentence; and **Next time** gives a habit that
    stops this kind of mistake happening again. The corrected code waits behind **Show the corrected code**, so
    the fix can be tried first and compared after - the lines it changes side by side, as they are now beside as the fix
-   leaves them - with **Copy corrected code** beside it. That is **Learn**, beside the report's title; **Fix**, beside
-   it, shows the corrected code with each finding straight away, for when the fix is what is wanted. The explanations are
+   leaves them - with **Copy code** above it. That is **Learn**, at the top of **Fix Studio**; **Fix**, beside
+   it, shows the corrected code of each finding straight away, for when the fix is what is wanted. The explanations are
    the same in both, a finding's own Show and Hide still work, and the choice is kept for next time. Under the lines a
-   fix changes, **Apply this fix** writes it into the file - offered after a full check of a program chosen as a
+   fix changes, **Apply fix** writes it into the file - offered after a full check of a program chosen as a
    file, and only for a fix Axiom is certain of, which its **Fix confidence** says only when a copy of the
-   program with it printed what you said the program should print, under **Input and expected output** - running
+   program with it printed what you said the program should print, under **Test inputs and expected output** - running
    without the error is only likely, as the program may still go wrong after it - and that takes out 3 lines or fewer
    and puts in 3 or fewer. Not for pasted code or a notebook, nor for a change that only stops the failure.
    The file is written as the copy that worked was, with its own line endings; first, the file as it was is kept in
    Axiom's data folder, under `backups\fixes`. Where the fix engine made the exact change when the program was checked,
    a file changed since then is still fixed if the change's own code is found again round it - moved by lines added
    above, say - and otherwise left alone; without one, a file changed since the check began is left alone. The program
-   is then checked again, and the notes say what was applied and where the old file is kept. **Undo last fix**, beside
-   **Copy report**, puts every file the last applied fix wrote back as it was - only while each is still as the fix
+   is then checked again, and the notes say what was applied and where the old file is kept. **Undo last fix**, at the
+   top of **Fix Studio**, puts every file the last applied fix wrote back as it was - only while each is still as the fix
    left it - and checks the program again. Where the same misspelt name is written in more of the program's files,
    **Apply it in all N files** changes every one together, once that change was checked in a copy of the whole program -
    see [How a fix is checked](#how-a-fix-is-checked). Under it, the idea
    behind the mistake is named and spelled out. **More detail** holds how it was found, the lines that decide it, what
    calls the function it is in, how the fix was checked and where it came from. **Search online** looks the error up on GitHub and Stack Overflow,
-   and in the official Python, Microsoft and Java documentation, and **Show in folder** opens the program's folder. **Copy report** copies every finding as plain text,
-   and **Save report…** saves the whole report as a web page to keep, print or hand in: every finding with all the window
+   and in the official Python, Microsoft and Java documentation, and **Show in folder** opens the program's folder. In **History**, under **Reports**, **Copy as text** copies every finding as plain text,
+   and **Web page** saves the whole report as a web page to keep, print or hand in: every finding with all the window
    shows of it, the notes, how the program was built and run, what it printed, and how this check compares with the last
    one. The page holds everything it shows, runs no script and fetches nothing, so it opens the same on any computer;
    anything taken from the program is shown as text, never run.
@@ -111,12 +111,12 @@ project's libraries writes, when you turn that on.
    on the command line, as a `health:` line, too.
 5. **Keep working on it.** Once a program chosen as a file has been checked, Axiom reads its code again every time it
    is saved - the logic patterns and every analysis - and updates the report. It does not compile or run the program
-   then, and the report says so; press **Re-analyse** to do that. Code that does not read as its language at all is
+   then, and the report says so; press **Analyse again** to do that. Code that does not read as its language at all is
    noted rather than reported as having no mistakes.
 
-**Restoring a project's libraries** is off unless you turn it on, in **Settings**, under **Analysis**, as **Libraries a
-project names that are not here**: **Never restore them** - the choice for anybody who has not made one - **Ask me each time**, or **Restore
-them without asking**. A check itself never downloads anything. When it is on, and the project's `requirements.txt`,
+**Restoring a project's libraries** is off unless you turn it on, in **Settings**, under **Storage and libraries**, as **Restore
+a project's missing libraries**: **Never** - the choice for anybody who has not made one - **Ask me first**, or
+**Automatically**. A check itself never downloads anything. When it is on, and the project's `requirements.txt`,
 `package.json`, `go.mod` or `pubspec.yaml` - in the program's folder, or one above it up to the project's own - names
 libraries that are not on this computer, they are restored before the program is checked, with the project's own tool.
 Asking says which are missing, which tool would download them from where, where they would go, the commands it would
@@ -474,9 +474,9 @@ Pasted code is saved exactly as pasted, as a file of its own in a folder of its 
 the file of its name, under the folders of its `package` - and checked like any program, so the lines the report names are
 the pasted lines. It is checked on its own: another file of its program that it imports, or a file it reads, is not there
 with it, and a note says so. Saves are followed only for a file chosen from disk; pasted code is analysed again with
-**Analyse this code**. The saved copy is removed when the window closes.
+**Analyse code**. The saved copy is removed when the window closes.
 
-Each window opens at a size that fits the screen it opens on - inside the part of it windows may use, so it never runs
+The window opens at a size that fits the screen it opens on - inside the part of it windows may use, so it never runs
 under the taskbar or off the top or bottom, whatever the screen's size and scaling - and when that screen's size or
 scaling changes while it is open, it moves back onto it, shrinking if it has to.
 
@@ -495,12 +495,12 @@ reported as a program that never finishes; what it does when someone uses the wi
 checked. For matplotlib, a socket and the servers after it, importing one is not enough - the program has to make the call
 that waits - so a program that only saves a chart to a file, or talks to a server, is not taken for one.
 
-**Let a program with a window run until I close it**, in **Settings** under **Analysis**, keeps such a program open for you to
+**Keep a program's window open until I close it**, in **Settings** under **Memory and time limits**, keeps such a program open for you to
 use: it is given no time limit, the report says it is waiting for its window to be closed, and once you close it what it
 printed and how it ended are checked, with a note that it ran this way. Only the program's own run waits - the copies
 Axiom runs to try changes are given the usual time, as nobody is there to close their windows - and a folder's
 programs are each given the usual time, so checking a folder is not held up. A server is not closed by anybody, so it
-keeps the usual time; **Stop** ends any run. How long a run is given is chosen in **Settings** under **Analysis**, as **Time a run is given** - ten seconds
+keeps the usual time; **Stop** ends any run. How long a run is given is chosen in **Settings** under **Memory and time limits**, as **Time a run is given** - ten seconds
 to ten minutes, one minute unless chosen - and every run follows it: the program's own, and each copy a change is tried
 in. Go and C# are built before they run - go build, dotnet build - and the build is given six minutes, as Go's first
 build compiles its standard library; the run is then given the time chosen, as every program's is, so a Go program that
@@ -2101,9 +2101,10 @@ and have no address to send anybody to.
 
 Axiom's window has six destinations down its left side - **Dashboard**, **Analyse**, **Findings**, **Fix Studio** and
 **History**, with **Settings** at its foot - and each feature has one home among them, reached one way. Along the top of
-every page are a search box and what Axiom is doing now, which opens **Analyse**. **Ctrl+1** to **Ctrl+6** go to the
+every page are a search box, what Axiom is doing now, which opens **Analyse**, and the processor and memory Axiom
+itself is using. On a Mac, **Cmd** takes the place of **Ctrl** in what follows. **Ctrl+1** to **Ctrl+6** go to the
 six destinations in that order. **Ctrl+K** goes to the search, which finds the destinations and their parts by name,
-the programs analysed, the files of the folder last explored, and findings by their words; **Ctrl+O** opens a file to
+the programs analysed, the files of the folder last explored, and actions and findings by their words; **Ctrl+O** opens a file to
 analyse, **Ctrl+R** analyses the program open again and **Ctrl+E** exports its report as a web page. On every page, and
 in the search-online window, **Up** and **Down** scroll 40 pixels a press - and, held down, 20 more at each of Windows'
 key repeats, about 600 pixels a second at its usual rate - **Page Up** and **Page Down** a screenful, and **Home** and
@@ -2112,25 +2113,24 @@ the page - except in a text box, a list, a tree or a drop-down, which keep those
 Each glides there rather than jumping, unless **Animation effects** is switched off in Windows' settings, and stops
 where it is at a turn of the mouse wheel, a click or any other key.
 
-- **Dashboard** says where the programs stand: the average health, the issues and the recommended actions over the
-  last analysis of each program in the history, and how many programs have been analysed; the latest analysis - its
-  program, when it was made, its errors, warnings and suggestions and its health - with **Open its findings**; this
-  computer - its logical processors, its memory and how much of it is free now, and how a Java or a Python file read
-  in parts would be read now at the pace chosen in **Settings**; and the accuracy measured - the latest benchmark run of each dataset on
-  this computer, with its recall, its precision, its time and its date. A number the history did not keep - one from a
-  check made before this version - shows as **—**, and its note says why.
-- **Analyse** is where a program is chosen - dropped on the window, or with **File…**, **Folder…**, **Clone…** or
-  **Paste code** - beside the **Analysis mode**, and where an analysis is followed as it runs. **Progress** gives the
-  stage it has reached, the speed and the time left of that stage, Axiom's memory now and the findings so far, each
-  second, and **Stop**; for a file read in parts, also the lines taken in and the lines analysed, each with a bar of its
-  own. The speed is the work that finished - checks, functions, lines or changes - over the time it took, in the last
-  half minute or the last few pieces of work, and the time left is for that stage alone. Both say **Calculating…** until
-  enough has finished to measure, and **Unavailable** for a stage that counts nothing and for one that has stalled; time
-  the computer slept is not counted, and nothing is carried over from another analysis. When it ends, **Where the time went** gives the time each stage took, and Axiom goes on to
-  **Findings**. **Input and expected output** gives the program its arguments, what is typed into it and what it should
-  print, for as many runs as are added; **What the program printed** shows its output, and **Open log** the analysis's
-  log.
-- The **analysis mode** says how far an analysis goes. **Quick** reads the code as it was saved - the logic checks and
+- **Dashboard** says where the programs stand: the average health over the last analysis of each program in the
+  history, against the average a week ago where there was one; the open issues, how many are errors, warnings and
+  suggestions, and how many fixes are ready to apply; the analysis running, followed as it goes, or else the latest
+  one, with a link to its findings; and this computer - its logical processors, its memory and how much of it is free
+  now, how a Java file read in parts would be read now, and how much of the processor Axiom itself is using. A number
+  the history did not keep - one from an analysis made by an older version - says so.
+- **Analyse** is where a program is chosen - dropped on the window, or with **Open file**, **Open folder**, **Clone
+  repository** or **Paste code** - with the **Depth** under it, and where an analysis is followed as it runs: the stage
+  it has reached, the speed and the time left of that stage, the findings so far, each second, and **Stop**; for a file
+  read in parts, also the lines taken in and the lines analysed, each with a bar of its own. The speed is the work that
+  finished - checks, functions, lines or changes - over the time it took, in the last half minute or the last few pieces
+  of work, and the time left is for that stage alone. Both say **Calculating…** until enough has finished to measure, and
+  **Unavailable** for a stage that counts nothing and for one that has stalled; time the computer slept is not counted,
+  and nothing is carried over from another analysis. When it ends while this page is open, Axiom goes on to **Findings**;
+  any other page stays where it is. **Where the time of the last analysis went** gives the time each stage took. **Test
+  inputs and expected output** gives the program its arguments, what is typed into it and what it should print, for as
+  many tests as are added.
+- The **depth** says how far an analysis goes. **Quick** reads the code as it was saved - the logic checks and
   every analysis - and builds and runs nothing, restores no library, and says in the report that a mistake only a run
   shows was not looked for; its health leaves out what only a run finds. A program that cannot be run here - its
   compiler or its interpreter was not found, none here builds it, or it is TypeScript and its Node.js does not strip
@@ -2139,37 +2139,40 @@ where it is at a turn of the mouse wheel, a click or any other key.
   inputs the analysis works out, runs up to 3 fixes in a copy of the program, compares 5 and follows 3. **Deep** takes
   each of those steps 4 times as often - up to 24 failing inputs, 12 fixes run in a copy, 20 compared and 12 followed -
   and runs a Python program once more, in a copy, with each function's calls counted, for how much each function runs,
-  so it takes longer. The mode chosen is kept for next time; from the command line, `--depth quick|standard|deep`
+  so it takes longer. The depth chosen is kept for next time; from the command line, `--depth quick|standard|deep`
   chooses it for one analysis.
-- **Clone…** takes a repository's address - one starting `https://`, as the **Code** button on GitHub shows it, a
+- **Clone repository** takes a repository's address - one starting `https://`, as the **Code** button on GitHub shows it, a
   `git@` address, or a folder on this computer - and the folder to clone it into, your Documents unless you choose
   another. Plain `http` is refused, as what it downloads can be changed on its way, and so is every other form git takes.
   It is cloned with the `git` on this computer and your own git credentials, as `git clone` would clone it - git is never
-  left waiting for a password typed at a prompt - and given 10 minutes; then its folder is analysed. **Cancel** stops it,
+  left waiting for a password typed at a prompt - and given 10 minutes; then its folder is analysed. **Stop** stops it,
   and git may leave a part-cloned folder behind.
-- **Findings** has the findings of the program open: a list down the left - searched by their words, filtered to
-  errors, warnings or suggestions, and with **Problems** beside **Efficiency**, the ways the program could do less work as its data grows -
-  and beside it the finding chosen in full, with **Open its fix in Fix Studio**. The drop-down at its top chooses the
+- **Findings** has the findings of the program open: a list down the left - searched by their words once there are more
+  than eight, filtered to errors, warnings or suggestions and by how each stands against the analysis before, and with
+  **Problems** beside **Speed**, the ways the program could do less work as its data grows - and beside it the finding
+  chosen in full, with **Open in Fix Studio**. **Ignore this issue** takes a finding out of the list and keeps it under
+  **Ignored**, where it can be brought back; it is known again in later analyses by its rule and the code of its line,
+  and still counts in the health and the reports. The drop-down at its top chooses the
   program, or **Every program**: every finding of the programs analysed since Axiom was opened, with its severity, where
   it is, how sure Axiom is of it, and where it stands against the program's analysis before - **New**, **Still there**,
-  **Fixed**, or **Found** on a first analysis - filtered by severity and status. Its **Program** part has the program's
+  or **Fixed**. Its **Program** part has the program's
   page: its health, its size - its own files, classes and named functions as Axiom's reader of its language reads them,
   and its lines that are not blank - and its issues and actions; its language, how it runs, the package managers found
   beside it, when it was last analysed, in which mode, and how many analyses the history keeps of it; the syntax and
-  logic checks, its health and what was fixed since its last analysis; each further analysis in a fold; and a **Code
-  explorer** of the files Axiom can analyse in its folder - build output, dependencies and caches are left out - each
-  opening beside it in a read-only viewer with its lines numbered. A program analysed before Axiom was last opened shows
+  logic checks, its health and what was fixed since its last analysis; each further analysis in a fold; what it printed,
+  and the analysis's log; and the files Axiom can analyse in its folder - build output, dependencies and caches are left
+  out - each opening beside the list, to read, with its lines numbered. A program analysed before Axiom was last opened shows
   what the history kept of it - its counts, never its findings - and is analysed again for a full report.
 - **Fix Studio** has the fix for the finding chosen in **Findings**: the most likely fix, the code it changes as it is
-  now and after, **Apply this fix** where Axiom can make the change itself, how the fix was checked, what it assumes,
+  now and after, **Apply fix** where Axiom can make the change itself, how the fix was checked, what it assumes,
   the other fixes considered, and **Search online** for the finding's error. Axiom changes your code only when **Apply
   this fix** is pressed, and **Undo last fix** puts back what the last one changed. **Learn** or **Fix** chooses how much
   each finding explains. **Recommended actions** lists what to do to the programs analysed since Axiom was opened, the
   action that gives most of the health score back first. An action is every finding one rule made - the same mistake
   wherever it is - fixed together, with the findings shown to follow from one of them. Each gives its impact - an error
   is high, a warning medium and a suggestion low - the lines its fixes change, counted from the fixes themselves, its
-  issues, its confidence - the least sure Axiom is of any of its findings - the health points fixing it would give back
-  if nothing else changed, and how many sources its fixes have. Its page says why it matters, what fixing it would
+  issues, its confidence - the least sure Axiom is of any of its findings - and the health points fixing it would give back
+  if nothing else changed; the list can be narrowed by program, impact and confidence. Beside the list, the action chosen says why it matters, what fixing it would
   improve - and what its fixes bring, each made in a copy and read again, with the code that calls what they change -
   its evidence, the rules of Axiom's that found its findings and wrote their fixes, the documentation each finding points
   to, the files it touches and the steps to take. For a web page it also gives each part of the page's health the action
@@ -2179,24 +2182,25 @@ where it is at a turn of the mouse wheel, a click or any other key.
   it until Axiom closes; analysing the program again says whether it really is done. Reliability, maintenance cost and
   future risk are not given, as Axiom has nothing to measure them by, and Axiom does not estimate time; nor is a
   confidence given as a percentage, as Axiom has nothing to work one out from.
-- **History** has three parts. **Programs** lists every program in the history, the most recently analysed first, with
-  when it was last analysed, its health, issues and actions, and opens any of them in **Findings**. **Reports** lists the
-  analyses in the history, the last 200, with when each was made, its health, issues and actions and its mode, and opens
-  the program of any of them. **Compare analyses** sets two analyses of one program side by side - what was fixed between
+- **History** has four parts. **Programs** draws one program's health and issues over its last analyses, says what its
+  last two fixed, added and left, and lists every program in the history, the most recently analysed first, with
+  when it was last analysed, its depth, its health and its issues, and opens any of them in **Findings**. **Reports** lists the
+  analyses in the history, the last 200, with when each was made, its health, issues and actions and its depth, and opens
+  the program of any of them. **Compare** sets two analyses of one program side by side - what was fixed between
   them, what is new and what is still there - by the fingerprints the history keeps of each finding, never its code.
-  **Export** saves the report of the program open as a web page with everything in it; as a PDF of its summary and each
+  **Reports** also saves the report of the program open as a web page with everything in it; as a PDF of its summary and each
   finding's cause, fix and code to change, which ends by saying what only the web page has; as JSON for another program
-  to read; or, with **Copy as plain text**, to the clipboard. **Export the history as JSON** saves the history as Axiom
+  to read; or, with **Copy as text**, puts it on the clipboard. **Save the history** saves the history as JSON, as Axiom
   keeps it. **Benchmarks** runs a dataset whose mistakes are known - those in the repository's `benchmarks` folder, or
   any manifest chosen - and shows its recall, its precision over reviewed findings, its fixes, its time and memory, each
   kind of mistake found and missed, the findings no known mistake explains, and the run before it to compare with. Every
   run is kept, as JSON and as a web page; Benchmarks, below, says how a run is scored.
 - **Settings** has two parts. **Preferences** holds the time a run is given, whether a program with a window runs until
-  it is closed, restoring libraries, the theme, what a large file's checks are given - how many run at once, the time
+  it is closed, restoring libraries, the colours, what a large file's checks are given - how many run at once, the time
   each has, the memory they share and the work the deep analysis may do - the pace a file read in parts is read at,
   **Save analysis history**, the data folder and its cache, the keys used to search online, and the languages this
-  computer can run. Each choice is saved as it is made; the analysis mode is chosen in **Analyse**, and **Learn** or
-  **Fix** in **Fix Studio**. **Reset settings** puts the choices back as they were before any was made, and leaves the
+  computer can run. Each choice is saved as it is made; the depth is chosen in **Analyse**, and **Learn** or
+  **Fix** in **Fix Studio**. **Reset** puts the choices back as they were before any was made, and leaves the
   history, the keys and the search cache as they are. **Help** has the first steps, the keyboard shortcuts and answers to
   common questions, with a search.
 
@@ -2767,7 +2771,7 @@ failure.
 ## What Axiom keeps on this computer
 
 Everything Axiom keeps on this computer - the history of checks, the failing inputs kept from them, the preferences,
-its builds, its cache, a saved sign-in, each file as it was before **Apply this fix** changed it with a record of what
+its builds, its cache, a saved sign-in, each file as it was before **Apply fix** changed it with a record of what
 each fix wrote, for **Undo last fix**, and how each fix rule's fixes did in earlier checks - is in
 `%LOCALAPPDATA%\Axiom`, or in the folder the `AXIOM_DATA_FOLDER` environment variable names when it is set: a way to
 try Axiom without the checks made going into your own history. Until version 6.3 Axiom was called FixFinder, and kept
@@ -2793,7 +2797,7 @@ compiler is the .NET SDK `dotnet` chooses, which changes when an SDK is installe
 are C, C++, Go, Rust, Swift, Kotlin, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
 key does not list in full; Perl, whose check loads installed modules; or Elixir, which runs on an Erlang installed
 elsewhere. Those are remembered only while Axiom is open, as they were before. **Settings** says how many are kept and
-**Clear kept compiles** deletes them; `axiom <file> --cold` checks without using or keeping any, and `--benchmark`
+**Clear**, beside that, deletes them; `axiom <file> --cold` checks without using or keeping any, and `--benchmark`
 always starts cold, as its numbers always have. `--profile` says how many kept compiles a check used and kept.
 
 ## How the two checks work
@@ -3977,7 +3981,7 @@ cannot follow - an unknown call, a value it had to approximate - means the findi
 instead. The same operation on the same inputs counts as the same value in both versions, so `total / people` in both
 agrees without being worked out.
 
-The **Efficiency** tab lists work a program repeats as its data grows. Axiom reports a list, an array or a string
+The **Speed** tab lists work a program repeats as its data grows. Axiom reports a list, an array or a string
 searched from the start on every pass of a loop that does not change it - `if word in stop_words:` inside
 `for word in text.split():` - and only where the code shows what is searched: a set, a dictionary or a range goes
 straight to the item, so searching one is never reported, and a parameter with no type is reported as *possible*, with
@@ -4185,7 +4189,7 @@ each with how many of the rules and checks read it, and what each step in the ta
 
 Some limits are part of how Axiom works:
 
-- **Time.** Each run of a program is given the time chosen in **Settings**, under **Analysis** - a minute unless chosen; Go and
+- **Time.** Each run of a program is given the time chosen in **Settings**, under **Memory and time limits** - a minute unless chosen; Go and
   C# are built first, given six minutes, as Go's first build compiles its standard library - and is stopped when its
   time runs out. A server runs until it is stopped, so it is always stopped this way, and so is a program with a window
   unless it is let run until it is closed: what it did until then is checked, and what it would do when someone uses the
@@ -4674,7 +4678,8 @@ What a check needs was measured on this computer only - an AMD Ryzen 9 270, with
 memory, on Windows 11 - with every processor, and with Windows letting the check use only 2 of them, which stands in
 for a computer with two cores but not for a slower one. Other programs were running at the same time. The command line,
 the window and the runs below were measured with Axiom built with .NET 8, before it moved to .NET 10; the exe was
-measured with both.
+measured with both. The window, and the exe's first two tables, were measured with the window Axiom had until version
+6.6, drawn by WPF; the third table has the one drawn by Avalonia that took its place.
 
 - **The command line**, `axiom`, held at most 98 MB to 182 MB (its peak working set) checking a file of 24 lines and
   Python programs of 5,413 and 10,213 lines, quick and standard, three times each, not counting the programs it ran. The
@@ -4709,6 +4714,18 @@ measured with both.
   | .NET 8, 64-bit | 163.8 MB | 0.88 s | 0.93 s | 130 MB |
   | .NET 10, 64-bit | 151.5 MB | 0.86 s | 0.97 s | 129 MB |
   | .NET 10, 32-bit (`-Runtime win-x86`) | 144.1 MB | 0.88 s | 0.93 s | 119 MB |
+
+  The exe with the new window beside version 6.6.0's, on 2027-01-02, from starting each to its window being there, in
+  turn, the middle of three tries with every processor - timed another way than the tables above, so not to be set
+  beside them:
+
+  | The exe | Its size | Open in | Memory held, open |
+  |---|---:|---:|---:|
+  | Version 6.6.0, 64-bit | 168.6 MB | 2.28 s | 135 MB |
+  | The new window, 64-bit | 150.3 MB | 1.50 s | 157 MB |
+  | The new window, 32-bit | 143.8 MB | 1.61 s | 133 MB |
+
+  The first time each new exe was started it took longer, 7.1 s and 7.4 s.
 
 How fast the computer is does not decide what the searches through each function find: their work is counted, not
 timed, as *How the two checks work* says, so a slower computer finds the same, later. What is still timed is each run
@@ -4981,7 +4998,7 @@ dotnet FixFinder.Cli/bin/Debug/net10.0/axiom.dll Grades.java --expect "Average: 
 | `--html` | A file to save the whole report in as a web page as well, as **Save report…** saves it. |
 | `--time-limit` | How many seconds each run is given, from 1 to 3600 - your Settings choice otherwise. |
 | `--restore` | `never`, `ask` or `auto`: whether the libraries the project names that are not here are restored first - your Settings choice otherwise. With nobody at the terminal to answer, `ask` downloads nothing. |
-| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's analysis modes - the mode last chosen on the Analyse page otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here, or TypeScript whose Node.js does not strip types, is still read. |
+| `--depth` | `quick`, `standard` or `deep`: how far the analysis goes, as the window's depths - the one last chosen on the Analyse page otherwise. `quick` reads the code without building or running it, and restores nothing - so a program whose compiler or interpreter is not here, or TypeScript whose Node.js does not strip types, is still read. |
 | `--progress` | Says what the check is doing as it goes, on standard error - for a file read in parts, how many parts and lines are done and about how long is left at the speed so far - each part of the check at most once every 5 seconds, with the time since the check started. Takes no value. |
 | `--profile` | Says where the check's time and memory went, on standard error as `profile:` lines: the time each stage took in all (building and running, reading the code - and inside it the logic checks, following values, and for a file read in parts each of its stages, from planning the parts to Java's parser and reporting findings - trying fixes, precise fixes), how many times it ran and its longest run; then what the check waited on - each stage's time with no other stage beside it, leaving out the stages it runs inside, the longest first, for those of 1% of the check or more: the check's critical path, time no other stage being faster would have taken off; then the processor time Axiom's own process used and its share of the computer's, how many times one of its threads waited for a lock another held, how many compiles of fixes' copies kept from earlier checks it used and how many it kept, the most memory it held (sampled twice a second), what it allocated, its garbage collections and their pauses, and what it read from and wrote to disk. Stages that ran side by side are each counted in full. The programs Axiom started - compilers, Java's parser, the program itself - are processes of their own and are not counted. Takes no value. |
 | `--trace <file>` | Writes each stage's every start and end to the file as the check runs - one line each, never held in memory - as trace-event JSON, which [Perfetto](https://ui.perfetto.dev) and Chrome's about:tracing open, each part of a file read in parts on the thread it ran on. Also prints the `--profile` lines. |
@@ -5010,11 +5027,12 @@ code page is, and axiom does not change that code page.
 
 | Project | |
 |---|---|
-| `FixFinder.Core` | Everything but the windows. `net10.0`, so the tests run without a desktop. |
-| `FixFinder.Gui` | Axiom's window: each page in `Pages`, and the window's own code split by what it does - `MainWindow.Navigation.cs` the menu, search and shortcuts, `MainWindow.Overview.cs` the overview and cloning, `MainWindow.Project.cs` a program's page, its actions and issues, and the exports. |
-| `FixFinder.Desktop` | The look of Axiom's windows: the styles, the light and dark themes - the title bar included, coloured as the menu down the window's left side - code shown in text, fitting a window to its screen, and the keys that scroll its pages. |
+| `FixFinder.Core` | Everything but the window. It refers to no window and no one system, so its tests run without a screen. |
+| `FixFinder.Presentation` | What the window shows, without a window: the session that analyses programs and keeps their reports (`Session`), the contents of each page (`Pages`) and the rows of its lists (`Rows`). |
+| `FixFinder.App` | The window, drawn with Avalonia: a view for each page in `Views`, the controls it draws itself in `Controls`, and its colours, styles and icons in `Theme`. |
 | `FixFinder.Cli` | `axiom`, the same check from a terminal or an editor. All of it is `Core/Engine/CommandLine.cs`; this only hands it the console. |
 | `FixFinder.Tests` | xUnit tests, in folders that mirror `FixFinder.Core`. |
+| `FixFinder.App.Tests` | Tests that open the real window, drawn in memory, press what a person presses and read what it shows. |
 | `TestTargets` | Small programs that crash, hang or print the wrong thing, to point Axiom at. |
 
 Inside `FixFinder.Core`:
@@ -5031,7 +5049,7 @@ Inside `FixFinder.Core`:
 | `Patching` | Reading diffs from search results and working out where they would land in your code. |
 | `Reporting` | The report as a web page, a PDF and JSON, and the recommended actions made from its findings. |
 | `Teaching` | The ideas behind mistakes (`Concepts`), which finding is which (`ConceptMap`) and the habit that stops each (`Habits`); a finding's steps, how to make it happen and what its message says (`FurtherExplanation`); the kinds of mistake that keep turning up (`RecurringMistakes`); and the runner the tests run a mistake and its change with (`SnippetRunner`). |
-| `Display` | The arithmetic of fitting a window to a screen, apart from WPF so it can be tested. |
+| `Display` | The arithmetic of fitting a window to a screen and of scrolling a page, apart from the window so it can be tested. |
 
 To add a check: a logic check goes in `Logic`, with a guide in `Checking/Guides` and cases in
 `CodeReviewPatternTests`, including correct code it must leave alone. A fix rule goes in its language's folder under
@@ -5042,17 +5060,19 @@ the captured programs and the tests' own snippets - is read again with Windows l
 mark, a comment line at the top, tabs and the like, and must give the same findings. Each change a check offers is made
 and the file read again: it must leave one fewer of that check's mistakes, and no more of any other.
 
-The NuGet dependencies are `System.Security.Cryptography.ProtectedData`, for the token, and `Microsoft.CodeAnalysis.CSharp`
-(Roslyn), to read C#.
+The NuGet dependencies are `System.Security.Cryptography.ProtectedData`, for the token, `Microsoft.CodeAnalysis.CSharp`
+(Roslyn), to read C#, and Avalonia, which draws the window. Avalonia's build tools report each build to its makers unless
+`AVALONIA_TELEMETRY_OPTOUT` is set to 1; Axiom itself reports nothing.
 
 ## Build and run
 
 ```
-dotnet build FixFinder.Gui\FixFinder.Gui.csproj
+dotnet build FixFinder.App\FixFinder.App.csproj
 dotnet test  FixFinder.Tests\FixFinder.Tests.csproj
+dotnet test  FixFinder.App.Tests\FixFinder.App.Tests.csproj
 ```
 
-Run the build with `run-fixfinder.cmd`, or `dotnet FixFinder.Gui\bin\Debug\net10.0-windows\FixFinder.Gui.dll`. Tests that
+Run the build with `run-fixfinder.cmd`, or `dotnet FixFinder.App\bin\Debug\net10.0\AxiomApp.dll`. Tests that
 need a compiler or runtime that is not installed skip themselves.
 
 To make a single executable with .NET included:
@@ -5061,18 +5081,18 @@ To make a single executable with .NET included:
 powershell -ExecutionPolicy Bypass -File publish-exe.ps1
 ```
 
-That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 10 desktop
+That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 10
 runtime installed, `-Compress` for one less than half the size, for sharing, that holds more memory as it opens, and
 `-ReadyToRun` for one that opens sooner from a larger exe - *On an older computer* has what each measured. Add
-`-Runtime win-x86` for a 32-bit exe, for a 32-bit Windows, written to `publish-win-x86\Axiom.exe`. Keep it somewhere
-writable, since Axiom writes its `Logs` folder beside itself.
+`-Runtime win-x86` for a 32-bit exe, for a 32-bit Windows, written to `publish-win-x86\Axiom.exe`. It can be
+kept anywhere: Axiom writes its logs in the `Logs` folder of its data folder, not beside itself.
 
 On a machine with Windows Smart App Control, a newly built exe or DLL can be refused until Windows has seen it before,
 even when it is signed. `run-fixfinder.cmd` starts the DLL through `dotnet.exe`, which Windows already trusts, and is the
 dependable way in. Each project signs its Debug build - its DLL, and the launcher exe beside it - with `sign-for-wdac.ps1`
 when a code-signing certificate is present, and does nothing when there is not one, as on CI.
 
-The logo is the picture in `FixFinder.Gui\Assets\logo-given.png`. `FixFinder.Gui\Assets\make-icon.py` sets it on a black
+The logo is the picture in `FixFinder.App\Assets\logo-given.png`. `FixFinder.App\Assets\make-icon.py` sets it on a black
 rounded tile at every icon size, shrinking it from that picture at each size's own scale - larger at the small sizes, so
 they can still be made out - and the tile fills its whole square at every size, so on the desktop it is as big as the
 icons beside it.

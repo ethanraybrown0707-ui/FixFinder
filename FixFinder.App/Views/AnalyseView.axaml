@@ -1,0 +1,187 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.AnalyseView"
+             x:DataType="p:AnalysePage">
+  <ScrollViewer>
+    <StackPanel Margin="26,18,26,26" Spacing="18">
+
+      <!-- The analysis as it goes, above everything while there is one. -->
+      <Border Classes="card" IsVisible="{Binding Progress.IsBusy}" AutomationProperties.AutomationId="AnalysisProgress">
+        <StackPanel Spacing="11">
+          <Grid ColumnDefinitions="*,Auto">
+            <StackPanel Spacing="3">
+              <TextBlock Classes="heading" Text="{Binding Progress.Doing}" TextWrapping="Wrap"/>
+              <TextBlock Classes="quiet wraps" Text="{Binding Progress.Stage}" IsVisible="{Binding Progress.IsAnalysing}" AutomationProperties.AutomationId="AnalysisStage"/>
+            </StackPanel>
+            <Button Grid.Column="1" Command="{Binding Progress.StopAnalysis}" VerticalAlignment="Top" AutomationProperties.AutomationId="Stop">
+              <StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource StopIcon}" Size="15"/><TextBlock Text="Stop"/></StackPanel>
+            </Button>
+          </Grid>
+          <StackPanel Spacing="6" IsVisible="{Binding Progress.IsCounted}">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="quiet" Text="{Binding Progress.StepCount}"/>
+              <TextBlock Grid.Column="1" Classes="label" Text="{Binding Progress.StepShareSaid}"/>
+            </Grid>
+            <ProgressBar Minimum="0" Maximum="1" Value="{Binding Progress.StepShare}" AutomationProperties.Name="How much of this step is done"/>
+          </StackPanel>
+          <ProgressBar IsIndeterminate="True" IsVisible="{Binding Progress.IsNotCounted}" AutomationProperties.Name="This step does not say how much of it is done"/>
+          <WrapPanel ItemSpacing="28" LineSpacing="6" IsVisible="{Binding Progress.IsAnalysing}">
+            <TextBlock ToolTip.Tip="{Binding Progress.SpeedWhy}"><Run Classes="faint" Text="Speed  "/><Run Text="{Binding Progress.Speed}"/></TextBlock>
+            <TextBlock ToolTip.Tip="{Binding Progress.TimeLeftWhy}"><Run Classes="faint" Text="Left in this step  "/><Run Text="{Binding Progress.TimeLeft}"/></TextBlock>
+            <TextBlock Text="{Binding Progress.FoundSaid}"/>
+          </WrapPanel>
+          <StackPanel Spacing="7" IsVisible="{Binding Progress.IsReadInParts}">
+            <Grid ColumnDefinitions="130,*,Auto"><TextBlock Classes="quiet" Text="Lines taken in"/><ProgressBar Grid.Column="1" Maximum="1" Value="{Binding Progress.LinesTakenIn}" AutomationProperties.Name="Lines taken in"/><TextBlock Grid.Column="2" Classes="quiet" Margin="12,0,0,0" Text="{Binding Progress.LinesTakenInSaid}"/></Grid>
+            <Grid ColumnDefinitions="130,*,Auto"><TextBlock Classes="quiet" Text="Lines analysed"/><ProgressBar Grid.Column="1" Maximum="1" Value="{Binding Progress.LinesAnalysed}" AutomationProperties.Name="Lines analysed"/><TextBlock Grid.Column="2" Classes="quiet" Margin="12,0,0,0" Text="{Binding Progress.LinesAnalysedSaid}"/></Grid>
+            <TextBlock Classes="quiet" Text="{Binding Progress.PartsSaid}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Classes="card">
+        <StackPanel Spacing="16">
+          <Panel>
+            <Rectangle Stroke="{DynamicResource ControlEdgeBrush}" StrokeThickness="1.3" StrokeDashArray="4,3" RadiusX="7" RadiusY="7"/>
+            <StackPanel Margin="22,20" Spacing="14" HorizontalAlignment="Stretch">
+
+              <StackPanel Spacing="5" HorizontalAlignment="Center" IsVisible="{Binding IsNothingChosen}">
+                <c:LineIcon Lines="{StaticResource FolderUpIcon}" Size="34" TextElement.Foreground="{DynamicResource QuietBrush}"/>
+                <TextBlock Classes="heading" Text="Drop a file or folder here to analyse it" HorizontalAlignment="Center"/>
+                <TextBlock Classes="quiet" Text="or choose one" HorizontalAlignment="Center"/>
+              </StackPanel>
+
+              <Grid ColumnDefinitions="Auto,*,Auto" IsVisible="{Binding IsProgramChosen}">
+                <c:LineIcon Lines="{StaticResource FileIcon}" Size="28" Margin="0,0,14,0" VerticalAlignment="Top"/>
+                <StackPanel Grid.Column="1" Spacing="3">
+                  <TextBlock Classes="heading" Text="{Binding ProgramName}" TextTrimming="CharacterEllipsis" AutomationProperties.AutomationId="ProgramChosen"/>
+                  <TextBlock Classes="quiet small" Text="{Binding ProgramFolder}" TextTrimming="PathSegmentEllipsis"/>
+                  <TextBlock Classes="quiet wraps" Text="{Binding ProgramLanguage}"/>
+                  <TextBlock Classes="wraps small" Classes.quiet="{Binding !CannotRun}" Classes.Poor="{Binding CannotRun}" Text="{Binding HowItRuns}"/>
+                </StackPanel>
+                <Button Grid.Column="2" Classes="primary" Command="{Binding AnalyseAgain}" VerticalAlignment="Top" Margin="14,0,0,0" AutomationProperties.AutomationId="AnalyseAgain">
+                  <StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource RefreshIcon}" Size="15"/><TextBlock Text="Analyse again"/></StackPanel>
+                </Button>
+              </Grid>
+
+              <StackPanel Spacing="8" IsVisible="{Binding IsFolderChosen}">
+                <TextBlock Classes="heading" Text="{Binding FolderName}"/>
+                <TextBlock Classes="quiet wraps" Text="{Binding FolderSaid}" AutomationProperties.AutomationId="FolderSaid"/>
+                <ListBox ItemsSource="{Binding FolderPrograms}" Classes="rows" MaxHeight="290" AutomationProperties.Name="The folder's programs">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate DataType="p:ProgramRow">
+                      <Grid ColumnDefinitions="*,Auto,Auto">
+                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="quiet" Classes.Good="{Binding IsClean}" Classes.Fair="{Binding HasProblems}" Margin="14,0" VerticalAlignment="Center"/>
+                        <Button Grid.Column="2" Classes="link" Content="View findings" IsEnabled="{Binding HasFindings}"
+                                Command="{Binding $parent[Window].((p:Shell)DataContext).OpenProgram}" CommandParameter="{Binding Entry}"/>
+                      </Grid>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+              </StackPanel>
+
+              <StackPanel Spacing="9" IsVisible="{Binding IsCloning}">
+                <TextBlock Classes="heading" Text="Clone a repository"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding Repository}" PlaceholderText="https://github.com/owner/repository" AutomationProperties.Name="The repository's address" AutomationProperties.AutomationId="Repository"/>
+                  <Button Grid.Column="1" Classes="primary" Content="Clone and analyse" Margin="10,0,0,0" Command="{Binding StartClone}" VerticalAlignment="Stretch"/>
+                </Grid>
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <TextBlock Classes="quiet" Text="{Binding CloneInto}" VerticalAlignment="Center"/>
+                  <Button Classes="link" Content="Choose another folder" Command="{Binding ChooseCloneFolder}"/>
+                </StackPanel>
+                <TextBlock Classes="quiet wraps" Text="{Binding CloneSaid}"/>
+              </StackPanel>
+
+              <WrapPanel HorizontalAlignment="Center" ItemSpacing="10" LineSpacing="8">
+                <Button Command="{Binding OpenFile}" AutomationProperties.AutomationId="OpenFile"><StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource FileIcon}" Size="16"/><TextBlock Text="Open file"/></StackPanel></Button>
+                <Button Command="{Binding OpenFolder}" AutomationProperties.AutomationId="OpenFolder"><StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource FolderIcon}" Size="16"/><TextBlock Text="Open folder"/></StackPanel></Button>
+                <Button Command="{Binding ShowClone}" AutomationProperties.AutomationId="CloneRepository"><StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource LinkIcon}" Size="16"/><TextBlock Text="Clone repository"/></StackPanel></Button>
+                <Button x:Name="PasteButton" AutomationProperties.AutomationId="PasteCode"><StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource EditIcon}" Size="16"/><TextBlock Text="Paste code"/></StackPanel></Button>
+              </WrapPanel>
+            </StackPanel>
+          </Panel>
+
+          <StackPanel Spacing="8">
+            <TextBlock Classes="label" Text="Depth"/>
+            <ItemsControl ItemsSource="{Binding Depths}" Focusable="False">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel ItemSpacing="10" LineSpacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="p:DepthChoice">
+                  <Button Classes="choice" Classes.chosen="{Binding IsChosen}" MinWidth="196" Command="{Binding $parent[UserControl].((p:AnalysePage)DataContext).ChooseDepth}" CommandParameter="{Binding}"
+                          AutomationProperties.Name="{Binding Name}" AutomationProperties.AutomationId="{Binding Name}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <StackPanel Spacing="1"><TextBlock Classes="label" Text="{Binding Name}"/><TextBlock Classes="small" Text="{Binding InShort}"/></StackPanel>
+                      <c:LineIcon Grid.Column="1" Lines="{StaticResource CheckIcon}" Size="17" Margin="12,0,0,0" IsVisible="{Binding IsChosen}"/>
+                    </Grid>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Classes="quiet wraps" Text="{Binding DepthSaid}"/>
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <c:CardGrid>
+        <Border Classes="card">
+          <StackPanel Spacing="11">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="heading" Text="Paste code" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" ItemsSource="{Binding PastedLanguages}" SelectedItem="{Binding PastedLanguage}" MinWidth="190" AutomationProperties.Name="The pasted code's language" AutomationProperties.AutomationId="PastedLanguage">
+                <ComboBox.ItemTemplate><DataTemplate DataType="p:PastedLanguageChoice"><TextBlock Text="{Binding Name}"/></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <Border Classes="codeBox" Padding="0">
+              <ScrollViewer Height="230" HorizontalScrollBarVisibility="Auto">
+                <Grid ColumnDefinitions="Auto,*">
+                  <TextBlock Classes="lineNumber" Text="{Binding PastedLineNumbers}" LineHeight="19" Margin="14,10,6,10" AutomationProperties.AccessibilityView="Raw"/>
+                  <TextBox x:Name="PastedBox" Grid.Column="1" Classes="editor" Text="{Binding PastedCode}" AcceptsReturn="True" AcceptsTab="True" LineHeight="19" TextWrapping="NoWrap"
+                           AutomationProperties.Name="Code to analyse" AutomationProperties.AutomationId="PastedCode"/>
+                </Grid>
+              </ScrollViewer>
+            </Border>
+            <TextBlock Classes="wraps quiet" Text="{Binding PastedSaid}" IsVisible="{Binding PastedSaid, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right">
+              <Button Content="Clear" Command="{Binding ClearPasted}"/>
+              <Button Classes="primary" Command="{Binding AnalysePasted}" AutomationProperties.AutomationId="AnalysePasted">
+                <StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource PlayIcon}" Size="15"/><TextBlock Text="Analyse code"/></StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="11">
+            <TextBlock Classes="heading" Text="Test inputs and expected output"/>
+            <TextBlock Classes="quiet wraps" Text="Optional. What to run the program with, and what it should print. Quick reads the code only, and uses none of it."/>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Arguments"/><TextBox Text="{Binding Inputs.Arguments}" AutomationProperties.Name="Arguments" AutomationProperties.AutomationId="Arguments"/></StackPanel>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Typed input"/><TextBox Text="{Binding Inputs.Typed}" AcceptsReturn="True" MaxHeight="110" PlaceholderText="One line for each thing typed" AutomationProperties.Name="Typed input" AutomationProperties.AutomationId="TypedInput"/></StackPanel>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Expected output"/><TextBox Text="{Binding Inputs.Expected}" AcceptsReturn="True" MaxHeight="110" PlaceholderText="What it should print" AutomationProperties.Name="Expected output" AutomationProperties.AutomationId="ExpectedOutput"/></StackPanel>
+            <ItemsControl ItemsSource="{Binding Inputs.OtherRuns}" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="p:ExpectedRunRow">
+                  <Grid ColumnDefinitions="*,*,Auto" Margin="0,0,0,8">
+                    <TextBox Text="{Binding Input}" AcceptsReturn="True" PlaceholderText="Typed input" Margin="0,0,8,0" AutomationProperties.Name="Typed input of this test"/>
+                    <TextBox Grid.Column="1" Text="{Binding Expected}" AcceptsReturn="True" PlaceholderText="Expected output" AutomationProperties.Name="Expected output of this test"/>
+                    <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding $parent[UserControl].((p:AnalysePage)DataContext).RemoveRun}" CommandParameter="{Binding}" ToolTip.Tip="Remove this test" AutomationProperties.Name="Remove this test"><c:LineIcon Lines="{StaticResource CrossIcon}" Size="14"/></Button>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="link" Command="{Binding AddRun}" AutomationProperties.AutomationId="AddTest"><StackPanel Orientation="Horizontal" Spacing="7"><c:LineIcon Lines="{StaticResource PlusIcon}" Size="16"/><TextBlock Text="Add another test"/></StackPanel></Button>
+          </StackPanel>
+        </Border>
+      </c:CardGrid>
+
+      <Expander Header="Where the time of the last analysis went" IsVisible="{Binding HasStages}">
+        <StackPanel Spacing="8">
+          <ItemsControl ItemsSource="{Binding Stages}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="x:String"><SelectableTextBlock Classes="quiet wraps" Text="{Binding}"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+          <SelectableTextBlock Classes="quiet small wraps" Text="{Binding LogSaid}"/>
+        </StackPanel>
+      </Expander>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

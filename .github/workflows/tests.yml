@@ -61,8 +61,8 @@ jobs:
       - name: Build the command line
         run: dotnet build FixFinder.Cli/FixFinder.Cli.csproj -c Release --nologo
 
-      - name: Build FixFinder's window
-        run: dotnet build FixFinder.Gui/FixFinder.Gui.csproj -c Release --nologo
+      - name: Build Axiom's window
+        run: dotnet build FixFinder.App/FixFinder.App.csproj -c Release --nologo
 
       # JUnit and Lombok for the tests that use them, from Maven Central and checked against its SHA-1s - the script says why.
       - name: Fetch JUnit and Lombok for the tests that use them
@@ -188,10 +188,10 @@ jobs:
           --logger "trx;LogFileName=results.trx"
           --results-directory TestResults
 
-      # Axiom's real window, opened off the screen: its own buttons pressed, and what it shows read, while programs are analysed.
+      # Axiom's real window, drawn in memory: its own buttons pressed, and what it shows read, while programs are analysed.
       - name: Test the window
         if: success() || failure()
-        run: dotnet test FixFinder.Gui.Tests/FixFinder.Gui.Tests.csproj -c Release --nologo --verbosity normal
+        run: dotnet test FixFinder.App.Tests/FixFinder.App.Tests.csproj -c Release --nologo --verbosity normal
 
       # The count is read from the TRX rather than scraped from console output, which would
       # break the first time the wording of "Passed! - Failed: 0, Passed: 322" changed.

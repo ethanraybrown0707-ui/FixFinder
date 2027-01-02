@@ -1,0 +1,113 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <!-- Axiom's colours, by what each is for. Every text colour is at least 4.5 to 1 against what it is drawn on, which ColourTests holds. -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="WindowBrush" Color="#111317"/>
+      <SolidColorBrush x:Key="RailBrush" Color="#14161B"/>
+      <SolidColorBrush x:Key="CardBrush" Color="#1B1E25"/>
+      <SolidColorBrush x:Key="RaisedBrush" Color="#242832"/>
+      <SolidColorBrush x:Key="HoverBrush" Color="#22262F"/>
+      <SolidColorBrush x:Key="CardEdgeBrush" Color="#2B303A"/>
+      <SolidColorBrush x:Key="ControlEdgeBrush" Color="#3A404C"/>
+      <SolidColorBrush x:Key="TextBrush" Color="#F1F3F7"/>
+      <SolidColorBrush x:Key="QuietBrush" Color="#AAB0BC"/>
+      <SolidColorBrush x:Key="FaintBrush" Color="#8C93A1"/>
+      <SolidColorBrush x:Key="AccentBrush" Color="#5AA2FF"/>
+      <SolidColorBrush x:Key="AccentFillBrush" Color="#2F6FE0"/>
+      <SolidColorBrush x:Key="AccentFillHoverBrush" Color="#3369D0"/>
+      <SolidColorBrush x:Key="AccentSoftBrush" Color="#16294A"/>
+      <SolidColorBrush x:Key="AccentEdgeBrush" Color="#2C568F"/>
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="ErrorBrush" Color="#FF8A85"/>
+      <SolidColorBrush x:Key="ErrorSoftBrush" Color="#331C20"/>
+      <SolidColorBrush x:Key="ErrorEdgeBrush" Color="#683139"/>
+      <SolidColorBrush x:Key="WarningBrush" Color="#F0B54F"/>
+      <SolidColorBrush x:Key="WarningSoftBrush" Color="#302614"/>
+      <SolidColorBrush x:Key="WarningEdgeBrush" Color="#634E22"/>
+      <SolidColorBrush x:Key="SuggestionBrush" Color="#6DB0FF"/>
+      <SolidColorBrush x:Key="SuggestionSoftBrush" Color="#172A44"/>
+      <SolidColorBrush x:Key="SuggestionEdgeBrush" Color="#2A4D7C"/>
+      <SolidColorBrush x:Key="GoodBrush" Color="#62CE8D"/>
+      <SolidColorBrush x:Key="GoodSoftBrush" Color="#152B20"/>
+      <SolidColorBrush x:Key="GoodEdgeBrush" Color="#2A5A40"/>
+      <SolidColorBrush x:Key="CodeBrush" Color="#15171C"/>
+      <SolidColorBrush x:Key="CodeTextBrush" Color="#E6EAF1"/>
+      <SolidColorBrush x:Key="CodeKeywordBrush" Color="#C792EA"/>
+      <SolidColorBrush x:Key="CodeStringBrush" Color="#E0A37E"/>
+      <SolidColorBrush x:Key="CodeNumberBrush" Color="#F0B46A"/>
+      <SolidColorBrush x:Key="CodeCommentBrush" Color="#9AA1AE"/>
+      <SolidColorBrush x:Key="CodeCalledBrush" Color="#82B6FF"/>
+      <SolidColorBrush x:Key="RemovedBrush" Color="#3C1F25"/>
+      <SolidColorBrush x:Key="AddedBrush" Color="#17362A"/>
+      <SolidColorBrush x:Key="TrackBrush" Color="#2C313B"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#242832"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#22262F"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#22262F"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#2B303A"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#3A404C"/>
+      <SolidColorBrush x:Key="ExpanderHeaderForeground" Color="#F1F3F7"/>
+      <SolidColorBrush x:Key="ExpanderContentBackground" Color="#1B1E25"/>
+      <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#2B303A"/>
+      <SolidColorBrush x:Key="ToolTipBackground" Color="#242832"/>
+      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#3A404C"/>
+      <SolidColorBrush x:Key="ToolTipForeground" Color="#F1F3F7"/>
+    </ResourceDictionary>
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="WindowBrush" Color="#F4F5F8"/>
+      <SolidColorBrush x:Key="RailBrush" Color="#FBFBFD"/>
+      <SolidColorBrush x:Key="CardBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="RaisedBrush" Color="#EEF0F4"/>
+      <SolidColorBrush x:Key="HoverBrush" Color="#E9ECF2"/>
+      <SolidColorBrush x:Key="CardEdgeBrush" Color="#DCE0E7"/>
+      <SolidColorBrush x:Key="ControlEdgeBrush" Color="#BCC3CE"/>
+      <SolidColorBrush x:Key="TextBrush" Color="#171A21"/>
+      <SolidColorBrush x:Key="QuietBrush" Color="#4D5564"/>
+      <SolidColorBrush x:Key="FaintBrush" Color="#5E6674"/>
+      <SolidColorBrush x:Key="AccentBrush" Color="#1F5FCC"/>
+      <SolidColorBrush x:Key="AccentFillBrush" Color="#2563D4"/>
+      <SolidColorBrush x:Key="AccentFillHoverBrush" Color="#1D54B8"/>
+      <SolidColorBrush x:Key="AccentSoftBrush" Color="#E3EDFD"/>
+      <SolidColorBrush x:Key="AccentEdgeBrush" Color="#A9C6F5"/>
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="ErrorBrush" Color="#B3261E"/>
+      <SolidColorBrush x:Key="ErrorSoftBrush" Color="#FCEBEA"/>
+      <SolidColorBrush x:Key="ErrorEdgeBrush" Color="#EFC1BE"/>
+      <SolidColorBrush x:Key="WarningBrush" Color="#875200"/>
+      <SolidColorBrush x:Key="WarningSoftBrush" Color="#FFF3DC"/>
+      <SolidColorBrush x:Key="WarningEdgeBrush" Color="#ECD09A"/>
+      <SolidColorBrush x:Key="SuggestionBrush" Color="#1F5FCC"/>
+      <SolidColorBrush x:Key="SuggestionSoftBrush" Color="#E6EFFD"/>
+      <SolidColorBrush x:Key="SuggestionEdgeBrush" Color="#B3CDF5"/>
+      <SolidColorBrush x:Key="GoodBrush" Color="#17693B"/>
+      <SolidColorBrush x:Key="GoodSoftBrush" Color="#E4F5EA"/>
+      <SolidColorBrush x:Key="GoodEdgeBrush" Color="#AEDDBE"/>
+      <SolidColorBrush x:Key="CodeBrush" Color="#F7F8FA"/>
+      <SolidColorBrush x:Key="CodeTextBrush" Color="#1C2029"/>
+      <SolidColorBrush x:Key="CodeKeywordBrush" Color="#7A2FB5"/>
+      <SolidColorBrush x:Key="CodeStringBrush" Color="#8A3A08"/>
+      <SolidColorBrush x:Key="CodeNumberBrush" Color="#804500"/>
+      <SolidColorBrush x:Key="CodeCommentBrush" Color="#565E6B"/>
+      <SolidColorBrush x:Key="CodeCalledBrush" Color="#1B57BD"/>
+      <SolidColorBrush x:Key="RemovedBrush" Color="#FBE0DF"/>
+      <SolidColorBrush x:Key="AddedBrush" Color="#DBF3E3"/>
+      <SolidColorBrush x:Key="TrackBrush" Color="#DDE1E8"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBackground" Color="#EEF0F4"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPointerOver" Color="#E9ECF2"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBackgroundPressed" Color="#E9ECF2"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBorderBrush" Color="#DCE0E7"/>
+      <SolidColorBrush x:Key="ExpanderHeaderBorderBrushPointerOver" Color="#BCC3CE"/>
+      <SolidColorBrush x:Key="ExpanderHeaderForeground" Color="#171A21"/>
+      <SolidColorBrush x:Key="ExpanderContentBackground" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="ExpanderContentBorderBrush" Color="#DCE0E7"/>
+      <SolidColorBrush x:Key="ToolTipBackground" Color="#EEF0F4"/>
+      <SolidColorBrush x:Key="ToolTipBorderBrush" Color="#BCC3CE"/>
+      <SolidColorBrush x:Key="ToolTipForeground" Color="#171A21"/>
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+
+  <FontFamily x:Key="TextFont">Segoe UI, fonts:Inter#Inter</FontFamily>
+  <FontFamily x:Key="CodeFont">Cascadia Mono, Consolas, Menlo, DejaVu Sans Mono, Liberation Mono, monospace</FontFamily>
+
+</ResourceDictionary>

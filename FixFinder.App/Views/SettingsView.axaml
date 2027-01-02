@@ -1,0 +1,105 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.SettingsView"
+             x:DataType="p:SettingsPage">
+  <ScrollViewer>
+    <StackPanel Margin="26,16,26,26" Spacing="18">
+      <Grid ColumnDefinitions="*,Auto,10,Auto">
+        <TextBlock Classes="quiet wraps" Text="Each choice is saved as it is made, and is for the next analysis." VerticalAlignment="Center"/>
+        <Button Grid.Column="1" Content="Export settings" Command="{Binding ExportSettings}"/>
+        <Button Grid.Column="3" Content="Reset" Command="{Binding Reset}" AutomationProperties.AutomationId="Reset"/>
+      </Grid>
+      <c:CardGrid>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10">
+            <StackPanel Spacing="3"><TextBlock Classes="heading" Text="Languages"/><TextBlock Classes="quiet wraps" Text="What this computer can build and run now. HTML, CSS and SQL need nothing installed."/></StackPanel>
+            <ScrollViewer MaxHeight="330">
+              <ItemsControl ItemsSource="{Binding Languages}" Focusable="False" AutomationProperties.AutomationId="Languages">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="p:LanguageHere">
+                    <Grid ColumnDefinitions="100,*,Auto" Margin="0,5,12,5">
+                      <TextBlock Classes="label" Text="{Binding Name}"/>
+                      <SelectableTextBlock Grid.Column="1" Classes="quiet small wraps" Text="{Binding Said}"/>
+                      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Top" Margin="10,0,0,0" IsVisible="{Binding IsFound}"><Ellipse Width="7" Height="7" Fill="{DynamicResource GoodBrush}"/><TextBlock Classes="quiet small" Text="Found"/></StackPanel>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Classes="quiet small wraps" Text="Which version a program is written for is worked out from its project and its code, and it is run with one of these new enough for it."/>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="3"><TextBlock Classes="heading" Text="CPU and speed"/><TextBlock Classes="quiet wraps" Text="For files of 2 MB or more"/></StackPanel>
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="label" Text="Checks run at once"/><TextBlock Grid.Column="1" Text="{Binding ChecksAtOnceSaid}"/></Grid>
+              <Slider Minimum="1" Maximum="{Binding MostChecksAtOnce}" Value="{Binding ChecksAtOnce}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Checks of a large file run at once" AutomationProperties.AutomationId="ChecksAtOnce"/>
+            </StackPanel>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Files read in parts"/>
+              <ComboBox ItemsSource="{Binding Pace.Choices}" SelectedItem="{Binding Pace.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Pace of reading in parts" AutomationProperties.AutomationId="Pace"/></StackPanel>
+            <Grid ColumnDefinitions="*,12,*" IsVisible="{Binding IsPaceCustom}">
+              <StackPanel Spacing="2"><TextBlock Classes="label" Text="Parts at once"/><TextBlock Text="{Binding PartsAtOnceSaid}"/><Slider Minimum="1" Maximum="{Binding MostPartsAtOnce}" Value="{Binding PartsAtOnce}" TickFrequency="1" IsSnapToTickEnabled="True" AutomationProperties.Name="Parts read at once"/></StackPanel>
+              <StackPanel Grid.Column="2" Spacing="5"><TextBlock Classes="label" Text="Lines in each part"/><ComboBox ItemsSource="{Binding LinesPerPart.Choices}" SelectedItem="{Binding LinesPerPart.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Lines in each part"/></StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,12,*">
+              <StackPanel Spacing="5"><TextBlock Classes="label wraps" Text="Java in parts from"/><ComboBox ItemsSource="{Binding JavaInPartsFrom.Choices}" SelectedItem="{Binding JavaInPartsFrom.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Read a Java file in parts from"/></StackPanel>
+              <StackPanel Grid.Column="2" Spacing="5"><TextBlock Classes="label wraps" Text="Python in parts from"/><ComboBox ItemsSource="{Binding PythonInPartsFrom.Choices}" SelectedItem="{Binding PythonInPartsFrom.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Read a Python file in parts from"/></StackPanel>
+            </Grid>
+            <TextBlock Classes="quiet small wraps" Text="{Binding BudgetSaid}"/>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="3"><TextBlock Classes="heading" Text="Memory and time limits"/><TextBlock Classes="quiet wraps" Text="What an analysis may use"/></StackPanel>
+            <StackPanel Spacing="2">
+              <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="label" Text="Memory before more checks wait"/><TextBlock Grid.Column="1" Text="{Binding CheckMemorySaid}"/></Grid>
+              <Slider Minimum="{Binding LeastCheckMemory}" Maximum="{Binding MostCheckMemory}" Value="{Binding CheckMemory}" TickFrequency="{Binding CheckMemoryStep}" IsSnapToTickEnabled="True" AutomationProperties.Name="Memory a large file's checks may hold before more wait" AutomationProperties.AutomationId="CheckMemory"/>
+              <TextBlock Classes="quiet small wraps" Text="For a large file's checks. It is not a limit on Axiom as a whole, nor on the compilers it starts."/>
+            </StackPanel>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Time a run is given"/><ComboBox ItemsSource="{Binding RunTimeLimit.Choices}" SelectedItem="{Binding RunTimeLimit.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Time a run is given" AutomationProperties.AutomationId="RunTimeLimit"/>
+              <TextBlock Classes="quiet small wraps" Text="For the program, and for each copy a fix is tried in. Go and C# builds are given six minutes."/></StackPanel>
+            <Grid ColumnDefinitions="*,12,*">
+              <StackPanel Spacing="5"><TextBlock Classes="label wraps" Text="Time a large file's check is given"/><ComboBox ItemsSource="{Binding CheckTime.Choices}" SelectedItem="{Binding CheckTime.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Time each check of a large file is given" VerticalAlignment="Bottom"/></StackPanel>
+              <StackPanel Grid.Column="2" Spacing="5"><TextBlock Classes="label wraps" Text="Work following paths may do"/><ComboBox ItemsSource="{Binding SolverWork.Choices}" SelectedItem="{Binding SolverWork.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" ToolTip.Tip="Counted in questions handed to the solver, not timed, so a slow computer and a fast one give the same report." AutomationProperties.Name="Work following paths may do" VerticalAlignment="Bottom"/></StackPanel>
+            </Grid>
+            <Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Classes="label wraps" Text="Keep a program's window open until I close it"/><TextBlock Classes="quiet small wraps" Text="It is checked once closed. A folder's programs are each given the usual time."/></StackPanel><ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding WindowsRunUntilClosed}" AutomationProperties.Name="Keep a program's window open until I close it"/></Grid>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <StackPanel Spacing="3"><TextBlock Classes="heading" Text="Storage and libraries"/><TextBlock Classes="quiet wraps" Text="Nothing leaves this computer unless you search online, clone, open a link or restore libraries."/></StackPanel>
+            <Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Classes="label" Text="Axiom's data folder"/><SelectableTextBlock Classes="quiet small wraps" Text="{Binding DataFolderPath}"/></StackPanel><Button Grid.Column="1" Content="Open" Command="{Binding OpenDataFolder}" VerticalAlignment="Center" Margin="10,0,0,0"/></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="wraps" Text="{Binding SearchesKept}" VerticalAlignment="Center"/><Button Grid.Column="1" Content="Clear" Command="{Binding ClearSearches}" AutomationProperties.Name="Clear the search answers kept"/></Grid>
+            <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="wraps" Text="{Binding CompilesKept}" VerticalAlignment="Center"/><Button Grid.Column="1" Content="Clear" Command="{Binding ClearKeptCompiles}" AutomationProperties.Name="Clear the compiles kept"/></Grid>
+            <Grid ColumnDefinitions="*,Auto"><StackPanel><TextBlock Classes="label" Text="Save analysis history"/><TextBlock Classes="quiet small wraps" Text="Counts, health and a fingerprint of each finding, never code."/></StackPanel><ToggleSwitch Grid.Column="1" OnContent="" OffContent="" IsChecked="{Binding KeepHistory}" AutomationProperties.Name="Save analysis history" AutomationProperties.AutomationId="KeepHistory"/></Grid>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Restore a project's missing libraries"/><ComboBox ItemsSource="{Binding RestoreLibraries.Choices}" SelectedItem="{Binding RestoreLibraries.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Restore a project's missing libraries"/><TextBlock Classes="quiet small wraps" Text="{Binding RestoreWarning}"/></StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="12">
+            <TextBlock Classes="heading" Text="Appearance"/>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Colours"/><ComboBox ItemsSource="{Binding Appearance.Choices}" SelectedItem="{Binding Appearance.Choice}" DisplayMemberBinding="{ReflectionBinding Said}" AutomationProperties.Name="Colours" AutomationProperties.AutomationId="Appearance"/></StackPanel>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="11">
+            <StackPanel Spacing="3"><TextBlock Classes="heading" Text="Searching online"/><TextBlock Classes="quiet wraps" Text="Only when you press Search online is an error's text sent, with paths and addresses taken out, to GitHub, Stack Overflow and the language's documentation. Your code never is. A key only raises how many searches are allowed."/></StackPanel>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="GitHub token, with no permissions"/><Grid ColumnDefinitions="*,Auto"><TextBox PasswordChar="•" Text="{Binding GitHubToken}" IsEnabled="{Binding CanKeepKeys}" AutomationProperties.Name="GitHub token"/><Button Grid.Column="1" Content="Clear" Command="{Binding ClearGitHubToken}" Margin="8,0,0,0" AutomationProperties.Name="Clear the GitHub token"/></Grid><TextBlock Classes="quiet small" Text="{Binding GitHubTokenKept}"/></StackPanel>
+            <StackPanel Spacing="5"><TextBlock Classes="label" Text="Stack Apps key"/><Grid ColumnDefinitions="*,Auto"><TextBox PasswordChar="•" Text="{Binding StackExchangeKey}" IsEnabled="{Binding CanKeepKeys}" AutomationProperties.Name="Stack Apps key"/><Button Grid.Column="1" Content="Clear" Command="{Binding ClearStackExchangeKey}" Margin="8,0,0,0" AutomationProperties.Name="Clear the Stack Apps key"/></Grid><TextBlock Classes="quiet small" Text="{Binding StackExchangeKeyKept}"/></StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12"><Button Content="Save keys" Command="{Binding SaveKeys}"/><TextBlock Classes="quiet wraps" Text="{Binding KeysSaid}" VerticalAlignment="Center"/></StackPanel>
+            <SelectableTextBlock Classes="quiet small wraps" Text="{Binding KeysKeptIn}" IsVisible="{Binding CanKeepKeys}"/>
+          </StackPanel>
+        </Border>
+      </c:CardGrid>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

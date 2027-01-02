@@ -1,0 +1,22 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.HelpView"
+             x:DataType="p:HelpPage">
+  <ScrollViewer>
+    <StackPanel Margin="26,16,26,26" Spacing="18">
+      <c:CardGrid>
+        <Border Classes="card"><StackPanel Spacing="10"><TextBlock Classes="heading" Text="Getting started"/>
+          <ItemsControl ItemsSource="{Binding GettingStarted}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:HelpStep"><StackPanel Margin="0,4" Spacing="2"><Button Classes="link" Content="{Binding Title}" Command="{Binding $parent[Window].((p:Shell)DataContext).ShowPlace}" CommandParameter="{Binding Place}"/><TextBlock Classes="quiet wraps" Text="{Binding Said}"/></StackPanel></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+        <Border Classes="card"><StackPanel Spacing="10"><TextBlock Classes="heading" Text="Keyboard shortcuts"/>
+          <ItemsControl ItemsSource="{Binding Keys}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:HelpShortcut"><Grid ColumnDefinitions="176,*" Margin="0,4"><TextBlock Classes="label" Text="{Binding Keys}"/><TextBlock Grid.Column="1" Classes="quiet wraps" Text="{Binding Does}"/></Grid></DataTemplate></ItemsControl.ItemTemplate></ItemsControl></StackPanel></Border>
+      </c:CardGrid>
+      <Border Classes="card"><StackPanel Spacing="11"><TextBlock Classes="heading" Text="Questions"/>
+        <TextBox Text="{Binding Search}" PlaceholderText="Search the questions" AutomationProperties.Name="Search the questions" AutomationProperties.AutomationId="HelpSearch"/>
+        <TextBlock Classes="quiet" Text="No question has those words in it." IsVisible="{Binding HasNoAnswer}"/>
+        <ItemsControl ItemsSource="{Binding Answers}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate x:DataType="p:HelpQuestion"><Expander Header="{Binding Question}" IsExpanded="{Binding IsOpen}" Margin="0,0,0,7"><c:SaidText Said="{Binding Answer}"/></Expander></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
+        <TextBlock Classes="quiet small" Text="{Binding Version}"/></StackPanel></Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>

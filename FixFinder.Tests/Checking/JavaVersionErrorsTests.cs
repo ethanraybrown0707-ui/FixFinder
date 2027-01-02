@@ -68,7 +68,7 @@ public class JavaVersionErrorsTests : IDisposable
 
         var note = JavaVersionErrors.NoteFor([CompileError(main, 7, "flexible constructors is a preview feature and is disabled by default.")], main);
 
-        Assert.EndsWith("Java 25.0.4 (installed in Program Files) is on this computer and can build it: choosing Java 25 in Settings builds the program with it.", note);
+        Assert.EndsWith("Java 25.0.4 (installed in Program Files) is on this computer and can build it, and does where its project asks for Java 25, as with maven.compiler.release in a pom.xml.", note);
         Assert.StartsWith("Flexible constructors, which Main.java:7 uses, became part of Java in Java 25", note, StringComparison.Ordinal);
     }
 

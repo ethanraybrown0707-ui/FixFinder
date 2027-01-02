@@ -1,0 +1,67 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:p="using:FixFinder.Presentation"
+             xmlns:c="using:FixFinder.App.Controls"
+             x:Class="FixFinder.App.Views.ProgramsView"
+             x:DataType="p:ProgramsPage">
+  <ScrollViewer>
+    <StackPanel Margin="26,16,26,26" Spacing="18">
+      <c:CardGrid IsVisible="{Binding LastTwo.HasSome}">
+        <Border Classes="card">
+          <StackPanel Spacing="10" DataContext="{Binding LastTwo}" x:DataType="p:ComparePage">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBlock Classes="heading" Text="Progress over time" VerticalAlignment="Center"/>
+              <ComboBox Grid.Column="1" ItemsSource="{Binding Programs}" SelectedItem="{Binding Program}" MinWidth="180" AutomationProperties.Name="Program" AutomationProperties.AutomationId="ProgressProgram">
+                <ComboBox.ItemTemplate><DataTemplate x:DataType="p:ProgramToCompare"><TextBlock Text="{Binding Name}" ToolTip.Tip="{Binding File}"/></DataTemplate></ComboBox.ItemTemplate>
+              </ComboBox>
+            </Grid>
+            <TextBlock Classes="quiet wraps" Text="{Binding ProgressSaid}"/>
+            <StackPanel Orientation="Horizontal" Spacing="18">
+              <StackPanel Orientation="Horizontal" Spacing="7"><Border Width="16" Height="2" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center"/><TextBlock Classes="quiet small" Text="Health, out of 100"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="7"><Line StartPoint="0,1" EndPoint="16,1" Stroke="{DynamicResource WarningBrush}" StrokeThickness="2" StrokeDashArray="2,2" VerticalAlignment="Center"/><TextBlock Classes="quiet small" Text="Issues found"/></StackPanel>
+            </StackPanel>
+            <c:ProgressChart Height="196" Points="{Binding Progress}" HealthBrush="{DynamicResource AccentBrush}" IssuesBrush="{DynamicResource WarningBrush}" TextBrush="{DynamicResource QuietBrush}" AutomationProperties.AutomationId="ProgressChart"/>
+          </StackPanel>
+        </Border>
+
+        <Border Classes="card">
+          <StackPanel Spacing="10" DataContext="{Binding LastTwo}" x:DataType="p:ComparePage">
+            <TextBlock Classes="heading" Text="Its last two analyses"/>
+            <StackPanel Spacing="9" IsVisible="{Binding HasComparison}">
+              <Border Classes="codeBox"><StackPanel Orientation="Horizontal" Spacing="12"><Border Classes="chip good"><TextBlock><Run Text="{Binding FixedSaid}"/><Run Text=" fixed"/></TextBlock></Border><TextBlock Classes="quiet" Text="Found before, and not now"/></StackPanel></Border>
+              <Border Classes="codeBox"><StackPanel Orientation="Horizontal" Spacing="12"><Border Classes="chip error"><TextBlock><Run Text="{Binding NewSaid}"/><Run Text=" new"/></TextBlock></Border><TextBlock Classes="quiet" Text="Found now, and not before"/></StackPanel></Border>
+              <Border Classes="codeBox"><StackPanel Orientation="Horizontal" Spacing="12"><Border Classes="chip warning"><TextBlock><Run Text="{Binding StillThereSaid}"/><Run Text=" still there"/></TextBlock></Border><TextBlock Classes="quiet" Text="Found both times"/></StackPanel></Border>
+            </StackPanel>
+            <TextBlock Classes="quiet wraps" Text="{Binding ComparedSaid}"/>
+          </StackPanel>
+        </Border>
+      </c:CardGrid>
+
+      <Border Classes="card">
+        <StackPanel Spacing="12">
+          <StackPanel Spacing="3"><TextBlock Classes="heading" Text="Programs analysed"/><TextBlock Classes="quiet wraps" Text="{Binding KeptSaid}"/></StackPanel>
+          <TextBlock Classes="quiet wraps" Text="No program analysed yet. Analyse one in Analyse, and it is listed here." IsVisible="{Binding HasNone}"/>
+          <Border Classes="table" IsVisible="{Binding !HasNone}">
+            <StackPanel>
+              <Border Classes="tableHead"><Grid ColumnDefinitions="3*,2*,100,110,3*,120"><TextBlock Text="Program"/><TextBlock Grid.Column="1" Text="Last analysed"/><TextBlock Grid.Column="2" Text="Depth"/><TextBlock Grid.Column="3" Text="Health"/><TextBlock Grid.Column="4" Text="Issues"/></Grid></Border>
+              <ListBox Classes="rows" ItemsSource="{Binding Programs}" MaxHeight="460" AutomationProperties.Name="Programs analysed" AutomationProperties.AutomationId="ProgramsList">
+                <ListBox.ItemTemplate>
+                  <DataTemplate x:DataType="p:ProjectRow">
+                    <Grid ColumnDefinitions="3*,2*,100,110,3*,120">
+                      <StackPanel Margin="0,0,10,0"><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/><TextBlock Classes="quiet small" Text="{Binding Folder}" TextTrimming="PathSegmentEllipsis" ToolTip.Tip="{Binding File}"/></StackPanel>
+                      <TextBlock Grid.Column="1" Classes="wraps" Text="{Binding LastAnalysed}" ToolTip.Tip="{Binding LastAnalysedExactly}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="2" Text="{Binding Depth}" VerticalAlignment="Center"/>
+                      <c:BandText Grid.Column="3" Text="{Binding Health}" Band="{Binding HealthBand}" ToolTip.Tip="{Binding NotKeptTip}" VerticalAlignment="Center"/>
+                      <TextBlock Grid.Column="4" Classes="wraps" Text="{Binding IssuesSaid}" VerticalAlignment="Center"/>
+                      <Button Grid.Column="5" Classes="link" HorizontalAlignment="Right" Command="{Binding $parent[Window].((p:Shell)DataContext).OpenProgram}" CommandParameter="{Binding File}"><StackPanel Orientation="Horizontal" Spacing="6"><TextBlock Text="View findings"/><c:LineIcon Lines="{StaticResource ArrowRightIcon}" Size="14"/></StackPanel></Button>
+                    </Grid>
+                  </DataTemplate>
+                </ListBox.ItemTemplate>
+              </ListBox>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Border>
+    </StackPanel>
+  </ScrollViewer>
+</UserControl>
