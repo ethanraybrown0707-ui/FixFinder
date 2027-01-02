@@ -5,7 +5,7 @@ using FixFinder.Core.Parsing;
 namespace FixFinder.Core.Execution;
 
 /// <summary>Launches the target program and captures everything it writes to stdout and stderr.</summary>
-public sealed class TargetRunner
+public sealed partial class TargetRunner
 {
     public event Action<CapturedLine>? LineCaptured;
 
@@ -265,11 +265,20 @@ public sealed class TargetRunner
             startInfo.Arguments = spec.Arguments;
         }
 
+        if (!OperatingSystem.IsWindows() && GnuCompiler().IsMatch(Path.GetFileName(startInfo.FileName))) startInfo.Environment["LC_ALL"] = "C";
+
         foreach (var (name, value) in spec.ExtraEnvironment)
             startInfo.Environment[name] = value;
 
         return startInfo;
     }
+
+    /// <summary>
+    /// A GNU compiler, which outside Windows words its messages in the person's own language, with the quotation marks of it, unless
+    /// it is told not to. Told so, it says what it says on Windows, which is what Axiom reads and explains.
+    /// </summary>
+    [System.Text.RegularExpressions.GeneratedRegex(@"^(?:gcc|g\+\+|cc|c\+\+|gfortran)(?:-\d+)?$")]
+    private static partial System.Text.RegularExpressions.Regex GnuCompiler();
 
     private static void KillTree(Process process)
     {

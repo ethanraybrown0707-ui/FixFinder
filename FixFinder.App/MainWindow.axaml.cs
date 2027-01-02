@@ -70,7 +70,7 @@ public partial class MainWindow : Window
     /// <summary>The shortcuts Help lists: the six destinations by number, a file to open, the program open again, its report saved, and the search.</summary>
     private void TakeShortcut(object? sender, KeyEventArgs key)
     {
-        if (key.KeyModifiers != (this.GetPlatformSettings()?.HotkeyConfiguration.CommandModifiers ?? KeyModifiers.Control)) return;
+        if (key.KeyModifiers != (OperatingSystem.IsMacOS() ? KeyModifiers.Meta : KeyModifiers.Control)) return;
         var number = key.Key switch { >= Key.D1 and <= Key.D6 => key.Key - Key.D1, >= Key.NumPad1 and <= Key.NumPad6 => key.Key - Key.NumPad1, _ => -1 };
         if (number >= 0) Shell.Show(((AppDestination)number).FirstPlaceOf());
         else if (key.Key == Key.O) Shell.OpenAFile();

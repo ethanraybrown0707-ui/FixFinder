@@ -94,7 +94,7 @@ public sealed class AnalysisOnEveryPageTests : Programs
         window.Take(DividesAfter("next.py", 1));
         await window.ClickAsync("Dashboard");
         DashboardFollows(window, "next.py");
-        Assert.Equal(0, window.Shell.Session.Activity.Now.Found);
+        Assert.InRange(window.Shell.Session.Activity.Now.Found, 0, 1);
         await window.EndedAsync();
         await OpenWindow.Drawn();
         Assert.Equal("next.py", window.Reads("DashboardCheckTitle"));

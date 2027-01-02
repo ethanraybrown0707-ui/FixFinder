@@ -125,9 +125,28 @@ public static class KeptCompileChecks
     /// <summary>Every file beside the compiler - name, size and when it was written - so a compiler replaced in place is noticed.</summary>
     internal static string? ToolchainListing(string compiler)
     {
-        if (!Path.IsPathRooted(compiler) || !File.Exists(compiler) || Path.GetDirectoryName(compiler) is not { } folder) return null;
+        if (!Path.IsPathRooted(compiler) || !File.Exists(compiler)) return null;
 
-        return Listing(folder, recursive: false);
+        var itself = SystemPrograms.Followed(compiler);
+        if (Path.GetDirectoryName(itself) is not { } folder) return null;
+
+        return !OperatingSystem.IsWindows() && folder is "/usr/bin" or "/bin" ? ListingAmongTheSystems(itself) : Listing(folder, recursive: false);
+    }
+
+    /// <summary>What a Linux writes to each time it installs, updates or removes anything: Debian's and Ubuntu's, Fedora's and Arch's.</summary>
+    private static readonly string[] PackageRecords = ["/var/lib/dpkg/status", "/var/lib/rpm/rpmdb.sqlite", "/usr/lib/sysimage/rpm/rpmdb.sqlite", "/var/lib/pacman/local"];
+
+    /// <summary>
+    /// A compiler kept among every program of a Linux, where the files beside it are not its own: the compiler, and when the system last
+    /// installed anything, as the libraries it uses are elsewhere. Nothing is kept on a system that does not say when that was.
+    /// </summary>
+    private static string? ListingAmongTheSystems(string compiler)
+    {
+        var records = PackageRecords.Where(record => File.Exists(record) || Directory.Exists(record)).ToList();
+        if (records.Count == 0) return null;
+
+        var file = new FileInfo(compiler);
+        return string.Join('\n', [$"{file.FullName}|{file.Length}|{file.LastWriteTimeUtc.Ticks}", .. records.Select(record => $"{record}|{File.GetLastWriteTimeUtc(record).Ticks}"), ""]);
     }
 
     /// <summary>What a Java check reads besides its own source root: the program's other source roots and its libraries.</summary>

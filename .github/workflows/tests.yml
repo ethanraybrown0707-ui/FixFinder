@@ -500,7 +500,8 @@ jobs:
           }
           if (Get-Command ocamlc -ErrorAction SilentlyContinue) { & ocamlc -version }
 
-  # Axiom on the other systems it is for. The window's tests are all run. The engine's are run in parts side by side, each with the
+  # Axiom on the other systems it is for. The window's tests are all run. The engine's are run in parts side by side, parted by
+  # the first letter of each test's name so that none is left out, each part with the
   # compilers and interpreters the runner's own image has; a test that needs one it has not says so, and is skipped.
   other-systems:
     name: ${{ matrix.system }}, ${{ matrix.part.name }}
@@ -512,21 +513,12 @@ jobs:
       matrix:
         system: [ubuntu-latest, macos-latest]
         part:
-          - name: window
-            project: FixFinder.App.Tests
-            tests: FixFinder
-          - name: running programs
-            project: FixFinder.Tests
-            tests: Tests.Execution.|FullyQualifiedName~Tests.Engine.|FullyQualifiedName~Tests.Sql.|FullyQualifiedName~Tests.Security.|FullyQualifiedName~Tests.Http.|FullyQualifiedName~Tests.Benchmarking.|FullyQualifiedName~Tests.Reporting.
-          - name: checking
-            project: FixFinder.Tests
-            tests: Tests.Checking.|FullyQualifiedName~Tests.Robustness.|FullyQualifiedName~Tests.Parsing.|FullyQualifiedName~Tests.Patching.|FullyQualifiedName~Tests.PreciseFixes.|FullyQualifiedName~Tests.Progress.|FullyQualifiedName~Tests.Ranking.|FullyQualifiedName~Tests.Sources.|FullyQualifiedName~Tests.Teaching.|FullyQualifiedName~Tests.Display.|FullyQualifiedName~Tests.Fingerprinting.|FullyQualifiedName~Tests.Web.
-          - name: analyses
-            project: FixFinder.Tests
-            tests: Tests.Analysis.
-          - name: logic and fixes
-            project: FixFinder.Tests
-            tests: Tests.Logic.|FullyQualifiedName~Tests.LocalFixes.
+          - { name: window, project: FixFinder.App.Tests, letters: '' }
+          - { name: tests A B D E F, project: FixFinder.Tests, letters: A B D E F }
+          - { name: tests C G H, project: FixFinder.Tests, letters: C G H }
+          - { name: tests I to N, project: FixFinder.Tests, letters: I J K L M N }
+          - { name: tests O to R, project: FixFinder.Tests, letters: O P Q R }
+          - { name: tests S to Z, project: FixFinder.Tests, letters: S T U V W X Y Z }
 
     env:
       AVALONIA_TELEMETRY_OPTOUT: 1
@@ -547,10 +539,16 @@ jobs:
 
       - name: Test
         timeout-minutes: 60
-        run: >
-          dotnet test ${{ matrix.part.project }}/${{ matrix.part.project }}.csproj -c Release --no-build --nologo
-          --filter "FullyQualifiedName~${{ matrix.part.tests }}"
-          --logger "console;verbosity=minimal" --logger "trx;LogFileName=results.trx" --results-directory TestResults
+        shell: bash
+        run: |
+          filter="FullyQualifiedName~FixFinder"
+          if [ -n "${{ matrix.part.letters }}" ]; then
+            filter=""
+            for letter in ${{ matrix.part.letters }}; do filter="$filter|FullyQualifiedName~FixFinder.Tests.$letter"; done
+            filter="${filter#|}"
+          fi
+          dotnet test ${{ matrix.part.project }}/${{ matrix.part.project }}.csproj -c Release --no-build --nologo \
+            --filter "$filter" --logger "console;verbosity=minimal" --logger "trx;LogFileName=results.trx" --results-directory TestResults
 
       - name: Keep the results
         if: always()
