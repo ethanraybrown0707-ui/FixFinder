@@ -1,0 +1,5 @@
+line 2: initializer for conditional binding must have Optional type, not 'Int'
+  explained as: if let asks whether there is a value, and this one is always there, so there is nothing to ask.
+  swift-binding-not-optional changes line 2 to:
+    | let m = n
+    | print(m)

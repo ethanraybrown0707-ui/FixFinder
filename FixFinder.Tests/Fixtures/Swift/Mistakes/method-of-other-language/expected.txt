@@ -1,0 +1,4 @@
+line 2: value of type '[Int]' has no member 'push'
+  explained as: What is written after the dot is not something this kind of value has.
+  swift-other-languages-part changes line 2 to:
+    | marks.append(90)

@@ -1,0 +1,18 @@
+Swift/RangeReplaceableCollection.swift:867: Fatal error: Can't remove last element from an empty collection
+
+*** Exception c000001d: Backtracing from 0x7ffb7e91cc94... done ***
+
+*** Program crashed: Illegal instruction at 0x00007ffb7e91cc94 ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+0      0x00007ffb7e91cc94 <unknown> in swiftCore.dll
+1 [ra] 0x00007ffb7e91c638 <unknown> in swiftCore.dll
+2 [ra] 0x00007ffb7e9f71b3 <unknown> in swiftCore.dll
+3 [ra] 0x00007ffb7e9f6cd2 <unknown> in swiftCore.dll
+4 [ra] 0x00007ff7e73f135d main + 172 in program.exe at {folder}\main.swift:2:13
+5 [ra] 0x00007ff7e73f184f <unknown> in program.exe
+6 [ra] 0x00007ffc8c9edda7 <unknown> in KERNEL32.DLL
+7 [ra] 0x00007ffc8d999c6c <unknown> in ntdll.dll

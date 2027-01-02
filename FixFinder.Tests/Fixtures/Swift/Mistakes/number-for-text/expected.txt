@@ -1,0 +1,4 @@
+line 4: cannot convert value of type 'Int' to expected argument type 'String'
+  explained as: The value is of one type and what it is given to takes another.
+  swift-other-type changes line 4 to:
+    | greet(String(42))

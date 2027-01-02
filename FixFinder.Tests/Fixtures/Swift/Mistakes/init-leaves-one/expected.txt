@@ -1,0 +1,3 @@
+line 6: return from initializer without initializing all stored properties
+  explained as: An init has to give every value of the object something, and this one ends with one left out.
+  no change

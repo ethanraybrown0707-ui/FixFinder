@@ -20,6 +20,7 @@ internal static class AnyReader
         ".rs" => await RustFrontend.ReadAsync([path]),
         ".sh" => await BashFrontend.ReadAsync([path]),
         ".kt" => await KotlinFrontend.ReadAsync([path]),
+        ".swift" => await SwiftFrontend.ReadAsync([path]),
         var other => throw new InvalidOperationException($"no reader for {other}"),
     };
 }

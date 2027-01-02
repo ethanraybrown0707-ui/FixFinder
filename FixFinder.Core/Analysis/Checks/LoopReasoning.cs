@@ -418,7 +418,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
                 }).LastOrDefault(e => e is not null);
 
                 var inclusive = condition.Operator is BinaryOperator.LessOrEqual or BinaryOperator.GreaterOrEqual;
-                return new CountedLoop(loop, counter, start, condition.Right, inclusive, step, loop.Body);
+                return new CountedLoop(loop, counter, start, KeptFor(loop, condition.Right), inclusive, step, loop.Body);
 
             // while i < limit: ... i += 1 - the step last in the body, so everything before it sees that time round's value.
             case While { TestsFirst: true, Condition: Binary { Left: Name { Identifier: var counter } } condition } loop
@@ -442,6 +442,17 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
                 return null;
         }
     }
+
+    /// <summary>
+    /// What a loop's limit was worked out from, where it was worked out once before the loop: marks.count, for Swift's
+    /// <c>0...marks.count</c> and Kotlin's <c>0..marks.size</c>. Something the loop itself changes is not the same any more.
+    /// </summary>
+    private Expr KeptFor(For loop, Expr limit) =>
+        limit is Name { Identifier: var name } && MadeNames.IsMade(name) &&
+        IrWalk.Statements(function.Body).OfType<Declare>().Where(declared => declared.Variable == name).ToList() is [{ Initial: { } value }] &&
+        IrWalk.Names(value).All(used => !Assigned(loop.Body, used) && !Changed(loop.Body, used))
+            ? value
+            : limit;
 
     /// <summary>The loop's step, when it is the counter moving by exactly one: i++, i--, i += 1, i -= 1, i = i + 1.</summary>
     private static int? Stepping(IReadOnlyList<Stmt> steps, string counter) => steps is [var only] ? only switch
@@ -713,6 +724,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
         SourceLanguage.Java => access.ByMethod ? $"{IrText.AsWritten(access.Collection)}.size()" : $"{IrText.AsWritten(access.Collection)}.length",
         SourceLanguage.Kotlin => $"{IrText.AsWritten(access.Collection)}.{(IsText(access.Collection) ? "length" : "size")}",
         SourceLanguage.PowerShell => $"{IrText.AsWritten(access.Collection)}.Count",
+        SourceLanguage.Swift => $"{IrText.AsWritten(access.Collection)}.count",
         SourceLanguage.Php => $"count({IrText.AsWritten(access.Collection)})",
         SourceLanguage.Rust => $"{IrText.AsWritten(access.Collection)}.len()",
         _ => $"{IrText.AsWritten(access.Collection)}.Length",
@@ -737,7 +749,7 @@ internal sealed class LoopReasoning(IrFunction written, SourceLanguage language,
             (SourceLanguage.CSharp, _) => "an IndexOutOfRangeException",
             (SourceLanguage.Kotlin, _) => IsText(access.Collection) ? "a StringIndexOutOfBoundsException"
                 : Failures.OutsideOf(language, AbstractChecks.DeclaredTypes(function).GetValueOrDefault(access.Collection)).Failure,
-            (SourceLanguage.PowerShell or SourceLanguage.Go or SourceLanguage.Rust, _) => Failures.OutsideTheList(language),
+            (SourceLanguage.PowerShell or SourceLanguage.Go or SourceLanguage.Rust or SourceLanguage.Swift, _) => Failures.OutsideTheList(language),
             _ => "undefined behaviour - reading memory outside the array",
         };
 

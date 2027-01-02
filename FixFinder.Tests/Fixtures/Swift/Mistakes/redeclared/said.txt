@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:5: error: invalid redeclaration of 'total'
+
+let total = 4
+
+    ^
+
+main.swift:1:5: note: 'total' previously declared here
+
+let total = 3
+
+    ^
+

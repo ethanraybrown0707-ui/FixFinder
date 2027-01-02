@@ -1,0 +1,4 @@
+line 4: left side of mutating operator isn't mutable: 'self' is immutable
+  explained as: A method of a struct cannot change the struct's own values unless it says it will.
+  swift-compiler-suggestion changes line 3 to:
+    |     mutating func add() {

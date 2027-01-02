@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:12: error: single-quoted string literal found, use '"'
+
+let name = 'Ada'
+
+           ^~~~~
+
+           "Ada"
+

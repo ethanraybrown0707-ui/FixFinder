@@ -1,0 +1,8 @@
+line 7: errors thrown from here are not handled
+  explained as: An error thrown here has nowhere to go: no catch is round it, and the function does not say that it throws.
+  swift-says-it-throws-once changes lines 6 to 10 to:
+    | func show() throws {
+    |     let left = try take(30)
+    |     print(left)
+    | }
+    | try show()

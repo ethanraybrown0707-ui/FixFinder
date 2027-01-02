@@ -48,6 +48,7 @@ public static partial class EmptyListPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, "{L}.isEmpty", " || "),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "{L}.isEmpty", " || "),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "{L}.isEmpty()", " || "),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, "{L}.isEmpty", " || "),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, "size({L}) == 0", " .or. ", IgnoreCase: true),
     ];
 
@@ -57,8 +58,8 @@ public static partial class EmptyListPatterns
             (id, source, masked) => ListsTakenApart(id, source, masked, dialect), Severity.Error, Confidence.Likely)),
     ];
 
-    /// <summary>A test's word: if, elif, else if, elsif, elseif, unless, while, until, when.</summary>
-    [GeneratedRegex(@"(?<![\w$.@-])(?:else\s+if|elseif|elsif|elif|if|unless|while|until|when)\b", RegexOptions.IgnoreCase)]
+    /// <summary>A test's word: if, elif, else if, elsif, elseif, unless, while, until, when, guard.</summary>
+    [GeneratedRegex(@"(?<![\w$.@-])(?:else\s+if|elseif|elsif|elif|if|unless|while|until|when|guard)\b", RegexOptions.IgnoreCase)]
     private static partial Regex TestWord();
 
     /// <summary>A value that is nothing: 0, false, an empty text or list, None, null, nil, undef - given back, or given to the function's result.</summary>
@@ -68,14 +69,14 @@ public static partial class EmptyListPatterns
     /// <summary>
     /// The ways of writing the rest of the list {L}, past its first item: {L}[1:], {L}[1..], &amp;{L}[1..], {L}.slice(1),
     /// {L}.sublist(1), {L}.Skip(1), {L}.subList(1, ...), {L}.tail, {L}.drop(1), Arrays.copyOfRange({L}, 1, ...),
-    /// array_slice({L}, 1), {L}(2:), {L} + 1, table.unpack({L}, 2), {L}.begin() + 1, Select-Object -Skip 1.
+    /// array_slice({L}, 1), {L}(2:), {L} + 1, table.unpack({L}, 2), {L}.begin() + 1, Select-Object -Skip 1, Array({L}.dropFirst()).
     /// </summary>
     private static readonly string[] RestForms =
     [
         @"{L}\s*\[\s*1\s*:\s*\]", @"&?\s*{L}\s*\[\s*1\s*\.\.\s*(?:\]|\()", @"{L}\s*\.\s*(?:slice|sublist|drop|Skip)\s*\(\s*1\s*\)",
         @"{L}\s*\.\s*subList\s*\(\s*1\s*,", @"{L}\s*\.\s*tail\b", @"Arrays\s*\.\s*copyOfRange\s*\(\s*{L}\s*,\s*1\s*,",
         @"array_slice\s*\(\s*{L}\s*,\s*1\s*\)", @"{L}\s*\(\s*2\s*:\s*\)", @"(?<![\w.])\(?\s*{L}\s*\+\s*1\b", @"table\s*\.\s*unpack\s*\(\s*{L}\s*,\s*2\s*\)",
-        @"{L}\s*\.\s*begin\s*\(\s*\)\s*\+\s*1", @"{L}\s*\|\s*Select-Object\s+-Skip\s+1",
+        @"{L}\s*\.\s*begin\s*\(\s*\)\s*\+\s*1", @"{L}\s*\|\s*Select-Object\s+-Skip\s+1", @"(?:Array\s*\(\s*)?{L}\s*(?:\.\s*dropFirst\s*\(\s*1?\s*\)|\[\s*1\s*\.\.\.\s*\])\s*\)?",
     ];
 
     /// <summary>
@@ -92,7 +93,7 @@ public static partial class EmptyListPatterns
     /// ...rest] =, my ($first, @rest) - so a file without one is passed over; C's pointer one further on, + 1, is asked for
     /// in C alone.
     /// </summary>
-    [GeneratedRegex(@"\[\s*1\s*:\s*\]|\[\s*1\s*\.\.|\.\s*(?:slice|sublist|drop|Skip)\s*\(\s*1\s*\)|\.\s*subList\s*\(\s*1|\.\s*tail\b|copyOfRange|array_slice|\(\s*2\s*:\s*\)|table\s*\.\s*unpack|\.\s*begin\s*\(\s*\)\s*\+\s*1|-Skip\s+1|,\s*\*\s*[A-Za-z_]\w*\s*=|\.\.\.\s*[A-Za-z_$][\w$]*\s*\]\s*=|my\s*\(\s*\$\w+\s*,\s*@", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\[\s*1\s*:\s*\]|\[\s*1\s*\.\.|\.\s*(?:slice|sublist|drop|Skip)\s*\(\s*1\s*\)|\.\s*subList\s*\(\s*1|\.\s*tail\b|copyOfRange|array_slice|\(\s*2\s*:\s*\)|table\s*\.\s*unpack|\.\s*begin\s*\(\s*\)\s*\+\s*1|-Skip\s+1|\.\s*dropFirst\s*\(|,\s*\*\s*[A-Za-z_]\w*\s*=|\.\.\.\s*[A-Za-z_$][\w$]*\s*\]\s*=|my\s*\(\s*\$\w+\s*,\s*@", RegexOptions.IgnoreCase)]
     private static partial Regex RestWritten();
 
     private static IEnumerable<LogicFinding> ListsTakenApart(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)

@@ -1,0 +1,4 @@
+line 3: Fatal error: Can't remove first element from an empty collection
+  explained as: The program took an item from a list with nothing in it.
+  swift-taken-from-empty changes line 3 to:
+    |     if !waiting.isEmpty { waiting.removeFirst() }

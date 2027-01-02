@@ -1,0 +1,17 @@
+Swift/NativeDictionary.swift:823: Fatal error: Duplicate values for key: 'a'
+
+*** Exception c000001d: Backtracing from 0x7ffb7e91c20e... done ***
+
+*** Program crashed: Illegal instruction at 0x00007ffb7e91c20e ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+0      0x00007ffb7e91c20e <unknown> in swiftCore.dll
+1 [ra] 0x00007ffb7ec1644a <unknown> in swiftCore.dll
+2 [ra] 0x00007ffb7e96d5b1 <unknown> in swiftCore.dll
+3 [ra] 0x00007ff67c7e1552 main + 673 in program.exe at {folder}\main.swift:2:14
+4 [ra] 0x00007ff67c7e235f <unknown> in program.exe
+5 [ra] 0x00007ffc8c9edda7 <unknown> in KERNEL32.DLL
+6 [ra] 0x00007ffc8d999c6c <unknown> in ntdll.dll

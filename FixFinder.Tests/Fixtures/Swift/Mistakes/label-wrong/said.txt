@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:4:11: error: incorrect argument label in call (have 'width:hieght:', expected 'width:height:')
+
+print(area(width: 3, hieght: 4))
+
+          ^          ~~~~~~
+
+                     height
+

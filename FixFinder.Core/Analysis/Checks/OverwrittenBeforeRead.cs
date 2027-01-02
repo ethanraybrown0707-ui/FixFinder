@@ -70,6 +70,9 @@ internal static partial class OverwrittenBeforeRead
             var parameters = function.Parameters.Where(parameter => !parameter.ByReference && Followed(parameter.Name)).ToList();
             if (watched.Count == 0 && parameters.Count == 0) continue;
 
+            // var (least, most) = ends(marks) gives both at once: neither was given by itself to be used.
+            var madeWithOthers = IrWalk.Statements(function.Body).OfType<Declare>().Where(made => made.IsOneOfSeveral).Select(made => (made.Span, made.Variable)).ToHashSet();
+
             var liveIn = LiveIn(graph);
             var keptOrNamedByAStatement = IrWalk.Statements(function.Body)
                 .SelectMany(statement => statement switch
@@ -110,9 +113,10 @@ internal static partial class OverwrittenBeforeRead
 
             // A parameter is given its value by the caller; when every way through the function gives it another before
             // anything reads it, whatever the caller passes is never used. Where nothing reads the other value either, that is said
-            // instead, with how to give it to the caller. rustc says it of every parameter, on the line that names it.
+            // instead, with how to give it to the caller. rustc says it of every parameter, on the line that names it, and swiftc
+            // lets no parameter but an inout one be given another value.
             var (neverUsed, lost) = (new List<AnalysisFinding>(), new HashSet<SourceSpan>());
-            foreach (var parameter in program.Language == SourceLanguage.Rust ? [] : parameters)
+            foreach (var parameter in program.Language is SourceLanguage.Rust or SourceLanguage.Swift ? [] : parameters)
             {
                 if (liveIn[graph.Entry].Contains(parameter.Name) || FirstGivenOnEveryWay(graph, parameter.Name) is not { } replaced) continue;
 
@@ -130,11 +134,12 @@ internal static partial class OverwrittenBeforeRead
             {
                 for (var index = 0; index < block.Instructions.Count; index++)
                 {
-                    if (GivenBy(block.Instructions[index]) is not var (name, value) || !watched.Contains(name)) continue;
+                    if (GivenBy(block.Instructions[index]) is not var (name, value) || !watched.Contains(name) || madeWithOthers.Contains((block.Instructions[index].Span, name))) continue;
 
                     // A starting value is left alone, as code often gives one first - but not one given to a parameter, which
                     // already holds what the caller passed: reset(count) giving count 0 is a change the caller never sees.
                     var copy = function.Parameters.FirstOrDefault(parameter => parameter.Name == name && !parameter.ByReference);
+                    if (copy is not null && program.Language == SourceLanguage.Swift) continue;
                     var startingValue = IsAStartingValue(value);
                     if (startingValue && copy is null || program.Language == SourceLanguage.PowerShell && IsKeptFromBeingPrinted(value)) continue;
 

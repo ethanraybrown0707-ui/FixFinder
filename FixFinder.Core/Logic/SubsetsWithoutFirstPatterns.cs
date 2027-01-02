@@ -66,6 +66,8 @@ public static partial class SubsetsWithoutFirstPatterns
             (rest, map) => $"{rest} ++ {map}", null, null),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "listOf(", new(@"\blistOf\(\s*(?:emptyList|listOf)\s*(?:<[^()]*>)?\s*\(\s*\)\s*\)"),
             (rest, map) => $"{rest} + {map}", null, null),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, "[[", new(@"\[\s*\[\s*\]\s*\]"),
+            (rest, map) => $"{rest} + {map}", new(@"^\s*var\s+(?<out>[A-Za-z_]\w*)\s*:\s*\[\[[^=]+\]\]\s*=\s*(?<empty>\[\s*\])\s*$"), (_, rest) => rest),
         new("elixir", CodePattern.Files(".ex", ".exs"), Syntax.Python, "[[", new(@"\[\s*\[\s*\]\s*\]"),
             (rest, map) => $"{rest} ++ {map}", null, null),
         new("erlang", CodePattern.Files(".erl"), Syntax.Erlang, "[[", new(@"\[\s*\[\s*\]\s*\]"),

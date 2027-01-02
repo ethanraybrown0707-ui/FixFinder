@@ -129,7 +129,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     internal bool KeepsItsSize(string name) => language == SourceLanguage.Java && DeclaredTypes.TryGetValue(name, out var type) && type.Name == "array";
 
     /// <summary>Whether a variable holds its list itself, and no other name or object does: one given another's is given a copy.</summary>
-    internal bool HoldsCopies => language is SourceLanguage.Cpp or SourceLanguage.Php or SourceLanguage.Bash or SourceLanguage.Rust;
+    internal bool HoldsCopies => language is SourceLanguage.Cpp or SourceLanguage.Php or SourceLanguage.Bash or SourceLanguage.Rust or SourceLanguage.Swift;
 
     /// <summary>Whether other code can change a variable at any call: one a function written inside this one uses, by any of its names.</summary>
     private bool IsVolatile(string name) => Volatile.Contains(name) || Volatile.Count > 0 && References.Sharing(name).Any(Volatile.Contains);
@@ -139,15 +139,18 @@ public sealed partial class Evaluator(SourceLanguage language)
         names.Aggregate(state, (forgetting, name) => forgetting.Without(name));
 
     /// <summary>The kinds of collection whose length other code can change once it has been handed one.</summary>
-    /// <remarks>Rust lets nothing be changed through one name while another can read it, and what a call is lent to change the reader forgets.</remarks>
-    private ValueKind Shared => IsRust ? ValueKind.Nothing : Failures.ListsKeepTheirLength(language)
+    /// <remarks>
+    /// Rust lets nothing be changed through one name while another can read it, Swift hands over a copy, and what a call is lent to change in
+    /// either the reader forgets.
+    /// </remarks>
+    private ValueKind Shared => IsRust || IsSwift ? ValueKind.Nothing : Failures.ListsKeepTheirLength(language)
         ? ValueKind.Set | ValueKind.Dictionary
         : ValueKind.List | ValueKind.Set | ValueKind.Dictionary;
 
     private bool IsPython => language == SourceLanguage.Python;
 
     public AbstractValue Evaluate(Expr expression, AbstractState state) =>
-        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : IsPhp ? PhpValue(expression, state) : IsBash ? BashValue(expression, state) : IsKotlin ? KotlinValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
+        (IsPowerShell ? PowerShellValue(expression, state) : IsRust ? RustValue(expression, state) : IsPhp ? PhpValue(expression, state) : IsBash ? BashValue(expression, state) : IsKotlin ? KotlinValue(expression, state) : IsSwift ? SwiftValue(expression, state) : null) ?? EvaluateAsShared(expression, state);
 
     private static AbstractValue SizeOf(AbstractValue measured) => AbstractValue.Integer(measured.Length.Meet(Interval.NonNegative)) with { SizeForgotten = measured.SizeForgotten };
 
@@ -761,7 +764,7 @@ public sealed partial class Evaluator(SourceLanguage language)
     {
         if (IsPhp) return PhpFromType(type);
 
-        var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : IsKotlin && KotlinCollection(type.Name) is { } held ? held : type.Name switch
+        var value = OwnTypes.Contains(type.Name) ? AbstractValue.Of(ValueKind.Object) : IsKotlin && KotlinCollection(type.Name) is { } held ? held : IsSwift && SwiftCollection(type.Name) is { } kept ? kept : type.Name switch
         {
             "byte" when language is SourceLanguage.PowerShell or SourceLanguage.Rust => AbstractValue.Integer(new Interval(0, 255)),
             "byte" when language is SourceLanguage.CSharp or SourceLanguage.Go or SourceLanguage.C or SourceLanguage.Cpp => AbstractValue.Integer(new Interval(Interval.ZeroOfItsType, 255)),
@@ -785,8 +788,8 @@ public sealed partial class Evaluator(SourceLanguage language)
             _ => AbstractValue.Unknown,
         };
 
-        // Kotlin's String is never null, as its String? can be, and so with every type but one that is only a name for another.
-        if (IsKotlin && type.SaidToBeThere) value = value.WithoutNull() with { NullnessKnown = true };
+        // Kotlin's and Swift's String is never null, as its String? can be, and so with every type but one that is only a name for another.
+        if ((IsKotlin || IsSwift) && type.SaidToBeThere) value = value.WithoutNull() with { NullnessKnown = true };
         else if (IsPython || !IsPrimitive(type.Name)) value = value with { NullnessKnown = false };
         return type.Nullable ? value.Join(AbstractValue.NullOf(type.NothingIs)) : value;
     }
@@ -799,12 +802,15 @@ public sealed partial class Evaluator(SourceLanguage language)
     public AbstractValue AsDeclared(AbstractValue value, IrType declared)
     {
         if (IsPython || !value.IsNumber) return value;
-        if (declared.IsFloatingPoint) return AbstractValue.Real(Fractional.KeptIn(declared, value.Number));
+
+        // C#'s double? and Kotlin's Double? may hold nothing, which a number that may not be there still can be once kept in one.
+        var isThere = value.NullnessKnown || IsPrimitive(declared.Name) && !declared.Nullable;
+        if (declared.IsFloatingPoint) return AbstractValue.Real(Fractional.KeptIn(declared, value.Number)) with { NullnessKnown = isThere };
 
         var truncates = language is SourceLanguage.C or SourceLanguage.Cpp && value.IsOnly(ValueKind.Real) && FromType(declared).IsOnly(ValueKind.Integer);
         if (truncates) value = AbstractValue.Integer(value.Number.Truncate());
         return value.IsOnly(ValueKind.Integer) && FromType(declared).IsOnly(ValueKind.Integer)
-            ? AbstractValue.Integer(KeptIn(declared, value.Number)) with { NullnessKnown = value.NullnessKnown || IsPrimitive(declared.Name) }
+            ? AbstractValue.Integer(KeptIn(declared, value.Number)) with { NullnessKnown = isThere }
             : value;
     }
 
@@ -1142,6 +1148,7 @@ public sealed partial class Evaluator(SourceLanguage language)
                 "clear" => Interval.Exactly(0),
                 "Clear" when IsPowerShell => Interval.Exactly(0),
                 "extend" or "update" => new Interval(length.Low, double.PositiveInfinity),
+                "addAll" when IsSwift => new Interval(length.Low, double.PositiveInfinity),
                 _ when LeavesTheLength(method) => length,
 
                 // The key may be there already, and then nothing is put in.

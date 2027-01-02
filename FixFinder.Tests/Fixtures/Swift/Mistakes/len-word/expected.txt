@@ -1,0 +1,4 @@
+line 2: cannot find 'len' in scope
+  explained as: How many there are is not worked out by a function in Swift.
+  swift-len changes line 2 to:
+    | print(marks.count)

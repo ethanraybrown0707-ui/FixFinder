@@ -1,0 +1,4 @@
+line 1: consecutive statements on a line must be separated by ';'
+  explained as: Swift came to the end of one thing and found another on the same line.
+  swift-other-let changes line 1 to:
+    | let total = 5

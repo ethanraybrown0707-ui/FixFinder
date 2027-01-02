@@ -1122,6 +1122,41 @@ refused by both; and the other four differ only in how the two trees were printe
 value that nothing reads, and 63 in all the rest. A failure worked out by reading Kotlin is not run to show it happens,
 only Java's own locks are followed, not a coroutine's `Mutex`, and what a fix changes is not worked out.
 
+A **Swift** program - a `.swift` file - is built with `swiftc` and run: the one on PATH, or else the newest that swift.org's
+installer put on this computer. What is built goes into Axiom's build folder. A program is the chosen file and the Swift
+files beside it that its code uses, and a file that defines a name the chosen file defines too, or that does something by
+itself, is another program; code pasted in is saved as `main.swift`. In a package - a folder with a `Package.swift` - the
+program is the target the file is in, built with the package's other targets that it needs. Axiom never runs `swift
+build`, which would download the packages it names, so a program that imports one of those does not build here, and how
+it ran says which they are. A package's tests are not run, and an Xcode project is not read.
+
+What the compiler refuses becomes a change: what `swiftc` itself suggests, where the program then builds, or a rule of
+Axiom's - `String(age)` in `"Age: " + age`, `Double(count)` where a whole number meets a fraction, `??` and what to take
+instead for a value that may be `nil`, a label a call left out, `mutating`, `throws` and `try` where the message asks for
+them, and `let`, `func`, `else if`, `print`, `.count`, `+= 1` and `0..<3` for how other languages write those. So does what
+stops a program: `/` and `%` by zero, `0...marks.count`, a range that runs backwards, `!` on a text that is no number, an
+item taken from an empty list, and a function that never stops calling itself. There are 61 such rules, and 173 programs
+with a mistake in each, whose messages were taken from Swift 6.4.4, hold them to what Swift says. Errors that are there
+only because of another are left out, and a crash that names no line - a cast with `as!` that fails, an error nothing
+caught - is given one only where a single line of the program can be it.
+
+Swift's code is read for logic mistakes by 53 checks. Six are about its own ways: `0...marks.count` used as positions; a
+struct taken from an array and changed, which changes a copy; `Array(repeating: Seat(), count: 3)` of a class, which is one
+object three times; `Double(7 / 2)`, which is 3.0; a name in `main.swift` read above the line that gives it a value, which
+Swift builds without a word, and which then reads 0 or stops; and two decimals compared with `==`. The others are those
+described below with the languages that share them. Each was held to a pair of programs, one with the mistake and one
+without, built and run with Swift 6.4.4.
+
+**Every value is followed through a Swift program**, read by Axiom's own reader. What Swift does was measured first, in
+Swift 6.4.4, and is what the analyses take it to do: a sum that does not fit its type stops the program, and `&+` goes
+round; a struct, an array and a dictionary are copied when they are given to another name, and an object of a class is
+not; a value whose type has no `?` is never `nil`; and `guard` leaves when its test fails. The reader was tried on the
+2,309 Swift files of Alamofire, Vapor, swift-collections, swift-algorithms, swift-argument-parser, Exercism's Swift
+exercises and the Swift Algorithm Club. For 2,281 it gave the same tree as Swift's own parser, for 18 a different one, and
+of 10 Swift's parser gives no whole tree itself. The analyses make 34 claims on them. What is not done for Swift yet: a
+`nil` is not followed back to the line that gave it, a failure worked out by reading is not run to show it happens, and
+what a fix changes is not worked out.
+
 An **SQL** script - a `.sql` file - is run in SQLite, the one that is a part of Windows 10 and later, so nothing has to
 be installed for it. Its database is made in memory for that one check and is gone when the check ends: no database of
 yours is opened or changed. Where the script uses tables it does not make, the scripts beside it that make them run
@@ -2755,7 +2790,7 @@ what its name says, is deleted and compiled again. Up to 2,000 are kept, and pas
 deleted. They are kept for Python, Java, JavaScript, TypeScript, Ruby, PHP, Lua, Dart, PowerShell and Bash, whose check reads
 nothing but the copy and its toolchain - or, for Java, nothing the key does not list. C# and F# are not kept: their
 compiler is the .NET SDK `dotnet` chooses, which changes when an SDK is installed without `dotnet` itself changing; nor
-are C, C++, Go, Rust, Kotlin, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
+are C, C++, Go, Rust, Swift, Kotlin, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
 key does not list in full; Perl, whose check loads installed modules; or Elixir, which runs on an Erlang installed
 elsewhere. Those are remembered only while Axiom is open, as they were before. **Settings** says how many are kept and
 **Clear kept compiles** deletes them; `axiom <file> --cold` checks without using or keeping any, and `--benchmark`
@@ -2776,6 +2811,7 @@ it stops with:
 | Go | `go build`, then `go vet` |
 | Scala | Scala CLI's `compile`, offline, with `-deprecation`, and `-Wunused:imports,privates,locals` from Scala 2.13 on |
 | Kotlin | the Kotlin compiler, with `-Wextra` from Kotlin 2.1 on |
+| Swift | `swiftc`, with Swift's default warnings |
 | OCaml | `ocamlc -g`, with OCaml's default warnings |
 | Rust | `rustc`, with its default warnings, its messages as JSON so its suggested changes come with them |
 | Ruby | `ruby -wc` on every file, with its warnings |
@@ -3141,7 +3177,7 @@ stopped - never to have run to the end - and an edit only counts if the program 
 
 In every language it can read, the logic check also **follows every value through the code** (abstract interpretation).
 Each language is read by a parser that agrees with its own compiler where there is one to ask - Python's `ast`, javac's
-tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++, JavaScript, Rust, PHP, Kotlin and Bash, where this machine has no
+tree API, Roslyn and `go/parser` - and by Axiom's own reader for C, C++, JavaScript, Rust, PHP, Kotlin, Swift and Bash, where this machine has no
 parser to ask. Everything lands in one shared form, and each
 function becomes a graph of the ways through it. Every variable is tracked as the kinds of value it can hold, its range of
 numbers, its range of lengths and whether it can be null, through every branch and loop until nothing changes:
@@ -3163,7 +3199,7 @@ numbers, its range of lengths and whether it can be null, through every branch a
 | Using a file after it is closed | `handle.readline()` after the `with` block that opened it |
 | Using a connection or a socket after it is closed | `conn.execute(...)` after `conn.close()` - a sqlite3 connection, or a socket in Python, Java or C# |
 | Sending on a socket before connecting it | `socket.socket()`, then `sendall` with no `connect`; `new Socket()`, then `getOutputStream()`; `new TcpClient()`, then `GetStream()` |
-| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust, Kotlin and Bash |
+| A function that never stops calling itself | `return countdown(n - 1)` with no way out, or `is_even` and `is_odd` calling each other - in Python, Java, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust, Kotlin, Swift and Bash |
 | Text a page was sent, printed as it came (PHP) | `echo $_GET['name']`, as any HTML in it becomes part of the page |
 | A number taken below 0 that its type cannot hold (Rust) | `marks.len() - 1` when `marks` is empty, as a `usize` holds nothing below 0 |
 | Changing the size of an array (PowerShell) | `$marks = 70, 80`, then `$marks.Add(90)`, as a PowerShell array never changes size |
@@ -3421,7 +3457,7 @@ variables unless declared `value`.
 **A flag a loop never sets** is a flag set to false - or 0 - just before a loop with an if in it, and tested by an if after
 the loop, when nothing in the function ever gives it another value: `if found` after the loop is never true and `if not
 found` always is, so a search for 2 in 1, 2, 3 printed `found it` and then `missing` in eighteen of its nineteen
-languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Kotlin and Bash have it followed through the
+languages here, OCaml not being run. Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Kotlin, Swift and Bash have it followed through the
 code: no assignment, increment, loop variable, handler or call it is passed to as C#'s `out` or `ref` may give it a value, and a
 parameter, a name a nested function or a lambda shares, and one whose address is taken are left alone. A switch such as
 `debug = False` is not one: nothing is said unless the flag is set just before a loop that searches. Ruby, PHP, Lua, Perl, Dart, PowerShell, Scala, Fortran, Rust, F# and OCaml have a logic check: the flag set off on the line
@@ -3479,7 +3515,7 @@ the file declares is taken as one. F#, OCaml, Elixir and Erlang answer not found
 has to match, and have no check of it.
 
 The ten languages whose values are not followed through the code - Ruby, Lua, Perl, Dart, Scala, Fortran, Elixir, Erlang, F# and OCaml - and PHP, PowerShell and Rust have a logic check for **two comparisons of one number** that decide less
-than they seem to, which the analyses find in Python, Java, C#, JavaScript, TypeScript, Go, C, C++ and Kotlin as a condition that can never be true or is always true:
+than they seem to, which the analyses find in Python, Java, C#, JavaScript, TypeScript, Go, C, C++, Kotlin and Swift as a condition that can never be true or is always true:
 `mark > 100 && mark < 0`, which no number makes true, so what it decides never happens; `answer != 1 || answer != 2`,
 which every number makes true; and `score >= 50 && score > 40`, whose second half adds nothing - often a range with one
 side facing the wrong way. Each comparison is of the same name with a number, written either way round, in the
@@ -4041,6 +4077,7 @@ Python, Java and C# are checked most thoroughly.
 | Go | 39 | 67 | 18 |
 | Scala | 7 | 68 | 28 |
 | Kotlin | 64 | 60 | 135 |
+| Swift | 61 | 53 | 107 |
 | SQL | 33 | 44 | 48 |
 | OCaml | 6 | 28 | 27 |
 | Rust | 7 | 56 | 33 |
@@ -4061,7 +4098,7 @@ A guide is the explanation, the reason it matters and the example shown for one 
 one. Every compiler warning is reported too, rated as an error, warning or suggestion; a warning Axiom has no guide
 for is explained as a warning, in the compiler's own words, rather than as a mistake it may not be.
 
-A crash is read in twenty-four languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Ruby, PHP, PowerShell, Bash, Dart,
+A crash is read in twenty-five languages: Python, C#, Java, JavaScript, Go, C, C++, Rust, Swift, Ruby, PHP, PowerShell, Bash, Dart,
 Elixir, Erlang, F#, Perl, Lua, OCaml, Fortran and SQL, each with its own stack-trace parser, and Scala and Kotlin, whose crash is the
 JVM's stack trace, read as Java's is and placed at the first frame in the program's own code, and TypeScript, whose
 crash is JavaScript's once its types are taken out, read as JavaScript's is. Anything else gets a generic reading of its
@@ -4086,6 +4123,7 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 | Go | yes | yes | yes | yes | yes | yes | no |
 | Scala | yes | no | no | yes | .scala | no | no |
 | Kotlin | yes | yes | no | yes | no | no | no |
+| Swift | yes | yes | no | no | no | no | no |
 | OCaml | yes | no | no | yes | yes | no | no |
 | Rust | yes | yes | yes | yes | yes | no | no |
 | Ruby | yes | no | no | yes | yes | no | no |
@@ -4124,19 +4162,19 @@ that names extensions covers files of those kinds alone; a project, a solution, 
 - **Fix's effect** - what a fix changes in what the program does is worked out, by reading the file before and after it.
 - **Read in parts** - a file too large to read whole on the computer checking it is read in parts, every line of it.
 
-A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShell, rustc, Kotlin - runs only where they are installed.
+A step that needs a language's own tools - Python, a JDK, Go, Node.js, PowerShell, rustc, Kotlin, Swift - runs only where they are installed.
 
 ### The hundred languages it is being built towards
 
 Axiom is being built to check a hundred languages as deeply as each other. The list is fixed as the TIOBE Index's of
-December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 24 of them today, and
-follows every value through 13**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust, Kotlin and Bash. A dialect is a language of its
+December 2026, so it cannot change to suit what is done, and the order is Axiom's own. **It reads 25 of them today, and
+follows every value through 14**: Python, Java, C, C++, C#, JavaScript, TypeScript, Go, PHP, PowerShell, Rust, Kotlin, Swift and Bash. A dialect is a language of its
 own here - that OCaml is read says nothing of Caml, nor JavaScript of JScript - and no language counts as read because
 its files can be opened, or a pattern matched in them.
 
 | Group | Read today | Not read yet |
 |---|---|---|
-| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Kotlin, SQL, Bash, PowerShell | Swift |
+| 1 | Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust, PHP, Kotlin, Swift, SQL, Bash, PowerShell | none |
 | 2 | Ruby, Dart, Scala, Lua, Perl, Fortran, Elixir, Erlang, F#, OCaml | Objective-C, R, MATLAB, Julia, Solidity, COBOL, Assembly, Ada, Haskell, Groovy |
 | 3 | none | all 25, from ABAP and PL/SQL to Structured Text |
 | 4 | none | all 20, from Ladder Logic and Simulink to Caml |
@@ -4192,12 +4230,12 @@ A check of a program does all of this, as far as its language allows - Python, J
 
 1. **Builds and runs it** with its own compiler or interpreter - the time chosen in Settings for each run, a minute
    unless chosen - and reads everything they say: every error and warning, and a crash's stack trace.
-2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 686 fix rules across the languages; an error
+2. **Works out a fix** for each of the first 12 errors and 20 warnings, from 747 fix rules across the languages; an error
    past the twelfth is listed without one.
-3. **Reads the code for logic mistakes** with 1,436 logic checks, each written for one language or several - the table
+3. **Reads the code for logic mistakes** with 1,489 logic checks, each written for one language or several - the table
    above counts each language's, and 77 read only a web page's HTML, CSS, SCSS, JSX or Vue - over at most 200 of the
    program's files, and says which of a Python, JavaScript or TypeScript program's own files use which.
-4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Rust, Kotlin and Bash,
+4. **Follows every value through the code** with 56 analyses, for Python, Java, C#, JavaScript, TypeScript, Go, C, C++, PHP, PowerShell, Rust, Kotlin, Swift and Bash,
    each read by its own language's parser or a reader of Axiom's own, and recognises from the same reading which of 18 algorithms a function is written as,
    and from their names which pairs of functions are meant to undo each other; for Python and CommonJS JavaScript, it
    also plays out the program's imports from the file that is run, to find any that go round in a circle and stop it, or

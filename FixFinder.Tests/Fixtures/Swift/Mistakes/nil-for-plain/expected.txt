@@ -1,0 +1,4 @@
+line 2: 'nil' cannot be assigned to type 'String'
+  explained as: nil means there is no value, and this type always has one.
+  swift-can-hold-nil changes line 1 to:
+    | var name: String? = "Ada"

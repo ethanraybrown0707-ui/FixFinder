@@ -33,6 +33,10 @@ public static class WarningRatings
     private static Rule RubyWords(string message, FindingKind kind, Severity severity, Confidence confidence, string? samePattern = null) =>
         new(new Regex(message, RegexOptions.IgnoreCase), [], new WarningRating(kind, severity, confidence, samePattern), "ruby");
 
+    /// <summary>Swift's warnings, by their words: "will never be executed".</summary>
+    private static Rule SwiftWords(string message, FindingKind kind, Severity severity, Confidence confidence, string? samePattern = null) =>
+        new(new Regex(message, RegexOptions.IgnoreCase), [], new WarningRating(kind, severity, confidence, samePattern), "swift");
+
     /// <summary>Kotlin's warnings, by their words, as Kotlin 2.5 writes them: "condition is always 'true'."</summary>
     private static Rule KotlinWords(string message, FindingKind kind, Severity severity, Confidence confidence, string? samePattern = null) =>
         new(new Regex(message, RegexOptions.IgnoreCase), [], new WarningRating(kind, severity, confidence, samePattern), "kotlin");
@@ -98,6 +102,18 @@ public static class WarningRatings
         KotlinWords(@"^assigned value is never read", FindingKind.Logic, Severity.Warning, Confidence.Likely, FindingFactory.ValueNeverRead),
         KotlinWords(@"^variable is (?:unused|never read)|^initializer is redundant", FindingKind.Style, Severity.Suggestion, Confidence.Certain, FindingFactory.ValueNeverRead),
         KotlinWords(@"^unnecessary |^cast is redundant|'else' is redundant|^elvis operator|^this extension is shadowed|is never used, consider|^unchecked cast|deprecated", FindingKind.Style, Severity.Suggestion, Confidence.Certain),
+
+        // Swift's, by its words, as Swift 6.4 writes them.
+        SwiftWords(@"^comparing non-optional value .* always returns|^'is' test is always|^checking a value with optional type .* against type .* succeeds", FindingKind.Logic, Severity.Warning, Confidence.Certain, FindingFactory.TestDecidesNothing),
+        SwiftWords(@"^comparison with '\.nan'", FindingKind.Logic, Severity.Error, Confidence.Certain, "logic-swift-nan-comparison"),
+        SwiftWords(@"^will never be executed|^switch condition evaluates to a constant|^(?:case|literal value) is already handled|^instance will be immediately deallocated", FindingKind.Logic, Severity.Warning, Confidence.Certain),
+        SwiftWords(@"^dictionary literal .* has duplicate entries", FindingKind.Runtime, Severity.Error, Confidence.Certain, FindingFactory.SwiftKeyWrittenTwice),
+        SwiftWords(@"^function call causes an infinite recursion", FindingKind.Runtime, Severity.Error, Confidence.Certain, "analysis-recursion-never-ends"),
+        SwiftWords(@"^(?:forced )?cast from .* always fails", FindingKind.Runtime, Severity.Error, Confidence.Certain),
+        SwiftWords(@"^result of |literal is unused|^expression of type .* is unused|debug description for an optional|^expression implicitly coerced from", FindingKind.Logic, Severity.Warning, Confidence.Likely),
+        SwiftWords(@"^variable '.*' was written to, but never read", FindingKind.Logic, Severity.Warning, Confidence.Likely, FindingFactory.ValueNeverRead),
+        SwiftWords(@"was never used", FindingKind.Style, Severity.Suggestion, Confidence.Certain, FindingFactory.ValueNeverRead),
+        SwiftWords(@"was never mutated|^left side of nil coalescing|cast from .* always succeeds|^no calls to throwing functions|is deprecated|block is unreachable", FindingKind.Style, Severity.Suggestion, Confidence.Certain),
 
         Words(@"""is"" with|""is not"" with", FindingKind.Logic, Severity.Warning, Confidence.Likely, "logic-python-is-literal"),
         Words(@"assertion is always true", FindingKind.Logic, Severity.Warning, Confidence.Certain, "logic-python-assert-tuple"),

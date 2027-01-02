@@ -1,0 +1,4 @@
+line 1: cannot find 'println' in scope
+  explained as: Showing something on the screen is done with print in Swift.
+  swift-print changes line 1 to:
+    | print("hi")

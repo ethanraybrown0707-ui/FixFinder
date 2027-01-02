@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:7: error: 'subscript(_:)' is unavailable: cannot subscript String with an Int, use a String.Index instead.
+
+print(name[0])
+
+      ^~~~~~~
+
+Swift.String.subscript:3:10: note: 'subscript(_:)' has been explicitly marked unavailable here
+
+  public subscript(i: Int) -> Character { get }}
+
+         ^
+

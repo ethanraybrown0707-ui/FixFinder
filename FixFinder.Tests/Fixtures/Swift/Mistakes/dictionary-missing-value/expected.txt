@@ -1,0 +1,3 @@
+line 1: dictionary of type '[String : Int]' cannot be initialized with array literal
+  explained as: A dictionary is written with a key, a colon and a value for each thing in it.
+  no change

@@ -1,0 +1,23 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:7: error: value of optional type 'String?' must be unwrapped to refer to member 'count' of wrapped base type 'String'
+
+print(first.count)
+
+      ^
+
+main.swift:3:7: note: chain the optional using '?' to access member 'count' only for non-'nil' base values
+
+print(first.count)
+
+      ^
+
+           ?
+
+main.swift:3:7: note: force-unwrap using '!' to abort execution if the optional value contains 'nil'
+
+print(first.count)
+
+      ^
+
+           !
+

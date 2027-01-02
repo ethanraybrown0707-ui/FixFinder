@@ -1,0 +1,21 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:9:20: error: immutable value 'self.breed' may only be initialized once
+
+        self.breed = breed
+
+                   ^
+
+main.swift:6:5: note: change 'let' to 'var' to make it mutable
+
+    let breed: String
+
+    ^~~
+
+    var
+
+main.swift:8:15: error: property 'self.breed' not initialized at super.init call
+
+        super.init(name: name)
+
+              ^
+

@@ -1,0 +1,4 @@
+line 1: expected '->' after function parameter tuple
+  explained as: What a function gives back is written after an arrow, and not after a colon.
+  swift-compiler-suggestion changes line 1 to:
+    | func double(_ number: Int) -> Int {

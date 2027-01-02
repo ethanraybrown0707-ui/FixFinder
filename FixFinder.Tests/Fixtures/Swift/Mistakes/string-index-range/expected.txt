@@ -1,0 +1,3 @@
+line 2: 'subscript(_:)' is unavailable: cannot subscript String with an integer range, use a String.Index range instead.
+  explained as: The letters of a text take up different amounts of room, so Swift does not give the third one for [2].
+  no change

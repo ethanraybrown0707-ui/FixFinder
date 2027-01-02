@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:19: error: missing argument for parameter 'y' in call
+
+let p = Point(x: 1)
+
+                  ^
+
+                  , y: <#Int#>
+
+main.swift:1:8: note: 'init(x:y:)' declared here
+
+struct Point { var x: Int; var y: Int }
+
+       ^
+

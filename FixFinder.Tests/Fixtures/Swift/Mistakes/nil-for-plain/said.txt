@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:8: error: 'nil' cannot be assigned to type 'String'
+
+name = nil
+
+       ^
+

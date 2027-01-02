@@ -163,6 +163,11 @@ public static partial class SortingPatterns
             ["{x}.size", "{x}.length"], [.. Slashed, Halving(@"(?<e>.+)\s+shr\s+1")],
             ["{x}.drop( {m} )", "{x}.subList( {m} , {len} )", "{x}.slice( {m} until {len} )", "{x}.takeLast( {len} - {m} )", "{x}.copyOfRange( {m} , {len} )"],
             Empties: ["{x}.isEmpty()"], Fills: ["{x}.isNotEmpty()"], SlashFloors: true),
+        new("logic-swift-halving-never-stops", CodePattern.Files(".swift"), Syntax.Swift,
+            new(@"^(?<indent>\s*)(?:(?:private|public|internal|static)\s+)*func\s+(?<function>[A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\((?<parameters>[^)]*)\)"), Parameters.NameFirst,
+            ["{x}.count"], Slashed,
+            ["Array( {x}[ {m} ... ] )", "Array( {x}[ {m} ..< {len} ] )", "Array( {x}.dropFirst( {m} ) )", "Array( {x}.suffix( from: {m} ) )", "Array( {x}.suffix( {len} - {m} ) )", "{x}[ {m} ... ]", "{x}.dropFirst( {m} )"],
+            Empties: ["{x}.isEmpty"], Adds: ["{n} += {u}", "{n}.append( contentsOf: {u} )"], SlashFloors: true),
         new("logic-fortran-halving-never-stops", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran,
             new(@"^(?<indent>\s*)(?:(?:recursive|pure|elemental)\s+)*(?:subroutine|(?:integer\s+|real\s+)?function)\s+(?<function>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)", RegexOptions.IgnoreCase), Parameters.NameFirst,
             ["size( {x} )"], Slashed, ["{x}( {m} + 1 : )", "{x}( {m} + 1 : {len} )"], SlashFloors: true, IgnoreCase: true),
@@ -1163,6 +1168,8 @@ public static partial class SortingPatterns
         new("scala", ["{s}.filter( {c} )", "{s}.filter( {v} => {c} )"], ["for ( {v} <- {s} ) {"], ["{n} += {v}"], [("{x}.head", "{x}.tail"), ("{x}( 0 )", "{x}.drop( 1 )")]),
         new("kotlin", ["{s}.filter { {c} }", "{s}.filter { {v} -> {c} }"], ["for ( {v} in {s} ) {"], ["{n}.add( {v} )", "{n} += {v}"],
             [("{x}[ 0 ]", "{x}.drop( 1 )"), ("{x}.first()", "{x}.drop( 1 )"), ("{x}[ 0 ]", "{x}.subList( 1 , {len} )")]),
+        new("swift", ["{s}.filter { {c} }", "{s}.filter { {v} in {c} }", "{s}.filter( { {c} } )"], ["for {v} in {s} {"], ["{n}.append( {v} )", "{n} += [ {v} ]"],
+            [("{x}[ 0 ]", "{x}.dropFirst()"), ("{x}[ 0 ]", "Array( {x}.dropFirst() )"), ("{x}[ 0 ]", "{x}[ 1 ... ]"), ("{x}[ 0 ]", "Array( {x}[ 1 ... ] )")]),
         new("fortran", ["pack( {s} , {c} )"], [], [], [("{x}( 1 )", "{x}( 2 : )")], CountsFromOne: true),
         new("elixir", ["for {v} <- {s} , {c} , do: {v}", "Enum.filter( {s} , fn {v} -> {c} end )", "Enum.filter( {s} , &( {c} ) )"], [], [], []),
         new("erlang", ["[ {v} || {v} <- {s} , {c} ]"], [], [], []),
@@ -1184,7 +1191,7 @@ public static partial class SortingPatterns
     private sealed record Pivot(string Name, string List, string? Others, IReadOnlyList<string> OthersWritten);
 
     /// <summary>A comparison of two plain sides: x &lt; pivot, $_ -gt $pivot, items[i] &gt;= pivot, items(2:) &lt; pivot, x == pivot.</summary>
-    [GeneratedRegex(@"^\s*(?<a>[$@*&]*(?:[A-Za-z_]\w*(?:\[[^\[\]]*\]|\([^()]*\))?|_|&1))\s*(?<sign>===|==|=:=|=<|<=|>=|<(?![<=\-])|>(?![>=])|-(?:lt|gt|le|ge|eq)\b|\.(?:lt|gt|le|ge|eq)\.|=(?![=>]))\s*(?<b>[$@*&]*(?:[A-Za-z_]\w*(?:\[[^\[\]]*\]|\([^()]*\))?|_|&1))\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^\s*(?<a>[$@*&]*(?:[A-Za-z_]\w*(?:\[[^\[\]]*\]|\([^()]*\))?|_|&1|\$0))\s*(?<sign>===|==|=:=|=<|<=|>=|<(?![<=\-])|>(?![>=])|-(?:lt|gt|le|ge|eq)\b|\.(?:lt|gt|le|ge|eq)\.|=(?![=>]))\s*(?<b>[$@*&]*(?:[A-Za-z_]\w*(?:\[[^\[\]]*\]|\([^()]*\))?|_|&1|\$0))\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex Compared();
 
     /// <summary>The pivot taken as the list's items are named: pivot, *rest = items; const [pivot, ...rest] = items; my ($pivot, @rest) = @_;.</summary>
@@ -1359,7 +1366,7 @@ public static partial class SortingPatterns
 
     /// <summary>
     /// The condition read as a comparison of the item with a pivot - x &lt; pivot, pivot &gt; x, $_ -gt $pivot - or null. With no
-    /// item named, the item is $_, _ or &amp;1, or the list itself, as pack(items(2:), items(2:) &lt; pivot) compares it.
+    /// item named, the item is $_, _, $0 or &amp;1, or the list itself, as pack(items(2:), items(2:) &lt; pivot) compares it.
     /// </summary>
     private static Comparing? Comparison(Group condition, string? named, string source, List<Pivot> pivots, Dialect dialect)
     {
@@ -1368,7 +1375,7 @@ public static partial class SortingPatterns
         bool IsPivot(string side) => pivots.Any(pivot => Same(pivot.Name, side, dialect));
         bool IsItem(string side) => named is not null
             ? Same(side.TrimStart('*', '&'), named.TrimStart('*', '&'), dialect)
-            : side is "$_" or "_" or "&1" or "it" || Same(Spaceless(side), Spaceless(source), dialect);
+            : side is "$_" or "_" or "&1" or "it" or "$0" || Same(Spaceless(side), Spaceless(source), dialect);
 
         var sign = compared.Groups["sign"].Value.ToLowerInvariant();
         var less = sign is "<" or "<=" or "=<" or "-lt" or "-le" or ".lt." or ".le.";

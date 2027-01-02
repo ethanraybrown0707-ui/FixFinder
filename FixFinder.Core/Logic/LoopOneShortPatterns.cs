@@ -53,6 +53,7 @@ public static partial class LoopOneShortPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, [Counted()]),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, [new(new(@"\bfor\s*\(\s*(?<name>[A-Za-z_]\w*)\s*<-\s*\S+\s+until\s+"), [")"])]),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, [new(new(@"\bfor\s*\(\s*(?<name>[A-Za-z_]\w*)\s+in\s+[^\s.]+(?:\s+until\s+|\s*\.\.<\s*)"), [")"])]),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, [new(new(@"\bfor\s+(?<name>[A-Za-z_]\w*)\s+in\s+[\w()]+\s*\.\.<\s*"), ["{"])]),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, [new(new(@"^\s*do\s+(?<name>[A-Za-z_]\w*)\s*=\s*[^,]+,\s*", RegexOptions.IgnoreCase), [","], LastPlace: true)], IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, [new(new(@"\bfor\s+(?<name>[A-Za-z_]\w*)\s+in\s+[^.\s]+\s*\.\.\s*"), ["->", " do"], LastPlace: true)], Comprehension: true),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, [new(new(@"\bList\.init\s+"), [" (fun"])], Comprehension: true),
@@ -107,7 +108,8 @@ public static partial class LoopOneShortPatterns
                 if (!GuardsTheStop(masked, line, name, stop, dialect, options)) continue;
 
                 var written = source.Lines[line];
-                var spaced = !Regex.IsMatch(text[..boundStart], $@"{Regex.Escape(dialect.Below)}$");
+                // Swift writes a sum after ..< with spaces round its +, however the range itself is written.
+                var spaced = dialect.Language == "swift" || !Regex.IsMatch(text[..boundStart], $@"{Regex.Escape(dialect.Below)}$");
                 var reaching = loop.LastPlace ? stop
                     : dialect.Language == "ocaml" ? $"({stop} + 1)"
                     : spaced ? $"{bound} + 1" : $"{bound}+1";

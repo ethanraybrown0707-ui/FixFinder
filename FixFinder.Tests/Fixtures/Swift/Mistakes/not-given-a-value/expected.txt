@@ -1,0 +1,4 @@
+line 5: variable 'total' used before being initialized
+  explained as: The name was made with a type and no value, and this line reads it or adds to it before it has been given one.
+  swift-start-value changes line 1 to:
+    | var total: Int = 0

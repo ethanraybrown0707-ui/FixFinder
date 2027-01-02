@@ -47,6 +47,13 @@ public sealed partial class AssertRepair
     [GeneratedRegex(@"(?:^|[;{}])\s*assert\b")]
     private static partial Regex JavaAssert();
 
+    /// <summary>
+    /// A Swift assert at the top of main.swift, which tests the program. One inside a function is the usual way to say what it may be
+    /// given, and a change that lets a wrong call past it would only hide the call.
+    /// </summary>
+    [GeneratedRegex(@"^assert\s*\(")]
+    private static partial Regex SwiftAssertOutsideFunctions();
+
     /// <summary>A check of node:assert's - assert(...), assert.strictEqual(...) - or C's assert(...).</summary>
     [GeneratedRegex(@"(?<![\w$.])assert(?:\s*\.\s*[A-Za-z]\w*)?\s*\(")]
     private static partial Regex CallToAssert();
@@ -255,6 +262,7 @@ public sealed partial class AssertRepair
     {
         ".py" or ".pyw" => PythonAssert().Match(maskedLine),
         ".java" => JavaAssert().Match(maskedLine),
+        ".swift" => SwiftAssertOutsideFunctions().Match(maskedLine),
         _ => CallToAssert().Match(maskedLine),
     };
 

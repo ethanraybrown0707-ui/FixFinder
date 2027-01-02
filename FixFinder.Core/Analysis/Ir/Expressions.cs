@@ -98,6 +98,12 @@ public sealed record Binary(SourceSpan Span, BinaryOperator Operator, Expr Left,
     public bool AskedInPassing { get; init; }
 
     /// <summary>
+    /// A test for nil the language has to be given before a value can be used at all: Swift's if let name = found and
+    /// found ?? "none". One that is always true is no test too many, as taking it away leaves a program that does not build.
+    /// </summary>
+    public bool IsNeededToUseIt { get; init; }
+
+    /// <summary>
     /// Bash's <c>[ "$n" -gt 0 ]</c>, which is asked of texts: where one of them is no whole number it prints an error and fails,
     /// whichever way it asks, so its failing does not say that <c>[ "$n" -le 0 ]</c> would succeed.
     /// </summary>

@@ -32,6 +32,7 @@ public static partial class ResetInLoopPatterns
         new("logic-powershell-reset-in-loop", CodePattern.Files(".ps1"), Syntax.Python, new(@"^\s*(?:for|foreach|while)\s*\(.*\)\s*\{?\s*$", RegexOptions.IgnoreCase), Braced: true),
         new("logic-scala-reset-in-loop", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"^\s*(?:for|while)\b.*(?:\bdo|\{)\s*$"), Braced: false),
         new("logic-kotlin-reset-in-loop", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"^\s*(?:for|while)\s*\(.*\)\s*\{?\s*$"), Braced: true),
+        new("logic-swift-reset-in-loop", CodePattern.Files(".swift"), Syntax.Swift, new(@"^\s*(?:for|while)\b.*\{\s*$"), Braced: true),
         new("logic-ruby-reset-in-loop", CodePattern.Files(".rb"), Syntax.Python, new(@"^\s*(?:(?:for|while|until)\b.*|.*\bdo\s*(?:\|[^|]*\|)?)\s*$"), Braced: false),
         new("logic-lua-reset-in-loop", CodePattern.Files(".lua"), Syntax.Lua, new(@"^\s*(?:for|while)\b.*\bdo\s*$"), Braced: false),
         new("logic-fortran-reset-in-loop", CodePattern.Files(".f90", ".f95", ".f03", ".f08"), Syntax.Fortran, new(@"^\s*do\b", RegexOptions.IgnoreCase), Braced: false),

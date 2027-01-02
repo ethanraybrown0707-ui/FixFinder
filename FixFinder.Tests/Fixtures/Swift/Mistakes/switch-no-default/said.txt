@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:1: error: switch must be exhaustive
+
+switch mark {
+
+^
+
+main.swift:2:1: note: add a default clause
+
+switch mark {
+
+^
+

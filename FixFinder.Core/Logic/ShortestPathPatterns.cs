@@ -59,6 +59,7 @@ public static partial class ShortestPathPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ParenIndex: true),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, IgnoreCase: true, ParenIndex: true),
     ];
 

@@ -1,0 +1,4 @@
+line 2: cannot find 'avarage' in scope
+  explained as: Nothing of this name can be seen from this line.
+  swift-similar-name changes line 2 to:
+    | print(average)

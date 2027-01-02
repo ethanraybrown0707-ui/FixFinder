@@ -1,0 +1,73 @@
+
+*** Exception c00000fd: Backtracing from 0x7ffbd86f9a16... done ***
+
+*** Program crashed: Stack overflow at 0x00007ffbd86f9a16 ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+   0      0x00007ffbd86f9a16 <unknown> in swiftCore.dll
+   1 [ra] 0x00007ffbd86f8a5e <unknown> in swiftCore.dll
+   2 [ra] 0x00007ffbd86f8153 <unknown> in swiftCore.dll
+   3 [ra] 0x00007ffbd86a781b <unknown> in swiftCore.dll
+   4 [ra] 0x00007ffbd86adfc8 <unknown> in swiftCore.dll
+   5 [ra] 0x00007ffbd86ac7a5 <unknown> in swiftCore.dll
+   6 [ra] 0x00007ffbd86aca48 <unknown> in swiftCore.dll
+   7 [ra] 0x00007ffbd86ac4c2 <unknown> in swiftCore.dll
+   8 [ra] 0x00007ffbd87d7924 <unknown> in swiftCore.dll
+   9 [ra] 0x00007ffbd883fd20 <unknown> in swiftCore.dll
+  10 [ra] 0x00007ffbd883f8fa <unknown> in swiftCore.dll
+  11 [ra] 0x00007ffbd883f7bf <unknown> in swiftCore.dll
+  12 [ra] 0x00007ff6b59e1365 countdown(_:) + 148 in program.exe at {folder}\main.swift:2:5
+  13 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  14 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  15 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  16 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  17 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  18 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  19 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  20 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  21 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  22 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  23 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  24 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  25 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  26 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  27 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  28 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  29 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  30 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  31 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  32 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  33 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  34 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  35 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  36 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  37 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  38 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  39 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  40 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  41 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  42 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  43 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  44 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  45 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+  46 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+ ...
+9181 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9182 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9183 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9184 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9185 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9186 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9187 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9188 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9189 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9190 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9191 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9192 [ra] 0x00007ff6b59e13a4 countdown(_:) + 211 in program.exe at {folder}\main.swift:3:5
+9193 [ra] 0x00007ff6b59e12be main + 13 in program.exe at {folder}\main.swift:6:1
+9194 [ra] 0x00007ff6b59e165f <unknown> in program.exe
+9195 [ra] 0x00007ffc8c9edda7 <unknown> in KERNEL32.DLL
+9196 [ra] 0x00007ffc8d999c6c <unknown> in ntdll.dll

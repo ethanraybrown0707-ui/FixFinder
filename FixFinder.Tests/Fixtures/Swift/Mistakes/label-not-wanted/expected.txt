@@ -1,0 +1,4 @@
+line 4: extraneous argument label 'number:' in call
+  explained as: In a call Swift writes each parameter's name before its value, in the order the function has them.
+  swift-compiler-suggestion changes line 4 to:
+    | print(double(4))

@@ -8,11 +8,18 @@ namespace FixFinder.Core.Analysis.Checks;
 /// </summary>
 public static class Failures
 {
-    /// <summary>The check for a Rust number of a type with nothing below 0, a usize or a u32, taken below it.</summary>
+    /// <summary>The check for a number of a type with nothing below 0, Rust's usize or Swift's UInt, taken below it.</summary>
     public const string BelowZero = "analysis-below-zero";
 
-    /// <summary>What taking a Rust number of such a type below 0 fails with, in a program built with cargo run or rustc.</summary>
-    public const string TakingBelowZero = "the panic \"attempt to subtract with overflow\"";
+    /// <summary>What taking a number of such a type below 0 fails with, in a Rust program built with cargo run or rustc, and in Swift's.</summary>
+    public static string TakingBelowZero(SourceLanguage language) =>
+        language == SourceLanguage.Swift ? "the failure \"arithmetic overflow\"" : "the panic \"attempt to subtract with overflow\"";
+
+    /// <summary>The check for a Swift range whose end is below its start, <c>1...0</c>, which no range can be made of.</summary>
+    public const string RangeBackwards = "analysis-range-backwards";
+
+    /// <summary>What making such a range fails with.</summary>
+    public const string MakingARangeBackwards = "the error \"Range requires lowerBound <= upperBound\"";
 
     /// <summary>What the language calls this nothing: JavaScript's undefined when it is that one, or else its null.</summary>
     public static string Nothing(SourceLanguage language, NothingKind kind) => kind == NothingKind.Undefined ? "undefined" : Nothing(language);
@@ -26,6 +33,7 @@ public static class Failures
         SourceLanguage.Cpp => "nullptr",
         SourceLanguage.PowerShell => "$null",
         SourceLanguage.Rust => "None",
+        SourceLanguage.Swift => "nil",
         _ => "null",
     };
 
@@ -74,10 +82,11 @@ public static class Failures
     public static string Thrown(SourceLanguage language, string exception) =>
         language == SourceLanguage.PowerShell && exception == "RuntimeException" ? "an error" : exception;
 
-    /// <param name="forWhatIsLeft">Whether it is what is left over that was asked for, with %, which Rust says in words of its own.</param>
+    /// <param name="forWhatIsLeft">Whether it is what is left over that was asked for, with %, which Rust and Swift say in words of their own.</param>
     public static string DividingByZero(SourceLanguage language, bool forWhatIsLeft = false) => language switch
     {
         SourceLanguage.Rust when forWhatIsLeft => "the panic \"attempt to calculate the remainder with a divisor of zero\"",
+        SourceLanguage.Swift => forWhatIsLeft ? "the error \"Division by zero in remainder operation\"" : "the error \"Division by zero\"",
         SourceLanguage.Python => "ZeroDivisionError",
         SourceLanguage.CSharp => "a DivideByZeroException",
         SourceLanguage.Go => "a panic - integer divide by zero",
@@ -119,6 +128,7 @@ public static class Failures
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - going through a null pointer usually stops the program",
         SourceLanguage.JavaScript => "a TypeError",
         SourceLanguage.Rust => "the panic \"called `Option::unwrap()` on a `None` value\"",
+        SourceLanguage.Swift => "the error \"Unexpectedly found nil while unwrapping an Optional value\"",
         SourceLanguage.PowerShell => takingAnItem ? "the error \"Cannot index into a null array.\"" : "the error \"You cannot call a method on a null-valued expression.\"",
         _ => "a NullPointerException",
     };
@@ -147,11 +157,16 @@ public static class Failures
         SourceLanguage.C or SourceLanguage.Cpp => "undefined behaviour - it reads or writes past the end of the array",
         SourceLanguage.PowerShell => "the error \"Index was outside the bounds of the array.\"",
         SourceLanguage.Rust => "the panic \"index out of bounds\"",
+        SourceLanguage.Swift => "the error \"Index out of range\"",
         _ => "an IndexOutOfBoundsException",
     };
 
-    public static string TakingFromEmpty(SourceLanguage language) => language switch
+    /// <param name="taking">The code that takes one, which Swift has different words for: <c>marks.removeFirst()</c>, and <c>marks.first!</c>.</param>
+    public static string TakingFromEmpty(SourceLanguage language, string taking = "") => language switch
     {
+        SourceLanguage.Swift when taking.Contains("removeFirst", StringComparison.Ordinal) => "the error \"Can't remove first element from an empty collection\"",
+        SourceLanguage.Swift when taking.Contains("removeLast", StringComparison.Ordinal) => "the error \"Can't remove last element from an empty collection\"",
+        SourceLanguage.Swift => UsingNothing(SourceLanguage.Swift),
         SourceLanguage.Python => "IndexError",
         SourceLanguage.CSharp or SourceLanguage.PowerShell => "an InvalidOperationException",
         _ => "a NoSuchElementException",
@@ -260,7 +275,7 @@ public static class Failures
     {
         if (language == SourceLanguage.JavaScript) return false;
         if (language is SourceLanguage.Php or SourceLanguage.Bash || leftIsWhole && rightIsWhole) return true;
-        if (language is not (SourceLanguage.Go or SourceLanguage.Rust)) return false;
+        if (language is not (SourceLanguage.Go or SourceLanguage.Rust or SourceLanguage.Swift)) return false;
 
         return leftIsWhole && !leftIsLiteral && !rightIsReal || rightIsWhole && !rightIsLiteral && !leftIsReal;
     }
@@ -269,25 +284,25 @@ public static class Failures
     /// Whether taking an item from nothing goes wrong. In Go a nil slice has no items and a nil map reads as missing, so
     /// neither fails; walking through either is fine too.
     /// </summary>
-    public static bool NothingCanBeIndexed(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Kotlin;
+    public static bool NothingCanBeIndexed(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Kotlin or SourceLanguage.Swift;
 
     /// <summary>Whether walking through nothing goes wrong: ranging over a nil slice, map or channel in Go, or over $null in PowerShell, goes round no times.</summary>
-    public static bool NothingCanBeWalked(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.PowerShell or SourceLanguage.Kotlin;
+    public static bool NothingCanBeWalked(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.PowerShell or SourceLanguage.Kotlin or SourceLanguage.Swift;
 
     /// <summary>
     /// Whether a method can run on nothing. A Go method with a pointer receiver runs even when the pointer is nil - the
     /// standard library relies on it - so only reading a field of nothing is a mistake.
     /// </summary>
-    public static bool NothingCanRunMethods(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Kotlin;
+    public static bool NothingCanRunMethods(SourceLanguage language) => language is SourceLanguage.Go or SourceLanguage.Kotlin or SourceLanguage.Swift;
 
     /// <summary>Whether reading a property of nothing goes wrong: PowerShell's $null gives $null for any, with no error.</summary>
-    public static bool ReadingAPropertyOfNothingFails(SourceLanguage language) => language is not (SourceLanguage.PowerShell or SourceLanguage.Kotlin);
+    public static bool ReadingAPropertyOfNothingFails(SourceLanguage language) => language is not (SourceLanguage.PowerShell or SourceLanguage.Kotlin or SourceLanguage.Swift);
 
     /// <summary>Whether dividing always gives a fraction's kind of number: JavaScript has one number type, and Python's / always does.</summary>
     public static bool DivisionGivesReal(SourceLanguage language) => language is SourceLanguage.Python or SourceLanguage.JavaScript;
 
-    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python or JavaScript, in PowerShell or PHP, whose int becomes a number with a point, nor in Rust, which stops. Bash's do only past what 64 bits hold.</summary>
-    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust or SourceLanguage.Bash);
+    /// <summary>Whether whole numbers wrap round when they grow too large: they do not in Python or JavaScript, in PowerShell or PHP, whose int becomes a number with a point, nor in Rust and Swift, which stop. Bash's do only past what 64 bits hold.</summary>
+    public static bool NumbersWrapRound(SourceLanguage language) => language is not (SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Rust or SourceLanguage.Bash or SourceLanguage.Swift);
 
     /// <summary>
     /// Whether asking for a position that does not exist goes wrong. JavaScript gives undefined, PowerShell and PHP null, and Bash nothing,
@@ -310,9 +325,10 @@ public static class Failures
 
     /// <summary>
     /// Whether an ordinary call can fail in a way that skips the code after it. Go has no exceptions - only a panic,
-    /// which is not something ordinary code guards against - so a lock released after a call is not a warning. Nor has Bash.
+    /// which is not something ordinary code guards against - so a lock released after a call is not a warning. Nor has Bash, and a call that
+    /// can in Swift has try before it.
     /// </summary>
-    public static bool CallsCanThrow(SourceLanguage language) => language is not (SourceLanguage.Go or SourceLanguage.Rust or SourceLanguage.Bash);
+    public static bool CallsCanThrow(SourceLanguage language) => language is not (SourceLanguage.Go or SourceLanguage.Rust or SourceLanguage.Bash or SourceLanguage.Swift);
 
     /// <summary>
     /// Whether what a method was called on can itself be nothing. In Go it can, and <c>if c == nil</c> at the top of a

@@ -1,0 +1,3 @@
+line 1: class 'Student' has no initializers
+  explained as: A class with values that have nothing to start from needs an init that gives them one.
+  no change

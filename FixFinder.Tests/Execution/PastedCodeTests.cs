@@ -43,6 +43,7 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("PowerShell", "Write-Output 'hi'\n", "pasted.ps1")]
     [InlineData("Bash", "echo 'hi'\n", "pasted.sh")]
     [InlineData("Kotlin", "fun main() {\n    println(\"hi\")\n}\n", "pasted.kt")]
+    [InlineData("Swift", "print(\"hi\")\n", "main.swift")]
     [InlineData("Elixir", "IO.puts(\"hi\")\n", "pasted.exs")]
     [InlineData("Erlang", "-module(hello).\n-export([main/0]).\n\nmain() -> io:format(\"hi~n\").\n", "hello.erl")]
     [InlineData("F#", "printfn \"hi\"\n", "pasted.fsx")]
@@ -116,6 +117,9 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     // println( is Scala's and Rust's too, and val is Scala's, but fun, listOf and when { are Kotlin's alone.
     [InlineData("fun main() {\n    val marks = listOf(70, 80)\n    for (mark in marks) {\n        println(mark)\n    }\n}\n", "Kotlin")]
     [InlineData("data class Student(val name: String, val mark: Int)\n\nfun grade(student: Student): String = when {\n    student.mark >= 70 -> \"A\"\n    else -> \"B\"\n}\n", "Kotlin")]
+    // let and print( are other languages' too, but a label in a heading, guard, and a name in \( ) are Swift's alone.
+    [InlineData("func grade(_ mark: Int) -> String {\n    guard mark >= 0 else { return \"none\" }\n    return mark >= 70 ? \"A\" : \"B\"\n}\n\nprint(\"Grade: \\(grade(80))\")\n", "Swift")]
+    [InlineData("let marks = [70, 80]\nfor mark in marks {\n    print(\"mark \\(mark)\")\n}\n", "Swift")]
     // echo and a name with a $ are PHP's too, but [ ... ], then and fi, and do and done, are Bash's alone.
     [InlineData("name=\"Ada\"\nif [ \"$name\" = \"Ada\" ]; then\n  echo \"Hello, $name\"\nfi\n", "Bash")]
     [InlineData("#!/bin/bash\ntotal=0\nfor mark in 70 80; do\n  total=$(( total + mark ))\ndone\necho \"$total\"\n", "Bash")]

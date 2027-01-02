@@ -557,6 +557,9 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             // kotlin.io.ReadAfterEOFException: EOF has already been reached, from readln() - or Java's own, from a Scanner.
             "kotlin" => error.ShortExceptionType == "ReadAfterEOFException" ||
                         error.ExceptionType == "java.util.NoSuchElementException" && error.Frames.Any(frame => frame.Symbol?.Contains("Scanner", StringComparison.Ordinal) == true),
+            // readLine() gives nil at the end of the input, and the ! on its line stops the program there.
+            "swift" => message == "Unexpectedly found nil while unwrapping an Optional value" && LineStoppedAt(error, sourceFolder) is { } swiftLine &&
+                       Regex.IsMatch(swiftLine.Line, @"\breadLine\s*\(\s*\)"),
             // java.io.EOFException: Console has reached end of input, at scala.io.StdIn.readInt.
             "scala" => error.ExceptionType == "java.io.EOFException" &&
                        error.Frames.Any(frame => frame.Symbol?.StartsWith("scala.io.StdIn", StringComparison.Ordinal) == true),

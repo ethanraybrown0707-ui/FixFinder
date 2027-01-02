@@ -1,0 +1,4 @@
+line 5: passing value of type 'Int' to an inout parameter requires explicit '&'
+  explained as: This function changes the variable it is given.
+  swift-compiler-suggestion changes line 5 to:
+    | addOne(&count)

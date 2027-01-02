@@ -48,6 +48,7 @@ public static partial class LastFactorPatterns
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"^\s*(?:return\s+)?(?<empty>List\(\s*\)|Nil)\s*$"), (_, number, _) => $"List({number})"),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"^\s*return\s+(?<empty>(?:emptyList|listOf|mutableListOf)\s*(?:<\w*>)?\s*\(\s*\))\s*;?\s*$"),
             (empty, number, _) => empty.StartsWith("mutable", StringComparison.Ordinal) ? $"mutableListOf({number})" : $"listOf({number})"),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, new(@"^\s*return\s+(?<empty>\[\s*\])\s*$"), (_, number, _) => $"[{number}]"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, new(@"^\s*\w+\s*=\s*(?<empty>\[\s*integer\s*::\s*\])\s*$", RegexOptions.IgnoreCase), (_, number, _) => $"[{number}]", IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, new(@"^\s*\|\s*None\s*->\s*(?<empty>\[\s*\])\s*$"), (_, number, _) => $"[ {number} ]", Arms: true),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, new(@"^\s*\|\s*None\s*->\s*(?<empty>\[\s*\])\s*$"), (_, number, _) => $"[ {number} ]", Arms: true),

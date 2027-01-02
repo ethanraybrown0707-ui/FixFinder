@@ -1,0 +1,3 @@
+line 2: Fatal error: Can't remove last element from an empty collection
+  explained as: The program took an item from a list with nothing in it.
+  no change

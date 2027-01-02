@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:6:1: error: expected '}' at end of brace statement
+
+
+
+^
+
+main.swift:1:14: note: to match this opening '{'
+
+func greet() {
+
+             ^
+

@@ -1,0 +1,3 @@
+line 1: cannot find type 'Stack' in scope
+  explained as: This is written where a type goes, and nothing in the program or in Swift is a type of that name.
+  no change

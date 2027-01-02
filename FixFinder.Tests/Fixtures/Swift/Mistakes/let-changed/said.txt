@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:11: error: left side of mutating operator isn't mutable: 'total' is a 'let' constant
+
+    total += mark
+
+    ~~~~~ ^
+
+main.swift:1:1: note: change 'let' to 'var' to make it mutable
+
+let total = 0
+
+^~~
+
+var
+

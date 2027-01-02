@@ -1,0 +1,21 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:12: error: unnamed parameters must be written with the empty name '_'
+
+func greet(name) {
+
+           ^
+
+           _: 
+
+main.swift:1:12: error: cannot find type 'name' in scope
+
+func greet(name) {
+
+           ^~~~
+
+main.swift:2:11: error: cannot find 'name' in scope
+
+    print(name)
+
+          ^~~~
+

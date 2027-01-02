@@ -103,22 +103,22 @@ public class KotlinFrontendTests : IDisposable
         Assert.Contains(Parts<Opaque>(length), part => part.What == KotlinForms.SaidToBeThere);
     }
 
-    /// <summary>A range that leaves its end out, and one that holds it, whose last place is one past the end: a check of Kotlin's lines says so, or the analyses do.</summary>
+    /// <summary>A range that leaves its end out, and one that holds it, whose last place is one past the end: a check of Kotlin's lines says so, or the analyses do, or both, which a report joins into one.</summary>
     [Theory]
-    [InlineData("for (i in 0 until marks.size) println(marks[i])", 0)]
-    [InlineData("for (i in 0..<marks.size) println(marks[i])", 0)]
-    [InlineData("for (i in marks.indices) println(marks[i])", 0)]
-    [InlineData("for (i in 0..marks.lastIndex) println(marks[i])", 0)]
-    [InlineData("for (i in 0..marks.size) println(marks[i])", 1)]
-    [InlineData("for (i in marks.size downTo 0) println(marks[i])", 1)]
-    public async Task OnlyARangeThatReachesTheSizeReadsPastTheEnd(string loop, int found)
+    [InlineData("for (i in 0 until marks.size) println(marks[i])", false)]
+    [InlineData("for (i in 0..<marks.size) println(marks[i])", false)]
+    [InlineData("for (i in marks.indices) println(marks[i])", false)]
+    [InlineData("for (i in 0..marks.lastIndex) println(marks[i])", false)]
+    [InlineData("for (i in 0..marks.size) println(marks[i])", true)]
+    [InlineData("for (i in marks.size downTo 0) println(marks[i])", true)]
+    public async Task OnlyARangeThatReachesTheSizeReadsPastTheEnd(string loop, bool readsPastTheEnd)
     {
         var program = await ReadAsync(("marks.kt", $"fun show(marks: IntArray) {{\n    {loop}\n}}\n\nfun main() = show(intArrayOf(40, 55))\n"));
         Assert.Empty(program.Problems);
 
-        var followed = AbstractChecks.Run(program, new SourceText()).Count(finding => finding.CheckId == "analysis-index-out-of-range");
-        var read = LogicPatterns.Scan(SourceFile.Read(Path.Combine(_temp.Path, "marks.kt"))!).Count(finding => finding.PatternId == "logic-kotlin-range-to-size");
-        Assert.Equal(found, followed + read);
+        var followed = AbstractChecks.Run(program, new SourceText()).Any(finding => finding.CheckId == "analysis-index-out-of-range");
+        var read = LogicPatterns.Scan(SourceFile.Read(Path.Combine(_temp.Path, "marks.kt"))!).Any(finding => finding.PatternId == "logic-kotlin-range-to-size");
+        Assert.Equal(readsPastTheEnd, followed || read);
     }
 
     /// <summary>A loop over a range that holds nothing is said to start past its end, in the numbers as they are written.</summary>

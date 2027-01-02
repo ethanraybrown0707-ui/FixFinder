@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:1: error: 'case' label in a 'switch' must have at least one executable statement
+
+case 6:
+
+^~~~~~~
+
+        break
+

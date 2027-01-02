@@ -493,7 +493,7 @@ internal sealed class FixVerifier(PreciseFixInputs inputs)
 
     /// <summary>Whether a copy of a program in this file's language is built before it runs.</summary>
     private static bool Builds(string file) =>
-        CompiledLanguages.Handles(Path.GetExtension(file)) || Path.GetExtension(file).ToLowerInvariant() is ".java" or ".cs" or ".go" or ".rs" or ".scala" or ".kt" or ".ml" or ".dart" or ".f90";
+        CompiledLanguages.Handles(Path.GetExtension(file)) || Path.GetExtension(file).ToLowerInvariant() is ".java" or ".cs" or ".go" or ".rs" or ".scala" or ".kt" or ".swift" or ".ml" or ".dart" or ".f90";
 
     private static string Names(IReadOnlyList<ChangedFile> files) =>
         files.Count == 1 ? Path.GetFileName(files[0].Source.Path) : string.Join(", ", files.Select(file => Path.GetFileName(file.Source.Path)));

@@ -542,6 +542,8 @@ internal static class LogicGuides
         .. ScalaPatternGuides.All,
         .. KotlinPatternGuides.All,
         .. EveryLanguagePatternGuides.Kotlin,
+        .. SwiftPatternGuides.All,
+        .. EveryLanguagePatternGuides.Swift,
         .. OCamlPatternGuides.All,
         .. GoPatternGuides.All,
         .. RustPatternGuides.All,

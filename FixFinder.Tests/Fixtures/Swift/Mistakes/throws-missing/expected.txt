@@ -1,0 +1,5 @@
+line 2: error is not handled because the enclosing function is not declared 'throws'
+  explained as: An error thrown here has nowhere to go: no catch is round it, and the function does not say that it throws.
+  swift-says-it-throws-once changes lines 2 to 3 to:
+    | func check(_ n: Int) throws { if n > 1 { throw E.bad } }
+    | try check(1)

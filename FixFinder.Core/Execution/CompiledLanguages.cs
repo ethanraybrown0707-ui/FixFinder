@@ -20,7 +20,7 @@ public sealed record BuildAndRun(TargetSpec Compile, TargetSpec Run, string Expl
     };
 }
 
-/// <summary>Builds C, C++, Java, Kotlin, Scala, OCaml, Rust, Fortran and Erlang source before running it.</summary>
+/// <summary>Builds C, C++, Java, Kotlin, Swift, Scala, OCaml, Rust, Fortran and Erlang source before running it.</summary>
 public static partial class CompiledLanguages
 {
     public static string BuildRoot { get; } = Path.Combine(Engine.DataFolder.Root, "build");
@@ -30,7 +30,7 @@ public static partial class CompiledLanguages
 
     public static bool Handles(string extension) => extension.ToLowerInvariant() switch
     {
-        ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".kt" or ".scala" or ".sc" or ".ml" or ".rs" => true,
+        ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".kt" or ".swift" or ".scala" or ".sc" or ".ml" or ".rs" => true,
         ".f90" or ".f95" or ".f03" or ".f08" => true,
         ".erl" => true,
         _ => false,
@@ -47,6 +47,7 @@ public static partial class CompiledLanguages
             ".cpp" or ".cc" or ".cxx" or ".c++" => Native(source, output, timeout, cpp: true),
             ".java" => Java(source, output, timeout),
             ".kt" => KotlinBuild.Prepare(source, output, timeout),
+            ".swift" => SwiftBuild.Prepare(source, output, timeout),
             ".scala" or ".sc" => Scala(source, output, timeout),
             ".ml" => OCamlBuild.Prepare(source, output, timeout),
             ".rs" => RustBuild.Prepare(source, output, timeout),

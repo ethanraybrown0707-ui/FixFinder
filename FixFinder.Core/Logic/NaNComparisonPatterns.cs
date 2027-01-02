@@ -29,6 +29,7 @@ public static partial class NaNComparisonPatterns
         new("logic-php-nan-comparison", CodePattern.Files(".php"), Syntax.CLike, @"\$\w+(?:\[[^\]]*\])?", "===|==", "!==|!=|<>", "NAN", "is_nan({0})", "!is_nan({0})"),
         new("logic-scala-nan-comparison", CodePattern.Files(".scala", ".sc"), Syntax.Scala, Name, "==", "!=", @"(?:Double|Float)\.NaN", "{0}.isNaN", "!{0}.isNaN"),
         new("logic-kotlin-nan-comparison", CodePattern.Files(".kt"), Syntax.Kotlin, Name, "==", "!=", @"(?:Double|Float)\.NaN", "{0}.isNaN()", "!{0}.isNaN()"),
+        new("logic-swift-nan-comparison", CodePattern.Files(".swift"), Syntax.Swift, Name, "==", "!=", @"(?:Double|Float)?\.nan", "{0}.isNaN", "!{0}.isNaN"),
         // F#'s = also gives a value its name - let value = nan - so only a comparison inside a condition or brackets is one.
         new("logic-fsharp-nan-comparison", CodePattern.Files(".fsx"), Syntax.FSharp, Name, "=", "<>", "nan", "System.Double.IsNaN {0}",
             "not (System.Double.IsNaN {0})", Before: @"(?<=(?:\b(?:if|elif|while|when)\s+|&&\s*|\|\|\s*|\(\s*))"),

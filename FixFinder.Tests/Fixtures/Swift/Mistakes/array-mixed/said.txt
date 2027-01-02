@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:14: error: heterogeneous collection literal could only be inferred to '[Any]'; add explicit type annotation if this is intentional
+
+let things = [1, "two", 3.0]
+
+             ^~~~~~~~~~~~~~~
+
+                             as [Any]
+

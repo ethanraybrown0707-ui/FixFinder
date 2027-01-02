@@ -75,6 +75,9 @@ public static partial class BuiltNeverReadPatterns
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, KotlinDeclared(),
             @"^\s*{N}\s*(?:\+=(?<added>.*)|\.\s*(?:add|addAll|addFirst|addLast|put|putAll|push|append|appendLine|insert)\s*\((?<added>.*)\)|\[(?<added>[^\]]*)\]\s*=(?!=)(?<added>.*))\s*;?\s*$",
             @"(?<![\w$]){V}\s*:\s*(?<type>[^,()]+?)\s*[,)]", LastLineGivesBack: true),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, SwiftDeclared(),
+            @"^\s*{N}\s*(?:\+=(?<added>.*)|\.\s*(?:append|insert|updateValue)\s*\((?<added>.*)\)|\[(?<added>[^\]]*)\]\s*=(?!=)(?<added>.*))\s*$",
+            @"(?<![\w$]){V}\s*:\s*(?<type>[^,()]+?)\s*[,)]"),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, FSharpDeclared(),
             @"^\s*{N}\s*(?:\.\s*(?:Add|AddRange|Insert|Append|AppendLine|Push|Enqueue)\s*\((?<added>.*)\)(?:\s*\|>\s*ignore)?|\.\[(?<added>[^\]]*)\]\s*<-(?<added>.*))\s*$",
             @"\(\s*{V}\s*:\s*(?<type>[^)]+?)\s*\)", LastLineGivesBack: true),
@@ -123,8 +126,8 @@ public static partial class BuiltNeverReadPatterns
             if (dialect.Language == "python" && PythonScopes.FunctionAround(masked, declared) is null &&
                 !PythonScopes.HeadersAround(masked, declared).Any(around => Regex.IsMatch(masked[around], @"^if\s+__name__\s*=="))) continue;
 
-            // A Kotlin property is public unless it says private: what a class, an object or a file holds can be read by another file.
-            if (dialect.Language == "kotlin" && !Regex.IsMatch(masked[declared], @"^\s*private\b") && !IsInAFunction(masked, declared)) continue;
+            // A Kotlin or Swift property is there for other files unless it says private: what a class, a struct or a file holds can be read by one.
+            if (dialect.Language is "kotlin" or "swift" && !Regex.IsMatch(masked[declared], @"^\s*private\b") && !IsInAFunction(masked, declared)) continue;
 
             // Outside any function, another part of the file can read it too.
             IReadOnlyList<string> namedOnNoOtherLine = dialect.Language == "python" && !PythonBlocks.IsTheFunctionsOwn(masked, declared, name) ? [name] : [];
@@ -379,6 +382,10 @@ public static partial class BuiltNeverReadPatterns
     /// <summary>val result = mutableListOf&lt;Int&gt;(), val seen = HashSet&lt;Int&gt;(), val text = StringBuilder().</summary>
     [GeneratedRegex(@"^\s+val\s+(?<name>(?>\w+))\s*(?::\s*[^=]+)?=\s*(?<made>mutableListOf|mutableMapOf|mutableSetOf|arrayListOf|hashMapOf|hashSetOf|linkedMapOf|linkedSetOf|ArrayList|HashMap|HashSet|LinkedHashMap|LinkedHashSet|LinkedList|ArrayDeque|TreeMap|TreeSet|StringBuilder)\s*(?:<[^=()]*>)?\s*\(\s*\)\s*$")]
     private static partial Regex KotlinDeclared();
+
+    /// <summary>var result: [Int] = [], var seen = Set&lt;Int&gt;(), var ages = [String: Int]().</summary>
+    [GeneratedRegex(@"^\s+var\s+(?<name>(?>\w+))\s*(?::\s*(?<made>\[[^=]+\]|Set\s*<[^=]+>|String)\s*=\s*(?:\[\s*:?\s*\]|""\s*"")|=\s*(?<made>\[[^=\]]+\]|Set\s*<[^=()]*>|Array\s*<[^=()]*>|Dictionary\s*<[^=()]*>)\s*\(\s*\))\s*$")]
+    private static partial Regex SwiftDeclared();
 
     /// <summary>let result = ResizeArray&lt;int&gt;(), let seen = HashSet&lt;int&gt;(), let text = StringBuilder().</summary>
     [GeneratedRegex(@"^\s+let\s+(?<name>(?>\w+))\s*=\s*(?:new\s+)?(?<made>(?:System\.Collections\.Generic\.)?(?:List|HashSet|Dictionary|Queue|Stack)|ResizeArray|(?:System\.Text\.)?StringBuilder)\s*(?:<[^>]*>)?\s*\(\s*\)\s*$")]

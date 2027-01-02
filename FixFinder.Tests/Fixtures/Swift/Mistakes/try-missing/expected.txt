@@ -1,0 +1,4 @@
+line 6: call can throw but is not marked with 'try'
+  explained as: This function can throw an error, and Swift wants every call of it to say so.
+  swift-compiler-suggestion changes line 6 to:
+    | let left = try take(30)

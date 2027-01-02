@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:7: error: cannot use mutating member on immutable value: 'marks' is a 'let' constant
+
+marks.append(90)
+
+~~~~~ ^
+
+main.swift:1:1: note: change 'let' to 'var' to make it mutable
+
+let marks = [60, 72]
+
+^~~
+
+var
+

@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:21: error: '(Int, Int, Int)' is not convertible to '(Int, Int)', tuples have a different number of elements
+
+let p: (Int, Int) = (1, 2, 3)
+
+                    ^
+

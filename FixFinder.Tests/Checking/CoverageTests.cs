@@ -113,7 +113,7 @@ public class CoverageTests(ITestOutputHelper output) : IDisposable
         var report = await CheckAsync("grades.rb", "total = 0\nputs total\n", codeOnly: true);
         if (report.Coverage.IsEmpty) return;
 
-        Assert.Contains("Following every value through the code: Axiom follows them in Python, Java, C, C++, C#, JavaScript, Go, Kotlin, Rust, PHP, PowerShell, Bash and TypeScript, not Ruby.",
+        Assert.Contains("Following every value through the code: Axiom follows them in Python, Java, C, C++, C#, JavaScript, Go, Kotlin, Swift, Rust, PHP, PowerShell, Bash and TypeScript, not Ruby.",
                         report.Coverage.NotLookedFor);
         Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith("The ", StringComparison.Ordinal) && said.Contains(" logic checks for Ruby read grades.rb: ", StringComparison.Ordinal));
     }
@@ -130,7 +130,7 @@ public class CoverageTests(ITestOutputHelper output) : IDisposable
 
         var checks = LogicPatterns.All.Count(check => check.Extensions.Contains(".jsx") || check.Extensions.Contains(".js"));
         Assert.Contains(report.Coverage.LookedFor, said => said.StartsWith($"The {checks} logic checks for JSX read App.js: ", StringComparison.Ordinal));
-        Assert.Contains("Following every value through the code: Axiom follows them in Python, Java, C, C++, C#, JavaScript, Go, Kotlin, Rust, PHP, PowerShell, Bash and TypeScript, not JSX, which App.js has written in it.",
+        Assert.Contains("Following every value through the code: Axiom follows them in Python, Java, C, C++, C#, JavaScript, Go, Kotlin, Swift, Rust, PHP, PowerShell, Bash and TypeScript, not JSX, which App.js has written in it.",
                         report.Coverage.NotLookedFor);
     }
 

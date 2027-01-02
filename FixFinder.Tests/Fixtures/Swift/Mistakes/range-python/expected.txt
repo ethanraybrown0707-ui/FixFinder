@@ -1,0 +1,4 @@
+line 1: cannot find 'range' in scope
+  explained as: Python counts with range.
+  swift-range-call changes line 1 to:
+    | for i in 0..<3 {

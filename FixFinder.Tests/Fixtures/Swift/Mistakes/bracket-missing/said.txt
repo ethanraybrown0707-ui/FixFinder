@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:18: error: expected ',' separator
+
+print(marks.count
+
+                 ^
+
+                 ,
+

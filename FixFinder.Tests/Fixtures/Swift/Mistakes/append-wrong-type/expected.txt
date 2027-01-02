@@ -1,0 +1,4 @@
+line 2: cannot convert value of type 'Int' to expected argument type 'String'
+  explained as: The value is of one type and what it is given to takes another.
+  swift-other-type changes line 2 to:
+    | names.append(String(42))

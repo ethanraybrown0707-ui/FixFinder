@@ -1,0 +1,4 @@
+line 1: value of type 'String' has no member 'toUpperCase'
+  explained as: What is written after the dot is not something this kind of value has.
+  swift-other-languages-part changes line 1 to:
+    | print("ada".uppercased())

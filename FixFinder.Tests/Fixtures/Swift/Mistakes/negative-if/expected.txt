@@ -1,0 +1,4 @@
+line 2: cannot find operator '=>' in scope
+  explained as: This sign is not one of Swift's.
+  swift-at-least changes line 2 to:
+    | if a >= 3 { print("x") }

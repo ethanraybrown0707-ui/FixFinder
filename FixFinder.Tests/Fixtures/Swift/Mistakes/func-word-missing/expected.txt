@@ -1,0 +1,4 @@
+line 1: cannot find 'greet' in scope
+  explained as: Nothing of this name can be seen from this line.
+  swift-func-left-out changes line 1 to:
+    | func greet(name: String) {

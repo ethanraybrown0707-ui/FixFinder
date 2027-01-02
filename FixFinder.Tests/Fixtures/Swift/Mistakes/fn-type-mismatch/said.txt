@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:32: error: cannot convert return expression of type 'Int' to return type 'String'
+
+func name() -> String { return 5 }
+
+                               ^
+

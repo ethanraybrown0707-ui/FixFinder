@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:5: error: unlabeled 'break' is only allowed inside a loop or switch, a labeled break is required to exit an if or do
+
+    break
+
+    ^
+

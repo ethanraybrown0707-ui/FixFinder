@@ -1,0 +1,25 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:5:7: error: variable 'total' used before being initialized
+
+print(total)
+
+      ^
+
+main.swift:1:5: note: variable defined here
+
+var total: Int
+
+    ^
+
+main.swift:3:11: error: variable 'total' passed by reference before being initialized
+
+    total += mark
+
+          ^
+
+main.swift:1:5: note: variable defined here
+
+var total: Int
+
+    ^
+

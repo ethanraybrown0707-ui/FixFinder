@@ -52,6 +52,7 @@ public static partial class SubListSumPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, null, ["if ({sum} < 0) {sum} = 0;"], Semicolons: true),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "{sum} = math.max(0, {sum} + {item})", [], Semicolons: false),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "{sum} = maxOf(0, {sum} + {item})", [], Semicolons: false),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, "{sum} = max(0, {sum} + {item})", [], Semicolons: false),
 
         // Fortran's max wants both of one type - gfortran refused max(0, total + 2.0) for a real total - so the sum is started
         // again by a test, whatever its type.

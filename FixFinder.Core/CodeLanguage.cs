@@ -32,6 +32,9 @@ public sealed record CodeLanguage(
     /// <summary>Kotlin: its compiler's errors and warnings, and its crashes, which are Java's stack traces with frames in .kt files.</summary>
     public static CodeLanguage Kotlin { get; } = new("Kotlin", [".kt"], ["kotlin"], ["kotlin-"]);
 
+    /// <summary>Swift: its compiler's errors and warnings, with the changes it suggests, and what Swift prints when a program stops itself.</summary>
+    public static CodeLanguage Swift { get; } = new("Swift", [".swift"], ["swift"], ["swift-"]);
+
     /// <summary>OCaml: its compiler's errors and warnings, and the exceptions that stop its programs.</summary>
     public static CodeLanguage OCaml { get; } = new("OCaml", [".ml"], ["ocaml"], ["ocaml-"]);
 
@@ -107,7 +110,7 @@ public sealed record CodeLanguage(
     /// </summary>
     public static CodeLanguage Vue { get; } = new("Vue", [".vue"], ["node"], ["js-", "ts-", "vue-"]);
 
-    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, Kotlin, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Bash, Sql, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
+    public static IReadOnlyList<CodeLanguage> All { get; } = [Any, Python, Java, C, Cpp, CSharp, JavaScript, Go, Scala, Kotlin, Swift, OCaml, Rust, Ruby, Php, Lua, Perl, Dart, Fortran, PowerShell, Bash, Sql, Elixir, Erlang, FSharp, TypeScript, Html, Css, Scss, Jsx, Vue];
 
     /// <summary>
     /// Whether a program in this language is only read - as a web page or a stylesheet is - and never built, compiled or run: a

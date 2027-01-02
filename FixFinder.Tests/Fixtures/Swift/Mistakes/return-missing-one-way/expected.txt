@@ -1,0 +1,3 @@
+line 7: missing return in global function expected to return 'String'
+  explained as: The function says it gives a value back, and there is a way through it that reaches the end without doing so.
+  no change

@@ -66,6 +66,9 @@ public static partial class EmptyQueuePatterns
         // poll gives null on an empty queue, which a loop can stop on, so only the ways that fail are here.
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"^(?<indent>\s*)while\s*\(\s*true\s*\)\s*(?<open>\{?)\s*$"),
             [@"(?<q>NAME)\s*\.\s*(?:removeFirst|removeLast|remove|pop)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*removeAt\s*\(\s*0\s*\)"], "{indent}while ({Q}.isNotEmpty()) {open}", ReturnsFalse: "return false"),
+        // popLast gives nil on an empty list, which a loop can stop on, so only the ways that fail are here.
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, new(@"^(?<indent>\s*)while\s+true\s*(?<open>\{)\s*$"),
+            [@"(?<q>NAME)\s*\.\s*(?:removeFirst|removeLast)\s*\(\s*\)", @"(?<q>NAME)\s*\.\s*remove\s*\(\s*(?:at:)?\s*0\s*\)"], "{indent}while !{Q}.isEmpty {open}", ReturnsFalse: "return false"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, new(@"^(?<indent>\s*)do\s*(?:while\s*\(\s*\.true\.\s*\))?\s*$", RegexOptions.IgnoreCase),
             [@"(?<q>NAME)\s*\(\s*(?<h>NAME)\s*\)"], "", AskingInArray: "{indent}do while ({H} <= {T})", IgnoreCase: true),
     ];

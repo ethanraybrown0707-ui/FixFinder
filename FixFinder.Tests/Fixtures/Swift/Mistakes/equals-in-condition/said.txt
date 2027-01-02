@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:10: error: use of '=' in a boolean context, did you mean '=='?
+
+if count = 3 {
+
+   ~~~~~ ^ ~
+
+         ==
+

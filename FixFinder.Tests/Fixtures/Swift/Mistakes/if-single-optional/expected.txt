@@ -1,0 +1,4 @@
+line 3: optional type 'String?' cannot be used as a boolean; test for '!= nil' instead
+  explained as: A test needs something that is true or false.
+  swift-optional-test changes line 3 to:
+    | if name != nil { print("there") }

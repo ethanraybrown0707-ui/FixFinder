@@ -1,0 +1,3 @@
+line 1: deinitializer cannot be declared in struct 'A' that conforms to 'Copyable'
+  explained as: Before a program runs, Swift reads the whole of it to understand it - like reading a recipe through before cooking.
+  no change

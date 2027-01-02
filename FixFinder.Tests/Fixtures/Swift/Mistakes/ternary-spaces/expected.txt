@@ -1,0 +1,4 @@
+line 2: consecutive statements on a line must be separated by ';'
+  explained as: Swift came to the end of one thing and found another on the same line.
+  swift-sign-spaces changes line 2 to:
+    | let said = count > 2 ? "many" : "few"

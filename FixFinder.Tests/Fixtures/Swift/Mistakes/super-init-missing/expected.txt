@@ -1,0 +1,5 @@
+line 8: property 'self.breed' not initialized at super.init call
+  explained as: A class gives its own values first and then calls super.init, which sets up the rest.
+  swift-super-init-last changes lines 8 to 9 to:
+    |         self.breed = breed
+    |         super.init(name: name)

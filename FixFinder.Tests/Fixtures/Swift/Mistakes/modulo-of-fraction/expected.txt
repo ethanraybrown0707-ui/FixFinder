@@ -1,0 +1,4 @@
+line 1: '%' is unavailable: For floating point numbers use truncatingRemainder instead
+  explained as: % gives what is left over when one whole number is divided by another.
+  swift-remainder-of-fraction changes line 1 to:
+    | let left = 7.5.truncatingRemainder(dividingBy: 2)

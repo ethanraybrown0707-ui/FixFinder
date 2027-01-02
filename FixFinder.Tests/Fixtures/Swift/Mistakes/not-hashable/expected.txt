@@ -1,0 +1,4 @@
+line 2: type 'Point' does not conform to protocol 'Hashable'
+  explained as: Values of a type can be compared with ==, kept in a Set or put in order only when the type says so.
+  swift-own-type-compared changes line 1 to:
+    | struct Point: Hashable { let x: Int; let y: Int }

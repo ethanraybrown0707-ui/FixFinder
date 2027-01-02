@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:35: error: error is not handled because the enclosing function is not declared 'throws'
+
+func check(_ n: Int) { if n > 1 { throw E.bad } }
+
+                                  ^
+

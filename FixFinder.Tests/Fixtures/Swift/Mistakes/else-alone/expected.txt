@@ -1,0 +1,4 @@
+line 5: expected '{' or 'if' after 'else'
+  explained as: What an if, an else or a loop does goes between { and }, even when it is one line.
+  swift-else-braces changes line 5 to:
+    | else { print("few") }

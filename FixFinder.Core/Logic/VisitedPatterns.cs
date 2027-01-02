@@ -177,6 +177,13 @@ public static partial class VisitedPatterns
             new(Kind.Flags, @"(?:BooleanArray\s*\([^()]*\)|(?:Array|MutableList)\s*\([^()]*\)\s*\{\s*false\s*\})",
                 new(@"(?<not>!\s*)?(?<![\w.])(?<set>[A-Za-z_]\w*)" + Index), @"\b{s}\s*(?:\[[^\]]*\]\s*)+=(?!=)", "{s}[{item}] = true", Typed: @":\s*BooleanArray\b"),
         ]),
+        new("logic-swift-visited-never-added", CodePattern.Files(".swift"), Syntax.Swift, Blocks.Braces,
+        [
+            new(Kind.Set, @"(?:Set\s*(?:<[^()]*>)?\s*\(\s*\)|\[\s*\])",
+                new(@"(?<not>!\s*)?\b(?<set>[A-Za-z_]\w*)\.contains\(\s*(?<item>[^()]+?)\s*\)"), @"\b{s}\.(?:insert|append|formUnion)\(|\b{s}\s*\+=", "{s}.insert({item})", Typed: @":\s*(?:inout\s+)?Set\s*<"),
+            new(Kind.Flags, @"(?:Array|\[Bool\])\s*\(\s*(?:repeating:)?\s*false\b[^()]*\)",
+                new(@"(?<not>!\s*)?(?<![\w.])(?<set>[A-Za-z_]\w*)" + Index), @"\b{s}\s*(?:\[[^\]]*\]\s*)+=(?!=)", "{s}[{item}] = true", Typed: @":\s*(?:inout\s+)?\[Bool\]"),
+        ]),
         new("logic-scala-visited-never-added", CodePattern.Files(".scala", ".sc"), Syntax.Scala, Blocks.Braces,
         [
             new(Kind.Set, @"(?:(?:scala\.collection\.)?mutable\.)?(?:Hash|Linked)?Set(?:\[[^\]]*\])?\s*(?:\(\s*\)|\.empty(?:\[[^\]]*\])?)",

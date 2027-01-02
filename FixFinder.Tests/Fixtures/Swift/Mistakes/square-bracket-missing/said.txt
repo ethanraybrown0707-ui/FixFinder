@@ -1,0 +1,21 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:20: error: expected ',' separator
+
+let marks = [60, 72
+
+                   ^
+
+                   ,
+
+main.swift:1:1: error: circular reference
+
+let marks = [60, 72
+
+^
+
+main.swift:1:5: note: through reference here
+
+let marks = [60, 72
+
+    ^
+

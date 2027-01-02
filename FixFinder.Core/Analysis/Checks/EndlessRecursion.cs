@@ -200,6 +200,7 @@ internal static class EndlessRecursion
         SourceLanguage.Python => "Python stops it with RecursionError: maximum recursion depth exceeded",
         SourceLanguage.Java => "Java stops it with a StackOverflowError",
         SourceLanguage.Kotlin => "the program stops with a StackOverflowError",
+        SourceLanguage.Swift => "the program stops with \"Program crashed: Stack overflow\"",
         SourceLanguage.CSharp => ".NET ends the whole program with Stack overflow.",
         SourceLanguage.JavaScript => "Node.js stops it with RangeError: Maximum call stack size exceeded",
         SourceLanguage.Go => "Go stops it with fatal error: stack overflow",

@@ -49,6 +49,7 @@ public class CodeLanguageTests : IDisposable
     [InlineData("PowerShell", "powershell-", "fortran-")]
     [InlineData("Bash", "bash-", "powershell-")]
     [InlineData("Kotlin", "kotlin-", "scala-")]
+    [InlineData("Swift", "swift-", "kotlin-")]
     [InlineData("Elixir", "elixir-", "powershell-")]
     [InlineData("Erlang", "erlang-", "elixir-")]
     [InlineData("F#", "fsharp-", "erlang-")]

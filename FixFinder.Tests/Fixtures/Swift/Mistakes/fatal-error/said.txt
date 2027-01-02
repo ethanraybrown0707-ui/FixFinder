@@ -1,0 +1,16 @@
+program/main.swift:4: Fatal error: no such day: 9
+
+*** Exception c000001d: Backtracing from 0x7ffb7e91c20e... done ***
+
+*** Program crashed: Illegal instruction at 0x00007ffb7e91c20e ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+0      0x00007ffb7e91c20e <unknown> in swiftCore.dll
+1 [ra] 0x00007ff76381150f name(of:) + 430 in program.exe at {folder}\main.swift:4:14
+2 [ra] 0x00007ff7638112ce main + 29 in program.exe at {folder}\main.swift:7:7
+3 [ra] 0x00007ff76381182f <unknown> in program.exe
+4 [ra] 0x00007ffc8c9edda7 <unknown> in KERNEL32.DLL
+5 [ra] 0x00007ffc8d999c6c <unknown> in ntdll.dll

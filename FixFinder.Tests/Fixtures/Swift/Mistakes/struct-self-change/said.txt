@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:22: error: cannot assign to property: 'self' is immutable
+
+    func up() { self.n = self.n + 1 } }
+
+                ~~~~ ^
+
+main.swift:2:5: note: mark method 'mutating' to make 'self' mutable
+
+    func up() { self.n = self.n + 1 } }
+
+    ^
+
+    mutating 
+

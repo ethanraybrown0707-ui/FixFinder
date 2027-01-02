@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:4: error: argument type 'String' expected to be an instance of a class or class-constrained type
+
+if a === "x" { print("x") }
+
+   ^
+
+main.swift:2:10: error: argument type 'String' expected to be an instance of a class or class-constrained type
+
+if a === "x" { print("x") }
+
+         ^
+

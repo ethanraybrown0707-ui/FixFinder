@@ -1,0 +1,4 @@
+line 3: cannot convert value of type 'Character' to expected argument type 'String'
+  explained as: The value is of one type and what it is given to takes another.
+  swift-other-type changes line 3 to:
+    | let both = word + String(letter)

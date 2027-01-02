@@ -1,0 +1,4 @@
+line 3: referencing operator function '==' on 'Equatable' requires that 'Point' conform to 'Equatable'
+  explained as: Values of a type can be compared with ==, kept in a Set or put in order only when the type says so.
+  swift-own-type-compared changes line 1 to:
+    | struct Point: Equatable { let x: Int; let y: Int }

@@ -73,8 +73,8 @@ public sealed class Nesting
 
         // A Go variable whose address was taken can be changed through that pointer by any code at all - a goroutine included.
         // C and C++ follow what can change such a variable more closely: see HandedAddresses.
-        // Kotlin's reader says there which variables code kept for later changes.
-        if (_program.Language is SourceLanguage.Go or SourceLanguage.Rust or SourceLanguage.Kotlin) shared.UnionWith(function.AddressTaken);
+        // Kotlin's and Swift's readers say there which variables code kept for later changes.
+        if (_program.Language is SourceLanguage.Go or SourceLanguage.Rust or SourceLanguage.Kotlin or SourceLanguage.Swift) shared.UnionWith(function.AddressTaken);
         if (_program.Language is SourceLanguage.Python or SourceLanguage.JavaScript or SourceLanguage.CSharp) shared.UnionWith(ChangedThroughAMethodKept(function));
         shared.IntersectWith(IrWalk.LocalNames(function));
         return shared;

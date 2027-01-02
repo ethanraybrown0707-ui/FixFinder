@@ -1,0 +1,3 @@
+line 3: unlabeled 'break' is only allowed inside a loop or switch, a labeled break is required to exit an if or do
+  explained as: break leaves a loop or a switch, and there is none round this line.
+  no change

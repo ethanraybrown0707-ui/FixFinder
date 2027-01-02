@@ -1,0 +1,3 @@
+line 2: cannot find 'total' in scope
+  explained as: Nothing of this name can be seen from this line.
+  no change

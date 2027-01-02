@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:12: error: type 'Point' does not conform to protocol 'Hashable'
+
+var seen = Set<Point>()
+
+           ^
+

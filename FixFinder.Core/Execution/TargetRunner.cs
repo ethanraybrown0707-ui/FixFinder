@@ -208,6 +208,16 @@ public sealed class TargetRunner
             CulpritFrameSelector.Select(parsed, SourceRoots);
         }
 
+        // The changes swiftc suggests are whole only in the file it saves what it says in.
+        if (parsed is { LanguageId: "swift" }) parsed = SwiftSavedDiagnostics.Placed([parsed], spec)[0];
+
+        // Swift names no line for a cast that failed or an error nothing caught: the program's code does, where only one line could be it.
+        if (parsed is { LanguageId: "swift" } && SwiftCrashPlace.Located(parsed, spec) is var placed && !ReferenceEquals(placed, parsed))
+        {
+            parsed = placed;
+            CulpritFrameSelector.Select(parsed, SourceRoots);
+        }
+
         if (parsed is not null)
             Log?.Invoke($"Detected: {parsed.LanguageId} · {parsed.Summary} · confidence {parsed.Confidence}");
 

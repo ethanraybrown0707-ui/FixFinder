@@ -1,0 +1,4 @@
+line 1: cannot find 'null' in scope
+  explained as: Other languages have a word of their own for no value at all.
+  swift-other-languages-word changes line 1 to:
+    | let name: String? = nil

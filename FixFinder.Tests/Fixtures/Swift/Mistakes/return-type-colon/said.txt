@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:27: error: expected '->' after function parameter tuple
+
+func double(_ number: Int): Int {
+
+                          ^
+
+                           ->
+

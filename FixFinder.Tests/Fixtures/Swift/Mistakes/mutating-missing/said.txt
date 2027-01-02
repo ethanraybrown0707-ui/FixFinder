@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:4:15: error: left side of mutating operator isn't mutable: 'self' is immutable
+
+        count += 1
+
+        ~~~~~ ^
+
+main.swift:3:5: note: mark method 'mutating' to make 'self' mutable
+
+    func add() {
+
+    ^
+
+    mutating 
+

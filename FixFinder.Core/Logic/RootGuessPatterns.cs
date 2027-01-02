@@ -43,6 +43,7 @@ public static partial class RootGuessPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, Times),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, Times),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, Times),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, Times),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08"), Syntax.Fortran, Times, IgnoreCase: true),
         new("elixir", CodePattern.Files(".ex", ".exs"), Syntax.Python, Times),
         new("erlang", CodePattern.Files(".erl"), Syntax.Erlang, Times),

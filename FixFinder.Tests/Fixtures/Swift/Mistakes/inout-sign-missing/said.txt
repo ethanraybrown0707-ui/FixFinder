@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:5:8: error: passing value of type 'Int' to an inout parameter requires explicit '&'
+
+addOne(count)
+
+       ^
+
+       &
+

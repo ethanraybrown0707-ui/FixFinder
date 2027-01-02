@@ -43,6 +43,7 @@ public static partial class EmptyChoicePatterns
         // The else after the empty list on the same line, or on the next.
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"\bif\s*\([^()]*\)\s*(?<empty>List\(\s*\)|Nil)(?:\s+else\b|\s*$)"), empty => empty == "Nil" ? "List(Nil)" : "List(List())"),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"\breturn\s+(?<empty>(?:emptyList|listOf)\s*(?:<[^()]*>)?\s*\(\s*\))\s*;?\s*$"), _ => "listOf(emptyList())"),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, new(@"\breturn\s+(?<empty>\[\s*\])\s*\}?\s*$"), _ => "[[]]"),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, new(@"\bif\s+[^\n]+?\s+then\s+(?<empty>\[\s*\])(?:\s+else\b|\s*$)"), _ => "[ [] ]"),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, new(@"\bif\s+[^\n]+?\s+then\s+(?<empty>\[\s*\])(?:\s+else\b|\s*$)"), _ => "[ [] ]"),
         new("elixir", CodePattern.Files(".ex", ".exs"), Syntax.Python, new(@"^\s*defp?\s+[a-z_]\w*[?!]?\s*\([^()]*\b0\s*\)\s*,\s*do:\s*(?<empty>\[\s*\])\s*$"), _ => "[[]]"),
@@ -75,9 +76,10 @@ public static partial class EmptyChoicePatterns
             if (FunctionAt(masked, line) is not { } function) continue;
             if (!GoesThroughItsOwnResults(masked, line, function.Name, options)) continue;
 
-            // Another base case giving a choice - return [[n]] when the target is found - makes this empty one right.
+            // Another base case giving a choice - return [[n]] when the target is found - makes this empty one right. What a Swift heading
+            // says is given back, -> [[Int]], is a type and no choice.
             if (Enumerable.Range(function.Heading, Math.Min(masked.Count, line + 20) - function.Heading)
-                .Any(at => at != line && GivesAChoice().IsMatch(masked[at]))) continue;
+                .Any(at => at != line && !(at == function.Heading && dialect.Language == "swift") && GivesAChoice().IsMatch(masked[at]))) continue;
 
             var empty = given.Groups["empty"];
             var written = source.Lines[line];

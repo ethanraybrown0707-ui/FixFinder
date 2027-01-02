@@ -1,0 +1,4 @@
+line 2: 'nil' is incompatible with return type 'Int'
+  explained as: nil means there is no value, and this type always has one.
+  swift-may-give-nil changes line 1 to:
+    | func find(_ n: Int) -> Int? {

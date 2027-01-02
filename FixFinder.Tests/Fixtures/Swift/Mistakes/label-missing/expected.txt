@@ -1,0 +1,4 @@
+line 4: missing argument labels 'width:height:' in call
+  explained as: In a call Swift writes each parameter's name before its value, in the order the function has them.
+  swift-compiler-suggestion changes line 4 to:
+    | print(area(width: 3, height: 4))

@@ -1911,6 +1911,12 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                    "Choose the file of the program that has one. The code in this file was still read for mistakes.";
         }
 
+        if (error.LanguageId == "swift" && error.Message == SwiftCompileParser.NoStart)
+        {
+            return $"{Path.GetFileName(chosen)} and the files it uses start nowhere, so there is nothing in them to run: a Swift program of several files starts in main.swift, " +
+                   "or at a type marked @main. The code in this file was still read for mistakes.";
+        }
+
         if (error.LanguageId == "scala" && error.Message == "No main class found")
         {
             return $"{Path.GetFileName(chosen)} has no main, so there is nothing in it to run: a Scala program starts at def main(args: Array[String]): Unit " +
@@ -3513,6 +3519,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         ".php" => SourceLanguage.Php,
         ".sh" or ".bash" => SourceLanguage.Bash,
         ".kt" => SourceLanguage.Kotlin,
+        ".swift" => SourceLanguage.Swift,
         _ => null,
     };
 
@@ -3551,6 +3558,8 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
         if (AllReadAs(SourceLanguage.Bash)) return BashFrontend.ReadAsync(files, cancellationToken);
 
         if (AllReadAs(SourceLanguage.Kotlin)) return KotlinFrontend.ReadAsync(files, cancellationToken);
+
+        if (AllReadAs(SourceLanguage.Swift)) return SwiftFrontend.ReadAsync(files, cancellationToken);
 
         return null;
     }

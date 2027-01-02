@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:4: error: initializer for conditional binding must have Optional type, not 'Int'
+
+if let m = n { print(m) }
+
+   ^       ~
+

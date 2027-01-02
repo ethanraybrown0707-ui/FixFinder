@@ -1,0 +1,4 @@
+line 1: cannot convert value of type 'Double' to specified type 'Int'
+  explained as: The value is of one type and what it is given to takes another.
+  swift-compiler-suggestion changes line 1 to:
+    | let share: Int = Int(7.5)

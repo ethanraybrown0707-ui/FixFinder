@@ -22,6 +22,7 @@ public static partial class OddTestPatterns
         Odd("logic-rust-odd-test-negative", CodePattern.Files(".rs"), Syntax.CLike, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-scala-odd-test-negative", CodePattern.Files(".scala", ".sc"), Syntax.Scala, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-kotlin-odd-test-negative", CodePattern.Files(".kt"), Syntax.Kotlin, CLikeRemainder(), CLikeChange, "%"),
+        Odd("logic-swift-odd-test-negative", CodePattern.Files(".swift"), Syntax.Swift, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-php-odd-test-negative", CodePattern.Files(".php"), Syntax.CLike, CLikeRemainder(), CLikeChange, "%"),
         Odd("logic-fortran-odd-test-negative", CodePattern.Files(".f90", ".f95", ".f03", ".f08"), Syntax.Fortran, FortranRemainder(), FortranChange, "mod"),
         Odd("logic-erlang-odd-test-negative", CodePattern.Files(".erl"), Syntax.Erlang, ErlangRemainder(), ErlangChange, "rem"),
@@ -77,14 +78,13 @@ public static partial class OddTestPatterns
     private static partial Regex NeverNegativeValue();
 
     /// <summary>
-    /// Whether <paramref name="name"/> cannot be negative here: declared unsigned - unsigned, size_t, uint, ulong, usize, u32 -
-    /// or a loop counter that starts at 0 or more and counts up: for (int i = 0; ...; i++), for i := 0, for i in 0..n, for
+    /// Whether <paramref name="name"/> cannot be negative here: declared unsigned - unsigned, size_t, uint, ulong, usize, u32,
+    /// UInt - or a copy of a name that is, or a loop counter that starts at 0 or more and counts up: for (int i = 0; ...; i++), for i := 0, for i in 0..n, for
     /// i in 1 to n, do i = 1, n, foreach ($i in 1..10), lists:seq(1, N), the position a Go range gives, or the one JavaScript's map and forEach do.
     /// </summary>
     private static bool NeverNegative(string name, IReadOnlyList<string> masked)
     {
         var word = Regex.Escape(name.TrimStart('$'));
-        var unsigned = new Regex($@"\b(?:unsigned(?:\s+(?:int|long|short|char))?|size_t|uint\d*_t|uint|ulong|ushort|usize|u8|u16|u32|u64|u128)\b[\s*]*(?:[A-Za-z_]\w*\s*(?:=[^,;]*)?,\s*)*{word}\b|\b{word}\s*:\s*(?:usize|u8|u16|u32|u64|u128)\b|\bvar\s+{word}\s+uint");
         var countsUp = new Regex(
             $@"\bfor\s*\(\s*(?:\w+\s+)?\$?{word}\s*=\s*\d+\s*;[^;]*;\s*(?:\$?{word}\s*\+\+|\+\+\s*\$?{word}|\$?{word}\s*\+=\s*\d+)" +
             $@"|\bfor\s+{word}\s*:=\s*\d+\s*;[^;]*;\s*{word}\s*(?:\+\+|\+=\s*\d+)" +
@@ -99,7 +99,18 @@ public static partial class OddTestPatterns
         var placeGiven = new Regex(
             $@"\.\s*(?:map|flatMap|forEach|filter|some|every|find|findIndex|findLast|findLastIndex)\s*\(\s*(?:async\s+)?(?:function\s*\w*\s*)?\([^()]*?,\s*{word}\s*[,):]" +
             $@"|\(\s*_\w*\s*,\s*{word}\s*\)\s*=>");
-        return masked.Any(line => unsigned.IsMatch(line) || countsUp.IsMatch(line) || placeGiven.IsMatch(line));
+        if (IsTypedUnsigned(word, masked) || masked.Any(line => countsUp.IsMatch(line) || placeGiven.IsMatch(line))) return true;
+
+        // let left = number: a name made as a copy of an unsigned number has its type, and stays as it is whatever is taken from it.
+        var copyOf = new Regex($@"\b(?:let|var|val|const|auto)\s+(?:mut\s+)?{word}\s*=\s*(?<of>[A-Za-z_]\w*)\s*;?\s*$|^\s*{word}\s*:=\s*(?<of>[A-Za-z_]\w*)\s*$");
+        return masked.Select(line => copyOf.Match(line)).FirstOrDefault(made => made.Success) is { } copy && IsTypedUnsigned(copy.Groups["of"].Value, masked);
+    }
+
+    /// <summary>Whether a line gives the name an unsigned type: unsigned n, n: u32, n: UInt, var n uint.</summary>
+    private static bool IsTypedUnsigned(string word, IReadOnlyList<string> masked)
+    {
+        var unsigned = new Regex($@"\b(?:unsigned(?:\s+(?:int|long|short|char))?|size_t|uint\d*_t|uint|ulong|ushort|usize|u8|u16|u32|u64|u128)\b[\s*]*(?:[A-Za-z_]\w*\s*(?:=[^,;]*)?,\s*)*{word}\b|\b{word}\s*:\s*(?:usize|u8|u16|u32|u64|u128|UInt(?:8|16|32|64|128)?|UByte|UShort|ULong)\b(?!\?)|\bvar\s+{word}\s+uint");
+        return masked.Any(unsigned.IsMatch);
     }
 
     private static IEnumerable<LogicFinding> OddTest(string id, SourceFile source, IReadOnlyList<string> masked, Regex remainder, Func<string, string> change, string operation)

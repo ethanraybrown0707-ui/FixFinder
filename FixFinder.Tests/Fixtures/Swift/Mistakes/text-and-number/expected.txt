@@ -1,0 +1,4 @@
+line 2: binary operator '+' cannot be applied to operands of type 'String' and 'Int'
+  explained as: + joins two texts or adds two numbers.
+  swift-number-and-text changes line 2 to:
+    | let said = "Age: " + String(age)

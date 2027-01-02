@@ -1,0 +1,19 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:4:8: error: type 'Square' does not conform to protocol 'Shape'
+
+struct Square: Shape {
+
+       ^
+
+main.swift:4:8: note: add stubs for conformance
+
+struct Square: Shape {
+
+       ^
+
+main.swift:2:10: note: protocol requires function 'area()' with type '() -> Double'
+
+    func area() -> Double
+
+         ^
+

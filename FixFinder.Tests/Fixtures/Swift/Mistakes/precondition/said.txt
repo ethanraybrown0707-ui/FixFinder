@@ -1,0 +1,16 @@
+program/main.swift:2: Precondition failed: no root of a negative number
+
+*** Exception c000001d: Backtracing from 0x7ffb7e91c20e... done ***
+
+*** Program crashed: Illegal instruction at 0x00007ffb7e91c20e ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+0      0x00007ffb7e91c20e <unknown> in swiftCore.dll
+1 [ra] 0x00007ff7cd401400 squareRoot(of:) + 159 in program.exe at {folder}\main.swift:2:5
+2 [ra] 0x00007ff7cd4012d1 main + 32 in program.exe at {folder}\main.swift:5:7
+3 [ra] 0x00007ff7cd4016cf <unknown> in program.exe
+4 [ra] 0x00007ffc8c9edda7 <unknown> in KERNEL32.DLL
+5 [ra] 0x00007ffc8d999c6c <unknown> in ntdll.dll

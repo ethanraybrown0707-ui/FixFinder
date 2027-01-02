@@ -1,0 +1,3 @@
+line 5: 'balance' is inaccessible due to 'private' protection level
+  explained as: This part of the type is marked private, so only the type's own code can use it.
+  no change

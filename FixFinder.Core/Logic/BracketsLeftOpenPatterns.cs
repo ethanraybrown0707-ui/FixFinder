@@ -42,6 +42,7 @@ public static partial class BracketsLeftOpenPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, "{count} == 0"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "{count} == 0"),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "{count} == 0"),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, "{count} == 0"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, "{count} == 0", IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, "{count} = 0", Clauses: true),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, "{count} = 0", Clauses: true),

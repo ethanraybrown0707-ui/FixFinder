@@ -32,7 +32,7 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue Evaluate(Expr expression, Path path)
     {
         Record(expression.Span);
-        if ((IsPowerShell ? PowerShellValue(expression, path) : IsPhp ? PhpValue(expression, path) : IsRust ? RustValue(expression, path) : IsBash ? BashValue(expression, path) : IsKotlin ? KotlinValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
+        if ((IsPowerShell ? PowerShellValue(expression, path) : IsPhp ? PhpValue(expression, path) : IsRust ? RustValue(expression, path) : IsBash ? BashValue(expression, path) : IsKotlin ? KotlinValue(expression, path) : IsSwift ? SwiftValue(expression, path) : null) is { } byItsOwnRules) return byItsOwnRules;
 
         return expression switch
         {
@@ -235,7 +235,7 @@ public sealed partial class SymbolicExecutor
     };
 
     /// <summary>Whether the program writes what the IR calls page.kind its own way: page->kind, Kind::Small, d.kind of a receiver d.</summary>
-    private bool IsNamedAsWritten => _language is SourceLanguage.PowerShell or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.Go;
+    private bool IsNamedAsWritten => _language is SourceLanguage.PowerShell or SourceLanguage.C or SourceLanguage.Cpp or SourceLanguage.Go or SourceLanguage.Swift;
 
     /// <summary>A variable as a witness says it - by the name the program gives it, not the IR's own - in backquotes.</summary>
     private string Named(string variable) => variable switch
@@ -260,8 +260,8 @@ public sealed partial class SymbolicExecutor
     private SymbolicValue FromType(IrType type, string describes, SymbolOrigin origin, Path path, string? variable = null)
     {
         if (IsPhp) return PhpFromType(type, describes, origin, path, variable);
-        if (IsKotlin && type.Nullable) return SymUnknown.Value;
-        if (OwnTypes.Contains(type.Name)) return IsKotlin && type.SaidToBeThere ? new SymOther(type.Name) : SymUnknown.Value;
+        if ((IsKotlin || IsSwift) && type.Nullable) return SymUnknown.Value;
+        if (OwnTypes.Contains(type.Name)) return (IsKotlin || IsSwift) && type.SaidToBeThere ? new SymOther(type.Name) : SymUnknown.Value;
         if (IsPowerShell && type.Name is "Queue" or "Stack" or "LinkedList") return new SymSequence(CollectionKind.Set, Length(describes, SymbolOrigin.Length, path, variable));
 
         var lengthOrigin = origin == SymbolOrigin.Input ? SymbolOrigin.TextLength : SymbolOrigin.Length;
@@ -293,6 +293,7 @@ public sealed partial class SymbolicExecutor
             case "list" or "List" or "ArrayList" or "LinkedList" or "array" or "tuple" or "IList" or "ICollection" or "Collection" or "Deque"
                 or "ArrayDeque" or "Stack" or "Queue" or "Vector" or "IReadOnlyList" or "IReadOnlyCollection" or PowerShellForms.WalkedType:
             case "MutableList" or "Array" or "IntArray" or "LongArray" or "ShortArray" or "ByteArray" or "DoubleArray" or "FloatArray" or "BooleanArray" or "CharArray" when IsKotlin:
+            case "Array" or "ContiguousArray" or "ArraySlice" when IsSwift:
                 return new SymSequence(type.Name == "tuple" ? CollectionKind.Tuple : CollectionKind.List, Length(describes, lengthOrigin, path, variable));
 
             case "set" or "Set" or "HashSet" or "TreeSet" or "ISet" or "SortedSet":
@@ -307,7 +308,7 @@ public sealed partial class SymbolicExecutor
                 return SymNull.Value;
 
             default:
-                return IsKotlin && type.SaidToBeThere ? new SymOther(type.Name) : SymUnknown.Value;
+                return (IsKotlin || IsSwift) && type.SaidToBeThere ? new SymOther(type.Name) : SymUnknown.Value;
         }
     }
 
@@ -572,14 +573,14 @@ public sealed partial class SymbolicExecutor
             var nothing = (Literal)(IsNullLiteral(comparison.Right) ? comparison.Right : comparison.Left);
             var equal = op is BinaryOperator.Equal or BinaryOperator.Is;
             var name = VariableOf(tested);
-            if (IsKotlin && name is not null && _declared.TryGetValue(name, out var declared) && declared.SaidToBeThere) return equal ? Condition.False : Condition.True;
+            if ((IsKotlin || IsSwift) && name is not null && _declared.TryGetValue(name, out var declared) && declared.SaidToBeThere) return equal ? Condition.False : Condition.True;
 
             if (other is SymUnknown && !(name is not null && _volatile.Contains(name)))
             {
                 var parameter = InputName(name, path);
 
-                // Kotlin's compiler lets no null into a parameter whose type leaves no room for it.
-                if (IsKotlin && parameter is not null && IsSaidToBeThere(parameter)) return equal ? Condition.False : Condition.True;
+                // Kotlin's and Swift's compilers let no null into a parameter whose type leaves no room for it.
+                if ((IsKotlin || IsSwift) && parameter is not null && IsSaidToBeThere(parameter)) return equal ? Condition.False : Condition.True;
 
                 if (Choose(comparison, IsNothing(tested, nothing, comparison.Strict, path) ?? Condition.Either, path))
                 {
@@ -983,7 +984,7 @@ public sealed partial class SymbolicExecutor
             var receiver = Receiver(member, path, checking: !Failures.NothingCanRunMethods(_language));
             var arguments = call.Arguments.Select(a => Evaluate(a.Value, path)).ToList();
 
-            if ((IsKotlin ? KotlinMethod(member, receiver, arguments, call, path) : MethodValue(member, receiver, arguments, call, path)) is { } known) return known;
+            if ((IsKotlin ? KotlinMethod(member, receiver, arguments, call, path) : IsSwift ? SwiftMethod(member, receiver, arguments, call, path) : MethodValue(member, receiver, arguments, call, path)) is { } known) return known;
 
             AfterUnknownCall(call, arguments, path);
             if (call.ReadsIn == ReadIn.Nothing) return PickedAtRandom(member.MemberName, arguments, call, path) ?? SymUnknown.Value;
@@ -1034,8 +1035,8 @@ public sealed partial class SymbolicExecutor
     /// <summary>A value used as an object: a path where it is null fails here, and every other path shows it reached this safely.</summary>
     private void Dereferenced(SourceSpan span, Path path, Expr target, SymbolicValue value)
     {
-        // Kotlin's compiler lets a plain dot stand only where the value is there, or before a function that takes null too.
-        if (!IsKotlin) GoneThrough(span, path, target, value);
+        // Kotlin's compiler lets a plain dot stand only where the value is there, or before a function that takes null too, and Swift's only where it is.
+        if (!IsKotlin && !IsSwift) GoneThrough(span, path, target, value);
     }
 
     private void GoneThrough(SourceSpan span, Path path, Expr target, SymbolicValue value)

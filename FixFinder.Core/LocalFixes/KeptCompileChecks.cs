@@ -80,7 +80,7 @@ public static class KeptCompileChecks
     /// alone, in a folder of its own, with the toolchain - Python, JavaScript, TypeScript, Ruby, PHP, Lua, Dart,
     /// PowerShell and Bash - and for Java, whose source root, other source roots and libraries are in the key. Not for C# or F#,
     /// whose compiler is the .NET SDK dotnet chooses, which changes when one is installed without dotnet itself changing;
-    /// C and C++, Go, Rust, Scala, Kotlin, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders
+    /// C and C++, Go, Rust, Scala, Kotlin, Swift, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders
     /// the key does not list in full; Perl, whose check loads installed modules; or Elixir, which runs on an Erlang installed
     /// elsewhere. Those are remembered only while Axiom is open, as before.
     /// </summary>

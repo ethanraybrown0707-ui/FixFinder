@@ -39,6 +39,7 @@ public static partial class AnyInsteadOfAllPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, new(@"\.\s*(?<word>any)(?=\s*\()"), "every"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(@"\.\s*(?<word>exists)(?=\s*[({])"), "forall"),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, new(@"\.\s*(?<word>any)(?=\s*[({])"), "all"),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, new(@"\.\s*(?<word>contains)(?=\s*(?:\{|\(\s*(?:where\s*:|\{)))"), "allSatisfy"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, new(@"(?<![\w%])(?<word>any)(?=\s*\()", RegexOptions.IgnoreCase), "all", IgnoreCase: true),
         new("fsharp", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, new(@"\b(?:List|Seq|Array)\.(?<word>exists)\b"), "forall"),
         new("ocaml", CodePattern.Files(".ml"), Syntax.OCaml, new(@"\b(?:List|Array|Seq)\.(?<word>exists)\b"), "for_all"),
@@ -56,7 +57,7 @@ public static partial class AnyInsteadOfAllPatterns
     /// A number an item does not divide: n % p &gt; 0, n % p != 0, n mod p &lt;&gt; 0, N rem P =/= 0, $n % $_ != 0 - the number in
     /// the group named number.
     /// </summary>
-    [GeneratedRegex(@"(?<![\w$@.])(?<number>\$?[A-Za-z_]\w*)\s*(?:%|\bmod\b|\brem\b)\s*\$?[A-Za-z_]\w*\s*(?:>\s*0|!==?\s*0|<>\s*0|=/=\s*0|/=\s*0|\.ne\.\s*0|\.gt\.\s*0)(?![\w.])", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"(?<![\w$@.])(?<number>\$?[A-Za-z_]\w*)\s*(?:%|\bmod\b|\brem\b)\s*(?:\$0|\$?[A-Za-z_]\w*)\s*(?:>\s*0|!==?\s*0|<>\s*0|=/=\s*0|/=\s*0|\.ne\.\s*0|\.gt\.\s*0)(?![\w.])", RegexOptions.IgnoreCase)]
     private static partial Regex Remainder();
 
     /// <summary>The same as a call: rem(n, p) != 0, mod(n, primes(1:found)) /= 0.</summary>
@@ -89,6 +90,8 @@ public static partial class AnyInsteadOfAllPatterns
                 var text = source.Lines[line];
                 var all = ownFunction ? "all" : AllAsWritten(dialect, word.Value, source.Lines, text[..word.Index]);
                 var changed = text[..word.Index] + all + text[(word.Index + word.Length)..];
+                // Swift's contains(where:) names the test it is given, and allSatisfy( ) does not.
+                if (dialect.Language == "swift") changed = Regex.Replace(changed, @"\ballSatisfy\s*\(\s*where\s*:\s*", "allSatisfy(");
                 var told = $"Line {line + 1} keeps `{number}` in `{list}` when one item of `{list}` does not divide it - `{word.Value}` asks that - but " +
                            "a number is prime when none of the primes below it divides it: every one must leave a remainder. With nothing in " +
                            $"`{list}` yet, `{word.Value}` is false, so the first prime is never kept and `{list}` stays empty; started with a prime, " +

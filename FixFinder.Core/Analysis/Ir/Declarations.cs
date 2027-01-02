@@ -1,6 +1,6 @@
 namespace FixFinder.Core.Analysis.Ir;
 
-public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust, Php, Bash, Kotlin }
+public enum SourceLanguage { Python, Java, CSharp, C, Cpp, JavaScript, Go, PowerShell, Rust, Php, Bash, Kotlin, Swift }
 
 public static class SourceLanguages
 {
@@ -86,6 +86,9 @@ public sealed record IrFunction(
 
     /// <summary>Whether a decorator wraps it - one that can change what calling it means, like @property.</summary>
     public bool IsDecorated { get; init; }
+
+    /// <summary>Whether it is written one way for one computer and another way for another, as #if os(Linux) has it, and only the way for this one is read.</summary>
+    public bool DiffersByComputer { get; init; }
 
     /// <summary>Whether no class made from this one can put another in its place, as Kotlin has it unless the class and the function are both marked open.</summary>
     public bool CannotBeReplaced { get; init; }

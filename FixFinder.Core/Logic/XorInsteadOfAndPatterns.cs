@@ -52,6 +52,7 @@ public static partial class XorInsteadOfAndPatterns
         new("perl", CodePattern.Files(".pl", ".pm"), Syntax.Perl, Caret(false), "&"),
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, Caret(false), "&"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, Caret(false), "&"),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, Caret(false), "&"),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin,
             [new(@"(?<![\w.])(?<number>[A-Za-z_]\w*)\s*=\s*\(?\s*[A-Za-z_]\w*\s+(?<xor>xor)\s+\(\s*(?<again>[A-Za-z_]\w*)\s*-\s*1\s*\)\s*\)?\s*$")], "and"),
         new("powershell", CodePattern.Files(".ps1"), Syntax.Python,

@@ -1,0 +1,4 @@
+line 5: static member 'pi' cannot be used on instance of type 'Maths'
+  explained as: A static part belongs to the type itself, and not to each object made from it.
+  swift-compiler-suggestion changes line 5 to:
+    | print(Maths.pi)

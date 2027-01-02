@@ -1,0 +1,4 @@
+line 4: extraneous '}' at top level
+  explained as: There is a } here with no { left for it to close.
+  swift-compiler-suggestion changes lines 4 to 5 to:
+    | greet()

@@ -1,0 +1,3 @@
+line 2: Assertion failed: somebody has to share it
+  explained as: An assert says what should be true at this line, and here it was not.
+  no change

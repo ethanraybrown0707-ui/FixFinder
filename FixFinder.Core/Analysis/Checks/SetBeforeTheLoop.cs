@@ -29,7 +29,7 @@ internal static partial class SetBeforeTheLoop
     [GeneratedRegex(@"^(async\s+for|for|foreach|while|do)\b")]
     private static partial Regex LoopKeyword();
 
-    /// <summary>A Kotlin line the next one goes on with: one ending in a sign or an opening bracket, or an if, a loop or an else whose { is still to come.</summary>
+    /// <summary>A Kotlin or Swift line the next one goes on with: one ending in a sign or an opening bracket, or an if, a loop or an else whose { is still to come.</summary>
     [GeneratedRegex(@"(?:[-+*/%=<>&|,(\[?:.]|\belse)$|^(?:\}\s*)?(?:else\s+)?(?:if|for|while)\b.*\)$")]
     private static partial Regex GoesOn();
 
@@ -38,6 +38,7 @@ internal static partial class SetBeforeTheLoop
     {
         [SourceLanguage.Java] = new(StringComparer.Ordinal) { "String", "Integer", "Long", "Short", "Byte", "Character", "Boolean" },
         [SourceLanguage.Kotlin] = new(StringComparer.Ordinal) { "String", "int", "long", "short", "sbyte", "char", "boolean" },
+        [SourceLanguage.Swift] = new(StringComparer.Ordinal) { "String", "long", "int", "short", "sbyte", "ulong", "uint", "ushort", "byte", "boolean", SwiftForms.Letter },
         [SourceLanguage.CSharp] = new(StringComparer.Ordinal) { "string", "int", "long", "short", "byte", "sbyte", "uint", "ulong", "ushort", "char", "bool" },
     };
 
@@ -130,11 +131,11 @@ internal static partial class SetBeforeTheLoop
         };
     }
 
-    /// <summary>A membership test a set can answer the same way: Python's and Kotlin's in, Java's contains, C#'s Contains, JavaScript's includes.</summary>
+    /// <summary>A membership test a set can answer the same way: Python's and Kotlin's in, Java's and Swift's contains, C#'s Contains, JavaScript's includes.</summary>
     private static bool Rewritable(PerformanceChecks.Search search, SourceLanguage language) => (language, search.Method) switch
     {
         (SourceLanguage.Python or SourceLanguage.Kotlin, null) => true,
-        (SourceLanguage.Java, "contains") => true,
+        (SourceLanguage.Java or SourceLanguage.Swift, "contains") => true,
         (SourceLanguage.CSharp, "Contains") => true,
         (SourceLanguage.JavaScript, "includes") => true,
         _ => false,
@@ -160,6 +161,10 @@ internal static partial class SetBeforeTheLoop
                 return ($"val {setName} = {collection}.toSet()", "Set",
                     "The items are texts, whole numbers, characters or truth values, which a Set compares just as the list did.");
 
+            case SourceLanguage.Swift:
+                return ($"let {setName} = Set({collection})", "Set",
+                    "The items are texts, whole numbers, characters or truth values, which a Set compares just as the array did.");
+
             case SourceLanguage.CSharp:
                 var generic = lines.Any(l => l.Trim() == "using System.Collections.Generic;") ? "HashSet" : "System.Collections.Generic.HashSet";
                 return ($"var {setName} = new {generic}<{elements}>({collection});", "HashSet",
@@ -181,7 +186,7 @@ internal static partial class SetBeforeTheLoop
     {
         switch (language)
         {
-            case SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp:
+            case SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.Swift:
                 return what.Elements is { } elements && AgreeingTypes[language].Contains(elements);
 
             case SourceLanguage.Python:
@@ -429,7 +434,7 @@ internal static partial class SetBeforeTheLoop
             if (before.Length == 0 || before.StartsWith("//", StringComparison.Ordinal) || before.StartsWith('*') || before.StartsWith("/*", StringComparison.Ordinal))
                 continue;
 
-            return before.EndsWith('{') || before.EndsWith('}') || before.EndsWith(';') || language == SourceLanguage.Kotlin && !GoesOn().IsMatch(before);
+            return before.EndsWith('{') || before.EndsWith('}') || before.EndsWith(';') || language is SourceLanguage.Kotlin or SourceLanguage.Swift && !GoesOn().IsMatch(before);
         }
 
         return true;

@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:19: error: unexpected non-void return value in void function
+
+    return number * 2
+
+                  ^
+
+main.swift:2:19: note: did you mean to add a return type?
+
+    return number * 2
+
+                  ^
+

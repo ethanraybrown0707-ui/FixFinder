@@ -1,0 +1,4 @@
+line 1: cannot find type 'string' in scope
+  explained as: Swift's types all start with a capital letter: Int, Double, String, Bool, Character.
+  swift-other-languages-type changes line 1 to:
+    | let name: String = "Ada"

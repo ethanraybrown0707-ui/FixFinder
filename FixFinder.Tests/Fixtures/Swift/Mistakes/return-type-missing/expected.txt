@@ -1,0 +1,4 @@
+line 2: unexpected non-void return value in void function
+  explained as: The function gives a value back and its heading does not say so.
+  swift-gives-back changes line 1 to:
+    | func double(_ number: Int) -> Int {

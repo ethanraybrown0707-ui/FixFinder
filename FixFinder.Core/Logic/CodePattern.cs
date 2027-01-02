@@ -57,14 +57,16 @@ internal static class LogicLines
     public static IReadOnlyList<string> Masked(IReadOnlyList<string> lines, Syntax syntax, Backticks backticks)
     {
         if (lines is SourceFile.ReadLines read)
-            return MaskedRead.GetOrCreateValue(read).GetOrAdd((syntax, backticks), way => CodeText.MaskAll(read, way.Item1, way.Item2));
+            return MaskedRead.GetOrCreateValue(read).GetOrAdd((syntax, backticks), way => WithoutLabels(CodeText.MaskAll(read, way.Item1, way.Item2), way.Item1));
 
         if (_maskedLast is { } last && ReferenceEquals(last.Lines, lines) && last.Syntax == syntax && last.Backticks == backticks) return last.Masked;
 
-        var masked = CodeText.MaskAll(lines, syntax, backticks);
+        var masked = WithoutLabels(CodeText.MaskAll(lines, syntax, backticks), syntax);
         _maskedLast = (lines, syntax, backticks, masked);
         return masked;
     }
+
+    private static IReadOnlyList<string> WithoutLabels(IReadOnlyList<string> masked, Syntax syntax) => syntax == Syntax.Swift ? SwiftLabels.Blanked(masked) : masked;
 
     /// <summary>What text between backticks is in the file: a template string in JavaScript and TypeScript, a raw string in Go.</summary>
     public static Backticks BackticksIn(SourceFile source) => Path.GetExtension(source.Path).ToLowerInvariant() switch

@@ -1,0 +1,33 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:4: error: consecutive statements on a line must be separated by ';'
+
+def greet(name: String) {
+
+   ^
+
+   ;
+
+main.swift:1:1: error: cannot find 'def' in scope
+
+def greet(name: String) {
+
+^~~
+
+main.swift:1:5: error: cannot find 'greet' in scope
+
+def greet(name: String) {
+
+    ^~~~~
+
+main.swift:2:11: error: cannot find 'name' in scope
+
+    print(name)
+
+          ^~~~
+
+main.swift:4:1: error: cannot find 'greet' in scope
+
+greet(name: "Ada")
+
+^~~~~
+

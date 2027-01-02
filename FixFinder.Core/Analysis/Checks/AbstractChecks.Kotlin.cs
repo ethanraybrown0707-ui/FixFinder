@@ -21,6 +21,9 @@ public static partial class AbstractChecks
         }
 
         /// <summary>name?.length asks whether name is there because the compiler wants it asked, often where the code around it has shown it is.</summary>
-        private bool IsAskedForTheCompiler(Expr condition) => (IsKotlin || evaluator.Language == SourceLanguage.CSharp) && condition is Binary { AskedInPassing: true };
+        private bool IsAskedForTheCompiler(Expr condition) => (IsKotlin || IsSwift || evaluator.Language == SourceLanguage.CSharp) && condition is Binary { AskedInPassing: true };
+
+        /// <summary>Whether a test that is always true is one the program does not build without: if let name = found, where found is known to be there.</summary>
+        private static bool IsNeededAnyway(Expr condition, bool isAlwaysTrue) => isAlwaysTrue && condition is Binary { IsNeededToUseIt: true };
     }
 }

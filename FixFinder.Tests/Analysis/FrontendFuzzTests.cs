@@ -11,7 +11,7 @@ namespace FixFinder.Tests;
 /// </summary>
 /// <remarks>
 /// Python, Java, C# and Go are read by their own compilers' parsers, which have met every kind of broken program there
-/// is. JavaScript, C, C++, Rust, PHP, Bash and Kotlin are read by parsers written here, and those have only met the programs somebody thought to
+/// is. JavaScript, C, C++, Rust, PHP, Bash, Kotlin and Swift are read by parsers written here, and those have only met the programs somebody thought to
 /// try - one of them has already hung on a class member it did not expect. Students hand in code that is half written,
 /// mid-edit or pasted wrong, so these have to survive anything.
 /// <para>
@@ -245,6 +245,28 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
         """,
     ];
 
+    private static readonly string[] Swift =
+    [
+        """"
+        import Foundation
+        indirect enum Tree<Item> { case leaf; case node(Tree, value: Item, Tree) }
+        struct Student: Equatable { let name: String; var marks: [Int] = []; var best: Int { marks.max() ?? 0 } }
+        extension Array where Element == Int { mutating func drop(first count: Int = 1) { removeFirst(Swift.min(count, self.count)) } }
+        func best(of marks: [String: Int], atLeast least: Int = 50) throws -> (String, Int)? {
+            guard !marks.isEmpty, let top = marks.max(by: { $0.value < $1.value }) else { return nil }
+            defer { print("done") }
+            return top.value >= least ? (top.key, top.value) : nil
+        }
+        outer: for (place, name) in ["Ada", "Alan"].enumerated() where name.count > 2 { for i in stride(from: 10, to: 0, by: -3) { if i < place { continue outer } else { break } } }
+        var text = """
+            line \(ages["Ada"]! + 1) of "these" \(ages.isEmpty ? "none" : "\(ages.count)")
+            """
+        switch (1, 2) { case (0, _): break; case (1...5, let high) where high > 3: print(high); default: fallthrough }
+        do { _ = try best(of: [:]) } catch BankError.tooLittle(let short) { print(short) } catch { print(error) }
+        print([3, 1].map { [weak self] (n: Int) -> Int in n << 1 &+ 2 }, #"raw \#(1)"#, Student(name: "a")?.best as? Int ?? 0)
+        """",
+    ];
+
     private static readonly string[] Kotlin =
     [
         """"
@@ -446,6 +468,12 @@ public class FrontendFuzzTests(ITestOutputHelper output) : IDisposable
     public async Task ThePhpReaderSurvivesAnythingItIsGiven()
     {
         Report(await AttackAsync(Php, ".php", files => PhpFrontend.ReadAsync(files), seed: 1995));
+    }
+
+    [Fact]
+    public async Task TheSwiftReaderSurvivesAnythingItIsGiven()
+    {
+        Report(await AttackAsync(Swift, ".swift", files => SwiftFrontend.ReadAsync(files), seed: 2014));
     }
 
     [Fact]

@@ -1,0 +1,33 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:15: error: expected ',' separator
+
+foreach (mark in marks) { print(mark) }
+
+              ^
+
+             ,
+
+main.swift:2:15: error: expected expression in list of expressions
+
+foreach (mark in marks) { print(mark) }
+
+              ^
+
+main.swift:2:1: error: cannot find 'foreach' in scope
+
+foreach (mark in marks) { print(mark) }
+
+^~~~~~~
+
+main.swift:2:10: error: cannot find 'mark' in scope
+
+foreach (mark in marks) { print(mark) }
+
+         ^~~~
+
+main.swift:2:33: error: cannot find 'mark' in scope
+
+foreach (mark in marks) { print(mark) }
+
+                                ^~~~
+

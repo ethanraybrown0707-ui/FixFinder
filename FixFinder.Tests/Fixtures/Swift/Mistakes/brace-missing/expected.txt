@@ -1,0 +1,4 @@
+line 6: expected '}' at end of brace statement
+  explained as: A { was opened and the file ended before its } came.
+  swift-unclosed-block changes what comes before line 4, adding:
+    |     }

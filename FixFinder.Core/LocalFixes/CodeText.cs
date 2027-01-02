@@ -59,6 +59,9 @@ public enum Syntax
 
     /// <summary>Kotlin's: C's comments, which hold others, text that puts in values, "$total of ${marks.size}", and """ over several lines.</summary>
     Kotlin,
+
+    /// <summary>Swift's: C's comments, which hold others, text that puts in values, "\(total) of \(marks.count)", """ over several lines, and #"..."#.</summary>
+    Swift,
 }
 
 /// <summary>What the text between two backticks is in a language written as C is.</summary>
@@ -115,6 +118,7 @@ public static partial class CodeText
     {
         if (syntax == Syntax.Bash) return BashText.Mask(line, ref open);
         if (syntax == Syntax.Kotlin) return KotlinText.Mask(line, ref open);
+        if (syntax == Syntax.Swift) return SwiftText.Mask(line, ref open);
 
         var chars = line.ToCharArray();
         var i = 0;
@@ -677,6 +681,7 @@ public static partial class CodeText
     {
         if (syntax == Syntax.Bash) return BashText.CommentStart(line);
         if (syntax == Syntax.Kotlin) return KotlinText.CommentStart(line);
+        if (syntax == Syntax.Swift) return SwiftText.CommentStart(line);
 
         for (var i = 0; i < line.Length; i++)
         {

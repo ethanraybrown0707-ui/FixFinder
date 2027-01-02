@@ -137,6 +137,25 @@ jobs:
           Expand-Archive -Path $archive -DestinationPath $unpacked
           "KOTLIN_HOME=$(Join-Path $unpacked 'kotlinc')" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      # Swift's tests - each pair of programs and each guide's example built and run, a mistake's change tried in a copy, and a
+      # package of two modules built - were written against this version's own messages. swift.org's installer, signed by Apple
+      # and checked against its SHA-256 digest, puts it in the folder Axiom looks in. Without it those tests return early.
+      - name: Install Swift 6.4.4 for the tests that build Swift
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "swift-6.4.4-RELEASE-windows10.exe"
+          Invoke-WebRequest -Uri "https://download.swift.org/swift-6.4.4-release/windows10/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE-windows10.exe" -OutFile $installer
+          $digest = (Get-FileHash -Path $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($digest -ne "ead2fd8269437d2fbb993f076f05d04824a93b685f0d290d0cedf4c35a51a525") { throw "Swift's installer has SHA-256 $digest, not the one its tests were written with" }
+          $signature = Get-AuthenticodeSignature $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Apple Inc\.') { throw "Swift's installer is not signed by Apple: $($signature.Status)" }
+          $installed = Start-Process -FilePath $installer -ArgumentList '-quiet', '-norestart' -Wait -PassThru
+          if ($installed.ExitCode -notin 0, 3010) { throw "Swift's installer ended with $($installed.ExitCode)" }
+          Remove-Item $installer
+          $compiler = Get-ChildItem "$env:LOCALAPPDATA\Programs\Swift\Toolchains\*\usr\bin\swiftc.exe", "$env:ProgramFiles\Swift\Toolchains\*\usr\bin\swiftc.exe" -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $compiler) { throw "Swift's installer left no swiftc where Axiom looks" }
+          "FIXFINDER_TEST_SWIFTC=$($compiler.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       # Erlang's and Elixir's tests - what erlc, erl and elixir really say, the fixes compiled and run, and a missing value
       # followed back in a copy of the program - need Erlang/OTP and Elixir, which no runner image has. Without them, those
       # tests return early. These are the versions the tests' expected texts were measured with, installed by the Erlang
@@ -272,6 +291,13 @@ jobs:
             Write-Host ("{0,-8} {1}" -f 'kotlin', (Get-Content (Join-Path $env:KOTLIN_HOME 'build.txt')))
           } else {
             Write-Host ("{0,-8} {1}" -f 'kotlin', 'not present')
+          }
+
+          # The Swift tests build with the compiler installed for them, which Axiom finds where the installer puts it.
+          if ($env:FIXFINDER_TEST_SWIFTC -and (Test-Path $env:FIXFINDER_TEST_SWIFTC)) {
+            Write-Host ("{0,-8} {1}" -f 'swift', $env:FIXFINDER_TEST_SWIFTC)
+          } else {
+            Write-Host ("{0,-8} {1}" -f 'swift', 'not present')
           }
 
           # The tests of pytest files run with the pytest installed for them; without it they return early.

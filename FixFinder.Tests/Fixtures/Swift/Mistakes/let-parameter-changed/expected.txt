@@ -1,0 +1,4 @@
+line 2: left side of mutating operator isn't mutable: 'count' is a 'let' constant
+  explained as: let gives a name its value once, for good.
+  swift-changed-parameter changes what comes before line 2, adding:
+    |     var count = count

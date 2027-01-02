@@ -1,0 +1,4 @@
+line 1: unterminated string literal
+  explained as: A text starts with a quote and has to end with one on the same line.
+  swift-unclosed-string changes line 1 to:
+    | let name = "Ada"

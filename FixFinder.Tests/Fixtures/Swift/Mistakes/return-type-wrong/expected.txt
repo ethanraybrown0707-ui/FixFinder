@@ -1,0 +1,3 @@
+line 2: type 'Int' cannot be used as a boolean; test for '!= 0' instead
+  explained as: A test needs something that is true or false.
+  no change

@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:1: error: switch must be exhaustive
+
+switch light {
+
+^
+
+main.swift:3:1: note: add missing case: '.amber'
+
+switch light {
+
+^
+

@@ -1,0 +1,4 @@
+line 1: single-quoted string literal found, use '"'
+  explained as: Swift writes text, and a single letter too, between double quotes.
+  swift-compiler-suggestion changes line 1 to:
+    | let name = "Ada"

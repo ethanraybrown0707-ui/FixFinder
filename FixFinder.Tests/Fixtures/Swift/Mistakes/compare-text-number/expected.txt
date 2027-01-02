@@ -1,0 +1,4 @@
+line 2: binary operator '==' cannot be applied to operands of type 'String' and 'Int'
+  explained as: These two values are of different types, and Swift compares a value only with one of its own type.
+  swift-text-and-number-compared changes line 2 to:
+    | if Int(typed) == 42 {

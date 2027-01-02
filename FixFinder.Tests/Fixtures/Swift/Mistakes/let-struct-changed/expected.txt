@@ -1,0 +1,4 @@
+line 3: cannot assign to property: 'point' is a 'let' constant
+  explained as: let gives a name its value once, for good.
+  swift-compiler-suggestion changes line 2 to:
+    | var point = Point()

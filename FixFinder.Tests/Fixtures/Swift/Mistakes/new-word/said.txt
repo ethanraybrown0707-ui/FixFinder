@@ -1,0 +1,21 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:12: error: consecutive statements on a line must be separated by ';'
+
+let p = new Point()
+
+           ^
+
+           ;
+
+main.swift:2:9: error: cannot find 'new' in scope
+
+let p = new Point()
+
+        ^~~
+
+main.swift:2:13: warning: result of 'Point' initializer is unused [#NoUsage]
+
+let p = new Point()
+
+            ^    ~~
+

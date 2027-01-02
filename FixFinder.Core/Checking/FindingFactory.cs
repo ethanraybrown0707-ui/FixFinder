@@ -35,6 +35,9 @@ public static partial class FindingFactory
         if (line is null && fix?.LocalFix is { } change && string.Equals(Path.GetFullPath(change.File), Path.GetFullPath(file), StringComparison.OrdinalIgnoreCase))
             line = change.StartLine;
 
+        // What is left open at the end of a Swift file is said of the line after its last, where there is nothing to show.
+        if (line is { } said && Path.GetExtension(file).Equals(".swift", StringComparison.OrdinalIgnoreCase)) line = NoFurtherThanTheEnd(file, said);
+
         var written = line is { } numbered ? SourceFile.Read(file)?.Line(numbered) : null;
 
         // An error the program raised itself, on purpose - the line it stopped at is its own raise or throw - is explained as
@@ -55,6 +58,13 @@ public static partial class FindingFactory
             Error = error,
             Family = CrashFamily(error, file),
         };
+    }
+
+    /// <summary>A line, or the last that has anything on it where the line comes after that.</summary>
+    private static int NoFurtherThanTheEnd(string file, int line)
+    {
+        var last = SourceFile.Read(file)?.Lines.ToList().FindLastIndex(text => !string.IsNullOrWhiteSpace(text)) + 1 ?? 0;
+        return last > 0 ? Math.Min(line, last) : line;
     }
 
     [GeneratedRegex(@"^\s*(?<raises>raise|throw)\b")]
@@ -109,6 +119,17 @@ public static partial class FindingFactory
             ("NullPointerException", _, ".kt") => "analysis-null-used",
             ("IndexOutOfBoundsException" or "ArrayIndexOutOfBoundsException" or "StringIndexOutOfBoundsException", _, ".kt") => "analysis-index-out-of-range",
             ("StackOverflowError", _, ".kt") => KotlinCallsNeverEnd,
+
+            // What Swift 6.4 printed as it stopped a program, and what it says of a line it works out would always stop one.
+            (_, "Division by zero" or "Division by zero in remainder operation" or "division by zero", ".swift") => "analysis-division-by-zero",
+            (_, "Index out of range" or "Array index is out of range" or "Negative Array index is out of range" or "String index is out of bounds", ".swift") => "analysis-index-out-of-range",
+            (_, "Range requires lowerBound <= upperBound" or "Range requires lowerBound <= upperBound (from range expression)", ".swift") => Analysis.Checks.Failures.RangeBackwards,
+            (_, "Can't remove first element from an empty collection" or "Can't remove last element from an empty collection", ".swift") => "analysis-empty-collection",
+            (_, var said, ".swift") when said.StartsWith("Unexpectedly found nil while ", StringComparison.Ordinal) => "analysis-null-used",
+            (_, var said, ".swift") when said.StartsWith("Error raised at top level", StringComparison.Ordinal) || said.StartsWith("'try!' expression unexpectedly raised", StringComparison.Ordinal) => "analysis-contract-broken",
+            (_, "arithmetic overflow", ".swift") => "analysis-below-zero",
+            (_, "Dictionary literal contains duplicate keys", ".swift") => SwiftKeyWrittenTwice,
+            (Parsing.Parsers.SwiftRuntimeParser.StackOverflow, _, ".swift") => "analysis-recursion-never-ends",
             ("InvalidOperationException", "Stack empty." or "Queue empty." or "Sequence contains no elements", ".cs") => "analysis-empty-collection",
 
             // A file, a connection or a socket used when closed, and a socket used before it was connected - as Python 3.13 on
@@ -198,6 +219,7 @@ public static partial class FindingFactory
         (_, ".php") => PhpPatternFor.GetValueOrDefault(checkId),
         (_, ".sh" or ".bash") => BashPatternFor.GetValueOrDefault(checkId),
         (_, ".kt") => KotlinPatternFor.GetValueOrDefault(checkId),
+        (_, ".swift") => SwiftPatternFor.GetValueOrDefault(checkId),
         ("analysis-loop-never-ends", ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".java" or ".cs" or ".js" or ".mjs" or ".cjs") => "logic-loop-never-advances",
         _ => null,
     };
@@ -288,8 +310,33 @@ public static partial class FindingFactory
         ["logic-kotlin-taken-from-empty"] = "analysis-empty-collection",
         ["logic-kotlin-no-stop-when-empty"] = "analysis-empty-collection",
         ["logic-kotlin-mirror-index"] = "analysis-index-out-of-range",
+        ["logic-kotlin-range-to-size"] = "analysis-index-out-of-range",
         ["logic-kotlin-not-found-as-position"] = "analysis-index-out-of-range",
         ["logic-kotlin-two-steps-one-asked"] = "analysis-null-used",
+    };
+
+    /// <summary>What a check finds in a Swift program that an analysis, a crash or the compiler's own warning also says, on the same line.</summary>
+    private static readonly IReadOnlyDictionary<string, string> SwiftPatternFor = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["analysis-never-true"] = TestDecidesNothing,
+        ["analysis-always-true"] = TestDecidesNothing,
+        ["logic-swift-branch-never-reached"] = TestDecidesNothing,
+        ["logic-swift-float-equality"] = TestDecidesNothing,
+        ["analysis-overwritten-before-read"] = ValueNeverRead,
+        ["analysis-parameter-change-lost"] = ValueNeverRead,
+        ["logic-swift-copy-changed"] = ValueNeverRead,
+        ["analysis-loop-can-get-stuck"] = "analysis-recursion-never-ends",
+        ["logic-swift-recursion-never-stops"] = "analysis-recursion-never-ends",
+        ["logic-swift-halving-never-stops"] = "analysis-recursion-never-ends",
+        ["logic-swift-euclid-pair-not-moved"] = "analysis-recursion-never-ends",
+        ["logic-swift-visited-never-added"] = "analysis-recursion-never-ends",
+        ["logic-swift-taken-from-empty"] = "analysis-empty-collection",
+        // Swift's marks[0] of an array with nothing in it stops as any position past its end does.
+        ["logic-swift-no-stop-when-empty"] = "analysis-index-out-of-range",
+        ["logic-swift-mirror-index"] = "analysis-index-out-of-range",
+        ["logic-swift-not-found-as-position"] = "analysis-index-out-of-range",
+        ["logic-swift-range-to-count"] = "analysis-index-out-of-range",
+        ["logic-swift-two-steps-one-asked"] = "analysis-null-used",
     };
 
     internal const string KotlinCallsNeverEnd = "logic-kotlin-recursion-never-stops";
@@ -299,6 +346,9 @@ public static partial class FindingFactory
     internal const string TestDecidesNothing = "logic-rust-comparisons-of-one-number";
 
     /// <summary>rustc warns of a value nothing reads on the line that gives it, whether another replaces it or the function ends.</summary>
+    /// <summary>A key written twice in a dictionary, which swiftc warns of and the program stops at: one mistake, said twice.</summary>
+    internal const string SwiftKeyWrittenTwice = "swift-key-written-twice";
+
     internal const string ValueNeverRead = "analysis-value-never-read";
 
     [GeneratedRegex(@"^Cannot (?:read|set) properties of (?:undefined|null)\b")]
@@ -416,7 +466,7 @@ public static partial class FindingFactory
             Fix = fix,
             Change = fix is not null ? CodeChange.From(fix, source) : null,
             CameFrom = FixOrigin.OwnRule(fix?.RuleId),
-            Family = RustPatternFor.GetValueOrDefault(finding.PatternId) ?? BashPatternFor.GetValueOrDefault(finding.PatternId) ?? KotlinPatternFor.GetValueOrDefault(finding.PatternId) ?? finding.PatternId,
+            Family = RustPatternFor.GetValueOrDefault(finding.PatternId) ?? BashPatternFor.GetValueOrDefault(finding.PatternId) ?? KotlinPatternFor.GetValueOrDefault(finding.PatternId) ?? SwiftPatternFor.GetValueOrDefault(finding.PatternId) ?? finding.PatternId,
         };
     }
 

@@ -1,0 +1,4 @@
+line 2: Fatal error: Unexpectedly found nil while unwrapping an Optional value
+  explained as: ! says that a value is there, and this one was nil.
+  swift-nil-used changes line 2 to:
+    | let number = (Int(typed) ?? 0)

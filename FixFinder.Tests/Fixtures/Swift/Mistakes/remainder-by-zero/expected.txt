@@ -1,0 +1,4 @@
+line 3: Fatal error: Division by zero in remainder operation
+  explained as: A whole number was divided by 0, or the rest of such a division was asked for.
+  swift-division-guard changes line 3 to:
+    |     print((size == 0 ? 0 : 10 % size))

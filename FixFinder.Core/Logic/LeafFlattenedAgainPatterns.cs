@@ -38,6 +38,7 @@ public static partial class LeafFlattenedAgainPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, " is ", new(@"(?<item>[A-Za-z_]\w*)\s+is\s+(?:List|Iterable)\b")),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "case", new(@"\bcase\s+(?<item>[A-Za-z_]\w*)\s*:\s*(?:List|Seq)\["), Cases: true),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, " is ", new(@"(?<item>[A-Za-z_]\w*)\s+is\s+(?:Mutable)?(?:List|Collection|Iterable)<")),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, " as", new(@"(?<item>[A-Za-z_]\w*)\s+(?:as\?|is)\s+\[")),
         new("elixir", CodePattern.Files(".ex", ".exs"), Syntax.Python, "is_list", new(@"(?<item>[a-z_]\w*)\s+when\s+is_list\(\s*\k<item>\s*\)\s*->"), Cases: true),
         new("erlang", CodePattern.Files(".erl"), Syntax.Erlang, "is_list", new(@"\[\s*(?<item>[A-Z_]\w*)\s*\|\s*[A-Z_]\w*\s*\]\s*\)\s*when\s+is_list\(\s*\k<item>\s*\)"), Cases: true),
     ];
@@ -72,7 +73,9 @@ public static partial class LeafFlattenedAgainPatterns
                 var written = source.Lines[line];
                 // flat.addAll(flatten(listOf(item))) puts a list's items in: the item itself goes in with add.
                 var before = PutsAListIn().Replace(written[..call.Index], putsIn => putsIn.Value[0] switch { 'e' => "append(", 'A' => "Add(", _ => "add(" });
-                var changed = before + item + written[(call.Index + call.Length)..];
+                var after = written[(call.Index + call.Length)..];
+                if (dialect.Language == "swift") (before, after) = AppendedInSwift(before, after);
+                var changed = before + item + after;
                 var told = $"Line {line + 1} gives `{item}`, which is not a list, to `{function}` again - the function written for lists - where the " +
                            "item itself belongs in the flat list. " + (dialect.Language == "python"
                                ? "Calling a function that uses yield gives back a generator object, not the item; and where the function goes through what it is given, the item goes back in for ever, until the stack runs out."
@@ -85,6 +88,15 @@ public static partial class LeafFlattenedAgainPatterns
             }
         }
     }
+
+    [GeneratedRegex(@"(?<list>[A-Za-z_][\w.]*)\s*\+=\s*$")]
+    private static partial Regex ListAddedTo();
+
+    /// <summary>In Swift += and append(contentsOf:) add every item of a list, and append( ) adds one.</summary>
+    private static (string Before, string After) AppendedInSwift(string before, string after) =>
+        ListAddedTo().Match(before) is { Success: true } added
+            ? (before[..added.Index] + added.Groups["list"].Value + ".append(", ")" + after)
+            : (Regex.Replace(before, @"\bcontentsOf:\s*$", ""), after);
 
     /// <summary>What puts every item of a list into another, just before the call: addAll(, AddRange(, extend(.</summary>
     [GeneratedRegex(@"(?<=\.)(?:addAll|AddRange|extend)\s*\(\s*$")]

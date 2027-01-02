@@ -1,0 +1,31 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:6:12: error: call can throw but is not marked with 'try'
+
+let left = take(30)
+
+           ^~~~~~~~
+
+main.swift:6:12: note: did you mean to use 'try'?
+
+let left = take(30)
+
+           ^
+
+           try 
+
+main.swift:6:12: note: did you mean to handle error as optional value?
+
+let left = take(30)
+
+           ^
+
+           try? 
+
+main.swift:6:12: note: did you mean to disable error propagation?
+
+let left = take(30)
+
+           ^
+
+           try! 
+

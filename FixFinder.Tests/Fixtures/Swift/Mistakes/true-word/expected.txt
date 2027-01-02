@@ -1,0 +1,4 @@
+line 1: cannot find 'True' in scope
+  explained as: Swift's true and false are written in small letters.
+  swift-other-languages-word changes line 1 to:
+    | let done = true

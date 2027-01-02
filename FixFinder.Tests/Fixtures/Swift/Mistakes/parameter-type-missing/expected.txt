@@ -1,0 +1,4 @@
+line 1: unnamed parameters must be written with the empty name '_'
+  explained as: Swift has to be told what kind of value each parameter takes.
+  swift-compiler-suggestion changes line 1 to:
+    | func greet(_: name) {

@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:16: error: '%' is unavailable: For floating point numbers use truncatingRemainder instead
+
+let left = 7.5 % 2
+
+               ^
+
+Swift.%:2:13: note: '%' has been explicitly marked unavailable here
+
+public func % <T>(lhs: T, rhs: T) -> T where T : BinaryFloatingPoint
+
+            ^
+

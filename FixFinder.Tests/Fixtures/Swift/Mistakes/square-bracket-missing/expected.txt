@@ -1,0 +1,4 @@
+line 1: expected ',' separator
+  explained as: Inside brackets Swift expects a comma or the bracket that closes them, and found neither.
+  swift-unclosed-bracket changes line 1 to:
+    | let marks = [60, 72]

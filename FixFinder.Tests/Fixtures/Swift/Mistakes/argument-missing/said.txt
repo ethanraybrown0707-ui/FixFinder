@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:4:20: error: missing argument for parameter 'height' in call
+
+print(area(width: 3))
+
+                   ^
+
+                   , height: <#Int#>
+
+main.swift:1:6: note: 'area(width:height:)' declared here
+
+func area(width: Int, height: Int) -> Int {
+
+     ^
+

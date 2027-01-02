@@ -1,0 +1,14 @@
+
+*** Exception c000001d: Backtracing from 0x7ff6faf4160a... done ***
+
+*** Swift runtime failure: arithmetic overflow ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+0 [inlined] [system] 0x00007ff6faf4160a Swift runtime failure: arithmetic overflow in program.exe at \\<compiler-generated>
+1                    0x00007ff6faf4160a main + 858 in program.exe at {folder}\main.swift:3:11
+2 [ra]               0x00007ff6faf418bf <unknown> in program.exe
+3 [ra]               0x00007ffc8c9edda7 <unknown> in KERNEL32.DLL
+4 [ra]               0x00007ffc8d999c6c <unknown> in ntdll.dll

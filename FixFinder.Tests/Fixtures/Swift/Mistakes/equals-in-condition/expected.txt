@@ -1,0 +1,4 @@
+line 2: use of '=' in a boolean context, did you mean '=='?
+  explained as: One = gives a name a value.
+  swift-compiler-suggestion changes line 2 to:
+    | if count == 3 {

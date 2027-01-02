@@ -35,6 +35,7 @@ public static class PerformanceChecks
         [SourceLanguage.Python] = new(StringComparer.Ordinal) { "index", "count", "find" },
         [SourceLanguage.Java] = new(StringComparer.Ordinal) { "contains", "indexOf", "lastIndexOf" },
         [SourceLanguage.Kotlin] = new(StringComparer.Ordinal) { "contains", "indexOf", "lastIndexOf" },
+        [SourceLanguage.Swift] = new(StringComparer.Ordinal) { "contains" },
         [SourceLanguage.CSharp] = new(StringComparer.Ordinal) { "Contains", "IndexOf", "LastIndexOf", "Find" },
         [SourceLanguage.JavaScript] = new(StringComparer.Ordinal) { "includes", "indexOf", "lastIndexOf", "find" },
     };
@@ -149,6 +150,7 @@ public static class PerformanceChecks
             (SourceLanguage.Java, _) => ("a List or a String", null),
             (SourceLanguage.Kotlin, null or "contains") => ("a List, an array or a String", "a Set or a Map"),
             (SourceLanguage.Kotlin, _) => ("a List, an array or a String", null),
+            (SourceLanguage.Swift, _) => ("an Array or a String", "a Set or a Dictionary's keys"),
             (SourceLanguage.CSharp, "Contains") => ("a List, an array or a string", "a HashSet"),
             (SourceLanguage.CSharp, "Find") => ("a List", null),
             (SourceLanguage.CSharp, _) => ("a List or a string", null),

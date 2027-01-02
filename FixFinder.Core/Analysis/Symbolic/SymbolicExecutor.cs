@@ -352,7 +352,7 @@ public sealed partial class SymbolicExecutor
             foreach (var start in starts) Set(start, parameter.Name, FromType(parameter.Type, Named(parameter.Name), SymbolOrigin.Parameter, start, parameter.Name));
 
             // Left out where it has None or null for its default, or given nothing where TypeScript's type, or PHP's, says it may be.
-            var declaredMissing = (_language == SourceLanguage.JavaScript || IsPhp || IsKotlin) && parameter.Type.Nullable;
+            var declaredMissing = (_language == SourceLanguage.JavaScript || IsPhp || IsKotlin || IsSwift) && parameter.Type.Nullable;
             if (declaredMissing || parameter.Default is Literal { Kind: LiteralKind.Null })
             {
                 var nulls = starts.Select(start =>

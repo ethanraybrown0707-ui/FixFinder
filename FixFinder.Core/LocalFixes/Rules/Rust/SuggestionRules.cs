@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using FixFinder.Core.Execution;
 using FixFinder.Core.Parsing;
@@ -50,40 +49,12 @@ public sealed partial class RustCompilerSuggestion : ILocalFixRule
         var files = suggestion.Edits.Select(edit => edit.File).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (files.Count != 1 || SourceOf(context, files[0]) is not { } source || !RustProgram.IsRust(source.Path)) return null;
 
-        var first = suggestion.Edits.Min(edit => edit.LineStart);
-        var last = suggestion.Edits.Max(edit => edit.LineEnd);
-        if (first < 1 || last > source.Lines.Count) return null;
-
-        var original = string.Join("\n", source.Lines.Skip(first - 1).Take(last - first + 1));
-        var changed = new StringBuilder(original);
-
-        // From the last edit to the first, so the places of those still to make do not move.
-        foreach (var edit in suggestion.Edits.OrderByDescending(edit => edit.LineStart).ThenByDescending(edit => edit.ColumnStart))
-        {
-            if (OffsetOf(source, first, edit.LineStart, edit.ColumnStart) is not { } start ||
-                OffsetOf(source, first, edit.LineEnd, edit.ColumnEnd) is not { } end || end < start)
-                return null;
-
-            changed.Remove(start, end - start).Insert(start, edit.Replacement);
-        }
-
-        var newLines = changed.ToString().Split('\n');
-        if (string.Join("\n", newLines) == original) return null;
-
         var said = suggestion.Said.Length == 0 ? "make this change" : suggestion.Said;
 
-        return new LocalFix
-        {
-            RuleId = Id,
-            Title = $"Do as rustc suggests: {said}",
-            Explanation = suggestion.Certainty == SuggestionCertainty.Certain
+        return SuggestedEdits.Made(source, suggestion, ColumnsOf.Characters, Id, $"Do as rustc suggests: {said}",
+            suggestion.Certainty == SuggestionCertainty.Certain
                 ? $"rustc itself suggests this change, and marks it as right as it stands: {said}."
-                : $"rustc itself suggests this change - {said} - and Axiom compiled it in a copy to see that it builds.",
-            File = source.Path,
-            StartLine = first,
-            RemoveCount = last - first + 1,
-            NewLines = newLines,
-        };
+                : $"rustc itself suggests this change - {said} - and Axiom compiled it in a copy to see that it builds.");
     }
 
     /// <summary>The file an edit is in: the error's own file when it is that one, as rustc named it from where it ran.</summary>
@@ -94,45 +65,5 @@ public sealed partial class RustCompilerSuggestion : ILocalFixRule
             return context.Read(errorFile);
 
         return context.Read(named);
-    }
-
-    /// <summary>
-    /// Where a line and a column - both counted from 1, the column in characters as rustc counts them - fall in the lines
-    /// joined from <paramref name="first"/>, each followed by \n.
-    /// </summary>
-    private static int? OffsetOf(SourceFile source, int first, int line, int column)
-    {
-        if (line < first || line > source.Lines.Count) return null;
-
-        var offset = 0;
-        for (var number = first; number < line; number++) offset += source.Lines[number - 1].Length + 1;
-
-        var text = source.Lines[line - 1];
-        var characters = new StringInfoWalker(text);
-        if (characters.OffsetOfCharacter(column - 1) is not { } within) return null;
-
-        return offset + within;
-    }
-
-    /// <summary>
-    /// Counts characters as rustc does - Unicode scalar values, so a letter outside the basic plane is one, not the two
-    /// UTF-16 units .NET keeps it as.
-    /// </summary>
-    private readonly struct StringInfoWalker(string text)
-    {
-        public int? OffsetOfCharacter(int characterIndex)
-        {
-            var counted = 0;
-
-            for (var index = 0; index <= text.Length; index++)
-            {
-                if (counted == characterIndex) return index;
-                if (index == text.Length) break;
-                if (char.IsHighSurrogate(text[index]) && index + 1 < text.Length && char.IsLowSurrogate(text[index + 1])) index++;
-                counted++;
-            }
-
-            return null;
-        }
     }
 }

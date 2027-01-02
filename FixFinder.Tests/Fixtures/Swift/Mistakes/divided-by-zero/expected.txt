@@ -1,0 +1,4 @@
+line 2: Fatal error: Division by zero
+  explained as: A whole number was divided by 0, or the rest of such a division was asked for.
+  swift-division-guard changes line 2 to:
+    |     return (marks.count == 0 ? 0 : marks.reduce(0, +) / marks.count)

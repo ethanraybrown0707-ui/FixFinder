@@ -1,0 +1,27 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:6: error: consecutive statements on a line must be separated by ';'
+
+const total = 5
+
+     ^
+
+     ;
+
+main.swift:1:1: error: cannot find 'const' in scope
+
+const total = 5
+
+^~~~~
+
+main.swift:1:7: error: cannot find 'total' in scope
+
+const total = 5
+
+      ^~~~~
+
+main.swift:2:7: error: cannot find 'total' in scope
+
+print(total)
+
+      ^~~~~
+

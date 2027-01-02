@@ -1,0 +1,4 @@
+line 3: Fatal error: Index out of range
+  explained as: The program asked a list for a position it does not have.
+  swift-range-to-count changes line 2 to:
+    | for i in 0..<marks.count {

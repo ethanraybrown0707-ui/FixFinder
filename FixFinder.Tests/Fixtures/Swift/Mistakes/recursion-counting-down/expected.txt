@@ -1,0 +1,4 @@
+line 2: Stack overflow: the calls used up the stack
+  explained as: Each call takes some room until it ends, and a function kept calling itself until there was none left.
+  swift-recursion-base-case changes what comes before line 2, adding:
+    |     if number <= 0 { return }

@@ -1,0 +1,4 @@
+line 2: value of optional type 'Int?' must be unwrapped to a value of type 'Int'
+  explained as: This value may be nil, which is no value at all, so Swift does not let it be used as if it were there.
+  swift-value-when-missing changes line 2 to:
+    | print((d["a"] ?? 0) + 1)

@@ -12,7 +12,8 @@ namespace FixFinder.Core.Analysis.Checks;
 /// <remarks>
 /// Only where the code shows the list is one that moves its items, as each language's own documentation says it does:
 /// a Python list, whose pop(0) and insert(0, v) "incur O(n) memory movement costs"; a Java ArrayList, whose remove and
-/// add at a position shift every later element; a C# List, whose RemoveAt and Insert are O(n). Java's LinkedList takes
+/// add at a position shift every later element; a C# List, whose RemoveAt and Insert are O(n); a Swift Array, where taking the
+/// first of 160,000 items until none was left took four times as long as of 80,000. Java's LinkedList takes
 /// from its front without moving anything, so a Java list is only reported when every value it can hold is made as an
 /// ArrayList. JavaScript is left out: how long shift() takes is up to the engine, not the language. Go and C/C++ are
 /// left out too.
@@ -42,6 +43,7 @@ internal static partial class FrontOfAListInALoop
         [SourceLanguage.Java] = ("remove", "add"),
         [SourceLanguage.Kotlin] = ("removeAt", "add"),
         [SourceLanguage.CSharp] = ("RemoveAt", "Insert"),
+        [SourceLanguage.Swift] = ("RemoveAt", "Insert"),
     };
 
     public static IEnumerable<AnalysisFinding> In(IrProgram program, IrFunction function, SourceText source)
@@ -56,7 +58,7 @@ internal static partial class FrontOfAListInALoop
         {
             foreach (var inner in IrWalk.Statements(PerformanceChecks.BodyOf(loop)).SelectMany(IrWalk.Expressions).SelectMany(IrWalk.Within))
             {
-                if (Front(inner, methods, source) is not { } front) continue;
+                if (Front(inner, methods, program.Language, source) is not { } front) continue;
 
                 if (!loopsAround.TryGetValue(front.Call, out var loops))
                 {
@@ -106,14 +108,18 @@ internal static partial class FrontOfAListInALoop
     });
 
     /// <summary>The call, when it takes the first item of a named list or puts one in front of it: the position written as 0.</summary>
-    private static FrontCall? Front(Expr expression, (string Take, string Put) methods, SourceText source) => expression switch
+    private static FrontCall? Front(Expr expression, (string Take, string Put) methods, SourceLanguage language, SourceText source) => expression switch
     {
         Call { Callee: Member { Target: Name list, MemberName: var method }, Arguments: [{ Name: null, Value: var position }] } call
             when method == methods.Take && WrittenAsZero(position, source) => new FrontCall(call, list.Identifier, method, Takes: true),
 
-        // Only Kotlin's lists that are Java's ArrayList are looked at further on, and there this is removeAt(0).
-        Call { Callee: Member { Target: Name list, MemberName: "removeFirst" or "removeFirstOrNull" }, Arguments.Count: 0 } call when methods.Take == "removeAt" =>
+        // Only Kotlin's lists that are Java's ArrayList and Swift's arrays are looked at further on, and there this is removeAt(0).
+        Call { Callee: Member { Target: Name list, MemberName: "removeFirst" or "removeFirstOrNull" }, Arguments.Count: 0 } call when language is SourceLanguage.Kotlin or SourceLanguage.Swift =>
             new FrontCall(call, list.Identifier, call.CalleeName!, Takes: true),
+
+        // Swift says the item first, and then where: waiting.insert(next, at: 0).
+        Call { Callee: Member { Target: Name list, MemberName: var method }, Arguments: [_, { Value: var place }] } call when language == SourceLanguage.Swift =>
+            method == methods.Put && WrittenAsZero(place, source) ? new FrontCall(call, list.Identifier, "insert", Takes: false) : null,
 
         Call { Callee: Member { Target: Name list, MemberName: var method }, Arguments: [{ Name: null, Value: var position }, { Name: null }] } call
             when method == methods.Put && WrittenAsZero(position, source) => new FrontCall(call, list.Identifier, method, Takes: false),
@@ -179,6 +185,7 @@ internal static partial class FrontOfAListInALoop
             made.All(each => each is { Understood: true, IsParameter: false, Value: CollectionLiteral { Kind: CollectionKind.List } given } &&
                              KotlinsArrayList().IsMatch(source.Of(given.Span))) ? "an ArrayList" : null,
         SourceLanguage.CSharp => AlwaysMadeAs(program, function, list, "List") ? "a List" : null,
+        SourceLanguage.Swift => AbstractChecks.DeclaredTypes(function).GetValueOrDefault(list)?.Name == "Array" ? "an Array" : null,
         _ => null,
     };
 
@@ -206,12 +213,13 @@ internal static partial class FrontOfAListInALoop
     private static string Message(FrontCall front, string kind, Stmt loop, SourceText source)
     {
         var code = source.Of(front.Call.Span);
-        var shown = code.Length is > 0 and <= 80 ? code : front.Takes ? $"{front.List}.{front.Method}(0)" : $"{front.List}.{front.Method}(0, ...)";
+        var list = IrText.AsWritten(front.List);
+        var shown = code.Length is > 0 and <= 80 ? code : front.Takes ? $"{list}.{front.Method}(0)" : $"{list}.{front.Method}(0, ...)";
         var moved = front.Takes
-            ? $"takes the first item out of `{front.List}`, {kind}, and every item after it moves one place towards the front to close the gap"
-            : $"puts an item in front of everything in `{front.List}`, {kind}, and every item already there moves one place along to make room";
+            ? $"takes the first item out of `{list}`, {kind}, and every item after it moves one place towards the front to close the gap"
+            : $"puts an item in front of everything in `{list}`, {kind}, and every item already there moves one place along to make room";
 
         return $"`{shown}` {moved} - on every pass of the loop that begins on line {loop.Span.Line}, so the work grows with the number of " +
-               $"passes times the length of `{front.List}`";
+               $"passes times the length of `{list}`";
     }
 }

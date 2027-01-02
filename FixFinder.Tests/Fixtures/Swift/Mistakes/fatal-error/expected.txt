@@ -1,0 +1,3 @@
+line 4: Fatal error: no such day: 9
+  explained as: The program stopped itself here, with a check of its own or with fatalError.
+  no change

@@ -1,0 +1,4 @@
+line 2: cannot convert value of type 'String' to expected argument type 'Int'
+  explained as: The value is of one type and what it is given to takes another.
+  swift-other-type changes line 2 to:
+    | print(twice(4))

@@ -50,6 +50,7 @@ public static partial class SwapPatterns
         new("logic-rust-swap-loses-value", CodePattern.Files(".rs"), Syntax.CLike, NamePlace, RustSwap),
         new("logic-scala-swap-loses-value", CodePattern.Files(".scala", ".sc"), Syntax.Scala, @"[A-Za-z_]\w*(?:\.\w+|\([^()=]+\))*", swapped => Held(swapped, "val")),
         new("logic-kotlin-swap-loses-value", CodePattern.Files(".kt"), Syntax.Kotlin, BracePlace, swapped => Held(swapped, "val")),
+        new("logic-swift-swap-loses-value", CodePattern.Files(".swift"), Syntax.Swift, NamePlace, swapped => Held(swapped, "let")),
     ];
 
     public static IReadOnlyList<ILogicPattern> All { get; } =

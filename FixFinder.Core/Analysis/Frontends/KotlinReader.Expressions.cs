@@ -183,7 +183,7 @@ internal sealed partial class KotlinReader
             case "key" or "value" when type is { Name: "Entry", Arguments: [var key, var value] }:
                 return new Worked(new Member(span, target.Value, name), name == "key" ? key : value);
             case "keys" when IsAMap(type):
-                return new Worked(Opaque.Of(span, "the keys of a map", target.Value), type!.Arguments is [var each, _] ? Named("Set", each) : Named("Set"));
+                return new Worked(Opaque.Of(span, IrText.KeysOfAMap, target.Value), type!.Arguments is [var each, _] ? Named("Set", each) : Named("Set"));
             case "values" when IsAMap(type):
                 return new Worked(Opaque.Of(span, "the values of a map", target.Value), type!.Arguments is [_, var held] ? Named("Collection", held) : Named("Collection"));
             case "indices" when IsAList(type) || IsText(type):

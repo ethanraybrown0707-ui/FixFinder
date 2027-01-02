@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:10: error: consecutive statements on a line must be separated by ';'
+
+let b = a -2
+
+         ^
+
+         ;
+
+main.swift:2:11: warning: integer literal is unused [#NoUsage]
+
+let b = a -2
+
+          ^~
+

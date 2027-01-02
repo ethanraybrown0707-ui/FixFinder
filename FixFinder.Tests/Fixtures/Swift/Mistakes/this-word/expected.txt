@@ -1,0 +1,4 @@
+line 3: cannot find 'this' in scope
+  explained as: Inside a type, other languages call the object itself this.
+  swift-other-languages-word changes line 3 to:
+    |     func show() { print(self.x) }

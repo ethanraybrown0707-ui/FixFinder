@@ -18,6 +18,9 @@ public static class IrText
     /// <summary>What JavaScript's for (const name in object) goes through: none, where the object is null or undefined.</summary>
     public const string ObjectsNames = "the names in an object";
 
+    /// <summary>What Swift's and Kotlin's ages.keys gives: each key the map has.</summary>
+    public const string KeysOfAMap = "the keys of a map";
+
     /// <summary>
     /// Expressions kept with their own text, by a reader whose language has words of its own for what every other writes the
     /// same way: PowerShell's -gt, [int] and Get-Area 3 4. One an analysis makes, or changes, is nowhere in the program and is not here.

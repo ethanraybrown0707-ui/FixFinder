@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:5:10: error: overriding declaration requires an 'override' keyword
+
+    func speak() { print("Woof") }
+
+         ^
+
+    override 
+
+main.swift:2:10: note: overridden declaration is here
+
+    func speak() { print("...") }
+
+         ^
+

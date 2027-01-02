@@ -49,13 +49,13 @@ public static partial class AbstractChecks
             if (holds.Low == 0 && answer.High < 0)
             {
                 Report(Failures.BelowZero, sum.Span,
-                    $"`{Quote(sum)}` is always below 0 here, and its type holds nothing below 0, so it fails with {Failures.TakingBelowZero}", Severity.Error, Confidence.Certain);
+                    $"`{Quote(sum)}` is always below 0 here, and its type holds nothing below 0, so it fails with {Failures.TakingBelowZero(evaluator.Language)}", Severity.Error, Confidence.Certain);
             }
             else if (holds.Low == 0 && answer.Low < 0 && (sum.Right is Literal || sum.Left is Member { MemberName: "Length" }) && Followable(sum))
             {
                 // marks.len() - 1 where marks may be empty, or count - 1 where count may be 0: said only if a way to it is found.
                 Report(Failures.BelowZero, sum.Span,
-                    $"`{Quote(sum)}` can be below 0 here, and its type holds nothing below 0, so it can fail with {Failures.TakingBelowZero}", Severity.Error, Confidence.Possible);
+                    $"`{Quote(sum)}` can be below 0 here, and its type holds nothing below 0, so it can fail with {Failures.TakingBelowZero(evaluator.Language)}", Severity.Error, Confidence.Possible);
             }
         }
     }

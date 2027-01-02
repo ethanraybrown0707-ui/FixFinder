@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:8: error: cannot find type 'Stack' in scope
+
+let s: Stack<Int> = Stack()
+
+       ^~~~~
+
+main.swift:1:21: error: cannot find 'Stack' in scope
+
+let s: Stack<Int> = Stack()
+
+                    ^~~~~
+

@@ -42,6 +42,7 @@ public static partial class UnreachableBranchPatterns
         new("rust-", CodePattern.Files(".rs"), Syntax.CLike, BareBraceChains),
         new("scala-", CodePattern.Files(".scala", ".sc"), Syntax.Scala, ScalaChains),
         new("kotlin-", CodePattern.Files(".kt"), Syntax.Kotlin, KotlinChains),
+        new("swift-", CodePattern.Files(".swift"), Syntax.Swift, BareBraceChains),
         new("python-", CodePattern.Files(".py", ".pyw"), Syntax.Python, PythonChains),
         new("ruby-", CodePattern.Files(".rb"), Syntax.Python, KeywordChains(@"if\b", @"elsif\b", @"^\s*(?:else|end)\b", @"(?:\s+then\b.*)?$")),
         new("lua-", CodePattern.Files(".lua"), Syntax.Lua, KeywordChains(@"if\b", @"elseif\b", @"^\s*(?:else|end)\b", @"\s+then\b.*$")),

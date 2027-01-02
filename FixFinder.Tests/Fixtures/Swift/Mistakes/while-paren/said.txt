@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:15: error: expected '{' after 'while' condition
+
+while (n > 0) print(n)
+
+              ^
+

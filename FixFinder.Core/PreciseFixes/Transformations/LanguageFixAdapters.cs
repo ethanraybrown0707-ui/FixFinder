@@ -157,7 +157,7 @@ public sealed class BraceFixAdapter : ILanguageFixAdapter
 {
     private static readonly HashSet<string> Extensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".java", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".go", ".rs", ".dart", ".scala", ".php", ".kt",
+        ".c", ".h", ".cpp", ".cc", ".cxx", ".hpp", ".java", ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".go", ".rs", ".dart", ".scala", ".php", ".kt", ".swift",
     };
 
     public string Language => "brace languages";

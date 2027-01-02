@@ -195,6 +195,7 @@ public static class InputsToTry
             SourceLanguage.CSharp => inFile.FirstOrDefault(function => function.Name == IrFunction.ModuleBody) ?? StaticNamed("Main"),
             SourceLanguage.Java => StaticNamed("main"),
             SourceLanguage.Kotlin => inFile.FirstOrDefault(function => function.Name == "main" && function.IsStatic),
+            SourceLanguage.Swift => inFile.FirstOrDefault(function => function.Name == IrFunction.ModuleBody) ?? StaticNamed("main"),
             _ => null,
         };
     }
@@ -205,6 +206,7 @@ public static class InputsToTry
         (SourceLanguage.Python, Call { Callee: Name { Identifier: "input" } }) => true,
         (SourceLanguage.CSharp, Call { Callee: Member { Target: Name { Identifier: "Console" }, MemberName: "ReadLine" } }) => true,
         (SourceLanguage.Kotlin, Call { Callee: Name { Identifier: "readln" or "readLine" or "readlnOrNull" }, Arguments.Count: 0 }) => true,
+        (SourceLanguage.Swift, Call { Callee: Name { Identifier: "readLine" }, Arguments.Count: 0 }) => true,
         (SourceLanguage.Java or SourceLanguage.Kotlin, Call { Callee: Member { MemberName: var read }, ReadsIn: ReadIn.NotSaid }) =>
             read is "next" or "nextInt" or "nextLong" or "nextShort" or "nextByte" or "nextDouble" or "nextFloat" or "nextLine" or "readLine",
         _ => false,

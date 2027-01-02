@@ -44,6 +44,7 @@ public static partial class TwoStepPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, " || ", " && "),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, " || ", " && "),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, " || ", " && "),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, " || ", " && "),
     ];
 
     public static IReadOnlyList<ILogicPattern> All { get; } =

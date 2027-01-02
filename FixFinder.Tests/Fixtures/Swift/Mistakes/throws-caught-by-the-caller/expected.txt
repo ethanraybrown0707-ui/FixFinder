@@ -1,0 +1,4 @@
+line 9: errors thrown from here are not handled
+  explained as: An error thrown here has nowhere to go: no catch is round it, and the function does not say that it throws.
+  swift-says-it-throws changes line 8 to:
+    | func show() throws {

@@ -1,0 +1,4 @@
+line 1: C-style for statement was removed in Swift 3
+  explained as: Swift has no for with a start, a test and a step between semicolons.
+  swift-c-style-for changes line 1 to:
+    | for i in 0..<3 {

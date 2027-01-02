@@ -1,0 +1,37 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:22: error: consecutive statements on a line must be separated by ';'
+
+let said = count > 2? "many" : "few"
+
+                     ^
+
+                     ;
+
+main.swift:2:29: error: consecutive statements on a line must be separated by ';'
+
+let said = count > 2? "many" : "few"
+
+                            ^
+
+                            ;
+
+main.swift:2:30: error: expected expression
+
+let said = count > 2? "many" : "few"
+
+                             ^
+
+main.swift:2:21: error: cannot use optional chaining on non-optional value of type 'Int'
+
+let said = count > 2? "many" : "few"
+
+                   ~^
+
+                    
+
+main.swift:2:23: warning: string literal is unused [#NoUsage]
+
+let said = count > 2? "many" : "few"
+
+                      ^~~~~~
+

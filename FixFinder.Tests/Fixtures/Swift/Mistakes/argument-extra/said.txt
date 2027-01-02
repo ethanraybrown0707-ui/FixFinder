@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:4:17: error: extra argument in call
+
+print(square(3, 4))
+
+            ~~~~^~
+

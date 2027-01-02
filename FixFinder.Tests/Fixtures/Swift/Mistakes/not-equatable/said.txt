@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:9: error: referencing operator function '==' on 'Equatable' requires that 'Point' conform to 'Equatable'
+
+print(a == Point(x: 1, y: 2))
+
+        ^
+
+Swift.Equatable:1:17: note: where 'Self' = 'Point'
+
+public protocol Equatable : ~Copyable, ~Escapable {
+
+                ^
+

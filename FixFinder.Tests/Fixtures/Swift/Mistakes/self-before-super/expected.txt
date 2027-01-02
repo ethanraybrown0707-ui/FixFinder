@@ -1,0 +1,3 @@
+line 3: cannot use instance member 'celsius' within property initializer; property initializers run before 'self' is available
+  explained as: A value written beside a property is worked out before the object is there, so it cannot use the object's other values.
+  no change

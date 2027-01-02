@@ -1,0 +1,4 @@
+line 2: Fatal error: Range requires lowerBound <= upperBound
+  explained as: A range was made whose end is smaller than its start.
+  swift-range-backwards changes line 2 to:
+    | for i in stride(from: 1, through: marks.count, by: 1) {

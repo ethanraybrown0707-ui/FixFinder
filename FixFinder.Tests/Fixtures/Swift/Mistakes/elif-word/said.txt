@@ -1,0 +1,57 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:26: error: consecutive statements on a line must be separated by ';'
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                         ^
+
+                         ;
+
+main.swift:2:31: error: consecutive statements on a line must be separated by ';'
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                              ^
+
+                              ;
+
+main.swift:2:37: error: consecutive statements on a line must be separated by ';'
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                                    ^
+
+                                    ;
+
+main.swift:2:38: error: top-level statement cannot begin with a closure expression
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                                     ^
+
+main.swift:2:27: error: cannot find 'elif' in scope
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                          ^~~~
+
+main.swift:2:34: warning: result of operator '>' is unused [#NoUsage]
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                               ~ ^ ~
+
+main.swift:2:38: error: closure expression is unused [#NoUsage]
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                                     ^
+
+main.swift:2:38: note: did you mean to use a 'do' statement?
+
+if n > 5 { print("big") } elif n > 1 { print("mid") }
+
+                                     ^
+
+                                     do 
+

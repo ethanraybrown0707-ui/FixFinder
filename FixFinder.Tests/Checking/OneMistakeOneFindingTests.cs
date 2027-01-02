@@ -59,6 +59,11 @@ public class OneMistakeOneFindingTests(ITestOutputHelper output) : IDisposable
     [InlineData("Marks.kt", "kotlin", "java.util.NoSuchElementException", "List is empty.", "analysis-empty-collection")]
     [InlineData("Marks.kt", "kotlin", "java.util.NoSuchElementException", "Key Bob is missing in the map.", null)]
     [InlineData("Marks.kt", "kotlin", "java.lang.IndexOutOfBoundsException", "Index 2 out of bounds for length 2", "analysis-index-out-of-range")]
+    [InlineData("count.swift", "swift", "Stack overflow", "the calls used up the stack", "analysis-recursion-never-ends")]
+    [InlineData("marks.swift", "swift", "Fatal error", "Index out of range", "analysis-index-out-of-range")]
+    [InlineData("marks.swift", "swift", "Fatal error", "Division by zero", "analysis-division-by-zero")]
+    [InlineData("marks.swift", "swift", "Fatal error", "Unexpectedly found nil while unwrapping an Optional value", "analysis-null-used")]
+    [InlineData("marks.swift", "swift", "Fatal error", "no such day: 9", null)]
     public void ACrashIsTiedToTheCheckForTheSameMistakeByItsNameAndMessage(string file, string language, string type, string? message, string? family)
     {
         var finding = FindingFactory.FromError(Crash(language, type, message), FindingKind.Runtime, Severity.Error, Confidence.Certain, Path.Combine(@"C:\work", file));
@@ -113,6 +118,25 @@ public class OneMistakeOneFindingTests(ITestOutputHelper output) : IDisposable
         var finding = FindingFactory.FromError(crash, FindingKind.Runtime, Severity.Error, Confidence.Certain, path);
 
         Assert.StartsWith(explanationStart, finding.Explanation, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// A loop whose last round asks for the place past the end is found by a check of the language's lines and by the analyses, with
+    /// no run to join the two: a quick analysis, which only reads the code, says it once as well.
+    /// </summary>
+    [Theory]
+    [InlineData("marks.kt", "fun show(marks: IntArray) {\n    for (i in 0..marks.size) println(marks[i])\n}\n\nfun main() = show(intArrayOf(40, 55))\n")]
+    [InlineData("main.swift", "func show(_ marks: [Int]) {\n    for i in 0...marks.count { print(marks[i]) }\n}\n\nshow([40, 55])\n")]
+    public async Task ACheckAndTheAnalysesAreOneFindingInAQuickAnalysisToo(string name, string code)
+    {
+        var file = Path.Combine(_temp.Path, name);
+        File.WriteAllText(file, code);
+
+        using var http = new FixFinderHttpClient();
+        var checker = new ProgramChecker(http, new FixSourceRegistry()) { Language = CodeLanguage.Of(file)!, Limits = CheckLimits.For(CheckDepth.Quick) };
+        var report = await checker.CheckCodeAsync(TargetFactory.FromFile(file).ForReadingTheCode);
+
+        Assert.Equal(2, Assert.Single(report.Findings).Line);
     }
 
     private async Task<CheckReport?> CheckPythonAsync(string name, string code)

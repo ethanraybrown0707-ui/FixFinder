@@ -35,6 +35,9 @@ public sealed record Declare(SourceSpan Span, string Variable, IrType Type, Expr
     /// <summary>How long the variable's memory lasts. Only C and C++ declare anything but an ordinary local.</summary>
     public Lifetime Lifetime { get; init; }
 
+    /// <summary>Whether it is made with others out of one value, as Swift's <c>var (least, most) = ends(marks)</c> makes two: it is given what it is as the others are.</summary>
+    public bool IsOneOfSeveral { get; init; }
+
     /// <summary>
     /// A JavaScript <c>var</c>: one variable for the whole function however often it is declared, though the reader gives
     /// a <c>var</c> declared again in an inner block a name of its own, as it does <c>let</c> - so a check that needs the

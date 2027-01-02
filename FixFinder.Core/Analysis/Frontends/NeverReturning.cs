@@ -208,7 +208,7 @@ public static class NeverReturning
         private bool AllAlwaysRaise(string name, Call call)
         {
             var named = _named[name].ToList();
-            var taking = _language is SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.Cpp or SourceLanguage.Kotlin
+            var taking = _language is SourceLanguage.Java or SourceLanguage.CSharp or SourceLanguage.Cpp or SourceLanguage.Kotlin or SourceLanguage.Swift
                 ? named.Where(function => function.Parameters.Count == call.Arguments.Count).ToList()
                 : [];
             return (taking.Count > 0 ? taking : named) is { Count: > 0 } mayRun && mayRun.All(_alwaysRaise.Contains);

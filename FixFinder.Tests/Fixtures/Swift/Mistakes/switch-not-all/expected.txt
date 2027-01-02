@@ -1,0 +1,5 @@
+line 3: switch must be exhaustive
+  explained as: A switch has to say what to do for every value there can be, and this one leaves some out.
+  swift-switch-default changes what comes before line 6, adding:
+    | default:
+    |     break

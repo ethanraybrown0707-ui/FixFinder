@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:10: error: consecutive statements on a line must be separated by ';'
+
+let a = 3 let b = 4
+
+         ^
+
+         ;
+

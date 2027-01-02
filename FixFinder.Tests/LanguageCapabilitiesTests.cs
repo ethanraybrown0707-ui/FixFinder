@@ -144,6 +144,7 @@ public class LanguageCapabilitiesTests
             ("C#", ["csharp"], [".cs"], CSharpGuides.All.Count), ("C", ["c"], [".c"], NativeGuides.All.Count), ("C++", ["cpp"], [".cpp"], NativeGuides.All.Count),
             ("JavaScript", ["js"], [".js"], JavaScriptGuides.All.Count), ("Go", ["go"], [".go"], GoGuides.All.Count), ("Scala", ["scala"], [".scala"], ScalaGuides.All.Count),
             ("Kotlin", ["kotlin"], [".kt"], KotlinFormGuides.All.Count + KotlinGuides.All.Count), ("OCaml", ["ocaml"], [".ml"], OCamlGuides.All.Count),
+            ("Swift", ["swift"], [".swift"], SwiftGuides.All.Count),
             ("SQL", ["sql"], [".sql"], SqlGuides.All.Count),
             ("Rust", ["rust"], [".rs"], RustGuides.All.Count), ("Ruby", ["ruby"], [".rb"], RubyGuides.All.Count), ("PHP", ["php"], [".php"], PhpGuides.All.Count),
             ("Lua", ["lua"], [".lua"], LuaGuides.All.Count), ("Perl", ["perl"], [".pl"], PerlGuides.All.Count), ("Dart", ["dart"], [".dart"], DartGuides.All.Count),

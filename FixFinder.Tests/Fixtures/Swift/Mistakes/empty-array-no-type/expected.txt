@@ -1,0 +1,3 @@
+line 1: empty collection literal requires an explicit type
+  explained as: An empty list says nothing about what it will hold, so Swift cannot tell its type.
+  no change

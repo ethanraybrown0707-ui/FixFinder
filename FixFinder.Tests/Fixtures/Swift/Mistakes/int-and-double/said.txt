@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:13: error: binary operator '*' cannot be applied to operands of type 'Int' and 'Double'
+
+print(count * price)
+
+      ~~~~~ ^ ~~~~~
+
+main.swift:3:13: note: overloads for '*' exist with these partially matching parameter lists: (Double, Double), (Duration, Double), (Int, Int)
+
+print(count * price)
+
+            ^
+

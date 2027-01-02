@@ -1,0 +1,29 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:7: error: class 'Student' has no initializers
+
+class Student {
+
+      ^
+
+main.swift:2:9: note: stored property 'name' without initial value prevents synthesized initializers
+
+    var name: String
+
+        ^
+
+                     = ""
+
+main.swift:3:9: note: stored property 'marks' without initial value prevents synthesized initializers
+
+    var marks: [Int]
+
+        ^
+
+                     = []
+
+main.swift:5:15: error: 'Student' cannot be constructed because it has no accessible initializers
+
+let student = Student()
+
+              ^~~~~~~
+

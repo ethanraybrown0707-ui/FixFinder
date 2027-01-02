@@ -21,6 +21,7 @@ public static partial class PercentDividedFirstPatterns
         Divided("logic-rust-percent-divided-first", CodePattern.Files(".rs"), Syntax.CLike, RustWhole),
         Divided("logic-scala-percent-divided-first", CodePattern.Files(".scala", ".sc"), Syntax.Scala, WholeNamedWithVal),
         Divided("logic-kotlin-percent-divided-first", CodePattern.Files(".kt"), Syntax.Kotlin, WholeNamedWithVal),
+        Divided("logic-swift-percent-divided-first", CodePattern.Files(".swift"), Syntax.Swift, WholeNamedInSwift),
         Divided("logic-ruby-percent-divided-first", CodePattern.Files(".rb"), Syntax.Python, RubyWhole),
         Divided("logic-fsharp-percent-divided-first", CodePattern.Files(".fsx"), Syntax.FSharp, FSharpWhole),
         Divided("logic-fortran-percent-divided-first", CodePattern.Files(".f90", ".f95", ".f03", ".f08"), Syntax.Fortran, FortranWhole),
@@ -62,6 +63,10 @@ public static partial class PercentDividedFirstPatterns
     /// <summary>Scala and Kotlin: val name = 45, var name: Int, or a parameter name: Int.</summary>
     private static bool WholeNamedWithVal(string name, IReadOnlyList<string> masked) =>
         AnyLine(masked, Declared(@"\b(?:val|var)\s+NAME\s*(?::\s*(?:Int|Long|Short|Byte)\s*)?=\s*-?\d+L?(?![.\w])|\b(?:val|var)\s+NAME\s*:\s*(?:Int|Long|Short|Byte)\b|[(,]\s*NAME\s*:\s*(?:Int|Long)\b", name));
+
+    /// <summary>Swift: let name = 45, var name: Int, a count, or a parameter name: Int.</summary>
+    private static bool WholeNamedInSwift(string name, IReadOnlyList<string> masked) =>
+        AnyLine(masked, Declared(@"\b(?:let|var)\s+NAME\s*(?::\s*Int\s*)?=\s*(?:-?\d+(?![.\w])|[\w.]+\.count\s*$)|\b(?:let|var)\s+NAME\s*:\s*Int\b|[(,]\s*NAME\s*:\s*Int\b", name));
 
     /// <summary>Ruby: given a whole number - 45, gets.to_i, xs.length - and nothing that holds a fraction.</summary>
     private static bool RubyWhole(string name, IReadOnlyList<string> masked)

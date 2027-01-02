@@ -1,0 +1,4 @@
+line 1: binary operator '*' cannot be applied to operands of type 'String' and 'Int'
+  explained as: The sign on this line does not work on values of these two types.
+  swift-text-repeated changes line 1 to:
+    | print(String(repeating: "ab", count: 3))

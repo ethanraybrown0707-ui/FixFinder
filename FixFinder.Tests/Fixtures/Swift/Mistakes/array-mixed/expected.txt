@@ -1,0 +1,3 @@
+line 1: heterogeneous collection literal could only be inferred to '[Any]'; add explicit type annotation if this is intentional
+  explained as: The items written here are of different types.
+  no change

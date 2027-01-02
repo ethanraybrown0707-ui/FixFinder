@@ -1,0 +1,4 @@
+line 1: expected 'in' after for-each pattern
+  explained as: A Swift for loop says a name, then the word in, then what to go through.
+  swift-in-left-out changes line 1 to:
+    | for i in 0..<3 { print(i) }

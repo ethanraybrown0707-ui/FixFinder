@@ -1,0 +1,4 @@
+line 2: cannot use mutating member on immutable value: 'marks' is a 'let' constant
+  explained as: let gives a name its value once, for good.
+  swift-compiler-suggestion changes line 1 to:
+    | var marks = [60, 72]

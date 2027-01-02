@@ -31,6 +31,8 @@ public sealed class ParserRegistry
             new JavaStackTraceParser(),
             new ScalaCompileParser(),
             new KotlinCompileParser(),
+            new SwiftCompileParser(),
+            new SwiftRuntimeParser(),
             new OCamlCompileParser(),
             new OCamlExceptionParser(),
             new GoPanicParser(),

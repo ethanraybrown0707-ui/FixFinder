@@ -1,0 +1,6 @@
+line 2: expected '{' after 'if' condition
+  explained as: What an if, an else or a loop does goes between { and }, even when it is one line.
+  swift-block-braces changes lines 2 to 3 to:
+    | if count > 2 {
+    |     print("many")
+    | }

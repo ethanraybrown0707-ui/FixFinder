@@ -67,6 +67,7 @@ public static partial class NotFoundAsPositionPatterns
             @"(?<![\w$.])(?<list>(?>[A-Za-z_]\w*))\s*\(\s*{P}\s*\)", "Scala stops with ArrayIndexOutOfBoundsException", ListsDeclared: true),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, @"^\s*(?:val|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*(?<called>(?>[\w.]+))\s*\(",
             Brackets + @"|(?<![\w$])(?<list>(?>[A-Za-z_]\w*))\s*\.\s*(?:get|elementAt)\s*\(\s*{P}\s*\)", "Kotlin stops with an index out of bounds"),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, @"^\s*(?:let|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*(?<called>(?>[\w.]+))\s*\(", Brackets, "Swift stops with Index out of range"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, @"^\s*(?<name>(?>[A-Za-z]\w*))\s*=\s*(?<called>(?>\w+))\s*\(",
             @"(?<![\w$%])(?<list>(?>[A-Za-z]\w*))\s*\(\s*{P}\s*\)",
             "Fortran reads outside the array - built with bounds checked it stops, and without, it reads whatever is there",
@@ -189,7 +190,7 @@ public static partial class NotFoundAsPositionPatterns
         var defines = dialect.Language switch
         {
             "python" => PythonFunction(),
-            "go" => GoFunction(),
+            "go" or "swift" => GoFunction(),
             "rust" => RustFunction(),
             "ruby" => RubyFunction(),
             "php" or "lua" or "js" => WordFunction(),

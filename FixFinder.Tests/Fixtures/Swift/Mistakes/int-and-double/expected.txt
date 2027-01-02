@@ -1,0 +1,4 @@
+line 3: binary operator '*' cannot be applied to operands of type 'Int' and 'Double'
+  explained as: Swift never mixes whole numbers with ones that have a fraction by itself.
+  swift-whole-and-fraction changes line 3 to:
+    | print(Double(count) * price)

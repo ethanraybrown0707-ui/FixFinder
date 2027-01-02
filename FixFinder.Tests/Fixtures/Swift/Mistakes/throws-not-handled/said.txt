@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:7:16: error: errors thrown from here are not handled
+
+    let left = try take(30)
+
+               ^
+

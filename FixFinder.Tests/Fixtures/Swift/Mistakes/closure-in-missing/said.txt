@@ -1,0 +1,29 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:34: error: consecutive statements on a line must be separated by ';'
+
+let doubled = [1, 2].map { number number * 2 }
+
+                                 ^
+
+                                 ;
+
+main.swift:1:28: error: cannot find 'number' in scope
+
+let doubled = [1, 2].map { number number * 2 }
+
+                           ^~~~~~
+
+main.swift:1:35: error: cannot find 'number' in scope
+
+let doubled = [1, 2].map { number number * 2 }
+
+                                  ^~~~~~
+
+main.swift:1:26: error: contextual type for closure argument list expects 1 argument, which cannot be implicitly ignored
+
+let doubled = [1, 2].map { number number * 2 }
+
+                         ^
+
+                           _ in
+

@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:21: error: extensions must not contain stored properties
+
+extension Int { var half = 2 }
+
+                    ^
+

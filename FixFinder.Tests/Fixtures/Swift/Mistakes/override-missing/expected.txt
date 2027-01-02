@@ -1,0 +1,4 @@
+line 5: overriding declaration requires an 'override' keyword
+  explained as: The class above this one has a method of the same name.
+  swift-compiler-suggestion changes line 5 to:
+    |     override func speak() { print("Woof") }

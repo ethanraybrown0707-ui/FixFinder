@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:21: error: cannot convert value of type 'String' to expected element type 'Int'
+
+let marks: [Int] = ["a", "b"]
+
+                    ^
+
+main.swift:1:26: error: cannot convert value of type 'String' to expected element type 'Int'
+
+let marks: [Int] = ["a", "b"]
+
+                         ^
+

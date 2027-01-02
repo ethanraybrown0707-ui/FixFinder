@@ -56,6 +56,8 @@ public static partial class CopyPastePatterns
             new(@"^(?<lead>\s*let\s+(?:mutable\s+)?)(?<target>[A-Za-z_]\w*)\s*=(?!=)\s*(?<right>.*\S)\s*$")),
         new("logic-scala-copied-line", CodePattern.Files(".scala", ".sc"), Syntax.Scala, new(BraceAssignment)),
         new("logic-kotlin-copied-line", CodePattern.Files(".kt"), Syntax.Kotlin, new(BraceAssignment)),
+        new("logic-swift-copied-line", CodePattern.Files(".swift"), Syntax.Swift,
+            new(@"^(?<lead>\s*(?:(?:let|var)\s+)?)(?<target>[A-Za-z_]\w*(?:\.\w+)*)\s*(?::\s*[^=]+)?=(?!=)\s*(?<right>.*\S)\s*$(?<!,\s*)")),
         new("logic-elixir-copied-line", CodePattern.Files(".ex", ".exs"), Syntax.Python,
             new(@"^(?<lead>\s*)(?<target>[a-z_]\w*)\s*=(?![=~>])\s*(?<right>.*\S)\s*$")),
         new("logic-erlang-copied-line", CodePattern.Files(".erl"), Syntax.Erlang,
@@ -92,6 +94,9 @@ public static partial class CopyPastePatterns
             var right = source.Lines[line].Substring(above.Groups["right"].Index, above.Groups["right"].Length);
             var copiedRight = source.Lines[next].Substring(copied.Groups["right"].Index, copied.Groups["right"].Length);
             if (right != copiedRight) continue;
+
+            // var n = n makes a copy of a parameter to change, so answer = n below it was not copied from it.
+            if (right == source.Lines[line].Substring(above.Groups["target"].Index, above.Groups["target"].Length)) continue;
 
             // The line above reads the word its name is told apart by - and only that one, not the copy's word too. Read as
             // written, so a key in quotes counts: box["width"] reads width as much as box.width does.

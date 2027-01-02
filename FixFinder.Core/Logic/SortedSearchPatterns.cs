@@ -82,6 +82,8 @@ public static partial class SortedSearchPatterns
             new(@"^\s*(?:val|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*(?:listOf|mutableListOf|arrayListOf|arrayOf|intArrayOf|longArrayOf|doubleArrayOf)\((?<items>[^()]*)\)\s*$"),
             new(@"^\s*(?:listOf|mutableListOf|arrayListOf|arrayOf|intArrayOf|longArrayOf|doubleArrayOf)\((?<items>[^()]*)\)\s*$"),
             [new(@"(?<![\w.])(?<list>(?>[A-Za-z_]\w*))\s*\.\s*binarySearch(?:By)?\s*[({]")]),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift,
+            new(@"^\s*(?:let|var)\s+(?<name>(?>\w+))\s*(?::[^=]+)?=\s*\[(?<items>[^\[\]]*)\]\s*$"), new(@"^\s*\[(?<items>[^\[\]]*)\]\s*$"), []),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran,
             new(@"^\s*(?:integer|real)\b[^:]*::\s*(?<name>(?>\w+))\s*(?:\(\s*\d+\s*\))?\s*=\s*(?:\[(?<items>[^\[\]]*)\]|\(/(?<items>[^/]*)/\))\s*$", RegexOptions.IgnoreCase),
             new(@"^\s*(?:\[(?<items>[^\[\]]*)\]|\(/(?<items>[^/]*)/\))\s*$"), [], IgnoreCase: true),
@@ -338,7 +340,7 @@ public static partial class SortedSearchPatterns
     private static bool DefinesAFunction(string line, string language) => language switch
     {
         "python" => PythonDefines().IsMatch(line),
-        "go" => GoDefines().IsMatch(line),
+        "go" or "swift" => GoDefines().IsMatch(line),
         "rust" => RustDefines().IsMatch(line),
         "ruby" => RubyDefines().IsMatch(line),
         "php" or "lua" => WordFunction().IsMatch(line),

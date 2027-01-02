@@ -927,14 +927,18 @@ public static partial class AbstractChecks
             IReadOnlyList<string>? raises = null) =>
             findings.Add(new AnalysisFinding(id, span, message, severity, confidence, kind, FoundBy) { Raises = raises });
 
+        /// <summary>Whether a loop's range is one that ends before it starts, which stops a Swift program before the loop is reached.</summary>
+        private bool StopsMakingItsRange(SourceSpan loop) => findings.Any(found => found.CheckId == Failures.RangeBackwards && found.Span.Line == loop.Line);
+
         private string Quote(Expr expression) =>
-            (IsRust || IsKotlin) && IrText.Kept(expression) is { } kept ? kept : source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
+            (IsRust || IsKotlin || IsSwift) && IrText.Kept(expression) is { } kept ? kept : source.Of(expression.Span) is { Length: > 0 } text ? text : IrText.AsWritten(expression);
 
         /// <param name="asCallee">Whether this is what a call runs, which some languages allow on nothing.</param>
         private void Inspect(Expr expression, AbstractState state, bool asCallee = false)
         {
             if (IsRust) CheckRust(expression, state);
             if (IsKotlin) CheckKotlin(expression, state);
+            if (IsSwift) CheckSwift(expression, state);
             switch (expression)
             {
                 case Binary { Operator: BinaryOperator.And } both:
@@ -999,7 +1003,7 @@ public static partial class AbstractChecks
                     break;
 
                 case ElementAccess element:
-                    if (!IsKotlin) CheckNotNull(element.Target, element, state, "taking an item from it");
+                    if (!IsKotlin && !IsSwift) CheckNotNull(element.Target, element, state, "taking an item from it");
                     CheckIndex(element, state);
                     break;
 
@@ -1474,6 +1478,7 @@ public static partial class AbstractChecks
             SourceLanguage.Java when method is "pop" or "element" or "getFirst" or "getLast" or "removeFirst" or "removeLast" =>
                 "a NoSuchElementException (EmptyStackException for a Stack)",
             SourceLanguage.Kotlin when method is "first" or "last" or "single" or "random" or "max" or "min" or "removeFirst" or "removeLast" => Failures.TakingFromEmpty(SourceLanguage.Kotlin),
+            SourceLanguage.Swift when method is "removeFirst" or "removeLast" => Failures.TakingFromEmpty(SourceLanguage.Swift, method),
             _ => null,
         };
 
@@ -1601,6 +1606,13 @@ public static partial class AbstractChecks
                 }
 
                 var refused = precondition.Asserted is { } asserted ? $"when `{Quote(asserted)}` does not hold," : $"when `{Quote(precondition.Failure)}`";
+                if (IsSwift)
+                {
+                    Report("analysis-contract-broken", call.Span, $"`{Quote(call)}` gives `{CalledName(target)}` what it refuses: {refused} the program stops there ({Places.Line(precondition.Span, call.Span)})",
+                        Severity.Error, Confidence.Certain);
+                    return;
+                }
+
                 if (precondition.StopsTheProgram)
                 {
                     Report("analysis-contract-broken", call.Span,
@@ -1858,7 +1870,7 @@ public static partial class AbstractChecks
 
             foreach (var (span, (testedCanBeTrue, testedCanBeFalse, block, branch)) in _conditions)
             {
-                if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) || IsAskedForTheCompiler(branch.Condition) || IsBash && AsksAfterASetting(branch.Condition) ||
+                if (testedCanBeTrue == testedCanBeFalse || IsDeliberateConstant(branch.Condition) || IsAskedForTheCompiler(branch.Condition) || IsNeededAnyway(branch.Condition, testedCanBeTrue) || IsBash && AsksAfterASetting(branch.Condition) ||
                     branch.Condition is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(branch.Condition) ||
                     HoldsATestAlreadySaid(branch.Condition)) continue;
 
@@ -1886,7 +1898,7 @@ public static partial class AbstractChecks
                 // failing, goes on to test b, so a never true leaves the loop free to run.
                 if (block.IsLoopHead)
                 {
-                    if (!canBeTrue && fixpoint.WayOutOf(block.Id)?.Target == unguarded)
+                    if (!canBeTrue && fixpoint.WayOutOf(block.Id)?.Target == unguarded && !StopsMakingItsRange(span))
                         // for (i in 5..1) asks nothing in words: what its test is written as is where the numbers end.
                         Report("analysis-loop-never-runs", span, branch.Condition is Binary { Left: Name counter, Right: var end } asked && end.Span == asked.Span
                                 ? $"`{IrText.AsWritten(counter)}` would start {(asked.Operator is BinaryOperator.Less or BinaryOperator.Greater ? "at or past" : "past")} `{text}`, where the loop ends, so the loop never runs"
@@ -1919,7 +1931,7 @@ public static partial class AbstractChecks
 
             foreach (var (span, (canBeTrue, canBeFalse, choice)) in _choices)
             {
-                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) || IsAskedForTheCompiler(choice.Test) || IsBash && AsksAfterASetting(choice.Test) ||
+                if (canBeTrue == canBeFalse || IsDeliberateConstant(choice.Test) || IsAskedForTheCompiler(choice.Test) || IsNeededAnyway(choice.Test, canBeTrue) || IsBash && AsksAfterASetting(choice.Test) ||
                     choice.Test is Name { Identifier: var flag } && Switches.Contains(flag) || ChecksAHint(choice.Test) ||
                     HoldsATestAlreadySaid(choice.Test)) continue;
 

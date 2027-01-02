@@ -1,0 +1,4 @@
+line 3: 'async' call in a function that does not support concurrency
+  explained as: An async function may have to wait, and only code that may wait too can call it.
+  swift-compiler-suggestion changes line 2 to:
+    | func show() async {

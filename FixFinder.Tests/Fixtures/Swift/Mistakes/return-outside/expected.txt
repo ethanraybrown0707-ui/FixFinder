@@ -1,0 +1,3 @@
+line 1: return invalid outside of a func
+  explained as: return gives a value back from a function, and this line is not inside one.
+  no change

@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:5:15: error: 'balance' is inaccessible due to 'private' protection level
+
+print(account.balance)
+
+              ^~~~~~~
+
+main.swift:2:17: note: 'balance' declared here
+
+    private var balance = 100
+
+                ^
+

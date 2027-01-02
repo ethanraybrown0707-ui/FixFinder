@@ -9,7 +9,7 @@ public sealed record CallTarget(IrFunction Function, bool Bound)
     /// A method a subclass can replace, so what this one returns says nothing certain about what the call returns. Only
     /// top-level, nested and static functions are certainly the code that runs.
     /// </summary>
-    public bool Overridable => MayBeReplaced || Function.Owner is not null && !Function.IsStatic && !Function.CannotBeReplaced && Function.EnclosedBy is null or IrFunction.ModuleBody;
+    public bool Overridable => MayBeReplaced || Function.DiffersByComputer || Function.Owner is not null && !Function.IsStatic && !Function.CannotBeReplaced && Function.EnclosedBy is null or IrFunction.ModuleBody;
 
     /// <summary>Whether another class's method may run in its place though it is static, as PHP's <c>static::make()</c> runs the class's own that it is called on.</summary>
     public bool MayBeReplaced { get; init; }
@@ -98,6 +98,7 @@ public sealed class CallTargets(IrProgram program)
     public CallTarget? Resolve(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
     {
         if (program.Language == SourceLanguage.Kotlin) return InKotlin(call, caller, callerLocals);
+        if (program.Language == SourceLanguage.Swift) return InSwift(call, caller, callerLocals);
 
         var arguments = call.Arguments.Count;
 
@@ -293,6 +294,33 @@ public sealed class CallTargets(IrProgram program)
 
             case Member { Target: Name { Identifier: var type }, MemberName: var method } when !callerLocals.Contains(type) && _classes[type].Any():
                 return OwnInKotlin(type, method, call, caller) is { Function.IsStatic: true } ofTheObject ? ofTheObject : null;
+
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    /// The Swift function a call runs. The reader has chosen it by its labels, as Swift does, and named both alike where there are several, so
+    /// the one of that name is the one meant; one a class made from this one may have in its place is not chosen.
+    /// </summary>
+    private CallTarget? InSwift(Call call, IrFunction caller, IReadOnlySet<string> callerLocals)
+    {
+        CallTarget? Own(string owner, string name) =>
+            Single(_classes[owner]) is { } type && Single(type.Methods.Where(method => method.Name == name && TakesInKotlin(method, call))) is { } own ? new CallTarget(own, false) : null;
+
+        switch (call.Callee)
+        {
+            case Name { Identifier: var name }:
+                if (Single(_nested[$"{caller.FullName}/{name}"]) is { } nested) return new CallTarget(nested, false);
+                if (callerLocals.Contains(name) && caller.Name != IrFunction.ModuleBody) return null;
+                return Single(_topLevel[name].Where(function => TakesInKotlin(function, call))) is { } free ? new CallTarget(free, false) : null;
+
+            case Member { Target: Name { Identifier: "this" }, MemberName: var method } when ClassOf(caller) is { } owner:
+                return Own(owner, method);
+
+            case Member { Target: Name { Identifier: var type }, MemberName: var method } when !callerLocals.Contains(type) && _classes[type].Any():
+                return Own(type, method) is { Function.IsStatic: true } ofTheType ? ofTheType : null;
 
             default:
                 return null;

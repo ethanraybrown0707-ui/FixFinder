@@ -1,0 +1,23 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:7: error: value of optional type 'Int?' must be unwrapped to a value of type 'Int'
+
+print(number + 1)
+
+      ^
+
+main.swift:3:7: note: coalesce using '??' to provide a default when the optional value contains 'nil'
+
+print(number + 1)
+
+      ^
+
+      (      ?? <#default value#>)
+
+main.swift:3:7: note: force-unwrap using '!' to abort execution if the optional value contains 'nil'
+
+print(number + 1)
+
+      ^
+
+            !
+

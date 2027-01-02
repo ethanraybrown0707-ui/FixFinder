@@ -31,6 +31,12 @@ internal static class CollectionCalls
         "equal_range", "fill",
     };
 
+    /// <summary>What Swift's arrays, sets and dictionaries are asked for that changes none of them, by the names the reader gives it.</summary>
+    private static readonly HashSet<string> SwiftReads = new(StringComparer.Ordinal)
+    {
+        "map", "sorted", "shuffled", "reversed", "filter", "compactMap", "dropFirst", "dropLast", "prefix", "suffix",
+    };
+
     /// <summary>What a stream or a query passes its items through without making one where there was none.</summary>
     private static readonly HashSet<string> MakesNoItem = new(StringComparer.Ordinal)
     {
@@ -44,7 +50,6 @@ internal static class CollectionCalls
         "pollLast", "drainTo", "Pop", "Dequeue", "Remove", "RemoveAt", "RemoveRange", "RemoveAll", "RemoveWhere", "RemoveFirst", "RemoveLast", "Clear", "__delitem__", "erase", "pop_back", "pop_front",
     };
 
-    /// <summary>Whether a method may leave a collection with fewer items than it had, in any of the languages.</summary>
     /// <summary>
     /// How many items are left once del takes part of a list out: del prices[3:] leaves at most three, and as many as there were where there
     /// were fewer. Null where the program does not write out how many.
@@ -79,6 +84,7 @@ internal static class CollectionCalls
         _ => null,
     };
 
+    /// <summary>Whether a method may leave a collection with fewer items than it had, in any of the languages.</summary>
     public static bool TakesSomethingOut(string method) => Takes.Contains(method);
 
     /// <summary>Whether a method of a collection leaves it with as many items as it had.</summary>
@@ -87,6 +93,7 @@ internal static class CollectionCalls
         SourceLanguage.Java => JavaReads.Contains(method),
         SourceLanguage.CSharp => CSharpReads.Contains(method),
         SourceLanguage.Cpp => CppReads.Contains(method),
+        SourceLanguage.Swift => SwiftReads.Contains(method),
         _ => false,
     };
 

@@ -55,6 +55,9 @@ public static partial class WrongCollectionPatterns
         new("logic-kotlin-wrong-list", CodePattern.Files(".kt"), Syntax.Kotlin,
             new(@"\bfor\s*\(\s*(?<item>[A-Za-z_]\w*)\s+in\s+(?<items>[A-Za-z_]\w*)\s*\)" +
                 @"|\bfor\s*\(\s*\(\s*[A-Za-z_]\w*\s*,\s*(?<item>[A-Za-z_]\w*)\s*\)\s+in\s+(?<items>[A-Za-z_]\w*)\.withIndex\(\s*\)\s*\)")),
+        new("logic-swift-wrong-list", CodePattern.Files(".swift"), Syntax.Swift,
+            new(@"\bfor\s+(?<item>[A-Za-z_]\w*)\s+in\s+(?<items>[A-Za-z_]\w*)\s*\{" +
+                @"|\bfor\s*\(\s*[A-Za-z_]\w*\s*,\s*(?<item>[A-Za-z_]\w*)\s*\)\s+in\s+(?<items>[A-Za-z_]\w*)\.enumerated\(\s*\)\s*\{")),
         new("logic-powershell-wrong-list", CodePattern.Files(".ps1"), Syntax.Python,
             new(@"\bforeach\s*\(\s*\$(?<item>[A-Za-z_]\w*)\s+in\s+\$(?<items>[A-Za-z_]\w*)\s*\)", RegexOptions.IgnoreCase)),
         new("logic-fsharp-wrong-list", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp,

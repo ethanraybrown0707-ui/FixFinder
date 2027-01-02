@@ -1,0 +1,4 @@
+line 4: cannot find 'gret' in scope
+  explained as: Nothing of this name can be seen from this line.
+  swift-similar-name changes line 4 to:
+    | greet(name: "Ada")

@@ -1,0 +1,3 @@
+line 1: extensions must not contain stored properties
+  explained as: An extension adds functions and worked-out values to a type, and cannot add something for each object to keep.
+  no change

@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:14: error: cannot convert value of type 'Int' to specified type 'Day'
+
+let d: Day = 1
+
+             ^
+
+             Day(rawValue:  ) ?? <#default value#>
+

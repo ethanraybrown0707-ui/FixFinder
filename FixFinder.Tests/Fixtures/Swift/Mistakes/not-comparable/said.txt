@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:14: error: referencing operator function '>' on 'Comparable' requires that 'T' conform to 'Comparable'
+
+    return a > b ? a : b
+
+             ^
+
+Swift.Comparable:1:17: note: where 'Self' = 'T'
+
+public protocol Comparable : Equatable, ~Copyable, ~Escapable {
+
+                ^
+

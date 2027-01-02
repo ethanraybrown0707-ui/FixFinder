@@ -1,0 +1,4 @@
+line 1: cannot find operator '..' in scope; did you mean '...'?
+  explained as: This sign is not one of Swift's.
+  swift-compiler-suggestion changes line 1 to:
+    | for i in 0...3 {

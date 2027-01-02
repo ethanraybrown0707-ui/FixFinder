@@ -109,6 +109,11 @@ public static partial class RunningBestPatterns
             new(@"^\s*for\s*\(\s*(?<item>[a-z_]\w*)\s+in\s+(?<items>[a-z_][\w.]*)\s*\)"),
             new(@"^\s*for\s*\(\s*(?<index>[a-z_]\w*)\s+in\s+(?:0\s*(?:until\b|\.\.)|[a-z_][\w.]*\.indices\b)"),
             items => $"{items}[0]", 0, "a list"),
+        new("logic-swift-best-starts-at-zero", CodePattern.Files(".swift"), Syntax.Swift,
+            new(@"^(?<indent>\s*)var\s+(?<name>[a-z_]\w*)(?:\s*:\s*\w+)?\s*=\s*(?<zero>0(?:\.0)?)\s*$"),
+            new(@"^\s*for\s+(?<item>[a-z_]\w*)\s+in\s+(?<items>[a-z_][\w.]*)\s*\{"),
+            new(@"^\s*for\s+(?<index>[a-z_]\w*)\s+in\s+(?:0\s*\.\.|[a-z_][\w.]*\.indices\b)"),
+            items => $"{items}[0]", 0, "an array"),
     ];
 
     public static IReadOnlyList<ILogicPattern> All { get; } =

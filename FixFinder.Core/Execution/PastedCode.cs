@@ -47,14 +47,15 @@ public static partial class PastedCode
 
     /// <summary>
     /// Where in its folder the code is saved, and as what: pasted.py, pasted.c and so on - except Java, whose file has to
-    /// be named for its class, the one with main if it has one, and sit under the folders of its package, in src; and
-    /// Erlang, whose file erlc will compile only under its module's name.
+    /// be named for its class, the one with main if it has one, and sit under the folders of its package, in src;
+    /// Erlang, whose file erlc will compile only under its module's name; and Swift, whose programs start in main.swift.
     /// </summary>
     public static string RelativePathFor(string code, CodeLanguage language)
     {
         if (language == CodeLanguage.Erlang)
             return (ErlangModule().Match(code) is { Success: true } module ? module.Groups["name"].Value : "pasted") + ".erl";
 
+        if (language == CodeLanguage.Swift) return "main.swift";
         if (language != CodeLanguage.Java) return "pasted" + language.Extensions[0];
 
         var types = JavaTypeDeclaration().Matches(code).Cast<Match>().ToList();
@@ -117,6 +118,12 @@ public static partial class PastedCode
             new(@"^[ \t]*fun\s+main\s*\([^)\n]*\)\s*(?:=|\{)", RegexOptions.Multiline), new(@"\b(?:listOf|mutableListOf|mapOf|mutableMapOf|setOf|arrayOf|intArrayOf)\s*[(<]"),
             new(@"\breadln(?:OrNull)?\s*\(\s*\)"), new(@"\bdata\s+class\s+\w+\s*\(\s*(?:private\s+)?va[lr]\b"), new(@"^[ \t]*import\s+kotlinx?\.", RegexOptions.Multiline),
             new(@"\bwhen\s*(?:\([^)\n]*\)\s*)?\{\s*$", RegexOptions.Multiline)]),
+        // func is Go's too, so only Swift's ways of writing one are counted: a parameter with its type after a colon, or -> before what it gives back.
+        (CodeLanguage.Swift, [
+            new(@"^[ \t]*(?:(?:public|private|internal|static|mutating|override)\s+)*func\s+\w+\s*(?:<[^>\n]+>\s*)?\((?:\s*(?:\w+\s+)?\w+\s*:[^)\n]*)?\)\s*(?:async\s+)?(?:throws\s+)?(?:->[^{\n]+)?\{", RegexOptions.Multiline),
+            new(@"\bfunc\s+\w+\s*\([^)\n]*\)\s*(?:throws\s*)?->\s*\S"), new(@"\b(?:if|guard|while)\s+(?:let|var|case)\s+\.?\w+"), new(@"^[ \t]*guard\b[^\n]*\belse\s*\{", RegexOptions.Multiline),
+            new(@"\breadLine\s*\("), new(@"\bfor\s+\w+\s+in\s+[^\n{]+\{\s*$", RegexOptions.Multiline), new(@"\.{3}\s*\w|\.\.<"), new(@"\\\([^)\n]+\)"),
+            new(@"^[ \t]*(?:let|var)\s+\w+\s*:\s*\[?[A-Z]\w*\]?\??", RegexOptions.Multiline), new(@"^[ \t]*import\s+(?:Foundation|SwiftUI|UIKit)\s*$", RegexOptions.Multiline)]),
         (CodeLanguage.OCaml, [
             new(@"^[ \t]*let\s+\(\)\s*=", RegexOptions.Multiline), new(@"^[ \t]*let\s+rec\s+\w+", RegexOptions.Multiline),
             new(@"\bprint_(?:endline|string|int|float|newline)\b"), new(@"\bPrintf\.printf\b"),

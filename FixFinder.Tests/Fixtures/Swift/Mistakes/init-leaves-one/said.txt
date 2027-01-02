@@ -1,0 +1,13 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:6:5: error: return from initializer without initializing all stored properties
+
+    }
+
+    ^
+
+main.swift:3:9: note: 'self.age' not initialized
+
+    var age: Int
+
+        ^
+

@@ -20,13 +20,14 @@ internal static class ChangedBeforeRefusing
 
     public static IEnumerable<AnalysisFinding> Find(IrProgram program, string foundBy)
     {
-        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php)) yield break;
+        if (program.Language is not (SourceLanguage.Python or SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.JavaScript or SourceLanguage.PowerShell or SourceLanguage.Php or
+            SourceLanguage.Swift)) yield break;
 
         foreach (var type in program.Classes)
         {
             var fields = type.Fields.Where(f => !f.IsStatic).Select(f => f.Name).ToHashSet(StringComparer.Ordinal);
             var constructors = type.Methods.Where(m => m.IsConstructor).ToList();
-            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php
+            var heldBefore = program.Language is SourceLanguage.Java or SourceLanguage.Kotlin or SourceLanguage.CSharp or SourceLanguage.PowerShell or SourceLanguage.Php or SourceLanguage.Swift
                 ? fields
                 : constructors.SelectMany(constructor => SetBy(constructor, program.Language)).ToHashSet(StringComparer.Ordinal);
 
@@ -108,9 +109,14 @@ internal static class ChangedBeforeRefusing
         });
     }
 
-    /// <summary>The statements of a guard's way that refuses - ending in raise or throw with no else - and the raise itself.</summary>
+    /// <summary>
+    /// The statements of a guard's way that refuses - ending in raise or throw with no else, or Swift's <c>guard left >= 0 else { throw }</c>,
+    /// which is read as an if with nothing but an else - and the raise itself.
+    /// </summary>
     private static (IReadOnlyList<Stmt> Refusing, Throw Thrown)? Refusal(If guard) =>
-        guard is { Else.Count: 0, Then: [.., Throw { Exception: not null } thrown] } ? (guard.Then, thrown) : null;
+        guard is { Else.Count: 0, Then: [.., Throw { Exception: not null } thrown] } ? (guard.Then, thrown)
+        : guard is { Then.Count: 0, Else: [.., Throw { Exception: not null } refused] } ? (guard.Else, refused)
+        : null;
 
     private static string Raised(Throw thrown) => thrown.Exception switch
     {

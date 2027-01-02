@@ -1,0 +1,5 @@
+line 1: cannot find 'sqrt' in scope
+  explained as: This name is in Foundation, the library that comes with Swift.
+  swift-import-foundation changes what comes before line 1, adding:
+    | import Foundation
+    |

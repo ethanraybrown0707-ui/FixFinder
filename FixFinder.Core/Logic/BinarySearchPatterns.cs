@@ -59,6 +59,8 @@ public static partial class BinarySearchPatterns
             new(@"^\s*def\s+(?<name>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)"), ["{0}.length", "{0}.size"]),
         new("logic-kotlin-binary-search", CodePattern.Files(".kt"), Syntax.Kotlin, Plain, "=",
             new(@"^\s*(?:(?:private|internal|public|override|tailrec)\s+)*fun\s+(?:<[^>]*>\s*)?(?<name>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)"), ["{0}.size", "{0}.length"], Overflows: true),
+        new("logic-swift-binary-search", CodePattern.Files(".swift"), Syntax.Swift, Plain, "=",
+            new(@"^\s*(?:(?:private|public|static|internal)\s+)*func\s+(?<name>[A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\((?<parameters>[^)]*)\)"), ["{0}.count"], Overflows: true),
         new("logic-powershell-binary-search", CodePattern.Files(".ps1"), Syntax.Python, Dollar, "=",
             new(@"^\s*function\s+(?<name>[A-Za-z_][\w-]*)\s*\((?<parameters>[^)]*)\)", RegexOptions.IgnoreCase), ["{0}.Count", "{0}.Length"]),
         new("logic-fsharp-binary-search", CodePattern.Files(".fs", ".fsx"), Syntax.FSharp, Plain, "<-",

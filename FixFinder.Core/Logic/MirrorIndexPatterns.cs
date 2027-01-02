@@ -64,6 +64,7 @@ public static partial class MirrorIndexPatterns
         Mirror("logic-fsharp-mirror-index", CodePattern.Files(".fsx", ".fs"), Syntax.FSharp),
         Mirror("logic-scala-mirror-index", CodePattern.Files(".scala", ".sc"), Syntax.Scala),
         Mirror("logic-kotlin-mirror-index", CodePattern.Files(".kt"), Syntax.Kotlin),
+        Mirror("logic-swift-mirror-index", CodePattern.Files(".swift"), Syntax.Swift),
         Mirror("logic-elixir-mirror-index", CodePattern.Files(".exs", ".ex"), Syntax.Python),
         MirrorFromOne("logic-lua-mirror-index", CodePattern.Files(".lua"), Syntax.Lua, Lua),
         MirrorFromOne("logic-fortran-mirror-index", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, Fortran),
@@ -82,7 +83,7 @@ public static partial class MirrorIndexPatterns
     /// An item taken from the other end: word[len(word) - i], word.charAt(word.length() - i), $word[strlen($word) - $i],
     /// word.[word.Length - i], word(word.length - i) - the length of the same list, or a name that holds it, then - and the position.
     /// </summary>
-    [GeneratedRegex(@"(?<![\w$.])(?<items>\$?[A-Za-z_]\w*)(?:\.?\[|\(|\.charAt\(|\.at\(|\.get\()\s*(?<length>len\(\s*\k<items>\s*\)|\k<items>\.(?:len\(\)|length\(\)|size\(\)|(?:length|size|Length|Count)\b)|(?:strlen|count|length)\(\s*\k<items>\s*\)|(?<lengthName>[A-Za-z_]\w*))\s*-\s*(?<index>\$?[A-Za-z_]\w*)\s*[\])]")]
+    [GeneratedRegex(@"(?<![\w$.])(?<items>\$?[A-Za-z_]\w*)(?:\.?\[|\(|\.charAt\(|\.at\(|\.get\()\s*(?<length>len\(\s*\k<items>\s*\)|\k<items>\.(?:len\(\)|length\(\)|size\(\)|(?:length|size|Length|Count|count(?!\s*\())\b)|(?:strlen|count|length)\(\s*\k<items>\s*\)|(?<lengthName>[A-Za-z_]\w*))\s*-\s*(?<index>\$?[A-Za-z_]\w*)\s*[\])]")]
     private static partial Regex FromTheOtherEnd();
 
     /// <summary>Perl's substr($word, length($word) - $i, 1) and Elixir's String.at(word, String.length(word) - i).</summary>
@@ -121,7 +122,7 @@ public static partial class MirrorIndexPatterns
     /// <summary>Whether a name was given the list's length above the line: int length = strlen(word);, n := len(word), my $n = length($word);.</summary>
     private static bool HoldsLengthOf(IReadOnlyList<string> masked, int usedOn, string name, string items)
     {
-        var given = $@"(?<![\w$.]){Regex.Escape(name)}\s*(?::=|=)(?!=)\s*(?:\(\w+\)\s*)?(?:len\(\s*{Regex.Escape(items)}\s*\)|{Regex.Escape(items)}\.(?:len\(\)|length\(\)|size\(\)|(?:length|size|Length|Count)\b)|(?:strlen|count|length)\(\s*{Regex.Escape(items)}\s*\))";
+        var given = $@"(?<![\w$.]){Regex.Escape(name)}\s*(?::=|=)(?!=)\s*(?:\(\w+\)\s*)?(?:len\(\s*{Regex.Escape(items)}\s*\)|{Regex.Escape(items)}\.(?:len\(\)|length\(\)|size\(\)|(?:length|size|Length|Count|count(?!\s*\())\b)|(?:strlen|count|length)\(\s*{Regex.Escape(items)}\s*\))";
 
         return Enumerable.Range(0, usedOn).Any(lineIndex => Regex.IsMatch(masked[lineIndex], given));
     }

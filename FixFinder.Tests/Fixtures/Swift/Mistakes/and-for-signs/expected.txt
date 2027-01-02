@@ -1,0 +1,4 @@
+line 2: expected '{' after 'if' condition
+  explained as: What an if, an else or a loop does goes between { and }, even when it is one line.
+  swift-words-for-signs changes line 2 to:
+    | if count > 2 && count < 9 {

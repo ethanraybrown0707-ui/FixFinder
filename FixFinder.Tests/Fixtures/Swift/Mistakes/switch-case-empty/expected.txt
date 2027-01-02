@@ -1,0 +1,4 @@
+line 3: 'case' label in a 'switch' must have at least one executable statement
+  explained as: Each case of a switch has to do something.
+  swift-cases-together changes lines 3 to 4 to:
+    | case 6, 7:

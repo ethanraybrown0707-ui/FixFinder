@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:17: error: 'async' call in a function that does not support concurrency
+
+    let value = fetch()
+
+                ^
+
+main.swift:2:6: note: add 'async' to function 'show()' to make it asynchronous
+
+func show() {
+
+     ^
+
+            async
+

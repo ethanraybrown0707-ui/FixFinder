@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:27: error: dictionary of type '[String : Int]' cannot be initialized with array literal
+
+var ages: [String: Int] = ["Ada"]
+
+                          ^
+
+main.swift:1:27: note: did you mean to use a dictionary literal instead?
+
+var ages: [String: Int] = ["Ada"]
+
+                          ^
+
+                                : <#value#>
+

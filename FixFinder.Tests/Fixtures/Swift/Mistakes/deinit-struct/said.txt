@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:1:12: error: deinitializer cannot be declared in struct 'A' that conforms to 'Copyable'
+
+struct A { deinit { } }
+
+           ^
+
+main.swift:1:8: note: consider adding '~Copyable' to struct 'A'
+
+struct A { deinit { } }
+
+       ^
+
+         : ~Copyable 
+

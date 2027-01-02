@@ -1,0 +1,4 @@
+line 1: cannot find 'Math' in scope
+  explained as: Java and JavaScript keep max, sqrt and the rest in something called Math.
+  swift-math changes line 1 to:
+    | print(max(3, 4))

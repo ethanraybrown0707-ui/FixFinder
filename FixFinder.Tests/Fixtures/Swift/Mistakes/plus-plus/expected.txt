@@ -1,0 +1,4 @@
+line 2: cannot find operator '++' in scope; did you mean '+= 1'?
+  explained as: Swift has no ++ and no --.
+  swift-increment changes line 2 to:
+    | count += 1

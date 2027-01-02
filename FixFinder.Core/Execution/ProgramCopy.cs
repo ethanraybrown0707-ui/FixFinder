@@ -36,7 +36,7 @@ public static class ProgramCopy
 
     /// <summary>
     /// The folder a copy of the program has to hold: for Java, Kotlin, C and C++ the one that holds both its source and the
-    /// folder it starts from; for C# its project; for Go its module; for a Python package the folder it is run from.
+    /// folder it starts from; for C# its project; for Go its module; for Swift its package; for a Python package the folder it is run from.
     /// </summary>
     public static string RootOf(string file)
     {
@@ -48,6 +48,7 @@ public static class ProgramCopy
             ".cs" when ProgramLayout.CSharpProject(file) is { } project => Path.GetDirectoryName(project)!,
             ".go" when ProgramLayout.GoPackageOf(file).Module is { } module => module,
             ".scala" or ".sc" => ScalaProgram.Of(file).Folder,
+            ".swift" => SwiftProgram.Of(file).Folder,
             ".py" when NotebookScript.Of(file) is { } notebook => Path.GetDirectoryName(notebook.Notebook)!,
             ".py" => FolderHoldingAll([ProgramLayout.PythonModule(file)?.Folder ?? Path.GetDirectoryName(Path.GetFullPath(file))!, .. ProgramLayout.PythonImportFoldersOfTests(file), .. PytestUses(file)]),
             // Tests for Node.js's test runner bring in the program's files by paths of their own, ../src/grades.js among them.

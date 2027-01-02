@@ -1,0 +1,15 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:3:7: error: cannot assign to property: 'point' is a 'let' constant
+
+point.x = 3
+
+~~~~~ ^
+
+main.swift:2:1: note: change 'let' to 'var' to make it mutable
+
+let point = Point()
+
+^~~
+
+var
+

@@ -1,0 +1,16 @@
+Swift/ErrorType.swift:254: Fatal error: Error raised at top level: program.BankError.tooLittle
+
+*** Exception c000001d: Backtracing from 0x7ffd63eac20e... done ***
+
+*** Program crashed: Illegal instruction at 0x00007ffd63eac20e ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+0               0x00007ffd63eac20e <unknown> in swiftCore.dll
+1 [ra]          0x00007ffd63f19907 <unknown> in swiftCore.dll
+2 [ra] [system] 0x00007ff71a3513be main + 269 in program.exe at \\<compiler-generated>
+3 [ra]          0x00007ff71a351b8f <unknown> in program.exe
+4 [ra]          0x00007ffe83b3dda7 <unknown> in KERNEL32.DLL
+5 [ra]          0x00007ffe85359c6c <unknown> in ntdll.dll

@@ -1,0 +1,3 @@
+line 0: Fatal access conflict: a value was read or changed while something else was changing it
+  explained as: Something was read or changed while another part of the program was in the middle of changing it: a variable passed with & and used inside the function too, for one.
+  no change

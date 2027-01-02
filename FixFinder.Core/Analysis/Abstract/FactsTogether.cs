@@ -118,7 +118,7 @@ public sealed class FactsTogether
 
     private bool IsPython => _evaluator.Language == SourceLanguage.Python;
 
-    /// <summary>Whether taking a field of nothing, or an item, ends the way it is on. PHP and PowerShell say so and go on, and Kotlin's compiler lets no other code do it.</summary>
+    /// <summary>Whether taking a field of nothing, or an item, ends the way it is on. PHP and PowerShell say so and go on, and Kotlin's and Swift's compilers let no other code do it.</summary>
     private readonly bool _usingNothingStops;
 
     /// <summary>The variables followed only because one asked about is given them, whose own tests - of the one given them - say nothing of them.</summary>
@@ -132,7 +132,7 @@ public sealed class FactsTogether
         _evaluator = evaluator;
         _pairs = pairs.Select((pair, at) => (Pair: pair, At: names.Count + at)).ToDictionary(each => each.At, each => each.Pair);
         _names = names.Count == 0 ? [] : [.. names, .. pairs.Select(pair => $"{pair.One} == {pair.Other}"), StillGoingOn];
-        _usingNothingStops = evaluator.Language is not (SourceLanguage.Php or SourceLanguage.PowerShell or SourceLanguage.Bash or SourceLanguage.Rust or SourceLanguage.Kotlin);
+        _usingNothingStops = evaluator.Language is not (SourceLanguage.Php or SourceLanguage.PowerShell or SourceLanguage.Bash or SourceLanguage.Rust or SourceLanguage.Kotlin or SourceLanguage.Swift);
         _fields = _names.Select((name, at) => (name, at)).Where(each => each.name.Contains('.') && !_pairs.ContainsKey(each.at)).ToDictionary(each => each.at, each => each.name.Split('.'));
         _entry = Followed();
     }

@@ -40,6 +40,7 @@ public static partial class ReversalPatterns
         new("dart", CodePattern.Files(".dart"), Syntax.CLike, "{P} = {N};"),
         new("scala", CodePattern.Files(".scala", ".sc"), Syntax.Scala, "{P} = {N}"),
         new("kotlin", CodePattern.Files(".kt"), Syntax.Kotlin, "{P} = {N}"),
+        new("swift", CodePattern.Files(".swift"), Syntax.Swift, "{P} = {N}"),
         new("fortran", CodePattern.Files(".f90", ".f95", ".f03", ".f08", ".f"), Syntax.Fortran, "{P} = {N}", IgnoreCase: true),
     ];
 
@@ -55,7 +56,7 @@ public static partial class ReversalPatterns
     /// A node's link pointed at a name, alone on its line: node.successor = prevnode, node-&gt;next = previous,
     /// node.setSuccessor(prevnode), $node-&gt;{next} = $previous, next[index] = previous, next(node) = previous.
     /// </summary>
-    [GeneratedRegex(@"^\s*(?:(?<node>[$@]?[A-Za-z_]\w*)\s*(?:\.|->)\s*(?:\{\s*(?<link>\w+)\s*\}|(?<link>[A-Za-z_]\w*))\s*=(?!=)\s*(?<previous>[$@]?[A-Za-z_]\w*)|(?<node>[$@]?[A-Za-z_]\w*)\s*\.\s*set(?<link>[A-Z]\w*)\s*\(\s*(?<previous>[$@]?[A-Za-z_]\w*)\s*\)|(?<link>[A-Za-z_]\w*)\s*[\[(]\s*(?<node>[$@]?[A-Za-z_]\w*)\s*[\])]\s*=(?!=)\s*(?<previous>[$@]?[A-Za-z_]\w*))\s*;?\s*$")]
+    [GeneratedRegex(@"^\s*(?:(?<node>[$@]?[A-Za-z_]\w*)(?:!!?|\?)?\s*(?:\.|->)\s*(?:\{\s*(?<link>\w+)\s*\}|(?<link>[A-Za-z_]\w*))\s*=(?!=)\s*(?<previous>[$@]?[A-Za-z_]\w*)|(?<node>[$@]?[A-Za-z_]\w*)\s*\.\s*set(?<link>[A-Z]\w*)\s*\(\s*(?<previous>[$@]?[A-Za-z_]\w*)\s*\)|(?<link>[A-Za-z_]\w*)\s*[\[(]\s*(?<node>[$@]?[A-Za-z_]\w*)\s*[\])]\s*=(?!=)\s*(?<previous>[$@]?[A-Za-z_]\w*))\s*;?\s*$")]
     private static partial Regex PointedBack();
 
     private static IEnumerable<LogicFinding> PreviousNeverMoved(string id, SourceFile source, IReadOnlyList<string> masked, Dialect dialect)
@@ -77,7 +78,7 @@ public static partial class ReversalPatterns
             var nodeName = Regex.Escape(node);
             var linkName = Regex.Escape(link);
             // Declared as the language declares - var, let, my, struct node *, Node*, const following: ListNode | null - or not at all.
-            var keptNext = new Regex($@"^\s*(?:(?:let|var|const|final|val|local|my|auto|mut|struct)\s+)*(?:[\w.<>?:]+[\s*&]+(?=[$@]?[A-Za-z_]\w*\s*(?::|=)))?(?<kept>{Name})\s*(?::(?!=)\s*[^=]+?)?\s*(?::=|=(?!=))\s*(?:{nodeName}\s*(?:\.|->)\s*(?:\{{\s*{linkName}\s*\}}|{linkName}\b(?!\s*\())|{nodeName}\s*\.\s*get{linkName}\s*\(\s*\)|{linkName}\s*[\[(]\s*{nodeName}\s*[\])])\s*;?\s*$", options);
+            var keptNext = new Regex($@"^\s*(?:(?:let|var|const|final|val|local|my|auto|mut|struct)\s+)*(?:[\w.<>?:]+[\s*&]+(?=[$@]?[A-Za-z_]\w*\s*(?::|=)))?(?<kept>{Name})\s*(?::(?!=)\s*[^=]+?)?\s*(?::=|=(?!=))\s*(?:{nodeName}(?:!!?|\?)?\s*(?:\.|->)\s*(?:\{{\s*{linkName}\s*\}}|{linkName}\b(?!\s*\())|{nodeName}\s*\.\s*get{linkName}\s*\(\s*\)|{linkName}\s*[\[(]\s*{nodeName}\s*[\])])\s*;?\s*$", options);
             var kept = loop.Where(each => each < line).Select(each => keptNext.Match(masked[each])).FirstOrDefault(match => match.Success);
             if (kept is null) continue;
             var nextNode = kept.Groups["kept"].Value;
@@ -107,7 +108,7 @@ public static partial class ReversalPatterns
     /// </summary>
     private static bool StartsAsNothing(IReadOnlyList<string> masked, int loopStart, string previousName, RegexOptions options)
     {
-        var givenNothing = new Regex($@"(?<![\w$@.]){previousName}\s*(?::\s*[\w<>?|\[\]. ]+?)?\s*(?::=|=(?!=))\s*(?:None|null|nil|undef|undefined|\$null|nullptr|NULL|0)\s*;?\s*$|\bvar\s+{previousName}\s+\*?[\w.]+\s*$|^\s*[\w<>.]+\?\s+{previousName}\s*;\s*$", options);
+        var givenNothing = new Regex($@"(?<![\w$@.]){previousName}\s*(?::\s*[\w<>?|\[\]. ]+?)?\s*(?::=|=(?!=))\s*(?:None|null|nil|undef|undefined|\$null|nullptr|NULL|0)\s*;?\s*$|\bvar\s+{previousName}\s+\*?[\w.]+\s*$|\bvar\s+{previousName}\s*:\s*[\w.]+\?\s*$|^\s*[\w<>.]+\?\s+{previousName}\s*;\s*$", options);
         for (var above = loopStart - 1; above >= 0 && above >= loopStart - 15; above--)
         {
             if (givenNothing.IsMatch(masked[above])) return true;

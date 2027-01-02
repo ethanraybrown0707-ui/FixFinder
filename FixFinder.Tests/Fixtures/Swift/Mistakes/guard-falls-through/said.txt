@@ -1,0 +1,7 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:4:5: error: 'guard' body must not fall through, consider using a 'return' or 'throw' to exit the scope
+
+    }
+
+    ^
+

@@ -1,0 +1,3 @@
+line 2: invalid redeclaration of 'total'
+  explained as: let and var make a new name.
+  no change

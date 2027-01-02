@@ -128,6 +128,10 @@ public static partial class RecursionPatterns
             new(@"^(?<indent>\s*)(?:(?:private|internal|public|override|open|tailrec)\s+)*fun\s+(?:<[^>]*>\s*)?(?<function>[A-Za-z_]\w*)\s*\((?<parameters>[^)]*)\)"), Body.Braces, FirstWord,
             Memo: new(new(@"\b(?<map>[A-Za-z_]\w*)\.(?:containsKey|contains)\(\s*(?<key>[A-Za-z_]\w*)\s*\)|\bif\s*\(\s*(?<key>[A-Za-z_]\w*)\s+in\s+(?<map>[A-Za-z_]\w*)\s*\)|\b(?<map>[A-Za-z_]\w*)\[\s*(?<key>[A-Za-z_]\w*)\s*\]\s*\?\.\s*let\s*\{\s*return\s+it\s*\}"), @"\b{m}\s*\[[^\]]+\]\s*=(?!=)|\b{m}\.(?:put|putIfAbsent|getOrPut|putAll|computeIfAbsent)\(",
                 (indent, map, key, answer, end, said, asked) => [$"{indent}{map}[{key}] = {answer}", $"{indent}return {map}.getValue({key})"])),
+        new("logic-swift-recursion-never-stops", CodePattern.Files(".swift"), Syntax.Swift,
+            new(@"^(?<indent>\s*)(?:(?:private|public|internal|static|mutating|@discardableResult)\s+)*func\s+(?<function>[A-Za-z_]\w*)\s*(?:<[^>]*>)?\s*\((?<parameters>[^)]*)\)"), Body.Braces, FirstWord, FieldOf: @"{p}[!?]?\.[A-Za-z_]\w*",
+            Memo: new(new(@"\bif\s+(?:let|var)\s+\w+\s*=\s*(?<map>[A-Za-z_]\w*)\[\s*(?<key>[A-Za-z_]\w*)\s*\]|\bif\s+(?<map>[A-Za-z_]\w*)\[\s*(?<key>[A-Za-z_]\w*)\s*\]\s*!=\s*nil\b"), @"\b{m}\s*\[[^\]]+\]\s*=(?!=)|\b{m}\.updateValue\(",
+                (indent, map, key, answer, end, said, asked) => [$"{indent}let answer = {answer}", $"{indent}{map}[{key}] = answer", $"{indent}return answer"])),
     ];
 
     public static IReadOnlyList<ILogicPattern> All { get; } =
@@ -251,6 +255,7 @@ public static partial class RecursionPatterns
             {
                 empty = new Regex($@"(?<![\w$]){place}\s+is\s+None\b|\bnot\s+{place}(?![\w$])|(?<![\w$]){place}\s*={{2,3}}\s*(?:None|null|NULL|nullptr|nil|undefined)\b|" +
                                   $@"(?<![\w$]){place}\s+is\s+null\b|!\s*{place}(?![\w$])|(?<![\w$]){place}\.nil\?|is_null\(\s*{place}\s*\)|!\s*defined\s*\(?\s*{place}(?![\w$])|" +
+                                  $@"\bguard\s+(?:let|var)\s+(?:\w+\s*=\s*)?{place}\s+else\b|" +
                                   $@"\bunless\s*\(?\s*(?:defined\s*\(?\s*)?{place}(?![\w$])");
                 emptyTestOfParameter[first] = empty;
             }
@@ -262,7 +267,9 @@ public static partial class RecursionPatterns
                 .FirstOrDefault(each => each.Return.Success);
             if (given.Return is not { Success: true } returned) continue;
 
+            // Written on the test's own line, { return Node(value) } ends with the bracket that closes its block.
             var value = returned.Groups["value"].Value.Trim();
+            if (value.EndsWith('}') && !value.Contains('{')) value = value[..^1].TrimEnd(' ', ';');
             if (value == first || value is "None" or "null" or "NULL" or "nullptr" or "nil" or "undefined" or "0" or "false") continue;
 
             var call = new Regex($@"^(?<indent>\s*)(?<call>(?:(?:self|this)\s*(?:\.|->)\s*)?{Regex.Escape(name)}\s*\(\s*(?<field>{dialect.FieldOf!.Replace("{p}", place, StringComparison.Ordinal)})\s*(?:,[^;]*)?\))\s*(?<end>;?)\s*$");
@@ -331,7 +338,8 @@ public static partial class RecursionPatterns
     /// </summary>
     /// <remarks>
     /// The asking is no reading back, where it is written as a read - Lua's if visited[node] then, Perl's exists $seen{$n} - but
-    /// an ask handing over the answer is: C#'s TryGetValue(n, out var answer), Go's answer, ok := memo[n], and Kotlin's memo[n]?.let { return it }.
+    /// an ask handing over the answer is: C#'s TryGetValue(n, out var answer), Go's answer, ok := memo[n], Kotlin's memo[n]?.let { return it },
+    /// and Swift's if let answer = memo[n].
     /// </remarks>
     private static bool OnlyAMemo(IReadOnlyList<string> masked, int header, List<int> body, string map, Memo memo, Regex called)
     {
@@ -341,7 +349,7 @@ public static partial class RecursionPatterns
 
         var named = new Regex($@"(?<![\w$])[$%]?{name}(?![\w$])");
         var madeEmpty = new Regex($@"^\s*(?:(?:static|final|private|public|readonly|const|let|var|val|local|my|our)\s+)*(?:[\w.:<>\[\], ?]+\s+)?[$%]?{name}\s*(?::[^=]*)?" +
-                                  $@"(?:=\s*(?:\{{\s*\}}|dict\(\s*\)|new\s*[\w.<>\[\], ]*\(\s*\)|map\[[^\]]+\][\w\[\]*.]*\{{\s*\}}|mutable\.\w+(?:\[[^\]]*\])?\(\s*\)|@\{{\s*\}}|<[^>]*>\s*\{{\s*\}}|(?:mutableMapOf|hashMapOf|linkedMapOf|(?:Linked)?HashMap)\s*(?:<[^=]*>)?\s*\(\s*\)|\(\s*\)))?\s*;?\s*$");
+                                  $@"(?:=\s*(?:\{{\s*\}}|dict\(\s*\)|new\s*[\w.<>\[\], ]*\(\s*\)|map\[[^\]]+\][\w\[\]*.]*\{{\s*\}}|mutable\.\w+(?:\[[^\]]*\])?\(\s*\)|@\{{\s*\}}|<[^>]*>\s*\{{\s*\}}|(?:mutableMapOf|hashMapOf|linkedMapOf|(?:Linked)?HashMap)\s*(?:<[^=]*>)?\s*\(\s*\)|\(\s*\)|\[\s*:\s*\]|\[[^\[\]]+:[^\[\]]+\]\s*\(\s*\)|Dictionary\s*<[^=]*>\s*\(\s*\)))?\s*;?\s*$");
 
         var inside = new HashSet<int>(body) { header };
         var outside = Enumerable.Range(0, masked.Count).Where(line => !inside.Contains(line) && named.IsMatch(masked[line])).ToList();
@@ -357,6 +365,7 @@ public static partial class RecursionPatterns
     {
         var asks = asked.Matches(text).Where(ask => ask.Groups["map"].Value == map).ToList();
         if (asks.Any(ask => ask.Value.Contains("TryGetValue", StringComparison.Ordinal) || ask.Value.Contains("return", StringComparison.Ordinal) ||
+                            Regex.IsMatch(ask.Value, @"^if\s+(?:let|var)\b") ||
                             ask.Value.StartsWith(',') && Regex.IsMatch(text[..ask.Index], @"(?<![\w$])(?!_\b)[A-Za-z_]\w*\s*$")))
             return true;
 

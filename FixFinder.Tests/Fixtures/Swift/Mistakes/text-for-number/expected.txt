@@ -1,0 +1,4 @@
+line 1: cannot convert value of type 'String' to specified type 'Int'
+  explained as: The value is of one type and what it is given to takes another.
+  swift-other-type changes line 1 to:
+    | let age: Int = 20

@@ -279,6 +279,7 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
             "FrozenSet" or "Map" or "HashMap" or "LinkedHashMap" or "TreeMap" or "Hashtable" or "Dictionary" or "IDictionary" or
             "IReadOnlyDictionary" or "SortedDictionary" or "ConcurrentDictionary" or "FrozenDictionary" or "MutableSet" or "MutableMap" => Evidence.Direct,
             _ when Language == SourceLanguage.Kotlin => OfAKotlinType(type.Name, element),
+            _ when Language == SourceLanguage.Swift => OfASwiftType(type, element),
             _ => Evidence.NotKnown,
         };
     }
@@ -297,11 +298,19 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
         _ => Evidence.Direct,
     };
 
+    /// <summary>Swift's array, and its other types: a type of the program's or a library's has a search of its own.</summary>
+    private static Evidence OfASwiftType(IrType type, string? element) => type switch
+    {
+        { Name: "Array" or "ArraySlice" or "ContiguousArray" } => new Evidence(Lookup.FromTheStart, "array", element),
+        { IsUnknown: true } => Evidence.NotKnown,
+        _ => Evidence.Direct,
+    };
+
     /// <summary>What a value says about the collection it makes, when it plainly makes one.</summary>
     public Evidence FromValue(Expr value) => value switch
     {
         CollectionLiteral { Kind: CollectionKind.List or CollectionKind.Array } list =>
-            new Evidence(Lookup.FromTheStart, Language == SourceLanguage.JavaScript ? "array" : list.Kind == CollectionKind.Array ? "array" : "list", ItemsType(list.Items)),
+            new Evidence(Lookup.FromTheStart, Language is SourceLanguage.JavaScript or SourceLanguage.Swift ? "array" : list.Kind == CollectionKind.Array ? "array" : "list", ItemsType(list.Items)),
         CollectionLiteral { Kind: CollectionKind.Tuple } tuple => new Evidence(Lookup.FromTheStart, "tuple", ItemsType(tuple.Items)),
         CollectionLiteral { Kind: CollectionKind.Set or CollectionKind.Dictionary } => Evidence.Direct,
         Literal { Kind: LiteralKind.Text } => new Evidence(Lookup.FromTheStart, "string"),
@@ -406,6 +415,9 @@ internal sealed class CollectionEvidence(IrProgram program, IrFunction function)
             (SourceLanguage.Kotlin, LiteralKind.Integer) => "int",
             (SourceLanguage.Kotlin, LiteralKind.Character) => "char",
             (SourceLanguage.Kotlin, LiteralKind.Boolean) => "boolean",
+            (SourceLanguage.Swift, LiteralKind.Text) => "String",
+            (SourceLanguage.Swift, LiteralKind.Integer) => "long",
+            (SourceLanguage.Swift, LiteralKind.Boolean) => "boolean",
             (SourceLanguage.CSharp, LiteralKind.Text) => "string",
             (SourceLanguage.CSharp, LiteralKind.Integer) => "int",
             (SourceLanguage.CSharp, LiteralKind.Character) => "char",

@@ -1,0 +1,17 @@
+Swift/Array.swift:947: Fatal error: Can't construct Array with count < 0
+
+*** Exception c000001d: Backtracing from 0x7ffd6122cc94... done ***
+
+*** Program crashed: Illegal instruction at 0x00007ffd6122cc94 ***
+
+Platform: x86_64 Windows 11.0 build 26300
+
+Thread 0 crashed:
+
+0      0x00007ffd6122cc94 <unknown> in swiftCore.dll
+1 [ra] 0x00007ffd6122c638 <unknown> in swiftCore.dll
+2 [ra] 0x00007ffe039c35e8 <unknown> in swiftSwiftOnoneSupport.dll
+3 [ra] 0x00007ff681271313 main + 98 in program.exe at {folder}\main.swift:2:11
+4 [ra] 0x00007ff68127170f <unknown> in program.exe
+5 [ra] 0x00007ffe83b3dda7 <unknown> in KERNEL32.DLL
+6 [ra] 0x00007ffe85359c6c <unknown> in ntdll.dll

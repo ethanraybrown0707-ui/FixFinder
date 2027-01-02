@@ -1,0 +1,23 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:2:21: error: value of optional type 'Int?' must be unwrapped to a value of type 'Int'
+
+let next: Int = ages["Ada"] + 1
+
+                    ^
+
+main.swift:2:21: note: coalesce using '??' to provide a default when the optional value contains 'nil'
+
+let next: Int = ages["Ada"] + 1
+
+                    ^
+
+                (           ?? <#default value#>)
+
+main.swift:2:21: note: force-unwrap using '!' to abort execution if the optional value contains 'nil'
+
+let next: Int = ages["Ada"] + 1
+
+                    ^
+
+                           !
+

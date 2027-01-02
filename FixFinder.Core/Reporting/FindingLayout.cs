@@ -90,7 +90,7 @@ public static class FindingLayout
 
         return finding.CarriedOn
             ? $"The program printed this{(WhereItStopped(finding) is { Length: > 0 } where ? " " + where : "")}, and carried on: {said}"
-            : $"The program stopped {WhereItStopped(finding)} with {said}";
+            : $"The program stopped{(WhereItStopped(finding) is { Length: > 0 } place ? " " + place : "")} with {said}";
     }
 
     /// <summary>

@@ -1,0 +1,4 @@
+line 8: missing return in global function expected to return 'Int'
+  explained as: The function says it gives a value back, and there is a way through it that reaches the end without doing so.
+  swift-return-missing changes what comes before line 8, adding:
+    |     return best

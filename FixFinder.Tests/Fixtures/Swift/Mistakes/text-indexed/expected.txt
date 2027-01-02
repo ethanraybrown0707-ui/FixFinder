@@ -1,0 +1,4 @@
+line 2: 'subscript(_:)' is unavailable: cannot subscript String with an Int, use a String.Index instead.
+  explained as: The letters of a text take up different amounts of room, so Swift does not give the third one for [2].
+  swift-letter-of-text changes line 2 to:
+    | print(name[name.index(name.startIndex, offsetBy: 0)])

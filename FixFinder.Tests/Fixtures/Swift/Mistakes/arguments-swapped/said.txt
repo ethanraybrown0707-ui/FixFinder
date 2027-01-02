@@ -1,0 +1,9 @@
+warning: Unable to locate libSwiftScan. Fallback to `swift-frontend` dependency scanner invocation.
+main.swift:4:23: error: argument 'width' must precede argument 'height'
+
+print(area(height: 4, width: 3))
+
+           ~~~~~~~~~~~^~~~~~~~
+
+           width: 3,  
+

@@ -375,13 +375,7 @@ public static class CfgBuilder
             Seal(new Branch(loop.Span, new MoreItems(loop.Span, items) { NamesOf = namesOf, IsKeptAsItWas = isKept }, body.Id, (otherwise ?? after).Id));
 
             _current = body;
-            var keysOf = loop.Items switch
-            {
-                Call { Callee: Member { Target: var map, MemberName: "keySet" or "keys" }, Arguments.Count: 0 } => map,
-                Member { Target: var map, MemberName: "Keys" or "keys" } => map,
-                _ => null,
-            };
-            Emit(new AssignInstruction(loop.Span, loop.Target, new NextItem(loop.Span, items) { KeysOf = keysOf }));
+            Emit(new AssignInstruction(loop.Span, loop.Target, new NextItem(loop.Span, items) { KeysOf = MapOfTheKeys(loop.Items) }));
             InRegion(new LoopRegion(after.Id, head.Id, label), () => Lower(loop.Body));
             JumpTo(head, loop.Span);
 
@@ -394,6 +388,16 @@ public static class CfgBuilder
 
             _current = after;
         }
+
+        /// <summary>The map whose keys a loop goes through - ages.keys, or ages.keys.sorted(), which is all of them in another order - or null.</summary>
+        private static Expr? MapOfTheKeys(Expr items) => items switch
+        {
+            Call { Callee: Member { Target: var map, MemberName: "keySet" or "keys" }, Arguments.Count: 0 } => map,
+            Member { Target: var map, MemberName: "Keys" or "keys" } => map,
+            Opaque { What: IrText.KeysOfAMap, Parts: [var map] } => map,
+            Call { Callee: Member { Target: var keys, MemberName: "sorted" or "sortedDescending" or "reversed" or "shuffled" or "filter" } } => MapOfTheKeys(keys),
+            _ => null,
+        };
 
         private void LowerSwitch(Switch choice)
         {

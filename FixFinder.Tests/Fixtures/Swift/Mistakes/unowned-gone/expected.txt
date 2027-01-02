@@ -1,0 +1,3 @@
+line 0: Fatal error: Attempted to read an unowned reference but object was already destroyed
+  explained as: An unowned name does not keep its object, and says the object will always be there.
+  no change

@@ -247,8 +247,8 @@ public static partial class CompilerDiagnostics
             return new CompilerReport(false, [], [], build.Lines, build, build.LaunchError ?? "The compiler could not be started.");
 
         var folder = compile.WorkingDirectory;
-        var errors = Resolved(Errors(registry, build.Lines), folder);
-        var warnings = Resolved(WarningsIn(build.Lines), folder);
+        var errors = SwiftSavedDiagnostics.Placed(Resolved(Errors(registry, build.Lines), folder), compile);
+        var warnings = SwiftSavedDiagnostics.Placed(Resolved(WarningsIn(build.Lines), folder), compile);
 
         // A C or C++ program that does not build as the standard FixFinder gave it may be written to another: the compiler
         // is asked which, and when it takes the program as one, the program is built as that.
@@ -510,7 +510,7 @@ public static partial class CompilerDiagnostics
     private static IReadOnlyList<ParsedError> WarningsIn(IReadOnlyList<CapturedLine> lines) =>
         Distinct([.. GccClangParser.ParseWarnings(lines), .. MsvcParser.ParseWarnings(lines), .. JavaStackTraceParser.ParseWarnings(lines), .. ScalaCompileParser.ParseWarnings(lines),
             .. OCamlCompileParser.ParseWarnings(lines), .. RustCompileParser.ParseWarnings(lines), .. FortranParser.ParseWarnings(lines),
-            .. ErlangParser.ParseWarnings(lines), .. KotlinCompileParser.ParseWarnings(lines)]);
+            .. ErlangParser.ParseWarnings(lines), .. KotlinCompileParser.ParseWarnings(lines), .. SwiftCompileParser.ParseWarnings(lines)]);
 
     private static List<ParsedError> Distinct(IEnumerable<ParsedError> errors) =>
         errors
