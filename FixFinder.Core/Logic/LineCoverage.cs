@@ -177,7 +177,7 @@ public static partial class LineCoverage
             objects.Add(obj);
         }
 
-        var exe = Path.Combine(folder, "covered.exe");
+        var exe = Path.Combine(folder, SystemPrograms.Named("covered"));
         var link = await RunAsync(Spec(gnu.Program, $"--coverage -o \"{exe}\" {string.Join(" ", objects.Select(o => $"\"{o}\""))}{build?.GnuLinkFlags}", folder, timeout), cancellationToken);
         if (link.ExitCode != 0) return null;
 
@@ -215,7 +215,7 @@ public static partial class LineCoverage
         if (GoSetup.For(file) is not { Go: var go }) return null;
 
         var program = ProgramLayout.GoPackageOf(file);
-        var exe = Path.Combine(folder, "covered.exe");
+        var exe = Path.Combine(folder, SystemPrograms.Named("covered"));
         var data = Path.Combine(folder, "data");
         Directory.CreateDirectory(data);
 

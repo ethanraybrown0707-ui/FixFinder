@@ -66,8 +66,6 @@ public static partial class RustToolchains
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, string? Version)> Asked = new(StringComparer.OrdinalIgnoreCase);
 
-    private static string Executable(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
-
     /// <summary>The rustc FixFinder builds with: the one on PATH, else the one rustup put in .cargo\bin - or null.</summary>
     public static Rustc? Usual
     {
@@ -77,7 +75,7 @@ public static partial class RustToolchains
 
             if (places.FindOnPath("rustc") is { } onPath && At(onPath, "on PATH", places) is { } fromPath) return fromPath;
 
-            return At(Path.Combine(places.Home, ".cargo", "bin", Executable("rustc")), "installed by rustup", places);
+            return At(Path.Combine(places.Home, ".cargo", "bin", SystemPrograms.Named("rustc")), "installed by rustup", places);
         }
     }
 

@@ -459,14 +459,14 @@ public static class CompileCheck
                 if (GoSetup.For(original) is not { Go: var go }) return null;
 
                 var program = ProgramLayout.GoPackageOf(original);
-                if (program.IsSingleFile) return Spec(go, $"build -o \"{Path.Combine(folder, "check.exe")}\" \"{copy}\"", folder).WithEnvironment(GoSetup.Environment);
+                if (program.IsSingleFile) return Spec(go, $"build -o \"{Path.Combine(folder, SystemPrograms.Named("check"))}\" \"{copy}\"", folder).WithEnvironment(GoSetup.Environment);
 
                 if (program.Module is not null)
                 {
                     var module = Path.Combine(folder, "module");
                     if (!CopyTree(program.Module, module, original, copy)) return null;
 
-                    return Spec(go, $"build -o \"{Path.Combine(folder, "check.exe")}\" .", module).WithEnvironment(GoSetup.Environment);
+                    return Spec(go, $"build -o \"{Path.Combine(folder, SystemPrograms.Named("check"))}\" .", module).WithEnvironment(GoSetup.Environment);
                 }
 
                 var files = new List<string> { copy };
@@ -478,7 +478,7 @@ public static class CompileCheck
                     files.Add(target);
                 }
 
-                return Spec(go, $"build -o \"{Path.Combine(folder, "check.exe")}\" {string.Join(" ", files.Select(f => $"\"{f}\""))}", folder)
+                return Spec(go, $"build -o \"{Path.Combine(folder, SystemPrograms.Named("check"))}\" {string.Join(" ", files.Select(f => $"\"{f}\""))}", folder)
                     .WithEnvironment(GoSetup.Environment);
 
             case ".scala" or ".sc":
@@ -511,10 +511,10 @@ public static class CompileCheck
                 var whole = Path.GetFullPath(original);
                 var ocamlProgram = OCamlProgram.Of(original);
                 var names = ocamlProgram.Files.Select(Path.GetFileName).OfType<string>().ToList();
-                var batch = OCamlBuild.WriteBatch(folder, ocamlProgram.Files.Where(file => !file.Equals(whole, StringComparison.OrdinalIgnoreCase)),
+                var (steps, stepsArguments) = OCamlBuild.WriteSteps(folder, ocamlProgram.Files.Where(file => !file.Equals(whole, StringComparison.OrdinalIgnoreCase)),
                     OCamlBuild.CompileArguments(ocaml, names, ocamlProgram.Libraries, "check.byte"), ocaml);
 
-                return Spec("cmd.exe", $"/c \"{batch}\"", folder);
+                return Spec(steps, stepsArguments, folder);
             }
 
             case ".rb":
@@ -606,7 +606,7 @@ public static class CompileCheck
                 }
 
                 return Spec(rustc.Program,
-                    RustBuild.CompileArguments(RustBuild.EditionFor(layout, rustc), Path.GetRelativePath(layout.Folder, layout.Root), Path.Combine(folder, "check.exe")),
+                    RustBuild.CompileArguments(RustBuild.EditionFor(layout, rustc), Path.GetRelativePath(layout.Folder, layout.Root), Path.Combine(folder, SystemPrograms.Named("check"))),
                     crate);
             }
 
@@ -681,7 +681,7 @@ public static class CompileCheck
     internal static TargetSpec? Native(string copy, string originalFolder, string folder, bool reuseMsvcEnvironment = true, IReadOnlyList<string>? others = null, NativeBuild? build = null)
     {
         var cpp = !Path.GetExtension(copy).Equals(".c", StringComparison.OrdinalIgnoreCase);
-        var exe = Path.Combine(folder, "check.exe");
+        var exe = Path.Combine(folder, SystemPrograms.Named("check"));
         var rest = string.Concat((others ?? []).Select(o => $" \"{o}\""));
 
         if (Toolchains.FindGnu(cpp) is { } gnu)

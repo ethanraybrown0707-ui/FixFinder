@@ -330,8 +330,10 @@ public static partial class LibraryRestore
         return new RestorePlan(programFile, requirements, missing, "pip", "PyPI (pypi.org)",
             "a new environment for the project, .venv beside requirements.txt, which can also use what the Python on this computer has installed",
             [
-                new RestoreStep(interpreter, ["-m", "venv", "--system-site-packages", ".venv"], "python -m venv --system-site-packages .venv", pipEnvironment),
-                new RestoreStep(Path.Combine(made, "Scripts", "python.exe"), install, @".venv\Scripts\python -m pip install -r requirements.txt", pipEnvironment),
+                new RestoreStep(interpreter, ["-m", "venv", "--system-site-packages", ".venv"], $"{(OperatingSystem.IsWindows() ? "python" : "python3")} -m venv --system-site-packages .venv", pipEnvironment),
+                OperatingSystem.IsWindows()
+                    ? new RestoreStep(Path.Combine(made, "Scripts", "python.exe"), install, @".venv\Scripts\python -m pip install -r requirements.txt", pipEnvironment)
+                    : new RestoreStep(Path.Combine(made, "bin", "python"), install, ".venv/bin/python -m pip install -r requirements.txt", pipEnvironment),
             ]);
     }
 
@@ -352,15 +354,17 @@ public static partial class LibraryRestore
     }
 
     /// <summary>
-    /// A node, and npm's own script beside it - npm-cli.js, which npm.cmd runs - so npm is run by node and no command prompt
+    /// A node, and npm's own script beside it, or in lib beside its bin outside Windows - npm-cli.js, which npm.cmd runs - so npm is run by node and no command prompt
     /// is started: the usual Node's, else the one beside the npm on PATH.
     /// </summary>
     private static (string Node, string Script)? Npm()
     {
-        foreach (var node in new[] { Nodes.Usual?.Program, TargetFactory.FindOnPath("npm") is { } npm ? Path.Combine(Path.GetDirectoryName(npm)!, "node.exe") : null })
+        foreach (var node in new[] { Nodes.Usual?.Program, TargetFactory.FindOnPath("npm") is { } npm ? Path.Combine(Path.GetDirectoryName(npm)!, SystemPrograms.Named("node")) : null })
         {
             if (node is null) continue;
-            var script = Path.Combine(Path.GetDirectoryName(node)!, "node_modules", "npm", "bin", "npm-cli.js");
+            var folder = Path.GetDirectoryName(SystemPrograms.Followed(node))!;
+            var modules = OperatingSystem.IsWindows() ? Path.Combine(folder, "node_modules") : Path.Combine(folder, "..", "lib", "node_modules");
+            var script = Path.GetFullPath(Path.Combine(modules, "npm", "bin", "npm-cli.js"));
             if (File.Exists(node) && File.Exists(script)) return (node, script);
         }
 

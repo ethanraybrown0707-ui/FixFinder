@@ -447,7 +447,7 @@ public static partial class CompilerDiagnostics
         var program = ProgramLayout.GoPackageOf(chosen);
         var folder = program.Module ?? Path.GetDirectoryName(chosen)!;
         var targets = program.Module is not null ? "." : string.Join(" ", program.Files.Select(f => $"\"{f}\""));
-        var binary = Path.Combine(Path.GetTempPath(), "FixFinder-check", $"go-{Guid.NewGuid():N}.exe");
+        var binary = Path.Combine(Path.GetTempPath(), "FixFinder-check", SystemPrograms.Named($"go-{Guid.NewGuid():N}"));
 
         try
         {

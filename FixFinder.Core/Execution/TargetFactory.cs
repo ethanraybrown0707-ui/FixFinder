@@ -105,8 +105,8 @@ public static class TargetFactory
 
         [".dll"] = new("dotnet"),
 
-        [".py"] = new("python", "", "py", "python3"),
-        [".pyw"] = new("pythonw", "", "python", "py"),
+        [".py"] = OperatingSystem.IsWindows() ? new("python", "", "py", "python3") : new("python3", "", "python"),
+        [".pyw"] = OperatingSystem.IsWindows() ? new("pythonw", "", "python", "py") : new("python3", "", "python"),
 
         [".cs"] = new("dotnet", "run"),
         [".csproj"] = new("dotnet", "run --project"),
@@ -274,10 +274,18 @@ public static class TargetFactory
         {
             var names = string.Join(" or ", new[] { runner.Interpreter }.Concat(runner.Alternatives).Distinct());
 
+            if (runner.Interpreter == "powershell" && !OperatingSystem.IsWindows())
+            {
+                return CannotRunHere(full,
+                    $"{Path.GetFileName(full)} is a PowerShell script, which Axiom runs with Windows PowerShell 5.1, and only Windows has that. " +
+                    "What PowerShell 7 says of a mistake is worded differently, and Axiom does not read it yet.",
+                    workingDirectory, timeout);
+            }
+
             return CannotRunHere(full,
                 $"{Path.GetFileName(full)} needs {names} to run it, and that is not installed - " +
                 $"or at least not on this account's PATH.\n\n" +
-                $"Install it, or pick a program that runs on its own such as an .exe.",
+                $"Install it, or pick a program that runs on its own{(OperatingSystem.IsWindows() ? " such as an .exe" : "")}.",
                 workingDirectory, timeout);
         }
 
@@ -633,8 +641,10 @@ public static class TargetFactory
     /// <summary>Every program of a name on PATH, in PATH's order.</summary>
     private static IEnumerable<string> EveryOnPath(string name)
     {
-        var extensions = (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT")
-            .Split(';', StringSplitOptions.RemoveEmptyEntries);
+        // Windows starts a program by the ending of its name; elsewhere it is found by its whole name.
+        string[] extensions = OperatingSystem.IsWindows()
+            ? (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT").Split(';', StringSplitOptions.RemoveEmptyEntries)
+            : [""];
 
         var directories = (PathGivenByATest.Value ?? Environment.GetEnvironmentVariable("PATH") ?? "")
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
@@ -650,7 +660,7 @@ public static class TargetFactory
             foreach (var candidate in Candidates(folder, name, extensions))
             {
                 var there = false;
-                try { there = File.Exists(candidate); }
+                try { there = SystemPrograms.CanBeStarted(candidate); }
                 catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException) { }
 
                 if (there) yield return candidate;

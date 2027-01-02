@@ -136,11 +136,9 @@ internal sealed partial class CMakeProject
             ["CMAKE_BINARY_DIR"] = BuildFolder,
             ["CMAKE_CURRENT_BINARY_DIR"] = BuildFolder,
             ["PROJECT_BINARY_DIR"] = BuildFolder,
-            ["WIN32"] = "1",
-            ["CMAKE_HOST_WIN32"] = "1",
-            ["CMAKE_SYSTEM_NAME"] = "Windows",
-            ["CMAKE_HOST_SYSTEM_NAME"] = "Windows",
-            ["CMAKE_SYSTEM_PROCESSOR"] = "AMD64",
+            ["CMAKE_SYSTEM_NAME"] = SystemName,
+            ["CMAKE_HOST_SYSTEM_NAME"] = SystemName,
+            ["CMAKE_SYSTEM_PROCESSOR"] = Processor,
             ["CMAKE_SIZEOF_VOID_P"] = "8",
             ["CMAKE_BUILD_TYPE"] = "Debug",
             ["CMAKE_VERSION"] = CMakeVersion,
@@ -151,22 +149,40 @@ internal sealed partial class CMakeProject
             ["CMAKE_CXX_COMPILER_ID"] = compilerId,
             ["CMAKE_C_COMPILER_VERSION"] = Unknowable.Mark("the compiler's version"),
             ["CMAKE_CXX_COMPILER_VERSION"] = Unknowable.Mark("the compiler's version"),
-            ["CMAKE_EXECUTABLE_SUFFIX"] = ".exe",
+            ["CMAKE_EXECUTABLE_SUFFIX"] = SystemPrograms.Named(""),
             ["CMAKE_STATIC_LIBRARY_PREFIX"] = _compiler == NativeCompilerKind.Msvc ? "" : "lib",
             ["CMAKE_STATIC_LIBRARY_SUFFIX"] = _compiler == NativeCompilerKind.Msvc ? ".lib" : ".a",
         };
+
+        foreach (var system in OperatingSystem.IsWindows() ? ["WIN32"] : OperatingSystem.IsMacOS() ? ["UNIX", "APPLE"] : new[] { "UNIX", "LINUX" })
+        {
+            variables[system] = "1";
+            if (system != "LINUX") variables["CMAKE_HOST_" + system] = "1";
+        }
 
         if (_compiler == NativeCompilerKind.Msvc) variables["MSVC"] = "1";
 
         if (_compiler == NativeCompilerKind.Gnu)
         {
-            variables["MINGW"] = "1";
+            if (OperatingSystem.IsWindows()) variables["MINGW"] = "1";
             variables["CMAKE_COMPILER_IS_GNUCC"] = "1";
             variables["CMAKE_COMPILER_IS_GNUCXX"] = "1";
         }
 
         return variables;
     }
+
+    private static string SystemName => OperatingSystem.IsWindows() ? "Windows" : OperatingSystem.IsMacOS() ? "Darwin" : "Linux";
+
+    /// <summary>The processor as each system names it to CMake.</summary>
+    private static string Processor => (System.Runtime.InteropServices.RuntimeInformation.OSArchitecture, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS()) switch
+    {
+        (System.Runtime.InteropServices.Architecture.Arm64, true, _) => "ARM64",
+        (System.Runtime.InteropServices.Architecture.Arm64, _, true) => "arm64",
+        (System.Runtime.InteropServices.Architecture.Arm64, _, _) => "aarch64",
+        (_, true, _) => "AMD64",
+        _ => "x86_64",
+    };
 
     private void RunFile(string path, Frame frame)
     {

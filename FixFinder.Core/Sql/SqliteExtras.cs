@@ -128,8 +128,8 @@ internal static partial class SqliteExtras
 
         return Version.TryParse(version, out var here) ? LearntSince.Where(each => here < each.Since && each.Said == message && each.Written.IsMatch(statement)).Select(each => OfLater(each.Name)).FirstOrDefault() : null;
 
-        static string NotBuiltIn(string what) => $"{what}, which SQLite's own shell has or can have, and the SQLite that is a part of Windows has not";
+        static string NotBuiltIn(string what) => $"{what}, which SQLite's own shell has or can have, and {SqliteLibrary.Named} has not";
 
-        string OfLater(string what) => $"{what}, which later versions of SQLite have, and the one that is a part of this Windows, {version}, has not";
+        string OfLater(string what) => $"{what}, which later versions of SQLite have, and the one {SqliteLibrary.Whose.Replace("a part of Windows", "a part of this Windows")}, {version}, has not";
     }
 }

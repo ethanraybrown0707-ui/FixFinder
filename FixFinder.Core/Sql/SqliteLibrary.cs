@@ -4,11 +4,32 @@ namespace FixFinder.Core.Sql;
 
 /// <summary>
 /// The SQLite that is a part of Windows 10 and every Windows since: winsqlite3.dll, kept in System32 and signed by Microsoft. Nothing
-/// has to be installed for a script to be read and run by it.
+/// has to be installed for a script to be read and run by it. macOS has one of its own too, and a Linux has the library nearly every
+/// program of it that keeps anything uses.
 /// </summary>
 internal static class SqliteLibrary
 {
     private const string Library = "winsqlite3.dll";
+
+    /// <summary>"the SQLite that is a part of Windows", to follow "and" or "in".</summary>
+    public static string Named => "the SQLite " + Whose;
+
+    /// <summary>Which SQLite it is, to follow "the SQLite" or "the one".</summary>
+    public static string Whose => OperatingSystem.IsWindows() ? "that is a part of Windows" : OperatingSystem.IsMacOS() ? "that is a part of macOS" : "on this computer";
+
+    /// <summary>Has the library found under the name it has on this system.</summary>
+    public static void FindOnThisSystem()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        NativeLibrary.SetDllImportResolver(typeof(SqliteLibrary).Assembly, (name, _, _) =>
+        {
+            if (name != Library) return 0;
+            foreach (var here in OperatingSystem.IsMacOS() ? ["/usr/lib/libsqlite3.dylib"] : new[] { "libsqlite3.so.0", "libsqlite3.so" })
+                if (NativeLibrary.TryLoad(here, out var loaded)) return loaded;
+            return 0;
+        });
+    }
 
     public const int Ok = 0;
     public const int Row = 100;

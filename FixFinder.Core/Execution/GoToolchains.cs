@@ -61,7 +61,7 @@ public static class GoToolchains
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, string? Version)> Asked = new(StringComparer.OrdinalIgnoreCase);
 
-    private static string GoProgram => OperatingSystem.IsWindows() ? "go.exe" : "go";
+    private static string GoProgram => SystemPrograms.Named("go");
 
     /// <summary>The Go a terminal runs - go on PATH - with its version, or null when there is none.</summary>
     public static VersionedToolchain? Usual

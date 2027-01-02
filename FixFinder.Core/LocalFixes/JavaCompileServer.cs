@@ -96,7 +96,7 @@ internal sealed class JavaCompileServer
 
     public static JavaCompileServer? For(string javac)
     {
-        var java = Path.Combine(Path.GetDirectoryName(javac) ?? "", "java.exe");
+        var java = Path.Combine(Path.GetDirectoryName(javac) ?? "", Execution.SystemPrograms.Named("java"));
 
         return File.Exists(java) ? Servers.GetOrAdd(java, path => new JavaCompileServer(path)) : null;
     }

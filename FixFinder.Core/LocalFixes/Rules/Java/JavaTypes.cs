@@ -127,7 +127,7 @@ internal static partial class JavaTypes
         if (QualifiedName().IsMatch(fqn) &&
             Toolchains.FindJavac() is { } javac &&
             Path.GetDirectoryName(javac.Program) is { } bin &&
-            Path.Combine(bin, OperatingSystem.IsWindows() ? "javap.exe" : "javap") is var javap &&
+            Path.Combine(bin, SystemPrograms.Named("javap")) is var javap &&
             File.Exists(javap))
         {
             var simple = fqn[(fqn.LastIndexOf('.') + 1)..];

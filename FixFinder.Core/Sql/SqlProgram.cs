@@ -44,7 +44,7 @@ internal sealed partial record SqlProgram(SqlScriptFile Chosen, IReadOnlyList<Sq
     {
         get
         {
-            if (SqliteDatabase.Version is null) return $"{Chosen.Name} was not run: Axiom runs SQL in the SQLite that is a part of Windows 10 and later, and there is none here.";
+            if (SqliteDatabase.Version is null) return $"{Chosen.Name} was not run: Axiom runs SQL in {(OperatingSystem.IsWindows() ? "the SQLite that is a part of Windows 10 and later" : "this computer's own SQLite, libsqlite3")}, and there is none here.";
             if (All.FirstOrDefault(file => file.Script.NotInSqlite is not null) is { } other && other.Script.NotInSqlite is { } clue)
             {
                 return $"{other.Name} is written for {SqlScript.NameOf(other.Script.Dialect)}: {clue.Word} on line {other.Script.LineOf(clue.At)} is not in SQLite, the one database Axiom runs " +

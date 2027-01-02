@@ -50,6 +50,8 @@ internal sealed class SqliteDatabase : IDisposable
     private long? _stepsLeft;
     private static readonly Lazy<string?> InstalledVersion = new(VersionHere);
 
+    static SqliteDatabase() => SqliteLibrary.FindOnThisSystem();
+
     /// <param name="mostSteps">How many steps it may take before it is stopped, or null where only <paramref name="cancelled"/> stops it.</param>
     public SqliteDatabase(CancellationToken cancelled = default, long? mostSteps = null)
     {
@@ -74,7 +76,7 @@ internal sealed class SqliteDatabase : IDisposable
 
     public void MayTake(long steps) => _stepsLeft = steps;
 
-    /// <summary>The version of SQLite in this Windows - 3.53.4 - or null where there is none.</summary>
+    /// <summary>The version of SQLite in this system - 3.53.4 - or null where there is none.</summary>
     public static string? Version => InstalledVersion.Value;
 
     private static string? VersionHere()

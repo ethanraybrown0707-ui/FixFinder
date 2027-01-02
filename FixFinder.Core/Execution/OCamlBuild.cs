@@ -28,12 +28,12 @@ public static class OCamlBuild
         var layout = OCamlProgram.Of(source);
         var folder = Path.GetDirectoryName(Path.GetFullPath(source))!;
 
-        var batch = WriteBatch(output, layout.Files, CompileArguments(ocaml, layout.Files.Select(Path.GetFileName).OfType<string>().ToList(), layout.Libraries, Bytecode), ocaml);
+        var (program, arguments) = WriteSteps(output, layout.Files, CompileArguments(ocaml, layout.Files.Select(Path.GetFileName).OfType<string>().ToList(), layout.Libraries, Bytecode), ocaml);
 
         var compile = new TargetSpec
         {
-            ExecutablePath = "cmd.exe",
-            Arguments = $"/c \"{batch}\"",
+            ExecutablePath = program,
+            Arguments = arguments,
             WorkingDirectory = folder,
             Timeout = timeout,
         };
@@ -62,34 +62,14 @@ public static class OCamlBuild
     }
 
     /// <summary>
-    /// Writes the batch file that copies the program's files into the build folder and compiles them there, and says where
-    /// it is. The files keep their names, so ocamlc's messages name them as the program does.
+    /// Writes the steps that copy the program's files into the build folder and compile them there, and gives what runs
+    /// them. The files keep their names, so ocamlc's messages name them as the program does.
     /// </summary>
-    public static string WriteBatch(string buildFolder, IEnumerable<string> files, string compileArguments, OCamlToolchains.OCaml ocaml)
+    public static (string Program, string Arguments) WriteSteps(string buildFolder, IEnumerable<string> files, string compileArguments, OCamlToolchains.OCaml ocaml)
     {
-        Directory.CreateDirectory(buildFolder);
-
-        var lines = new List<string>
-        {
-            "@echo off",
-            "rem Written by Axiom: the program's files are copied here and compiled here, so nothing is written beside them.",
-            "chcp 65001 >nul",
-            $"cd /d \"{buildFolder.TrimEnd(Path.DirectorySeparatorChar)}\"",
-        };
-
-        foreach (var file in files)
-        {
-            lines.Add($"copy /y \"{file}\" \"{Path.GetFileName(file)}\" >nul");
-            lines.Add("if errorlevel 1 (echo Axiom: could not copy a file of the program to build it & exit /b 1)");
-        }
-
-        lines.Add($"\"{ocaml.Ocamlc}\" {compileArguments}");
-        lines.Add("exit /b %errorlevel%");
-        lines.Add("");
-
-        var batch = Path.Combine(buildFolder, "build.cmd");
-        File.WriteAllText(batch, string.Join("\r\n", lines), new UTF8Encoding(false));
-        return batch;
+        var steps = new BuildSteps("Written by Axiom: the program's files are copied here and compiled here, so nothing is written beside them.").StartingFrom(buildFolder);
+        foreach (var file in files) steps.Copying(file, Path.GetFileName(file));
+        return steps.Running(ocaml.Ocamlc, compileArguments).WrittenTo(buildFolder, "build");
     }
 
     /// <summary>OCAMLRUNPARAM with b in it, which makes ocamlrun print where an exception nothing caught was raised.</summary>

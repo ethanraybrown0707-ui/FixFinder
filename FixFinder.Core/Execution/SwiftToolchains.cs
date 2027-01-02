@@ -58,8 +58,6 @@ public static partial class SwiftToolchains
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, string? Version)> Asked = new(StringComparer.OrdinalIgnoreCase);
 
-    private static string Executable(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
-
     /// <summary>The swiftc a program is built with: the one on PATH, else the newest installed - or null.</summary>
     public static Swiftc? Usual
     {
@@ -71,7 +69,7 @@ public static partial class SwiftToolchains
             return places.Programs
                 .SelectMany(programs => FoldersIn(Path.Combine(programs, "Swift", "Toolchains")))
                 .OrderByDescending(toolchain => VersionOfFolder(toolchain) ?? new Version(0, 0))
-                .Select(toolchain => At(Path.Combine(toolchain, "usr", "bin", Executable("swiftc")), "installed by swift.org's installer", places))
+                .Select(toolchain => At(Path.Combine(toolchain, "usr", "bin", SystemPrograms.Named("swiftc")), "installed by swift.org's installer", places))
                 .FirstOrDefault(found => found is not null);
         }
     }

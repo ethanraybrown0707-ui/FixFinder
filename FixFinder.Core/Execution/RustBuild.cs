@@ -9,7 +9,7 @@ namespace FixFinder.Core.Execution;
 public static class RustBuild
 {
     /// <summary>The program rustc builds, in the build folder.</summary>
-    public const string Program = "program.exe";
+    public static readonly string Program = SystemPrograms.Named("program");
 
     public static (BuildAndRun? Plan, string? Problem) Prepare(string source, string output, TimeSpan timeout)
     {

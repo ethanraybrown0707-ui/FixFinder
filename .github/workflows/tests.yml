@@ -22,6 +22,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      jobs:
+        description: Which jobs to run
+        type: choice
+        options: [all, Linux and macOS]
+        default: all
 
 permissions:
   contents: write
@@ -29,6 +35,7 @@ permissions:
 jobs:
   test:
     name: dotnet test
+    if: github.event.inputs.jobs != 'Linux and macOS'
     runs-on: windows-latest
 
     steps:
@@ -323,6 +330,7 @@ jobs:
   # source file, an unnamed _, a pattern's case - is checked against each real JDK, not only against what the runner has.
   java-versions:
     name: Java ${{ matrix.java }}
+    if: github.event.inputs.jobs != 'Linux and macOS'
     runs-on: windows-latest
 
     strategy:
@@ -372,6 +380,7 @@ jobs:
   # on a student's computer once Scala CLI had built something.
   scala:
     name: Scala
+    if: github.event.inputs.jobs != 'Linux and macOS'
     runs-on: windows-latest
 
     steps:
@@ -446,6 +455,7 @@ jobs:
   # install one. The switch's own PATH is handed to the steps after, so ocamlc and ocamlrun are found as a terminal finds them.
   ocaml:
     name: OCaml
+    if: github.event.inputs.jobs != 'Linux and macOS'
     runs-on: windows-latest
 
     steps:
@@ -489,3 +499,61 @@ jobs:
             Write-Host ("{0,-9} {1}" -f $tool, (Get-Command $tool -ErrorAction SilentlyContinue).Source)
           }
           if (Get-Command ocamlc -ErrorAction SilentlyContinue) { & ocamlc -version }
+
+  # Axiom on the other systems it is for. The window's tests are all run. The engine's are run in parts side by side, each with the
+  # compilers and interpreters the runner's own image has; a test that needs one it has not says so, and is skipped.
+  other-systems:
+    name: ${{ matrix.system }}, ${{ matrix.part.name }}
+    runs-on: ${{ matrix.system }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [ubuntu-latest, macos-latest]
+        part:
+          - name: window
+            project: FixFinder.App.Tests
+            tests: FixFinder
+          - name: running programs
+            project: FixFinder.Tests
+            tests: Tests.Execution.|FullyQualifiedName~Tests.Engine.|FullyQualifiedName~Tests.Sql.|FullyQualifiedName~Tests.Security.|FullyQualifiedName~Tests.Http.|FullyQualifiedName~Tests.Benchmarking.|FullyQualifiedName~Tests.Reporting.
+          - name: checking
+            project: FixFinder.Tests
+            tests: Tests.Checking.|FullyQualifiedName~Tests.Robustness.|FullyQualifiedName~Tests.Parsing.|FullyQualifiedName~Tests.Patching.|FullyQualifiedName~Tests.PreciseFixes.|FullyQualifiedName~Tests.Progress.|FullyQualifiedName~Tests.Ranking.|FullyQualifiedName~Tests.Sources.|FullyQualifiedName~Tests.Teaching.|FullyQualifiedName~Tests.Display.|FullyQualifiedName~Tests.Fingerprinting.|FullyQualifiedName~Tests.Web.
+          - name: analyses
+            project: FixFinder.Tests
+            tests: Tests.Analysis.
+          - name: logic and fixes
+            project: FixFinder.Tests
+            tests: Tests.Logic.|FullyQualifiedName~Tests.LocalFixes.
+
+    env:
+      AVALONIA_TELEMETRY_OPTOUT: 1
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET 10 and 8
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Build
+        run: dotnet build ${{ matrix.part.project }}/${{ matrix.part.project }}.csproj -c Release --nologo -v quiet -clp:ErrorsOnly
+
+      - name: Test
+        timeout-minutes: 60
+        run: >
+          dotnet test ${{ matrix.part.project }}/${{ matrix.part.project }}.csproj -c Release --no-build --nologo
+          --filter "FullyQualifiedName~${{ matrix.part.tests }}"
+          --logger "console;verbosity=minimal" --logger "trx;LogFileName=results.trx" --results-directory TestResults
+
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: results ${{ matrix.system }} ${{ matrix.part.name }}
+          path: TestResults

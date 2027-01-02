@@ -85,7 +85,7 @@ public static partial class CompiledLanguages
     private static (BuildAndRun?, string?) Native(string source, string output, TimeSpan timeout, bool cpp)
     {
         var language = cpp ? "C++" : "C";
-        var exe = Path.Combine(output, Path.GetFileNameWithoutExtension(source) + ".exe");
+        var exe = Path.Combine(output, SystemPrograms.Named(Path.GetFileNameWithoutExtension(source)));
         var start = WorkingFolder.For(source);
 
         var lookup = NativeBuild.For(source);
@@ -111,10 +111,13 @@ public static partial class CompiledLanguages
         return (null,
             $"{Path.GetFileName(source)} is {language}, which has to be compiled before it can run, " +
             "and no compiler was found.\n\n" +
-            "Install one of:\n" +
-            "  •  Visual Studio Build Tools (gives you cl.exe)\n" +
-            "  •  MSYS2, MinGW-w64 or LLVM (gives you gcc or clang on PATH)\n\n" +
-            "Axiom finds Visual Studio automatically, so it does not need to be on PATH.");
+            (OperatingSystem.IsWindows()
+                ? "Install one of:\n" +
+                  "  •  Visual Studio Build Tools (gives you cl.exe)\n" +
+                  "  •  MSYS2, MinGW-w64 or LLVM (gives you gcc or clang on PATH)\n\n" +
+                  "Axiom finds Visual Studio automatically, so it does not need to be on PATH."
+                : OperatingSystem.IsMacOS() ? "Install Apple's command line tools, which hold clang, by running xcode-select --install in Terminal."
+                : "Install gcc or clang with your system's package manager."));
     }
 
     /// <summary>
@@ -247,6 +250,7 @@ public static partial class CompiledLanguages
 
         var cpp = extension != ".c";
 
+        if (!OperatingSystem.IsWindows()) return SanitizedByGnu(source, cpp, normalRun);
         if (Toolchains.FindMsvc() is not { SetupScript: { } vcvarsall } msvc) return null;
 
         var output = Path.Combine(OutputDirectory(source), "asan");
@@ -306,6 +310,34 @@ public static partial class CompiledLanguages
         return new BuildAndRun(compile, run, cpp
             ? $"Rebuilding it with {msvc.Name}, AddressSanitizer and a handler that names an exception nothing caught, then running it again."
             : $"Rebuilding it with {msvc.Name} and AddressSanitizer, then running it again.");
+    }
+
+    /// <summary>
+    /// The same build with gcc's or clang's own AddressSanitizer, outside Windows, where a program stopped by a signal says nothing of
+    /// where it was. An abort is reported as well; memory never freed is not, as it is no crash.
+    /// </summary>
+    private static BuildAndRun? SanitizedByGnu(string source, bool cpp, TargetSpec normalRun)
+    {
+        if (Toolchains.FindGnu(cpp) is not { } gnu) return null;
+
+        var output = Path.Combine(OutputDirectory(source), "asan");
+        Directory.CreateDirectory(output);
+
+        var build = NativeBuild.For(source).Build;
+        var exe = Path.Combine(output, Path.GetFileNameWithoutExtension(source));
+        var compile = Spec(gnu.Program, "-fsanitize=address -fno-omit-frame-pointer " + GnuArguments(source, exe, build?.Sources ?? ProgramLayout.NativeSources(source), build, cpp),
+            Path.GetDirectoryName(source)!, normalRun.Timeout);
+
+        var run = normalRun.WithEnvironment(new Dictionary<string, string>(normalRun.ExtraEnvironment) { ["ASAN_OPTIONS"] = "detect_leaks=0:handle_abort=1" });
+        return new BuildAndRun(compile, new TargetSpec
+        {
+            ExecutablePath = exe,
+            Arguments = run.Arguments,
+            WorkingDirectory = run.WorkingDirectory,
+            Timeout = run.Timeout,
+            ExtraEnvironment = run.ExtraEnvironment,
+            StandardInput = run.StandardInput,
+        }, $"Rebuilding it with {gnu.Name} and AddressSanitizer, then running it again.");
     }
 
     internal const string TerminateReporter = """

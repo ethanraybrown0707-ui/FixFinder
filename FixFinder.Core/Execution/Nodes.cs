@@ -10,7 +10,8 @@ namespace FixFinder.Core.Execution;
 /// <remarks>
 /// A node.exe says its version in its own file - Windows reads it as the file's product version - so no Node.js is ever
 /// started to ask. nvm for Windows keeps its root in settings.txt in the folder NVM_HOME names, and each version in a
-/// folder of it named v and the version, as its own source has it.
+/// folder of it named v and the version, as its own source has it. On Linux and macOS a program's file says no version, so
+/// node is asked; and nvm there keeps its versions in versions/node in its own folder.
 /// </remarks>
 public static class Nodes
 {
@@ -21,6 +22,9 @@ public static class Nodes
     /// <param name="VersionOf">Reads the version a node.exe's own file gives.</param>
     public sealed record Places(IReadOnlyList<string> ProgramFolders, string? NvmHome, Func<string, string?> FindOnPath, Func<string, string?> VersionOf)
     {
+        /// <summary>The folder nvm keeps its versions in on Linux and macOS, or null on Windows.</summary>
+        public string? NvmVersions { get; init; }
+
         public static Places OfThisComputer { get; } = new(
             [
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
@@ -28,7 +32,11 @@ public static class Nodes
             ],
             Environment.GetEnvironmentVariable("NVM_HOME"),
             TargetFactory.FindOnPath,
-            ProductVersionOf);
+            OperatingSystem.IsWindows() ? ProductVersionOf : node => SystemPrograms.Asked(node, "--version"))
+        {
+            NvmVersions = OperatingSystem.IsWindows() ? null : Path.Combine(Environment.GetEnvironmentVariable("NVM_DIR") is { Length: > 0 } nvm ? nvm
+                : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".nvm"), "versions", "node"),
+        };
     }
 
     private static readonly AsyncLocal<Places?> PlacesLookedIn = new();
@@ -83,6 +91,8 @@ public static class Nodes
                 foreach (var folder in ChildFolders(nvmRoot).Where(folder => Path.GetFileName(folder).StartsWith('v')))
                     Add(Path.Combine(folder, "node.exe"), "nvm's");
             }
+
+            foreach (var folder in ChildFolders(places.NvmVersions ?? "")) Add(Path.Combine(folder, "bin", "node"), "nvm's");
 
             return found.OrderByDescending(toolchain => toolchain.Version).ToList();
         }

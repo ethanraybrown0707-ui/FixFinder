@@ -15,6 +15,20 @@ public static class Browsers
     /// <summary>Where each browser is installed, in the order they are looked for.</summary>
     private static IEnumerable<string> PlacesInstalled()
     {
+        if (OperatingSystem.IsMacOS())
+        {
+            foreach (var application in new[] { "Google Chrome", "Microsoft Edge", "Chromium" })
+                yield return $"/Applications/{application}.app/Contents/MacOS/{application}";
+            yield break;
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            foreach (var name in new[] { "google-chrome", "google-chrome-stable", "microsoft-edge", "microsoft-edge-stable", "chromium", "chromium-browser" })
+                if (Execution.TargetFactory.FindOnPath(name) is { } browser) yield return browser;
+            yield break;
+        }
+
         var programFiles = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var programFilesX86 = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
         var localApplicationData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);

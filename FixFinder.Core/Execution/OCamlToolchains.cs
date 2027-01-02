@@ -57,8 +57,6 @@ public static partial class OCamlToolchains
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, string? Version)> Asked = new(StringComparer.OrdinalIgnoreCase);
 
-    private static string Executable(string name) => OperatingSystem.IsWindows() ? name + ".exe" : name;
-
     /// <summary>The OCaml FixFinder builds with: the one on PATH, else the one in opam's current switch - or null.</summary>
     public static OCaml? Usual
     {
@@ -69,7 +67,7 @@ public static partial class OCamlToolchains
             if (places.FindOnPath("ocamlc") is { } onPath && At(onPath, "on PATH", places) is { } fromPath) return fromPath;
 
             return CurrentSwitchFolder(places) is { } switchFolder &&
-                   At(Path.Combine(switchFolder, "bin", Executable("ocamlc")), $"opam's switch {Path.GetFileName(switchFolder)}", places) is { } fromOpam
+                   At(Path.Combine(switchFolder, "bin", SystemPrograms.Named("ocamlc")), $"opam's switch {Path.GetFileName(switchFolder)}", places) is { } fromOpam
                 ? fromOpam
                 : null;
         }
@@ -98,7 +96,7 @@ public static partial class OCamlToolchains
     {
         if (!File.Exists(ocamlc)) return null;
 
-        var ocamlrun = Path.Combine(Path.GetDirectoryName(ocamlc)!, Executable("ocamlrun"));
+        var ocamlrun = Path.Combine(Path.GetDirectoryName(ocamlc)!, SystemPrograms.Named("ocamlrun"));
         if (!File.Exists(ocamlrun)) return null;
 
         if (VersionOf(ocamlc, places) is not { } version || VersionNumbers().Match(version) is not { Success: true } numbers) return null;

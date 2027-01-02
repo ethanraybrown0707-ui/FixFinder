@@ -12,7 +12,7 @@ namespace FixFinder.Core.Execution;
 public static partial class FortranBuild
 {
     /// <summary>The program gfortran builds, in the build folder.</summary>
-    public const string Program = "program.exe";
+    public static readonly string Program = SystemPrograms.Named("program");
 
     /// <summary>The extensions gfortran reads as free-form Fortran source - the form a program is written in now.</summary>
     public static readonly IReadOnlySet<string> Extensions = new HashSet<string>([".f90", ".f95", ".f03", ".f08"], StringComparer.OrdinalIgnoreCase);

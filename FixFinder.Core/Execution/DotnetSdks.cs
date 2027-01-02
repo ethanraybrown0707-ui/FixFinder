@@ -46,7 +46,7 @@ public static class DotnetSdks
     {
         get
         {
-            if (Dotnet is not { } dotnet || Path.GetDirectoryName(dotnet) is not { } root) return [];
+            if (Dotnet is not { } dotnet || Path.GetDirectoryName(SystemPrograms.Followed(dotnet)) is not { } root) return [];
 
             try
             {

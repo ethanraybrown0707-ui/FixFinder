@@ -14,7 +14,7 @@ namespace FixFinder.Core.Execution;
 public static class SwiftBuild
 {
     /// <summary>The program swiftc builds, in the build folder.</summary>
-    public const string Program = "program.exe";
+    public static readonly string Program = SystemPrograms.Named("program");
 
     private const string SavedSuffix = ".dia", MapSuffix = ".map.json", SavingOption = "-output-file-map \"";
 
@@ -67,7 +67,7 @@ public static class SwiftBuild
     {
         var at = build.Arguments.IndexOf(SavingOption, StringComparison.Ordinal);
         var folder = at >= 0 ? Path.GetDirectoryName(build.Arguments[(at + SavingOption.Length)..].Split('"')[0])
-            : build.Arguments.Contains(BatchFile, StringComparison.Ordinal) ? Path.GetDirectoryName(build.Arguments[(build.Arguments.IndexOf('"') + 1)..].TrimEnd('"'))
+            : build.Arguments.Contains(StepsFile, StringComparison.Ordinal) ? Path.GetDirectoryName(build.Arguments[(build.Arguments.IndexOf('"') + 1)..].TrimEnd('"'))
             : null;
 
         try
@@ -80,7 +80,7 @@ public static class SwiftBuild
         }
     }
 
-    private const string BatchFile = "fixfinder_build.cmd";
+    private const string StepsFile = "fixfinder_build";
 
     private static TargetSpec Compile(SwiftToolchains.Swiftc swiftc, SwiftProgram.Layout layout, IReadOnlyList<string> files, string output, Purpose purpose, TimeSpan timeout)
     {
@@ -101,24 +101,17 @@ public static class SwiftBuild
 
         var (program, arguments) = steps.Count == 1
             ? (swiftc.Program, CompiledLanguages.ShortEnough(steps[0], output, "swiftc"))
-            : ("cmd.exe", $"/c \"{Batch(swiftc, steps, output)}\"");
+            : InTurn(swiftc, steps, output);
 
         return new TargetSpec { ExecutablePath = program, Arguments = arguments, WorkingDirectory = layout.Folder, Timeout = timeout, ExtraEnvironment = swiftc.Environment };
     }
 
     /// <summary>A build of several modules, one after the other, which stops at the first that does not build.</summary>
-    private static string Batch(SwiftToolchains.Swiftc swiftc, IReadOnlyList<string> steps, string output)
+    private static (string Program, string Arguments) InTurn(SwiftToolchains.Swiftc swiftc, IReadOnlyList<string> steps, string output)
     {
-        var batch = Path.Combine(output, BatchFile);
-        var lines = steps.SelectMany((step, index) => new[]
-        {
-            $"\"{swiftc.Program}\" {CompiledLanguages.ShortEnough(step, output, $"swiftc-{index}")}".Replace("%", "%%", StringComparison.Ordinal),
-            "if errorlevel 1 exit /b %errorlevel%",
-        });
-
-        File.WriteAllText(batch, string.Join("\r\n", ["@echo off", "rem Written by Axiom: the package's own modules, and then the program.", "chcp 65001 >nul", .. lines, "exit /b 0", ""]),
-            new UTF8Encoding(false));
-        return batch;
+        var inTurn = new BuildSteps("Written by Axiom: the package's own modules, and then the program.");
+        foreach (var (step, index) in steps.Select((step, index) => (step, index))) inTurn.Running(swiftc.Program, CompiledLanguages.ShortEnough(step, output, $"swiftc-{index}"));
+        return inTurn.WrittenTo(output, StepsFile);
     }
 
     /// <summary>The file that tells swiftc where to save what it says of a module. What an earlier build saved there is removed.</summary>

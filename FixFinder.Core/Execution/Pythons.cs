@@ -76,13 +76,13 @@ public static partial class Pythons
 
     private static readonly ConcurrentDictionary<string, (DateTime Written, string? Version)> Asked = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>The Python a terminal runs - python, else py, else python3 on PATH - with its version, or null when there is none.</summary>
+    /// <summary>The Python a terminal runs - python, else py, else python3 on PATH, and python3 first on Linux and macOS, where python can be Python 2 - with its version, or null when there is none.</summary>
     public static VersionedToolchain? Usual
     {
         get
         {
             var places = Current;
-            var interpreter = new[] { "python", "py", "python3" }.Select(places.FindOnPath).FirstOrDefault(found => found is not null);
+            var interpreter = (OperatingSystem.IsWindows() ? ["python", "py", "python3"] : new[] { "python3", "python" }).Select(places.FindOnPath).FirstOrDefault(found => found is not null);
             return interpreter is null ? null : At(interpreter, "on PATH", places);
         }
     }
@@ -124,7 +124,13 @@ public static partial class Pythons
             foreach (var folder in ChildFolders(Path.Combine(places.LocalAppData, "Python")).Where(folder => Path.GetFileName(folder).StartsWith("pythoncore", StringComparison.OrdinalIgnoreCase)))
                 Add(Path.Combine(folder, "python.exe"), "the Python install manager's");
 
-            foreach (var distribution in new[] { "anaconda3", "miniconda3", "miniforge3" }) Add(Path.Combine(places.Home, distribution, "python.exe"), $"{distribution}'s");
+            if (!OperatingSystem.IsWindows())
+            {
+                foreach (var folder in ChildFolders(Path.Combine(places.Home, ".pyenv", "versions"))) Add(Path.Combine(folder, "bin", "python3"), "pyenv's");
+                foreach (var folder in ChildFolders(Path.Combine(places.Home, ".local", "share", "uv", "python"))) Add(Path.Combine(folder, "bin", "python3"), "uv's");
+            }
+
+            foreach (var distribution in new[] { "anaconda3", "miniconda3", "miniforge3" }) Add(OperatingSystem.IsWindows() ? Path.Combine(places.Home, distribution, "python.exe") : Path.Combine(places.Home, distribution, "bin", "python3"), $"{distribution}'s");
 
             return found.OrderByDescending(python => python.Version).ToList();
         }

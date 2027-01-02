@@ -3,7 +3,9 @@ namespace FixFinder.Core.Execution;
 /// <summary>Decides whether a finished run counts as a crash.</summary>
 public static class RunClassifier
 {
-    private static readonly Dictionary<int, string> KnownCrashExitCodes = new()
+    private static readonly Dictionary<int, string> KnownCrashExitCodes = OperatingSystem.IsWindows() ? OfWindowsAndRuntimes() : OfWindowsAndRuntimes().Concat(OfSignals()).ToDictionary();
+
+    private static Dictionary<int, string> OfWindowsAndRuntimes() => new()
     {
         [unchecked((int)0xC0000005)] = "access violation (0xC0000005)",
         [unchecked((int)0xC0000409)] = "stack buffer overrun (0xC0000409)",
@@ -22,7 +24,16 @@ public static class RunClassifier
         [101] = "Rust panic (101)",
     };
 
-    /// <summary>Whether the exit code is one Windows or a runtime gives a program that was stopped by a crash.</summary>
+    /// <summary>The codes of a program the system stopped, outside Windows: 128 and the number of the signal that stopped it.</summary>
+    private static Dictionary<int, string> OfSignals() => new()
+    {
+        [132] = "illegal instruction (132)",
+        [133] = "stopped at a trap (133)",
+        [136] = "arithmetic error, such as an integer divided by zero (136)",
+        [OperatingSystem.IsMacOS() ? 138 : 135] = $"bus error ({(OperatingSystem.IsMacOS() ? 138 : 135)})",
+    };
+
+    /// <summary>Whether the exit code is one the system or a runtime gives a program that was stopped by a crash.</summary>
     public static bool IsKnownCrash(int exitCode) => KnownCrashExitCodes.ContainsKey(exitCode);
 
     /// <summary>What a crash's exit code means - "integer divide by zero (0xC0000094)" - or null for a code no crash gives.</summary>

@@ -122,10 +122,22 @@ public class OCamlSetupTests : IDisposable
         var marks = Write(Path.Combine("week4", "marks.ml"), "let () = print_int 1\n");
         var ocaml = new OCamlToolchains.OCaml(@"C:\opam\default\bin\ocamlc.exe", @"C:\opam\default\bin\ocamlrun.exe", "5.2.0", 5, 2, "on PATH");
 
-        var batch = File.ReadAllText(OCamlBuild.WriteBatch(build, [marks], OCamlBuild.CompileArguments(ocaml, ["marks.ml"], [], OCamlBuild.Bytecode), ocaml));
+        var (program, arguments) = OCamlBuild.WriteSteps(build, [marks], OCamlBuild.CompileArguments(ocaml, ["marks.ml"], [], OCamlBuild.Bytecode), ocaml);
+        var steps = File.ReadAllText(BuildSteps.ArgumentsIn(arguments)[^1]);
 
-        Assert.Contains($"cd /d \"{build}\"", batch);
-        Assert.Contains($"copy /y \"{marks}\" \"marks.ml\" >nul", batch);
-        Assert.Contains("\"C:\\opam\\default\\bin\\ocamlc.exe\" -g -o \"program.byte\" \"marks.ml\"", batch);
+        if (OperatingSystem.IsWindows())
+        {
+            Assert.Equal("cmd.exe", program);
+            Assert.Contains($"cd /d \"{build}\"", steps);
+            Assert.Contains($"copy /y \"{marks}\" \"marks.ml\" >nul", steps);
+            Assert.Contains("\"C:\\opam\\default\\bin\\ocamlc.exe\" -g -o \"program.byte\" \"marks.ml\"", steps);
+        }
+        else
+        {
+            Assert.Equal("/bin/sh", program);
+            Assert.Contains($"cd '{build}'", steps);
+            Assert.Contains($"cp '{marks}' 'marks.ml'", steps);
+            Assert.Contains("'-g' '-o' 'program.byte' 'marks.ml'", steps);
+        }
     }
 }

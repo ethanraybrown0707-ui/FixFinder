@@ -63,7 +63,7 @@ public static class GoFrontend
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(GoAstScript.Source)))[..12];
         var builtBy = GoToolchains.At(go, "")?.VersionText ?? Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(go)))[..8];
         var folder = Path.Combine(Path.GetTempPath(), "FixFinder-analysis", $"go-ast-{hash}-go{builtBy}");
-        var program = Path.Combine(folder, OperatingSystem.IsWindows() ? "fixfinder-go-ast.exe" : "fixfinder-go-ast");
+        var program = Path.Combine(folder, SystemPrograms.Named("fixfinder-go-ast"));
 
         await Building.WaitAsync(cancellationToken);
         try

@@ -79,26 +79,16 @@ public static class KotlinBuild
     /// </summary>
     private static TargetSpec ThenJava(TargetSpec kotlin, Setup setup, string javaFolder, IReadOnlyList<string> libraries, string classes, string output)
     {
-        static string AsABatchFileHasIt(string command) => command.Replace("%", "%%", StringComparison.Ordinal);
-
         Directory.CreateDirectory(classes);
         var files = string.Join(" ", KotlinProgram.JavaFilesUnder(javaFolder).Select(file => $"\"{file}\""));
         var classPath = string.Join(Path.PathSeparator, [classes, .. libraries, .. setup.Kotlin.Library]);
         var java = CompiledLanguages.ShortEnough($"-g -encoding UTF-8 -J-Dstderr.encoding=UTF-8 -d \"{classes}\" -cp \"{classPath}\" {files}", output, "javac");
-        var batch = Path.Combine(output, "fixfinder_build.cmd");
-        File.WriteAllText(batch, string.Join("\r\n",
-        [
-            "@echo off",
-            "rem Written by Axiom: a project's Kotlin files, and then its Java ones.",
-            "chcp 65001 >nul",
-            AsABatchFileHasIt($"\"{kotlin.ExecutablePath}\" {kotlin.Arguments}"),
-            "if errorlevel 1 exit /b %errorlevel%",
-            AsABatchFileHasIt($"\"{setup.Jdk.Javac}\" {java}"),
-            "exit /b %errorlevel%",
-            "",
-        ]), new UTF8Encoding(false));
+        var (program, arguments) = new BuildSteps("Written by Axiom: a project's Kotlin files, and then its Java ones.")
+            .Running(kotlin.ExecutablePath, kotlin.Arguments)
+            .Running(setup.Jdk.Javac, java)
+            .WrittenTo(output, "fixfinder_build");
 
-        return new TargetSpec { ExecutablePath = "cmd.exe", Arguments = $"/c \"{batch}\"", WorkingDirectory = kotlin.WorkingDirectory, Timeout = kotlin.Timeout };
+        return new TargetSpec { ExecutablePath = program, Arguments = arguments, WorkingDirectory = kotlin.WorkingDirectory, Timeout = kotlin.Timeout };
     }
 
     public static (BuildAndRun? Plan, string? Problem) Prepare(string source, string output, TimeSpan timeout)

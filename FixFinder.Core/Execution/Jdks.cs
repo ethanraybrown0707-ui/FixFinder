@@ -17,7 +17,7 @@ public sealed record Jdk(string Home, string VersionText, int Version, string Fo
     public string Javap => Tool("javap");
 
     /// <summary>One of the JDK's own programs, from its bin folder - so javac, java and javap always come from the one JDK.</summary>
-    public string Tool(string name) => Path.Combine(Home, "bin", OperatingSystem.IsWindows() ? name + ".exe" : name);
+    public string Tool(string name) => Path.Combine(Home, "bin", SystemPrograms.Named(name));
 
     /// <summary>The JDK as Settings and a run explanation name it: "Java 25.0.4.1, Eclipse's own Java".</summary>
     public string Description => $"Java {VersionText}, {FoundIn}";
@@ -47,6 +47,9 @@ public static partial class Jdks
         Func<string, string?> FindOnPath,
         bool ReadRegistry)
     {
+        /// <summary>The folders whose every folder is a JDK, and where the JDK is inside each: how Linux and macOS keep them.</summary>
+        public IReadOnlyList<(string Folder, string Within)> KeptIn { get; init; } = [];
+
         public static Places OfThisComputer { get; } = new(
             Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
             [
@@ -56,7 +59,17 @@ public static partial class Jdks
             ],
             Environment.GetEnvironmentVariable,
             TargetFactory.FindOnPath,
-            ReadRegistry: OperatingSystem.IsWindows());
+            ReadRegistry: OperatingSystem.IsWindows()) { KeptIn = KeptOnThisSystem() };
+
+        private static IReadOnlyList<(string, string)> KeptOnThisSystem()
+        {
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            var bySdkman = (Path.Combine(home, ".sdkman", "candidates", "java"), "");
+            return OperatingSystem.IsWindows() ? []
+                : OperatingSystem.IsMacOS() ? [("/Library/Java/JavaVirtualMachines", "Contents/Home"), (Path.Combine(home, "Library/Java/JavaVirtualMachines"), "Contents/Home"),
+                    ("/opt/homebrew/opt", "libexec/openjdk.jdk/Contents/Home"), ("/usr/local/opt", "libexec/openjdk.jdk/Contents/Home"), bySdkman]
+                : [("/usr/lib/jvm", ""), bySdkman];
+        }
     }
 
     /// <summary>
@@ -185,6 +198,9 @@ public static partial class Jdks
                     Take(Path.Combine(product, "jbr"), $"{Path.GetFileName(product)}'s own Java");
         }
 
+        foreach (var (folder, within) in places.KeptIn)
+            foreach (var kept in ChildFolders(folder)) Take(Path.Combine(kept, within), "installed in " + folder);
+
         // IntelliJ keeps the JDKs it downloads in .jdks; Gradle unpacks the ones its toolchains download into .gradle\jdks,
         // sometimes a folder further down; Scoop's current folder of each app is the version in use.
         foreach (var home in ChildFolders(Path.Combine(places.Home, ".jdks"))) Take(home, "downloaded by IntelliJ");
@@ -206,7 +222,7 @@ public static partial class Jdks
     /// <summary>The JDK at this folder, with its version read from its release file, or null when it is not a JDK.</summary>
     internal static Jdk? At(string home, string foundIn)
     {
-        var javac = Path.Combine(home, "bin", OperatingSystem.IsWindows() ? "javac.exe" : "javac");
+        var javac = Path.Combine(home, "bin", SystemPrograms.Named("javac"));
         if (!File.Exists(javac)) return null;
 
         return VersionIn(home) is { } version ? new Jdk(home, version.Text, version.Feature, foundIn) : null;
@@ -253,7 +269,7 @@ public static partial class Jdks
     {
         if (tool is null) return null;
 
-        var bin = Path.GetDirectoryName(Path.GetFullPath(tool));
+        var bin = Path.GetDirectoryName(Path.GetFullPath(SystemPrograms.Followed(tool)));
         var home = bin is null ? null : Path.GetDirectoryName(bin);
         return home is not null && File.Exists(Path.Combine(home, "release")) ? home : null;
     }
