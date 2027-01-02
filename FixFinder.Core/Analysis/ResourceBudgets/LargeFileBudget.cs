@@ -223,6 +223,10 @@ public sealed class LargeFileBudget
     [JsonIgnore]
     public Func<MemoryNow> ReadMemory { get; set; } = MemoryNow.Read;
 
+    /// <summary>Reads the room on the disk the parts are written to - <see cref="DiskNow.Read"/>, unless a test gives its own - while the reading goes on.</summary>
+    [JsonIgnore]
+    public Func<DiskNow> ReadDisk { get; set; } = () => DiskNow.Read(Path.GetTempPath());
+
     /// <summary>This budget with every value outside its range put back to the default.</summary>
     public LargeFileBudget WithinRanges()
     {
@@ -239,6 +243,7 @@ public sealed class LargeFileBudget
             LinesPerPart = Within(LinesPerPart, LinesPerPartRange, defaults.LinesPerPart),
             Profile = Enum.IsDefined(Profile) ? Profile : defaults.Profile,
             ReadMemory = ReadMemory,
+            ReadDisk = ReadDisk,
         };
     }
 

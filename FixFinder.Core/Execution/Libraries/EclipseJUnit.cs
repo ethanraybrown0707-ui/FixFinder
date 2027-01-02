@@ -159,13 +159,13 @@ public static partial class EclipseJUnit
         return bundles;
     }
 
-    /// <summary>A bundles.info location as a file: file:/C:/... in full, or a path relative to the installation.</summary>
+    /// <summary>A bundles.info location as a file: file:/C:/... or file:/home/... in full, or a path relative to the installation.</summary>
     private static string? JarAt(string installation, string location)
     {
         try
         {
             var path = location.StartsWith("file:", StringComparison.OrdinalIgnoreCase)
-                ? new Uri(location).LocalPath
+                ? OperatingSystem.IsWindows() ? new Uri(location).LocalPath : "/" + Uri.UnescapeDataString(location["file:".Length..]).TrimStart('/')
                 : Path.GetFullPath(Path.Combine(installation, location.Replace('/', Path.DirectorySeparatorChar)));
 
             return path.EndsWith(".jar", StringComparison.OrdinalIgnoreCase) && File.Exists(path) ? path : null;

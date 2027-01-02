@@ -1,0 +1,20 @@
+#include <stdio.h>
+int main() {
+    std::vector<int> values = {1, 2, 3};
+    printf("%zu\n", values.size());
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:5: error: use of undeclared identifier 'std'
+    3 |     std::vector<int> values = {1, 2, 3};
+      |     ^
+{FILE}:3:20: error: expected '(' for function-style cast or type construction
+    3 |     std::vector<int> values = {1, 2, 3};
+      |                 ~~~^
+{FILE}:3:22: error: use of undeclared identifier 'values'
+    3 |     std::vector<int> values = {1, 2, 3};
+      |                      ^~~~~~
+{FILE}:4:21: error: use of undeclared identifier 'values'
+    4 |     printf("%zu\n", values.size());
+      |                     ^~~~~~
+4 errors generated.

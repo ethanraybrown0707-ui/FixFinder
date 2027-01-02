@@ -306,15 +306,49 @@ public sealed partial record NativeBuild(
         if (folders.Any(folder => files.Any(file => File.Exists(Path.Combine(folder, file))))) return true;
         if (Toolchains.FindGnu(cpp) is not { } gnu) return true;
 
-        return LibrariesFound.GetOrAdd((gnu.Program, library), _ => files.Take(3).Any(file => CompilerFinds(gnu.Program, file) is not false));
+        return LibrariesFound.GetOrAdd((gnu.Program, library), _ => OperatingSystem.IsMacOS()
+            ? LinkerFinds(gnu.Program, library) is not false
+            : files.Take(3).Any(file => CompilerFinds(gnu.Program, file) is not false));
+    }
+
+    /// <summary>
+    /// Whether a program of nothing links with the library, or null when that could not be tried. macOS keeps its libraries inside the system
+    /// itself, and what links them in files of its developer tools, neither of which its clang names when asked.
+    /// </summary>
+    private static bool? LinkerFinds(string compiler, string library)
+    {
+        var folder = Directory.CreateTempSubdirectory("axiom-library-");
+
+        try
+        {
+            var nothing = Path.Combine(folder.FullName, "nothing.c");
+            File.WriteAllText(nothing, "int main(void) { return 0; }\n");
+            return Asked(compiler, [nothing, "-l" + library, "-o", Path.Combine(folder.FullName, "nothing")]) is { } answer ? answer.ExitCode == 0 : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+        finally
+        {
+            try { folder.Delete(recursive: true); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+        }
     }
 
     /// <summary>Whether the compiler finds a library file where it looks, or null when it could not be asked in ten seconds.</summary>
     private static bool? CompilerFinds(string compiler, string file)
     {
+        // Asked for a file it cannot find, gcc gives back the name it was asked for, unchanged.
+        return Asked(compiler, [$"-print-file-name={file}"]) is { ExitCode: 0, Said: var said } ? Path.IsPathRooted(said) && File.Exists(said) : null;
+    }
+
+    /// <summary>What the compiler said and ended with, or null when it could not be asked in ten seconds.</summary>
+    private static (int ExitCode, string Said)? Asked(string compiler, IReadOnlyList<string> arguments)
+    {
         try
         {
-            var start = new ProcessStartInfo(compiler, $"-print-file-name={file}")
+            var start = new ProcessStartInfo(compiler, arguments)
             {
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
@@ -336,9 +370,7 @@ public sealed partial record NativeBuild(
                 return null;
             }
 
-            // Asked for a file it cannot find, gcc gives back the name it was asked for, unchanged.
-            var said = output.Result.Trim();
-            return process.ExitCode != 0 ? null : Path.IsPathRooted(said) && File.Exists(said);
+            return (process.ExitCode, output.Result.Trim());
         }
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
         {

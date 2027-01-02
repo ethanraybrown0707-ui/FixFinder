@@ -148,4 +148,28 @@ public class Python314WordsTests : IDisposable
         ];
         return rules.Select(rule => rule.Propose(context)).FirstOrDefault(change => change is not null);
     }
+
+    /// <summary>
+    /// A process started at the top of a file on Linux, as Python 3.14 said it on GitHub's Ubuntu: the new process's error, then the program's own,
+    /// whose connection to it closed. The start of the first was not kept, so here it is the line of the program that it came from.
+    /// </summary>
+    [Fact]
+    public void AProcessStartedAtTheTopOfAFileIsRecognisedOnLinux()
+    {
+        var file = Path.Combine(_temp.Path, "app.py");
+        File.WriteAllText(file, "from multiprocessing import Process\n\n\ndef work(n):\n    print(\"working on\", n)\n\n\np = Process(target=work, args=(1,))\np.start()\np.join()\n");
+        var printed = $"Traceback (most recent call last):\n  File \"{file}\", line 9, in <module>\n    p.start()\n" +
+                      File.ReadAllText(Path.Combine(Fixtures.Root, "StackTraces", "python", "process-without-main-guard-linux.txt")).ReplaceLineEndings("\n").Replace("{FILE}", file, StringComparison.Ordinal);
+        var said = Fixtures.FromText(printed);
+        var error = new ParserRegistry().Parse(said)!;
+
+        foreach (string[] roots in new string[][] { [_temp.Path], [] })
+        {
+            CulpritFrameSelector.Select(error, roots);
+            var fix = new PythonMainGuard().Propose(new LocalFixContext { Error = error, Output = said, SourceRoot = _temp.Path });
+
+            Assert.NotNull(fix);
+            Assert.Equal(["if __name__ == \"__main__\":", "    p = Process(target=work, args=(1,))", "    p.start()", "    p.join()"], fix.NewLines);
+        }
+    }
 }

@@ -224,4 +224,56 @@ public class MissingModuleTests
         Assert.EndsWith("-m pip install pyyaml", candidate!.Command!, StringComparison.Ordinal);
         Assert.Contains(Python, candidate.Command!, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// Modules of Python's own library: only other systems have them, a later Python took them out, or nothing of that name is in them. None is a
+    /// package, and pip install curses, or cgi, would bring nothing or somebody else's code.
+    /// </summary>
+    [Theory]
+    [InlineData("No module named '_curses'")]
+    [InlineData("No module named 'fcntl'")]
+    [InlineData("Standard library module 'fcntl' was not found")]
+    [InlineData("Unsupported platform for standard library module '_tkinter'")]
+    [InlineData("Unsupported platform for Windows-only standard library module 'msvcrt'")]
+    [InlineData("Standard library module disabled during build 'sqlite3' was not found")]
+    [InlineData("No module named 'tkinter.nothere'")]
+    public void AModuleOfPythonsOwnIsNeverGivenAPackageToInstall(string message)
+    {
+        if (Python is null) return;
+
+        Assert.Null(MissingModule.For(Error(message), Spec()));
+        var answer = MissingLibraryModule.For(Error(message), Python);
+        Assert.NotNull(answer);
+        Assert.DoesNotContain("pip install", answer.SuggestedFix, StringComparison.Ordinal);
+    }
+
+    /// <summary>What a later Python took out is said to be gone from that Python on, with what its documentation names in its place.</summary>
+    [Theory]
+    [InlineData("imp", "3.12", "the importlib module")]
+    [InlineData("cgi", "3.13", "the legacy-cgi package")]
+    [InlineData("distutils", "3.12", null)]
+    public void AModuleALaterPythonTookOutIsSaidToBe(string module, string removedIn, string? instead)
+    {
+        if (Python is null || !LocalFixLiveTests.Available("python") || FixFinder.Core.LocalFixes.Rules.PythonStandardLibrary.Names(Python).Contains(module)) return;
+
+        var answer = MissingLibraryModule.For(Error($"No module named '{module}'"), Python)!;
+
+        Assert.StartsWith($"{module} was part of Python's own library until Python {removedIn} took it out", answer.Explanation, StringComparison.Ordinal);
+        if (instead is null) Assert.DoesNotContain("in its place", answer.SuggestedFix, StringComparison.Ordinal);
+        else Assert.Contains(instead, answer.SuggestedFix, StringComparison.Ordinal);
+    }
+
+    /// <summary>A package that is not Python's own is still installed by its name, and a program's own file named like a module of Python's is left to what is said of that.</summary>
+    [Fact]
+    public void APackageIsStillAPackageAndAFileOfTheProgramsIsNotPythonsOwn()
+    {
+        if (Python is null) return;
+
+        Assert.Null(MissingLibraryModule.For(Error("No module named 'requests'"), Python));
+
+        using var temp = new TempFolder();
+        File.WriteAllText(Path.Combine(temp.Path, "random.py"), "");
+        var frame = new ErrorFrame { Order = 0, File = Path.Combine(temp.Path, "app.py"), Line = 1, RawLine = "" };
+        Assert.Null(MissingLibraryModule.For(Error("No module named 'random.choices'", frames: [frame]), Python));
+    }
 }

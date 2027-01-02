@@ -1,0 +1,12 @@
+int main() {
+    std::cout << "hello" << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:2:5: error: use of undeclared identifier 'std'
+    2 |     std::cout << "hello" << std::endl;
+      |     ^
+{FILE}:2:29: error: use of undeclared identifier 'std'
+    2 |     std::cout << "hello" << std::endl;
+      |                             ^
+2 errors generated.

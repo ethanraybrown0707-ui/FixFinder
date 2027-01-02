@@ -185,6 +185,11 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         finally
         {
             runner.Log -= ForwardLog;
+            if (plan.UsedOnce is { } usedOnce)
+            {
+                try { Directory.Delete(usedOnce, recursive: true); }
+                catch (Exception held) when (held is IOException or UnauthorizedAccessException) { }
+            }
         }
     }
 
@@ -231,6 +236,17 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         }
 
         Log?.Invoke($"Build failed: {build.Explanation}");
+
+        if (DiskFull.Stopped(build.ExitCode, build.Lines))
+        {
+            return (new SessionOutcome
+            {
+                Result = SessionResult.CouldNotRun,
+                Headline = "The disk is full.",
+                Detail = "The compiler stopped because there is no room left on the disk, which says nothing of the code. Free some space, then analyse it again.",
+                Spec = compile, Run = build, SourceRoot = launch.SourceFolder,
+            }, build);
+        }
 
         if (build.Error is null)
         {
@@ -425,6 +441,19 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
 
                     return await SearchForAsync(
                         reported, reportedError, spec, budget, sourceFolder, failedToCompile: false,
+                        warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
+                }
+
+                // gcc gives a function that hands back its own local's address a null pointer to hand back, and the crash is wherever that
+                // is read first: the function the compiler warned of is where the mistake is.
+                if (sanitized is { Error.ExceptionType: "SEGV" } && buildOutput is { Count: > 0 } && CrashingWarning(buildOutput) is { } handedBack && IsOfALocalHandedBack(handedBack))
+                {
+                    (warnings ??= []).Add(
+                        "It crashed without printing anything, so Axiom rebuilt it with AddressSanitizer and ran it once more: it read memory it may not. " +
+                        "The compiler had warned of a function that gives back the address of one of its own variables, which is gone once it ends: that is the error shown.");
+
+                    return await SearchForAsync(
+                        sanitized, handedBack, spec, budget, sourceFolder, failedToCompile: false,
                         warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
                 }
 
@@ -947,8 +976,12 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
         ?? GccClangParser.ParseWarnings(buildOutput).FirstOrDefault(w =>
             w.KnownBy.StartsWith("format '%s' expects", StringComparison.Ordinal) ||
             w.KnownBy.StartsWith("format '", StringComparison.Ordinal) && AddressExpected(w.KnownBy) ||
-            w.KnownBy.StartsWith("function returns address of local variable", StringComparison.Ordinal) ||
-            w.KnownBy.StartsWith("reference to local variable '", StringComparison.Ordinal));
+            IsOfALocalHandedBack(w));
+
+    /// <summary>gcc's warning of a function that gives back the address of one of its own variables, or a reference to one.</summary>
+    private static bool IsOfALocalHandedBack(ParsedError warning) =>
+        warning.KnownBy.StartsWith("function returns address of local variable", StringComparison.Ordinal) ||
+        warning.KnownBy.StartsWith("reference to local variable '", StringComparison.Ordinal);
 
     private static ParsedError? SilentBugWarning(IReadOnlyList<CapturedLine> buildOutput)
     {

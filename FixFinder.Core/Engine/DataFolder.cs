@@ -31,7 +31,10 @@ public static class DataFolder
             : null;
 
     /// <summary>The folder Axiom's data is kept in.</summary>
-    public static string Root { get; } = Chosen ?? Path.Combine(LocalApplicationData, "Axiom");
+    public static string Root { get; } = Chosen ?? Usual;
+
+    /// <summary>The folder it is kept in when no other is chosen.</summary>
+    internal static string Usual => Path.Combine(LocalApplicationData, "Axiom");
 
     /// <summary>The folder the same things were kept in while Axiom was called FixFinder.</summary>
     public static string FixFindersFolder => Path.Combine(LocalApplicationData, "FixFinder");

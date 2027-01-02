@@ -7,7 +7,8 @@ namespace FixFinder.Core.Sources;
 /// <summary>Turns "No module named 'yaml'" into the command that installs it.</summary>
 public static partial class MissingModule
 {
-    [GeneratedRegex(@"No module named\s+(?:'(?<name>[^']*)'|""(?<name>[^""]*)""|(?<name>\S+))")]
+    /// <summary>What every Python 3 says, and what Python 3.15 says of a module of its own library.</summary>
+    [GeneratedRegex(@"No module named\s+(?:'(?<name>[^']*)'|""(?<name>[^""]*)""|(?<name>\S+))|[Ss]tandard library module (?:disabled during build )?'(?<name>[^']*)'")]
     private static partial Regex MissingPattern();
 
     [GeneratedRegex(@"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)*$")]
@@ -108,7 +109,7 @@ public static partial class MissingModule
     }
 
     /// <summary>The module an import could not find, as the error names it; null for any other error.</summary>
-    private static string? ModuleIn(ParsedError error)
+    internal static string? ModuleIn(ParsedError error)
     {
         if (error.ExceptionType is not { Length: > 0 } type) return null;
 
@@ -138,6 +139,9 @@ public static partial class MissingModule
 
         var interpreter = Interpreter(spec);
         if (interpreter is null) return null;
+
+        // Python's own modules are not packages: what is published under the name of one is somebody else's, or nothing at all.
+        if (MissingLibraryModule.IsPythonsOwn(missing.Module, interpreter)) return null;
 
         var lines = FixFinder.Core.LocalFixes.SourceFile.Read(FixFinder.Core.LocalFixes.LocalFixContext.OwnFrame(error)?.File)?.Lines;
         if (FixFinder.Core.LocalFixes.Rules.PythonStandardLibrary.TypoOf(interpreter, missing.Module, lines) is not null) return null;

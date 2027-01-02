@@ -107,6 +107,28 @@ public sealed class UsingAxiomTests : Programs
         Assert.Equal("", window.Shell.Search);
     });
 
+    /// <summary>Settings says how much is kept to save doing it again, in measured bytes, and clears all of it and nothing of the person's own.</summary>
+    [Fact]
+    public Task SettingsSaysWhatIsKeptAndClearsIt() => OpenWindow.WithAsync(async window =>
+    {
+        var builds = Path.Combine(Core.Engine.DataFolder.Root, "build");
+        var build = Directory.CreateDirectory(Path.Combine(builds, "kept_program-0a1b2c3d")).FullName;
+        await File.WriteAllBytesAsync(Path.Combine(build, "kept_program.exe"), new byte[3 << 20]);
+        var own = Path.Combine(Core.Engine.DataFolder.Root, "backups", "fixes", "before.txt");
+        Directory.CreateDirectory(Path.GetDirectoryName(own)!);
+        await File.WriteAllTextAsync(own, "as it was");
+
+        await window.ClickAsync("Settings");
+        await OpenWindow.UntilAsync(() => window.Shell.Settings.ClearKept.CanExecute(null), "what is kept to be added up");
+        Assert.Matches(@"^Cache size: [\d.,]+ [MG]B$", window.Shell.Settings.CacheSize);
+        Assert.Contains("built (", window.Shell.Settings.CacheHolds, StringComparison.Ordinal);
+
+        window.Shell.Settings.ClearKept.Execute(null);
+        await OpenWindow.UntilAsync(() => !Directory.Exists(build) && !window.Shell.Settings.CacheSize.Contains("working", StringComparison.Ordinal), "what is kept to be cleared");
+        Assert.DoesNotContain("programs built", window.Shell.Settings.CacheHolds, StringComparison.Ordinal);
+        Assert.Equal("as it was", await File.ReadAllTextAsync(own));
+    });
+
     [Fact]
     public Task TheKeysScrollAPageToItsEndAndBack() => OpenWindow.WithAsync(async window =>
     {

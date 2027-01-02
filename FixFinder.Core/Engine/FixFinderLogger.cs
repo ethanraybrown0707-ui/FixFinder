@@ -45,7 +45,7 @@ public sealed class FixFinderLogger : IDisposable
         lock (_lock)
         {
             if (_disposed) return;
-            _writer.WriteLine($"[{DateTime.Now:HH:mm:ss}] {message}");
+            WriteLines($"[{DateTime.Now:HH:mm:ss}] {message}");
         }
     }
 
@@ -54,8 +54,19 @@ public sealed class FixFinderLogger : IDisposable
         lock (_lock)
         {
             if (_disposed) return;
-            _writer.WriteLine();
-            _writer.WriteLine($"=== {title} ===");
+            WriteLines("", $"=== {title} ===");
+        }
+    }
+
+    /// <summary>Writes to the log, or leaves it as it is where the disk has no room: an analysis is not stopped for want of its log.</summary>
+    private void WriteLines(params ReadOnlySpan<string> lines)
+    {
+        try
+        {
+            foreach (var line in lines) _writer.WriteLine(line);
+        }
+        catch (IOException)
+        {
         }
     }
 

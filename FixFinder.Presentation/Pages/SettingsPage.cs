@@ -56,6 +56,8 @@ public sealed class SettingsPage : PageModel
     private string _gitHubToken = "";
     private string _stackExchangeKey = "";
     private string _keysSaid = "";
+    private IReadOnlyList<KeptNow>? _kept;
+    private bool _measuringKept;
 
     public SettingsPage(AnalysisSession session, IDesktop desktop) : base(session)
     {
@@ -86,8 +88,7 @@ public sealed class SettingsPage : PageModel
 
         OpenDataFolder = new Press(OpenTheDataFolder);
         ExportSettings = new Press(() => _ = ExportAsync());
-        ClearSearches = new Press(() => _ = ClearSearchesAsync());
-        ClearKeptCompiles = new Press(() => _ = ClearKeptCompilesAsync());
+        ClearKept = new Press(() => _ = ClearKeptAsync(), () => _kept is { Count: > 0 });
         Reset = new Press(() => _ = ResetAsync());
         SaveKeys = new Press(SaveTheKeys, () => CanKeepKeys);
         ClearGitHubToken = new Press(() => ForgetKey(_stored with { GitHubToken = null }, "The token goes when you press Save keys."), () => _stored.GitHubToken is not null);
@@ -118,9 +119,7 @@ public sealed class SettingsPage : PageModel
 
     public Press ExportSettings { get; }
 
-    public Press ClearSearches { get; }
-
-    public Press ClearKeptCompiles { get; }
+    public Press ClearKept { get; }
 
     public Press Reset { get; }
 
@@ -239,22 +238,29 @@ public sealed class SettingsPage : PageModel
 
     public string DataFolderPath => DataFolder.Root;
 
-    public string SearchesKept
-    {
-        get
-        {
-            try
-            {
-                return $"{Shown.Counted(Session.Http.Cache.Count, "search answer", "search answers")} kept";
-            }
-            catch (IOException ex)
-            {
-                return $"The search answers kept could not be read: {ex.Message}";
-            }
-        }
-    }
+    /// <summary>How much Axiom keeps to save doing it again: programs built, compiles, search answers.</summary>
+    public string CacheSize => _kept is { } kept ? $"Cache size: {Shown.Size(kept.Sum(kind => kind.Bytes))}" : "Cache size: working it out...";
 
-    public string CompilesKept => $"{Shown.Counted(KeptCompileChecks.Count(KeptCompileChecks.UsualFolder), "compile", "compiles")} of fixes' copies kept";
+    public string CacheHolds => _kept switch
+    {
+        null => "",
+        [] => "Nothing is kept.",
+        var kept => string.Join(", ", kept.Select(kind => $"{Shown.Counted(kind.Count, kind.Kind.One, kind.Kind.Many)} ({Shown.Size(kind.Bytes)})")) +
+                    ". Each is made again when it is needed, and cleared by itself once it has not been used for weeks.",
+    };
+
+    /// <summary>Adds up what is kept, away from the window: a folder of thousands of programs takes seconds to look through.</summary>
+    public async Task MeasureKeptAsync()
+    {
+        if (_measuringKept) return;
+        _measuringKept = true;
+        try { _kept = await Task.Run(() => KeptOnDisk.Measure(KeptOnDisk.Kinds)); }
+        finally { _measuringKept = false; }
+
+        Changed(nameof(CacheSize));
+        Changed(nameof(CacheHolds));
+        ClearKept.AskAgain();
+    }
 
     public bool CanKeepKeys => TokenStore.IsSupported;
 
@@ -298,6 +304,7 @@ public sealed class SettingsPage : PageModel
         foreach (var press in new[] { SaveKeys, ClearGitHubToken, ClearStackExchangeKey }) press.AskAgain();
         base.Refresh();
         if (Languages.Count == 0) _ = FindLanguagesAsync();
+        _ = MeasureKeptAsync();
     }
 
     /// <summary>Asks each language's program for its version, away from the window, as starting them all takes a moment.</summary>
@@ -365,27 +372,18 @@ public sealed class SettingsPage : PageModel
             await _desktop.TellAsync("The settings could not be saved there.");
     }
 
-    private async Task ClearSearchesAsync()
+    private async Task ClearKeptAsync()
     {
-        if (!await _desktop.AskAsync("Delete every answer kept from searching online? Each is fetched again the next time it is needed, which uses up some of the searches the services allow.",
-                "Delete them")) return;
-        Session.Http.Cache.Clear();
-        Changed(nameof(SearchesKept));
-    }
+        if (!await _desktop.AskAsync("Delete everything Axiom keeps to save doing it again? Programs are built again the next time they are analysed, a large file stopped part-way is read " +
+                                     "from its start, and each search answer is fetched again, which uses up some of the searches the services allow. " +
+                                     "The history, the settings and the files kept from before a fix stay as they are.", "Delete it")) return;
 
-    private async Task ClearKeptCompilesAsync()
-    {
-        if (!await _desktop.AskAsync("Delete every compile of a fix's copy kept from earlier analyses? Each is compiled again the next time an analysis needs it.", "Delete them")) return;
-        try
-        {
-            KeptCompileChecks.Clear(KeptCompileChecks.UsualFolder);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            await _desktop.TellAsync($"Not every kept compile could be deleted: {ex.Message}");
-        }
-
-        Changed(nameof(CompilesKept));
+        _kept = null;
+        Changed(nameof(CacheSize));
+        Changed(nameof(CacheHolds));
+        ClearKept.AskAgain();
+        await Task.Run(() => KeptOnDisk.ClearAll(KeptOnDisk.Kinds));
+        await MeasureKeptAsync();
     }
 
     private async Task ResetAsync()

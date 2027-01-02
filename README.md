@@ -1708,7 +1708,9 @@ Python would refuse the whole file. matplotlib's plots are made without opening 
 cells after a `show()` run; plotly's `show()` shows nothing, rather than opening a browser and waiting for it; `display()`
 prints what it is given when IPython is not installed. Code written for Google Colab - a notebook or a program that
 imports `google.colab`, which is only on Colab's own machines - is reported as that, with what to change to run it
-elsewhere, rather than as a package to install.
+elsewhere, rather than as a package to install. So is a module of Python's own library that the Python used has not got:
+`curses` on Windows or `winsound` off it, `tkinter` where a Linux keeps it apart, or `cgi` and `distutils`, which later Pythons
+took out - with the Python that did, and what Python's documentation names in its place.
 
 Everything found is said as the notebook is read: the cell, counted from the notebook's top with Markdown cells included,
 and the line within it. That is not the number Jupyter shows beside a cell that has run - the order the cells were run
@@ -2204,7 +2206,7 @@ where it is at a turn of the mouse wheel, a click or any other key.
   **Save analysis history**, the data folder and its cache, the keys used to search online, and the languages this
   computer can run. Each choice is saved as it is made; the depth is chosen in **Analyse**, and **Learn** or
   **Fix** in **Fix Studio**. **Reset** puts the choices back as they were before any was made, and leaves the
-  history, the keys and the search cache as they are. **Help** has the first steps, the keyboard shortcuts and answers to
+  history, the keys and the cache as they are. **Help** has the first steps, the keyboard shortcuts and answers to
   common questions, with a search.
 
 ## What each finding tells you
@@ -2799,8 +2801,8 @@ nothing but the copy and its toolchain - or, for Java, nothing the key does not 
 compiler is the .NET SDK `dotnet` chooses, which changes when an SDK is installed without `dotnet` itself changing; nor
 are C, C++, Go, Rust, Swift, Kotlin, Scala, OCaml, Fortran and Erlang, whose builds read headers, modules or libraries from folders the
 key does not list in full; Perl, whose check loads installed modules; or Elixir, which runs on an Erlang installed
-elsewhere. Those are remembered only while Axiom is open, as they were before. **Settings** says how many are kept and
-**Clear**, beside that, deletes them; `axiom <file> --cold` checks without using or keeping any, and `--benchmark`
+elsewhere. Those are remembered only while Axiom is open, as they were before. **Settings** counts them in its
+**Cache size**, and **Clear**, beside that, deletes them; `axiom <file> --cold` checks without using or keeping any, and `--benchmark`
 always starts cold, as its numbers always have. `--profile` says how many kept compiles a check used and kept.
 
 ## How the two checks work
@@ -4773,6 +4775,34 @@ space in one step, none of it in the temp folder: Windows' page file, which grow
 memory together than it has set aside, was 15.4 GB afterwards, with another program holding 10 GB of memory open. How big
 it was before was not looked at.
 
+### What Axiom keeps, and when it clears it
+
+Some of what is in Axiom's data folder is there only to save doing it again. Each kind is kept for so long after it was last
+used, and no more of it than its most; what was used longest ago goes first, and anything used in the last day stays:
+
+| Folder | What | Kept unused for | At most |
+|---|---|---:|---:|
+| `build` | each program built, in a folder of its own | 14 days | 1 GB |
+| `fix-checks` | what compiling each fix's copy said | 30 days | 256 MB, and 2,000 of them |
+| `cache` | answers from searching online | 30 days | 64 MB |
+| `parts` | what was found so far in a large file stopped part-way | 30 days | 512 MB |
+| `Logs` | the window's logs | 30 days | 64 MB |
+
+The clearing is done once each time Axiom is opened, as the first analysis starts, on a thread the computer runs last, and stops
+after a minute. **Settings** says how much there is - **Cache size**, added up from the files as the page opens - and **Clear**
+deletes all of it. The history, the settings, the keys, the files kept from before a fix, the pictures a page is compared with
+and the benchmark runs are a person's own: none of them is ever cleared.
+
+Until 2027-01-02 nothing cleared `build`. On the computer Axiom is made and tested on it held 31,404 folders and 30.9 GB, 22 GB
+of it debug files of Microsoft's C++ compiler, whose second build of a program that crashed, with AddressSanitizer, is now
+deleted as soon as it has run. Axiom's own tests now build in a folder of their own, deleted as they end.
+
+**When the disk is nearly full**, a large file's parts are read one run at a time once less than a hundredth of the disk would be
+left - never less than 200 MB, nor more than 1 GB - and when even the next run's files would not fit, the analysis pauses, says how
+much room it needs, and goes on by itself once there is that much. What is found is the same either way. A compiler that stops for
+want of room says nothing of the code, so a program it was building is reported as not built because the disk is full, and a fix it
+was checking as not checked. An analysis no longer ends because its log or its place in a large file could not be written down.
+
 ### The tests Axiom itself passes
 
 Axiom's own tests are in `FixFinder.Tests`, most of them run once for each program, mistake or language they are
@@ -5111,9 +5141,17 @@ same system when it is named - `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm
 macOS asks about `Axiom.app` the first time, as it is signed only by the computer that made it and not by an Apple
 developer's account: open it once, then choose **Open Anyway** in System Settings, under Privacy & Security.
 
-The `Packages` job of `tests.yml` makes each of the four on a computer of the system and processor it is for and opens what it
-made there, three times. On 2027-01-02 (run 53312509488) every one opened, holding 212 to 227 MB on Linux and 105 to 189 MB on
-macOS, as each system counts it.
+The `Packages` job of `tests.yml` makes each of these, and the exe for Windows on Arm, on a computer of the system and processor it
+is for and opens what it made there, three times. On 2027-01-02 (run 53328507300) all five opened every time, as each system counts
+memory:
+
+| Package | Its window was there after: first time, then | It held |
+|---|---:|---:|
+| Windows on Arm | 2.2 s, 1.3 s | 150 to 151 MB |
+| Linux, 64-bit Intel and AMD | 3.2 s, 1.5 s | 212 to 225 MB |
+| Linux, Arm | 3.6 s, 1.3 s | 217 to 227 MB |
+| macOS, Apple silicon | 6.5 s, 2.2 to 2.7 s | 189 to 194 MB |
+| macOS, Intel | 11.9 s, 3.9 to 8.8 s | 105 to 106 MB |
 
 The checks are the same, found and run with each system's own programs: gcc or clang, `python3`, the JDKs in
 `/usr/lib/jvm` or `/Library/Java`, and what pyenv, uv, nvm and SDKMAN keep. What is different:

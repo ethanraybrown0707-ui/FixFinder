@@ -1,0 +1,14 @@
+#include <stdio.h>
+int main(void) {
+    uint8_t count = 3;
+    printf("%d\n", count);
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:5: error: use of undeclared identifier 'uint8_t'
+    3 |     uint8_t count = 3;
+      |     ^~~~~~~
+{FILE}:4:20: error: use of undeclared identifier 'count'
+    4 |     printf("%d\n", count);
+      |                    ^~~~~
+2 errors generated.

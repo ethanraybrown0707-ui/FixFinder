@@ -249,8 +249,7 @@ public sealed partial class CMissingStandardHeader : ILocalFixRule
     {
         var error = context.Error;
 
-        if (error.LanguageId != "msvc" || Needed(error) is not { } primary) return null;
-        if (context.Read(context.Frame?.File) is not { } source) return null;
+        if (Needed(error) is not { } said || context.Read(context.Frame?.File) is not { } source || NameOf(said, error, source) is not { } primary) return null;
 
         var c = CCode.IsC(source);
 
@@ -268,7 +267,7 @@ public sealed partial class CMissingStandardHeader : ILocalFixRule
         var headers = context.AllErrors
             .Concat(MsvcParser.ParseWarnings(context.Output))
             .Where(e => CCode.SameFile(context, e, source))
-            .Select(Needed)
+            .Select(e => Needed(e) is { } need ? NameOf(need, e, source) : null)
             .OfType<(string Name, bool Std)>()
             .Select(HeaderFor)
             .OfType<string>()
@@ -308,6 +307,20 @@ public sealed partial class CMissingStandardHeader : ILocalFixRule
 
     [GeneratedRegex(@"^no (?:member|template|type) named '(?<name>\w+)' in namespace 'std'(?!; did you mean)")]
     private static partial Regex InNamespaceStd();
+
+    [GeneratedRegex(@"\Gstd\s*::\s*(?<name>\w+)")]
+    private static partial Regex NameInStd();
+
+    /// <summary>With no C++ header at all there is no std, which is all clang says: what the program wanted of it is on the line, where clang points.</summary>
+    private static (string Name, bool Std)? NameOf((string Name, bool Std) need, ParsedError error, SourceFile source)
+    {
+        if (need is not ("std", false)) return need;
+
+        return LocalFixContext.OwnFrame(error) is { Line: { } number, Column: { } column } && source.Line(number) is { } line && column >= 1 && column <= line.Length &&
+               NameInStd().Match(line, column - 1) is { Success: true } wanted
+            ? (wanted.Groups["name"].Value, true)
+            : null;
+    }
 
     private static (string Name, bool Std)? Needed(ParsedError error)
     {

@@ -21,6 +21,7 @@ public sealed class PartCheckpoint : IDisposable
     private readonly StreamWriter? _writer;
     private readonly Dictionary<int, PartOutcome> _finished;
     private readonly object _writing = new();
+    private bool _full;
 
     private PartCheckpoint(string? path, StreamWriter? writer, Dictionary<int, PartOutcome> finished)
     {
@@ -88,12 +89,20 @@ public sealed class PartCheckpoint : IDisposable
     /// <summary>Writes down what was found in a part as soon as it ends.</summary>
     public void Keep(PartOutcome outcome)
     {
-        if (_writer is null) return;
+        if (_writer is null || _full) return;
         var line = JsonSerializer.Serialize(outcome, OnOneLine);
         lock (_writing)
         {
-            _writer.WriteLine(line);
-            _writer.Flush();
+            try
+            {
+                _writer.WriteLine(line);
+                _writer.Flush();
+            }
+            catch (IOException)
+            {
+                // No room on the disk, most often: the analysis goes on, and one stopped from here on reads these parts again.
+                _full = true;
+            }
         }
     }
 
@@ -101,14 +110,19 @@ public sealed class PartCheckpoint : IDisposable
     public void Finish()
     {
         if (_writer is null || Path is null) return;
-        lock (_writing) _writer.Dispose();
+        Close(_writer);
         try { File.Delete(Path); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     public void Dispose()
     {
-        if (_writer is null) return;
-        lock (_writing) _writer.Dispose();
+        if (_writer is not null) Close(_writer);
+    }
+
+    private void Close(StreamWriter writer)
+    {
+        try { lock (_writing) writer.Dispose(); }
+        catch (IOException) { }
     }
 
     /// <summary>

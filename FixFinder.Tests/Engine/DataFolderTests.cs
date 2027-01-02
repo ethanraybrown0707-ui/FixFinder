@@ -33,9 +33,7 @@ public class DataFolderTests : IDisposable
     [Fact]
     public void WithoutTheSettingTheFolderIsAxiomsOwnInLocalApplicationData()
     {
-        if (new[] { DataFolder.Setting, DataFolder.SettingBefore }.Any(setting => Environment.GetEnvironmentVariable(setting) is { Length: > 0 })) return;
-
-        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Axiom"), DataFolder.Root);
+        Assert.Equal(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Axiom"), DataFolder.Usual);
     }
 
     /// <summary>

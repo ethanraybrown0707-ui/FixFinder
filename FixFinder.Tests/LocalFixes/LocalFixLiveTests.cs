@@ -127,6 +127,10 @@ public class LocalFixLiveTests
         var outcome = await RunOffline(path);
 
         if (ApplicationControl.Refused(outcome)) return;
+
+        // macOS's own <iostream> brings <vector> with it, so there the program has nothing wrong with it.
+        if (OperatingSystem.IsMacOS() && expected == "#include <vector>" && outcome.Result == SessionResult.RanFine) return;
+
         Assert.True(outcome.Result == SessionResult.FoundFix, $"{rule}: {outcome.Result} - {outcome.Headline}");
         string[] acceptable = toolchain is "c" or "cpp"
             ? [$"local:{rule}", "local:c-compiler-fix-it", "gcc:did-you-mean"]

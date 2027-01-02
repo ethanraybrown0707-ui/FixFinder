@@ -35,7 +35,7 @@ public sealed class LocalFixContext
     public static ErrorFrame? OwnFrame(ParsedError error) =>
         error.CulpritFrame is { } culprit && error.Frames.Contains(culprit)
             ? culprit
-            : error.Frames.FirstOrDefault(frame => frame.Origin == FrameOrigin.FirstParty) ?? error.Frames.FirstOrDefault();
+            : CulpritFrameSelector.Choose(error.Frames);
 
     public string? Resolve(string? file)
     {

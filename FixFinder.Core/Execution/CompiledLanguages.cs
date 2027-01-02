@@ -8,6 +8,9 @@ namespace FixFinder.Core.Execution;
 /// <summary>How to build one source file, and how to run what comes out.</summary>
 public sealed record BuildAndRun(TargetSpec Compile, TargetSpec Run, string Explanation)
 {
+    /// <summary>A folder that is of no use once the program in it has run, or null where it is used again.</summary>
+    public string? UsedOnce { get; init; }
+
     public TargetSpec Runnable => new()
     {
         ExecutablePath = Run.ExecutablePath,
@@ -316,7 +319,7 @@ public static partial class CompiledLanguages
 
         return new BuildAndRun(compile, run, cpp
             ? $"Rebuilding it with {msvc.Name}, AddressSanitizer and a handler that names an exception nothing caught, then running it again."
-            : $"Rebuilding it with {msvc.Name} and AddressSanitizer, then running it again.");
+            : $"Rebuilding it with {msvc.Name} and AddressSanitizer, then running it again.") { UsedOnce = output };
     }
 
     /// <summary>
@@ -572,6 +575,7 @@ public static partial class CompiledLanguages
 
         var directory = Path.Combine(BuildRoot, $"{Path.GetFileNameWithoutExtension(source)}-{hash}");
         Directory.CreateDirectory(directory);
+        Engine.KeptOnDisk.UsedNow(directory);
 
         return directory;
     }

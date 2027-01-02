@@ -50,6 +50,15 @@ public static class Shown
     }.Where(kind => kind.Count > 0).Select(kind => Counted(kind.Count, kind.One, kind.Many)).DefaultIfEmpty("No issues"));
 
     /// <summary>"3 issues", and "1 issue" rather than "1 issues".</summary>
+    /// <summary>So many bytes as a person says them: 420 MB, 1.8 GB, and less than 1 MB for anything smaller.</summary>
+    public static string Size(long bytes) => bytes switch
+    {
+        0 => "0 MB",
+        < 1L << 20 => "less than 1 MB",
+        < 1L << 30 => $"{bytes / (1 << 20):N0} MB",
+        _ => $"{bytes / (double)(1L << 30):N1} GB",
+    };
+
     public static string Counted(int count, string one, string many) => count == 1 ? $"1 {one}" : $"{count} {many}";
 
     /// <summary>A severity as the tables name it.</summary>

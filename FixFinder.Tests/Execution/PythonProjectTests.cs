@@ -32,6 +32,7 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
     {
         if (OperatingSystem.IsWindows()) return relative;
 
+        relative = relative.Replace('/', '\\');
         foreach (var (windows, mac, linux) in new[]
                  {
                      (@"computer\AppData\Local\pypoetry\Cache", @"computer\Library\Caches\pypoetry", @"computer\.cache\pypoetry"),
@@ -99,7 +100,8 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
     /// <summary>Whether the Python here has this module of its own library: a Linux's may leave tkinter to be installed apart.</summary>
     private bool Brings(string module)
     {
-        using var asked = Process.Start(new ProcessStartInfo(TargetFactory.FindOnPath("python")!, $"-c \"import {module}\"") { UseShellExecute = false, RedirectStandardError = true })!;
+        var program = Write("asked.py", "");
+        using var asked = Process.Start(new ProcessStartInfo(TargetFactory.FromFile(program).Spec!.ExecutablePath, $"-c \"import {module}\"") { UseShellExecute = false, RedirectStandardError = true })!;
         asked.StandardError.ReadToEnd();
         asked.WaitForExit(60_000);
         if (asked.ExitCode == 0) return true;
@@ -608,6 +610,21 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
         var program = Write(@"stale\main.py", "print('hello')\n");
 
         Assert.Null(PythonEnvironment.For(program));
+    }
+
+    /// <summary>A module only another system's Python has is said to be that, and nothing is offered to install it with.</summary>
+    [Fact]
+    public async Task AModuleOnlyAnotherSystemHasIsSaidToBe()
+    {
+        if (!LocalFixLiveTests.Available("python")) return;
+
+        var (module, there) = OperatingSystem.IsWindows() ? ("curses", "Linux and macOS") : ("winsound", "Windows");
+        var report = await CheckAsync(Write(@"screen\menu.py", $"import {module}\n\nprint({module})\n"));
+
+        var missing = Assert.Single(report.Findings, finding => finding.Kind == FindingKind.Runtime);
+        Assert.Equal("python-library-module-missing", missing.RuleId);
+        Assert.StartsWith($"{module} is part of Python's own library, not a package, and only the Python for {there} has it.", missing.Explanation, StringComparison.Ordinal);
+        Assert.StartsWith("pip cannot install it.", missing.SuggestedFix, StringComparison.Ordinal);
     }
 
     [Fact]

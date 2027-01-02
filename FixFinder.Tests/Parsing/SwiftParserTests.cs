@@ -17,7 +17,7 @@ public class SwiftParserTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private static CapturedLine[] Said(params string[] lines) => [.. lines.Select((line, index) => new CapturedLine(index + 1, StreamKind.StdErr, line, TimeSpan.Zero))];
+    private static CapturedLine[] Said(params string[] lines) => [.. lines.Select((line, index) => new CapturedLine(index + 1, StreamKind.StdErr, SystemPath.PrintedHere(line), TimeSpan.Zero))];
 
     [Fact]
     public void AWarningIsNotAnError()

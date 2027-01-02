@@ -339,6 +339,7 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
     {
         if (!ReferenceEquals(_stages, StageClock.None)) return;
         AxiomsTempFolders.ClearLeftBehindOnce();
+        KeptOnDisk.ClearOutOfDateOnce();
         _stages = StageClock.Start(TraceFile);
     }
 
@@ -2355,6 +2356,20 @@ public sealed partial class ProgramChecker(FixFinderHttpClient http, FixSourceRe
                     SuggestedFix = "Open the project in its IDE, or build it once with its build tool, so that what it names is downloaded, then check " +
                                    "it again - a check never downloads anything, and Axiom does not restore a Java project's libraries.",
                     CorrectedExample = "",
+                });
+                return;
+            }
+
+            // A module of Python's own library that this Python has not got: no package provides it.
+            if (kind == FindingKind.Runtime && error.LanguageId == "python" && MissingLibraryModule.For(error, PythonInterpreter(launch)) is { } notHere)
+            {
+                Add(FindingFactory.FromError(error, kind, Severity.Error, Confidence.Certain, chosen) with
+                {
+                    Title = RunTitle(error, outcome.Run),
+                    Explanation = notHere.Explanation,
+                    SuggestedFix = notHere.SuggestedFix,
+                    CorrectedExample = "",
+                    RuleId = "python-library-module-missing",
                 });
                 return;
             }

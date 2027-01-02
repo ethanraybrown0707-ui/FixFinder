@@ -133,6 +133,12 @@ public static partial class PartitionedAnalysis
     public const int MostCallsAcrossPartsKept = 2_000_000;
 
     /// <summary>
+    /// The most bytes reading a part writes to the disk at once for each character of it: itself, and its parser's answer, which took
+    /// about 19 for Java on 2027-01-02, measured twice a second over a file of 1.5 million lines.
+    /// </summary>
+    private const int MostWrittenPerCharacter = 25;
+
+    /// <summary>
     /// The most times parts are read again for calls across parts: a method that calls a method in another part is known
     /// once that part has been read, so each round passes what methods give back one call further along a chain of parts.
     /// </summary>
@@ -227,6 +233,7 @@ public static partial class PartitionedAnalysis
         var slots = new SemaphoreSlim(runsAtOnce, runsAtOnce);
         var governor = new RunsAtOnceGovernor(runsAtOnce, reading.Cost.BytesOneRunNeeds(partsPerRun),
             budget.Profile == ResourceProfile.Custom ? null : budget.ReadMemory);
+        var disk = new DiskRoomGovernor(budget.ReadDisk);
 
         // A finding's change is compiled - in a copy of the whole file, where a part does not compile alone - and every part
         // that ends reports its findings at once: so the whole reading shares as many turns as the memory free now holds such
@@ -421,20 +428,28 @@ public static partial class PartitionedAnalysis
         }
 
         // A run starts once there is a turn for it and fewer runs are going than the governor allows with the memory free now;
-        // while memory is short, that is when one of those going has ended.
+        // while memory is short, that is when one of those going has ended. The disk needs room for what a run writes as well: with
+        // none, and nothing going that would free some, the reading waits until there is.
         async Task StartRunAsync(List<FilePart> taken, Func<FilePart, MethodsElsewhere?> elsewhereOf, Func<IReadOnlyList<PartAnalysed>, Task> afterReading, Action<FilePart>? partAnalysed = null)
         {
             using (stages.Time(Stages.WaitingForATurn, Stages.ReadingInParts))
             {
                 await slots.WaitAsync(stop);
+                var writes = taken.Sum(part => part.Written().Sum(line => line.Length + 1L)) * MostWrittenPerCharacter;
                 while (true)
                 {
                     // The runs still reading their parts, taken once: a run gives its turn back just before its reading ends, so
                     // one counted here may have ended by the time it is waited for - which a list taken once still holds, and is
                     // waited for at once. A run reporting its findings is reading nothing, and is not counted.
                     var going = readings.Where(reading => !reading.IsCompleted).ToList();
-                    var allowed = governor.AllowedNow(going.Count);
-                    if (going.Count == 0 || going.Count < allowed) break;
+                    var allowed = Math.Min(governor.AllowedNow(going.Count), disk.AllowedNow(writes));
+                    if (going.Count == 0)
+                    {
+                        await disk.WaitForRoomAsync(writes, progress, stop);
+                        break;
+                    }
+
+                    if (going.Count < allowed) break;
                     await Task.WhenAny(going).WaitAsync(stop);
                 }
             }
@@ -595,7 +610,7 @@ public static partial class PartitionedAnalysis
         return Summed(outline, reading, outcomes.OrderBy(outcome => outcome.Number).ToList(), partsFromBefore, budget, clock.Elapsed, across) with
         {
             AcrossParts = across,
-            PlanSaid = plan.Why, GovernorSaid = governor.Said(), FixCompilesAtOnce = fixCompilesAtOnce, RunsAtOnce = runsAtOnce, ReadingTook = readingClock.Elapsed, RunsBusy = Stopwatch.GetElapsedTime(0, Interlocked.Read(ref runsBusyTicks)),
+            PlanSaid = plan.Why, GovernorSaid = string.Join("; ", new[] { governor.Said(), disk.Said() }.Where(said => said.Length > 0)), FixCompilesAtOnce = fixCompilesAtOnce, RunsAtOnce = runsAtOnce, ReadingTook = readingClock.Elapsed, RunsBusy = Stopwatch.GetElapsedTime(0, Interlocked.Read(ref runsBusyTicks)),
         };
     }
 

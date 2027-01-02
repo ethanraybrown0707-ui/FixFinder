@@ -49,6 +49,8 @@ public static class FrameClassifier
         "/microsoft visual studio/",
         "/include/c++/",
         "/libcxx/include/",
+        // gcc's own AddressSanitizer, whose strlen and printf stand above the program's line that called them.
+        "/libsanitizer/",
         "/usr/include/",
         "/lib/gcc/",
         "/windowsapps/",

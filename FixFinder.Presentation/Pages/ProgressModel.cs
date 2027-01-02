@@ -101,7 +101,7 @@ public sealed class ProgressModel : Observable
     /// <summary>The memory Axiom's own process holds, in bytes.</summary>
     public long Memory { get; private set; }
 
-    public string MemorySaid => Memory >= 1L << 30 ? $"{Memory / (double)(1L << 30):0.0} GB" : $"{Memory / (1 << 20):N0} MB";
+    public string MemorySaid => Shown.Size(Memory);
 
     public string ProcessorSaid => ProcessorShare is { } share ? $"{share:0}%" : "0%";
 

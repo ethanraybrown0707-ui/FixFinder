@@ -69,6 +69,7 @@ public class IdiomaticProgramTests(ITestOutputHelper output) : IDisposable
 
         using var http = new FixFinder.Core.Http.FixFinderHttpClient();
         var launch = FixFinder.Core.Execution.TargetFactory.FromFile(files[0]);
+        if (!launch.Ok && files[0].EndsWith(".go", StringComparison.Ordinal) && !LocalFixLiveTests.Available("go")) return;
         Assert.True(launch.Ok, launch.Problem);
 
         var checker = new ProgramChecker(http, new FixFinder.Core.Sources.FixSourceRegistry())

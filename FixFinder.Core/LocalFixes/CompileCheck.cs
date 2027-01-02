@@ -101,6 +101,9 @@ public static class CompileCheck
 
             if (!result.Ran) return result;
 
+            // A compiler with no room on the disk says nothing of the change it was compiling.
+            if (DiskFull.Stopped(result.ExitCode, result.Lines)) return CheckResult.NotRun;
+
             if (key is not null && WorthRemembering(result, copy))
             {
                 Remember(key, result);

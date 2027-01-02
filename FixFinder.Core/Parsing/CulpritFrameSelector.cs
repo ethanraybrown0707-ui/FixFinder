@@ -19,7 +19,8 @@ public static class CulpritFrameSelector
         return error.CulpritFrame;
     }
 
-    private static ErrorFrame? Choose(IReadOnlyList<ErrorFrame> frames)
+    /// <summary>The frame among these that names the program's own line, or failing that one that names a line at all.</summary>
+    internal static ErrorFrame? Choose(IReadOnlyList<ErrorFrame> frames)
     {
         if (frames.Count == 0) return null;
 
