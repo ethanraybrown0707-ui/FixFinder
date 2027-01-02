@@ -1,0 +1,16 @@
+#include <stdio.h>
+#define SIZE 5;
+int main(void) {
+    int values[SIZE];
+    values[0] = 1;
+    printf("%d\n", values[0]);
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:16: error: unexpected ';' before ']'
+    4 |     int values[SIZE];
+      |                ^
+{FILE}:2:15: note: expanded from macro 'SIZE'
+    2 | #define SIZE 5;
+      |               ^
+1 error generated.

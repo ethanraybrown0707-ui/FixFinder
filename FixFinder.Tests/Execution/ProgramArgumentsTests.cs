@@ -40,7 +40,7 @@ public class ProgramArgumentsTests : IDisposable
         var spec = Spec(Path.Here(@"C:\work\app.dll"), "", viaDotnet: true).WithArguments("a b");
 
         Assert.Equal("a b", spec.Arguments);
-        Assert.Equal("dotnet \"C:\\work\\app.dll\" a b", spec.DisplayCommandLine);
+        Assert.Equal($"dotnet \"{Path.Here(@"C:\work\app.dll")}\" a b", spec.DisplayCommandLine);
     }
 
     [Fact]

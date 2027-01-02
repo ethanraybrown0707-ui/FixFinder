@@ -184,7 +184,7 @@ public sealed class PythonPartsTests : IDisposable
             $"[{part.LastLine},{string.Join('.', part.OpenAtEnd.Select(open => outline.Classes[open].Name))}]");
         var classesFound = outline.Classes.Select(found => $"[{found.Name},{found.DeclaredOn},{found.Methods}]");
 
-        static string Plain(JsonElement listed) => string.Join(' ', listed.EnumerateArray().Select(each => each.GetRawText().Replace("\"", "").Replace(" ", ""))
+        static string Plain(JsonElement listed) => string.Join(' ', listed.EnumerateArray().Select(each => System.Text.RegularExpressions.Regex.Unescape(each.GetRawText()).Replace("\"", "").Replace(" ", ""))
             .OrderBy(each => int.Parse(each.Trim('[', ']').Split(',').First(piece => int.TryParse(piece, out _)))));
         return ($"{Plain(cuts)} | {Plain(byPython.GetProperty("classes"))} | open at the end: False",
             $"{string.Join(' ', cutsFound)} | {string.Join(' ', classesFound)} | open at the end: {outline.EndedOpen}");
@@ -218,12 +218,17 @@ public sealed class PythonPartsTests : IDisposable
             if (await CutsSideBySideAsync(said) is not { } sideBySide) return;
             Interlocked.Increment(ref compared);
             if (sideBySide.ByPython != sideBySide.ByTheOutline)
-                different.Add($"{said.GetProperty("path").GetString()}\n  Python:  {Shortened(sideBySide.ByPython)}\n  outline: {Shortened(sideBySide.ByTheOutline)}");
+                different.Add($"{said.GetProperty("path").GetString()}\n  Python:  {FromTheDifference(sideBySide.ByPython, sideBySide.ByTheOutline)}\n  outline: {FromTheDifference(sideBySide.ByTheOutline, sideBySide.ByPython)}");
         });
 
         Assert.True(different.IsEmpty, $"{different.Count} of {compared} files:\n" + string.Join('\n', different.Take(5)));
         Assert.True(compared > 200);
-        static string Shortened(string said) => said.Length <= 600 ? said : said[..600] + "...";
+
+        static string FromTheDifference(string said, string other)
+        {
+            var same = said.Zip(other).TakeWhile(pair => pair.First == pair.Second).Count();
+            return said[Math.Max(0, same - 100)..Math.Min(said.Length, same + 200)];
+        }
     }
 
     [Theory]
@@ -405,6 +410,8 @@ public sealed class PythonPartsTests : IDisposable
     [InlineData("def refuse():\n    if len('a'):\n        raise ValueError('none')\n\n", true)]
     [InlineData("def refuse():\n    try:\n        raise ValueError('none')\n    except ValueError:\n        pass\n\n", true)]
     [InlineData("def refuse():\n    raise NotImplementedError\n\n", true)]
+    [InlineData("import sys\n\n\ndef refuse(why=''):\n    print('none')\n    if why:\n        print(why)\n    sys.exit(2)\n\n", false)]
+    [InlineData("import sys\n\n\ndef refuse():\n    if len('a'):\n        sys.exit(2)\n\n", true)]
     [InlineData("def quiet(function):\n    return lambda: None\n\n\n@quiet\ndef refuse():\n    raise ValueError('none')\n\n", true)]
     public async Task ACallToAFunctionInAnotherPartThatAlwaysRaisesIsTheEndOfTheWay(string top, bool dividesByZero)
     {

@@ -1,0 +1,20 @@
+#include <iostream>
+#include <string>
+#include <vector>
+int main() {
+    std::string s = "a";
+    std::vector<int> v;
+    std::cout << s.size << std::endl;
+    int n = v.size;
+    return 0;
+}
+-- clang 22 --
+{FILE}:7:20: error: reference to non-static member function must be called; did you mean to call it with no arguments?
+    7 |     std::cout << s.size << std::endl;
+      |                  ~~^~~~
+      |                        ()
+{FILE}:8:15: error: reference to non-static member function must be called; did you mean to call it with no arguments?
+    8 |     int n = v.size;
+      |             ~~^~~~
+      |                   ()
+2 errors generated.

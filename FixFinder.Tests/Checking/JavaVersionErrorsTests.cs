@@ -115,7 +115,7 @@ public class JavaVersionErrorsTests : IDisposable
 
         var note = JavaVersionErrors.NoteFor(
             [CompileError(main, 1, "cannot access fancy.Widget",
-                "  bad class file: C:\\libs\\fancy-2.0.jar(/fancy/Widget.class)",
+                Path.PrintedHere("  bad class file: C:\\libs\\fancy-2.0.jar(/fancy/Widget.class)"),
                 "    class file has wrong version 69.0, should be 65.0",
                 "    Please remove or make sure it appears in the correct subdirectory of the classpath.")], main);
 

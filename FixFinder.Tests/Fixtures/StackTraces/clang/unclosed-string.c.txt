@@ -1,0 +1,11 @@
+#include <stdio.h>
+int main(void) {
+    printf("hello);
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:12: warning: missing terminating '"' character [-Winvalid-pp-token]
+    3 |     printf("hello);
+      |            ^
+{FILE}:3:12: error: expected expression
+1 warning and 1 error generated.

@@ -17,6 +17,11 @@ public sealed class ParsedError
 
     public string? Message { get; init; }
 
+    /// <summary>The same mistake in gcc's words, where clang said it in others: what rules and guides know it by. What is shown is always <see cref="Message"/>.</summary>
+    public string? InGnuWords { get; init; }
+
+    public string KnownBy => InGnuWords ?? Message ?? "";
+
     public required IReadOnlyList<ErrorFrame> Frames { get; init; }
 
     public ErrorFrame? CulpritFrame { get; set; }

@@ -1,0 +1,11 @@
+#include <stdio.h>
+int main(void) {
+    char n[9];
+    gets(n);
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:5: warning: call to 'gets' declared with 'warning' attribute: Using gets() is always unsafe - use fgets() instead [-Wattribute-warning]
+    4 |     gets(n);
+      |     ^
+1 warning generated.

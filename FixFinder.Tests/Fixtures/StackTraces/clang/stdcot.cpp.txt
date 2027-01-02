@@ -1,0 +1,10 @@
+#include <iostream>
+int main() {
+    std::cot << "hi" << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:10: error: no member named 'cot' in namespace 'std'
+    3 |     std::cot << "hi" << std::endl;
+      |          ^~~
+1 error generated.

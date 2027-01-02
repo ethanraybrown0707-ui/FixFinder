@@ -15,7 +15,7 @@ internal static partial class CCode
         error.LanguageId == "msvc" && error.ErrorCode == code && message.Match(error.Message ?? "") is { Success: true } m ? m : null;
 
     public static Match? GccMessage(ParsedError error, Regex message) =>
-        error.LanguageId == "gcc" && message.Match(error.Message ?? "") is { Success: true } m ? m : null;
+        error.LanguageId == "gcc" && message.Match(error.KnownBy) is { Success: true } m ? m : null;
 
     public static bool IsNative(SourceFile source) =>
         Path.GetExtension(source.Path).ToLowerInvariant() is ".c" or ".cpp" or ".cc" or ".cxx" or ".c++" or ".h" or ".hpp";

@@ -26,7 +26,7 @@ public sealed partial class CMissingSemicolon : ILocalFixRule
         {
             "msvc" when error.ErrorCode is "C2146" or "C2143" => Message().Match(error.Message ?? ""),
             "msvc" when error.ErrorCode == "C2760" => Unexpected().Match(error.Message ?? ""),
-            "gcc" => GnuMessage().Match(error.Message ?? ""),
+            "gcc" => GnuMessage().Match(error.KnownBy),
             _ => null,
         };
 
@@ -74,7 +74,7 @@ public sealed partial class CMissingClosingBrace : ILocalFixRule
         {
             "msvc" => error.ErrorCode == "C1075" &&
                       (error.Message ?? "").StartsWith("'{': no matching token found", StringComparison.Ordinal),
-            "gcc" => error.Message is "expected declaration or statement at end of input" or "expected '}' at end of input",
+            "gcc" => error.KnownBy is "expected declaration or statement at end of input" or "expected '}' at end of input",
             _ => false,
         };
 
@@ -142,7 +142,7 @@ public sealed partial class CWordOperators : ILocalFixRule
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (!CCode.IsCompiler(context.Error) || !Named().IsMatch(context.Error.Message ?? "")) return null;
+        if (!CCode.IsCompiler(context.Error) || !Named().IsMatch(context.Error.KnownBy)) return null;
         if (CCode.Locate(context) is not { } at || !CCode.IsC(at.Source) || CCode.Includes(at.Source, "iso646.h")) return null;
 
         var (source, number, line) = at;
@@ -422,7 +422,7 @@ public sealed class CIfSemicolon : ILocalFixRule
     public LocalFix? Propose(LocalFixContext context)
     {
         var error = context.Error;
-        var recognised = error.LanguageId == "gcc" && error.Message == "'else' without a previous 'if'" || CCode.IsMsvc(error, "C2181");
+        var recognised = error.LanguageId == "gcc" && error.KnownBy == "'else' without a previous 'if'" || CCode.IsMsvc(error, "C2181");
 
         if (!recognised || CCode.Locate(context) is not { } at) return null;
 
@@ -439,7 +439,7 @@ public sealed class CSmartQuotes : ILocalFixRule
     public string Id => "c-smart-quotes";
 
     public LocalFix? Propose(LocalFixContext context) =>
-        context.Error.LanguageId == "gcc" && (context.Error.Message ?? "").StartsWith("stray ", StringComparison.Ordinal) &&
+        context.Error.LanguageId == "gcc" && context.Error.KnownBy.StartsWith("stray ", StringComparison.Ordinal) &&
         context.Frame is { Line: { } number } frame && context.Read(frame.File) is { } source
             ? Guards.StraightenFix(Id, source, number)
             : null;

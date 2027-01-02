@@ -421,7 +421,7 @@ public sealed partial class CVoidPointerDereference : ILocalFixRule
     public LocalFix? Propose(LocalFixContext context)
     {
         var error = context.Error;
-        var message = error.Message ?? "";
+        var message = error.KnownBy;
 
         var recognised = error.LanguageId == "gcc" && (message == "invalid use of void expression" || message.StartsWith("dereferencing 'void *' pointer", StringComparison.Ordinal)) ||
                          CCode.IsMsvc(error, "C2100");

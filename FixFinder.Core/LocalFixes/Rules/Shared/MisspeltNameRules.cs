@@ -24,7 +24,7 @@ internal sealed class MisspeltName(
     public LocalFix? Propose(LocalFixContext context)
     {
         var error = context.Error;
-        if (!languages.Contains(error.LanguageId) || said.Match(error.Message ?? "") is not { Success: true } message) return null;
+        if (!languages.Contains(error.LanguageId) || said.Match(error.KnownBy) is not { Success: true } message) return null;
 
         var frame = context.Frame;
         var framed = context.Read(frame?.File);

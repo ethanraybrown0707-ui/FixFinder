@@ -24,15 +24,35 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
         GC.SuppressFinalize(this);
     }
 
+    /// <summary>
+    /// A tool's own folder where that tool keeps it on this system: what is in AppData on Windows is in Library on macOS, and in
+    /// .cache, .config and .local on Linux.
+    /// </summary>
+    private static string Kept(string relative)
+    {
+        if (OperatingSystem.IsWindows()) return relative;
+
+        foreach (var (windows, mac, linux) in new[]
+                 {
+                     (@"computer\AppData\Local\pypoetry\Cache", @"computer\Library\Caches\pypoetry", @"computer\.cache\pypoetry"),
+                     (@"computer\AppData\Roaming\pypoetry", @"computer\Library\Application Support\pypoetry", @"computer\.config\pypoetry"),
+                     (@"computer\AppData\Roaming\jupyter", @"computer\Library\Jupyter", @"computer\.local\share\jupyter"),
+                     (@"computer\.virtualenvs", @"computer\.local\share\virtualenvs", @"computer\.local\share\virtualenvs"),
+                 })
+            if (relative.StartsWith(windows, StringComparison.Ordinal)) return (OperatingSystem.IsMacOS() ? mac : linux) + relative[windows.Length..];
+
+        return relative;
+    }
+
     private string Write(string relative, string content)
     {
-        var path = Path.Combine(_temp.Path, relative);
+        var path = Path.Combine(_temp.Path, Kept(relative));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, content.ReplaceLineEndings("\n"));
         return path;
     }
 
-    private string Folder(string relative) => Path.GetFullPath(Path.Combine(_temp.Path, relative));
+    private string Folder(string relative) => Path.GetFullPath(Path.Combine(_temp.Path, Kept(relative)));
 
     private async Task<CheckReport> CheckAsync(string file, string? expected = null, TimeSpan? timeLimit = null)
     {
@@ -74,6 +94,18 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
         making.WaitForExit(120_000);
 
         return File.Exists(Path.Combine(folder, "Scripts", "python.exe")) || File.Exists(Path.Combine(folder, "bin", "python"));
+    }
+
+    /// <summary>Whether the Python here has this module of its own library: a Linux's may leave tkinter to be installed apart.</summary>
+    private bool Brings(string module)
+    {
+        using var asked = Process.Start(new ProcessStartInfo(TargetFactory.FindOnPath("python")!, $"-c \"import {module}\"") { UseShellExecute = false, RedirectStandardError = true })!;
+        asked.StandardError.ReadToEnd();
+        asked.WaitForExit(60_000);
+        if (asked.ExitCode == 0) return true;
+
+        output.WriteLine($"Not run on this computer: its Python has no {module}.");
+        return false;
     }
 
     /// <summary>A module installed into an environment only, as pip would put it there.</summary>
@@ -161,7 +193,8 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
     }
 
     /// <summary>A stand-in interpreter where a tool keeps one - a file to be found, not one to run.</summary>
-    private string Interpreter(string relative) => Write(relative, "");
+    private string Interpreter(string relative) => Write(
+        OperatingSystem.IsWindows() ? relative : relative.Replace(@"\Scripts\python.exe", @"\bin\python3", StringComparison.Ordinal).Replace(@"\python.exe", @"\bin\python3", StringComparison.Ordinal), "");
 
     /// <summary>A virtual environment's own setting file, as a tool that makes one writes it, with no Python named to check for.</summary>
     private void VirtualEnvironment(string relative) => Write(Path.Combine(relative, "pyvenv.cfg"), "include-system-site-packages = false\n");
@@ -370,7 +403,7 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
         Write(@"computer\envs\shop-Gh90Ij12\.project", project);
         var named = Interpreter(@"computer\envs\shop-Gh90Ij12\Scripts\python.exe");
 
-        using (PythonEnvironment.LookingIn(Computer(new() { ["WORKON_HOME"] = @"~\envs" })))
+        using (PythonEnvironment.LookingIn(Computer(new() { ["WORKON_HOME"] = Path.Here(@"~\envs") })))
         {
             Assert.Equal(named, PythonEnvironment.For(program)?.Interpreter, StringComparer.OrdinalIgnoreCase);
         }
@@ -387,7 +420,7 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
             </project>
             """);
         var program = Write(@"computer\work\library\books.py", "print('books')\n");
-        var python = Interpreter(@"computer\PycharmProjects\venvs\library\Scripts\python.exe");
+        var python = Write(@"computer\PycharmProjects\venvs\library\Scripts\python.exe", "");
         Write(@"computer\AppData\Roaming\JetBrains\PyCharmCE2024.3\options\jdk.table.xml", """
             <application>
               <component name="ProjectJdkTable">
@@ -478,7 +511,8 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
         Kernel(@"programdata\jupyter\kernels", "shared", python, "Shared");
         Assert.Null(JupyterKernels.Named("shared", Computer(new() { ["ProgramData"] = everyones })));
         Assert.Null(JupyterKernels.Named("shared", Computer(new() { ["ProgramData"] = everyones, ["JUPYTER_USE_PROGRAMDATA"] = "0" })));
-        Assert.Equal(python, JupyterKernels.Named("shared", Computer(new() { ["ProgramData"] = everyones, ["JUPYTER_USE_PROGRAMDATA"] = "1" }))?.Interpreter);
+        if (OperatingSystem.IsWindows())
+            Assert.Equal(python, JupyterKernels.Named("shared", Computer(new() { ["ProgramData"] = everyones, ["JUPYTER_USE_PROGRAMDATA"] = "1" }))?.Interpreter);
 
         // JUPYTER_DATA_DIR is looked in in place of this user's Jupyter folder, not as well as it.
         Kernel(@"elsewhere\jupyter-data\kernels", "moved", python, "Moved");
@@ -490,7 +524,7 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(python, JupyterKernels.Named("left-behind", Computer())?.Interpreter);
     }
 
-    [Fact]
+    [FactOnWindows("the Microsoft Store's Python")]
     public void WhatAToolRunByTheStoresPythonKeptInThatPythonsCopyOfAppDataIsFoundThere()
     {
         // The Microsoft Store's Python gives the tools it runs a copy of the application data folders of its own, so what
@@ -579,7 +613,7 @@ public class PythonProjectTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public async Task AWindowProgramStillRunningWhenItsTimeRunsOutIsANoteNotAMistake()
     {
-        if (!LocalFixLiveTests.Available("python")) return;
+        if (!LocalFixLiveTests.Available("python") || !Brings("tkinter")) return;
 
         // Waits as tkinter's mainloop does, without opening a window while the tests run.
         var program = Write(@"window\converter.py", """

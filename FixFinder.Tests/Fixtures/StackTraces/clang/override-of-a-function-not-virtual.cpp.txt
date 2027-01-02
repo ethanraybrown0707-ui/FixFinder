@@ -1,0 +1,22 @@
+#include <iostream>
+
+class Animal {
+public:
+    void speak() const { std::cout << "..." << std::endl; }
+};
+
+class Dog : public Animal {
+public:
+    void speak() const override { std::cout << "Woof" << std::endl; }
+};
+
+int main() {
+    Dog d;
+    d.speak();
+    return 0;
+}
+-- clang 22 --
+{FILE}:10:24: error: only virtual member functions can be marked 'override'
+   10 |     void speak() const override { std::cout << "Woof" << std::endl; }
+      |                        ^~~~~~~~
+1 error generated.

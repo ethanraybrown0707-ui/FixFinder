@@ -1,0 +1,11 @@
+#include <iostream>
+
+int main() {
+    System.out.println("hello");
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:5: error: use of undeclared identifier 'System'
+    4 |     System.out.println("hello");
+      |     ^~~~~~
+1 error generated.

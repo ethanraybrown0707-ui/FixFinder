@@ -1,0 +1,14 @@
+int main(void) {
+    int x = 1;
+    void *p = &x;
+    *p = 5;
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:5: warning: ISO C does not allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]
+    4 |     *p = 5;
+      |     ^~
+{FILE}:4:8: error: incomplete type 'void' is not assignable
+    4 |     *p = 5;
+      |     ~~ ^
+1 warning and 1 error generated.

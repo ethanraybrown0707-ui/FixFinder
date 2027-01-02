@@ -177,7 +177,7 @@ public sealed class CFallthroughBreak : ILocalFixRule
     public LocalFix? Propose(LocalFixContext context)
     {
         var error = context.Error;
-        if (error is not { LanguageId: "gcc", ExceptionType: "compile warning" } || !(error.Message ?? "").StartsWith("this statement may fall through", StringComparison.Ordinal)) return null;
+        if (error is not { LanguageId: "gcc", ExceptionType: "compile warning" } || !error.KnownBy.StartsWith("this statement may fall through", StringComparison.Ordinal)) return null;
         if (context.Frame is not { Line: { } number } frame || context.Read(frame.File) is not { } source || source.Line(number) is not { } line) return null;
 
         var end = number;

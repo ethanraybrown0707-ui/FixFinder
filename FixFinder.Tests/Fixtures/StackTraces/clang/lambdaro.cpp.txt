@@ -1,0 +1,14 @@
+int main() {
+    int t = 0;
+    auto f = [t]() { t++; t = 3; };
+    f();
+    return t;
+}
+-- clang 22 --
+{FILE}:3:23: error: cannot assign to a variable captured by copy in a non-mutable lambda
+    3 |     auto f = [t]() { t++; t = 3; };
+      |                      ~^
+{FILE}:3:29: error: cannot assign to a variable captured by copy in a non-mutable lambda
+    3 |     auto f = [t]() { t++; t = 3; };
+      |                           ~ ^
+2 errors generated.

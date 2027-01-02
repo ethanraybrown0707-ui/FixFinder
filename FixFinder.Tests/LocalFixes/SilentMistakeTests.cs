@@ -25,6 +25,12 @@ public class SilentMistakeTests
         },
         {
             "gcc", "app.c",
+            "#include <stdio.h>\nint main(void) {\n    char grade = 'x';\n    if (grade == \"x\") printf(\"absent\\n\");\n    return 0;\n}\n",
+            "",
+            "c-string-compare", "if (grade == 'x') printf(\"absent\\n\");"
+        },
+        {
+            "gcc", "app.c",
             "#include <stdio.h>\nchar *greeting(void) {\n    char text[] = \"hello\";\n    return text;\n}\nint main(void) {\n    printf(\"%s\\n\", greeting());\n    return 0;\n}\n",
             "",
             "c-return-local-address", "static char text[] = \"hello\";"

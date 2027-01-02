@@ -81,7 +81,7 @@ public class KotlinParserTests : IDisposable
             "*L", "1#1,12:1", "4#1,3:20", "1915#2,2:13",
             "*S KotlinDebug", "*F", "+ 1 marks.kt", "MarksKt", "*L", "9#1:20,3", "10#1:13,2", "*E");
         File.WriteAllText(Path.Combine(_temp.Path, "MarksKt.class"), "\u0001\u0002" + map + "\u0003");
-        return new TargetSpec { ExecutablePath = "java", Arguments = $"-cp \"{_temp.Path};library.jar\" MarksKt", WorkingDirectory = _temp.Path };
+        return new TargetSpec { ExecutablePath = "java", Arguments = $"-cp \"{_temp.Path}{Path.PathSeparator}library.jar\" MarksKt", WorkingDirectory = _temp.Path };
     }
 
     /// <summary>marks.kt has 12 lines, and the trace names line 21: the program's own inline function at line 5, called for at line 9.</summary>

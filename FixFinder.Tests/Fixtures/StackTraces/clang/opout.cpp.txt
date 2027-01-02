@@ -1,0 +1,10 @@
+#include <iostream>
+struct P { int x;
+    std::ostream& operator<<(std::ostream& o, const P& p) { return o << p.x; }
+};
+int main() { return 0; }
+-- clang 22 --
+{FILE}:3:19: error: overloaded 'operator<<' must be a binary operator (has 3 parameters)
+    3 |     std::ostream& operator<<(std::ostream& o, const P& p) { return o << p.x; }
+      |                   ^
+1 error generated.

@@ -7,7 +7,8 @@ namespace FixFinder.Core.Parsing.Parsers;
 /// Reads what a C or C++ program prints when it stops at an assert of its own: assert.h prints what it checked, and where,
 /// then aborts. Windows' C runtime - the one MinGW's gcc and MSVC build against - prints
 /// <c>Assertion failed: total(marks, 3) == 210, file C:\work\marks.c, line 14</c>; the GNU C library prints
-/// <c>marks: marks.c:14: main: Assertion `total(marks, 3) == 210' failed.</c>, with the function it was in.
+/// <c>marks: marks.c:14: main: Assertion `total(marks, 3) == 210' failed.</c>, with the function it was in; and macOS's prints
+/// <c>Assertion failed: (total(marks, 3) == 210), function main, file marks.c, line 14.</c>
 /// </summary>
 public sealed partial class CAssertParser : IStackTraceParser
 {
@@ -23,7 +24,11 @@ public sealed partial class CAssertParser : IStackTraceParser
     [GeneratedRegex(@"^(?:.+?: )?(?<file>(?:[A-Za-z]:[\\/])?[^:]+?):(?<line>\d+): (?<function>[^:]+): Assertion [`'](?<checked>.+)' failed\.\s*$")]
     private static partial Regex GnuRuntime();
 
-    private static Match Read(string line) => WindowsRuntime().Match(line) is { Success: true } windows ? windows : GnuRuntime().Match(line);
+    [GeneratedRegex(@"^Assertion failed: \((?<checked>.+)\), function (?<function>.+), file (?<file>.+), line (?<line>\d+)\.\s*$")]
+    private static partial Regex AppleRuntime();
+
+    private static Match Read(string line) =>
+        new[] { AppleRuntime(), WindowsRuntime(), GnuRuntime() }.Select(runtime => runtime.Match(line)).FirstOrDefault(read => read.Success) ?? Match.Empty;
 
     public int Detect(IReadOnlyList<string> lines) => lines.Any(line => Read(line).Success) ? 90 : 0;
 

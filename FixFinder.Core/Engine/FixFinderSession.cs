@@ -945,9 +945,10 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             (w.ErrorCode == "C4477" && ((w.Message ?? "").Contains("format string '%s'", StringComparison.Ordinal) || AddressExpected(w.Message))) ||
             w.ErrorCode == "C4172")
         ?? GccClangParser.ParseWarnings(buildOutput).FirstOrDefault(w =>
-            (w.Message ?? "").StartsWith("format '%s' expects", StringComparison.Ordinal) ||
-            (w.Message ?? "").StartsWith("format '", StringComparison.Ordinal) && AddressExpected(w.Message) ||
-            (w.Message ?? "").StartsWith("reference to local variable '", StringComparison.Ordinal));
+            w.KnownBy.StartsWith("format '%s' expects", StringComparison.Ordinal) ||
+            w.KnownBy.StartsWith("format '", StringComparison.Ordinal) && AddressExpected(w.KnownBy) ||
+            w.KnownBy.StartsWith("function returns address of local variable", StringComparison.Ordinal) ||
+            w.KnownBy.StartsWith("reference to local variable '", StringComparison.Ordinal));
 
     private static ParsedError? SilentBugWarning(IReadOnlyList<CapturedLine> buildOutput)
     {
@@ -967,7 +968,7 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             message.Contains("which has non-virtual destructor", StringComparison.Ordinal) ||
             message.StartsWith("catching polymorphic type", StringComparison.Ordinal);
 
-        return GccClangParser.ParseWarnings(buildOutput).FirstOrDefault(w => Gcc(w.Message ?? ""))
+        return GccClangParser.ParseWarnings(buildOutput).FirstOrDefault(w => Gcc(w.KnownBy))
             ?? MsvcParser.ParseWarnings(buildOutput).FirstOrDefault(w =>
                 w.ErrorCode is "C4172" or "C4045" or "C4700" ||
                 (w.ErrorCode == "C4477" && ((w.Message ?? "").Contains("format string '%s'", StringComparison.Ordinal) || AddressExpected(w.Message))));

@@ -1,0 +1,21 @@
+#include <stdio.h>
+int main(void) {
+    for (i = 0; i < 3; i++) {
+        printf("%d\n", i);
+    }
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:10: error: use of undeclared identifier 'i'
+    3 |     for (i = 0; i < 3; i++) {
+      |          ^
+{FILE}:3:17: error: use of undeclared identifier 'i'
+    3 |     for (i = 0; i < 3; i++) {
+      |                 ^
+{FILE}:3:24: error: use of undeclared identifier 'i'
+    3 |     for (i = 0; i < 3; i++) {
+      |                        ^
+{FILE}:4:24: error: use of undeclared identifier 'i'
+    4 |         printf("%d\n", i);
+      |                        ^
+4 errors generated.

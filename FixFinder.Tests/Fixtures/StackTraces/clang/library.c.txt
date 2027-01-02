@@ -1,0 +1,18 @@
+int main(void) {
+    printf("hi\n");
+    char *p = malloc(3);
+    return 0;
+}
+-- clang 22 --
+{FILE}:2:5: error: call to undeclared library function 'printf' with type 'int (const char *, ...)'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+    2 |     printf("hi\n");
+      |     ^
+{FILE}:2:5: note: include the header <stdio.h> or explicitly provide a declaration for 'printf'
+{FILE}:3:15: error: call to undeclared library function 'malloc' with type 'void *(__size_t)' (aka 'void *(unsigned long long)'); ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+    3 |     char *p = malloc(3);
+      |               ^
+{FILE}:3:15: note: include the header <stdlib.h> or explicitly provide a declaration for 'malloc'
+{FILE}:3:11: warning: unused variable 'p' [-Wunused-variable]
+    3 |     char *p = malloc(3);
+      |           ^
+1 warning and 2 errors generated.

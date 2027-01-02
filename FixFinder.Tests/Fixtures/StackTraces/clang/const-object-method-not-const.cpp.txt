@@ -1,0 +1,25 @@
+#include <iostream>
+
+class Counter {
+public:
+    int count = 3;
+    int get() { return count; }
+};
+
+void show(const Counter& c) {
+    std::cout << c.get() << std::endl;
+}
+
+int main() {
+    Counter c;
+    show(c);
+    return 0;
+}
+-- clang 22 --
+{FILE}:10:18: error: 'this' argument to member function 'get' has type 'const Counter', but function is not marked const
+   10 |     std::cout << c.get() << std::endl;
+      |                  ^
+{FILE}:6:9: note: 'get' declared here
+    6 |     int get() { return count; }
+      |         ^
+1 error generated.

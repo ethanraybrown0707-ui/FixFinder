@@ -1,0 +1,45 @@
+#include <iostream>
+
+int main() {
+    int total = 5;
+    std::cout >> total;
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:15: error: invalid operands to binary expression ('ostream' (aka 'basic_ostream<char>') and 'int')
+    5 |     std::cout >> total;
+      |     ~~~~~~~~~ ^  ~~~~~
+/usr/include/c++/v1/__cstddef/byte.h:73:38: note: candidate function template not viable: no known conversion from 'ostream' (aka 'basic_ostream<char>') to 'byte' for 1st argument
+   73 | _LIBCPP_HIDE_FROM_ABI constexpr byte operator>>(byte __lhs, _Integer __shift) noexcept {
+      |                                      ^          ~~~~~~~~~~
+/usr/include/c++/v1/__random/uniform_int_distribution.h:245:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+  245 | operator>>(basic_istream<_CharT, _Traits>& __is, uniform_int_distribution<_IT>& __x) {
+      | ^
+/usr/include/c++/v1/istream:536:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+  536 | operator>>(basic_istream<_CharT, _Traits>& __is, _CharT (&__buf)[_Np]) {
+      | ^
+/usr/include/c++/v1/istream:545:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+  545 | operator>>(basic_istream<char, _Traits>& __is, unsigned char (&__buf)[_Np]) {
+      | ^
+/usr/include/c++/v1/istream:551:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+  551 | operator>>(basic_istream<char, _Traits>& __is, signed char (&__buf)[_Np]) {
+      | ^
+/usr/include/c++/v1/istream:581:55: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+  581 | _LIBCPP_HIDE_FROM_ABI basic_istream<_CharT, _Traits>& operator>>(basic_istream<_CharT, _Traits>& __is, _CharT& __c) {
+      |                                                       ^
+/usr/include/c++/v1/istream:609:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+  609 | operator>>(basic_istream<char, _Traits>& __is, unsigned char& __c) {
+      | ^
+/usr/include/c++/v1/istream:615:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+  615 | operator>>(basic_istream<char, _Traits>& __is, signed char& __c) {
+      | ^
+/usr/include/c++/v1/istream:1171:33: note: candidate template ignored: requirement 'std::integral_constant<bool, false>::value' was not satisfied [with _Stream = ostream &, _Tp = int &]
+ 1171 | _LIBCPP_HIDE_FROM_ABI _Stream&& operator>>(_Stream&& __is, _Tp&& __x) {
+      |                                 ^
+/usr/include/c++/v1/istream:1218:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+ 1218 | operator>>(basic_istream<_CharT, _Traits>& __is, basic_string<_CharT, _Traits, _Allocator>& __str) {
+      | ^
+/usr/include/c++/v1/istream:1360:1: note: candidate template ignored: could not match 'basic_istream' against 'basic_ostream'
+ 1360 | operator>>(basic_istream<_CharT, _Traits>& __is, bitset<_Size>& __x) {
+      | ^
+1 error generated.

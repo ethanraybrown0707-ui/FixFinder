@@ -1,0 +1,13 @@
+#include <stdio.h>
+int main(void) {
+    int x = 5;
+    void *p = &x;
+    printf("%d\n", *p);
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:20: warning: ISO C does not allow indirection on operand of type 'void *' [-Wvoid-ptr-dereference]
+    5 |     printf("%d\n", *p);
+      |                    ^~
+{FILE}:5:20: error: argument type 'void' is incomplete
+1 warning and 1 error generated.

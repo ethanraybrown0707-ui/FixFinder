@@ -1,0 +1,11 @@
+struct parcel { int weight; }
+int main(void) {
+    struct parcel p = { 4 };
+    return p.weight;
+}
+-- clang 22 --
+{FILE}:1:30: error: expected ';' after struct
+    1 | struct parcel { int weight; }
+      |                              ^
+      |                              ;
+1 error generated.

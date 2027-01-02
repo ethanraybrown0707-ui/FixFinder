@@ -1,0 +1,35 @@
+#include <iostream>
+
+int main() {
+    int total = 10;
+    auto addOne = []() { return total + 1; };
+    std::cout << addOne() << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:33: error: variable 'total' cannot be implicitly captured in a lambda with no capture-default specified
+    5 |     auto addOne = []() { return total + 1; };
+      |                                 ^
+{FILE}:4:9: note: 'total' declared here
+    4 |     int total = 10;
+      |         ^
+{FILE}:5:19: note: lambda expression begins here
+    5 |     auto addOne = []() { return total + 1; };
+      |                   ^
+{FILE}:5:20: note: capture 'total' by value
+    5 |     auto addOne = []() { return total + 1; };
+      |                    ^
+      |                    total
+{FILE}:5:20: note: capture 'total' by reference
+    5 |     auto addOne = []() { return total + 1; };
+      |                    ^
+      |                    &total
+{FILE}:5:20: note: default capture by value
+    5 |     auto addOne = []() { return total + 1; };
+      |                    ^
+      |                    =
+{FILE}:5:20: note: default capture by reference
+    5 |     auto addOne = []() { return total + 1; };
+      |                    ^
+      |                    &
+1 error generated.

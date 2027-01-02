@@ -241,9 +241,11 @@ public partial class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposa
     /// <summary>
     /// .NET's message for a Nullable read with no value, in the words of the .NET these rows were written on, 10.0.11: 10.0.16,
     /// on CI, says "Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value".
+    /// Ruby 3.4 quotes a name 'so' where Ruby before it wrote `so', and macOS's C++ library keeps a string's length 0x17 bytes in, not 0x8.
     /// </summary>
     private static string InTheseWords(string said) =>
-        StoppedByTheSystem().Replace(said, "access violation (0xC0000005) reading address 0x$1 (a null pointer)").Replace("Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value", "Nullable object must have a value");
+        StoppedByTheSystem().Replace(said, "access violation (0xC0000005) reading address 0x$1 (a null pointer)")
+            .Replace("0x17 (a null pointer)", "0x8 (a null pointer)").Replace("NoMethodError: undefined method '", "NoMethodError: undefined method `").Replace("Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value", "Nullable object must have a value");
 
     /// <summary>A null pointer as AddressSanitizer says it, on Linux and macOS: SEGV on unknown address 0x000000000008 (a null pointer).</summary>
     [GeneratedRegex(@"SEGV on unknown address 0x0*([0-9a-f]+) \(a null pointer\)")]

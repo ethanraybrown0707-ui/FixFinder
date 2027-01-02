@@ -1,0 +1,27 @@
+#include <iostream>
+
+class Meters {
+public:
+    explicit Meters(double value) : value(value) {}
+    double value;
+};
+
+int main() {
+    Meters m = 5.0;
+    std::cout << m.value << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:10:12: error: no viable conversion from 'double' to 'Meters'
+   10 |     Meters m = 5.0;
+      |            ^   ~~~
+{FILE}:3:7: note: candidate constructor (the implicit copy constructor) not viable: no known conversion from 'double' to 'const Meters &' for 1st argument
+    3 | class Meters {
+      |       ^~~~~~
+{FILE}:3:7: note: candidate constructor (the implicit move constructor) not viable: no known conversion from 'double' to 'Meters &&' for 1st argument
+    3 | class Meters {
+      |       ^~~~~~
+{FILE}:5:14: note: explicit constructor is not a candidate
+    5 |     explicit Meters(double value) : value(value) {}
+      |              ^
+1 error generated.

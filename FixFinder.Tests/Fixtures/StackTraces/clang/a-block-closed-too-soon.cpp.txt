@@ -1,0 +1,15 @@
+#include <iostream>
+
+int main() {
+    std::cout << "hello" << std::endl;
+    }
+    return 0;
+}
+-- clang 22 --
+{FILE}:6:5: error: expected unqualified-id
+    6 |     return 0;
+      |     ^
+{FILE}:7:1: error: extraneous closing brace ('}')
+    7 | }
+      | ^
+2 errors generated.

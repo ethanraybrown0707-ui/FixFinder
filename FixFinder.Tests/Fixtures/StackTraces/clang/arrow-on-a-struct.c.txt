@@ -1,0 +1,11 @@
+struct parcel { int weight; };
+int main(void) {
+    struct parcel p = { 4 };
+    return p->weight;
+}
+-- clang 22 --
+{FILE}:4:13: error: member reference type 'struct parcel' is not a pointer; did you mean to use '.'?
+    4 |     return p->weight;
+      |            ~^~
+      |             .
+1 error generated.

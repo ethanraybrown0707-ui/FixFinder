@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using FixFinder.Core.Analysis.Frontends;
+using FixFinder.Core.Execution;
 using FixFinder.Core.Parsing.Parsers;
 
 namespace FixFinder.Core.LocalFixes.Rules;
@@ -468,6 +469,10 @@ public sealed partial class BashDivisionGuard : ILocalFixRule
     [GeneratedRegex(@": division by 0 \(error token is ")]
     private static partial Regex Message();
 
+    /// <summary>A line that is one command and no more, with one $(( )) in it: average=$(( total / count )), or echo $(( total / count )).</summary>
+    [GeneratedRegex(@"^(?<indent>\s*)(?!(?:if|elif|else|then|while|until|for|do|case|select|function|time)\b|!)(?<before>[^;|&{}<>()$`#]*)\$\(\((?<worked>.*)\)\)(?<after>[^;|&{}<>()$`#]*?)\s*$")]
+    private static partial Regex AskedWithIf();
+
     public LocalFix? Propose(LocalFixContext context)
     {
         if (!Message().IsMatch(context.Error.Message ?? "") || BashCode.Locate(context) is not var (source, script, line)) return null;
@@ -479,6 +484,14 @@ public sealed partial class BashDivisionGuard : ILocalFixRule
 
             var divisor = script.Written(division.Right).Trim();
             var whole = script.Written(worked.Value).Trim();
+            if (BashPrograms.IsBefore4)
+                return AskedWithIf().Match(source.Lines[line - 1]) is { Success: true } given && given.Groups["worked"].Value.Trim() == whole
+                    ? LocalFix.ReplaceLine(Id, $"Give an answer for when {divisor} is 0",
+                        $"A number divided by 0 has no answer, so Bash gave up the command. Whether {divisor} is 0 is asked first, and 0 given when it is. " +
+                        "Change that 0 to whatever an empty case should give. The Bash here works out both sides of a ? inside $(( )), so an if asks instead.",
+                        source.Path, line, $"{given.Groups["indent"].Value}if (( {divisor} == 0 )); then {given.Groups["before"].Value}0{given.Groups["after"].Value}; else {source.Lines[line - 1].Trim()}; fi") with { OnlyStopsTheFailure = true }
+                    : null;
+
             return script.Changed(Id, $"Give an answer for when {divisor} is 0",
                 $"A number divided by 0 has no answer, so Bash gave up the command. Whether {divisor} is 0 is asked first, and 0 given when it is. " +
                 "Change that 0 to whatever an empty case should give.",
@@ -494,6 +507,15 @@ public sealed partial class BashDivisionGuard : ILocalFixRule
             if (question.Value is not BashArithmeticBinary { Operator: "==" or "!=" or "<" or ">" or "<=" or ">=" or "&&" } || divisions is not [{ Right: BashArithmeticName or BashArithmeticWord } division]) continue;
 
             var divisor = script.Written(division.Right).Trim();
+            if (BashPrograms.IsBefore4)
+            {
+                var opens = source.Lines[line - 1].IndexOf("((", StringComparison.Ordinal);
+                if (opens < 0 || source.Lines[line - 1][..opens].TrimEnd().EndsWith('!') || source.Lines[line - 1].IndexOf("((", opens + 2, StringComparison.Ordinal) >= 0) return null;
+                return LocalFix.ReplaceLine(Id, $"Ask first whether {divisor} is 0",
+                    $"A number divided by 0 has no answer, so Bash gave up the command. With (( {divisor} != 0 )) before it, the division is worked out only when {divisor} is not 0, and the answer for 0 is no.",
+                    source.Path, line, source.Lines[line - 1].Insert(opens, $"(( {divisor} != 0 )) && ")) with { OnlyStopsTheFailure = true };
+            }
+
             return script.Changed(Id, $"Ask first whether {divisor} is 0",
                 $"A number divided by 0 has no answer, so Bash gave up the command. With {divisor} != 0 before the &&, the division is worked out only when {divisor} is not 0, and the answer for 0 is no.",
                 source.Path, (question.Value.Start, question.Value.Start, $"{divisor} != 0 && ")) is { } fix
@@ -660,6 +682,9 @@ public sealed partial class BashOtherLanguagesMethod : ILocalFixRule
         var name = said.Groups["name"].Value;
         var (written, gives) = said.Groups["method"].Value switch
         {
+            // Bash 3.2 has no marks for a change of case, and tr does it in any.
+            "upper" or "toUpperCase" or "upcase" or "ToUpper" when BashPrograms.IsBefore4 => ($"$(echo \"${name}\" | tr '[:lower:]' '[:upper:]')", "in capitals"),
+            "lower" or "toLowerCase" or "downcase" or "ToLower" when BashPrograms.IsBefore4 => ($"$(echo \"${name}\" | tr '[:upper:]' '[:lower:]')", "in small letters"),
             "upper" or "toUpperCase" or "upcase" or "ToUpper" => ($"${{{name}^^}}", "in capitals"),
             "lower" or "toLowerCase" or "downcase" or "ToLower" => ($"${{{name},,}}", "in small letters"),
             "length" or "len" or "size" or "Length" => ($"${{#{name}}}", "as how many characters it has"),

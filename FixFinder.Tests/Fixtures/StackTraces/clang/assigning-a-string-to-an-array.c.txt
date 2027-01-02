@@ -1,0 +1,13 @@
+#include <stdio.h>
+#include <string.h>
+int main(void) {
+    char name[10];
+    name = "Ethan";
+    printf("%s\n", name);
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:10: error: array type 'char[10]' is not assignable
+    5 |     name = "Ethan";
+      |     ~~~~ ^
+1 error generated.

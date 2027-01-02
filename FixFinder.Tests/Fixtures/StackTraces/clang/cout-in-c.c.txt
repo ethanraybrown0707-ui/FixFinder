@@ -1,0 +1,13 @@
+#include <stdio.h>
+int main(void) {
+    cout << "hi" << endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:5: error: use of undeclared identifier 'cout'
+    3 |     cout << "hi" << endl;
+      |     ^~~~
+{FILE}:3:21: error: use of undeclared identifier 'endl'
+    3 |     cout << "hi" << endl;
+      |                     ^~~~
+2 errors generated.

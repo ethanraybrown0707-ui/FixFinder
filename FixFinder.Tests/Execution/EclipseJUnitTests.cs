@@ -74,7 +74,7 @@ public class EclipseJUnitTests(ITestOutputHelper output) : IDisposable
         {
             var jar = Write(Path.Combine(pool, bundle + ".jar"), "");
             var (name, version) = (bundle[..bundle.IndexOf('_')], bundle[(bundle.IndexOf('_') + 1)..]);
-            listed.Add($"{name},{version},file:/{jar.Replace('\\', '/')},4,false");
+            listed.Add($"{name},{version},file:/{jar.Replace('\\', '/').TrimStart('/')},4,false");
         }
 
         Write(Path.Combine(home, "eclipse", "java-2026-06", "eclipse", "configuration", "org.eclipse.equinox.simpleconfigurator", "bundles.info"),

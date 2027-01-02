@@ -1,0 +1,18 @@
+#include <stdio.h>
+int *make(void) {
+    int x = 3;
+    return &x;
+}
+char *word(void) {
+    char w[10] = "hi";
+    return w;
+}
+int main(void) { return *make() + word()[0]; }
+-- clang 22 --
+{FILE}:4:13: warning: address of stack memory associated with local variable 'x' returned [-Wreturn-stack-address]
+    4 |     return &x;
+      |             ^
+{FILE}:8:12: warning: address of stack memory associated with local variable 'w' returned [-Wreturn-stack-address]
+    8 |     return w;
+      |            ^
+2 warnings generated.

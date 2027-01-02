@@ -1,0 +1,16 @@
+#include <stdio.h>
+int main(void) {
+    int x = 5;
+    if (x > 1 and x < 10) {
+        printf("%d\n", x);
+    }
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:15: error: expected ')'
+    4 |     if (x > 1 and x < 10) {
+      |               ^
+{FILE}:4:8: note: to match this '('
+    4 |     if (x > 1 and x < 10) {
+      |        ^
+1 error generated.

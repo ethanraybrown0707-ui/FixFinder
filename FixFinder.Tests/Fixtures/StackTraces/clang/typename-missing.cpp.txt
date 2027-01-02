@@ -1,0 +1,20 @@
+#include <iostream>
+#include <vector>
+
+template <typename T>
+void show(const std::vector<T>& values) {
+    for (std::vector<T>::const_iterator it = values.begin(); it != values.end(); ++it) {
+        std::cout << *it << std::endl;
+    }
+}
+
+int main() {
+    show(std::vector<int>{1, 2, 3});
+    return 0;
+}
+-- clang 22 --
+{FILE}:6:10: error: missing 'typename' prior to dependent type name 'std::vector<T>::const_iterator'
+    6 |     for (std::vector<T>::const_iterator it = values.begin(); it != values.end(); ++it) {
+      |          ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      |          typename 
+1 error generated.

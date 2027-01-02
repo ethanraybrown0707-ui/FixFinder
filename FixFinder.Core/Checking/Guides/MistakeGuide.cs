@@ -32,6 +32,6 @@ public sealed class GuideEntry
             !ExceptionTypes.Contains(error.ExceptionType ?? "", StringComparer.Ordinal))
             return false;
 
-        return Message is null || Message.IsMatch(error.Message ?? "");
+        return Message is null || Message.IsMatch(error.Message ?? "") || error.InGnuWords is { } words && Message.IsMatch(words);
     }
 }

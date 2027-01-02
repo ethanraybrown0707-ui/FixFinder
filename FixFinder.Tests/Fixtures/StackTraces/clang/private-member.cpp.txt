@@ -1,0 +1,19 @@
+#include <iostream>
+
+class Account {
+    int balance = 10;
+};
+
+int main() {
+    Account a;
+    std::cout << a.balance << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:9:20: error: 'balance' is a private member of 'Account'
+    9 |     std::cout << a.balance << std::endl;
+      |                    ^
+{FILE}:4:9: note: implicitly declared private here
+    4 |     int balance = 10;
+      |         ^
+1 error generated.

@@ -1,0 +1,22 @@
+#include <iostream>
+int main() {
+    string s = "a";
+    vector<int> v;
+    Dgo d;
+    return 0;
+}
+vectr<int> g;
+-- clang 22 --
+{FILE}:3:5: error: unknown type name 'string'
+    3 |     string s = "a";
+      |     ^
+{FILE}:4:5: error: no template named 'vector'
+    4 |     vector<int> v;
+      |     ^
+{FILE}:5:5: error: unknown type name 'Dgo'
+    5 |     Dgo d;
+      |     ^
+{FILE}:8:1: error: no template named 'vectr'
+    8 | vectr<int> g;
+      | ^
+4 errors generated.

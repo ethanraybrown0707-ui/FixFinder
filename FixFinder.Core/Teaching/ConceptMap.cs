@@ -40,7 +40,7 @@ public static class ConceptMap
                            ExceptionTypes.Contains(error.ShortExceptionType ?? "", StringComparer.Ordinal) ||
                            ExceptionTypes.Contains(error.ExceptionType ?? "", StringComparer.Ordinal);
             var codeFits = Codes.Length == 0 || Codes.Contains(error.ErrorCode ?? "", StringComparer.OrdinalIgnoreCase);
-            var messageFits = Message is null || Message.IsMatch(error.Message ?? "");
+            var messageFits = Message is null || Message.IsMatch(error.Message ?? "") || error.InGnuWords is { } words && Message.IsMatch(words);
 
             return typeFits && codeFits && messageFits;
         }

@@ -49,7 +49,7 @@ public static class JupyterKernels
     /// <summary>
     /// Where Jupyter keeps kernels, as jupyter_core looks for them: the folders JUPYTER_PATH names, then this user's Jupyter
     /// folder - JUPYTER_DATA_DIR in place of it when set - and the Microsoft Store Python's copy of it; and the folder for
-    /// everyone in ProgramData only when JUPYTER_USE_PROGRAMDATA says to trust it, since anyone can write there.
+    /// everyone: /usr/local/share and /usr/share on Linux and macOS, and on Windows ProgramData, only when JUPYTER_USE_PROGRAMDATA says to trust it, since anyone can write there.
     /// </summary>
     private static IEnumerable<string> KernelsFolders(PythonEnvironment.Places places)
     {
@@ -66,6 +66,12 @@ public static class JupyterKernels
 
             foreach (var storeCache in PythonEnvironment.StorePythonCaches(places))
                 yield return Path.Combine(storeCache, "Roaming", "jupyter", "kernels");
+        }
+
+        if (!OperatingSystem.IsWindows())
+        {
+            yield return "/usr/local/share/jupyter/kernels";
+            yield return "/usr/share/jupyter/kernels";
         }
 
         if (OperatingSystem.IsWindows() && IsSet(places.Variable("JUPYTER_USE_PROGRAMDATA")) && places.Variable("ProgramData") is { Length: > 0 } everyones)

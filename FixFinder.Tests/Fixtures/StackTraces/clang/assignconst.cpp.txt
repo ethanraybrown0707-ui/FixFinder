@@ -1,0 +1,28 @@
+class C {
+    const int r = 1;
+public:
+    void go() { r = 2; }
+    void peek() const { q = 3; }
+    int q = 0;
+};
+int main() { const int k = 1; k = 2; return 0; }
+-- clang 22 --
+{FILE}:4:19: error: cannot assign to non-static data member 'r' with const-qualified type 'const int'
+    4 |     void go() { r = 2; }
+      |                 ~ ^
+{FILE}:2:15: note: non-static data member 'r' declared const here
+    2 |     const int r = 1;
+      |     ~~~~~~~~~~^~~~~
+{FILE}:5:27: error: cannot assign to non-static data member within const member function 'peek'
+    5 |     void peek() const { q = 3; }
+      |                         ~ ^
+{FILE}:5:10: note: member function 'C::peek' is declared const here
+    5 |     void peek() const { q = 3; }
+      |     ~~~~~^~~~~~~~~~~~
+{FILE}:8:33: error: cannot assign to variable 'k' with const-qualified type 'const int'
+    8 | int main() { const int k = 1; k = 2; return 0; }
+      |                               ~ ^
+{FILE}:8:24: note: variable 'k' declared const here
+    8 | int main() { const int k = 1; k = 2; return 0; }
+      |              ~~~~~~~~~~^~~~~
+3 errors generated.

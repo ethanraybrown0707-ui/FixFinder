@@ -216,11 +216,12 @@ public class NativeBuildTests : IDisposable
             Standard: "c11",
             NotFollowed: []);
 
-        Assert.Equal("-I \"C:\\My Course\\lab\\include\" \"-DVERSION=\\\"1.0\\\"\" -DDEBUG ", build.GnuCompileFlags);
-        Assert.Equal(" -L \"C:\\My Course\\lab\\lib\" -lm -lws2_32 -pthread", build.GnuLinkFlags);
+        var lab = Path.Here(@"C:\My Course\lab");
+        Assert.Equal($"-I \"{Path.Combine(lab, "include")}\" \"-DVERSION=\\\"1.0\\\"\" -DDEBUG ", build.GnuCompileFlags);
+        Assert.Equal($" -L \"{Path.Combine(lab, "lib")}\" -lm -lws2_32 -pthread", build.GnuLinkFlags);
 
         // MSVC's C runtime has the maths functions already, and has no -pthread.
-        Assert.Equal(" ws2_32.lib /link /LIBPATH:\"C:\\My Course\\lab\\lib\"", build.MsvcLinkFlags);
+        Assert.Equal($" ws2_32.lib /link /LIBPATH:\"{Path.Combine(lab, "lib")}\"", build.MsvcLinkFlags);
         Assert.Equal("-I include -DVERSION=\"1.0\" -DDEBUG -lm -lws2_32 -pthread", build.FlagsShown);
     }
 

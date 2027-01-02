@@ -1,0 +1,11 @@
+#include <stdio.h>
+int main(void) {
+    char name[3] = "Ethan";
+    printf("%s\n", name);
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:20: warning: initializer-string for char array is too long [-Wexcess-initializers]
+    3 |     char name[3] = "Ethan";
+      |                    ^~~~~~~
+1 warning generated.

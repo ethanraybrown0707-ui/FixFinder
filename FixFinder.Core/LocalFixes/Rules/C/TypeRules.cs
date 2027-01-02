@@ -150,7 +150,7 @@ public sealed partial class CFormatArgument : ILocalFixRule
 
         if (!Regex.IsMatch(argument, @"^[A-Za-z_]\w*$")) return null;
 
-        if (want == have + "*")
+        if (want == have + "*" && func.Contains("scanf", StringComparison.Ordinal))
         {
             return LocalFix.ReplaceLine(
                 Id, $"Pass &{argument} so {func} can store into it",
@@ -457,6 +457,21 @@ public sealed partial class CStringCompare : ILocalFixRule
         var literal = comparison.Groups["literal"].Value;
         var op = comparison.Groups["op"].Value;
         var cpp = CppCode.IsCpp(source);
+
+        // One character is compared with a character, 'x', and strcmp takes only text.
+        if (CodeText.MaskAll(source.Lines, Syntax.CLike).Any(text => Regex.IsMatch(text, $@"\bchar\s+{Regex.Escape(left)}\s*(?:=|;|,|\))")))
+        {
+            if (literal is not ['"', not ('\\' or '\''), '"']) return null;
+
+            return LocalFix.ReplaceLine(
+                Id, $"Compare with the character '{literal[1]}'",
+                $"`{left}` is one character, and {literal} in double quotes is text, which C compares by where it is in memory - so this is " +
+                $"{(op == "==" ? "false" : "true")} whatever `{left}` holds. One character is written in single quotes: '{literal[1]}'.",
+                source.Path, number, line.Replace(literal, $"'{literal[1]}'", StringComparison.Ordinal)) with
+            {
+                ResolvesWarning = "comparison with string literal",
+            };
+        }
 
         return CCode.WithHeader(
             Id, $"Compare the text with strcmp: strcmp({left}, {literal}) {op} 0",

@@ -112,7 +112,7 @@ public class RecurringMistakesTests : IDisposable
 
         var recurring = Assert.Single(RecurringMistakes.Of(history, Check(Path.Here(@"C:\uni\week5\grades.py"), Now, LoopOneShort)));
 
-        Assert.StartsWith(@"Going one step too far has turned up 3 times in the last 30 days, in 3 of your programs: this one, week3\main.py and week4\main.py.",
+        Assert.StartsWith(@"Going one step too far has turned up 3 times in the last 30 days, in 3 of your programs: this one, " + Path.Here(@"week3\main.py and week4\main.py."),
                           RecurringMistakes.Said(recurring));
     }
 

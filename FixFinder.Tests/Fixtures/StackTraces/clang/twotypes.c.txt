@@ -1,0 +1,13 @@
+int main(void) {
+    int x = 1;
+    double x = 2;
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:12: error: redefinition of 'x' with a different type: 'double' vs 'int'
+    3 |     double x = 2;
+      |            ^
+{FILE}:2:9: note: previous definition is here
+    2 |     int x = 1;
+      |         ^
+1 error generated.

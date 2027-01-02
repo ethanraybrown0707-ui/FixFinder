@@ -194,7 +194,7 @@ public static class WarningRatings
                 continue;
             }
 
-            if (rule.Message.IsMatch(warning.Message ?? "")) return rule.Rating;
+            if (rule.Message.IsMatch(warning.Message ?? "") || warning.InGnuWords is { } words && rule.Message.IsMatch(words)) return rule.Rating;
         }
 
         return new WarningRating(FindingKind.Logic, Severity.Warning, Confidence.Possible);

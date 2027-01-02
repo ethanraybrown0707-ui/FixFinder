@@ -546,6 +546,7 @@ public static partial class CompilerDiagnostics
             ExceptionType = error.ExceptionType,
             ErrorCode = error.ErrorCode,
             Message = error.Message,
+            InGnuWords = error.InGnuWords,
             Frames = frames,
             CulpritFrame = culprit,
             Causes = error.Causes,

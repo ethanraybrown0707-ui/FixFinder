@@ -17,6 +17,9 @@ public sealed partial class CNearestName : ILocalFixRule
     [GeneratedRegex(@"^'(?<member>\w+)': is not a member of '(?<type>\w+)'$")]
     private static partial Regex NotAMember();
 
+    [GeneratedRegex(@"^'(?:(?:const|struct|union|class) )*(?<type>\w+)' has no member named '(?<member>\w+)'$")]
+    private static partial Regex GccNotAMember();
+
     [GeneratedRegex(@"^unresolved external symbol (?<name>[A-Za-z_]\w*) referenced in function")]
     private static partial Regex Unresolved();
 
@@ -26,9 +29,11 @@ public sealed partial class CNearestName : ILocalFixRule
     public LocalFix? Propose(LocalFixContext context)
     {
         var error = context.Error;
-        if (error.LanguageId != "msvc") return null;
-
         var message = error.Message ?? "";
+
+        // gcc names the nearest member itself, and clang does not always.
+        var unknownMember = CCode.GccMessage(error, GccNotAMember());
+        if (error.LanguageId != "msvc" && unknownMember is null) return null;
 
         if (error.ErrorCode is "C2065" or "C3861" && Undeclared().Match(message) is { Success: true } undeclared)
         {
@@ -44,7 +49,8 @@ public sealed partial class CNearestName : ILocalFixRule
             return Rename(source, number, name, candidates, "in this file or the C library");
         }
 
-        if (error.ErrorCode == "C2039" && NotAMember().Match(message) is { Success: true } member &&
+        if (error.ErrorCode == "C2039") unknownMember = NotAMember().Match(message);
+        if (unknownMember is { Success: true } member &&
             member.Groups["type"].Value != "std")
         {
             if (context.Frame is not { Line: { } number } frame || context.Read(frame.File) is not { } source) return null;
@@ -197,7 +203,7 @@ public sealed partial class CHeaderTypo : ILocalFixRule
         var message = error.LanguageId switch
         {
             "msvc" when error.ErrorCode == "C1083" => Message().Match(error.Message ?? ""),
-            "gcc" => GnuMessage().Match(error.Message ?? ""),
+            "gcc" => GnuMessage().Match(error.KnownBy),
             _ => null,
         };
 
@@ -297,9 +303,21 @@ public sealed partial class CMissingStandardHeader : ILocalFixRule
         };
     }
 
+    [GeneratedRegex(@"^(?:call to undeclared library function|use of undeclared identifier|unknown type name) '(?<name>\w+)'(?!; did you mean)")]
+    private static partial Regex ClangUndeclared();
+
+    [GeneratedRegex(@"^no (?:member|template|type) named '(?<name>\w+)' in namespace 'std'(?!; did you mean)")]
+    private static partial Regex InNamespaceStd();
+
     private static (string Name, bool Std)? Needed(ParsedError error)
     {
         var message = error.Message ?? "";
+
+        // gcc offers the header as a change of its own, which is taken as it is; clang only says which it is.
+        if (error.LanguageId == "gcc")
+            return InNamespaceStd().Match(message) is { Success: true } inStd ? (inStd.Groups["name"].Value, true)
+                : ClangUndeclared().Match(message) is { Success: true } undeclared ? (undeclared.Groups["name"].Value, false)
+                : null;
 
         return error.ErrorCode switch
         {

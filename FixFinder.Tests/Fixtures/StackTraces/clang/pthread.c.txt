@@ -1,0 +1,15 @@
+#include <stdlib.h>
+int cmp(int a, int b) { return a - b; }
+int main(void) {
+    int v[2] = {2, 1};
+    qsort(v, 2, sizeof(int), cmp);
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:30: error: incompatible function pointer types passing 'int (int, int)' to parameter of type 'int (*)(const void *, const void *) __attribute__((cdecl))' [-Wincompatible-function-pointer-types]
+    5 |     qsort(v, 2, sizeof(int), cmp);
+      |                              ^~~
+/usr/include/stdlib.h:327:93: note: passing argument to parameter '_PtFuncCompare' here
+  327 |   void __cdecl qsort(void *_Base,size_t _NumOfElements,size_t _SizeOfElements,int (__cdecl *_PtFuncCompare)(const void *,const void *));
+      |                                                                                             ^
+1 error generated.

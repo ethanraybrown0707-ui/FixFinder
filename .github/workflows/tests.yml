@@ -572,6 +572,7 @@ jobs:
           - { runtime: linux-arm64, system: ubuntu-24.04-arm }
           - { runtime: osx-arm64, system: macos-latest }
           - { runtime: osx-x64, system: macos-15-intel }
+          - { runtime: win-arm64, system: windows-11-arm }
 
     steps:
       - uses: actions/checkout@v7
@@ -582,7 +583,15 @@ jobs:
           dotnet-version: 10.0.x
 
       - name: Make the package
+        if: runner.os != 'Windows'
         run: bash publish-unix.sh ${{ matrix.runtime }}
+
+      - name: Make the exe and open Axiom from it
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          ./publish-exe.ps1 -Runtime ${{ matrix.runtime }} -SkipSigning
+          ./.github/scripts/open-windows-axiom.ps1 -Program (Resolve-Path publish-${{ matrix.runtime }}/Axiom.exe)
 
       - name: Install the .deb and open Axiom from it
         if: runner.os == 'Linux'
@@ -605,4 +614,5 @@ jobs:
           name: Axiom ${{ matrix.runtime }}
           path: |
             publish-*/Axiom-*
+            publish-*/Axiom.exe
             packaged/

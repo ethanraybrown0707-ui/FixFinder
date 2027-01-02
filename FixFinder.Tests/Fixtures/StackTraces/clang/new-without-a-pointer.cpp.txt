@@ -1,0 +1,30 @@
+#include <iostream>
+
+class Dog {
+public:
+    int age = 3;
+};
+
+int main() {
+    Dog d = new Dog();
+    std::cout << d.age << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:9:9: error: no viable conversion from 'Dog *' to 'Dog'
+    9 |     Dog d = new Dog();
+      |         ^   ~~~~~~~~~
+{FILE}:3:7: note: candidate constructor (the implicit copy constructor) not viable: no known conversion from 'Dog *' to 'const Dog &' for 1st argument; dereference the argument with *
+    3 | class Dog {
+      |       ^~~
+    4 | public:
+    5 |     int age = 3;
+    6 | };
+    7 | 
+    8 | int main() {
+    9 |     Dog d = new Dog();
+      |             *
+{FILE}:3:7: note: candidate constructor (the implicit move constructor) not viable: no known conversion from 'Dog *' to 'Dog &&' for 1st argument
+    3 | class Dog {
+      |       ^~~
+1 error generated.

@@ -124,8 +124,33 @@ internal static partial class CppCode
     [GeneratedRegex(@"^\s*(?<access>(?:(?:public|protected|private|virtual)\s+)*)(?<name>[A-Za-z_][\w:]*)")]
     private static partial Regex Base();
 
-    public static Match? OverrideError(ParsedError error) =>
-        CCode.GccMessage(error, GccOverride()) ?? CCode.MsvcMessage(error, "C3668", MsvcOverride());
+    [GeneratedRegex(@"^(?:only virtual member functions can be marked 'override'|non-virtual member function marked 'override' hides virtual member function)")]
+    private static partial Regex ClangOverride();
+
+    [GeneratedRegex(@"(?<member>~?[A-Za-z_]\w*)\s*\([^()]*\)[^()]*\boverride\b")]
+    private static partial Regex Overriding();
+
+    public static Match? OverrideError(LocalFixContext context)
+    {
+        var error = context.Error;
+        if (CCode.GccMessage(error, ClangOverride()) is null) return CCode.GccMessage(error, GccOverride()) ?? CCode.MsvcMessage(error, "C3668", MsvcOverride());
+
+        // clang names neither the function nor its class, and both are on the line it points at.
+        if (Locate(context) is not { } at || Overriding().Match(CodeText.Mask(at.Line, Syntax.CLike)) is not { Success: true } written) return null;
+        return ClassAround(at.Source, at.Number) is { } cls ? GccOverride().Match($"'{cls}::{written.Groups["member"].Value}()' marked 'override', but does not override") : null;
+    }
+
+    /// <summary>The class whose body a line is in.</summary>
+    public static string? ClassAround(SourceFile source, int number)
+    {
+        var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
+        var depths = Brackets.BraceDepths(masked);
+
+        for (var i = number - 2; i >= 0; i--)
+            if (depths[i] < depths[number - 1] && Regex.Match(masked[i], @"^\s*(?:class|struct)\s+(?<name>\w+)") is { Success: true } cls) return cls.Groups["name"].Value;
+
+        return null;
+    }
 
     public static int ClassHeader(IReadOnlyList<string> masked, string name)
     {

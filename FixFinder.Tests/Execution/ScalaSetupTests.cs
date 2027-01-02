@@ -195,12 +195,12 @@ public class ScalaSetupTests : IDisposable
 
         var scala3 = ScalaSetup.Arguments("run", Built("3.8.4"), Path.Here(@"C:\build\Marks"), [Path.Here(@"C:\marks\Marks.scala")], "Marks");
         Assert.Equal(
-            @"--power run --server=false --offline --suppress-experimental-feature-warning --workspace ""C:\build\Marks"" --java-home ""C:\jdk"" " +
-            @"--scala 3.8.4 -O -color:never -O -deprecation -O -Wunused:imports,privates,locals --main-class Marks ""C:\marks\Marks.scala""",
+            Path.PrintedHere(@"--power run --server=false --offline --suppress-experimental-feature-warning --workspace ""C:\build\Marks"" --java-home ""C:\jdk"" ") +
+            Path.PrintedHere(@"--scala 3.8.4 -O -color:never -O -deprecation -O -Wunused:imports,privates,locals --main-class Marks ""C:\marks\Marks.scala"""),
             scala3);
 
         Assert.DoesNotContain("-color", ScalaSetup.Arguments("compile", Built("2.13.18"), Path.Here(@"C:\build"), [Path.Here(@"C:\a.scala")], null));
-        Assert.EndsWith(@"--scala 2.12.18 -O -deprecation ""C:\a.scala""", ScalaSetup.Arguments("compile", Built("2.12.18"), Path.Here(@"C:\build"), [Path.Here(@"C:\a.scala")], null));
+        Assert.EndsWith(Path.PrintedHere(@"--scala 2.12.18 -O -deprecation ""C:\a.scala"""), ScalaSetup.Arguments("compile", Built("2.12.18"), Path.Here(@"C:\build"), [Path.Here(@"C:\a.scala")], null));
     }
 
     [Fact]

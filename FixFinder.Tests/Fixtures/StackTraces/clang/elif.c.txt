@@ -1,0 +1,19 @@
+#include <stdio.h>
+int main(void) {
+    int x = 1;
+    if (x > 1) {
+        printf("big\n");
+    } elif (x == 1) {
+        printf("one\n");
+    }
+    return 0;
+}
+-- clang 22 --
+{FILE}:6:7: error: call to undeclared function 'elif'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]
+    6 |     } elif (x == 1) {
+      |       ^
+{FILE}:6:20: error: expected ';' after expression
+    6 |     } elif (x == 1) {
+      |                    ^
+      |                    ;
+2 errors generated.

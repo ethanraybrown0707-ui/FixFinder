@@ -136,6 +136,16 @@ public class BuiltNeverReadTests
         Assert.Null(finding.Fix);
     }
 
+    /// <summary>A function's variables read all together, or by a name in a text, and a PHP file of settings another file includes.</summary>
+    [Theory]
+    [InlineData("stock.py", "def check(stock):\n    shelf = {}\n    shelf['pens'] = 1\n    for statement in ['shelf[\"pens\"]', '\"pens\" in shelf']:\n        exec(statement, locals())\n")]
+    [InlineData("page.py", "def page(marks):\n    passed = []\n    for mark in marks:\n        passed.append(mark)\n    return '{passed}'.format(**vars())\n")]
+    [InlineData("page.php", "<?php\nfunction page($marks) {\n    $passed = [];\n    foreach ($marks as $mark) {\n        $passed[] = $mark;\n    }\n    return view('marks', compact('passed'));\n}\n")]
+    [InlineData("show.php", "<?php\nfunction show($marks) {\n    $passed = [];\n    foreach ($marks as $mark) {\n        $passed[] = $mark;\n    }\n    include 'marks.php';\n}\n")]
+    [InlineData("settings.php", "<?php\n$settings = [];\n$settings['host'] = 'localhost';\n$settings['port'] = 8080;\n")]
+    [InlineData("page.rb", "def page(marks)\n  passed = []\n  marks.each do |mark|\n    passed << mark\n  end\n  ERB.new(TEMPLATE).result(binding)\nend\n")]
+    public void AListReadWithoutBeingNamedIsLeftAlone(string fileName, string code) => Assert.Empty(Scanned(fileName, code));
+
     [Theory]
     [MemberData(nameof(NearMisses))]
     public void AListThatIsReadIsLeftAlone(string fileName, string code)

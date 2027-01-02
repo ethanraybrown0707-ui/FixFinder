@@ -1,0 +1,16 @@
+#include <stdio.h>
+int main(void) {
+    printf(“hi\n”);
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:12: error: unexpected character <U+201C>
+    3 |     printf(“hi\n”);
+      |            ^
+{FILE}:3:15: error: use of undeclared identifier 'hi'
+    3 |     printf(“hi\n”);
+      |             ^~
+{FILE}:3:19: error: character <U+201D> not allowed in an identifier
+    3 |     printf(“hi\n”);
+      |                 ^
+3 errors generated.

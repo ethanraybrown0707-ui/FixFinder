@@ -1,0 +1,9 @@
+int twice(int x) const {
+    return x * 2;
+}
+int main() { return twice(1); }
+-- clang 22 --
+{FILE}:1:18: error: non-member function cannot have 'const' qualifier
+    1 | int twice(int x) const {
+      |                  ^~~~~
+1 error generated.

@@ -155,7 +155,9 @@ public class FingerprintTests
         Assert.DoesNotContain("basket", fingerprint.Tight.Text, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static ErrorFingerprint FingerprintOf(string message) =>
+    private static ErrorFingerprint FingerprintOf(string printed) => FingerprintOfMessage(Path.PrintedHere(printed));
+
+    private static ErrorFingerprint FingerprintOfMessage(string message) =>
         FingerprintBuilder.Build(new ParsedError
         {
             LanguageId = "csharp",

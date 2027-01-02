@@ -334,7 +334,7 @@ internal static class BashGuides
 
         Runtime(@": bad substitution$",
             "Bash could not read what stands between ${ and }. A value has no methods to call, as it has in Python or JavaScript; what can be done to one is written with marks after its name.",
-            "Use ^^ after the name for capitals, ,, for small letters, and # before it for the length.",
+            "Use ^^ after the name for capitals, ,, for small letters, and # before it for the length. macOS's own Bash, 3.2, has no ^^ or ,, and there tr changes the case of what is piped to it: tr '[:lower:]' '[:upper:]'.",
             """
             name="Ada"
             echo "${name^^} ${name,,} ${#name}"
@@ -419,7 +419,7 @@ internal static class BashGuides
 
         Runtime(@": bad array subscript$",
             "The place asked for is before the start of the list. A list's items are at 0 and up; a place below 0 counts back from the end, and cannot go past the first item.",
-            "Ask how many items there are, with # before the list's name and [@] after it, before counting back from the end.",
+            "Ask how many items there are, with # before the list's name and [@] after it, before counting back from the end. macOS's own Bash, 3.2, counts back from the end in no list: its last item is at the number of items less 1.",
             """
             marks=(70 80 90)
             if (( ${#marks[@]} > 0 )); then
@@ -452,7 +452,7 @@ internal static class BashGuides
 
         Runtime(@": substring expression < 0$",
             "The part of the text asked for would end before it starts: a length below 0 counts back from the text's end, and this one goes past where the part begins.",
-            "Ask how long the text is, with # before its name, before taking a part of it.",
+            "Ask how long the text is, with # before its name, before taking a part of it. macOS's own Bash, 3.2, takes no length below 0: the length to take is worked out from # instead.",
             """
             word="hello"
             if (( ${#word} > 2 )); then

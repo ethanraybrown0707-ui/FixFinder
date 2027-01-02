@@ -89,8 +89,8 @@ public class FSharpParserTests
         var error = Parse("fsharp/live-divide-in-loaded-file.txt");
 
         Assert.Equal(("System.DivideByZeroException", "Attempted to divide by zero."), (error.ExceptionType, error.Message));
-        Assert.Equal([(@"C:\marks\helpers.fsx", 2), (@"C:\marks\main.fsx", 3)], error.Frames.Select(frame => (frame.File!, frame.Line!.Value)));
-        Assert.Equal(@"C:\marks\helpers.fsx", error.CulpritFrame?.File);
+        Assert.Equal([(Path.Here(@"C:\marks\helpers.fsx"), 2), (Path.Here(@"C:\marks\main.fsx"), 3)], error.Frames.Select(frame => (frame.File!, frame.Line!.Value)));
+        Assert.Equal(Path.Here(@"C:\marks\helpers.fsx"), error.CulpritFrame?.File);
     }
 
     [Fact]
@@ -100,7 +100,7 @@ public class FSharpParserTests
 
         Assert.Equal("The index was outside the range of elements in the list. (Parameter 'index')", error.Message);
         Assert.True(FrameClassifier.IsVendored(error.Frames[0].File));
-        Assert.Equal((@"C:\marks\main.fsx", 2), (error.CulpritFrame?.File, error.CulpritFrame?.Line));
+        Assert.Equal((Path.Here(@"C:\marks\main.fsx"), 2), (error.CulpritFrame?.File, error.CulpritFrame?.Line));
     }
 
     [Fact]

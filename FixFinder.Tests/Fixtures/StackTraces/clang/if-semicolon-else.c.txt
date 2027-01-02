@@ -1,0 +1,19 @@
+#include <stdio.h>
+int main(void) {
+    int x = 5;
+    if (x > 3); {
+        printf("big\n");
+    } else {
+        printf("small\n");
+    }
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:15: warning: if statement has empty body [-Wempty-body]
+    4 |     if (x > 3); {
+      |               ^
+{FILE}:4:15: note: put the semicolon on a separate line to silence this warning
+{FILE}:6:7: error: expected expression
+    6 |     } else {
+      |       ^
+1 warning and 1 error generated.

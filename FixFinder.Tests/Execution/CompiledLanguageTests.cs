@@ -85,7 +85,7 @@ public class CompiledLanguageTests : IDisposable
         Assert.True(plan.NeedsCompiling);
         Assert.NotNull(plan.Compile);
 
-        Assert.EndsWith(".exe", plan.Spec!.ExecutablePath, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith(OperatingSystem.IsWindows() ? ".exe" : "main", plan.Spec!.ExecutablePath, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(source, plan.ChosenFile);
     }
 

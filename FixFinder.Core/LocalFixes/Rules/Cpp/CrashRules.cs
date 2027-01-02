@@ -11,7 +11,7 @@ public sealed partial class CppAtOutOfRange : ILocalFixRule
     [GeneratedRegex(@"^(?:vector::_M_range_check|basic_string::at): __n \(which is (?<index>\d+)\) >= this->size\(\) \(which is (?<size>\d+)\)")]
     private static partial Regex Message();
 
-    [GeneratedRegex(@"^invalid (?:vector subscript|string position)$")]
+    [GeneratedRegex(@"^(?:invalid (?:vector subscript|string position)|vector|basic_string|deque)$")]
     private static partial Regex MsvcMessage();
 
     [GeneratedRegex(@"\bfor\s*\(\s*(?:[\w:]+\s+)?(?<var>[A-Za-z_]\w*)\s*=\s*0\s*;\s*\k<var>\s*(?<op><=)\s*(?<object>[A-Za-z_]\w*)\s*\.\s*(?:size|length)\s*\(\s*\)\s*;")]
@@ -57,8 +57,8 @@ public sealed partial class CppAtOutOfRange : ILocalFixRule
 
         return LocalFix.ReplaceLine(
             Id, $"Stop the loop before {vector}.size(): <",
-            $"`{vector}.at({variable})` checks the index and throws `std::out_of_range` when it is past the end. {counted} The exception came " +
-            "with no line number; this is the only loop in the program that reads `.at()` up to and including `.size()`.",
+            $"`{vector}.at({variable})` checks the index and throws `std::out_of_range` when it is past the end. {counted} " +
+            $"{(error.Frames.Any(frame => frame.Line is not null) ? "This" : "The exception came with no line number; this")} is the only loop in the program that reads `.at()` up to and including `.size()`.",
             file.Path, index + 1, original[..op.Index] + "<" + original[(op.Index + op.Length)..]);
     }
 
@@ -302,10 +302,10 @@ public sealed partial class CppThreadReference : ILocalFixRule
 {
     public string Id => "cpp-thread-reference";
 
-    [GeneratedRegex(@"std::thread arguments must be invocable after conversion to rvalues|'std::invoke': no matching overloaded function found")]
+    [GeneratedRegex(@"std::thread arguments must be invocable after conversion to rvalues|'std::invoke': no matching overloaded function found|^static assertion failed due to requirement '(?:std::)?__is_invocable")]
     private static partial Regex Message();
 
-    [GeneratedRegex(@"^(?<file>.+?\.(?:cpp|cc|cxx|c\+\+)):(?<line>\d+):\d+:\s+required from here|^(?<file>.+?\.(?:cpp|cc|cxx|c\+\+))\((?<line>\d+)\)\s*:\s*note: see reference to function template instantiation 'std::thread::thread")]
+    [GeneratedRegex(@"^(?<file>.+?\.(?:cpp|cc|cxx|c\+\+)):(?<line>\d+):\d+:\s+(?:required from here|note: in instantiation of function template specialization 'std::thread::thread<)|^(?<file>.+?\.(?:cpp|cc|cxx|c\+\+))\((?<line>\d+)\)\s*:\s*note: see reference to function template instantiation 'std::thread::thread")]
     private static partial Regex Instantiated();
 
     public LocalFix? Propose(LocalFixContext context)

@@ -5087,7 +5087,8 @@ powershell -ExecutionPolicy Bypass -File publish-exe.ps1
 That writes `publish\Axiom.exe`. Add `-FrameworkDependent` for a much smaller exe that needs the .NET 10
 runtime installed, `-Compress` for one less than half the size, for sharing, that holds more memory as it opens, and
 `-ReadyToRun` for one that opens sooner from a larger exe - *On an older computer* has what each measured. Add
-`-Runtime win-x86` for a 32-bit exe, for a 32-bit Windows, written to `publish-win-x86\Axiom.exe`. It can be
+`-Runtime win-x86` for a 32-bit exe, for a 32-bit Windows, written to `publish-win-x86\Axiom.exe`, or
+`-Runtime win-arm64` for Windows on an Arm processor, written to `publish-win-arm64\Axiom.exe`. It can be
 kept anywhere: Axiom writes its logs in the `Logs` folder of its data folder, not beside itself.
 
 On a machine with Windows Smart App Control, a newly built exe or DLL can be refused until Windows has seen it before,
@@ -5122,6 +5123,11 @@ The checks are the same, found and run with each system's own programs: gcc or c
 - A **C or C++** program that crashes is built again with AddressSanitizer to say where, in place of Axiom's own crash report,
   which asks Windows.
 - An **SQL** script runs in the SQLite the system has, so what it can use depends on that SQLite's version.
+- On macOS, `bash` is Apple's own 3.2 unless a newer one is installed, and the changes Axiom offers for a script keep to what
+  the Bash that ran it has.
+- A **Swift** program that stops on macOS says what stopped it and not where, so the line comes from Axiom's own reading of the
+  code, when that finds the mistake.
+- On an Arm processor, as in a newer Mac, a **C or C++** program that divides a whole number by zero gets 0 and carries on.
 - Searching online is done without a key: Axiom keeps one only where Windows can encrypt it.
 - Changes to **C#** and **Go** programs are checked with `dotnet build` and `go build`, which takes longer than the way
   straight to the compiler used on Windows.

@@ -1,0 +1,71 @@
+#include <algorithm>
+#include <iostream>
+#include <list>
+
+int main() {
+    std::list<int> values = {3, 1, 2};
+    std::sort(values.begin(), values.end());
+    std::cout << values.front() << std::endl;
+    return 0;
+}
+-- clang 22 --
+In file included from {FILE}:1:
+In file included from /usr/include/c++/v1/algorithm:1875:
+/usr/include/c++/v1/__algorithm/make_heap.h:37:31: error: invalid operands to binary expression ('std::__list_iterator<int, void *>' and 'std::__list_iterator<int, void *>')
+   37 |   const __diff_t __n = __last - __first;
+      |                        ~~~~~~ ^ ~~~~~~~
+/usr/include/c++/v1/__algorithm/partial_sort.h:41:8: note: in instantiation of function template specialization 'std::__make_heap<std::_ClassicAlgPolicy, std::__less<void, void> &, std::__list_iterator<int, void *>>' requested here
+   41 |   std::__make_heap<_AlgPolicy>(__first, __middle, __comp);
+      |        ^
+/usr/include/c++/v1/__algorithm/partial_sort.h:65:12: note: in instantiation of function template specialization 'std::__partial_sort_impl<std::_ClassicAlgPolicy, std::__less<void, void> &, std::__list_iterator<int, void *>, std::__list_iterator<int, void *>>' requested here
+   65 |       std::__partial_sort_impl<_AlgPolicy>(__first, __middle, __last, static_cast<__comp_ref_type<_Compare> >(__comp));
+      |            ^
+/usr/include/c++/v1/__algorithm/sort.h:934:10: note: in instantiation of function template specialization 'std::__partial_sort<std::_ClassicAlgPolicy, std::__less<void, void>, std::__list_iterator<int, void *>, std::__list_iterator<int, void *>>' requested here
+  934 |     std::__partial_sort<_AlgPolicy>(
+      |          ^
+/usr/include/c++/v1/__algorithm/sort.h:945:8: note: in instantiation of function template specialization 'std::__sort_impl<std::_ClassicAlgPolicy, std::__list_iterator<int, void *>, std::__less<void, void>>' requested here
+  945 |   std::__sort_impl<_ClassicAlgPolicy>(std::move(__first), std::move(__last), __comp);
+      |        ^
+/usr/include/c++/v1/__algorithm/sort.h:951:8: note: in instantiation of function template specialization 'std::sort<std::__list_iterator<int, void *>, std::__less<void, void>>' requested here
+  951 |   std::sort(__first, __last, __less<>());
+      |        ^
+{FILE}:7:10: note: in instantiation of function template specialization 'std::sort<std::__list_iterator<int, void *>>' requested here
+    7 |     std::sort(values.begin(), values.end());
+      |          ^
+/usr/include/c++/v1/__iterator/reverse_iterator.h:284:1: note: candidate template ignored: could not match 'reverse_iterator' against 'std::__list_iterator'
+  284 | operator-(const reverse_iterator<_Iter1>& __x,
+      | ^
+/usr/include/c++/v1/__iterator/move_iterator.h:303:1: note: candidate template ignored: could not match 'move_iterator' against 'std::__list_iterator'
+  303 | operator-(const move_iterator<_Iter1>& __x, const move_iterator<_Iter2>& __y) -> decltype(__x.base() - __y.base()) {
+      | ^
+/usr/include/c++/v1/__iterator/wrap_iter.h:218:5: note: candidate template ignored: could not match '__wrap_iter' against 'std::__list_iterator'
+  218 |     operator-(const __wrap_iter<_Iter1>& __x,
+      |     ^
+/usr/include/c++/v1/__ios/fpos.h:60:58: note: candidate template ignored: could not match 'fpos' against 'std::__list_iterator'
+   60 | [[__nodiscard__]] inline _LIBCPP_HIDE_FROM_ABI streamoff operator-(const fpos<_StateT>& __x, const fpos<_StateT>& __y) {
+      |                                                          ^
+In file included from {FILE}:1:
+In file included from /usr/include/c++/v1/algorithm:1888:
+In file included from /usr/include/c++/v1/__algorithm/nth_element.h:15:
+In file included from /usr/include/c++/v1/__algorithm/sort.h:17:
+/usr/include/c++/v1/__algorithm/partial_sort.h:43:85: error: invalid operands to binary expression ('std::__list_iterator<int, void *>' and 'std::__list_iterator<int, void *>')
+   43 |   typename iterator_traits<_RandomAccessIterator>::difference_type __len = __middle - __first;
+      |                                                                            ~~~~~~~~ ^ ~~~~~~~
+/usr/include/c++/v1/__algorithm/partial_sort.h:65:12: note: in instantiation of function template specialization 'std::__partial_sort_impl<std::_ClassicAlgPolicy, std::__less<void, void> &, std::__list_iterator<int, void *>, std::__list_iterator<int, void *>>' requested here
+   65 |       std::__partial_sort_impl<_AlgPolicy>(__first, __middle, __last, static_cast<__comp_ref_type<_Compare> >(__comp));
+      |            ^
+/usr/include/c++/v1/__algorithm/sort.h:934:10: note: in instantiation of function template specialization 'std::__partial_sort<std::_ClassicAlgPolicy, std::__less<void, void>, std::__list_iterator<int, void *>, std::__list_iterator<int, void *>>' requested here
+  934 |     std::__partial_sort<_AlgPolicy>(
+      |          ^
+/usr/include/c++/v1/__algorithm/sort.h:945:8: note: in instantiation of function template specialization 'std::__sort_impl<std::_ClassicAlgPolicy, std::__list_iterator<int, void *>, std::__less<void, void>>' requested here
+  945 |   std::__sort_impl<_ClassicAlgPolicy>(std::move(__first), std::move(__last), __comp);
+      |        ^
+/usr/include/c++/v1/__algorithm/sort.h:951:8: note: in instantiation of function template specialization 'std::sort<std::__list_iterator<int, void *>, std::__less<void, void>>' requested here
+  951 |   std::sort(__first, __last, __less<>());
+      |        ^
+{FILE}:7:10: note: in instantiation of function template specialization 'std::sort<std::__list_iterator<int, void *>>' requested here
+    7 |     std::sort(values.begin(), values.end());
+      |          ^
+/usr/include/c++/v1/__iterator/reverse_iterator.h:284:1: note: candidate template ignored: could not match 'reverse_iterator' against 'std::__list_iterator'
+  284 | operator-(const reverse_iterator<_Iter1>& __x,
+      | ^

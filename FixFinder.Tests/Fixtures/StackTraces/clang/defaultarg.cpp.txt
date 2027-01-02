@@ -1,0 +1,14 @@
+class A {
+public:
+    int go(int x = 1);
+};
+int A::go(int x = 1) { return x; }
+int main() { A a; return a.go(); }
+-- clang 22 --
+{FILE}:5:15: error: redefinition of default argument
+    5 | int A::go(int x = 1) { return x; }
+      |               ^   ~
+{FILE}:3:16: note: previous definition is here
+    3 |     int go(int x = 1);
+      |                ^   ~
+1 error generated.

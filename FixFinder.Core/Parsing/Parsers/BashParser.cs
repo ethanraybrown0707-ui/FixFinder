@@ -37,7 +37,7 @@ public sealed partial class BashParser : IStackTraceParser
     public string LanguageId => "bash";
     public string DisplayName => "Bash";
 
-    [GeneratedRegex(@"^(?<file>(?:[A-Za-z]:[\\/])?[^:\t]*?[^:\t\\/]\.(?:sh|bash)): line (?<line>\d+): (?<msg>.*\S)\s*$", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"^(?<file>(?:[A-Za-z]:[\\/])?[^:\t]*?[^:\t\\/]\.(?:sh|bash)): (?:command substitution: )?line (?<line>\d+): (?<msg>.*\S)\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex MessagePattern();
 
     [GeneratedRegex(@"^(?:syntax error\b|unexpected EOF while looking for matching\b)")]

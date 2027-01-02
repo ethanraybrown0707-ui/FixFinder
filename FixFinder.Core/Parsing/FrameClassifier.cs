@@ -48,6 +48,8 @@ public static class FrameClassifier
         "/jdk",
         "/microsoft visual studio/",
         "/include/c++/",
+        "/libcxx/include/",
+        "/usr/include/",
         "/lib/gcc/",
         "/windowsapps/",
         "/windows kits/",
@@ -75,6 +77,10 @@ public static class FrameClassifier
         {
             if (frame.Origin != FrameOrigin.Unknown) continue;
             frame.Origin = ClassifyOne(frame.File, roots);
+
+            // macOS names a header of C++'s library by its name alone, which has no ending: string:2095, vector:412.
+            if (frame.Origin == FrameOrigin.Unknown && error.LanguageId == "gcc" && frame.File is { Length: > 0 } header && header.All(char.IsAsciiLetterLower))
+                frame.Origin = FrameOrigin.Runtime;
 
             if (frame.Origin == FrameOrigin.Unknown && error.LanguageId is "java" or "scala" or "kotlin" && IsJdkSymbol(frame.Symbol))
                 frame.Origin = FrameOrigin.Runtime;

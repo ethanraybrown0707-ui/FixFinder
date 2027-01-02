@@ -66,7 +66,7 @@ public class OtherLanguageParserTests
 
         Assert.Equal("PathNotFound", error.ErrorCode);
         Assert.Equal("ItemNotFoundException", error.ExceptionType);
-        Assert.Equal(@"C:\scripts\Import-Report.ps1", error.Frames[0].File);
+        Assert.Equal(Path.Here(@"C:\scripts\Import-Report.ps1"), error.Frames[0].File);
         Assert.Equal(12, error.Frames[0].Line);
     }
 

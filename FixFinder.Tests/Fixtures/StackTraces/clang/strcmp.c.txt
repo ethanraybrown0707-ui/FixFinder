@@ -1,0 +1,11 @@
+#include <stdio.h>
+int main(void) {
+    char *a = "x";
+    if (a == "x") printf("y\n");
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:11: warning: result of comparison against a string literal is unspecified (use an explicit string comparison function instead) [-Wstring-compare]
+    4 |     if (a == "x") printf("y\n");
+      |           ^  ~~~
+1 warning generated.

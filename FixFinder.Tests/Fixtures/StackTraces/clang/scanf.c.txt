@@ -1,0 +1,21 @@
+#include <stdio.h>
+int main(void) {
+    int age = 0;
+    char n[20];
+    scanf("%d", age);
+    scanf("%s", &n);
+    printf("%d %s %d\n", age, n, 2.5);
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:17: warning: format specifies type 'int *' but the argument has type 'int' [-Wformat]
+    5 |     scanf("%d", age);
+      |            ~~   ^~~
+{FILE}:6:17: warning: format specifies type 'char *' but the argument has type 'char (*)[20]' [-Wformat]
+    6 |     scanf("%s", &n);
+      |            ~~   ^~
+{FILE}:7:34: warning: format specifies type 'int' but the argument has type 'double' [-Wformat]
+    7 |     printf("%d %s %d\n", age, n, 2.5);
+      |                   ~~             ^~~
+      |                   %f
+3 warnings generated.

@@ -1,0 +1,19 @@
+#include <iostream>
+
+class Dog {
+public:
+    int age = 3;
+};
+
+int main() {
+    Dog *d = new Dog();
+    std::cout << d.age << std::endl;
+    delete d;
+    return 0;
+}
+-- clang 22 --
+{FILE}:10:19: error: member reference type 'Dog *' is a pointer; did you mean to use '->'?
+   10 |     std::cout << d.age << std::endl;
+      |                  ~^
+      |                   ->
+1 error generated.

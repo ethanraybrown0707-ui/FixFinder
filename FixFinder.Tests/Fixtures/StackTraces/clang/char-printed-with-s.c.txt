@@ -1,0 +1,12 @@
+#include <stdio.h>
+int main(void) {
+    char grade = 'A';
+    printf("Grade: %s\n", grade);
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:27: warning: format specifies type 'char *' but the argument has type 'char' [-Wformat]
+    4 |     printf("Grade: %s\n", grade);
+      |                    ~~     ^~~~~
+      |                    %c
+1 warning generated.

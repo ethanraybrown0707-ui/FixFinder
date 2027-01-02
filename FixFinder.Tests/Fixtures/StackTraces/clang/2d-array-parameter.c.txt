@@ -1,0 +1,14 @@
+#include <stdio.h>
+void show(int grid[][], int rows) {
+    printf("%d %d\n", grid[0][0], rows);
+}
+int main(void) {
+    int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};
+    show(grid, 2);
+    return 0;
+}
+-- clang 22 --
+{FILE}:2:19: error: array has incomplete element type 'int[]'
+    2 | void show(int grid[][], int rows) {
+      |                   ^
+1 error generated.

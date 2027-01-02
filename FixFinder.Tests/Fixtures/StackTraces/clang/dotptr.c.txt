@@ -1,0 +1,12 @@
+struct p { int w; };
+int main(void) {
+    struct p a = {1};
+    struct p *b = &a;
+    return b.w;
+}
+-- clang 22 --
+{FILE}:5:13: error: member reference type 'struct p *' is a pointer; did you mean to use '->'?
+    5 |     return b.w;
+      |            ~^
+      |             ->
+1 error generated.

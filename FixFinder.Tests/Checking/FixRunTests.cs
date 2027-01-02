@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using FixFinder.Core;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Execution;
@@ -81,7 +82,8 @@ public class FixRunTests(ITestOutputHelper output) : IDisposable
     [Fact]
     public async Task AFixToACProgramIsTriedOnACopyThatIsBuiltAndRun()
     {
-        if (!LocalFixLiveTests.Available("c")) return;
+        // An Arm processor gives 0 for a whole number divided by zero and carries on, so there the copy does end without an error.
+        if (!LocalFixLiveTests.Available("c") || RuntimeInformation.ProcessArchitecture == Architecture.Arm64) return;
 
         // The semicolon put back, the copy builds - and then divides by zero. A copy that was never built could not show that,
         // and was once taken as a copy that ran without failing.

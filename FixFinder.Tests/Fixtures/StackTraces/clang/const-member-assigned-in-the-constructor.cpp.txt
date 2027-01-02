@@ -1,0 +1,29 @@
+#include <iostream>
+
+class Circle {
+public:
+    const double radius;
+    Circle(double r) {
+        radius = r;
+    }
+};
+
+int main() {
+    Circle c(2.0);
+    std::cout << c.radius << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:6:5: error: constructor for 'Circle' must explicitly initialize the const member 'radius'
+    6 |     Circle(double r) {
+      |     ^
+{FILE}:5:18: note: declared here
+    5 |     const double radius;
+      |                  ^
+{FILE}:7:16: error: cannot assign to non-static data member 'radius' with const-qualified type 'const double'
+    7 |         radius = r;
+      |         ~~~~~~ ^
+{FILE}:5:18: note: non-static data member 'radius' declared const here
+    5 |     const double radius;
+      |     ~~~~~~~~~~~~~^~~~~~
+2 errors generated.

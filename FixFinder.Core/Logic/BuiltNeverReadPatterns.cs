@@ -122,6 +122,12 @@ public static partial class BuiltNeverReadPatterns
             }
             if (!onlyAdded || additions == 0) continue;
 
+            var (functionFirst, functionEnd) = FunctionAround(masked, declared, end);
+            if (ReadsEveryName(dialect.Language) is { } readsAll && Enumerable.Range(functionFirst, functionEnd - functionFirst).Any(line => readsAll.IsMatch(masked[line]))) continue;
+
+            // What a PHP file makes outside its functions is there for a file that includes it, as a file of settings is for: one that prints is run itself.
+            if (dialect.Language == "php" && functionFirst == 0 && !masked.Any(line => PhpPrints().IsMatch(line))) continue;
+
             // A class's own field, and a name outside any function, can be read by another file - except where the file only runs as a program.
             if (dialect.Language == "python" && PythonScopes.FunctionAround(masked, declared) is null &&
                 !PythonScopes.HeadersAround(masked, declared).Any(around => Regex.IsMatch(masked[around], @"^if\s+__name__\s*=="))) continue;
@@ -173,18 +179,54 @@ public static partial class BuiltNeverReadPatterns
     [GeneratedRegex(@"^\s*(?:async\s+)?(?:(?:public|private|protected|static|final|abstract)\s+)*(?:def|function)\b", RegexOptions.IgnoreCase)]
     private static partial Regex OpensAFunction();
 
+    /// <summary>The lines of the function a block is in, or of the whole file for a block in none.</summary>
+    private static (int First, int End) FunctionAround(IReadOnlyList<string> masked, int declared, int end)
+    {
+        var header = EnclosingLines.Of(masked, declared, pastBracesAlone: true).FirstOrDefault(around => OpensAFunction().IsMatch(masked[around]), -1);
+        if (header < 0) return (0, masked.Count);
+
+        var indent = CodeText.Indentation(masked[header]).Length;
+        var last = end;
+        while (last < masked.Count && !CodeText.EndsBlock(masked[last], indent)) last++;
+        return (header + 1, last);
+    }
+
+    /// <summary>
+    /// What reads a function's variables without naming one: exec(code, locals()) in Python; in PHP compact('result'), which names it in a
+    /// text, and include 'page.php', whose page uses what the file that includes it has made.
+    /// </summary>
+    private static Regex? ReadsEveryName(string language) => language switch
+    {
+        "python" => PythonReadsEveryName(),
+        "php" => PhpReadsEveryName(),
+        "ruby" => RubyReadsEveryName(),
+        "js" => JavaScriptReadsEveryName(),
+        "powershell" => PowerShellReadsEveryName(),
+        _ => null,
+    };
+
+    [GeneratedRegex(@"(?<![\w.])(?:locals|vars|eval|exec)\s*\(")]
+    private static partial Regex PythonReadsEveryName();
+
+    [GeneratedRegex(@"(?<![\w$>:])(?:compact|get_defined_vars|eval)\s*\(|(?<![\w$>:])(?:include|require)(?:_once)?\b|\$\$|\$\{", RegexOptions.IgnoreCase)]
+    private static partial Regex PhpReadsEveryName();
+
+    [GeneratedRegex(@"(?<![\w.])(?:binding|local_variables)\b|(?<![\w.])eval\b")]
+    private static partial Regex RubyReadsEveryName();
+
+    [GeneratedRegex(@"(?<![\w$.])eval\s*\(")]
+    private static partial Regex JavaScriptReadsEveryName();
+
+    [GeneratedRegex(@"(?<![\w$-])(?:Get-Variable|Invoke-Expression|iex|gv)\b|variable:", RegexOptions.IgnoreCase)]
+    private static partial Regex PowerShellReadsEveryName();
+
+    [GeneratedRegex(@"(?<![\w$>:])(?:echo|print|printf|print_r|var_dump|var_export|exit|die)\b|<\?=|\?>", RegexOptions.IgnoreCase)]
+    private static partial Regex PhpPrints();
+
     /// <summary>Whether a line of the function a block is in - or of the file, for one in none - names the variable outside that block.</summary>
     private static bool IsNamedOutsideTheBlock(IReadOnlyList<string> masked, int declared, int end, Regex mention)
     {
-        var header = EnclosingLines.Of(masked, declared, pastBracesAlone: true).FirstOrDefault(around => OpensAFunction().IsMatch(masked[around]), -1);
-        var (first, last) = (0, masked.Count);
-        if (header >= 0)
-        {
-            var indent = CodeText.Indentation(masked[header]).Length;
-            (first, last) = (header + 1, end);
-            while (last < masked.Count && !CodeText.EndsBlock(masked[last], indent)) last++;
-        }
-
+        var (first, last) = FunctionAround(masked, declared, end);
         return Enumerable.Range(first, declared - first).Concat(Enumerable.Range(end, last - end)).Any(line => mention.IsMatch(masked[line]));
     }
 

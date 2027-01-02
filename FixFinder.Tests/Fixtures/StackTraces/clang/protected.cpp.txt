@@ -1,0 +1,35 @@
+class A {
+protected:
+    int x = 1;
+private:
+    void go() {}
+};
+class B : A {};
+int main() {
+    A a;
+    a.x = 2;
+    a.go();
+    B b;
+    A *p = &b;
+    return 0;
+}
+-- clang 22 --
+{FILE}:10:7: error: 'x' is a protected member of 'A'
+   10 |     a.x = 2;
+      |       ^
+{FILE}:3:9: note: declared protected here
+    3 |     int x = 1;
+      |         ^
+{FILE}:11:7: error: 'go' is a private member of 'A'
+   11 |     a.go();
+      |       ^
+{FILE}:5:10: note: declared private here
+    5 |     void go() {}
+      |          ^
+{FILE}:13:12: error: cannot cast 'B' to its private base class 'A'
+   13 |     A *p = &b;
+      |            ^
+{FILE}:7:11: note: implicitly declared private here
+    7 | class B : A {};
+      |           ^
+3 errors generated.

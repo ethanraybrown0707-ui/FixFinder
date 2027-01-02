@@ -1,0 +1,11 @@
+#include <stdio.h>
+int main(void) {
+    printf("%s\n", 5);
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:20: warning: format specifies type 'char *' but the argument has type 'int' [-Wformat]
+    3 |     printf("%s\n", 5);
+      |             ~~     ^
+      |             %d
+1 warning generated.

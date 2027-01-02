@@ -202,7 +202,7 @@ public sealed partial class CppMultiCharString : ILocalFixRule
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        var message = context.Error.Message ?? "";
+        var message = context.Error.KnownBy;
         if (!message.Contains("'int'", StringComparison.Ordinal) || !message.Contains("string", StringComparison.Ordinal)) return null;
         if (CppCode.Locate(context) is not { } at) return null;
 

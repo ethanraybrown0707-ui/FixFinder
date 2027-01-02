@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using FixFinder.Core;
 using FixFinder.Core.Checking;
 using FixFinder.Core.Checking.Guides;
@@ -16,7 +17,7 @@ namespace FixFinder.Tests;
 /// what a command met found at their lines, with changes checked in copies; every mistake Bash says nothing of run as it is and once
 /// changed; and every example a Bash guide shows read and run. A computer without Bash passes over them.
 /// </summary>
-public class BashLiveTests(ITestOutputHelper output) : IDisposable
+public partial class BashLiveTests(ITestOutputHelper output) : IDisposable
 {
     private readonly TempFolder _temp = new();
 
@@ -64,6 +65,17 @@ public class BashLiveTests(ITestOutputHelper output) : IDisposable
 
         return report;
     }
+
+    /// <summary>What a Bash before 4, macOS's own, cannot read or do, which these would be refused for.</summary>
+    private bool NeedsBash4(string code)
+    {
+        if (!BashPrograms.IsBefore4 || !Bash4Only().IsMatch(code)) return false;
+        output.WriteLine("Not run with this Bash: it is older than what this script uses.");
+        return true;
+    }
+
+    [GeneratedRegex(@"\^\^|,,\}|\[-1\]|:-1\}|;;&|;&|\$\(case ")]
+    private static partial Regex Bash4Only();
 
     /// <summary>Runs bash here with nothing typed, and gives back what it printed and what it said went wrong.</summary>
     private static async Task<(string Printed, string Said)> RunAsync(string bash, string arguments, string folder)
@@ -152,7 +164,9 @@ public class BashLiveTests(ITestOutputHelper output) : IDisposable
         var report = await CheckAsync(Write(Path.Combine("checked", "main.sh"), code));
 
         var found = Assert.Single(report.Findings, finding => finding.RuleId == rule);
-        Assert.Equal((kind, line), (found.Kind, found.Line!.Value));
+        // An old Bash says only that the script ended, and not where what was never closed began.
+        var endedEarly = found.Error?.Message == "syntax error: unexpected end of file";
+        Assert.Equal((kind, endedEarly ? code.Count(mark => mark == '\n') + 1 : line), (found.Kind, found.Line!.Value));
         Assert.Equal(changedLine, found.Fix?.StartLine);
         Assert.True(found.Verified.IsVerified, found.Verified.Summary);
         Assert.Equal((fixedPrints, ""), await RunScriptAsync(bash, "changed", Changed(code, found.Fix!)));
@@ -167,7 +181,7 @@ public class BashLiveTests(ITestOutputHelper output) : IDisposable
     [MemberData(nameof(Read))]
     public async Task BashReadsWhatAxiomsReaderReads(string code)
     {
-        if (Bash() is not { } bash) return;
+        if (Bash() is not { } bash || NeedsBash4(code)) return;
 
         Assert.Equal("", (await RunAsync(bash, "-n main.sh", Path.GetDirectoryName(Write(Path.Combine("read", "main.sh"), code + "\n"))!)).Said);
     }
@@ -192,6 +206,7 @@ public class BashLiveTests(ITestOutputHelper output) : IDisposable
 
         var mistake = BashMistake.Named(about);
         var code = mistake.Code.ReplaceLineEndings("\n") + "\n";
+        if (NeedsBash4(code)) return;
         Assert.Equal(mistake.Printed.Replace($"{about.Replace(' ', '-')}.sh", "main.sh"), OnOneLine(await RunScriptAsync(bash, "mistake", code)));
         if (mistake.ThenPrinted is null) return;
 
@@ -200,7 +215,7 @@ public class BashLiveTests(ITestOutputHelper output) : IDisposable
     }
 
     private static string OnOneLine((string Printed, string Said) ran) =>
-        string.Join(" / ", $"{ran.Printed}\n{ran.Said}".Split('\n').Where(line => line.Length > 0));
+        string.Join(" / ", $"{ran.Printed}\n{ran.Said}".Replace("integer expression expected", "integer expected", StringComparison.Ordinal).Split('\n').Where(line => line.Length > 0));
 
     /// <summary>A script brought in with source is read with the one that was chosen, and what a command in it met is placed there.</summary>
     [Fact]
@@ -254,7 +269,7 @@ public class BashLiveTests(ITestOutputHelper output) : IDisposable
         Assert.Contains(ProjectScan.WhyReadAndNotRun, report.Notes);
         var found = report.Findings.Where(finding => finding.Kind == FindingKind.Syntax).ToList();
         Assert.Equal(errors, found.Count);
-        Assert.All(found, finding => Assert.Equal(("bash-missing-end", 2), (finding.RuleId, finding.Line!.Value)));
+        Assert.All(found, finding => Assert.Equal(("bash-missing-end", BashPrograms.IsBefore4 ? 4 : 2), (finding.RuleId, finding.Line!.Value)));
         Assert.All(found, finding => Assert.NotNull(finding.Fix));
         Assert.Equal(errors == 0 ? "No errors; it was not run" : "1 error stops it starting; it was not run", report.SyntaxSummary);
     }
@@ -283,6 +298,8 @@ public class BashLiveTests(ITestOutputHelper output) : IDisposable
         var wrong = new List<string>();
         foreach (var (example, number) in examples.Select((example, index) => (example, index + 1)))
         {
+            if (NeedsBash4(example)) continue;
+
             var folder = Path.GetDirectoryName(Write(Path.Combine("examples", $"{number}", "main.sh"), example + "\n"))!;
             var read = await RunAsync(bash, "-n main.sh", folder);
             var ran = await RunAsync(bash, "main.sh", folder);

@@ -1,0 +1,13 @@
+#include <stdio.h>
+int main(void) {
+    printf("hi\n";
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:18: error: expected ')'
+    3 |     printf("hi\n";
+      |                  ^
+{FILE}:3:11: note: to match this '('
+    3 |     printf("hi\n";
+      |           ^
+1 error generated.

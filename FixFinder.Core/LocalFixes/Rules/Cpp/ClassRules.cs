@@ -9,7 +9,7 @@ public sealed class CppVirtualBase : ILocalFixRule
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (CppCode.OverrideError(context.Error) is not { } message || CppCode.Locate(context) is not { } at) return null;
+        if (CppCode.OverrideError(context) is not { } message || CppCode.Locate(context) is not { } at) return null;
 
         var source = at.Source;
         var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);
@@ -57,7 +57,7 @@ public sealed partial class CppOverrideTypo : ILocalFixRule
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (CppCode.OverrideError(context.Error) is not { } message || CppCode.Locate(context) is not { } at) return null;
+        if (CppCode.OverrideError(context) is not { } message || CppCode.Locate(context) is not { } at) return null;
 
         var masked = CodeText.MaskAll(at.Source.Lines, Syntax.CLike);
         var member = message.Groups["member"].Value;
@@ -92,7 +92,7 @@ public sealed partial class CppPrivateInheritance : ILocalFixRule
 {
     public string Id => "cpp-private-inheritance";
 
-    [GeneratedRegex(@"^'(?<base>\w+)' is not an accessible base of '(?<derived>\w+)'$")]
+    [GeneratedRegex(@"^'(?<base>\w+)' is (?:not an accessible|an inaccessible) base of '(?<derived>\w+)'$")]
     private static partial Regex GccBase();
 
     [GeneratedRegex(@"^'(?:[^']*?\s)?(?<base>\w+)::(?<member>\w+)[^']*' is inaccessible within this context$")]
@@ -146,6 +146,9 @@ public sealed partial class CppConstMethod : ILocalFixRule
     [GeneratedRegex(@"^passing 'const (?<class>[\w:]+)' as 'this' argument discards qualifiers")]
     private static partial Regex GccMessage();
 
+    [GeneratedRegex(@"^'this' argument to member function '(?<member>\w+)' has type 'const (?<class>\w+)', but function is not marked const$")]
+    private static partial Regex ClangMessage();
+
     [GeneratedRegex(@"note:\s+in call to '(?:[^']*?\s)?(?<class>\w+)::(?<member>\w+)\(")]
     private static partial Regex GccNote();
 
@@ -156,6 +159,8 @@ public sealed partial class CppConstMethod : ILocalFixRule
     {
         var error = context.Error;
         var message = CCode.MsvcMessage(error, "C2662", MsvcMessage());
+
+        message ??= CCode.GccMessage(error, ClangMessage());
 
         if (message is null && CCode.GccMessage(error, GccMessage()) is not null)
         {
@@ -243,6 +248,9 @@ public sealed partial class CppConstMemberInitialiser : ILocalFixRule
 {
     public string Id => "cpp-const-member-initialiser";
 
+    [GeneratedRegex(@"^constructor for '(?<class>\w+)' must explicitly initialize the const member '(?<member>\w+)'$")]
+    private static partial Regex ClangMessage();
+
     [GeneratedRegex(@"^uninitialized const member in '")]
     private static partial Regex GccMessage();
 
@@ -255,7 +263,7 @@ public sealed partial class CppConstMemberInitialiser : ILocalFixRule
     public LocalFix? Propose(LocalFixContext context)
     {
         var error = context.Error;
-        var message = CCode.MsvcMessage(error, "C2789", MsvcMessage());
+        var message = CCode.MsvcMessage(error, "C2789", MsvcMessage()) ?? CCode.GccMessage(error, ClangMessage());
 
         if (message is null && CCode.GccMessage(error, GccMessage()) is not null)
         {
@@ -300,7 +308,7 @@ public sealed partial class CppUnwrittenOverride : ILocalFixRule
 {
     public string Id => "cpp-unwritten-override";
 
-    [GeneratedRegex(@"^(?:cannot declare variable '[^']*' to be of abstract type|invalid new-expression of abstract class type|cannot allocate an object of abstract type|cannot declare field '[^']*' to be of abstract type|invalid abstract return type|invalid cast to abstract class type) '(?<cls>\w+)'")]
+    [GeneratedRegex(@"^(?:variable type|allocating an object of abstract class type|field type) '(?<cls>\w+)'(?: is an abstract class)?$|^(?:cannot declare variable '[^']*' to be of abstract type|invalid new-expression of abstract class type|cannot allocate an object of abstract type|cannot declare field '[^']*' to be of abstract type|invalid abstract return type|invalid cast to abstract class type) '(?<cls>\w+)'")]
     private static partial Regex GccMessage();
 
     [GeneratedRegex(@"^'(?<cls>\w+)': cannot instantiate abstract class")]
@@ -308,6 +316,9 @@ public sealed partial class CppUnwrittenOverride : ILocalFixRule
 
     [GeneratedRegex(@"^(?<file>.+?):(?<line>\d+):\d+: note:\s+'virtual (?<signature>.+?)\s*'$")]
     private static partial Regex GccPureNote();
+
+    [GeneratedRegex(@"^(?<file>.+?):(?<line>\d+):\d+: note: unimplemented pure virtual method '(?<member>~?\w+)' in '(?<cls>\w+)'$")]
+    private static partial Regex ClangPureNote();
 
     [GeneratedRegex(@"note:\s+because the following virtual functions are pure within '(?<cls>\w+)':")]
     private static partial Regex GccPureWithin();
@@ -331,7 +342,7 @@ public sealed partial class CppUnwrittenOverride : ILocalFixRule
         if (cls is null) return null;
 
         var output = context.Output.Select(l => l.Text).ToList();
-        var pure = error.LanguageId == "gcc" ? GccPure(output, cls) : MsvcPure(output);
+        var pure = error.LanguageId == "gcc" ? GccPure(context, output, cls) : MsvcPure(output);
 
         if (pure.Count == 0 || pure.Any(p => p.Owner == cls || p.Member.StartsWith('~'))) return null;
 
@@ -375,13 +386,20 @@ public sealed partial class CppUnwrittenOverride : ILocalFixRule
             source.Path, closing + 1, added);
     }
 
-    private static List<(string Owner, string Member, string File, int Line)> GccPure(IReadOnlyList<string> output, string cls)
+    private static List<(string Owner, string Member, string File, int Line)> GccPure(LocalFixContext context, IReadOnlyList<string> output, string cls)
     {
         var found = new List<(string, string, string, int)>();
         var within = false;
 
         foreach (var line in output)
         {
+            if (ClangPureNote().Match(line) is { Success: true } unwritten && unwritten.Groups["cls"].Value == cls)
+            {
+                var (file, number) = (unwritten.Groups["file"].Value, int.Parse(unwritten.Groups["line"].Value));
+                if (context.Read(file) is { } declaring && CppCode.ClassAround(declaring, number) is { } owner) found.Add((owner, unwritten.Groups["member"].Value, file, number));
+                continue;
+            }
+
             if (GccPureWithin().Match(line) is { Success: true } header) { within = header.Groups["cls"].Value == cls; continue; }
             if (line.Contains(": error:", StringComparison.Ordinal)) { within = false; continue; }
             if (!within || GccPureNote().Match(line) is not { Success: true } note) continue;
@@ -464,7 +482,7 @@ public sealed partial class CppOverrideMissingConst : ILocalFixRule
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (CppCode.OverrideError(context.Error) is not { } message || CppCode.Locate(context) is not { } at) return null;
+        if (CppCode.OverrideError(context) is not { } message || CppCode.Locate(context) is not { } at) return null;
 
         var (source, number, line) = at;
         var masked = CodeText.MaskAll(source.Lines, Syntax.CLike);

@@ -1,0 +1,11 @@
+struct parcel { int weight; };
+int main(void) {
+    parcel p = { 4 };
+    return p.weight;
+}
+-- clang 22 --
+{FILE}:3:5: error: must use 'struct' tag to refer to type 'parcel'
+    3 |     parcel p = { 4 };
+      |     ^
+      |     struct 
+1 error generated.

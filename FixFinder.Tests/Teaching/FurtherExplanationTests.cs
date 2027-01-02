@@ -207,6 +207,14 @@ public class MessageReadingLiveTests(ITestOutputHelper output)
 
         var phase = observed.BeforeRunning ? MessagePhase.BeforeRunning : MessagePhase.WhileRunning;
         Assert.True(MessageReading.Describes(language, phase), $"{language} {phase} has no description");
-        Assert.All(parts, part => Assert.Contains(part, observed.Error.RawText));
+        Assert.All(parts, part => Assert.Contains(OnThisSystem(part), observed.Error.RawText));
     }
+
+    /// <summary>macOS's gcc is clang, which puts a missing semicolon where it should have been, and its Bash is 3.2, which names no more than the space before what was wrong.</summary>
+    private static string OnThisSystem(string part) => !OperatingSystem.IsMacOS() ? part : part switch
+    {
+        ":3:5: error:" => ":2:14: error:",
+        "(error token is \"count \")" => "(error token is \" \")",
+        _ => part,
+    };
 }

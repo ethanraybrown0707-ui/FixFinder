@@ -1,0 +1,14 @@
+#include <stdio.h>
+int main(void) {
+    string name = "Ethan";
+    printf("%s\n", name);
+    return 0;
+}
+-- clang 22 --
+{FILE}:3:5: error: use of undeclared identifier 'string'
+    3 |     string name = "Ethan";
+      |     ^~~~~~
+{FILE}:4:20: error: use of undeclared identifier 'name'
+    4 |     printf("%s\n", name);
+      |                    ^~~~
+2 errors generated.

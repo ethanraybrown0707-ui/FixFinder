@@ -97,6 +97,7 @@ public class BraceTimelineLiveTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(crashLine, stopped!.Line);
 
         var said = stopped.Timeline.Select(variable => $"{variable.Name}: " + string.Join("; ", variable.Changes.Select(change => $"{change.GivenBy} = {change.Value}")));
-        Assert.Equal(timeline.Split('|'), said);
+        // Ruby 3.4 writes a hash with a space each side of its arrow.
+        Assert.Equal(timeline.Split('|'), said.Select(each => program.EndsWith(".rb", StringComparison.Ordinal) ? each.Replace("\" => ", "\"=>") : each));
     }
 }

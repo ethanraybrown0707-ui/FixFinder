@@ -1,0 +1,29 @@
+#include <iostream>
+#include <string>
+const std::string& make() {
+    std::string s = "a";
+    return s;
+}
+class A { public: virtual void f() {} };
+int main() {
+    A *a = new A();
+    delete a;
+    int *p = new int[3];
+    delete p;
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:12: warning: reference to stack memory associated with local variable 's' returned [-Wreturn-stack-address]
+    5 |     return s;
+      |            ^
+{FILE}:10:5: warning: delete called on non-final 'A' that has virtual functions but non-virtual destructor [-Wdelete-non-abstract-non-virtual-dtor]
+   10 |     delete a;
+      |     ^
+{FILE}:12:5: warning: 'delete' applied to a pointer that was allocated with 'new[]'; did you mean 'delete[]'? [-Wmismatched-new-delete]
+   12 |     delete p;
+      |     ^
+      |           []
+{FILE}:11:14: note: allocated with 'new[]' here
+   11 |     int *p = new int[3];
+      |              ^
+3 warnings generated.

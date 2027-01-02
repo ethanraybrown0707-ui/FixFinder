@@ -1,0 +1,23 @@
+class Shape {
+public:
+    virtual double area() const = 0;
+    virtual ~Shape() = default;
+};
+class Sq : public Shape {
+};
+int main() {
+    Sq s;
+    Shape *p = new Sq();
+    return 0;
+}
+-- clang 22 --
+{FILE}:9:8: error: variable type 'Sq' is an abstract class
+    9 |     Sq s;
+      |        ^
+{FILE}:3:20: note: unimplemented pure virtual method 'area' in 'Sq'
+    3 |     virtual double area() const = 0;
+      |                    ^
+{FILE}:10:20: error: allocating an object of abstract class type 'Sq'
+   10 |     Shape *p = new Sq();
+      |                    ^
+2 errors generated.

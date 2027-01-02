@@ -97,6 +97,17 @@ public static partial class BashPrograms
         }
     }
 
+    [GeneratedRegex(@"\bversion (?<major>\d+)\.")]
+    private static partial Regex Version();
+
+    /// <summary>
+    /// Whether the Bash here is older than 4, as macOS's own is - 3.2, from 2007. It has no ${name^^}, and works out both sides of a ?
+    /// and of a &&, so a division by 0 stops it even where the division was not to be done.
+    /// </summary>
+    public static bool IsBefore4 => SaysBefore4(ScriptLanguages.VersionOf(ScriptLanguages.Bash));
+
+    internal static bool SaysBefore4(string? version) => Version().Match(version ?? "") is { Success: true } said && int.Parse(said.Groups["major"].Value) < 4;
+
     [GeneratedRegex(@"^/[A-Za-z](?:/|$)")]
     private static partial Regex DriveNamedAsAFolder();
 

@@ -288,6 +288,24 @@ public class StackTraceParserTests
     }
 
     [Fact]
+    public void Gcc_AnExceptionTheSanitizerReportsAsAnAbortIsNamedByWhatWasThrown()
+    {
+        var error = Registry.Parse(Fixtures.FromText(
+            "terminate called after throwing an instance of 'std::out_of_range'\n" +
+            "  what():  vector::_M_range_check: __n (which is 3) >= this->size() (which is 3)\n" +
+            "AddressSanitizer:DEADLYSIGNAL\n" +
+            "=================================================================\n" +
+            "==7680==ERROR: AddressSanitizer: ABRT on unknown address 0x03e900001e00 (pc 0x7f3ad749eb2c bp 0x7ffd sp 0x7ffc T0)\n" +
+            "    #0 0x7f3ad749eb2b in __pthread_kill_implementation nptl/pthread_kill.c:44\n" +
+            "    #1 0x55f0c1 in main /home/student/app.cpp:7\n"));
+
+        Assert.NotNull(error);
+        Assert.Equal("std::out_of_range", error.ExceptionType);
+        Assert.StartsWith("vector::_M_range_check", error.Message, StringComparison.Ordinal);
+        Assert.Contains(error.Frames, frame => frame.Line == 7);
+    }
+
+    [Fact]
     public void Gcc_ReadsSanitizerReportsWithFrames()
     {
         var error = Parse("gcc/asan.txt");

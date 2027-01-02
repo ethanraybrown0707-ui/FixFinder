@@ -351,7 +351,7 @@ public sealed partial class PythonStdlibModuleTypo : ILocalFixRule
 {
     public string Id => "python-stdlib-module-typo";
 
-    [GeneratedRegex(@"^No module named '(?<name>[A-Za-z_]\w*)'$")]
+    [GeneratedRegex(@"^No module named '(?<name>[A-Za-z_]\w*)'(?:\. Did you mean: .+)?$")]
     private static partial Regex Message();
 
     private const int MaxSpan = 25;

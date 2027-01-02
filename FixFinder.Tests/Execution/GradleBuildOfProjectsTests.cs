@@ -325,7 +325,7 @@ public class GradleBuildOfProjectsTests(ITestOutputHelper output) : IDisposable
             libraries.SourceRoots.ToArray(), StringComparer.OrdinalIgnoreCase);
         Assert.Equal([Folder(@"shop\core\src\main\resources")], libraries.Resources.ToArray(), StringComparer.OrdinalIgnoreCase);
         Assert.Equal([jar], libraries.ClassPath.ToArray(), StringComparer.OrdinalIgnoreCase);
-        Assert.Equal(@"app\build.gradle and core\build.gradle", libraries.DeclaredIn);
+        Assert.Equal(Path.Here(@"app\build.gradle and core\build.gradle"), libraries.DeclaredIn);
         Assert.Empty(libraries.MissingProjects);
 
         Assert.Equal(Folder(@"shop\util"), JavaLibraries.ProjectOf(Folder(@"shop\util\src\main\java")));

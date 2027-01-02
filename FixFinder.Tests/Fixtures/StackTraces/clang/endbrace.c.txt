@@ -1,0 +1,11 @@
+int main(void) {
+    int x = 1;
+    return x;
+-- clang 22 --
+{FILE}:3:14: error: expected '}'
+    3 |     return x;
+      |              ^
+{FILE}:1:16: note: to match this '{'
+    1 | int main(void) {
+      |                ^
+1 error generated.

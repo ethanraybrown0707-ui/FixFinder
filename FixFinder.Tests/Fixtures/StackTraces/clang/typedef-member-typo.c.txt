@@ -1,0 +1,12 @@
+#include <stdio.h>
+typedef struct { int weight; } Parcel;
+int main(void) {
+    Parcel p = { 4 };
+    printf("%d\n", p.wieght);
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:22: error: no member named 'wieght' in 'Parcel'
+    5 |     printf("%d\n", p.wieght);
+      |                    ~ ^
+1 error generated.

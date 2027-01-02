@@ -1,0 +1,13 @@
+#include <stdio.h>
+int main(void) {
+    int x = 3;
+    if x > 1 {
+        printf("big\n");
+    }
+    return 0;
+}
+-- clang 22 --
+{FILE}:4:8: error: expected '(' after 'if'
+    4 |     if x > 1 {
+      |        ^
+1 error generated.

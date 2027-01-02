@@ -32,8 +32,9 @@
   judges by reputation rather than by signature.
 
 .PARAMETER Runtime
-  The Windows the exe is for: win-x64, the default, for 64-bit Windows, or win-x86 for 32-bit Windows,
-  which .NET 10 supports too. An exe for anything but win-x64 is written to publish-<runtime>, as
+  The Windows the exe is for: win-x64, the default, for 64-bit Windows on an Intel or AMD processor, win-arm64
+  for Windows on an Arm one, or win-x86 for 32-bit Windows, which .NET 10 supports too. An exe for anything but
+  win-x64 is written to publish-<runtime>, as
   publish-win-x86\Axiom.exe, so the 64-bit exe stays in publish, where make-shortcut.ps1 looks for it.
 
 .PARAMETER CertificateSubject

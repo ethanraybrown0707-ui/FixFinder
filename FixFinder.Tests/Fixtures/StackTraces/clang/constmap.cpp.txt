@@ -1,0 +1,18 @@
+#include <iostream>
+#include <map>
+#include <string>
+int at(const std::map<std::string, int>& m) {
+    return m["a"];
+}
+int main() { return 0; }
+-- clang 22 --
+{FILE}:5:13: error: no viable overloaded operator[] for type 'const std::map<std::string, int>' (aka 'const std::map<basic_string<char>, int>')
+    5 |     return m["a"];
+      |            ~^~~~
+/usr/include/c++/v1/map:1095:38: note: candidate function not viable: 'this' argument has type 'const std::map<std::string, int>' (aka 'const std::map<basic_string<char>, int>'), but method is not marked const
+ 1095 |   _LIBCPP_HIDE_FROM_ABI mapped_type& operator[](const key_type& __k);
+      |                                      ^
+/usr/include/c++/v1/map:1097:38: note: candidate function not viable: 'this' argument has type 'const std::map<std::string, int>' (aka 'const std::map<basic_string<char>, int>'), but method is not marked const
+ 1097 |   _LIBCPP_HIDE_FROM_ABI mapped_type& operator[](key_type&& __k);
+      |                                      ^
+1 error generated.

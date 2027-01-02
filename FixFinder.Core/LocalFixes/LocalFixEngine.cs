@@ -793,8 +793,8 @@ public static partial class LocalFixEngine
         var warnings = MsvcParser.ParseWarnings(buildOutput)
             .Where(w => w.ErrorCode is "C4013" or "C4477" or "C4172")
             .Concat(GccClangParser.ParseWarnings(buildOutput)
-                .Where(w => (w.Message ?? "").StartsWith("format '", StringComparison.Ordinal) ||
-                            (w.Message ?? "").StartsWith("reference to local variable '", StringComparison.Ordinal)));
+                .Where(w => w.KnownBy.StartsWith("format '", StringComparison.Ordinal) ||
+                            w.KnownBy.StartsWith("reference to local variable '", StringComparison.Ordinal)));
 
         foreach (var warning in warnings)
         {
@@ -913,7 +913,7 @@ public static partial class LocalFixEngine
         "msvc" => error.ErrorCode is "C2143" or "C2146" or "C2059" or "C1075" or "C1004" or "C2061" or "C2760"
             or "CS1002" or "CS1003" or "CS1513" or "CS1001" or "CS1012" or "CS1026" or "CS1525" or "CS1514"
             or "C1083" or "C1189",
-        "gcc" => (error.Message ?? "") is var message &&
+        "gcc" => error.KnownBy is var message &&
                  (message.StartsWith("expected ", StringComparison.Ordinal) ||
                   message.EndsWith("No such file or directory", StringComparison.Ordinal) ||
                   message.EndsWith("file not found", StringComparison.Ordinal)),

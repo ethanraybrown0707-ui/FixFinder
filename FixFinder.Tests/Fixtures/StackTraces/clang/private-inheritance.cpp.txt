@@ -1,0 +1,26 @@
+#include <iostream>
+
+class Animal {
+public:
+    void speak() const { std::cout << "..." << std::endl; }
+};
+
+class Dog : Animal {
+};
+
+int main() {
+    Dog d;
+    d.speak();
+    return 0;
+}
+-- clang 22 --
+{FILE}:13:7: error: 'speak' is a private member of 'Animal'
+   13 |     d.speak();
+      |       ^
+{FILE}:8:13: note: constrained by implicitly private inheritance here
+    8 | class Dog : Animal {
+      |             ^~~~~~
+{FILE}:5:10: note: member is declared here
+    5 |     void speak() const { std::cout << "..." << std::endl; }
+      |          ^
+1 error generated.

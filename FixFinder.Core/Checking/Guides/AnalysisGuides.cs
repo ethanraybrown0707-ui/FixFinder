@@ -1066,7 +1066,7 @@ internal static class AnalysisGuides
     [
         GuideFor(["analysis-division-by-zero"], "Dividing by something that can be zero",
             "Dividing splits something into equal parts, and there is no way to split something into zero parts. Axiom followed the values along one route through the code and found the whole number being divided by can be 0 when this line runs.",
-            "Dividing a whole number by zero is undefined behaviour: on most machines it stops the program with a floating point exception.",
+            "Dividing a whole number by zero is undefined behaviour: an Intel or AMD processor stops the program with a floating point exception, and an Arm one, as in a newer Mac, gives 0 and carries on with that wrong answer.",
             "Check the divisor first and decide what the answer should be when it is 0.",
             """
             if (count == 0) {

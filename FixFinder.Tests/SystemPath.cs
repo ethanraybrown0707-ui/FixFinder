@@ -23,7 +23,7 @@ public static partial class SystemPath
     }
 
     /// <summary>A whole path on a drive, up to what cannot be in one: <c>C:\Users\Public\FixFinderCapture\python\misspelt-name\main.py</c>.</summary>
-    [GeneratedRegex(@"(?<![A-Za-z])(?:(?<=file:///)[A-Za-z]:/|[A-Za-z]:\\{1,2})[^""'<>|*?:\r\n]*")]
+    [GeneratedRegex(@"(?<![A-Za-z])(?:(?<=file:///)[A-Za-z]:/|[A-Za-z]:\\{1,2})(?:(?!\b[A-Za-z]:[\\/])[^""'<>|*?:\r\n])*")]
     private static partial Regex OnADrive();
 
     /// <summary>A file in folders below the one a program was run from, as a compiler names it: <c>Nested\Nested.kt</c>.</summary>

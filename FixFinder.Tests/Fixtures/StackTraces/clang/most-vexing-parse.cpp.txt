@@ -1,0 +1,26 @@
+#include <iostream>
+#include <vector>
+
+int main() {
+    std::vector<int> values();
+    values.push_back(1);
+    std::cout << values.size() << std::endl;
+    return 0;
+}
+-- clang 22 --
+{FILE}:5:28: warning: empty parentheses interpreted as a function declaration [-Wvexing-parse]
+    5 |     std::vector<int> values();
+      |                            ^~
+{FILE}:5:28: note: replace parentheses with an initializer to declare a variable
+    5 |     std::vector<int> values();
+      |                            ^~
+      |                            {}
+{FILE}:6:5: error: base of member reference is a function; perhaps you meant to call it with no arguments?
+    6 |     values.push_back(1);
+      |     ^~~~~~
+      |           ()
+{FILE}:7:18: error: base of member reference is a function; perhaps you meant to call it with no arguments?
+    7 |     std::cout << values.size() << std::endl;
+      |                  ^~~~~~
+      |                        ()
+1 warning and 2 errors generated.

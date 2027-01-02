@@ -13,12 +13,12 @@ public class DoctestReportTests
     private static readonly string[] RaisedAndWrong =
     [
         "**********************************************************************",
-        @"File ""C:\work\doubler.py"", line 13, in __main__.average",
+        Path.PrintedHere(@"File ""C:\work\doubler.py"", line 13, in __main__.average"),
         "Failed example:",
         "    average([])",
         "Exception raised:",
         "    Traceback (most recent call last):",
-        @"      File ""C:\Python313\Lib\doctest.py"", line 1398, in __run",
+        Path.PrintedHere(@"      File ""C:\Python313\Lib\doctest.py"", line 1398, in __run"),
         "        exec(compile(example.source, filename, \"single\",",
         "        ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^",
         "                     compileflags, True), test.globs)",
@@ -26,12 +26,12 @@ public class DoctestReportTests
         @"      File ""<doctest __main__.average[0]>"", line 1, in <module>",
         "        average([])",
         "        ~~~~~~~^^^^",
-        @"      File ""C:\work\doubler.py"", line 16, in average",
+        Path.PrintedHere(@"      File ""C:\work\doubler.py"", line 16, in average"),
         "        return sum(marks) / len(marks)",
         "               ~~~~~~~~~~~^~~~~~~~~~~~",
         "    ZeroDivisionError: division by zero",
         "**********************************************************************",
-        @"File ""C:\work\doubler.py"", line 5, in __main__.double",
+        Path.PrintedHere(@"File ""C:\work\doubler.py"", line 5, in __main__.double"),
         "Failed example:",
         "    double(5)",
         "Expected:",
@@ -63,14 +63,14 @@ public class DoctestReportTests
         string[] printed =
         [
             "**********************************************************************",
-            @"File ""C:\work\nothing.py"", line 10, in __main__.loud",
+            Path.PrintedHere(@"File ""C:\work\nothing.py"", line 10, in __main__.loud"),
             "Failed example:",
             "    loud()",
             "Expected nothing",
             "Got:",
             "    7",
             "**********************************************************************",
-            @"File ""C:\work\nothing.py"", line 3, in __main__.quiet",
+            Path.PrintedHere(@"File ""C:\work\nothing.py"", line 3, in __main__.quiet"),
             "Failed example:",
             "    quiet()",
             "Expected:",
@@ -88,7 +88,7 @@ public class DoctestReportTests
     [Fact]
     public void AMethodsDocstringIsNamedWithItsClass()
     {
-        string[] printed = [@"File ""C:\work\stack.py"", line 9, in stack.Stack.pop", "Failed example:", "    s.pop()", "Expected:", "    2", "Got:", "    1"];
+        string[] printed = [Path.PrintedHere(@"File ""C:\work\stack.py"", line 9, in stack.Stack.pop"), "Failed example:", "    s.pop()", "Expected:", "    2", "Got:", "    1"];
 
         Assert.Equal("Stack.pop", Assert.Single(DoctestReport.FailuresIn(printed)).Name);
     }

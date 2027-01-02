@@ -108,7 +108,8 @@ public class CourseworkTests
         for (var again = 0; again < 5 && toolchain is ("c" or "cpp") && outcome.Result == SessionResult.RanFine; again++)
             outcome = await session.RunAsync(plan, new SearchBudget(Cache: CacheMode.CacheOnly));
 
-        Assert.True(outcome.Result == SessionResult.FoundFix, $"{program}: {outcome.Result} - {outcome.Headline}");
+        Assert.True(outcome.Result == SessionResult.FoundFix,
+            $"{program}: {outcome.Result} - {outcome.Headline}\n{string.Join("\n", outcome.Run?.Lines.TakeLast(60).Select(line => line.Text) ?? [])}");
         Assert.Equal(id, outcome.Best!.Id);
 
         var copied = PasteableFix.For(new ExaminedCandidate(outcome.Best, 1, outcome.Candidates.Count, outcome.Harvest, outcome.Plan));

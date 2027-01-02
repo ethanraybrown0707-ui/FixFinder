@@ -1,0 +1,24 @@
+#include <memory>
+void take(std::unique_ptr<int> p) {}
+int main() {
+    auto a = std::make_unique<int>(1);
+    take(a);
+    std::unique_ptr<int> b = a;
+}
+-- clang 22 --
+{FILE}:5:10: error: call to implicitly-deleted copy constructor of 'std::unique_ptr<int>'
+    5 |     take(a);
+      |          ^
+/usr/include/c++/v1/__memory/unique_ptr.h:206:55: note: copy constructor is implicitly deleted because 'unique_ptr<int>' has a user-declared move constructor
+  206 |   _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX23 unique_ptr(unique_ptr&& __u) _NOEXCEPT
+      |                                                       ^
+{FILE}:2:32: note: passing argument to parameter 'p' here
+    2 | void take(std::unique_ptr<int> p) {}
+      |                                ^
+{FILE}:6:26: error: call to implicitly-deleted copy constructor of 'std::unique_ptr<int>'
+    6 |     std::unique_ptr<int> b = a;
+      |                          ^   ~
+/usr/include/c++/v1/__memory/unique_ptr.h:206:55: note: copy constructor is implicitly deleted because 'unique_ptr<int>' has a user-declared move constructor
+  206 |   _LIBCPP_HIDE_FROM_ABI _LIBCPP_CONSTEXPR_SINCE_CXX23 unique_ptr(unique_ptr&& __u) _NOEXCEPT
+      |                                                       ^
+2 errors generated.

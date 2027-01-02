@@ -83,7 +83,7 @@ public class SwiftParserTests : IDisposable
 
         var placed = SwiftCrashPlace.Located(crash, new TargetSpec { ExecutablePath = Path.Combine(_temp.Path, "program.exe"), WorkingDirectory = _temp.Path });
 
-        Assert.Equal([(rules, 2), (@"Other\main.swift", 3)], placed.Frames.Select(frame => (frame.File!, frame.Line!.Value)));
+        Assert.Equal([(rules, 2), (Path.Here(@"Other\main.swift"), 3)], placed.Frames.Select(frame => (frame.File!, frame.Line!.Value)));
         CulpritFrameSelector.Select(placed, [Path.Combine(_temp.Path, "Sources", "Marks")]);
         Assert.Equal(rules, placed.CulpritFrame?.File);
     }

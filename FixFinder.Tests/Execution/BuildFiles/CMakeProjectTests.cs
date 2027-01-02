@@ -311,7 +311,7 @@ public class CMakeProjectTests : IDisposable
         Source("main.c");
 
         var project = Read(NativeCompilerKind.Gnu,
-            "if(WIN32)",
+            OperatingSystem.IsWindows() ? "if(WIN32)" : "if(UNIX)",
             "    message(FATAL_ERROR \"This lab builds on Linux only\")",
             "endif()",
             "add_executable(app main.c)");

@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+
 namespace FixFinder.Core.Analysis.Partitioning;
 
 /// <summary>What a part of a Python file needs to know of a class it holds members of but not the start of.</summary>
@@ -22,7 +24,7 @@ public sealed record PythonClassOutline(int Index, string Name, int DeclaredOn, 
 /// what older versions accept is read the same way. It keeps the names the file binds too, for a call from one part to a
 /// function of another, and which of its functions always raise.
 /// </summary>
-internal sealed class PythonMemberReader
+internal sealed partial class PythonMemberReader
 {
     private enum Open { Bracket, Text, Hole, Format }
 
@@ -224,6 +226,10 @@ internal sealed class PythonMemberReader
         if (!InsideAStatement) EndStatement();
     }
 
+    /// <summary>A call that ends the program, which comes back no more than a raise does.</summary>
+    [GeneratedRegex(@"^\s*(?:sys\.exit|os\._exit)\s*\(")]
+    private static partial Regex EndsTheProgram();
+
     /// <summary>Whether a line shows that what is open round it was never closed, by starting as only a statement can. A text of three quotes may hold any line.</summary>
     private bool ABracketWasNeverClosed(string line)
     {
@@ -259,7 +265,7 @@ internal sealed class PythonMemberReader
         (_decorated, _startsWithAnAt) = (_startsWithAnAt, line[from] == '@');
         if (_functionIndent >= 0 && indent <= _functionIndent) EndFunction();
         var word = WordAt(line, from);
-        _function?.Starts(word, indent, raises: word is "raise" && !line.Contains("NotImplementedError", StringComparison.Ordinal));
+        _function?.Starts(word, indent, raises: word is "raise" && !line.Contains("NotImplementedError", StringComparison.Ordinal) || word is "sys" or "os" && EndsTheProgram().IsMatch(line));
 
         var defines = word is "def" or "class" || word is "async" && WordAt(line, SkipSpaces(line, from + word.Length)) is "def";
         StartNames(line, from, indent, word, defines);

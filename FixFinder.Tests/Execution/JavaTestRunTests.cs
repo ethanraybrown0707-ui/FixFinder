@@ -155,7 +155,7 @@ public class JavaTestRunTests(ITestOutputHelper output) : IDisposable
         // A jar with JUnit 5's API alone - what a project that names junit-jupiter-api and not its engine has.
         var api = Write(@"api-src\org\junit\jupiter\api\Test.java", "package org.junit.jupiter.api;\n\n@java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.RUNTIME)\npublic @interface Test {\n}\n");
         var assertions = Write(@"api-src\org\junit\jupiter\api\Assertions.java", "package org.junit.jupiter.api;\n\npublic final class Assertions {\n    public static void assertEquals(int expected, int actual) {\n    }\n}\n");
-        var jarTool = Path.Combine(Path.GetDirectoryName(javac.Program)!, "jar.exe");
+        var jarTool = Path.Combine(Path.GetDirectoryName(javac.Program)!, OperatingSystem.IsWindows() ? "jar.exe" : "jar");
         Run(javac.Program, $"-d \"{Folder("api-classes")}\" \"{api}\" \"{assertions}\"");
         Directory.CreateDirectory(Folder(@"coursework\lib"));
         Run(jarTool, $"cf \"{Folder(@"coursework\lib\junit-jupiter-api-5.11.4.jar")}\" -C \"{Folder("api-classes")}\" .");
