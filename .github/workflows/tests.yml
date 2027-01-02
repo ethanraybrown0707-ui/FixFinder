@@ -26,7 +26,7 @@ on:
       jobs:
         description: Which jobs to run
         type: choice
-        options: [all, Linux and macOS]
+        options: [all, Linux and macOS, Packages]
         default: all
 
 permissions:
@@ -35,7 +35,7 @@ permissions:
 jobs:
   test:
     name: dotnet test
-    if: github.event.inputs.jobs != 'Linux and macOS'
+    if: github.event.inputs.jobs == '' || github.event.inputs.jobs == 'all'
     runs-on: windows-latest
 
     steps:
@@ -330,7 +330,7 @@ jobs:
   # source file, an unnamed _, a pattern's case - is checked against each real JDK, not only against what the runner has.
   java-versions:
     name: Java ${{ matrix.java }}
-    if: github.event.inputs.jobs != 'Linux and macOS'
+    if: github.event.inputs.jobs == '' || github.event.inputs.jobs == 'all'
     runs-on: windows-latest
 
     strategy:
@@ -380,7 +380,7 @@ jobs:
   # on a student's computer once Scala CLI had built something.
   scala:
     name: Scala
-    if: github.event.inputs.jobs != 'Linux and macOS'
+    if: github.event.inputs.jobs == '' || github.event.inputs.jobs == 'all'
     runs-on: windows-latest
 
     steps:
@@ -455,7 +455,7 @@ jobs:
   # install one. The switch's own PATH is handed to the steps after, so ocamlc and ocamlrun are found as a terminal finds them.
   ocaml:
     name: OCaml
-    if: github.event.inputs.jobs != 'Linux and macOS'
+    if: github.event.inputs.jobs == '' || github.event.inputs.jobs == 'all'
     runs-on: windows-latest
 
     steps:
@@ -504,6 +504,7 @@ jobs:
   # compilers and interpreters the runner's own image has; a test that needs one it has not says so, and is skipped.
   other-systems:
     name: ${{ matrix.system }}, ${{ matrix.part.name }}
+    if: github.event.inputs.jobs != 'Packages'
     runs-on: ${{ matrix.system }}
 
     strategy:
@@ -557,3 +558,53 @@ jobs:
         with:
           name: results ${{ matrix.system }} ${{ matrix.part.name }}
           path: TestResults
+
+  # The packages a person downloads, each made on the system and the processor it is for, and then opened there as a person would: a
+  # package that builds and does not open is of no use to anybody.
+  packages:
+    name: Package for ${{ matrix.runtime }}
+    if: github.event.inputs.jobs != 'Linux and macOS'
+    runs-on: ${{ matrix.system }}
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runtime: linux-x64, system: ubuntu-latest }
+          - { runtime: linux-arm64, system: ubuntu-24.04-arm }
+          - { runtime: osx-arm64, system: macos-latest }
+          - { runtime: osx-x64, system: macos-15-intel }
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Make the package
+        run: bash publish-unix.sh ${{ matrix.runtime }}
+
+      - name: Install the .deb and open Axiom from it
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xdotool imagemagick > /dev/null
+          sudo apt-get install -y -qq ./publish-${{ matrix.runtime }}/Axiom-${{ matrix.runtime }}.deb > /dev/null
+          xvfb-run -a -s "-screen 0 1440x900x24" bash .github/scripts/open-packaged-axiom.sh /opt/axiom/Axiom ${{ matrix.runtime }}
+
+      - name: Unpack the .zip and open Axiom from it
+        if: runner.os == 'macOS'
+        run: |
+          ditto -x -k publish-${{ matrix.runtime }}/Axiom-${{ matrix.runtime }}.zip unpacked
+          bash .github/scripts/open-packaged-axiom.sh unpacked/Axiom.app/Contents/MacOS/Axiom ${{ matrix.runtime }}
+
+      - name: Keep the package and the picture
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: Axiom ${{ matrix.runtime }}
+          path: |
+            publish-*/Axiom-*
+            packaged/

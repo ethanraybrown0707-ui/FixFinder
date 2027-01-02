@@ -1,6 +1,9 @@
 # Default: let git normalise text, which keeps diffs sane across machines.
 * text=auto
 
+# Run by bash on Linux and macOS, which takes a carriage return for a part of the word before it.
+*.sh      text eol=lf
+
 # These must survive byte for byte, so git is told not to touch them.
 #
 # A unified diff's line endings are load-bearing, and so is the trailing space on a context line
