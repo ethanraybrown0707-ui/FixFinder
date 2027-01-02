@@ -58,7 +58,7 @@ public class QuickCheckWithoutANodeThatRunsTypeScriptTests(ITestOutputHelper out
         $"Building and running it: {whatStopsIt} So it was not built or run: it was read as it was saved, and a mistake only building or running it shows was not looked for.";
 
     /// <summary>The stand-in for a Node.js that does not strip types, in a folder of its own.</summary>
-    private string OldNode => Path.Combine(_temp.Path, "node-22.12", "node.cmd");
+    private string OldNode => Path.Combine(_temp.Path, "node-22.12", PretendProgram.Named("node"));
 
     /// <summary>What stops the file given being run: the first paragraph of the problem a check that runs it is refused with.</summary>
     private string OldNodeDoesNotRun(string name) =>
@@ -83,9 +83,7 @@ public class QuickCheckWithoutANodeThatRunsTypeScriptTests(ITestOutputHelper out
     /// </summary>
     private IDisposable WithAnOldNode()
     {
-        Directory.CreateDirectory(Path.GetDirectoryName(OldNode)!);
-        File.WriteAllText(OldNode, NodeThatCannotStripTypes.ReplaceLineEndings("\r\n"));
-        var node = OldNode;
+        var node = PretendProgram.Write(Path.GetDirectoryName(OldNode)!, "node", NodeThatCannotStripTypes);
 
         return new AllUndone(
             TargetFactory.LookingOnPath(Path.GetDirectoryName(node)!),

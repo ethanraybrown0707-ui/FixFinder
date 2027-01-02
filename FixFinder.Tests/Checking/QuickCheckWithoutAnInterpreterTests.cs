@@ -35,7 +35,7 @@ public class QuickCheckWithoutAnInterpreterTests(ITestOutputHelper output) : IDi
     /// <summary>What stops main.rb being run: the first paragraph of the problem a check that runs it is refused with.</summary>
     private const string NoRubyFound = "main.rb needs ruby to run it, and that is not installed - or at least not on this account's PATH.";
 
-    private const string InstallAdvice = "\n\nInstall it, or pick a program that runs on its own such as an .exe.";
+    private static readonly string InstallAdvice = $"\n\nInstall it, or pick a program that runs on its own{(OperatingSystem.IsWindows() ? " such as an .exe" : "")}.";
 
     private const string NotRunSummary = "Not compiled or run - it could not be run here, so it was read as it was saved";
 
@@ -163,7 +163,7 @@ public class QuickCheckWithoutAnInterpreterTests(ITestOutputHelper output) : IDi
         using var noPython = WithNoPython();
         var plan = TargetFactory.FromFile(file);
 
-        var noPythonFound = "pyramid.py needs python or py or python3 to run it, and that is not installed - or at least not on this account's PATH.";
+        var noPythonFound = $"pyramid.py needs {(OperatingSystem.IsWindows() ? "python or py or python3" : "python3 or python")} to run it, and that is not installed - or at least not on this account's PATH.";
         Assert.False(plan.Ok);
         Assert.Equal(noPythonFound + InstallAdvice, plan.Problem);
 

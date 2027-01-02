@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <Using Include="Xunit" />
+    <Using Include="FixFinder.Tests.SystemPath" Alias="Path" />
   </ItemGroup>
 
   <ItemGroup>

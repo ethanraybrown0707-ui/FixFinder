@@ -125,6 +125,7 @@ public class RubyLiveTests(ITestOutputHelper output) : IDisposable
     [InlineData("mark = 70\nif mark > 50\n  puts \"pass\"\nend\nend\nputs \"done\"\n", "ruby-extra-end", 5, "pass\ndone")]
     [InlineData("mark = 70\nif mark > 80\n  puts \"high\"\nelse if mark > 50\n  puts \"pass\"\nend\n", "ruby-else-if", 6, "pass")]
     [InlineData("[70, 80].each |mark|\n  puts mark\nend\n", "ruby-missing-do", 2, "70\n80")]
+    [InlineData("total = 0\n[70, 80].each |mark|\n  total += mark\nend\nputs total\n", "ruby-missing-do", 4, "150")]
     [InlineData("def total(marks):\n  marks.sum\nend\nputs total([1])\n", "ruby-python-colon", 1, "1")]
     [InlineData("name = \"Ada\nputs name\n", "ruby-unterminated-string", 2, "Ada")]
     [InlineData("puts(1 + 2\nputs 3\n", "ruby-unclosed-bracket", 2, "3\n3")]

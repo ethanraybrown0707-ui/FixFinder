@@ -13,7 +13,7 @@ namespace FixFinder.Core.Execution;
 /// </summary>
 public static partial class KotlinInlined
 {
-    [GeneratedRegex(@"-cp ""(?<first>[^"";]+)")]
+    [GeneratedRegex(@"-cp ""(?<all>[^""]+)")]
     private static partial Regex ClassPath();
 
     [GeneratedRegex(@"^""?@(?<file>[^""]+)""?$")]
@@ -103,7 +103,7 @@ public static partial class KotlinInlined
             return null;
         }
 
-        return ClassPath().Match(arguments) is { Success: true } path ? path.Groups["first"].Value : null;
+        return ClassPath().Match(arguments) is { Success: true } path ? path.Groups["all"].Value.Split(Path.PathSeparator)[0] : null;
     }
 
     /// <summary>The map a class holds, read from where it starts in the class's file to its end mark; none, when Kotlin gave the class none.</summary>

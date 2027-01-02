@@ -181,6 +181,13 @@ public static class PatchTransaction
         try
         {
             File.WriteAllBytes(next, bytes);
+            if (!OperatingSystem.IsWindows() && File.Exists(file))
+            {
+                // Linux and macOS would put a new file over one nobody may write to, and would forget that a script can be run.
+                if (File.GetAttributes(file).HasFlag(FileAttributes.ReadOnly)) throw new UnauthorizedAccessException($"Access to the path '{file}' is denied: it is read-only.");
+                File.SetUnixFileMode(next, File.GetUnixFileMode(file));
+            }
+
             File.Move(next, file, overwrite: true);
         }
         finally

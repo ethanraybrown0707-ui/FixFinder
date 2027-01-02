@@ -42,9 +42,9 @@ public class CoverageTests(ITestOutputHelper output) : IDisposable
     public void TheLogicChecksAreCountedByWhatTheyFound()
     {
         Assert.Equal("The 104 logic checks for Python read grades.py: 2 found something and 102 found nothing.",
-                     Coverage.LogicChecksSaid("Python", 104, [@"C:\uni\grades.py"], foundSomething: 2, gaveUp: 0));
+                     Coverage.LogicChecksSaid("Python", 104, [Path.Here(@"C:\uni\grades.py")], foundSomething: 2, gaveUp: 0));
         Assert.Equal("The 104 logic checks for Python read grades.py and stats.py: 104 found nothing.",
-                     Coverage.LogicChecksSaid("Python", 104, [@"C:\uni\grades.py", @"C:\uni\stats.py"], foundSomething: 0, gaveUp: 0));
+                     Coverage.LogicChecksSaid("Python", 104, [Path.Here(@"C:\uni\grades.py"), Path.Here(@"C:\uni\stats.py")], foundSomething: 0, gaveUp: 0));
         Assert.Equal("The 98 logic checks for Java read 5 files: 1 found something, 96 found nothing and 1 gave up reading the code.",
                      Coverage.LogicChecksSaid("Java", 98, ["A.java", "B.java", "C.java", "D.java", "E.java"], foundSomething: 1, gaveUp: 1));
     }

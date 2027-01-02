@@ -51,7 +51,7 @@ public class DoctestReportTests
         var failures = DoctestReport.FailuresIn(RaisedAndWrong);
 
         Assert.Equal(2, failures.Count);
-        Assert.Equal((@"C:\work\doubler.py", 13, "average", "average([])", "ZeroDivisionError: division by zero"),
+        Assert.Equal((Path.Here(@"C:\work\doubler.py"), 13, "average", "average([])", "ZeroDivisionError: division by zero"),
             (failures[0].File, failures[0].Line, failures[0].Name, failures[0].Example, failures[0].Exception));
         Assert.Equal((5, "double", "double(5)", "10", "15", (string?)null),
             (failures[1].Line, failures[1].Name, failures[1].Example, failures[1].Expected, failures[1].Got, failures[1].Exception));

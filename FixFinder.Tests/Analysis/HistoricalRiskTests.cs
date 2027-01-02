@@ -25,7 +25,7 @@ public class HistoricalRiskTests : IDisposable
         GC.SuppressFinalize(this);
     }
 
-    private const string Grades = @"C:\work\grades.py";
+    private static readonly string Grades = Path.Here(@"C:\work\grades.py");
 
     private static readonly DateTimeOffset Monday = new(2026, 11, 23, 9, 0, 0, TimeSpan.Zero);
 
@@ -41,13 +41,13 @@ public class HistoricalRiskTests : IDisposable
             "@@commit 2026-11-19\tGrace\tAdd a report", "grades.py", "report.py", "",
             "@@commit 2026-11-18\tAda\tFixed bugs in report", "report.py", "",
             "@@commit 2026-11-17\tLin\tPrefix the names", "grades.py", "",
-        ], new Dictionary<string, string> { ["grades.py"] = Grades, ["report.py"] = @"C:\work\report.py" });
+        ], new Dictionary<string, string> { ["grades.py"] = Grades, ["report.py"] = Path.Here(@"C:\work\report.py") });
 
         Assert.Equal(4, history.CommitsRead);
         Assert.Equal(3, history.AuthorsRead);
         var grades = history.Files.Single(file => file.File == Grades);
         Assert.Equal((3, 1, 3), (grades.Times, grades.Fixes, grades.Authors));
-        var report = history.Files.Single(file => file.File == @"C:\work\report.py");
+        var report = history.Files.Single(file => file.File == Path.Here(@"C:\work\report.py"));
         Assert.Equal((2, 1, 2), (report.Times, report.Fixes, report.Authors));
     }
 

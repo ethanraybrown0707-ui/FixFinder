@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using FixFinder.Core;
 using FixFinder.Core.Analysis.Dynamic;
 using FixFinder.Core.Checking;
@@ -13,7 +14,7 @@ namespace FixFinder.Tests;
 /// is written in: the copy is built and run, once as the program is and once for each function. Each row is what the runs
 /// gave on this computer when these were written; a computer without the language passes it over.
 /// </summary>
-public class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
+public partial class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
 {
     private readonly TempFolder _temp = new();
 
@@ -242,7 +243,11 @@ public class WhatIfMissingLiveTests(ITestOutputHelper output) : IDisposable
     /// on CI, says "Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value".
     /// </summary>
     private static string InTheseWords(string said) =>
-        said.Replace("Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value", "Nullable object must have a value");
+        StoppedByTheSystem().Replace(said, "access violation (0xC0000005) reading address 0x$1 (a null pointer)").Replace("Cannot read the Value property of a Nullable object that has no value. Check HasValue before reading Value", "Nullable object must have a value");
+
+    /// <summary>A null pointer as AddressSanitizer says it, on Linux and macOS: SEGV on unknown address 0x000000000008 (a null pointer).</summary>
+    [GeneratedRegex(@"SEGV on unknown address 0x0*([0-9a-f]+) \(a null pointer\)")]
+    private static partial Regex StoppedByTheSystem();
 
     /// <summary>The program written to a file, or null when this computer cannot run it.</summary>
     private string? Written(string fileName, string code)

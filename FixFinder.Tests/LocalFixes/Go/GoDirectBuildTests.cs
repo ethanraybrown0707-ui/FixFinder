@@ -146,7 +146,7 @@ public class GoDirectBuildTests : IDisposable
         { "many", "too many errors", "package main\n\nimport (\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc main() {\n\tfmt.Println(strings.ToUpper(\"a\"))\n" + string.Concat(Enumerable.Range(0, 15).Select(i => $"\tv{i} := u{i}\n")) + "}\n" },
     };
 
-    [Theory]
+    [TheoryOnWindows("a Go change is built there by Go's compiler itself, and by go build elsewhere")]
     [MemberData(nameof(Programs))]
     public async Task BuildingDirectlySaysWhatGoBuildSays(string name, string expected, string program)
     {

@@ -558,8 +558,11 @@ public sealed partial class PythonDatetimeClass : ILocalFixRule
 {
     public string Id => "python-datetime-class";
 
-    [GeneratedRegex(@"^module 'datetime' has no attribute '(?<name>now|today|utcnow|fromtimestamp|fromisoformat|strptime|combine)'$")]
+    [GeneratedRegex(@"^module 'datetime' has no attribute '(?<name>now|today|utcnow|fromtimestamp|fromisoformat|strptime|combine)'(?:\. Did you mean .+)?$")]
     private static partial Regex Message();
+
+    /// <summary>Whether it is one of the class's methods asked of the module.</summary>
+    public static bool Knows(string? message) => Message().IsMatch(message ?? "");
 
     public LocalFix? Propose(LocalFixContext context)
     {
@@ -588,7 +591,11 @@ public sealed partial class PythonForeignMethod : ILocalFixRule
 {
     public string Id => "python-foreign-method";
 
-    [GeneratedRegex(@"^'(?<type>str|list|dict|tuple|set)' object has no attribute '(?<name>\w+)'$")]
+    /// <summary>
+    /// Python may end it with a suggestion of its own, picked for its spelling: isupper for toUpper, or from 3.15 '.remove' for removeAt.
+    /// What the name does in the language it comes from is the better guide.
+    /// </summary>
+    [GeneratedRegex(@"^'(?<type>str|list|dict|tuple|set)' object has no attribute '(?<name>\w+)'(?:\. .+)?$")]
     private static partial Regex Message();
 
     private static readonly Dictionary<(string Type, string Name), string> Renames = new()
@@ -603,6 +610,10 @@ public sealed partial class PythonForeignMethod : ILocalFixRule
         [("dict", "iteritems")] = "items", [("dict", "itervalues")] = "values", [("dict", "iterkeys")] = "keys",
         [("dict", "getOrDefault")] = "get", [("dict", "keySet")] = "keys", [("dict", "entrySet")] = "items",
     };
+
+    /// <summary>Whether it is another language's name for what this rule knows Python's name for.</summary>
+    public static bool Knows(string? message) =>
+        Message().Match(message ?? "") is { Success: true } said && Renames.ContainsKey((said.Groups["type"].Value, said.Groups["name"].Value));
 
     private static readonly HashSet<string> Lengths = ["length", "size", "len", "count"];
     private static readonly HashSet<string> Membership = ["contains", "includes", "has_key", "containsKey", "has"];

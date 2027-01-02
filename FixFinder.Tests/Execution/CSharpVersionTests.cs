@@ -212,7 +212,7 @@ public class CSharpVersionTests : IDisposable
         Write(@"newTarget\App.csproj", Project("net10.0"));
         var program = Write(@"newTarget\Program.cs", "System.Console.WriteLine(1);\n");
 
-        var note = CSharpVersionErrors.NoteFor([], [Said(@"C:\Program Files\dotnet\sdk\8.0.424\Sdks\Microsoft.NET.Sdk\targets\Microsoft.NET.TargetFrameworkInference.targets(166,5): " +
+        var note = CSharpVersionErrors.NoteFor([], [Said(Path.Here(@"C:\Program Files\dotnet\sdk\8.0.424\Sdks\Microsoft.NET.Sdk\targets\Microsoft.NET.TargetFrameworkInference.targets(166,5): ") +
                                                         "error NETSDK1045: The current .NET SDK does not support targeting .NET 10.0.  Either target .NET 8.0 or lower, " +
                                                         "or use a version of the .NET SDK that supports .NET 10.0.")], program);
 

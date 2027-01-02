@@ -131,8 +131,8 @@ public class DynamicAnalysisTests : IDisposable
         var division = Assert.Single(findings);
         Assert.Equal(Confidence.Certain, division.Confidence);
         Assert.Equal("Running `share(people=[])` - `total` given 0, as no call in the file passes it a value written out - stopped with " +
-                     "ZeroDivisionError: integer division or modulo by zero on line 3, where `total` was 0 and `count` was 0. Lines it ran: 1-3.",
-            division.Confirmation);
+                     "ZeroDivisionError: division by zero on line 3, where `total` was 0 and `count` was 0. Lines it ran: 1-3.",
+            division.Confirmation?.Replace("integer division or modulo by zero", "division by zero", StringComparison.Ordinal));
     }
 
     [Fact]

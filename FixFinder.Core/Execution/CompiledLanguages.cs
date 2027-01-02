@@ -170,6 +170,13 @@ public static partial class CompiledLanguages
             $"Building it again with {gnu.Name} and a crash report of Axiom's, which says what stopped it - an exception, or abort() - and where, then running it again.");
     }
 
+    /// <summary>
+    /// The build of a program that says what stops it and where: with Axiom's crash report on Windows, and elsewhere with the
+    /// compiler's AddressSanitizer, which has its own.
+    /// </summary>
+    public static BuildAndRun? PrepareSayingWhatStoppedIt(string source, TargetSpec normalRun) =>
+        OperatingSystem.IsWindows() ? PrepareCrashReported(source, normalRun) : PrepareSanitized(source, normalRun);
+
     /// <summary>The gcc or g++ that would build a C or C++ program's crash report on Windows - null for any other program.</summary>
     public static Toolchain? CrashReportBuilder(string source)
     {

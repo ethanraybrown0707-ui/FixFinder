@@ -67,8 +67,11 @@ public class SiteCheckTests : IDisposable
         var findings = SiteChecks.Check([page]);
 
         Assert.Empty(Said(findings, SiteChecks.MissingFile));
-        Assert.Equal(["index.html:1 `css/Style.css` is named css/style.css on disk - Windows does not mind the different capitals, but a web server " +
-                      "that tells capitals apart, as Linux ones do, finds no such file"], Said(findings, SiteChecks.CapitalsDiffer));
+        // Windows finds it whatever its capitals, and so does macOS as it is installed; Linux does not.
+        var said = File.Exists(Path.Combine(Path.GetDirectoryName(page)!, "css", "Style.css"))
+            ? $"{(OperatingSystem.IsWindows() ? "Windows" : "this computer")} does not mind the different capitals, but a web server that tells capitals apart, as Linux ones do, finds no such file"
+            : "this computer tells capitals apart, as a web server on Linux does, and finds no such file, so the browser loads nothing for it";
+        Assert.Equal([$"index.html:1 `css/Style.css` is named css/style.css on disk - {said}"], Said(findings, SiteChecks.CapitalsDiffer));
     }
 
     [Fact]

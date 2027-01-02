@@ -47,7 +47,7 @@ public class CSharpDirectCompileTests : IDisposable
         return (probe, obj);
     }
 
-    [Fact]
+    [FactOnWindows("C# changes are checked by csc.exe itself there, and by dotnet build elsewhere")]
     public void CapturedArgumentsAreReadIntoWhatChangesAndWhatDoesNot()
     {
         var (probe, obj) = Probe();
@@ -88,7 +88,7 @@ public class CSharpDirectCompileTests : IDisposable
         Assert.DoesNotContain(Path.GetDirectoryName(probe)!, settings);
     }
 
-    [Fact]
+    [FactOnWindows("C# changes are checked by csc.exe itself there, and by dotnet build elsewhere")]
     public void AnArgumentPointingIntoTheCaptureThatIsNotUnderstoodRefusesTheTemplate()
     {
         var (probe, obj) = Probe();
@@ -119,13 +119,13 @@ public class CSharpDirectCompileTests : IDisposable
         IReadOnlyList<CapturedLine> lines =
         [
             new CapturedLine(0, StreamKind.StdOut, "error SYSLIB1062: LibraryImportAttribute requires unsafe code.", TimeSpan.Zero),
-            new CapturedLine(1, StreamKind.StdOut, "C:\\x\\Program.cs(3,1): error CS1002: ; expected", TimeSpan.Zero),
+            new CapturedLine(1, StreamKind.StdOut, Path.Here("C:\\x\\Program.cs(3,1): error CS1002: ; expected"), TimeSpan.Zero),
         ];
 
         var printed = CSharpDirectCompile.AsBuildPrintsIt(lines);
 
         Assert.Equal("CSC : error SYSLIB1062: LibraryImportAttribute requires unsafe code.", printed[0].Text);
-        Assert.Equal("C:\\x\\Program.cs(3,1): error CS1002: ; expected", printed[1].Text);
+        Assert.Equal(Path.Here("C:\\x\\Program.cs(3,1): error CS1002: ; expected"), printed[1].Text);
     }
 
     [Fact]

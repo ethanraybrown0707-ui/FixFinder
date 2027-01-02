@@ -188,7 +188,7 @@ public class TargetFactoryTests : IDisposable
 
     [Fact]
     public void AnInterpreterOnPathIsFound() =>
-        Assert.NotNull(TargetFactory.FindOnPath("cmd"));
+        Assert.NotNull(TargetFactory.FindOnPath(OperatingSystem.IsWindows() ? "cmd" : "sh"));
 
     [Fact]
     public void SomethingThatIsNotOnPathIsNotInvented() =>

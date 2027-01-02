@@ -17,6 +17,9 @@ finding, and it offers that only for a small fix it is certain of - one that mad
 said it should - keeping the file as it was first. The only other thing it writes into a project is what restoring the
 project's libraries writes, when you turn that on.
 
+Axiom is for Windows, Linux and macOS, with one window and one engine for all three: *On Linux and macOS* says what is
+different there.
+
 ## Using it
 
 1. **Choose a program.** In **Analyse**, drop the file on the window, or press **Open file** and pick it, and it is
@@ -4972,7 +4975,7 @@ offered as the fix.
 
 Without a key, Stack Overflow allows 300 requests a day and GitHub 10 searches a minute. A GitHub token with **no
 permissions selected** raises those limits; Axiom only reads public data, so do not give it more. Tokens are stored
-encrypted with Windows DPAPI under your account, and responses are cached as plain JSON under
+encrypted with Windows DPAPI under your account - on Linux and macOS none is kept - and responses are cached as plain JSON under
 `%LOCALAPPDATA%\Axiom\cache` for 24 hours: each successful text response, and a server's word that a page does not
 exist - 404 Not Found or 410 Gone, which HTTP lets be kept without being told to - so a documentation page Axiom looks
 up by its address and does not find is not asked for again at every check. A refusal, a rate limit or a server's error
@@ -5091,6 +5094,38 @@ On a machine with Windows Smart App Control, a newly built exe or DLL can be ref
 even when it is signed. `run-fixfinder.cmd` starts the DLL through `dotnet.exe`, which Windows already trusts, and is the
 dependable way in. Each project signs its Debug build - its DLL, and the launcher exe beside it - with `sign-for-wdac.ps1`
 when a code-signing certificate is present, and does nothing when there is not one, as on CI.
+
+On Linux or macOS, `./publish-unix.sh` makes the packages for the computer it runs on, or for the other processor of the
+same system when it is named - `linux-x64`, `linux-arm64`, `osx-x64` or `osx-arm64` - with .NET included, in
+`publish-<runtime>`.
+
+### On Linux and macOS
+
+| Package | For | Size | To open it |
+|---|---|---:|---|
+| `Axiom-linux-x64.deb`, `Axiom-linux-arm64.deb` | Debian, Ubuntu and what is made from them | 49 MB, 47 MB | `sudo apt install ./Axiom-linux-x64.deb`, then Axiom in the applications' menu |
+| `Axiom-linux-x64.tar.gz`, `Axiom-linux-arm64.tar.gz` | any other Linux with a desktop and the GNU C library | 60 MB, 58 MB | unpack it anywhere and run `Axiom` inside it |
+| `Axiom-osx-arm64.zip`, `Axiom-osx-x64.zip` | macOS, on Apple silicon and on Intel | 61 MB, 65 MB | unpack it and move `Axiom.app` to Applications |
+
+macOS asks about `Axiom.app` the first time, as it is signed only by the computer that made it and not by an Apple
+developer's account: open it once, then choose **Open Anyway** in System Settings, under Privacy & Security.
+
+The `Packages` job of `tests.yml` makes each of the four on a computer of the system and processor it is for and opens what it
+made there, three times. On 2027-01-02 (run 53312509488) every one opened, holding 212 to 227 MB on Linux and 105 to 189 MB on
+macOS, as each system counts it.
+
+The checks are the same, found and run with each system's own programs: gcc or clang, `python3`, the JDKs in
+`/usr/lib/jvm` or `/Library/Java`, and what pyenv, uv, nvm and SDKMAN keep. What is different:
+
+- A **PowerShell** script is not run, only read by a check of the code alone. Axiom reads the errors of Windows PowerShell 5.1, which only Windows has;
+  PowerShell 7 words them differently.
+- A **C or C++** program that crashes is built again with AddressSanitizer to say where, in place of Axiom's own crash report,
+  which asks Windows.
+- An **SQL** script runs in the SQLite the system has, so what it can use depends on that SQLite's version.
+- Searching online is done without a key: Axiom keeps one only where Windows can encrypt it.
+- Changes to **C#** and **Go** programs are checked with `dotnet build` and `go build`, which takes longer than the way
+  straight to the compiler used on Windows.
+- When Axiom is closed in the middle of a run, a program it started is not always ended with it, as a Windows job does.
 
 The logo is the picture in `FixFinder.App\Assets\logo-given.png`. `FixFinder.App\Assets\make-icon.py` sets it on a black
 rounded tile at every icon size, shrinking it from that picture at each size's own scale - larger at the small sizes, so

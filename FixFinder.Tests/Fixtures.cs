@@ -27,19 +27,19 @@ internal static class Fixtures
         var full = Path.Combine(Root, "Captured", language, caseName, "output.txt");
         if (!File.Exists(full)) throw new FileNotFoundException($"Fixture not found: {full}", full);
 
-        return ToLines(File.ReadAllText(full).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')
+        return ToLines(SystemPath.PrintedHere(File.ReadAllText(full)).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n')
             .Select(line => (line.StartsWith("out| ", StringComparison.Ordinal) ? StreamKind.StdOut : StreamKind.StdErr, line[5..])));
     }
 
     public static IReadOnlyList<CapturedLine> FromText(string text) =>
-        ToLines(text.ReplaceLineEndings("\n").Split('\n').Select(line => (StreamKind.StdErr, line)));
+        ToLines(SystemPath.PrintedHere(text).ReplaceLineEndings("\n").Split('\n').Select(line => (StreamKind.StdErr, line)));
 
     private static string[] ReadLines(string relativePath)
     {
         var full = Path.Combine(Root, "StackTraces", relativePath.Replace('/', Path.DirectorySeparatorChar));
         if (!File.Exists(full)) throw new FileNotFoundException($"Fixture not found: {full}", full);
 
-        return File.ReadAllText(full).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
+        return SystemPath.PrintedHere(File.ReadAllText(full)).ReplaceLineEndings("\n").TrimEnd('\n').Split('\n');
     }
 
     private static CapturedLine[] ToLines(IEnumerable<(StreamKind Stream, string Text)> source) =>

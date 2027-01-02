@@ -31,7 +31,7 @@ public class GoVersionTests : IDisposable
     private string FakeGo(string relative, string version)
     {
         Write(Path.Combine(relative, "VERSION"), $"go{version}\ntime 2026-08-18T21:24:23Z\n");
-        return Write(Path.Combine(relative, "bin", "go.exe"), "");
+        return Write(Path.Combine(relative, "bin", SystemPrograms.Named("go")), "");
     }
 
     /// <summary>A computer with the given Go on PATH and the Gos made in its folders - looked in until disposed.</summary>

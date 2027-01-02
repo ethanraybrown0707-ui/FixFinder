@@ -39,7 +39,7 @@ public class SqlRunTests : IDisposable
         var run = SqlSamples.Run(Path.Combine(folder, "run.sql"));
         var printed = string.Concat(run.Lines.Select(line => (line.IsError ? "! " : "  ") + line.Text).Select(line => line.TrimEnd() + "\n"));
 
-        Assert.Equal(File.ReadAllText(Path.Combine(folder, "printed.txt")).ReplaceLineEndings("\n"), printed);
+        Assert.Equal(File.ReadAllText(Path.Combine(folder, "printed.txt")).ReplaceLineEndings("\n").Replace("that is a part of Windows", SqliteLibrary.Whose, StringComparison.Ordinal), printed);
         Assert.Equal(run.Lines.Any(line => line.IsError && line.Text.Contains(" error near line ", StringComparison.Ordinal)) ? RunOutcome.ExitedNonZero : RunOutcome.ExitedClean, run.Outcome);
     }
 
@@ -275,7 +275,7 @@ public class SqlRunTests : IDisposable
     [InlineData("no such function: iif", "SELECT iif(a, 2, 3) FROM t", "iif")]
     public void WhatAnOlderSqliteCannotReadYetIsNoMistake(string said, string statement, string needed)
     {
-        Assert.StartsWith($"{needed}, which later versions of SQLite have, and the one that is a part of this Windows, 3.28.0, has not", SqliteExtras.NotHere(said, statement, "3.28.0"), StringComparison.Ordinal);
+        Assert.StartsWith($"{needed}, which later versions of SQLite have, and the one {(OperatingSystem.IsWindows() ? "that is a part of this Windows" : SqliteLibrary.Whose)}, 3.28.0, has not", SqliteExtras.NotHere(said, statement, "3.28.0"), StringComparison.Ordinal);
         if (!said.StartsWith("no such", StringComparison.Ordinal)) Assert.Null(SqliteExtras.NotHere(said, statement, "3.53.4"));
         Assert.Null(SqliteExtras.NotHere(said.Replace("near \"", "near \"x", StringComparison.Ordinal).Replace("RIGHT", "LEFT", StringComparison.Ordinal).Replace("iif", "iiff", StringComparison.Ordinal), statement, "3.28.0"));
     }

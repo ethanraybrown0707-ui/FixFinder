@@ -119,7 +119,7 @@ public class JavaVersionErrorsTests : IDisposable
                 "    class file has wrong version 69.0, should be 65.0",
                 "    Please remove or make sure it appears in the correct subdirectory of the classpath.")], main);
 
-        Assert.StartsWith("C:\\libs\\fancy-2.0.jar(/fancy/Widget.class) was built for Java 25 - its class file's version is 69 - and Java 21.0.5 (on PATH) " +
+        Assert.StartsWith(Path.Here("C:\\libs\\fancy-2.0.jar(/fancy/Widget.class) was built for Java 25 - its class file's version is 69 - and Java 21.0.5 (on PATH) ") +
                           "reads class files only up to Java 21's.", note, StringComparison.Ordinal);
         Assert.Contains("winget install Microsoft.OpenJDK.25", note, StringComparison.Ordinal);
     }

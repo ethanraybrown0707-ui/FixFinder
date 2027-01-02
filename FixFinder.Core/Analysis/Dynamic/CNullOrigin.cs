@@ -55,7 +55,7 @@ public static partial class CNullOrigin
     /// memory, as AddressSanitizer's zero-page hint or Axiom's crash report says.
     /// </summary>
     public static bool ReadsThroughNull(ParsedError error) =>
-        error.LanguageId == "gcc" && error.ExceptionType == "access-violation" && error.Message?.EndsWith(NullPointerWords, StringComparison.Ordinal) == true;
+        error.LanguageId == "gcc" && error.ExceptionType is "access-violation" or "SEGV" && error.Message?.EndsWith(NullPointerWords, StringComparison.Ordinal) == true;
 
     /// <summary>
     /// Runs a copy of the program with the places the NULL could have come from marked, and says where it came from - or null
@@ -153,7 +153,7 @@ public static partial class CNullOrigin
         [GeneratedRegex(@"^(?<type>.*?[\s*])(?<name>[A-Za-z_]\w*)\s*(?<array>(?:\[[^\]]*\]\s*)*)$")]
         private static partial Regex Parameter();
 
-        public override string ErrorName => "access violation";
+        public override string ErrorName => OperatingSystem.IsWindows() ? "access violation" : "segmentation fault";
 
         public override Regex SetsAnyName => SetsAny();
 

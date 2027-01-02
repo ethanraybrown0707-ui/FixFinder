@@ -189,6 +189,7 @@ public class PythonBasicsTests : IDisposable
         { "length", "text = \"hello\"\nprint(text.length)\n", "local:python-foreign-method", "print(len(text))", null },
         { "push", "items = [1, 2]\nitems.push(3)\nprint(items)\n", "local:python-foreign-method", "items.append(3)", null },
         { "toUpperCase", "text = \"hi\"\nprint(text.toUpperCase())\n", "local:python-foreign-method", "print(text.upper())", null },
+        { "toUpper", "text = \"hi\"\nprint(text.toUpper())\n", "local:python-foreign-method", "print(text.upper())", null },
         { "for in integer", "for i in 10:\n    print(i)\n", "local:python-range-for-int", "for i in range(10):", null },
         { "for in len", "items = [\"a\", \"b\"]\nfor i in len(items):\n    print(items[i])\n", "local:python-range-for-int", "for i in range(len(items)):", null },
         { "float index", "items = [1, 2, 3, 4]\nprint(items[len(items) / 2])\n", "local:python-float-division", "print(items[len(items) // 2])", null },

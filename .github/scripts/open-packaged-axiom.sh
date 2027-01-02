@@ -11,8 +11,14 @@ here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p packaged
 export AXIOM_DATA_FOLDER="$(mktemp -d)"
 
+# Built once: started from its source each time, it would add its own second to the time the window took.
+if [[ "$(uname -s)" == Darwin ]]; then
+  has_a_window="$(mktemp -d)/window-of"
+  swiftc "$here/window-of.swift" -o "$has_a_window"
+fi
+
 window_is_up() {
-  if [[ "$(uname -s)" == Darwin ]]; then swift "$here/window-of.swift" "$1" > /dev/null 2>&1; else xdotool search --onlyvisible --pid "$1" > /dev/null 2>&1; fi
+  if [[ "$(uname -s)" == Darwin ]]; then "$has_a_window" "$1" > /dev/null 2>&1; else xdotool search --onlyvisible --pid "$1" > /dev/null 2>&1; fi
 }
 
 for try in 1 2 3; do

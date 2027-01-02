@@ -85,7 +85,7 @@ public class PythonAdvancedTests : IDisposable
     [Fact]
     public void TheStorePythonsStandardLibraryIsNotTheUsersCode()
     {
-        Assert.True(FrameClassifier.IsVendored(@"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\asyncio\runners.py"));
+        Assert.True(FrameClassifier.IsVendored(Path.Here(@"C:\Program Files\WindowsApps\PythonSoftwareFoundation.Python.3.13_3.13.3824.0_x64__qbz5n2kfra8p0\Lib\asyncio\runners.py")));
     }
 
     [Fact]
@@ -117,7 +117,7 @@ public class PythonAdvancedTests : IDisposable
             Message = "a coroutine was expected, got <function main at 0x000001>",
             Frames =
             [
-                new ErrorFrame { Order = 0, File = @"C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\runners.py", Line = 89, RawLine = "" },
+                new ErrorFrame { Order = 0, File = Path.Here(@"C:\hostedtoolcache\windows\Python\3.12.10\x64\Lib\asyncio\runners.py"), Line = 89, RawLine = "" },
                 new ErrorFrame { Order = 1, File = app, Line = 6, RawLine = "" },
             ],
         };

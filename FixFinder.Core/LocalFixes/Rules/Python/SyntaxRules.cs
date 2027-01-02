@@ -504,13 +504,42 @@ public sealed partial class PythonExceptComma : ILocalFixRule
     [GeneratedRegex(@"^(?<head>\s*except\s+)(?<type>[\w.]+)\s*,\s*(?<name>[A-Za-z_]\w*)\s*:(?<rest>.*)$")]
     private static partial Regex ExceptComma();
 
+    [GeneratedRegex(@"^(?<head>\s*except\s+)(?<types>[\w.]+(?:\s*,\s*[\w.]+)+)(?<tail>\s+as\s+[A-Za-z_]\w*\s*:.*)$")]
+    private static partial Regex TypesThenAs();
+
+    [GeneratedRegex(@"^name '(?<name>[A-Za-z_]\w*)' is not defined")]
+    private static partial Regex NotDefined();
+
+    private static bool IsRefused(LocalFixContext context) =>
+        PythonCode.Raised(context, "SyntaxError") && context.Error.Message == "multiple exception types must be parenthesized";
+
+    /// <summary>
+    /// The name that is not there. From Python 3.14 <c>except ValueError, e:</c> is two types to catch, so it is read, and e is looked up
+    /// as the second of them when something is raised.
+    /// </summary>
+    private static string? NameNotDefined(LocalFixContext context) =>
+        PythonCode.Raised(context, "NameError") && NotDefined().Match(context.Error.Message ?? "") is { Success: true } missing ? missing.Groups["name"].Value : null;
+
+    /// <summary><c>except ValueError, TypeError as e:</c> - which needs its types in brackets in every Python.</summary>
+    private LocalFix? BracketsBeforeAs(LocalFixContext context)
+    {
+        if (PythonCode.Locate(context) is not { } at || TypesThenAs().Match(at.Line) is not { Success: true } match) return null;
+
+        return LocalFix.ReplaceLine(
+            Id, "Put the exception types in brackets",
+            "Catching more than one exception type and naming what was caught needs the types in brackets, as a tuple.",
+            at.Source.Path, at.Number, $"{match.Groups["head"].Value}({match.Groups["types"].Value}){match.Groups["tail"].Value}");
+    }
+
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (!PythonCode.Raised(context, "SyntaxError") || context.Error.Message != "multiple exception types must be parenthesized") return null;
+        if (PythonCode.Raised(context, "SyntaxError") && context.Error.Message == "multiple exception types must be parenthesized when using 'as'") return BracketsBeforeAs(context);
+        if (!IsRefused(context) && NameNotDefined(context) is null) return null;
         if (PythonCode.Locate(context) is not { } at) return null;
 
         var (source, number, line) = at;
         if (ExceptComma().Match(line) is not { Success: true } match) return null;
+        if (NameNotDefined(context) is { } missing && missing != match.Groups["name"].Value) return null;
 
         var type = match.Groups["type"].Value;
         var name = match.Groups["name"].Value;
@@ -525,7 +554,8 @@ public sealed partial class PythonExceptComma : ILocalFixRule
             Id, isType ? "Put the exception types in brackets" : $"Name the exception with as {name}",
             isType
                 ? "Catching more than one exception type needs them in brackets, as a tuple."
-                : $"`except {type}, {name}:` is Python 2. Python 3 names the caught exception with `as`.",
+                : $"`except {type}, {name}:` is Python 2. Python 3 names the caught exception with `as`" +
+                  (IsRefused(context) ? "." : $", and from Python 3.14 reads `{name}` after the comma as a second type to catch."),
             source.Path, number, corrected);
     }
 }

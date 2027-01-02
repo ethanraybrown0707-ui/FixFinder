@@ -204,13 +204,13 @@ public class NativeBuildTests : IDisposable
     public void TheFlagsAreWrittenSoTheCompilerReadsThemBackAsTheyWere()
     {
         var build = new NativeBuild(
-            BuildFile: @"C:\My Course\lab\Makefile",
+            BuildFile: Path.Here(@"C:\My Course\lab\Makefile"),
             Program: "app",
-            Sources: [@"C:\My Course\lab\main.c"],
-            IncludeFolders: [@"C:\My Course\lab\include"],
+            Sources: [Path.Here(@"C:\My Course\lab\main.c")],
+            IncludeFolders: [Path.Here(@"C:\My Course\lab\include")],
             Definitions: ["VERSION=\"1.0\"", "DEBUG"],
             Libraries: ["m", "ws2_32"],
-            LibraryFolders: [@"C:\My Course\lab\lib"],
+            LibraryFolders: [Path.Here(@"C:\My Course\lab\lib")],
             LinkedFiles: [],
             Threads: true,
             Standard: "c11",

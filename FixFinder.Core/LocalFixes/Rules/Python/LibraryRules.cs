@@ -162,8 +162,8 @@ public sealed partial class PythonSocketAddress : ILocalFixRule
     }
 }
 
-/// <summary>The <c>bootstrapping phase</c> error: starting a process at the top level of a script, which Windows runs again in
-/// the child.</summary>
+/// <summary>The <c>bootstrapping phase</c> error: starting a process at the top level of a script, which runs again in
+/// the child on Windows, on macOS, and on Linux from Python 3.14.</summary>
 public sealed partial class PythonMainGuard : ILocalFixRule
 {
     public string Id => "python-main-guard";
@@ -173,7 +173,8 @@ public sealed partial class PythonMainGuard : ILocalFixRule
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (!PythonCode.Raised(context, "RuntimeError")) return null;
+        // Where the child is started through a server of Python's own, as on Linux from Python 3.14, the program is stopped by its connection to it closing.
+        if (!PythonCode.Raised(context, "RuntimeError") && !PythonCode.Raised(context, "ConnectionResetError") && !PythonCode.Raised(context, "EOFError")) return null;
         if (!context.Error.RawText.Contains("bootstrapping phase", StringComparison.Ordinal) &&
             !context.Output.Any(l => l.Text.Contains("bootstrapping phase", StringComparison.Ordinal))) return null;
         if (context.Read(context.Frame?.File) is not { } source) return null;
@@ -203,7 +204,7 @@ public sealed partial class PythonMainGuard : ILocalFixRule
             RuleId = Id,
             Title = "Start processes only when run directly: if __name__ == \"__main__\":",
             Explanation =
-                "On Windows a new process starts by importing this file again, so code at the top level runs again inside every child - " +
+                "On Windows and macOS, and on Linux from Python 3.14, a new process starts by importing this file again, so code at the top level runs again inside every child - " +
                 "which starts another process before the first has finished starting, and Python stops it. Code under " +
                 "`if __name__ == \"__main__\":` runs only in the process that was started directly, not on those imports.",
             File = source.Path, StartLine = first + 1, RemoveCount = end - first, NewLines = wrapped,
@@ -216,7 +217,7 @@ public sealed partial class PythonGatherList : ILocalFixRule
 {
     public string Id => "python-gather-list";
 
-    [GeneratedRegex(@"^(?:unhashable type: 'list'|An asyncio\.Future, a coroutine or an awaitable is required)$")]
+    [GeneratedRegex(@"^(?:(?:cannot use 'list' as a dict key \()?unhashable type: 'list'\)?|An asyncio\.Future, a coroutine or an awaitable is required)$")]
     private static partial Regex Message();
 
     [GeneratedRegex(@"\bgather\s*\(\s*(?=[\[A-Za-z_])")]
@@ -315,18 +316,36 @@ public sealed partial class PythonCoroutineNotCalled : ILocalFixRule
     [GeneratedRegex(@"^a coroutine was expected, got <function (?<name>[A-Za-z_]\w*) at ")]
     private static partial Regex Message();
 
+    [GeneratedRegex(@"\brun\s*\(\s*(?<name>[A-Za-z_]\w*)\s*[,)]")]
+    private static partial Regex Started();
+
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (!PythonCode.Raised(context, "ValueError") || Message().Match(context.Error.Message ?? "") is not { Success: true } message) return null;
-        var name = Regex.Escape(message.Groups["name"].Value);
-        var call = new Regex($@"\(\s*(?<name>{name})\s*[,)]");
+        string name;
+        Regex call;
+        if (PythonCode.Raised(context, "ValueError") && Message().Match(context.Error.Message ?? "") is { Success: true } message)
+        {
+            name = message.Groups["name"].Value;
+            call = new Regex($@"\(\s*(?<name>{Regex.Escape(name)})\s*[,)]");
+        }
+        else if (PythonCode.Raised(context, "TypeError") && context.Error.Message == "An asyncio.Future, a coroutine or an awaitable is required" &&
+                 PythonCode.Locate(context) is { } at && Started().Matches(CodeText.Mask(at.Line, Syntax.Python)) is [var started])
+        {
+            // Python 3.14 no longer says what it was given instead, so the line that starts it is what names it.
+            name = started.Groups["name"].Value;
+            call = Started();
+        }
+        else
+        {
+            return null;
+        }
 
         foreach (var frame in context.Error.RootCause.Frames.Concat(context.Error.Frames))
         {
             if (frame.Line is not { } number || context.Read(frame.File) is not { } source || source.Line(number) is not { } line) continue;
 
             var masked = CodeText.MaskAll(source.Lines, Syntax.Python);
-            if (!masked.Any(text => Regex.IsMatch(text, $@"^\s*async\s+def\s+{name}\s*\("))) continue;
+            if (!masked.Any(text => Regex.IsMatch(text, $@"^\s*async\s+def\s+{Regex.Escape(name)}\s*\("))) continue;
 
             var hits = call.Matches(masked[number - 1]);
             if (hits.Count != 1) continue;
@@ -334,7 +353,7 @@ public sealed partial class PythonCoroutineNotCalled : ILocalFixRule
             var end = hits[0].Groups["name"].Index + hits[0].Groups["name"].Length;
 
             return LocalFix.ReplaceLine(
-                Id, $"Call {message.Groups["name"].Value}() to make the coroutine",
+                Id, $"Call {name}() to make the coroutine",
                 "An `async def` does nothing until it is called: calling it makes the coroutine `asyncio.run` expects. Without the brackets it " +
                 "is the function itself.",
                 source.Path, number, line[..end] + "()" + line[end..]);

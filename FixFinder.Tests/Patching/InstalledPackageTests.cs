@@ -21,7 +21,7 @@ public class InstalledPackageTests : IDisposable
     [InlineData(@"C:\app\bower_components\jquery\dist\jquery.js", "jquery")]
     public void ThePackageFolderIsFoundFromAFileInsideIt(string file, string expected)
     {
-        var package = InstalledPackages.For(file);
+        var package = InstalledPackages.For(Path.Here(file));
 
         Assert.NotNull(package);
         Assert.Equal(expected, package!.Name);
@@ -32,11 +32,11 @@ public class InstalledPackageTests : IDisposable
     [Fact]
     public void AScopedPackageIsRootedAtThePackageNotTheScope()
     {
-        var package = InstalledPackages.For(@"C:\app\node_modules\@scope\thing\index.js");
+        var package = InstalledPackages.For(Path.Here(@"C:\app\node_modules\@scope\thing\index.js"));
 
         Assert.NotNull(package);
         Assert.Equal("@scope/thing", package!.Name);
-        Assert.EndsWith(@"@scope\thing", package.Root, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith(Path.Here(@"@scope\thing"), package.Root, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
@@ -44,7 +44,7 @@ public class InstalledPackageTests : IDisposable
     [InlineData("/srv/app/vendor/monolog/monolog/src/Logger.php")]
     public void AVendorFolderWithNoManifestIsNotGuessedAt(string file)
     {
-        Assert.Null(InstalledPackages.For(file));
+        Assert.Null(InstalledPackages.For(Path.Here(file)));
     }
 
     [Theory]
@@ -53,7 +53,7 @@ public class InstalledPackageTests : IDisposable
     [InlineData("/home/me/go/pkg/mod/golang.org/x/text@v0.3.7/language/parse.go", "text")]
     public void AGoModuleIsFoundByItsVersionMarker(string file, string expected)
     {
-        var package = InstalledPackages.For(file);
+        var package = InstalledPackages.For(Path.Here(file));
 
         Assert.NotNull(package);
         Assert.Equal(expected, package!.Name);
@@ -65,7 +65,7 @@ public class InstalledPackageTests : IDisposable
     public void TheGoCacheSaysWhyItCannotBeWrittenTo()
     {
         var package = InstalledPackages.For(
-            @"C:\Users\me\go\pkg\mod\github.com\pkg\errors@v0.9.1\errors.go");
+            Path.Here(@"C:\Users\me\go\pkg\mod\github.com\pkg\errors@v0.9.1\errors.go"));
 
         Assert.NotNull(package!.Caveat);
         Assert.Contains("read-only", package.Caveat!, StringComparison.OrdinalIgnoreCase);
@@ -84,7 +84,7 @@ public class InstalledPackageTests : IDisposable
         var file = Path.Combine(vendor, "github.com", "pkg", "errors", "errors.go");
         File.WriteAllText(file, "package errors\n");
 
-        var package = InstalledPackages.For(file);
+        var package = InstalledPackages.For(Path.Here(file));
 
         Assert.NotNull(package);
         Assert.Equal("errors", package!.Name);
@@ -105,7 +105,7 @@ public class InstalledPackageTests : IDisposable
         var file = Path.Combine(vendor, "github.com", "org", "repo", "sub", "thing.go");
         File.WriteAllText(file, "package sub\n");
 
-        var package = InstalledPackages.For(file);
+        var package = InstalledPackages.For(Path.Here(file));
 
         Assert.Equal("sub", package!.Name);
         Assert.EndsWith(Path.Combine("repo", "sub"), package.Root, StringComparison.Ordinal);
@@ -116,7 +116,7 @@ public class InstalledPackageTests : IDisposable
     [InlineData("/home/me/.cargo/registry/src/github.com-1ecc6299db9ec823/regex-1.10.2/src/lib.rs", "regex")]
     public void ACrateIsFoundUnderTheRegistrySource(string file, string expected)
     {
-        var package = InstalledPackages.For(file);
+        var package = InstalledPackages.For(Path.Here(file));
 
         Assert.NotNull(package);
         Assert.Equal(expected, package!.Name);
@@ -150,28 +150,28 @@ public class InstalledPackageTests : IDisposable
     [InlineData(@"C:\Program Files\dotnet\shared\Microsoft.NETCore.App\8.0.0\System.Private.CoreLib.dll")]
     public void TheRuntimeItselfIsNotAPackage(string file)
     {
-        Assert.Null(InstalledPackages.For(file));
+        Assert.Null(InstalledPackages.For(Path.Here(file)));
     }
 
     [Fact]
     public void CodeInTheProjectIsNotAPackage()
     {
-        Assert.Null(InstalledPackages.For(@"C:\work\shop\cart.py"));
+        Assert.Null(InstalledPackages.For(Path.Here(@"C:\work\shop\cart.py")));
     }
 
     [Fact]
     public void ALooseModuleBesideThePackagesIsRefused()
     {
-        Assert.Null(InstalledPackages.For(@"C:\py\Lib\site-packages\six.py"));
+        Assert.Null(InstalledPackages.For(Path.Here(@"C:\py\Lib\site-packages\six.py")));
     }
 
     [Fact]
     public void TheNearestPackageInTheStackIsTheOneChosen()
     {
         var package = InstalledPackages.From([
-            @"C:\py\Lib\site-packages\requests\adapters.py",
-            @"C:\py\Lib\site-packages\urllib3\poolmanager.py",
-            @"C:\work\shop\cart.py",
+            Path.Here(@"C:\py\Lib\site-packages\requests\adapters.py"),
+            Path.Here(@"C:\py\Lib\site-packages\urllib3\poolmanager.py"),
+            Path.Here(@"C:\work\shop\cart.py"),
         ]);
 
         Assert.NotNull(package);

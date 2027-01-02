@@ -83,7 +83,7 @@ public class PatchPlannerTests : IDisposable
     [Fact]
     public void AnAbsolutePathInAPatchIsRefused()
     {
-        var mapped = Mapper().Map(@"C:\Windows\System32\drivers\etc\hosts");
+        var mapped = Mapper().Map(Path.Here(@"C:\Windows\System32\drivers\etc\hosts"));
 
         Assert.Equal(MapOutcome.OutsideRoot, mapped.Outcome);
         Assert.Null(mapped.FullPath);

@@ -532,7 +532,7 @@ public sealed partial class PythonLoopUnpack : ILocalFixRule
 {
     public string Id => "python-loop-unpack";
 
-    [GeneratedRegex(@"^(?:too many values to unpack \(expected 2\)|not enough values to unpack \(expected 2, got \d+\))$")]
+    [GeneratedRegex(@"^(?:too many values to unpack \(expected 2(?:, got \d+)?\)|not enough values to unpack \(expected 2, got \d+\))$")]
     private static partial Regex FromDict();
 
     [GeneratedRegex(@"^cannot unpack non-iterable (?:int|float|bool|NoneType) object$")]
@@ -582,12 +582,16 @@ public sealed partial class PythonUnhashableList : ILocalFixRule
 {
     public string Id => "python-unhashable-list";
 
+    /// <summary>Python 3.14 says what the list was for as well: cannot use 'list' as a set element (unhashable type: 'list').</summary>
+    [GeneratedRegex(@"^(?:cannot use 'list' as a set element \()?unhashable type: 'list'\)?$")]
+    private static partial Regex UnhashableList();
+
     [GeneratedRegex(@"\.add\(\s*(?<open>\[)")]
     private static partial Regex AddList();
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (!PythonCode.Raised(context, "TypeError") || context.Error.Message != "unhashable type: 'list'") return null;
+        if (!PythonCode.Raised(context, "TypeError") || !UnhashableList().IsMatch(context.Error.Message ?? "")) return null;
         if (PythonCode.Locate(context) is not { } at) return null;
 
         var (source, number, line) = at;

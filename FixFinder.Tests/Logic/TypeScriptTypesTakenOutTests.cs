@@ -113,14 +113,8 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
         return null;
     }
 
-    /// <summary>A program of the test's own, in a folder of its own, with Windows' line endings, as cmd.exe reads a batch file.</summary>
-    private string ProgramCalled(string folder, string name, string script)
-    {
-        var program = Path.Combine(_temp.Path, folder, name);
-        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
-        File.WriteAllText(program, script.ReplaceLineEndings("\r\n"));
-        return program;
-    }
+    /// <summary>A program of the test's own, in a folder of its own.</summary>
+    private string ProgramCalled(string folder, string name, string script) => PretendProgram.Write(Path.Combine(_temp.Path, folder), name, script);
 
     /// <summary>A file of the test's own; one whose last line is code is made the test's own by a comment after it that no other test writes.</summary>
     private string Written(string relative, string code)
@@ -169,7 +163,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
         if (RealNodeThatStripsTypes() is not { } realNode) return;
         var file = Written(Path.Combine("program", "names.ts"), OffByOne);
         using var nothingOnPath = WithNothingOnPath();
-        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node.cmd", NodeThatHandsEverythingTo(realNode)), "24.19.0");
+        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node", NodeThatHandsEverythingTo(realNode)), "24.19.0");
         var plan = TargetFactory.FromFile(file);
         Assert.True(plan.Ok, plan.Problem);
 
@@ -190,8 +184,8 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     {
         if (RealNodeThatStripsTypes() is not { } realNode) return;
         var file = Written(Path.Combine("program", "names.ts"), OffByOne);
-        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatCannotStripTypes));
-        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node.cmd", NodeThatHandsEverythingTo(realNode)), "24.19.0");
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node", NodeThatCannotStripTypes));
+        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node", NodeThatHandsEverythingTo(realNode)), "24.19.0");
         var plan = TargetFactory.FromFile(file);
         Assert.True(plan.Ok, plan.Problem);
 
@@ -208,7 +202,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
         if (RealNodeThatStripsTypes() is not { } realNode) return;
         var file = Written(Path.Combine("program", "names.ts"), OffByOne);
         using var nothingOnPath = WithNothingOnPath();
-        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node.cmd", NodeThatHandsEverythingTo(realNode)), "24.19.0");
+        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node", NodeThatHandsEverythingTo(realNode)), "24.19.0");
         var plan = TargetFactory.FromFile(file);
         Assert.True(plan.Ok, plan.Problem);
 
@@ -251,7 +245,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     public async Task TheNodeTheProgramRunsWithIsSaidToBeWhyWhenItDoesNotStripTypes()
     {
         var file = Written(Path.Combine("program", "names.ts"), OffByOne);
-        var node = ProgramCalled("node-22.12", "node.cmd", NodeThatCannotStripTypes);
+        var node = ProgramCalled("node-22.12", "node", NodeThatCannotStripTypes);
         using var onPath = OnPathAlone(node);
         using var programsNode = ProgramRunsWith(node, "22.12.0");
         var plan = new LaunchPlan(new TargetSpec { ExecutablePath = node, Arguments = "\"names.ts\"", WorkingDirectory = Path.GetDirectoryName(file)! }, null,
@@ -273,7 +267,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     public void WhatNodeSaidOfAFileItCouldNotTakeTheTypesOutOfIsSaidWithTheLineItNamed()
     {
         var file = Written("colours.ts", "let total: number = 0;\nenum Colour { Red, Green }\n");
-        var node = ProgramCalled("node-24.19", "node.cmd", NodeThatRefusesEveryFile);
+        var node = ProgramCalled("node-24.19", "node", NodeThatRefusesEveryFile);
         using var onPath = OnPathAlone(node);
         using var versions = ProgramRunsWith(node, "24.19.0");
 
@@ -294,7 +288,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     {
         var file = Written("Marks.vue", "<script lang=\"ts\">\nexport default { name: \"Marks\" };\n</script>\n\n<script setup lang=\"ts\">\n" +
                                         "const marks: number[] = [70, 80];\n</script>\n");
-        var node = ProgramCalled("node-24.19", "node.cmd", NodeThatAnswersNothingReadable);
+        var node = ProgramCalled("node-24.19", "node", NodeThatAnswersNothingReadable);
         using var onPath = OnPathAlone(node);
         using var versions = ProgramRunsWith(node, "24.19.0");
 
@@ -346,7 +340,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     {
         if (RealNodeThatStripsTypes() is not { } realNode) return;
         var file = Written("Names.tsx", ComponentWithOffByOne);
-        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatHandsEverythingTo(realNode)));
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node", NodeThatHandsEverythingTo(realNode)));
 
         var scan = LogicPatterns.ScanCounted(SourceFile.Read(file)!);
 
@@ -376,7 +370,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     {
         if (RealNodeThatStripsTypes() is not { } realNode) return;
         var file = Written("Marks.vue", VueComponentWithOffByOne());
-        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatHandsEverythingTo(realNode)));
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node", NodeThatHandsEverythingTo(realNode)));
 
         var scan = LogicPatterns.ScanCounted(SourceFile.Read(file)!);
 
@@ -413,7 +407,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     public void AFileNodesTypeStripperFailsOnLeavesTheFilesAfterItRead()
     {
         if (RealNodeThatStripsTypes() is not { } realNode) return;
-        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatHandsEverythingTo(realNode)));
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node", NodeThatHandsEverythingTo(realNode)));
 
         var nested = TypeScriptCheck.TakeTypesOut(NestedTwoThousandDeep().Split('\n'));
         var next = TypeScriptCheck.TakeTypesOut(["let total: number = 0;", $"// {Guid.NewGuid():N}", ""]);
@@ -435,7 +429,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
         if (RealNodeThatStripsTypes() is not { } realNode) return;
         var nested = Written("nested.ts", NestedTwoThousandDeep());
         var names = Written("names.ts", OffByOne);
-        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatHandsEverythingTo(realNode)));
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node", NodeThatHandsEverythingTo(realNode)));
 
         var nestedScan = LogicPatterns.ScanCounted(SourceFile.Read(nested)!);
         var namesScan = LogicPatterns.ScanCounted(SourceFile.Read(names)!);
@@ -457,7 +451,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     public void ANodeThatRefusesAFileIsNotStartedAgainForTheNext()
     {
         if (RealNodeThatStripsTypes() is not { } realNode) return;
-        var node = ProgramCalled("node-on-path", "node.cmd", NodeThatSaysWhenItStartsAndHandsEverythingTo(realNode));
+        var node = ProgramCalled("node-on-path", "node", NodeThatSaysWhenItStartsAndHandsEverythingTo(realNode));
         using var onPath = OnPathAlone(node);
 
         var refused = TypeScriptCheck.TakeTypesOut(["let total: number = 0;", "enum Grade { Pass, Fail }", $"// {Guid.NewGuid():N}", ""]);
@@ -496,7 +490,7 @@ public class TypeScriptTypesTakenOutTests(ITestOutputHelper output) : IDisposabl
     [Fact]
     public void ANodeWhoseStripperFailedIsStartedAfreshForTheFileAndForTheNext()
     {
-        var node = ProgramCalled("node-24.19", "node.cmd", NodeWhoseStripperHasFailed);
+        var node = ProgramCalled("node-24.19", "node", NodeWhoseStripperHasFailed);
         using var onPath = OnPathAlone(node);
         using var versions = ProgramRunsWith(node, "24.19.0");
 

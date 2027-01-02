@@ -561,7 +561,7 @@ public class StackTraceParserTests
         Assert.Equal("System.Net.Sockets.SocketException", parsed.ExceptionType);
         Assert.Equal("10061", parsed.ErrorCode);
         Assert.Equal("No connection could be made because the target machine actively refused it. [::ffff:127.0.0.1]:59999", parsed.Message);
-        Assert.Contains(parsed.Frames, frame => frame.File == @"C:\src\Client\Program.cs" && frame.Line == 1);
+        Assert.Contains(parsed.Frames, frame => frame.File == Path.Here(@"C:\src\Client\Program.cs") && frame.Line == 1);
     }
 
     [Fact]

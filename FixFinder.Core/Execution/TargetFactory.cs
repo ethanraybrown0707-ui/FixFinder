@@ -632,6 +632,8 @@ public static class TargetFactory
     public static string? FindOnPath(string name)
     {
         if (Path.IsPathRooted(name)) return File.Exists(name) ? name : null;
+        // Windows PowerShell is Windows' own. Where another system has a program of its name, it is PowerShell 7, whose errors read differently.
+        if (name == "powershell" && !OperatingSystem.IsWindows() && PathGivenByATest.Value is null) return null;
         if (name == "bash" && OperatingSystem.IsWindows())
             return BashPrograms.Find(EveryOnPath(name), EveryOnPath("git").FirstOrDefault(), PathGivenByATest.Value is null ? BashPrograms.WhereGitIsInstalled() : []);
 

@@ -60,7 +60,7 @@ public class PastedCodeTests(ITestOutputHelper output) : IDisposable
     [InlineData("record Point(int x, int y) {\n}\n", "Point.java")]
     [InlineData("void main() {\n    System.out.println(1);\n}\n", "Main.java")]
     public void JavaIsSavedAsItsClassAndUnderItsPackage(string code, string expected) =>
-        Assert.Equal(expected, PastedCode.RelativePathFor(code, CodeLanguage.Java));
+        Assert.Equal(Path.Here(expected), PastedCode.RelativePathFor(code, CodeLanguage.Java));
 
     [Fact]
     public void PastedCodeIsSavedAsPastedAndNothingPastedBeforeIsLeftBesideIt()

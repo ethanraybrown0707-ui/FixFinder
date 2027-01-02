@@ -79,7 +79,7 @@ public class TempScriptsTests
     /// PowerShell, given a check script that cannot be written, is not checked - CheckOf gives no check, where with its own
     /// script it gives one - and says why, rather than throwing out of the check of the whole program.
     /// </summary>
-    [Fact]
+    [FactOnWindows("PowerShell programs are checked by the PowerShell that is a part of it")]
     public void ALanguageWhoseCheckScriptCannotBeWrittenGetsNoCheck()
     {
         Assert.NotNull(ScriptLanguages.CheckerOf(ScriptLanguages.PowerShell));

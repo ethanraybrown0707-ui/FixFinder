@@ -82,9 +82,18 @@ public static partial class SiteChecks
 
             var shown = Path.GetRelativePath(folder, file).Replace(Path.DirectorySeparatorChar, '/');
 
+            var onDisk = WebSources.NamedOtherwiseOnDisk(file, folder, entriesOfFolders);
+
             if (!File.Exists(file))
             {
-                if (alternatives is null)
+                // Linux tells capitals apart itself: the file is there, and is not found.
+                if (onDisk is not null)
+                {
+                    yield return Finding(CapitalsDiffer, source.Path, line, Severity.Error,
+                        $"`{address.Trim()}` is named {onDisk} on disk - this computer tells capitals apart, as a web server on Linux does, and finds no such file, " +
+                        $"so {WhatGoes(element, attribute)}");
+                }
+                else if (alternatives is null)
                 {
                     yield return Finding(MissingFile, source.Path, line, Severity.Error,
                         $"`{address.Trim()}` names {shown}, which is not there, so {WhatGoes(element, attribute)}");
@@ -99,9 +108,9 @@ public static partial class SiteChecks
                 continue;
             }
 
-            if (WebSources.NamedOtherwiseOnDisk(file, folder, entriesOfFolders) is { } onDisk)
+            if (onDisk is not null)
                 yield return Finding(CapitalsDiffer, source.Path, line, Severity.Warning,
-                    $"`{address.Trim()}` is named {onDisk} on disk - Windows does not mind the different capitals, but a web server that tells " +
+                    $"`{address.Trim()}` is named {onDisk} on disk - {(OperatingSystem.IsWindows() ? "Windows" : "this computer")} does not mind the different capitals, but a web server that tells " +
                     "capitals apart, as Linux ones do, finds no such file");
         }
     }

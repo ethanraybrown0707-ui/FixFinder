@@ -106,7 +106,7 @@ public sealed partial class CGets : ILocalFixRule
 
     public LocalFix? Propose(LocalFixContext context)
     {
-        if (context.Error.ExceptionType != "compile warning" || CCode.GccMessage(context.Error, GccMessage()) is null) return null;
+        if (context.Error.ExceptionType is not ("compile warning" or "compile error") || CCode.GccMessage(context.Error, GccMessage()) is null) return null;
         if (CCode.Locate(context) is not { } at || Call().Match(at.Line) is not { Success: true } call) return null;
 
         var name = call.Groups["name"].Value;
@@ -126,7 +126,7 @@ public sealed partial class CGets : ILocalFixRule
             "removed again and the program prints what it printed before.",
             at.Source.Path, at.Number, $"{call.Groups["lead"].Value}if (fgets({name}, sizeof {name}, stdin) != NULL) {strip}") with
         {
-            ResolvesWarning = "gets",
+            ResolvesWarning = context.Error.ExceptionType == "compile warning" ? "gets" : null,
         };
     }
 }

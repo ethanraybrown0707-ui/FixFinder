@@ -20,7 +20,7 @@ namespace FixFinder.Core.Parsing.Parsers;
 /// Ruby 3.3 shows the line, ^ marks under the part it means and "Did you mean?" between an exception and the calls that
 /// led to it; all of it is kept, and the calls are read after it. Ruby 3.4 quotes the method 'Integer#/' rather than `/'.
 /// A syntax error is <c>ruby.exe: rb_syntax.rb:4: syntax error, unexpected end-of-input, expecting `end' (SyntaxError)</c>,
-/// or from Ruby 3.4 <c>ruby: rb_syntax.rb:4: syntax errors found (SyntaxError)</c> with the error under a ^ in the lines
+/// or from Ruby 3.4 <c>ruby: rb_syntax.rb:4: syntax errors found (SyntaxError)</c> with the errors under ^~~~ marks in the lines
 /// after it.
 /// </para>
 /// </remarks>
@@ -42,9 +42,13 @@ public sealed partial class RubyParser : IStackTraceParser
     [GeneratedRegex(@"^(?:.*?ruby(?:\.exe)?:\s+)?(?<file>[^:]+?\.rb):(?<line>\d+):\s+(?<msg>.+?)\s*\(SyntaxError\)\s*$", RegexOptions.IgnoreCase)]
     private static partial Regex SyntaxHeader();
 
-    /// <summary>Ruby 3.4's line under the code, with the message after its ^ marks: "    |    ^ expected an `end` to close the `def` statement".</summary>
-    [GeneratedRegex(@"^\s*\|\s*\^+\s*(?<detail>\S.*?)\s*$")]
+    /// <summary>Ruby 3.4's line under the code, with the message after its ^~~~ marks: "    |    ^~~ expected an `end` to close the `def` statement".</summary>
+    [GeneratedRegex(@"^\s*\|\s*\^[\^~]*\s*(?<detail>\S.*?)\s*$")]
     private static partial Regex PrismDetail();
+
+    /// <summary>The one of Ruby 3.4's messages that names what was never closed: "expected a `)` to close the arguments", "expected a matching `)`".</summary>
+    [GeneratedRegex(@"\bexpected an? (?:`[^`]+` to close\b|matching `)")]
+    private static partial Regex NamesWhatIsLeftOpen();
 
     /// <summary>
     /// A file as Ruby named it, cleaned - and, when it is a full path, written as Windows writes it: Ruby names a file
@@ -141,19 +145,21 @@ public sealed partial class RubyParser : IStackTraceParser
     private ParsedError Refused(IReadOnlyList<CapturedLine> lines, int headerIndex, Match syntax)
     {
         var message = syntax.Groups["msg"].Value.Trim();
+        var saidUnderTheCode = message.StartsWith("syntax error", StringComparison.Ordinal) && message.EndsWith("found", StringComparison.Ordinal);
+        var details = new List<string>();
         var end = headerIndex + 1;
 
-        // The code and the ^ under it follow - and in Ruby 3.4, the message itself, after the ^.
+        // The code and the ^ under it follow - and in Ruby 3.4, every message, each after its own ^.
         for (var i = headerIndex + 1; i < lines.Count && i <= headerIndex + 12; i++)
         {
             var text = lines[i].Text;
             if (text.Trim().Length == 0 || SyntaxHeader().IsMatch(text) || HeaderPattern().IsMatch(text)) break;
             end = i + 1;
 
-            if (message.StartsWith("syntax error", StringComparison.Ordinal) && message.EndsWith("found", StringComparison.Ordinal) &&
-                PrismDetail().Match(text) is { Success: true } detail)
-                message = detail.Groups["detail"].Value;
+            if (saidUnderTheCode && PrismDetail().Match(text) is { Success: true } detail) details.Add(detail.Groups["detail"].Value);
         }
+
+        if (details.Count > 0) message = details.Find(NamesWhatIsLeftOpen().IsMatch) ?? details[0];
 
         var frame = new ErrorFrame
         {

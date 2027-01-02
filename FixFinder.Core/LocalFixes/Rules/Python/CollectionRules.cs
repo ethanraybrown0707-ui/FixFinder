@@ -134,7 +134,7 @@ public sealed partial class PythonSetMethod : ILocalFixRule
 {
     public string Id => "python-set-method";
 
-    [GeneratedRegex(@"^'set' object has no attribute '(?<method>append|push|extend)'$")]
+    [GeneratedRegex(@"^'set' object has no attribute '(?<method>append|push|extend)'(?:\. .+)?$")]
     private static partial Regex Message();
 
     public LocalFix? Propose(LocalFixContext context)

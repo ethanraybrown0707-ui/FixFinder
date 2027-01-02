@@ -47,14 +47,8 @@ public class TypeScriptFixCheckTests : IDisposable
 
     private const string CheckedBy = "Checked by the Node.js the program runs with: ";
 
-    /// <summary>A node.cmd in a folder of its own, with Windows' line endings, as cmd.exe reads a batch file.</summary>
-    private string NodeCalled(string folder, string script)
-    {
-        var node = Path.Combine(_temp.Path, folder, "node.cmd");
-        Directory.CreateDirectory(Path.GetDirectoryName(node)!);
-        File.WriteAllText(node, script.ReplaceLineEndings("\r\n"));
-        return node;
-    }
+    /// <summary>A Node.js of the test's own, in a folder of its own.</summary>
+    private string NodeCalled(string folder, string script) => PretendProgram.Write(Path.Combine(_temp.Path, folder), "node", script);
 
     /// <summary>The program runs with the Node.js given, of the version given - the Node.js a terminal runs, and no other here - until disposed.</summary>
     private static IDisposable ProgramRunsWith(string node, string version) =>
@@ -89,6 +83,6 @@ public class TypeScriptFixCheckTests : IDisposable
         var checkedCopy = await CompileCheck.RunAsync(source, source.Lines, null, CancellationToken.None);
 
         Assert.True(checkedCopy.Ran);
-        Assert.Contains($"{CheckedBy}{TypeScriptCheck.Arguments} \"grades.ts\"", checkedCopy.Lines.Select(line => line.Text));
+        Assert.Contains(PretendProgram.Given($"{CheckedBy}{TypeScriptCheck.Arguments} \"grades.ts\""), checkedCopy.Lines.Select(line => line.Text));
     }
 }

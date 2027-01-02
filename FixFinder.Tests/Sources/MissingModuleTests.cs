@@ -25,9 +25,9 @@ public class MissingModuleTests
 
     private static TargetSpec Spec(string? executable = null) => new()
     {
-        ExecutablePath = executable ?? Python ?? @"C:\Python313\python.exe",
+        ExecutablePath = executable ?? Python ?? Path.Here(@"C:\Python313\python.exe"),
         Arguments = "app.py",
-        WorkingDirectory = @"C:\work",
+        WorkingDirectory = Path.Here(@"C:\work"),
     };
 
     [Theory]
@@ -129,11 +129,11 @@ public class MissingModuleTests
     public void TheCommandUsesTheInterpreterThatActuallyRan()
     {
         var candidate = MissingModule.For(
-            Error("No module named 'yaml'"), Spec(@"C:\Python313\python.exe"));
+            Error("No module named 'yaml'"), Spec(Path.Here(@"C:\Python313\python.exe")));
 
         Assert.NotNull(candidate);
         Assert.Equal(FixTier.Dependency, candidate!.Tier);
-        Assert.Equal(@"""C:\Python313\python.exe"" -m pip install pyyaml", candidate.Command);
+        Assert.Equal($"\"{Path.Here(@"C:\Python313\python.exe")}\" -m pip install pyyaml", candidate.Command);
     }
 
     [Theory]
@@ -142,7 +142,7 @@ public class MissingModuleTests
     [InlineData(@"C:\out\a.exe")]
     public void NothingIsOfferedWhenPythonDidNotRunIt(string executable)
     {
-        Assert.Null(MissingModule.For(Error("No module named 'yaml'"), Spec(executable)));
+        Assert.Null(MissingModule.For(Error("No module named 'yaml'"), Spec(Path.Here(executable))));
     }
 
     [Fact]

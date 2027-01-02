@@ -219,12 +219,12 @@ public sealed partial class PythonInitTypo : ILocalFixRule
     }
 }
 
-/// <summary><c>__str__ returned non-string</c> - the method has to return text.</summary>
+/// <summary><c>__str__ returned non-string</c>, or from Python 3.15 <c>Dog.__str__() must return a str, not int</c> - the method has to return text.</summary>
 public sealed partial class PythonDunderStrReturn : ILocalFixRule
 {
     public string Id => "python-dunder-str-return";
 
-    [GeneratedRegex(@"^__(?<method>str|repr)__ returned non-string")]
+    [GeneratedRegex(@"^(?:__(?<method>str|repr)__ returned non-string|[\w.]+\.__(?<method>str|repr)__\(\) must return a str\b)")]
     private static partial Regex Message();
 
     [GeneratedRegex(@"^(?<lead>\s*return\s+)(?<expr>.+?)\s*$")]
@@ -406,7 +406,7 @@ public sealed partial class PythonHashWithEq : ILocalFixRule
 {
     public string Id => "python-hash-with-eq";
 
-    [GeneratedRegex(@"^unhashable type: '(?<class>[A-Z]\w*)'$")]
+    [GeneratedRegex(@"^(?:cannot use '\w+' as a (?:set element|dict key) \()?unhashable type: '(?<class>[A-Z]\w*)'\)?$")]
     private static partial Regex Message();
 
     public LocalFix? Propose(LocalFixContext context)

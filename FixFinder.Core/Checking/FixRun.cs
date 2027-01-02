@@ -163,7 +163,7 @@ public static class FixRun
             var (build, start) = (plan.Compile, plan.Spec);
             if (withCrashReport)
             {
-                if (CompiledLanguages.PrepareCrashReported(copy, plan.Spec) is not { } reported) return null;
+                if (CompiledLanguages.PrepareSayingWhatStoppedIt(copy, plan.Spec) is not { } reported) return null;
                 (build, start) = (reported.Compile, reported.Run);
             }
 

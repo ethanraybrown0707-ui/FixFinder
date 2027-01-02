@@ -7,7 +7,8 @@ namespace FixFinder.Core.Sources;
 /// <summary>Turns a runtime's own "Did you mean" into a patch.</summary>
 public static partial class RuntimeSuggestion
 {
-    [GeneratedRegex(@"[Dd]id you mean[:?]?\s*['""`‘“]?(?<right>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)['""`’”]?\s*\??")]
+    /// <summary>Python 3.15 writes an attribute with its dot, '.append' - and may name a type to use instead, which is no name to put in place of another.</summary>
+    [GeneratedRegex(@"[Dd]id you mean[:?]?\s*(?!to use )['""`‘“]?\.?(?<right>[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)?)['""`’”]?\s*\??")]
     private static partial Regex SuggestionPattern();
 
     [GeneratedRegex(@"has no attribute\s+['""](?<wrong>[A-Za-z_][A-Za-z0-9_]*)['""]")]
@@ -37,6 +38,9 @@ public static partial class RuntimeSuggestion
     public static Correction? Read(ParsedError error)
     {
         var text = error.Message ?? "";
+
+        // Python picks the nearest spelling - isupper for toUpper, remove for removeAt - where the rules know what the name does where it comes from.
+        if (error.LanguageId == "python" && (LocalFixes.Rules.PythonForeignMethod.Knows(text) || LocalFixes.Rules.PythonDatetimeClass.Knows(text))) return null;
 
         var suggestion = SuggestionPattern().Match(text);
 

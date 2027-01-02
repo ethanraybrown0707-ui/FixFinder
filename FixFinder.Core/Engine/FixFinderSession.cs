@@ -353,6 +353,27 @@ public sealed class FixFinderSession(FixFinderHttpClient http, FixSourceRegistry
             }
         }
 
+        // Linux's and macOS's own libraries stop a program that misuses its memory with a line of their own - free(): invalid
+        // pointer - that names no line of it. AddressSanitizer's report of the same mistake does.
+        if (error is { LanguageId: "gcc", Frames.Count: 0 } && run.Outcome == RunOutcome.Crashed && rerunWithSanitizer is not null)
+        {
+            Progress?.Invoke("What it printed as it crashed names no line of it - building it again with AddressSanitizer to find where and why...");
+
+            var checkedRun = await rerunWithSanitizer(cancellationToken);
+            NoteRefused(checkedRun, SanitizerRefused, ref warnings);
+
+            if (checkedRun is { Error: { CulpritFrame.Line: not null } placed })
+            {
+                (warnings ??= []).Add(
+                    $"It crashed saying only \"{error.Message}\", which names no line of the program, so Axiom rebuilt it with " +
+                    "AddressSanitizer, which checks every memory access, and ran it once more. The error shown is from that second run.");
+
+                return await SearchForAsync(
+                    checkedRun, placed, spec, budget, sourceFolder, failedToCompile: false,
+                    warnings: warnings, cancellationToken: cancellationToken, buildOutput: buildOutput);
+            }
+        }
+
         if (error is null)
         {
             var wentWrong = run.Outcome is RunOutcome.Crashed or RunOutcome.ExitedNonZero;

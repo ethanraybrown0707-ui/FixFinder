@@ -155,7 +155,7 @@ public sealed partial class CppIndexEmptyVector : ILocalFixRule
 
         var checkedByTheLibrary = error.ExceptionType == Parsing.Parsers.CppLibraryCheckParser.LibraryCheck &&
                                   (error.Message ?? "").StartsWith(IndexBelowSize, StringComparison.Ordinal);
-        var nullWrite = error.ExceptionType == "access-violation" && (error.Message ?? "").Contains("(a null pointer)", StringComparison.Ordinal);
+        var nullWrite = error.ExceptionType is "access-violation" or "SEGV" && (error.Message ?? "").Contains("(a null pointer)", StringComparison.Ordinal);
         if (!checkedByTheLibrary && !nullWrite || CCode.Locate(context) is not { } at) return null;
         if (!CppCode.IsCpp(at.Source)) return null;
 

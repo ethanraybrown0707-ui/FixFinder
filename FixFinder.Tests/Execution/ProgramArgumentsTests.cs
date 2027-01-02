@@ -20,24 +20,24 @@ public class ProgramArgumentsTests : IDisposable
     {
         ExecutablePath = program,
         Arguments = arguments,
-        WorkingDirectory = @"C:\work",
+        WorkingDirectory = Path.Here(@"C:\work"),
         LaunchViaDotnet = viaDotnet,
     };
 
     [Fact]
     public void ArgumentsGoAfterEverythingFixFinderPutOnTheCommandLine() =>
         Assert.Equal("\"C:\\work\\app.py\" 21 \"two words\"",
-            Spec(@"C:\Python\python.exe", "\"C:\\work\\app.py\"").WithArguments("21 \"two words\"").Arguments);
+            Spec(Path.Here(@"C:\Python\python.exe"), "\"C:\\work\\app.py\"").WithArguments("21 \"two words\"").Arguments);
 
     [Fact]
     public void DotnetRunIsToldWhereItsOwnArgumentsEnd() =>
         Assert.Equal("run \"C:\\work\\app.cs\" -- --verbose 3",
-            Spec(@"C:\dotnet\dotnet.exe", "run \"C:\\work\\app.cs\"").WithArguments("--verbose 3").Arguments);
+            Spec(Path.Here(@"C:\dotnet\dotnet.exe"), "run \"C:\\work\\app.cs\"").WithArguments("--verbose 3").Arguments);
 
     [Fact]
     public void AnAssemblyRunThroughTheHostTakesThemDirectly()
     {
-        var spec = Spec(@"C:\work\app.dll", "", viaDotnet: true).WithArguments("a b");
+        var spec = Spec(Path.Here(@"C:\work\app.dll"), "", viaDotnet: true).WithArguments("a b");
 
         Assert.Equal("a b", spec.Arguments);
         Assert.Equal("dotnet \"C:\\work\\app.dll\" a b", spec.DisplayCommandLine);
@@ -46,7 +46,7 @@ public class ProgramArgumentsTests : IDisposable
     [Fact]
     public void NoArgumentsChangesNothingAndTypedInputIsKept()
     {
-        var spec = Spec(@"C:\Python\python.exe", "\"app.py\"").WithInput("yes");
+        var spec = Spec(Path.Here(@"C:\Python\python.exe"), "\"app.py\"").WithInput("yes");
 
         Assert.Same(spec, spec.WithArguments("   "));
         Assert.Equal("yes", spec.WithArguments("1").StandardInput);

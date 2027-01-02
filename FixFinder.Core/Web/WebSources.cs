@@ -84,7 +84,7 @@ public static partial class WebSources
     /// <param name="entriesOfFolders">What each folder holds, kept between calls so a folder is listed once however many addresses name a file in it.</param>
     public static string? NamedOtherwiseOnDisk(string file, string from, Dictionary<string, string[]>? entriesOfFolders = null)
     {
-        if (!File.Exists(file)) return null;
+        if (OperatingSystem.IsWindows() && !File.Exists(file)) return null;
 
         var relative = Path.GetRelativePath(from, file);
         if (relative.StartsWith("..", StringComparison.Ordinal) || Path.IsPathRooted(relative)) return null;
@@ -97,11 +97,13 @@ public static partial class WebSources
             if (!entriesOfFolders.TryGetValue(folder, out var entries))
                 entriesOfFolders[folder] = entries = Directory.EnumerateFileSystemEntries(folder).Select(Path.GetFileName).OfType<string>().ToArray();
 
-            var match = entries.FirstOrDefault(entry => string.Equals(entry, part, StringComparison.OrdinalIgnoreCase));
+            var match = entries.Contains(part) ? part : entries.FirstOrDefault(entry => string.Equals(entry, part, StringComparison.OrdinalIgnoreCase));
             if (match is null) return null;
             actual.Add(match);
             folder = Path.Combine(folder, match);
         }
+
+        if (!File.Exists(folder)) return null;
 
         var onDisk = string.Join('/', actual);
         return string.Equals(onDisk, relative.Replace(Path.DirectorySeparatorChar, '/'), StringComparison.Ordinal) ? null : onDisk;

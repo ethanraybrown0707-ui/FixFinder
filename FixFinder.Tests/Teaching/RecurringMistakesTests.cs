@@ -47,7 +47,7 @@ public class RecurringMistakesTests : IDisposable
     [Fact]
     public void ACheckKeepsTheIdeaBehindEachFindingAndNotItsCode()
     {
-        var check = Check(@"C:\uni\grades.py", Now, LoopOneShort, DividingByZero, "some-rule-of-no-idea");
+        var check = Check(Path.Here(@"C:\uni\grades.py"), Now, LoopOneShort, DividingByZero, "some-rule-of-no-idea");
 
         Assert.Equal(["OFFBYONE", "DIVZERO", "GENERAL"], check.Concepts);
     }
@@ -57,17 +57,17 @@ public class RecurringMistakesTests : IDisposable
     {
         var history = new[]
         {
-            Check(@"C:\uni\marks.py", Now.AddDays(-3), LoopOneShort),
-            Check(@"C:\uni\marks.py", Now.AddDays(-2), LoopOneShort),
-            Check(@"C:\uni\scores.py", Now.AddDays(-10), LoopOneShort, DividingByZero),
-            Check(@"C:\uni\grades.py", Now.AddDays(-1), DividingByZero),
-            Check(@"C:\uni\old.py", Now.AddDays(-40), DividingByZero),
+            Check(Path.Here(@"C:\uni\marks.py"), Now.AddDays(-3), LoopOneShort),
+            Check(Path.Here(@"C:\uni\marks.py"), Now.AddDays(-2), LoopOneShort),
+            Check(Path.Here(@"C:\uni\scores.py"), Now.AddDays(-10), LoopOneShort, DividingByZero),
+            Check(Path.Here(@"C:\uni\grades.py"), Now.AddDays(-1), DividingByZero),
+            Check(Path.Here(@"C:\uni\old.py"), Now.AddDays(-40), DividingByZero),
         };
 
-        var recurring = RecurringMistakes.Of(history, Check(@"C:\uni\grades.py", Now, LoopOneShort, DividingByZero));
+        var recurring = RecurringMistakes.Of(history, Check(Path.Here(@"C:\uni\grades.py"), Now, LoopOneShort, DividingByZero));
 
         Assert.Equal([("OFFBYONE", 3), ("DIVZERO", 2)], recurring.Select(mistake => (mistake.Concept.Code, mistake.Times)));
-        Assert.Equal([@"C:\uni\marks.py", @"C:\uni\scores.py"], recurring[0].OtherPrograms);
+        Assert.Equal([Path.Here(@"C:\uni\marks.py"), Path.Here(@"C:\uni\scores.py")], recurring[0].OtherPrograms);
         Assert.Equal("Going one step too far has turned up 3 times in the last 30 days, in 3 of your programs: this one, marks.py and scores.py. " +
                      "What stops it: When a loop uses positions, check its first and last pass by hand: does it start at the first item, and " +
                      "stop at the last one?", RecurringMistakes.Said(recurring[0]));
@@ -100,17 +100,17 @@ public class RecurringMistakesTests : IDisposable
     [Fact]
     public void TheGeneralIdeaIsNotSaid()
     {
-        var history = new[] { Check(@"C:\uni\marks.py", Now.AddDays(-1), "some-rule-of-no-idea"), Check(@"C:\uni\scores.py", Now.AddDays(-1), "some-rule-of-no-idea") };
+        var history = new[] { Check(Path.Here(@"C:\uni\marks.py"), Now.AddDays(-1), "some-rule-of-no-idea"), Check(Path.Here(@"C:\uni\scores.py"), Now.AddDays(-1), "some-rule-of-no-idea") };
 
-        Assert.Empty(RecurringMistakes.Of(history, Check(@"C:\uni\grades.py", Now, "some-rule-of-no-idea")));
+        Assert.Empty(RecurringMistakes.Of(history, Check(Path.Here(@"C:\uni\grades.py"), Now, "some-rule-of-no-idea")));
     }
 
     [Fact]
     public void ProgramsOfTheSameNameAreToldApartByTheirFolders()
     {
-        var history = new[] { Check(@"C:\uni\week3\main.py", Now.AddDays(-7), LoopOneShort), Check(@"C:\uni\week4\main.py", Now.AddDays(-1), LoopOneShort) };
+        var history = new[] { Check(Path.Here(@"C:\uni\week3\main.py"), Now.AddDays(-7), LoopOneShort), Check(Path.Here(@"C:\uni\week4\main.py"), Now.AddDays(-1), LoopOneShort) };
 
-        var recurring = Assert.Single(RecurringMistakes.Of(history, Check(@"C:\uni\week5\grades.py", Now, LoopOneShort)));
+        var recurring = Assert.Single(RecurringMistakes.Of(history, Check(Path.Here(@"C:\uni\week5\grades.py"), Now, LoopOneShort)));
 
         Assert.StartsWith(@"Going one step too far has turned up 3 times in the last 30 days, in 3 of your programs: this one, week3\main.py and week4\main.py.",
                           RecurringMistakes.Said(recurring));
@@ -119,7 +119,7 @@ public class RecurringMistakesTests : IDisposable
     [Fact]
     public void TheSavedReportSaysWhatKeepsTurningUp()
     {
-        var said = RecurringMistakes.Said(new RecurringMistake(Concepts.DivisionByZero, 2, [@"C:\uni\scores.py"]));
+        var said = RecurringMistakes.Said(new RecurringMistake(Concepts.DivisionByZero, 2, [Path.Here(@"C:\uni\scores.py")]));
 
         var page = new ReportPage
         {

@@ -190,23 +190,23 @@ public class ScalaSetupTests : IDisposable
     [Fact]
     public void ScalaCliIsRunOfflineWithItsBuildKeptOutOfTheProgramsFolderAndEachCompilersOwnOptions()
     {
-        var cli = new ScalaToolchains.ScalaCli(@"C:\Program Files\scala-cli-x86_64-pc-win32\scala-cli.exe", "in Program Files");
-        ScalaSetup.Setup Built(string version) => new(cli, ScalaToolchains.Read(version)!, @"C:\jdk", "", IsAskedFor: false);
+        var cli = new ScalaToolchains.ScalaCli(Path.Here(@"C:\Program Files\scala-cli-x86_64-pc-win32\scala-cli.exe"), "in Program Files");
+        ScalaSetup.Setup Built(string version) => new(cli, ScalaToolchains.Read(version)!, Path.Here(@"C:\jdk"), "", IsAskedFor: false);
 
-        var scala3 = ScalaSetup.Arguments("run", Built("3.8.4"), @"C:\build\Marks", [@"C:\marks\Marks.scala"], "Marks");
+        var scala3 = ScalaSetup.Arguments("run", Built("3.8.4"), Path.Here(@"C:\build\Marks"), [Path.Here(@"C:\marks\Marks.scala")], "Marks");
         Assert.Equal(
             @"--power run --server=false --offline --suppress-experimental-feature-warning --workspace ""C:\build\Marks"" --java-home ""C:\jdk"" " +
             @"--scala 3.8.4 -O -color:never -O -deprecation -O -Wunused:imports,privates,locals --main-class Marks ""C:\marks\Marks.scala""",
             scala3);
 
-        Assert.DoesNotContain("-color", ScalaSetup.Arguments("compile", Built("2.13.18"), @"C:\build", [@"C:\a.scala"], null));
-        Assert.EndsWith(@"--scala 2.12.18 -O -deprecation ""C:\a.scala""", ScalaSetup.Arguments("compile", Built("2.12.18"), @"C:\build", [@"C:\a.scala"], null));
+        Assert.DoesNotContain("-color", ScalaSetup.Arguments("compile", Built("2.13.18"), Path.Here(@"C:\build"), [Path.Here(@"C:\a.scala")], null));
+        Assert.EndsWith(@"--scala 2.12.18 -O -deprecation ""C:\a.scala""", ScalaSetup.Arguments("compile", Built("2.12.18"), Path.Here(@"C:\build"), [Path.Here(@"C:\a.scala")], null));
     }
 
     [Fact]
     public void AProgramsArgumentsComeAfterTheDashesScalaCliRunNeedsAndNotAfterItsCompile()
     {
-        TargetSpec Spec(string arguments) => new() { ExecutablePath = @"C:\Program Files\scala-cli-x86_64-pc-win32\scala-cli.exe", Arguments = arguments, WorkingDirectory = @"C:\marks" };
+        TargetSpec Spec(string arguments) => new() { ExecutablePath = Path.Here(@"C:\Program Files\scala-cli-x86_64-pc-win32\scala-cli.exe"), Arguments = arguments, WorkingDirectory = Path.Here(@"C:\marks") };
 
         Assert.Equal("--power run \"Marks.scala\" -- Ada 36", Spec("--power run \"Marks.scala\"").WithArguments("Ada 36").Arguments);
         Assert.Equal("--power compile \"Marks.scala\" Ada", Spec("--power compile \"Marks.scala\"").WithArguments("Ada").Arguments);

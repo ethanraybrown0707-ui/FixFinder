@@ -26,7 +26,7 @@ on:
       jobs:
         description: Which jobs to run
         type: choice
-        options: [all, Linux and macOS, Packages]
+        options: [all, Linux and macOS, Linux, Packages]
         default: all
 
 permissions:
@@ -511,7 +511,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        system: [ubuntu-latest, macos-latest]
+        system: ${{ fromJSON(github.event.inputs.jobs == 'Linux' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         part:
           - { name: window, project: FixFinder.App.Tests, letters: '' }
           - { name: tests A B D E F, project: FixFinder.Tests, letters: A B D E F }
@@ -561,7 +561,7 @@ jobs:
   # package that builds and does not open is of no use to anybody.
   packages:
     name: Package for ${{ matrix.runtime }}
-    if: github.event.inputs.jobs != 'Linux and macOS'
+    if: github.event.inputs.jobs != 'Linux and macOS' && github.event.inputs.jobs != 'Linux'
     runs-on: ${{ matrix.system }}
 
     strategy:

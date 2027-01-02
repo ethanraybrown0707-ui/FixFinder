@@ -90,7 +90,7 @@ public class LibraryRestoreTests : IDisposable
     [Fact]
     public void TheQuestionSaysWhatWouldBeDownloadedFromWhereAndTheRisk()
     {
-        var plan = new RestorePlan(@"C:\work\app.py", @"C:\work\requirements.txt", ["tabulate", "requests"], "pip", "PyPI (pypi.org)",
+        var plan = new RestorePlan(Path.Here(@"C:\work\app.py"), Path.Here(@"C:\work\requirements.txt"), ["tabulate", "requests"], "pip", "PyPI (pypi.org)",
             "the Python in .venv, the project's own environment", [new RestoreStep("python.exe", [], "python -m pip install -r requirements.txt")]);
 
         Assert.Equal("requirements.txt names 2 libraries that are not on this computer: tabulate, requests.\n\nFixFinder can restore them: pip downloads them " +
@@ -119,8 +119,8 @@ public class LibraryRestoreTests : IDisposable
     [Fact]
     public async Task WhenRestoringIsOffNothingIsAskedOrRun()
     {
-        var plan = new RestorePlan(@"C:\work\app.js", @"C:\work\package.json", ["ms"], "npm", "the npm registry (registry.npmjs.org)", "node_modules beside package.json",
-            [new RestoreStep(@"C:\nowhere\node.exe", [], "npm install")]);
+        var plan = new RestorePlan(Path.Here(@"C:\work\app.js"), Path.Here(@"C:\work\package.json"), ["ms"], "npm", "the npm registry (registry.npmjs.org)", "node_modules beside package.json",
+            [new RestoreStep(Path.Here(@"C:\nowhere\node.exe"), [], "npm install")]);
         var asked = false;
 
         var note = await LibraryRestore.DecideAsync(plan, RestoreChoice.Never, _ => { asked = true; return Task.FromResult(true); });

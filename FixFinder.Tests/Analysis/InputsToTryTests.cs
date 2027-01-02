@@ -122,7 +122,7 @@ public class InputsToTryTests(ITestOutputHelper output) : IDisposable
         foreach (var each in tried) output.WriteLine($"typing {each.TypedSaid}: {string.Join(" / ", each.Printed)} {each.StoppedWith}");
 
         Assert.Equal(2, tried.Count);
-        Assert.Single(tried, each => each.StoppedWith == "ZeroDivisionError: integer division or modulo by zero" && each.Typed[1] == "0");
+        Assert.Single(tried, each => each.StoppedWith is "ZeroDivisionError: integer division or modulo by zero" or "ZeroDivisionError: division by zero" && each.Typed[1] == "0");
         Assert.Single(tried, each => each.StoppedWith is null && each.Typed[1] != "0");
     }
 

@@ -163,7 +163,7 @@ public class PythonVersionTests : IDisposable
 
         Assert.Equal("3.12", Pythons.VersionFromFiles(installed));
         Assert.Equal("3.11.9", Pythons.VersionFromFiles(environment));
-        Assert.Equal("3.13", Pythons.VersionFromFiles(@"C:\Users\someone\AppData\Local\Microsoft\WindowsApps\python3.13.exe"));
+        Assert.Equal("3.13", Pythons.VersionFromFiles(Path.Here(@"C:\Users\someone\AppData\Local\Microsoft\WindowsApps\python3.13.exe")));
     }
 
     [Fact]

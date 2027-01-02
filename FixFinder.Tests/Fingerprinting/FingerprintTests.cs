@@ -129,7 +129,7 @@ public class FingerprintTests
     {
         var parsed = Registry.Parse(
             Fixtures.LoadStackTrace("csharp/inner-exception.txt"),
-            sourceRoots: [@"C:\src"]);
+            sourceRoots: [Path.Here(@"C:\src")]);
 
         Assert.NotNull(parsed);
         var fingerprint = FingerprintBuilder.Build(parsed);

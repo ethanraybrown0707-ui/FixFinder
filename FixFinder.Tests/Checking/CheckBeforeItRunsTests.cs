@@ -63,14 +63,8 @@ public class CheckBeforeItRunsTests(ITestOutputHelper output) : IDisposable
         exit /b 0
         """;
 
-    /// <summary>A program of the test's own, in a folder of its own, with Windows' line endings, as cmd.exe reads a batch file.</summary>
-    private string ProgramCalled(string folder, string name, string script)
-    {
-        var program = Path.Combine(_temp.Path, folder, name);
-        Directory.CreateDirectory(Path.GetDirectoryName(program)!);
-        File.WriteAllText(program, script.ReplaceLineEndings("\r\n"));
-        return program;
-    }
+    /// <summary>A program of the test's own, in a folder of its own.</summary>
+    private string ProgramCalled(string folder, string name, string script) => PretendProgram.Write(Path.Combine(_temp.Path, folder), name, script);
 
     /// <summary>Programs are looked for on a PATH of the one folder holding this program, and no other, until disposed.</summary>
     private static IDisposable OnPathAlone(string program) => TargetFactory.LookingOnPath(Path.GetDirectoryName(program)!);
@@ -101,7 +95,7 @@ public class CheckBeforeItRunsTests(ITestOutputHelper output) : IDisposable
     public async Task TypeScriptIsNotCheckedWhenTheNodeTheProgramRunsWithCannotStripTypes()
     {
         var file = TypeScriptProgram();
-        var node = ProgramCalled("node-22.12", "node.cmd", NodeThatCannotStripTypes);
+        var node = ProgramCalled("node-22.12", "node", NodeThatCannotStripTypes);
         using var onPath = OnPathAlone(node);
         using var programsNode = ProgramRunsWith(node, "22.12.0");
         var plan = new LaunchPlan(new TargetSpec { ExecutablePath = node, Arguments = "\"grades.ts\"", WorkingDirectory = Path.GetDirectoryName(file)! }, null,
@@ -123,8 +117,8 @@ public class CheckBeforeItRunsTests(ITestOutputHelper output) : IDisposable
     public async Task TypeScriptIsCheckedByTheNodeTheProgramRunsWith()
     {
         var file = TypeScriptProgram();
-        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node.cmd", NodeThatCannotStripTypes));
-        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node.cmd", NodeThatStripsTypes), "24.19.0");
+        using var onPath = OnPathAlone(ProgramCalled("node-on-path", "node", NodeThatCannotStripTypes));
+        using var programsNode = ProgramRunsWith(ProgramCalled("node-24.19", "node", NodeThatStripsTypes), "24.19.0");
         var plan = TargetFactory.FromFile(file);
         Assert.True(plan.Ok, plan.Problem);
 
@@ -132,7 +126,7 @@ public class CheckBeforeItRunsTests(ITestOutputHelper output) : IDisposable
         foreach (var line in Said(report)) output.WriteLine($"  | {line}");
 
         Assert.True(report.Checked, report.Problem);
-        Assert.Contains($"{CheckedBy}{TypeScriptCheck.Arguments} \"grades.ts\"", Said(report));
+        Assert.Contains(PretendProgram.Given($"{CheckedBy}{TypeScriptCheck.Arguments} \"grades.ts\""), Said(report));
         Assert.DoesNotContain(Said(report), line => line.Contains("cannot strip", StringComparison.Ordinal));
 
         if (TypeScriptCompiler.For(file) is not { ChecksAsNodeRuns: true } compiler)
@@ -152,7 +146,7 @@ public class CheckBeforeItRunsTests(ITestOutputHelper output) : IDisposable
     public async Task AProgramItsLanguagesCheckCouldNotReadIsNeverSaidToBuild()
     {
         var file = Written(Path.Combine("lua-program", "area.lua"), "local side = 7\nprint(side * side)\n");
-        using var onPath = OnPathAlone(ProgramCalled("lua-without-luac", "lua.cmd", LuaThatRunsArea));
+        using var onPath = OnPathAlone(ProgramCalled("lua-without-luac", "lua", LuaThatRunsArea));
         var plan = TargetFactory.FromFile(file);
         Assert.True(plan.Ok, plan.Problem);
 

@@ -110,18 +110,18 @@ public class JavaTestRunTests(ITestOutputHelper output) : IDisposable
         var store = new MavenRepository(Folder("repository"));
         var launcher = Write(@"repository\org\junit\platform\junit-platform-launcher\1.11.4\junit-platform-launcher-1.11.4.jar", "");
 
-        Assert.Null(JavaTests.RunnerFor(JavaTests.Framework.JUnit5, [@"C:\lib\junit-platform-console-standalone-1.11.4.jar"], store).CannotRun);
+        Assert.Null(JavaTests.RunnerFor(JavaTests.Framework.JUnit5, [Path.Here(@"C:\lib\junit-platform-console-standalone-1.11.4.jar")], store).CannotRun);
 
         var withLauncher = JavaTests.RunnerFor(JavaTests.Framework.JUnit5,
-            [@"C:\m2\junit-jupiter-engine-5.11.4.jar", @"C:\m2\junit-platform-engine-1.11.4.jar", @"C:\m2\junit-jupiter-api-5.11.4.jar"], store);
+            [Path.Here(@"C:\m2\junit-jupiter-engine-5.11.4.jar"), Path.Here(@"C:\m2\junit-platform-engine-1.11.4.jar"), Path.Here(@"C:\m2\junit-jupiter-api-5.11.4.jar")], store);
         Assert.Null(withLauncher.CannotRun);
         Assert.Equal([Path.GetFullPath(launcher)], withLauncher.ExtraJars.Select(Path.GetFullPath).ToArray(), StringComparer.OrdinalIgnoreCase);
 
-        Assert.Contains("junit-jupiter-engine", JavaTests.RunnerFor(JavaTests.Framework.JUnit5, [@"C:\m2\junit-jupiter-api-5.11.4.jar"], store).CannotRun);
+        Assert.Contains("junit-jupiter-engine", JavaTests.RunnerFor(JavaTests.Framework.JUnit5, [Path.Here(@"C:\m2\junit-jupiter-api-5.11.4.jar")], store).CannotRun);
         Assert.Contains("junit-platform-launcher 1.10.0",
-            JavaTests.RunnerFor(JavaTests.Framework.JUnit5, [@"C:\m2\junit-jupiter-engine-5.10.0.jar", @"C:\m2\junit-platform-engine-1.10.0.jar"], store).CannotRun);
+            JavaTests.RunnerFor(JavaTests.Framework.JUnit5, [Path.Here(@"C:\m2\junit-jupiter-engine-5.10.0.jar"), Path.Here(@"C:\m2\junit-platform-engine-1.10.0.jar")], store).CannotRun);
 
-        Assert.Null(JavaTests.RunnerFor(JavaTests.Framework.JUnit4, [@"C:\lib\junit-4.13.2.jar", @"C:\lib\hamcrest-core-1.3.jar"], store).CannotRun);
+        Assert.Null(JavaTests.RunnerFor(JavaTests.Framework.JUnit4, [Path.Here(@"C:\lib\junit-4.13.2.jar"), Path.Here(@"C:\lib\hamcrest-core-1.3.jar")], store).CannotRun);
         Assert.NotNull(JavaTests.RunnerFor(JavaTests.Framework.JUnit4, [], store).CannotRun);
     }
 

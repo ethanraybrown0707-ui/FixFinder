@@ -36,7 +36,7 @@ namespace FixFinder.Tests;
 /// </remarks>
 public class CapturedErrorTests : IDisposable
 {
-    private const string CapturedFolder = @"C:\Users\Public\FixFinderCapture";
+    private static readonly string CapturedFolder = Path.Here(@"C:\Users\Public\FixFinderCapture");
 
     private readonly TempFolder _temp = new();
 

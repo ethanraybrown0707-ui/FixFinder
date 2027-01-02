@@ -19,6 +19,34 @@ internal static partial class RubyBlocks
     [GeneratedRegex(@"^\s*else\s+if\b")]
     public static partial Regex ElseIf();
 
+    /// <summary>A call that goes over each item, with its |mark| and no do before it: [70, 80].each |mark|.</summary>
+    [GeneratedRegex(@"^(?<call>.*\S)\s+(?<parameters>\|[^|]*\|)\s*$")]
+    private static partial Regex ParametersLast();
+
+    /// <summary>
+    /// The call with no do whose block holds the line Ruby stopped at, or ends there, and where its |mark| starts: the nearest
+    /// line above that is indented less than the line, or as much as an end. Null when that line is no such call.
+    /// </summary>
+    public static (int Index, int Parameters)? CallWithoutDo(IReadOnlyList<string> masked, int stoppedAt)
+    {
+        var indent = CodeText.Indentation(masked[stoppedAt]).Length;
+        var isEnd = Closer().IsMatch(masked[stoppedAt]);
+
+        for (var index = stoppedAt - 1; index >= 0; index--)
+        {
+            if (masked[index].Trim().Length == 0) continue;
+
+            var outer = CodeText.Indentation(masked[index]).Length;
+            if (outer > indent || (outer == indent && !isEnd)) continue;
+
+            return ParametersLast().Match(masked[index]) is { Success: true } call && !Regex.IsMatch(masked[index], @"\bdo\b|\{")
+                ? (index, call.Groups["parameters"].Index)
+                : null;
+        }
+
+        return null;
+    }
+
     /// <summary>A Ruby file's lines with their comments and the insides of their text blanked out.</summary>
     public static IReadOnlyList<string> Masked(SourceFile source) => CodeText.MaskAll(source.Lines, Syntax.Python);
 
@@ -68,7 +96,7 @@ public sealed partial class RubyMissingEnd : ILocalFixRule
 {
     public string Id => "ruby-missing-end";
 
-    [GeneratedRegex(@"unexpected end-of-input, expecting [`']end'")]
+    [GeneratedRegex(@"unexpected end-of-input, expecting [`']end'|^expected an `end` to close\b")]
     private static partial Regex Message();
 
     public LocalFix? Propose(LocalFixContext context)
@@ -99,7 +127,7 @@ public sealed partial class RubyElseIf : ILocalFixRule
 {
     public string Id => "ruby-else-if";
 
-    [GeneratedRegex(@"unexpected end-of-input, expecting [`']end'")]
+    [GeneratedRegex(@"unexpected end-of-input, expecting [`']end'|^expected an `end` to close\b")]
     private static partial Regex Message();
 
     [GeneratedRegex(@"^(?<lead>\s*)else\s+if\b")]
@@ -131,7 +159,7 @@ public sealed partial class RubyExtraEnd : ILocalFixRule
 {
     public string Id => "ruby-extra-end";
 
-    [GeneratedRegex(@"^syntax error, unexpected [`']end'$")]
+    [GeneratedRegex(@"^syntax error, unexpected [`']end'$|^unexpected 'end', ignoring it$")]
     private static partial Regex Message();
 
     public LocalFix? Propose(LocalFixContext context)
@@ -141,6 +169,9 @@ public sealed partial class RubyExtraEnd : ILocalFixRule
 
         var masked = RubyBlocks.Masked(at.Source);
         if (RubyBlocks.Unclosed(masked, out var extraEnd) is not null || extraEnd != at.Number - 1 || masked[extraEnd].Trim() != "end") return null;
+
+        // An end whose do was left out is not one too many: it is the do that is missing.
+        if (RubyBlocks.CallWithoutDo(masked, extraEnd) is not null) return null;
 
         return new LocalFix
         {
@@ -255,17 +286,15 @@ public sealed partial class RubyTextToNumber : ILocalFixRule
 
 /// <summary>
 /// "syntax error, unexpected local variable or method, expecting `do' or '{' or '('", on the line after a call that goes over
-/// each item - [70, 80].each |mark| - with no do before its |mark|. The do goes in.
+/// each item - [70, 80].each |mark| - with no do before its |mark|. Where the line after could still be read, Ruby stops at the
+/// block's end instead, which then closes nothing. The do goes in.
 /// </summary>
 public sealed partial class RubyMissingDo : ILocalFixRule
 {
     public string Id => "ruby-missing-do";
 
-    [GeneratedRegex(@"expecting [`']do' or '\{' or '\('$")]
+    [GeneratedRegex(@"expecting [`']do' or '\{' or '\('$|^unexpected .+, expecting end-of-input$|^syntax error, unexpected [`']end'$|^unexpected 'end', ignoring it$")]
     private static partial Regex Message();
-
-    [GeneratedRegex(@"^(?<call>.*\S)\s+(?<parameters>\|[^|]*\|)\s*$")]
-    private static partial Regex WithoutDo();
 
     public LocalFix? Propose(LocalFixContext context)
     {
@@ -273,15 +302,13 @@ public sealed partial class RubyMissingDo : ILocalFixRule
         if (RubyCode.Locate(context) is not { } at) return null;
 
         var masked = RubyBlocks.Masked(at.Source);
-        var before = Enumerable.Range(0, at.Number - 1).Reverse().FirstOrDefault(index => masked[index].Trim().Length > 0, -1);
-        if (before < 0 || WithoutDo().Match(masked[before]) is not { Success: true } call || Regex.IsMatch(masked[before], @"\bdo\b|\{")) return null;
+        if (RubyBlocks.CallWithoutDo(masked, at.Number - 1) is not var (before, parameters)) return null;
 
         var line = at.Source.Lines[before];
-        var parameters = call.Groups["parameters"].Index;
 
         return LocalFix.ReplaceLine(Id, "Start the block with do",
-            "A block given to a method - each, times, map - starts with do, and its |mark| comes after the do. Without it, Ruby read the " +
-            "|mark| as more of the call, and stopped on the next line.",
+            $"A block given to a method - each, times, map - starts with do, and its {line[parameters..].Trim()} comes after the do. Without it, Ruby read the " +
+            $"{line[parameters..].Trim()} as more of the call, and stopped on line {at.Number}.",
             at.Source.Path, before + 1, line[..parameters] + "do " + line[parameters..]);
     }
 }
@@ -294,7 +321,7 @@ public sealed partial class RubyPythonColon : ILocalFixRule
 {
     public string Id => "ruby-python-colon";
 
-    [GeneratedRegex(@"^syntax error, unexpected ':'")]
+    [GeneratedRegex(@"^syntax error, unexpected ':'|^unexpected ':', ignoring it$")]
     private static partial Regex Message();
 
     [GeneratedRegex(@"^\s*(?:def|if|elsif|else|unless|while|until|for|class|module)\b.*?(?<colon>:)\s*$")]
@@ -350,7 +377,7 @@ public sealed partial class RubyUnclosedBracket : ILocalFixRule
 {
     public string Id => "ruby-unclosed-bracket";
 
-    [GeneratedRegex(@"^syntax error, unexpected .+, expecting '\)'$")]
+    [GeneratedRegex(@"^syntax error, unexpected .+, expecting '\)'$|\bexpected a (?:`\)` to close\b|matching `\)`)")]
     private static partial Regex Message();
 
     public LocalFix? Propose(LocalFixContext context)

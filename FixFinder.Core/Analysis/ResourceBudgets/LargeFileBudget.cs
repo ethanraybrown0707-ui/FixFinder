@@ -30,15 +30,15 @@ public enum ResourceProfile
 /// <summary>How a file is to be read in parts on this computer now: how many parts at once, how many lines each, and why.</summary>
 public sealed record PartsPlan(int PartsAtOnce, int LinesPerPart, string Why);
 
-/// <summary>This computer's memory as Windows saw it at one moment: all of it, and what was free.</summary>
+/// <summary>This computer's memory as the system saw it at one moment: all of it, and what was free.</summary>
 public sealed record MemoryNow(long TotalBytes, long FreeBytes)
 {
-    /// <summary>The memory now, as .NET reads it from the operating system; a total of 0 when it could not be read.</summary>
+    /// <summary>The memory now: all that this program may use, as .NET reads it, and what of it the system has free; a total of 0 when it could not be read.</summary>
     public static MemoryNow Read()
     {
         var memory = GC.GetGCMemoryInfo();
         var total = memory.TotalAvailableMemoryBytes;
-        return new MemoryNow(total, Math.Max(0, total - memory.MemoryLoadBytes));
+        return new MemoryNow(total, Math.Clamp(MemoryFree.Now() ?? total - memory.MemoryLoadBytes, 0, total));
     }
 }
 
